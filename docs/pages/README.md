@@ -155,4 +155,5 @@ Each note is what a session needs before it touches that file: what the page is,
 | [who-answers](who-answers.md) | `who-answers.html` | the who-answers proposal (27 Oct 2026), at `/who-answers`, its snazzy view, which its law names at 6 (`/proposal/who-answers` is its standard view, dr… |
 | [who-owns-the-shell](who-owns-the-shell.md) | `who-owns-the-shell.html` | Who owns the shell? (24 Oct 2026), at `/who-owns-the-shell` (`/everyone` redirects there, `vercel.json`): |
 | [whole-system](whole-system.md) | `whole-system.html` | whole systems, as proposals are drawn (17 Nov 2026, evening, lane tranche.2, thread 49; |
+| [xq](xq.md) | `xq.html` | the XQ proposal (28 Nov 2026, lane bridge-factory.1), at `/xq`, its snazzy view, which its law names at 6 (`/proposal/xq` is its standard view): keel's shore at low tide, five thought experiments from Volume −1 of Fulcrum tried before anything is said about them, each note written in the sand before the wave smooths it |
 | [y-ray](y-ray.md) | `y-ray.html` | the Y-ray proposal (24 Oct 2026), at `/y-ray`: |
