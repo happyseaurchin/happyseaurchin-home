@@ -210,6 +210,15 @@ for (const view of VIEWS) {
         if (sits.length) probs.push('sits over ' + sits.join(', ') + ' after a scroll');
       }
       if (SHOTS) await page.screenshot({ path: join(SHOTS, (path.replace(/\//g, '_') || 'root') + '-' + view.name + '-closed.png') });
+      /* a page's own first message is checked against what the page wrote for the door's own call, which hands it
+         the family, the place reached and the reader (door.js), so a page whose message names the place (/bridge and
+         /factory, 28 Nov 2026) is handed it as it is; a call made here with none of them would say less */
+      await page.evaluate(() => {
+        const f = window.siteDoorMessage;
+        if (typeof f !== 'function' || f.smokeWrapped) return;
+        const w = function () { const r = f.apply(this, arguments); window.smokeDoorOwn = r ? String(r) : ''; return r; };
+        w.smokeWrapped = true; window.siteDoorMessage = w;
+      });
       await opener.click();
       await page.waitForSelector('.aid-back:not([hidden])', { timeout: 8000 });
       await page.waitForTimeout(900);
@@ -217,7 +226,7 @@ for (const view of VIEWS) {
         const back = document.querySelector('.aid-back'), msg = back.querySelector('.aid-msg').value;
         const where = back.querySelector('.aid-where');
         const r = back.querySelector('.aid-sheet').getBoundingClientRect();
-        const own = typeof window.siteDoorMessage === 'function' ? String(window.siteDoorMessage({}) || '') : '';
+        const own = typeof window.siteDoorMessage !== 'function' ? '' : typeof window.smokeDoorOwn === 'string' ? window.smokeDoorOwn : String(window.siteDoorMessage({}) || '');
         return { msg, own, at: where.hidden ? '' : back.querySelector('.aid-at').textContent, inView: r.top >= -1 && r.bottom <= window.innerHeight + 1, family: (window.siteDoorFamily() || {}).name };
       });
       if (sheet.own) {

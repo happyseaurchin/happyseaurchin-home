@@ -1608,8 +1608,10 @@
     ['corkboard',    'corkboard', 'bare'],
     /* keel's register of who might water the garden: it carries no row, and opens the rows sealed in colour:outreach in
      * the reader's own browser for the colour's holders alone, so it stands without a handle and is off until chosen
-     * (David, 2026-11-24, money.1: "can you add this to my personal list for happyseaurchin go please") */
-    ['the factory',  'factory',  'bare'],
+     * (David, 2026-11-24, money.1: "can you add this to my personal list for happyseaurchin go please"). At /factory/keel
+     * since 2026-11-28, the first factory's own list, when the factory explainer took /factory at David's GO
+     * (spine:factory 1.11118, lane bridge-factory.1); a list that still names 'factory' finds it by DOOR_ALIAS */
+    ['the factory',  'factory/keel',  'bare'],
     /* every colour on the beach, lit where the key this device keeps opens a copy, grey where not: who holds each, who
      * founded it, and where its sealed lines are read; it finds its reader as the corkboard does, so it takes no handle,
      * and is off until chosen (David, 2026-11-27, go-menu.1: "I wanted a page, so I could jump to a page and see what
@@ -1632,9 +1634,9 @@
     ['earth',            'earth',        'optional']
   ];
   /* off until chosen — every other door is what a newcomer meets */
-  var DOORS_OFF = { next:1, morning:1, ledger:1, across:1, earth:1, connect:1, lanes:1, corkboard:1, factory:1, colours:1, 'https://mirror.onen.ai/':1 };
+  var DOORS_OFF = { next:1, morning:1, ledger:1, across:1, earth:1, connect:1, lanes:1, corkboard:1, 'factory/keel':1, colours:1, 'https://mirror.onen.ai/':1 };
   /* a page renamed keeps the lists that named it */
-  var DOOR_ALIAS = { shell:'passport', self:'passport' };
+  var DOOR_ALIAS = { shell:'passport', self:'passport', factory:'factory/keel' };
   /* who you do it with: the door in, and the live surface where people actually
    * meet. The mirror named here is the BARE place — a page's own 'mirror ↗'
    * carries that page's coordinate, which makes it an act; the two do not

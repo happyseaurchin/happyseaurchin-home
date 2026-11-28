@@ -46,4 +46,4 @@ Yours come first, lit before outlined, then the rest.
   - A reload opened the colours with no question asked.
   - It reads in the dark register at 375px with no sideways scroll.
 - **Against the live beach, with no key.** It drew all five colours with their holders, founders, turns and the one who left (happyseaurchin-factory, at outreach's turn 4), and the re-worded places.
-- **The go menu.** On `/factory` it draws the site's tab and no colour tab.
+- **The go menu.** On `/factory` (the first factory's list, at `/factory/keel` since 28 Nov 2026) it draws the site's tab and no colour tab.
