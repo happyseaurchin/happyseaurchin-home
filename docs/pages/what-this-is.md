@@ -1,0 +1,3 @@
+# `what-this-is.html`
+
+What this is, five ways and five depths, at `/what-this-is`: "five ways of saying what this is — an operating system whose files write themselves, Minecraft with semantic blocks, walk the beach instead of searching the internet; move across for all five, then choose how far down", as its own description says. It loads neither `theme.js` nor `theme.css` and keeps a palette and theme of its own, so its boxes carry no draft-keeping or dictation (`ways:proposal` 1.115) until it is brought onto `theme.css` and `theme.js`, which is a deliberate migration, not a script tag. This note holds what `CLAUDE.md` said of the page until 28 November 2026 (its rule 5, `docs/claude-md-to-2026-11-28.md`); the rest of the page is not yet described here.
