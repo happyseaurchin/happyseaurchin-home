@@ -100,6 +100,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [pscale-starstone](pscale-starstone.md) | `pscale/starstone/` | starstone format reference (JSON variants + bsp-star walkers in js/ts/py) |
 | [read](read.md) | `read/` | the longer pieces to read, each a public copy anyone can open without a Claude sign-in, listed at `/read` and linked from the animations they go with … |
 | [reflexive-charts](reflexive-charts.md) | `reflexive-charts.html` | the reflexive charts (18 Oct 2026): |
+| [render](render.md) | `render.html` | a live window onto any beach block (read-only), at `/render`, in a palette of its own with no `theme.js`, so no drafts or dictation until it is brought onto the site's kit |
 | [run-up](run-up.md) | `run-up.html` | the run-up proposal (10 Nov 2026), at `/run-up`, its snazzy view once its law names it at 6 (`/proposal/run-up` is its standard view, drawn from its b… |
 | [runs-js](runs-js.md) | `runs.js` | a family's runs, drawn where a page asks (20 Nov 2026, lane pscale.lab; |
 | [salt-app](salt-app.md) | `salt-app.html` | the SALT app proposal (4 Nov 2026), at `/salt-app`, its snazzy view, which its law names at 6 (since 19 Nov 2026, lane salt.app.2, at David's word: |
@@ -148,6 +149,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [weightings](weightings.md) | `weightings.html` | the weightings, run (25 Nov 2026, lane tidy.2), at `/weightings`: Shore's lab, a thousand £5 tickets for an invented game shared 80 · 10 · 5 · 5 through the reader's own working, and six experiments |
 | [weightings-world-js](weightings-world-js.md) | `weightings-world.js` | the weightings lab's invented month: a race game's people, shares, races and tickets as the blocks the beach would hold, seeded |
 | [what-if](what-if.md) | `what-if.html` | the What if proposal (25 Nov 2026, lane what-if.1), at `/what-if`, its snazzy view, which its law names at 6 (`/proposal/what-if` is its standard view): keel's planning table, D-Day printed on a 1944 staff map and The Man in the High Castle drawn over it in red on the acetate |
+| [what-this-is](what-this-is.md) | `what-this-is.html` | What this is, five ways and five depths, at `/what-this-is`, in a palette of its own with no `theme.js`, so no drafts or dictation until it is brought onto the site's kit |
 | [who-answers](who-answers.md) | `who-answers.html` | the who-answers proposal (27 Oct 2026), at `/who-answers`, its snazzy view, which its law names at 6 (`/proposal/who-answers` is its standard view, dr… |
 | [who-owns-the-shell](who-owns-the-shell.md) | `who-owns-the-shell.html` | Who owns the shell? (24 Oct 2026), at `/who-owns-the-shell` (`/everyone` redirects there, `vercel.json`): |
 | [whole-system](whole-system.md) | `whole-system.html` | whole systems, as proposals are drawn (17 Nov 2026, evening, lane tranche.2, thread 49; |
