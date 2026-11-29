@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Genie's Scales</title>
-<meta name="description" content="The Genie's Scales: find the fake coin with a brass balance before the genie's weighings run out. Six lanterns; win one with trickery and your time goes on its board.">
+<meta name="description" content="The Genie's Scales: find the fake coin with a brass balance before the genie's weighings run out. Six lanterns; make your first go at one a premiere, and your time goes on its board.">
 <style>
 /* VOICE a parlour game with a mischievous genie: few words, the puzzle always in view
    IDEA a money-changer's brass balance on a madder carpet, coins on an indigo cushion, the genie's lamp at its foot
@@ -151,6 +151,12 @@ details p{margin:0 0 10px;font-size:16px}
 .bubble .btn .ic{width:30px;height:18px}
 .bubble .choice{background:rgba(91,19,35,.06);color:#5b1323;border-color:rgba(163,118,29,.6)}
 .bubble .choice span{color:#5b1323}
+.bubble .offer{margin:10px 0 0;font-size:15.5px;line-height:1.4;color:#3b1e06}
+.bubble .offer b{color:#5b1323;font-weight:600}
+.namebox{display:grid;gap:6px;margin:14px 0 4px;font:500 15px var(--disp);color:var(--goldl)}
+.namebox input{font:500 18px var(--disp);padding:11px 12px;border-radius:12px;border:1px solid rgba(233,188,80,.55);background:var(--rugd);color:var(--ivory);min-width:0}
+.namebox input:focus-visible{outline:2px solid var(--turq);outline-offset:2px}
+.premiere-note{font-size:15px;color:var(--muted);line-height:1.35;margin-top:10px!important}
 .genie .cloud{transition:transform .25s}
 .genie.speaking .cloud{transform:scale(1.18)}
 .lts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:12px 0 2px}
@@ -228,7 +234,7 @@ a{color:var(--goldl)}
   <section id="board-wrap">
     <h2 id="board-title">The board</h2>
     <p class="small" id="board-what"></p>
-    <beach-board id="board" n="5" at="1" verify="checkRun" empty="Nobody has won this lantern with trickery yet. The first is yours."></beach-board>
+    <beach-board id="board" n="5" at="1" verify="checkRun" empty="No premiere of this lantern has been won yet. Yours could be the first."></beach-board>
     <div class="row"><button class="btn" id="board-all">Show all</button></div>
   </section>
   <p class="small" id="wave"></p>
@@ -247,8 +253,8 @@ a{color:var(--goldl)}
 var ENGINE = (function () {
   'use strict';
   var RATE = 60;                 // steps a second, fixed for every run
-  var VERSION = 'gs4';           // the proof's name: gs4.<stop>.<steps>.<moves>; a new one if a lantern or a rule changes
-  var LIMIT = 180 * RATE;        // the genie's patience: a run with trickery unfinished at three minutes is out of time
+  var VERSION = 'gs5';           // the proof's name: gs5.<stop>.<steps>.<moves>; a new one if a lantern or a rule changes
+  var LIMIT = 1800 * RATE;       // the genie's patience: a premiere unfinished half an hour after it begins is out of time
   var SETTLE = 90;               // after a weighing the dishes hold their coins this many steps, or until the next touch
   var M = 256;                   // a move is kept as one whole number, step * M + what was touched
 
@@ -266,7 +272,7 @@ var ENGINE = (function () {
   /* THE SIX LANTERNS, each a stop of its own, 1 to 6, as their maker set them: the coins, whether the false one may be
    * lighter as well as heavier (both), the weighings allowed, the genie's own true coin beside them (extra), and the coin
    * the genie keeps to where its answers are alike, and which way that coin errs (fake, heavy). The palace (5) has no
-   * sure plan: the answer there is to tell the genie so, and it keeps no board. */
+   * sure plan: the answer there is to tell the genie so, and its board keeps how long a premiere took to see it. */
   var LANTERNS = [null,
     { id: 'first', n: 9, both: false, k: 3, extra: 0, fake: 7, heavy: 1 },          // 1 the apple of Samarkand
     { id: 'second', n: 9, both: false, k: 2, extra: 0, fake: 4, heavy: 1 },         // 2 the ivory tube of Shiraz
@@ -275,7 +281,8 @@ var ENGINE = (function () {
     { id: 'thirteen', n: 13, both: true, k: 3, extra: 0, fake: 6, heavy: 1 },       // 5 a palace in a night
     { id: 'truecoin', n: 13, both: true, k: 3, extra: 1, fake: 9, heavy: 0 }        // 6 Solomon's ring
   ];
-  var STOPS = ['1', '2', '3', '4', '6'];   // the stops that keep a board: every lantern but the palace
+  var STOPS = ['1', '2', '3', '4', '5', '6'];   // the stops that keep a board, of premieres: every lantern, the palace too
+  var PREMIERE = true;           // a game of premieres: each board keeps a player's first go at its stop, timed from when it begins
   var POW3 = [1, 3, 9, 27, 81, 243];
 
   /* FNV-1a, for the genie's choice among answers alike once its own coin is out of the running */
@@ -530,7 +537,7 @@ var ENGINE = (function () {
     return finished(lv, s) ? { moves: moves, steps: s.step } : null;
   }
 
-  return { RATE: RATE, VERSION: VERSION, LIMIT: LIMIT, STOPS: STOPS, level: level, start: start, step: step, finished: finished,
+  return { RATE: RATE, VERSION: VERSION, LIMIT: LIMIT, STOPS: STOPS, PREMIERE: PREMIERE, level: level, start: start, step: step, finished: finished,
     encode: encode, decode: decode, rerun: rerun, timeWords: timeWords, bot: bot,
     // for the page: what a touch is, and the genie's reckoning, to draw and to say
     M: M, SETTLE: SETTLE, LEFT: LEFT, RIGHT: RIGHT, CUSHION: CUSHION, HEAVIER: HEAVIER, LIGHTER: LIGHTER, WEIGH: WEIGH,
@@ -593,22 +600,32 @@ var ENGINE = (function () {
   const pl = (n, one, many) => n === 1 ? one : many;
   const ORDW = ['First', 'Second', 'Third'], ORD = ['first', 'second', 'third'];
 
-  // ── what this device keeps, as the original kept it: the lanterns won, the one you are on, how you play ──
+  // ── what this device keeps: the lanterns won, the one you are on, how you play, and each lantern met (its premiere
+  //    won, with its time, or spent; or passed by for just play), so a lantern offers its premiere on this phone once ──
   const store = {
-    read() { try { return JSON.parse(localStorage.getItem('genie-scales-2') || '{}') || {}; } catch (e) { return {}; } },
-    write(v) { try { localStorage.setItem('genie-scales-2', JSON.stringify(v)); } catch (e) {} }
+    read() { try { return JSON.parse(localStorage.getItem('genie-scales-3') || '{}') || {}; } catch (e) { return {}; } },
+    write(v) { try { localStorage.setItem('genie-scales-3', JSON.stringify(v)); } catch (e) {} }
   };
   const saved = store.read();
   const S = { li: Number.isInteger(saved.li) && saved.li >= 0 && saved.li < LEVELS.length ? saved.li : 0, mode: saved.mode === 'friend' ? 'friend' : 'lamp',
-    scratch: !!saved.scratch, way: saved.way === 'genie' ? 'genie' : 'luck', solved: saved.solved || {} };   // luck until you choose trickery
+    scratch: !!saved.scratch, way: saved.way === 'luck' ? 'luck' : 'genie', solved: saved.solved || {},   // trickery until you choose luck
+    met: saved.met && typeof saved.met === 'object' ? saved.met : {}, prem: saved.prem && typeof saved.prem === 'object' ? saved.prem : {} };
   // a link to a lantern (?track=<stop>) opens it; one that races a kept run (&ghost=<slot>) plays it with trickery
   const askedStop = /^[1-6]$/.test(params.get('track') || '') ? +params.get('track') : 0, ghostSlot = params.get('ghost') || '';
   if (askedStop) S.li = askedStop - 1;
   if (askedStop && ghostSlot) { S.way = 'genie'; S.mode = 'lamp'; }
   // A lantern won with trickery burns bright (2, or true from before); won with luck or with a friend, it glows (1).
   const wonCls = id => S.solved[id] === 1 ? 'glow' : S.solved[id] ? 'lit' : '';
-  function persist() { store.write({ solved: S.solved, li: S.li, mode: S.mode, scratch: S.scratch, way: S.way }); }
-  const trick = () => S.mode === 'lamp' && S.way === 'genie';      // the genie's own game: timed, proved, and kept on a board
+  function persist() { store.write({ solved: S.solved, li: S.li, mode: S.mode, scratch: S.scratch, way: S.way, met: S.met, prem: S.prem }); }
+  /* A PREMIERE is a player's first go at a lantern, chosen before it begins: their name first, then the genie's trickery,
+   * timed from the moment it begins, and won, its time kept on that lantern's board. Every other go is just play: no
+   * clock, no limit, nothing written. A lantern met once, by a premiere or by just play, offers no premiere again on this
+   * phone, and a name whose mirror holds a line at the lantern has had its premiere there, wherever it played: one
+   * premiere each, as the beach's premieres are (function:reflexive-experience 5) */
+  let premiere = null, lastPremiere = null;                         // { name, made } while a premiere is set up or running
+  const timed = () => !!premiere;
+  const unmet = () => !S.met[LV.stop];
+  const needOffer = () => phase === 'ready' && !premiere && unmet();
   /* the board's verify: a line counts only if its run re-runs to a finish at its stop in the time the line says */
   window.checkRun = function (p) {
     const r = ENGINE.rerun(p.proof || ''), m = /^\s*FINISHED\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(p.line || '');
@@ -624,23 +641,33 @@ var ENGINE = (function () {
     let r; try { r = crypto.getRandomValues(new Uint32Array(1))[0]; } catch (e) { r = Math.floor(Math.random() * 4294967296); }
     return h[r % h.length];
   }
-  const how = () => S.mode === 'friend' ? { friend: true } : S.way === 'luck' ? { secret: pickSecret() } : {};
+  const how = () => premiere ? {} : S.mode === 'friend' ? { friend: true } : S.way === 'luck' ? { secret: pickSecret() } : {};
   function newLevel(li, intro) {
     clearTimeout(resultT);
+    premiere = null; lastPremiere = null;
     S.li = li; LV = ENGINE.level(String(li + 1));
     phase = 'ready'; s = ENGINE.start(LV, how()); moves = []; queue = []; view = null; laid = 0; drag = null; proof = ''; keptSlot = ''; keepable = false;
     phi = 0; vel = 0;
     render(); buildScene(); drawScene(true); mood('');
     render(); persist(); closeSheet(); setBoard(); loadGhost();
-    $('#state').textContent = trick() ? 'With trickery, the clock starts at your first touch.' : '';
-    if (intro) requestAnimationFrame(() => requestAnimationFrame(openGenie));
+    $('#state').textContent = stateWords();
+    if (intro) requestAnimationFrame(() => requestAnimationFrame(() => { if (needOffer()) openOffer(); else openGenie(); }));
+  }
+  /* the line under the scales: where this lantern's premiere stands */
+  function stateWords() {
+    const m = S.met[LV.stop];
+    if (timed()) return 'Your premiere: the clock is running.';
+    if (m === 'won') return 'Your premiere here: FINISHED ' + S.prem[LV.stop] + 's. Every go now is just play, with no clock.';
+    if (m === 'spent') return 'You have had your premiere here. Every go now is just play, with no clock.';
+    if (m === 'played') return 'Just play, with no clock.';
+    return '';
   }
   function begin() {
     if (phase !== 'ready') return;
     phase = 'play'; acc = 0; last = performance.now();
     if (ghost) ghost.s = ENGINE.start(LV);
-    if (trick()) { tries = (+get('tries:' + LV.stop) || 0) + 1; put('tries:' + LV.stop, String(tries)); }
-    $('#state').textContent = '';
+    if (timed()) tries = 1;
+    $('#state').textContent = stateWords();
   }
   /* a touch that counts becomes a move, handed to the engine on the next step (one a step, in the order made) */
   function send(code) { if (phase === 'ready') begin(); if (phase === 'play') queue.push(code); }
@@ -655,7 +682,7 @@ var ENGINE = (function () {
         s = ENGINE.step(LV, s, move);
         heard(was, s, move);
         if (ghost && !ENGINE.over(ghost.s)) ghost.s = ENGINE.step(LV, ghost.s, ghost.moves[ghost.s.step] || 0);
-        if (ENGINE.over(s) || (trick() && s.step >= ENGINE.LIMIT)) end();
+        if (ENGINE.over(s) || (timed() && s.step >= ENGINE.LIMIT)) end();
       }
     } else last = now;
     physics(now);
@@ -679,18 +706,26 @@ var ENGINE = (function () {
   }
   function end() {
     phase = 'done'; queue = [];
-    const win = s.won, friend = s.friend, luck = !friend && !!s.secret, trickRun = !friend && !luck;
-    time = ENGINE.timeWords(s.step); proof = ''; keepable = false;
-    // Only a win with trickery proves a plan, so only it keeps a proof, and only where the lantern keeps a board
-    if (win && trickRun && ENGINE.STOPS.indexOf(LV.stop) >= 0) {
-      proof = ENGINE.encode(LV.stop, s.step, moves);
-      keepable = !!(ENGINE.rerun(proof).ok && plug());
+    const win = s.won, friend = s.friend, luck = !friend && !!s.secret, trickRun = !friend && !luck, prem = premiere;
+    time = ENGINE.timeWords(s.step); proof = ''; keepable = false; lastPremiere = prem;
+    // Only a premiere is timed and kept: won, its run is the proof the board re-runs; lost, it is spent
+    if (prem) {
+      if (win) {
+        proof = ENGINE.encode(LV.stop, s.step, moves);
+        keepable = !!(ENGINE.rerun(proof).ok && plug());
+        S.met[LV.stop] = 'won'; S.prem[LV.stop] = time;
+      } else S.met[LV.stop] = 'spent';
+      premiere = null;
     }
-    if (win) { const had = S.solved[LV.id] === true ? 2 : (S.solved[LV.id] || 0); S.solved[LV.id] = Math.max(had, s.refused || trickRun ? 2 : 1); persist(); }
+    if (win) { const had = S.solved[LV.id] === true ? 2 : (S.solved[LV.id] || 0); S.solved[LV.id] = Math.max(had, s.refused || trickRun ? 2 : 1); }
+    persist(); $('#state').textContent = stateWords();
+    keepNote = { state: '', made: '', share: '', retry: false };
+    if (prem && win) keepPremiere(prem);                               // straight onto the board
+    else if (prem) spent(prem);
     mood(win ? 'happy' : 'laugh');
     if (win) { tone(880, 90); setTimeout(() => tone(1320, 160), 110); } else buzz();
     render(); dirty = true;
-    const r = { win, luck, friend, open: s.hyps.length, possible: ENGINE.sure(LV), out: !ENGINE.over(s) };
+    const r = { win, luck, friend, premiere: !!prem, open: s.hyps.length, possible: ENGINE.sure(LV), out: !ENGINE.over(s) };
     resultT = setTimeout(() => showResult(r), reduce.matches ? 0 : 500);
   }
 
@@ -767,7 +802,7 @@ var ENGINE = (function () {
       + '<rect x="176" y="44" width="8" height="' + (154 + X) + '" fill="url(#gPost)"/>'
       + '<path d="M180 15 184.5 38H175.5Z" fill="url(#gPost)"/><circle cx="180" cy="13" r="3.4" fill="#f3d58c" stroke="#76530f" stroke-width=".8"/>'
       + '<path d="M166 83Q180 90 194 83L195 87Q180 95 165 87Z" fill="url(#gBrass)" stroke="#76530f" stroke-width=".8"/><path d="M180 87V93" stroke="#3e0a17" stroke-width="1.4"/>';
-    const robo = S.way === 'luck';
+    const robo = !premiere && S.way === 'luck';
     h += '<g class="genie" id="genieG" transform="translate(2 ' + (141 + X) + ') scale(1.15)" tabindex="0" role="button" aria-label="' + (robo ? 'The robot' : 'The genie') + ': the challenge, the prize and the options"><rect x="4" y="0" width="94" height="72" fill="transparent"/>'
       + (robo ? ROBOT_CLOUD : '<g class="cloud"><path d="M80 47C75 42 83 38 79 32" fill="none" stroke="#62d9c7" stroke-width="3" stroke-linecap="round" opacity=".7"/>'
       + '<circle cx="70" cy="22" r="9" fill="#62d9c7" opacity=".85"/><circle cx="81" cy="16" r="11" fill="#62d9c7" opacity=".92"/><circle cx="91" cy="23" r="6.5" fill="#62d9c7" opacity=".8"/><circle cx="79" cy="27" r="8" fill="#62d9c7" opacity=".85"/>'
@@ -867,7 +902,7 @@ var ENGINE = (function () {
     const m = svg.getScreenCTM && svg.getScreenCTM();
     if (!m || !w || !h) return;
     ctx.setTransform(m.a * dpr, m.b * dpr, m.c * dpr, m.d * dpr, (m.e - r.left) * dpr, (m.f - r.top) * dpr);   // scene units from here
-    if (!reduce.matches && S.way !== 'luck') {                    // the turquoise smoke curling up from the lamp into the cloud
+    if (!reduce.matches && (premiere || S.way !== 'luck')) {                    // the turquoise smoke curling up from the lamp into the cloud
       for (let i = 0; i < 4; i++) {
         const q = (now / 2600 + i / 4) % 1, lx = 80 - 3 * Math.sin(q * 6.3 + i), ly = 47 - 17 * q;
         ctx.globalAlpha = .32 * (1 - q); ctx.fillStyle = '#62d9c7';
@@ -875,7 +910,7 @@ var ENGINE = (function () {
       }
       ctx.globalAlpha = 1;
     }
-    if (!trick()) return;
+    if (!timed() && !(phase === 'done' && lastPremiere)) return;    // the clock, and the ghost, only in a premiere
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.globalAlpha = phase === 'ready' ? .55 : 1; ctx.fillStyle = '#fbe5a0'; ctx.font = '600 17px ' + DISP;
     ctx.fillText(ENGINE.timeWords(s.step) + ' s', 8, 8); ctx.globalAlpha = 1;
@@ -916,6 +951,7 @@ var ENGINE = (function () {
   }
   cv.addEventListener('pointerdown', e => {
     if (e.button > 0 || phase === 'done') return;
+    if (needOffer()) { openOffer(); return; }                                     // a lantern met for the first time: premiere, or just play
     const p = toSvg(e);
     if (view !== null) { view = null; render(); dirty = true; return; }           // a touch puts a weighing seen again away
     const id = hitCoin(p);
@@ -970,6 +1006,7 @@ var ENGINE = (function () {
   svg.addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const c = e.target.closest && e.target.closest('.coin'), g = e.target.closest && (e.target.closest('.genie') || e.target.closest('.prize'));
+    if ((c || g) && needOffer()) { e.preventDefault(); openOffer(); return; }
     if (c && phase !== 'done') { e.preventDefault(); send(+c.dataset.id); }
     else if (g) { e.preventDefault(); openGenie(); }
   });
@@ -1031,8 +1068,9 @@ var ENGINE = (function () {
   }
   weighsEl.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.act === 'reset') { newLevel(S.li); return; }                    // start this lantern again
+    if (b.dataset.act === 'reset') { if (timed() && phase === 'play') openLeave(); else newLevel(S.li); return; }   // start this lantern again
     if (phase === 'done') return;
+    if (needOffer()) { openOffer(); return; }
     const i = +b.dataset.i;
     if (i < s.hist.length) { view = view === i ? null : i; render(); dirty = true; return; }   // a weighing made: see it again
     if (view !== null) { view = null; render(); dirty = true; }
@@ -1063,9 +1101,10 @@ var ENGINE = (function () {
       const rw = s.refused && lv.refused ? lv.refused : lv.reward;
       pic = icon(rw.icon); title = rw.name; line = r.friend ? 'Your friend’s scales could not hide it.' : rw.line;
       if (r.luck && !s.refused && r.open > 1) line += '<small class="luck">Won with luck: ' + (LV.both ? nw(r.open) + ' possibilities were still open.' : 'it could still have been any of ' + nw(r.open) + ' coins.') + '</small>';
-      if (proof) keepRow = '<p class="time">FINISHED ' + time + 's</p>'
-        + (keepable ? '<div class="row keep"><button class="btn primary" data-act="keep" id="keep-btn">Put it on the board</button><button class="btn" data-act="challenge" id="challenge" hidden>Challenge someone</button></div>' : '')
-        + '<p class="small" id="keep-state">' + (plug() ? '' : 'The beach can’t be reached just now, so this time stays on this phone.') + '</p><p class="small" id="made"></p><p class="small" id="share-note"></p>';
+      if (r.premiere && proof) keepRow = '<p class="time">FINISHED ' + time + 's</p>'
+        + '<p class="small" id="keep-state"></p>'
+        + '<div class="row keep"><button class="btn primary" data-act="keep" id="keep-btn" hidden>Try again</button><button class="btn" data-act="challenge" id="challenge" hidden>Challenge someone</button></div>'
+        + '<p class="small" id="made"></p><p class="small" id="share-note"></p>';
       fold = '<details><summary>Why it works</summary><p>' + lv.why + '</p></details>';
     } else {
       pic = icon(r.luck ? 'robot' : 'laugh'); title = r.friend ? 'Your friend wins' : r.luck ? 'Bad luck' : 'The genie laughs';
@@ -1080,6 +1119,7 @@ var ENGINE = (function () {
         if (others.length) ps += '<p>It could also have been ' + listText(others) + '.</p>';
       }
       fold = '<details><summary>Why</summary>' + ps + '<p>' + (r.luck ? lv.hint.replace('Tap the genie', 'Tap the robot') : lv.hint) + '</p></details>';
+      if (r.premiere) { line += '<small class="luck">Your premiere of this lantern is spent: every go now is just play, with no clock.</small>'; keepRow = '<p class="small" id="made"></p>'; }
     }
     const btns = r.win && next
       ? '<button class="btn primary grow" data-act="next">' + icon(next.reward.icon, 'inl') + next.reward.name + '</button><button class="btn" data-act="again" aria-label="Play this lantern again">' + RESET + '</button>'
@@ -1089,29 +1129,51 @@ var ENGINE = (function () {
       if (a === 'next') newLevel(S.li + 1, true);
       else if (a === 'again') newLevel(S.li);
       else if (a === 'lanterns') openAbout();
-      else if (a === 'keep') keep();
+      else if (a === 'keep') { if (lastPremiere) keepPremiere(lastPremiere); }
       else if (a === 'challenge') share(pageLink() + '?track=' + LV.stop + '&ghost=' + keptSlot, 'Beat my ' + time + 's on ' + lv.reward.name + ', in The Genie’s Scales.', '#share-note');
     }, true, closeSheet);
+    sayKeep();
   }
-  /* the board: a win with trickery goes to the plug, at the lantern's stop; the plug names a newcomer, or asks a name's key */
-  function keep() {
-    const g = plug(), btn = $('#keep-btn'), st = $('#keep-state');
-    if (!g || !proof || !btn) return;
-    btn.disabled = true; st.textContent = 'Putting it on the board…';
-    const stop = LV.stop;
-    g.result({ at: stop, line: 'FINISHED ' + time + 's', proof: proof, tries: String(tries || 1), from: get('from') || undefined }).then(r => {
-      const say = (q, t) => { const el = $(q); if (el) el.textContent = t; };
-      if ($('#keep-btn')) $('#keep-btn').disabled = false;
-      if (!r || !r.ok) { say('#keep-state', r && r.quiet ? 'Not kept: the key for that name was not given.' : 'That did not reach the beach: ' + ((r && r.error) || 'no answer') + '.'); return; }
+  /* the board: a premiere won goes to the plug at once, at the lantern's stop, under the name given before it began;
+   * the plug asks a name already on the beach for its key, and a name made for a newcomer is told with its key */
+  let keepNote = { state: '', made: '', share: '', retry: false };
+  function sayKeep() {
+    const set = (q, v) => { const el = $(q); if (el) el.textContent = v; };
+    set('#keep-state', keepNote.state); set('#made', keepNote.made); set('#share-note', keepNote.share);
+    const kb = $('#keep-btn'); if (kb) { kb.hidden = !keepNote.retry; kb.disabled = false; }
+    const ch = $('#challenge'); if (ch) ch.hidden = !keptSlot;
+  }
+  function madeWords(prem, name) {
+    const V = window.beachVoice, g = plug();
+    let m = null;
+    try { m = (prem && prem.made && V && V.made ? V.made({ field: GAME, name: name || prem.name }) : null) || (g && g.made ? g.made() : null); } catch (e) { m = null; }
+    return m && m.key ? 'This phone made you a name, ' + m.name + ', and a key, ' + m.key + '. Note the key to play as ' + m.name + ' on another phone.' : '';
+  }
+  function keepPremiere(prem) {
+    const g = plug(), stop = LV.stop, at = time, run = proof;
+    if (!g || !run || !keepable) { keepNote = { state: 'The beach can’t be reached just now, so this time stays on this phone.', made: '', share: '', retry: false }; sayKeep(); return; }
+    keepNote = { state: 'Putting your premiere on the board…', made: '', share: '', retry: false }; sayKeep();
+    const kb = $('#keep-btn'); if (kb) kb.disabled = true;
+    g.result({ at: stop, line: 'FINISHED ' + at + 's', proof: run, name: prem.name, tries: '1', from: get('from') || undefined }).then(r => {
+      if (!r || !r.ok) {
+        keepNote = { state: r && r.quiet ? 'Not on the board yet: the key for ' + prem.name + ' was not given.' : 'That did not reach the beach: ' + ((r && r.error) || 'no answer') + '.', made: '', share: '', retry: true };
+        sayKeep(); return;
+      }
       put('name', r.name); keptSlot = r.slot || '';
-      const kb = $('#keep-btn'); if (kb) kb.hidden = true;
-      say('#keep-state', '');
-      say('#share-note', r.said ? 'Your time is on the board as ' + r.name + '. The board catches up in a few seconds.' : 'Kept in the room as ' + r.name + '; your best on this lantern still stands on the board.');
-      const made = g.made();
-      if (made) say('#made', 'This phone made you a name, ' + made.name + ', and a key, ' + made.key + '. Note the key to play as ' + made.name + ' on another phone.');
-      const ch = $('#challenge'); if (ch) ch.hidden = !keptSlot;
+      keepNote = { state: '', retry: false, made: madeWords(prem, r.name),
+        share: r.said ? 'Your premiere is on the board as ' + r.name + '. The board catches up in a few seconds.' : 'Kept in the room as ' + r.name + '.' };
+      sayKeep();
       setTimeout(() => { const b = $('#board'); if (b.refresh && b.getAttribute('at') === stop) b.refresh(); wave(); }, 20000);
-    });
+    }, e => { keepNote = { state: 'That did not reach the beach: ' + ((e && e.message) || 'no answer') + '.', made: '', share: '', retry: true }; sayKeep(); });
+  }
+  /* a premiere lost, or left, is spent: the player's own mirror notes that they met the lantern, so no phone offers it
+   * again under that name; the line opens MET, with no time, so no board counts it */
+  function spent(prem) {
+    const V = window.beachVoice, stop = LV.stop;
+    if (!prem) return;
+    keepNote = { state: '', made: madeWords(prem, prem.name), share: '', retry: false };
+    if (!V || !V.say) return;
+    V.say({ field: GAME, at: stop, name: prem.name, text: 'MET ' + new Date().toISOString().slice(0, 10) + ' — a premiere the genie won' }).catch(() => {});
   }
   let LAW = null;
   function pageLink() { return (LAW && LAW.page) || location.origin + location.pathname; }
@@ -1126,6 +1188,7 @@ var ENGINE = (function () {
   // ── the genie's bubble, the lanterns, the sheets ──
   function openGenie() {
     if (phase === 'done' || !sheet.hidden) return;
+    if (needOffer()) { openOffer(); return; }
     const lv = LEVELS[S.li], rw = lv.reward;
     openBubble('<p class="speech" id="sheetTitle">' + lv.say + '</p>'
       + '<div class="prizerow">' + icon(rw.icon) + '<div><b>' + rw.name + '</b><span>' + rw.line + '</span></div></div>',
@@ -1134,14 +1197,85 @@ var ENGINE = (function () {
         else if (b.dataset.act === 'handback') { closeSheet(); send(ENGINE.REFUSE); }
       });
   }
+  /* THE FIRST GO at a lantern, offered before anything is touched and before its challenge is heard: a premiere, or just
+   * play. Just play passes the premiere by, on this phone; a premiere asks a name, then runs on the clock */
+  function openOffer() {
+    if (phase !== 'ready' || !needOffer()) return;
+    const lv = LEVELS[S.li], rw = lv.reward, can = !!(plug() && window.beachVoice && window.beachVoice.enter);
+    openBubble('<p class="speech" id="sheetTitle">' + (can ? 'A lantern you have not met. Will you make this your premiere?' : 'A lantern you have not met, but the beach can’t be reached just now, so a premiere can’t be kept.') + '</p>'
+      + '<div class="prizerow">' + icon(rw.icon) + '<div><b>' + rw.name + '</b><span>' + rw.line + '</span></div></div>'
+      + '<p class="offer">' + (can ? '<b>Premiere:</b> one go against my trickery, timed from the moment you begin, and won, your time goes on this lantern’s board. <b>Just play:</b> no clock, as often as you like, nothing kept; and this lantern’s premiere is gone, on this phone.'
+        : '<b>Just play</b> has no clock and keeps nothing, and this lantern’s premiere is then gone, on this phone. Or come back when the beach answers.') + '</p>',
+      '<div class="row">' + (can ? '<button class="btn primary grow" data-act="premiere">Premiere</button>' : '') + '<button class="btn grow" data-act="just">Just play</button>' + (can ? '' : '<button class="btn grow" data-act="later">Not now</button>') + '</div>', b => {
+        if (b.dataset.act === 'premiere') openNameStep();
+        else if (b.dataset.act === 'just') { S.met[LV.stop] = 'played'; persist(); closeSheet(); $('#state').textContent = stateWords(); openGenie(); }
+        else closeSheet();
+      });
+  }
+  const safeName = v => String(v || '').replace(/[^a-z0-9_ -]/gi, '').replace(/\s+/g, ' ').trim().slice(0, 32);
+  /* THE PREMIERE'S NAME, asked before it begins: the name this phone plays under, else one made up, else the player's own */
+  function openNameStep() {
+    const lv = LEVELS[S.li], V = window.beachVoice, have = safeName((plug() && plug().name()) || get('name'));
+    openSheet('<h2 id="sheetTitle">Your premiere of ' + lv.reward.name + '</h2>'
+      + '<label class="namebox"><span>Your name on the board</span><input id="pname" maxlength="32" autocomplete="nickname" autocapitalize="off" spellcheck="false" value="' + have + '" placeholder="a name of your own"></label>'
+      + '<p class="premiere-note">A name the beach already knows is asked for its key. A new one is made with a key of its own, shown to you at the end. The clock starts as you begin, and the genie’s challenge is read on it.</p>'
+      + '<p class="small" id="pstate"></p>'
+      + '<div class="row"><button class="btn primary grow" data-act="begin">Begin the premiere</button><button class="btn grow" data-act="back">Back</button></div>', b => {
+        if (b.dataset.act === 'back') { closeSheet(); openOffer(); return; }
+        if (b.dataset.act !== 'begin' || b.disabled) return;
+        const box = $('#pname'), st = $('#pstate'), name = safeName(box && box.value);
+        if (!V || !V.enter) { st.textContent = 'The beach can’t be reached just now. Your premiere waits.'; return; }
+        b.disabled = true; st.textContent = 'Asking the beach…';
+        V.enter({ field: GAME, name: name || undefined }).then(r => {
+          if (!r || !r.ok) { b.disabled = false; st.textContent = r && r.quiet ? 'Not begun: the key for ' + (name || 'that name') + ' was not given. Your premiere waits.' : 'The beach did not answer (' + ((r && r.error) || 'no answer') + '). Your premiere waits.'; return; }
+          put('name', r.name);
+          const had = r.standing && r.mirror && plug() ? String(plug().lineAt(r.mirror, LV.stop) || '').trim() : '';
+          if (had) { hadPremiere(r.name, had); return; }
+          startPremiere({ name: r.name, made: !!r.made });
+        }, e => { b.disabled = false; st.textContent = 'The beach did not answer (' + ((e && e.message) || 'no answer') + '). Your premiere waits.'; });
+      }, false, () => { closeSheet(); });
+    if (!have && V && V.propose) V.propose().then(n => { const box = $('#pname'); if (box && !box.value) box.value = safeName(n); }).catch(() => {});
+  }
+  /* a name whose mirror already holds a line at this lantern had its premiere there, on whatever phone */
+  function hadPremiere(name, had) {
+    const won = /^\s*FINISHED\s+(\d+(?:\.\d+)?)/i.exec(had);
+    S.met[LV.stop] = won ? 'won' : 'spent'; if (won) S.prem[LV.stop] = (+won[1]).toFixed(2); persist();
+    $('#state').textContent = stateWords();
+    openSheet('<h2 id="sheetTitle">This premiere was had</h2><p>' + safeName(name) + ' met ' + LEVELS[S.li].reward.name + ' before' + (won ? ', and won it: FINISHED ' + S.prem[LV.stop] + 's.' : '.') + ' Every go now is just play, with no clock.</p>'
+      + '<div class="row"><button class="btn primary grow" data-act="play">Play</button></div>', () => { closeSheet(); openGenie(); }, false, closeSheet);
+  }
+  /* THE PREMIERE BEGINS: the genie's trickery, the clock from this moment, the challenge read on it, the ghost raced */
+  function startPremiere(prem) {
+    closeSheet();
+    premiere = prem; S.met[LV.stop] = 'spent'; persist();              // begun is spent, unless it is won
+    phase = 'ready'; s = ENGINE.start(LV, how()); moves = []; queue = []; view = null; laid = 0; drag = null; proof = ''; keptSlot = ''; keepable = false;
+    phi = 0; vel = 0;
+    buildScene(); drawScene(true); mood(''); render(); setBoard();
+    loadGhost();
+    begin();
+    openGenie();
+  }
+  /* a premiere left before its end is spent, as a lost one is */
+  function openLeave(then) {
+    openSheet('<h2 id="sheetTitle">Your premiere is running</h2><p>Leave it now and it is spent: every go at this lantern after is just play, with no clock.</p>'
+      + '<div class="row"><button class="btn primary grow" data-act="stay">Keep playing</button><button class="btn grow" data-act="leave">Leave it</button></div>', b => {
+        if (b.dataset.act === 'stay') closeSheet();
+        else if (b.dataset.act === 'leave') { const prem = premiere; premiere = null; S.met[LV.stop] = 'spent'; persist(); spent(prem); closeSheet(); newLevel(S.li); if (then) then(); }
+      }, false, closeSheet);
+  }
   function openAbout() {
+    if (timed() && phase === 'play') { openLeave(openAbout); return; }
     if (laid && !ENGINE.over(s)) { laid = 0; dirty = true; }
     const lv = LEVELS[S.li];
-    const lts = LEVELS.map((l, i) => '<button class="lt' + (i === S.li ? ' cur' : '') + '" data-lv="' + i + '" aria-label="' + l.reward.name + (S.solved[l.id] === 1 ? ', won with luck' : S.solved[l.id] ? ', won with trickery' : '') + (i === S.li ? ', the lantern you are on' : '') + '">' + lanternSvg(wonCls(l.id) + (i === S.li ? ' cur' : '')) + icon(l.reward.icon) + '</button>').join('');
+    const metWords = i => { const st = String(i + 1), m = S.met[st]; return m === 'won' ? ', premiere won in ' + S.prem[st] + ' seconds' : m === 'spent' ? ', premiere had' : m === 'played' ? ', premiere passed by' : ', premiere waiting'; };
+    const lts = LEVELS.map((l, i) => '<button class="lt' + (i === S.li ? ' cur' : '') + '" data-lv="' + i + '" aria-label="' + l.reward.name + metWords(i) + (S.solved[l.id] === 1 ? ', won with luck' : S.solved[l.id] ? ', won with trickery' : '') + (i === S.li ? ', the lantern you are on' : '') + '">' + lanternSvg(wonCls(l.id) + (i === S.li ? ' cur' : '')) + icon(l.reward.icon) + '</button>').join('');
     const wayBtn = (w, ic, label) => '<button class="way" data-way="' + w + '" aria-pressed="' + (S.way === w) + '">' + icon(ic) + '<b>' + label + '</b></button>';
-    const waySay = S.way === 'luck' ? 'The robot hides one false coin at the start, so a good guess can win.'
-      : 'The genie hides no coin. Whatever you guess, it was another, until your weighings leave only one: only a sure plan wins. A win this way is timed from your first touch, and can go on the lantern’s board.';
-    const ways = '<div class="wayset"><span>How we play</span><div class="ways">' + wayBtn('luck', 'robot', 'With luck') + wayBtn('genie', 'cloud', 'With trickery') + '</div><p class="way-say">' + waySay + ' Changing it starts this lantern again.</p></div>';
+    const waySay = S.way === 'luck' ? 'The robot hides one false coin at the start, so a good guess can win: the easier way.'
+      : 'The genie hides no coin. Whatever you guess, it was another, until your weighings leave only one: only a sure plan wins.';
+    const ways = '<div class="wayset"><span>How we play, in just play</span><div class="ways">' + wayBtn('genie', 'cloud', 'With trickery') + wayBtn('luck', 'robot', 'With luck') + '</div><p class="way-say">' + waySay + ' No clock either way. Changing it starts this lantern again.</p></div>';
+    const st = String(S.li + 1), m = S.met[st];
+    const here = m === 'won' ? 'Your premiere here: FINISHED ' + S.prem[st] + 's.' : m === 'spent' ? 'You have had your premiere here.' : m === 'played' ? 'You chose just play here, so its premiere has gone on this phone.' : 'This lantern’s premiere is waiting for you.';
+    const prem = '<p class="premiere-note">The first time you meet a lantern you can make it your premiere: one go against the genie’s trickery, timed from when you begin, your time on that lantern’s board. Every other go is just play, with no clock. ' + here + '</p>';
     const marks = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 20 11 10 17 20Z" fill="#62d9c7"/><path d="M15 12 21 22 27 12Z" fill="#62d9c7"/></svg>';
     const how = [
       [chip(7), 'Tap or drag coins onto the dishes.'],
@@ -1155,6 +1289,7 @@ var ENGINE = (function () {
     ].map(r => '<li>' + r[0] + '<span>' + r[1] + '</span></li>').join('');
     openSheet('<h2 id="sheetTitle">The Genie’s Scales</h2><div class="lts">' + lts + '</div>'
       + '<p class="cur-name">' + lv.reward.name + '<span>Lantern ' + nw(S.li + 1) + ' of six. Tap another to go there.</span></p>'
+      + prem
       + ways
       + '<details open><summary>How to play</summary><ul class="how">' + how + '</ul></details>'
       + '<label class="toggle">Scratch paper<input type="checkbox" id="optScratch"' + (S.scratch ? ' checked' : '') + '></label>'
@@ -1214,7 +1349,7 @@ var ENGINE = (function () {
     const has = ENGINE.STOPS.indexOf(LV.stop) >= 0, b = $('#board');
     $('#board-wrap').hidden = !has;
     if (!has) return;
-    $('#board-what').textContent = LEVELS[S.li].reward.name + ', won with trickery';
+    $('#board-what').textContent = LEVELS[S.li].reward.name + ': premieres won, the fastest first';
     if (b.getAttribute('at') !== LV.stop) { b.setAttribute('at', LV.stop); if (b.refresh) b.refresh(); }
   }
   $('#board-all').addEventListener('click', function () {
@@ -1234,17 +1369,18 @@ var ENGINE = (function () {
       $('#wave').textContent = 'The wave: ' + w.count + (w.count === 1 ? ' player has' : ' players have') + ' kept a run here' + (at >= 0 ? '; you were the ' + ord(at + 1) + ' to come' : '') + '.';
     }).catch(() => {});
   }
-  /* the ghost, with trickery: the lantern's best run (or the one a challenge link names), re-run beside yours */
+  /* the ghost, in a premiere: the lantern's best premiere (or the one a challenge link names), re-run beside yours */
   let ghostAsked = !!(askedStop && ghostSlot);
   function ghostFrom(name, proofText) {
     const r = ENGINE.decode(proofText); if (!r || r.day !== LV.stop || !ENGINE.rerun(proofText).ok) return;
     const at = {}; r.moves.forEach(m => { at[Math.floor(m / ENGINE.M)] = m % ENGINE.M; });
     ghost = { name: name, moves: at, s: ENGINE.start(LV) };
+    if (phase === 'play') while (ghost.s.step < s.step && !ENGINE.over(ghost.s)) ghost.s = ENGINE.step(LV, ghost.s, ghost.moves[ghost.s.step] || 0);   // it arrived late: catch it up
   }
   function loadGhost() {
     ghost = null;
-    if (!plug() || !trick() || ENGINE.STOPS.indexOf(LV.stop) < 0) return;
-    const stop = LV.stop, take = (name, text) => { if (LV.stop === stop && trick()) ghostFrom(name, text); };
+    if (!plug() || !timed() || ENGINE.STOPS.indexOf(LV.stop) < 0) return;
+    const stop = LV.stop, take = (name, text) => { if (LV.stop === stop && timed()) ghostFrom(name, text); };
     if (ghostAsked && askedStop === +stop) {
       ghostAsked = false;
       plug().room({ n: 500 }).then(r => { const hit = r && r.ok ? r.lines.filter(x => x.slot === ghostSlot)[0] : null; if (hit) take(hit.name || 'a visitor', hit.proof); }).catch(() => {});
