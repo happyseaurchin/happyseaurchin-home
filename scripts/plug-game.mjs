@@ -178,7 +178,7 @@ check('the engine touches no page, clock or chance', () => {
   assert(!bad.length, 'it uses ' + bad.join(', '));
   return 'none';
 });
-let STOPS = null, UNIT = 'day', UNITS = 'days';   // a game of stops (below, at DAYS) is known once the engine stands
+let STOPS = null, UNIT = 'day', UNITS = 'days', PREMIERES = false;   // a game of stops (below, at DAYS) is known once the engine stands
 check('the engine runs on its own and offers what the checks call', () => {
   const ctx = vm.createContext({});
   vm.runInContext('Math.random = function () { throw new Error("Math.random in the engine"); }; Date = function () { throw new Error("Date in the engine"); }; Date.now = Date;', ctx);
@@ -189,12 +189,17 @@ check('the engine runs on its own and offers what the checks call', () => {
   assert(!missing.length, 'ENGINE lacks ' + missing.join(', '));
   assert(E.RATE === 60, 'RATE is ' + E.RATE + ', not 60 steps a second');
   assert(typeof E.VERSION === 'string' && /^[a-z][a-z0-9-]{0,15}$/.test(E.VERSION), 'VERSION is not a short lowercase name: ' + E.VERSION);
-  assert(Number.isInteger(E.LIMIT) && E.LIMIT > 0 && E.LIMIT <= 3 * 60 * 60, 'LIMIT is not a whole number of steps up to three minutes');
+  /* a game of PREMIERES (ways:plug 4.6) keeps on its boards each player's first go at a stop, timed from when it begins,
+     the thinking included (The Genie's Scales, 29 Nov 2026), so its patience may run to an hour; any other run is out of
+     time by three minutes, as QUICK asks */
+  PREMIERES = E.PREMIERE === true;
+  if (PREMIERES) assert(E.STOPS !== undefined, 'PREMIERE names a game of premieres, but its engine names no stops: a first go is at a stop');
+  assert(Number.isInteger(E.LIMIT) && E.LIMIT > 0 && E.LIMIT <= (PREMIERES ? 60 : 3) * 60 * 60, PREMIERES ? 'LIMIT is not a whole number of steps up to an hour' : 'LIMIT is not a whole number of steps up to three minutes');
   if (E.STOPS !== undefined) {
     assert(Array.isArray(E.STOPS) && E.STOPS.length >= 1 && E.STOPS.length <= 9 && E.STOPS.every((x) => /^[1-9]$/.test(String(x))), 'STOPS is not a list of stops, 1 to 9');
     STOPS = E.STOPS.map(String); UNIT = 'stop'; UNITS = 'stops';
   }
-  return E.VERSION + ', ' + E.RATE + ' steps a second, out of time at ' + E.LIMIT + (STOPS ? ', a game of stops: ' + STOPS.join(', ') : '');
+  return E.VERSION + ', ' + E.RATE + ' steps a second, out of time at ' + E.LIMIT + (STOPS ? ', a game of stops: ' + STOPS.join(', ') : '') + (PREMIERES ? ', of premieres' : '');
 });
 
 function dayOf(d) { return String(d.getUTCFullYear()) + (Math.floor(d.getUTCMonth() / 3) + 1) + (d.getUTCMonth() % 3 + 1) + (Math.floor((d.getUTCDate() - 1) / 7) + 1) + ((d.getUTCDate() - 1) % 7 + 1) + '00'; }
@@ -317,6 +322,7 @@ if (ON_BEACH) {
       assert(named.length, 'its engine names stops but its law has no line \'stops: 1 <name> · 2 <name> · …\'');
       assert(named.map((s) => s.at).join(',') === STOPS.join(','), 'its law names the stops ' + named.map((s) => s.at).join(', ') + ' and its engine ' + STOPS.join(', '));
     } else if (E) assert(!named.length, 'its law names stops but its engine draws a level a day: a game of stops names them in ENGINE.STOPS');
+    if (PREMIERES) assert(find('premiere'), 'its engine keeps premieres but its law has no line \'premiere: …\' saying how');
     return 'board: ' + find('board') + (named.length ? ' · stops: ' + named.map((s) => s.at + ' ' + s.name).join(' · ') : '') + ' · page: ' + pg;
   });
   check('the page line names where it plays', () => {
