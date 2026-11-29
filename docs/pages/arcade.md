@@ -7,6 +7,7 @@ the arcade's front door (26 Oct 2026; the game-arcade proposal's build order at 
 - **The eyebrow** reads 'happyseaurchin's arcade · games on the beach'.
 - **The make line**, under the lede, always stands. It points first at `ways:arcade` (through `/explain?block=ways:arcade`), the beach's own way from the first read to a line on this shelf. Beside it, it names Matthew's Arcade, his own shelf of quick one-move games at https://phenomemental.github.io/happyseaurchin-beach/arcade.html, and adds his guide (`make.html`) once `spine:arcade`'s root names it. Until then the line showed only when that root named his guide, which it called 'the Arcade's own guide'.
 - **The foot** calls `spine:arcade` Matthew's catalogue for his own Arcade, with its door linked, and each of its games on the shelf is labelled 'Matthew's Arcade, spine:arcade'.
+- **A game of stops** (the same day, for The Genie's Scales): where `/api/board` answers `stop` and `stops`, the card claims no daily level ('A game · pick any, each with its own board'), its button reads '▶ Play', and its counts, its top three and its note speak of its first stop by name ('on the first lantern') instead of today.
 
 The teaching was corrected the same hour, each prior text archived:
 

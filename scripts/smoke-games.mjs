@@ -158,7 +158,8 @@ try {
       return 'skipped: its engine offers no level and bot (not the Arcade\'s shape), so no run can be played for it here; its own flight proves the keep (Forage, games-forage.md)';
     const before = writes;
     const kept = await f.evaluate(async () => {
-      const g = window.beachGame, E = window.ENGINE, day = g.today(), L = await g.law();
+      /* a game of stops (ENGINE.STOPS) keeps its run at its first stop, a daily game at today */
+      const g = window.beachGame, E = window.ENGINE, day = (Array.isArray(E.STOPS) && E.STOPS.length ? String(E.STOPS[0]) : g.today()), L = await g.law();
       const b = E.bot(E.level(day)), proof = E.encode(day, b.steps, b.moves), r = E.rerun(proof);
       const line = L.board.word === 'FINISHED' ? 'FINISHED ' + r.time + 's' : L.board.word + ' ' + r.steps;
       const out = await g.result({ at: day, line, proof, tries: '1' });

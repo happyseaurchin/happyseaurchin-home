@@ -539,8 +539,10 @@ function roomItem(x){
 function gameCard(g, b){
   const li = document.createElement('li'); li.className = 'game';
   const page = (b && b.page) || g.page, room = (b && b.room) || g.room || 'pool:' + g.game, title = g.title || (b && b.title) || g.game.split('-').map(cap).join(' ');
-  const daily = !(b && b.missing);   // nothing on the beach (no law, no room): no daily level is claimed for it
-  let html = '<div class="cab"><p class="kind">A game' + (daily ? ' · a new level every day' : '') + ' · listed by ' + esc(g.by) + '</p>' +
+  const daily = !(b && b.missing) && !(b && b.stop);   // nothing on the beach (no law, no room), or a game of stops: no daily level is claimed for it
+  /* a game of stops (its law's 'stops:' line, /api/board answering stop and stops): the door shows its first stop's board, named */
+  const stop = b && b.stop ? b.stop : null, when = stop ? 'on ' + stop.name.replace(/^./, c => c.toLowerCase()) : 'today';
+  let html = '<div class="cab"><p class="kind">A game' + (daily ? ' · a new level every day' : stop ? ' · pick any, each with its own board' : '') + ' · listed by ' + esc(g.by) + '</p>' +
     '<h3><a href="' + esc(page) + '">' + esc(title) + '</a></h3></div>' +
     (g.what ? '<p class="what">' + esc(cap(g.what)) + '</p>' : '') +
     '<a class="play" href="' + esc(page) + '">' + (daily ? '▶ Play today’s' : '▶ Play') + '</a>';
@@ -550,17 +552,17 @@ function gameCard(g, b){
   }
   /* a score kept in the room links to race it as a ghost (ways:plug 3.7), unless the game's law says 'ghost: none' (Coil) */
   const top = b.top.slice(0, 3), ghost = r => b.ghost !== false && b.source === 'room' && r.slot ? esc(page) + '?track=' + esc(b.day) + '&amp;ghost=' + esc(r.slot) : '';
-  html += '<p class="count">' + (b.runs ? b.runs + (b.runs === 1 ? ' run' : ' runs') + ' by ' + b.players + (b.players === 1 ? ' player' : ' players') + ' today' : 'No runs today yet') + '</p>';
+  html += '<p class="count">' + (b.runs ? b.runs + (b.runs === 1 ? ' run' : ' runs') + ' by ' + b.players + (b.players === 1 ? ' player' : ' players') + ' ' + when : 'No runs ' + when + ' yet') + '</p>';
   if (b.ranked === false) html += '<p class="none">No law for ' + esc(title) + ' stands on the beach yet, so the door doesn’t rank its runs: <a href="' + esc(page) + '">see the board on its page</a>.</p>';
   else if (top.length) html += '<ol class="ten">' + top.map(r => { const href = ghost(r);
       return '<li><span class="who">' + esc(r.name) + '</span><span class="score">' + (href ? '<a href="' + href + '" title="race this ghost on today’s level">' + esc(scoreWords(r)) + '</a>' : esc(scoreWords(r))) + tries(r.tries) + '</span></li>'; }).join('') + '</ol>' +
     '<a class="ten-more" href="' + esc(page) + '">See the ten on its page →</a>';
-  else html += '<p class="none">No run today yet: the first is yours to make.</p>';
+  else html += '<p class="none">No run ' + when + ' yet: the first is yours to make.</p>';
   html += '<h4>The room · <code>' + esc(room) + '</code></h4><ul class="room"></ul>' +
     '<form class="say"><textarea rows="2" maxlength="2000" placeholder="Say something about ' + esc(title) + '"></textarea>' +
     '<div class="row"><input type="text" maxlength="32" placeholder="your name" aria-label="your name" autocomplete="nickname"><button type="submit">Leave a line</button></div>' +
     '<p class="status"></p></form>' +
-    '<p class="note">' + (b.ranked === false ? '' : (b.source === 'mirrors' ? 'Each player’s best today as their own mirror keeps it' : 'Each player’s best today as the game’s room keeps it') + ': a claim, re-run by nobody on this page; the game’s own page re-runs every run it shows. ' + (top.some(r => ghost(r)) ? 'Tap a score to race that ghost. ' : '')) +
+    '<p class="note">' + (b.ranked === false ? '' : (b.source === 'mirrors' ? 'Each player’s best ' + when + ' as their own mirror keeps it' : 'Each player’s best ' + when + ' as the game’s room keeps it') + ': a claim, re-run by nobody on this page; the game’s own page re-runs every run it shows. ' + (top.some(r => ghost(r)) ? 'Tap a score to race that ghost. ' : '')) +
     'A line left here goes into the game’s room on the beach, open to everyone, as on the game’s own page.</p>';
   li.innerHTML = html;
   const list = li.querySelector('.room');

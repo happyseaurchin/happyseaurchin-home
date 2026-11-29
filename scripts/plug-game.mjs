@@ -8,6 +8,9 @@
  *   node scripts/plug-game.mjs <game> --no-beach        leave out the family's checks on the beach (a draft not yet founded)
  *   node scripts/plug-game.mjs <game> --by <handle>     check, and read the ticket in the maker's name
  *   node scripts/plug-game.mjs <game> --plug --by <handle> [--thread spine:<game>-plug] [--free '<where David said so>']
+ *   node scripts/plug-game.mjs <game> --files files:<game>:<n> …   take the page from a later version's own block, handed in
+ *                                                       beside the first where the first is latched to a key the plugging
+ *                                                       hand cannot write whole (lane bridge-factory.1, 29 Nov 2026)
  *                                                       check, see it is paid for, then write games/<game>/ and games/list.json
  *
  * THE CHECKS, in the kit's order: the page taken whole matches the sha256 its maker gave; it is one file that loads the
@@ -54,7 +57,9 @@ if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(GAME)) {
 }
 const FILE = opt('--file'), ON_BEACH = !args.includes('--no-beach'), PLUGGING = args.includes('--plug');
 const BY = opt('--by'), THREAD = opt('--thread') || 'spine:' + GAME + '-plug', FREE = opt('--free');
-if (PLUGGING && (FILE || !ON_BEACH)) { console.error('plugging takes the page from files:' + GAME + ' on the beach, checked whole'); process.exit(2); }
+const FILES = opt('--files') || 'files:' + GAME;
+if (!/^files:[a-z0-9][a-z0-9:-]{0,96}$/.test(FILES) || FILES.indexOf('files:' + GAME) !== 0) { console.error('--files names a block of this game: files:' + GAME + ' or files:' + GAME + ':<n>'); process.exit(2); }
+if (PLUGGING && (FILE || !ON_BEACH)) { console.error('plugging takes the page from ' + FILES + ' on the beach, checked whole'); process.exit(2); }
 if (PLUGGING && !/^[A-Za-z0-9_ -]{1,32}$/.test(BY || '')) { console.error('plugging names its maker: --by <handle>'); process.exit(2); }
 if (args.includes('--free') && !(FREE && FREE.trim() && !FREE.startsWith('--'))) { console.error('--free names where David said this game is free'); process.exit(2); }
 
@@ -79,18 +84,18 @@ let page = '', given = { sha: '', bytes: 0 }, source = '';
 if (FILE) {
   page = readFileSync(FILE, 'utf8'); source = FILE;
 } else {
-  const f = await read('files:' + GAME);
-  check('the page stands at files:' + GAME + ' 1', () => {
-    assert(f && f['1'] && typeof f['1'] === 'object', 'no files:' + GAME + ' with the page at 1 and its parts beneath');
+  const f = await read(FILES);
+  check('the page stands at ' + FILES + ' 1', () => {
+    assert(f && f['1'] && typeof f['1'] === 'object', 'no ' + FILES + ' with the page at 1 and its parts beneath');
     const parts = [];
     for (let d = 1; d <= 9; d++) { const p = f['1'][String(d)]; if (p == null) break; assert(typeof p === 'string', 'part 1.' + d + ' is not text'); parts.push(p); }
-    assert(parts.length, 'no parts beneath files:' + GAME + ' 1');
+    assert(parts.length, 'no parts beneath ' + FILES + ' 1');
     parts.forEach((p, i) => assert(bytes(p) <= 65536, 'part 1.' + (i + 1) + ' is ' + bytes(p) + ' bytes'));
     page = parts.join('');
     const v = voiceOf(f['1']);
     given.sha = ((/sha256\s+([0-9a-f]{64})/i.exec(v) || [])[1] || '').toLowerCase();
     given.bytes = +(((/([\d,]+)\s*bytes/i.exec(v) || [])[1] || '0').replace(/,/g, ''));
-    source = 'files:' + GAME + ' 1 (' + parts.length + (parts.length === 1 ? ' part' : ' parts') + ')';
+    source = FILES + ' 1 (' + parts.length + (parts.length === 1 ? ' part' : ' parts') + ')';
     return source;
   });
 }
@@ -173,6 +178,7 @@ check('the engine touches no page, clock or chance', () => {
   assert(!bad.length, 'it uses ' + bad.join(', '));
   return 'none';
 });
+let STOPS = null, UNIT = 'day', UNITS = 'days';   // a game of stops (below, at DAYS) is known once the engine stands
 check('the engine runs on its own and offers what the checks call', () => {
   const ctx = vm.createContext({});
   vm.runInContext('Math.random = function () { throw new Error("Math.random in the engine"); }; Date = function () { throw new Error("Date in the engine"); }; Date.now = Date;', ctx);
@@ -184,11 +190,20 @@ check('the engine runs on its own and offers what the checks call', () => {
   assert(E.RATE === 60, 'RATE is ' + E.RATE + ', not 60 steps a second');
   assert(typeof E.VERSION === 'string' && /^[a-z][a-z0-9-]{0,15}$/.test(E.VERSION), 'VERSION is not a short lowercase name: ' + E.VERSION);
   assert(Number.isInteger(E.LIMIT) && E.LIMIT > 0 && E.LIMIT <= 3 * 60 * 60, 'LIMIT is not a whole number of steps up to three minutes');
-  return E.VERSION + ', ' + E.RATE + ' steps a second, out of time at ' + E.LIMIT;
+  if (E.STOPS !== undefined) {
+    assert(Array.isArray(E.STOPS) && E.STOPS.length >= 1 && E.STOPS.length <= 9 && E.STOPS.every((x) => /^[1-9]$/.test(String(x))), 'STOPS is not a list of stops, 1 to 9');
+    STOPS = E.STOPS.map(String); UNIT = 'stop'; UNITS = 'stops';
+  }
+  return E.VERSION + ', ' + E.RATE + ' steps a second, out of time at ' + E.LIMIT + (STOPS ? ', a game of stops: ' + STOPS.join(', ') : '');
 });
 
 function dayOf(d) { return String(d.getUTCFullYear()) + (Math.floor(d.getUTCMonth() / 3) + 1) + (d.getUTCMonth() % 3 + 1) + (Math.floor((d.getUTCDate() - 1) / 7) + 1) + ((d.getUTCDate() - 1) % 7 + 1) + '00'; }
 const DAYS = []; for (let i = 0; i < 730; i++) DAYS.push(dayOf(new Date(Date.UTC(2026, 0, 1) + i * 86400000)));
+/* A GAME OF STOPS (ways:plug 4.1: its spine one deep, its stops at 1 to 9): its engine names them, ENGINE.STOPS, the
+   addresses its levels stand at ('1', '2' …), and every check a daily game runs over its days runs over its stops,
+   each one, so a player picks any stop and each keeps its own board (The Genie's Scales' lanterns, lane
+   bridge-factory.1, 29 Nov 2026, at David's 'I definitely need to be able to go through the different puzzles') */
+const AT = STOPS || DAYS;
 function whole(x, path = '') {
   if (typeof x === 'number') { if (!Number.isInteger(x)) throw new Error('not a whole number at ' + (path || 'the top') + ': ' + x); return; }
   if (Array.isArray(x)) return x.forEach((v, i) => whole(v, path + '[' + i + ']'));
@@ -201,28 +216,28 @@ function play(lv, move, limit) {   // no input (move 0 on every step) or the mov
 }
 const bots = {};
 if (E) {
-  check('the same day always draws the same level, in whole numbers, every day of 2026 and 2027', () => {
-    for (const d of DAYS) {
+  check(STOPS ? 'the same stop always draws the same level, in whole numbers, every stop' : 'the same day always draws the same level, in whole numbers, every day of 2026 and 2027', () => {
+    for (const d of AT) {
       const a = JSON.stringify(E.level(d)), b = JSON.stringify(E.level(d));
       assert(a === b, d + ' drew two levels');
       whole(JSON.parse(a), d);
     }
-    assert(JSON.stringify(E.level(DAYS[0])) !== JSON.stringify(E.level(DAYS[1])), 'two days drew the same level');
-    return DAYS.length + ' days';
+    if (AT.length > 1) assert(JSON.stringify(E.level(AT[0])) !== JSON.stringify(E.level(AT[1])), 'two ' + UNITS + ' drew the same level');
+    return AT.length + ' ' + (AT.length === 1 ? UNIT : UNITS);
   });
-  check('a good player finishes every third day inside thirty seconds', () => {
+  check(STOPS ? 'a good player finishes every stop inside thirty seconds' : 'a good player finishes every third day inside thirty seconds', () => {
     let worst = 0, sum = 0, n = 0;
-    for (const d of DAYS.filter((_, i) => i % 3 === 0)) {
+    for (const d of (STOPS || DAYS.filter((_, i) => i % 3 === 0))) {
       const b = E.bot(E.level(d));
       assert(b && Array.isArray(b.moves) && Number.isInteger(b.steps), d + ': the good player (ENGINE.bot) does not finish');
       assert(b.steps <= 30 * E.RATE, d + ': the good player took ' + E.timeWords(b.steps) + ' s');
       bots[d] = b; worst = Math.max(worst, b.steps); sum += b.steps; n++;
     }
-    return n + ' days, ' + E.timeWords(Math.round(sum / n)) + ' s on average, ' + E.timeWords(worst) + ' s at worst';
+    return n + ' ' + (n === 1 ? UNIT : UNITS) + ', ' + E.timeWords(Math.round(sum / n)) + ' s on average, ' + E.timeWords(worst) + ' s at worst';
   });
   check('doing nothing never finishes, or only far slower than playing', () => {   // ways:arcade 6: a level that plays itself makes every line a lie
     let slowest = Infinity;
-    for (const d of Object.keys(bots).filter((_, i) => i % 2 === 0)) {
+    for (const d of Object.keys(bots).filter((_, i) => STOPS || i % 2 === 0)) {
       const at = play(E.level(d), 0, E.LIMIT);
       if (at) { assert(at >= 2.5 * bots[d].steps, d + ': no input finished in ' + E.timeWords(at) + ' s, the good player in ' + E.timeWords(bots[d].steps) + ' s'); slowest = Math.min(slowest, at / bots[d].steps); }
     }
@@ -230,7 +245,7 @@ if (E) {
   });
   check('making the move on every step never finishes, or only far slower than playing', () => {
     let slowest = Infinity;
-    for (const d of Object.keys(bots).filter((_, i) => i % 3 === 0)) {
+    for (const d of Object.keys(bots).filter((_, i) => STOPS || i % 3 === 0)) {
       const at = play(E.level(d), 1, E.LIMIT);
       if (at) { assert(at >= 2.5 * bots[d].steps, d + ': the move on every step finished in ' + E.timeWords(at) + ' s, the good player in ' + E.timeWords(bots[d].steps) + ' s'); slowest = Math.min(slowest, at / bots[d].steps); }
     }
@@ -245,7 +260,7 @@ if (E) {
       assert(p.length <= 1500, d + ': a proof of ' + p.length + ' characters');
       assert(new RegExp('^\\d+\\.\\d\\d$').test(r.time), 'the time is not seconds to the hundredth: ' + r.time);
     }
-    return Object.keys(bots).length + ' runs, e.g. ' + E.encode(DAYS[0], bots[DAYS[0]].steps, bots[DAYS[0]].moves);
+    return Object.keys(bots).length + ' runs, e.g. ' + E.encode(AT[0], bots[AT[0]].steps, bots[AT[0]].moves);
   });
   check('a changed run does not', () => {
     for (const d of Object.keys(bots)) {
@@ -257,9 +272,9 @@ if (E) {
         const last = b.moves[b.moves.length - 1], moved = b.moves.slice(0, -1).concat(last + 1 < b.steps ? [last + 1] : []);
         assert(dropped || !E.rerun(E.encode(d, b.steps, moved)).ok, d + ': the last move dropped and moved still re-runs');
       }
-      const other = DAYS[(DAYS.indexOf(d) + 1) % DAYS.length];
-      const there = E.rerun(E.encode(other, b.steps, b.moves));
-      assert(!(there && there.ok && there.day === d), d + ': a run re-runs as another day');
+      const other = AT[(AT.indexOf(d) + 1) % AT.length];
+      const there = other === d ? null : E.rerun(E.encode(other, b.steps, b.moves));
+      assert(!(there && there.ok && there.day === d), d + ': a run re-runs as another ' + UNIT);
     }
     assert(!E.rerun('').ok && !E.rerun('nonsense').ok, 'nonsense re-runs');
     return 'a step added or taken away, the last move dropped, nonsense';
@@ -274,11 +289,17 @@ if (ON_BEACH) {
   check('spine:' + GAME + ' stands at its floor', () => {
     assert(spine, 'no spine:' + GAME + ': a daily game stands on the clock, its root voiced ten underscores deep');
     assert(spine.floor === 10 || spine.floor === 1, 'its floor is ' + spine.floor + ': ten for a daily game, one for a game of stops');
+    /* an engine that names its stops (ENGINE.STOPS) stands one deep, since a player's mirror is founded as deep as the
+       spine and a stop's line said in a ten-deep mirror lands where its board never reads; an engine with no STOPS may
+       stand either way (Ghost Racer's nine racetracks stand one deep, its engine drawing a track at a stop or a day) */
+    if (STOPS) assert(spine.floor === 1, 'its engine names stops but its spine stands ' + spine.floor + ' deep: a game of stops stands one deep, its stops at 1 to 9');
     return 'floor ' + spine.floor + (spine.floor === 10 ? ', on the clock' : ', of stops');
   });
   const lawLines = [];
   (function walk(n) { if (typeof n === 'string') lawLines.push(n); else if (n && typeof n === 'object') Object.keys(n).forEach((k) => walk(n[k])); })(law);
   const find = (w) => { for (const l of lawLines) { const m = new RegExp('^\\s*' + w + '\\s*:\\s*(.+)$', 'i').exec(l); if (m) return m[1].trim(); } return ''; };
+  /* the law's stops line, 'stops: 1 <name> · 2 <name> · …', read as the arcade reads it (stopsOf in api/board.js) */
+  const stopsOf = (text) => String(text || '').split('·').map((x) => /^\s*([1-9])\b\s*(.*?)\s*$/.exec(x)).filter(Boolean).map((m) => ({ at: m[1], name: m[2] || 'stop ' + m[1] }));
   check('the law says what the plug reads', () => {
     assert(law, 'no function:' + GAME + ' (nor game:' + GAME + ')');
     assert(/^game$/i.test(find('mode')), 'no line \'mode: game\'');
@@ -289,7 +310,14 @@ if (ON_BEACH) {
     assert(find('proof'), 'no line \'proof: …\' saying how a run is kept and checked');
     const pg = find('page');
     assert(/^https:\/\/\S+$/.test(pg), 'no line \'page: https://…\'');
-    return 'board: ' + find('board') + ' · page: ' + pg;
+    /* a game of stops names them in its law as its engine does, read as the arcade reads them (api/board.js), each
+       with the name a player picks it by; a daily game names none (ways:plug 4.6) */
+    const named = stopsOf(find('stops'));
+    if (STOPS) {
+      assert(named.length, 'its engine names stops but its law has no line \'stops: 1 <name> · 2 <name> · …\'');
+      assert(named.map((s) => s.at).join(',') === STOPS.join(','), 'its law names the stops ' + named.map((s) => s.at).join(', ') + ' and its engine ' + STOPS.join(', '));
+    } else if (E) assert(!named.length, 'its law names stops but its engine draws a level a day: a game of stops names them in ENGINE.STOPS');
+    return 'board: ' + find('board') + (named.length ? ' · stops: ' + named.map((s) => s.at + ' ' + s.name).join(' · ') : '') + ' · page: ' + pg;
   });
   check('the page line names where it plays', () => {
     const pg = find('page');
@@ -340,7 +368,7 @@ if (PLUGGING) {
   writeFileSync(join(dir, 'game.html'), hosted);
   writeFileSync(join(dir, 'index.html'), framePage({ game: GAME, title, what, by: BY }));
   const entry = { game: GAME, title, what, by: BY, page: SITE + '/games/' + GAME, law: law ? 'function:' + GAME : '', room: 'pool:' + GAME,
-    files: 'files:' + GAME, sha256: SHA, bytes: bytes(page), hosted: sha256(hosted), thread: THREAD, plugged: new Date().toISOString().slice(0, 10), fee };
+    files: FILES, sha256: SHA, bytes: bytes(page), hosted: sha256(hosted), thread: THREAD, plugged: new Date().toISOString().slice(0, 10), fee };
   const at = list.findIndex((g) => g.game === GAME);
   if (at >= 0) list[at] = entry; else list.push(entry);
   writeFileSync(listPath, JSON.stringify(list, null, 2) + '\n');

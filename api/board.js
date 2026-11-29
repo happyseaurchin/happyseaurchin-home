@@ -25,6 +25,12 @@
  * 'ghost: none' keeps a game whose page rides no ghost and reads no ?ghost=<slot> (ways:plug 3.7), answered ghost:
  * false, so the door offers no ghost to race (Coil, at David's word, 24 Nov 2026, lane coil.2); any other law, true.
  *
+ * A GAME OF STOPS (ways:plug 4.1: its spine one deep, its stops at 1 to 9, each its own board): its law says so in a
+ * line 'stops: 1 <name> · 2 <name> · …', and the door's one read is the board at its FIRST stop, answered with
+ * stop: { at, name } and stops: [{ at, name }] beside the usual fields, day then being that stop's address, so a
+ * player picks any stop on the game's own page and the door shows where everyone starts (The Genie's Scales, lane
+ * bridge-factory.1, 29 Nov 2026, at David's 'I definitely need to be able to go through the different puzzles').
+ *
  * THE ROOM'S LAST LINES ride every answer (recent, the newest three, notes and runs alike), so the door
  * shows what people are saying about a game from the same one read (spine:game-arcade 1.11111168).
  * The day is the beach's clock's, turning at midnight UTC: the first eight digits of the sundial's ten, then
@@ -57,6 +63,10 @@ const nameOf = (s) => String(s || '').replace(/,\s*a (visitor|player)\s*$/i, '')
 const titleOf = (game) => game.split('-').map((w) => w ? w[0].toUpperCase() + w.slice(1) : w).join(' ');
 
 /* ── the law, as the plug reads it (button/game.js parseLaw): lines found by their opening word ── */
+/* a game of stops names them in its law: 'stops: 1 The first lantern · 2 The second lantern · …' (ways:plug 4.2) */
+export function stopsOf(text) {
+  return String(text || '').split('·').map((x) => /^\s*([1-9])\b\s*(.*?)\s*$/.exec(x)).filter(Boolean).map((m) => ({ at: m[1], name: m[2] || 'stop ' + m[1] }));
+}
 export async function readLaw(game) {
   let block = await readBlock('function:' + game), name = 'function:' + game;
   if (!block || typeof block !== 'object') { block = await readBlock('game:' + game); name = 'game:' + game; }
@@ -72,7 +82,7 @@ export function parseLaw(block, name, game) {
   const room = (/^(pool:[a-z0-9][a-z0-9-]*)/i.exec(find('room')) || [, 'pool:' + game])[1].toLowerCase();
   const urls = (lines.join(' ').match(/https?:\/\/[^\s'")\]]+/g) || []).map((u) => u.replace(/[;,.]+$/, ''));
   const page = (/^(https?:\/\/\S+)/.exec(find('page')) || [, urls[0] || ''])[1];
-  return { block: name, mode: find('mode'), room, page, board: { line: b, word, lowest: !/highest first/i.test(b), best: !/last per player/i.test(b), given: !!given }, ghost: !/^none\b/i.test(find('ghost')), title: find('title') || titleOf(game) };
+  return { block: name, mode: find('mode'), room, page, board: { line: b, word, lowest: !/highest first/i.test(b), best: !/last per player/i.test(b), given: !!given }, ghost: !/^none\b/i.test(find('ghost')), title: find('title') || titleOf(game), stops: stopsOf(find('stops')) };
 }
 /* a law that keeps no board line (Matthew's game:<name>) says its order in its SCORE LAW's board sentence:
  * 'The board is each player's best on a wire, fastest first' or '… most rats then fewest swings' — whichever
@@ -169,7 +179,8 @@ export function boardFromRoom(block, law, day) {
 
 export async function boardOf(game, now = new Date()) {
   const law = await readLaw(game);
-  const day = dayAddress(now), room = law ? law.room : 'pool:' + game;
+  const stops = law && law.stops && law.stops.length ? law.stops : null;
+  const day = stops ? stops[0].at : dayAddress(now), room = law ? law.room : 'pool:' + game;
   if (!law) {
     /* a room of runs whose law does not stand yet: its counts and its lines, never an order */
     const block = await readBlock(room);
@@ -185,7 +196,7 @@ export async function boardOf(game, now = new Date()) {
     b = block ? boardFromRoom(block, law, day) : b;
     source = 'room';
   }
-  return { game, title: law.title, page: law.page, room: law.room, law: law.block, board: law.board.line, ghost: law.ghost, ranked: true, day, date: dateWords(now), source, ...b, recent: recentOf(block), read: now.toISOString(), asKept: true };
+  return { game, title: law.title, page: law.page, room: law.room, law: law.block, board: law.board.line, ghost: law.ghost, ranked: true, day, date: dateWords(now), source, ...(stops ? { stop: stops[0], stops } : {}), ...b, recent: recentOf(block), read: now.toISOString(), asKept: true };
 }
 
 export default async function handler(req, res) {
