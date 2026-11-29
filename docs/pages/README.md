@@ -88,7 +88,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [nothing-between-us](nothing-between-us.md) | `nothing-between-us.html` | nothing between us is finished (15 Nov 2026), at `/nothing-between-us`, the crafted page of the document family nothing-between-us, which its law names… |
 | [o-page-unit](o-page-unit.md) | `o-page-unit.html` | the o‑page unit proposal (10 Nov 2026), at `/o-page-unit`, its snazzy view once its law names it at 6 (`/proposal/o-page-unit` is its standard view, d… |
 | [open-build](open-build.md) | `open-build.html` | the Open Build proposal (19 Nov 2026), at `/open-build`, its snazzy view once its law names it at 6 (`/proposal/open-build` is its standard view, draw… |
-| [packages](packages.md) | `packages/`, `real-organic-human/`, `virtual-ai-agents/` | static site sections |
+| [packages](packages.md) | `packages/`, `real-organic-human/` | static site sections (`virtual-ai-agents/` has its own notes since 29 Nov 2026) |
 | [passing-it-on](passing-it-on.md) | `passing-it-on.html` | the passing-it-on proposal (21 Oct 2026), at `/passing-it-on`: |
 | [personal-history](personal-history.md) | `personal-history.html` | the personal-history proposal (9 Nov 2026), at `/personal-history`, its snazzy view, which its law names at 6 (`/proposal/personal-history` is its sta… |
 | [pocket-beach](pocket-beach.md) | `pocket-beach.html` | the pocket-beach proposal (28 Oct 2026), at `/pocket-beach`, its snazzy view once its law names it at 6 (`/proposal/pocket-beach` is its standard view… |
@@ -142,6 +142,8 @@ Each note is what a session needs before it touches that file: what the page is,
 | [vault-js](vault-js.md) | `vault.js` | the vault in the page, two keys (5 Nov 2026, the doors' battery §8 item 21; |
 | [verso](verso.md) | `verso.html` | verso (5 Nov 2026, lane verso.1), at `/verso`: |
 | [verso-schematic](verso-schematic.md) | `verso-schematic.html` | verso's schematic's crafted page (9 Nov 2026, lane verso.2), at `/verso-schematic`, its Snazzy view once its law names it at 6 (`/schematic/verso` is … |
+| [virtual-ai-agents](virtual-ai-agents.md) | `virtual-ai-agents/index.html` | the virtual page (reshaped 29 Nov 2026, lane front-page.1), at `/virtual-ai-agents`: the experiences beside the pscale ecology, the AI wave, Nearly Here and the garden side by side as their heroes, the weave, the animations, the open commons, the beach right now, and its old cards at `/virtual-ai-agents/old` |
+| [virtual-ai-agents-old](virtual-ai-agents-old.md) | `virtual-ai-agents/old.html` | the old virtual page (29 Nov 2026, lane front-page.1), at `/virtual-ai-agents/old`: what the virtual page carried from its cards down until that day, kept whole (the experiences, the connector, the pages to the beach, the directory, the biome, elsewhere and the key vault) |
 | [visual-consistency](visual-consistency.md) | `visual-consistency.html` | the visual-consistency proposal's crafted page, at `/visual-consistency` (in the repository since 17 Nov 2026, #724; `/proposal/visual-consistency` is its standard view… |
 | [water-geometry](water-geometry.md) | `water-geometry.html` | the geometry of water (15 Nov 2026), at `/water-geometry`, its snazzy view, which its law names at 6 (`/proposal/water-geometry` is its standard view,… |
 | [waterline](waterline.md) | `waterline.html` | the waterline proposal (13 Nov 2026), at `/waterline`, its snazzy view, which its law names at 6 (`/proposal/waterline` is its standard view, drawn fr… |
