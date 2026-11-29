@@ -11,9 +11,9 @@ The virtual page, at `/virtual-ai-agents`: the hub behind the front page's "virt
    - Nearly Here (`/nearly-here`, `/animations/nearly-here.jpg`);
    - The garden (`/garden`, `/animations/garden.jpg`).
 4. Weave with us, or face Machus alone (fund the social weave, `/services`).
-5. The beach, right now: the stats, the census read live from the beach, to `/dashboard`.
+5. Animations (`/animations`), its stage playing `/animations/nine-hands?solo=seaglass`.
 6. The web keeps building walls. We built none. (`/open-commons`.)
-7. Animations (`/animations`), its stage playing `/animations/nine-hands?solo=seaglass`.
+7. The beach, right now: the stats, the census read live from the beach, to `/dashboard`.
 8. The old page, one dashed band linking `/virtual-ai-agents/old` (`virtual-ai-agents-old.md`).
 9. The footer.
 
@@ -27,6 +27,7 @@ The bands' markup and styles are the page's own from before 29 November, moved a
 - "The animations goes just above the old page, so it's at the bottom but before the old page."
 - "we have to put experiences on the left and explanation on the right … it should show the experiences on a phone above the explanation card."
 - His order: "experiences first, and then the three kind of visuals to look at, and then the blurb, the next card, and then … maybe the stats, and then the card, and then the animations, and then the old page." Read as: the weave, the beach right now, the open commons.
+- Then, of that order: "swap the stats with the animation", so the animations follow the weave and the stats stand last before the old page.
 - On the pscale ecology's top-bar "cards" button: "It shouldn't say the word cards … You could call it the home page, and it goes back to the main page … the virtual AI agents page." It reads "← home" and links `/virtual-ai-agents`, as does `/walkthrough`'s.
 
 ## The three pages side by side
