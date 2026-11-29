@@ -1,0 +1,1211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/games/bridge.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Genie's Scales</title>
+<meta name="description" content="The Genie's Scales: find the fake coin with a brass balance before the genie's weighings run out. A new lantern every day, the same for everyone.">
+<style>
+/* VOICE a parlour game with a mischievous genie: few words, the puzzle always in view
+   IDEA a money-changer's brass balance on a madder carpet, coins on an indigo cushion, the genie's lamp at its foot
+   PICTURE balance, coins, lamp and answer cups, scaled to fill the screen between the title and the weighings
+   COLOUR madder ground, indigo velvet, gold and brass, the genie's turquoise smoke as the one accent
+   TYPE Reem Kufi for names and buttons; Amiri for the few lines of text (where the device has them; else their fallbacks)
+   LAYOUT one screen: lantern title, small lanterns and info on top; the scene in the middle; the weighings and reset at the
+   foot; below it, the day's board and the room */
+:root{color-scheme:dark;--rug:#5b1323;--rugd:#3e0a17;--ind:#1c2457;--ind2:#2a3478;--gold:#e9bc50;--goldd:#a3761d;--goldl:#fbe5a0;--turq:#62d9c7;--ivory:#f8ecd4;--muted:#e8d6b8;--disp:"Reem Kufi","Trebuchet MS",system-ui,sans-serif;--text:Amiri,"Iowan Old Style","Palatino Linotype",Georgia,serif}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--rug)}
+body{margin:0;min-height:100%;background-color:var(--rug);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cpath d='M28 3 53 28 28 53 3 28Z' fill='none' stroke='%236c1e2f' stroke-width='2'/%3E%3Cpath d='M28 17 39 28 28 39 17 28Z' fill='%234d0f1e'/%3E%3Ccircle cx='28' cy='28' r='1.8' fill='%23e9bc50' fill-opacity='.4'/%3E%3C/svg%3E");color:var(--ivory);font:17px/1.45 var(--text);-webkit-tap-highlight-color:transparent}
+.hem{height:12px;background:var(--ind) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='M0 10 8 2 16 10' fill='none' stroke='%23e9bc50' stroke-width='1.6'/%3E%3C/svg%3E") repeat-x center;border-bottom:2px solid var(--goldd)}
+.app{height:calc(100vh - 14px);height:calc(100svh - 14px);display:flex;flex-direction:column;max-width:720px;margin:0 auto;padding:8px max(14px,env(safe-area-inset-right,0px)) 10px max(14px,env(safe-area-inset-left,0px));-webkit-user-select:none;user-select:none}
+.r1,.r2{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font:600 clamp(26px,7vw,40px)/1.05 var(--disp);letter-spacing:-.01em;color:var(--goldl)}
+.sub{margin:0;font-style:italic;color:var(--muted);font-size:16px;line-height:1.2}
+.lanterns{display:flex;align-items:flex-end;gap:6px;height:40px;padding:0 2px 4px;border:0;background:none;cursor:pointer;flex:none}
+.lan{width:15px;height:23px;--glass:#2b1410;--frame:#a3761d}
+.lan.lit{--glass:#ffcf5a}
+.lan.glow{--glass:#a8722a}
+.lan.cur{--frame:#62d9c7;width:17px;height:26px}
+.stage{flex:1 1 auto;min-height:0;position:relative;margin:2px 0 4px}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-touch-callout:none}
+.state{margin:0 0 6px;min-height:1.35em;text-align:center;font-style:italic;font-size:15px;line-height:1.35;color:var(--muted)}
+.weighs{display:grid;grid-template-columns:repeat(var(--k,3),minmax(0,1fr)) 58px;gap:8px}
+.wb{height:58px;border-radius:14px;border:1px solid rgba(233,188,80,.45);background:var(--ind);color:var(--goldl);font:600 15px/1 var(--disp);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;padding:0}
+.wb svg{width:30px;height:22px}
+.wb.active{background:var(--gold);border-color:var(--goldl);color:#2a1206}
+.wb.later{opacity:.35}
+.wb.spent{color:var(--turq)}
+.wb.viewing{background:var(--ind2);border-color:var(--turq);box-shadow:inset 0 0 0 2px var(--turq)}
+.wb.reset{color:var(--muted)}
+.wb.reset svg{width:26px;height:26px}
+.wb:focus-visible,.lanterns:focus-visible,.btn:focus-visible,summary:focus-visible,.choice:focus-visible{outline:2px solid var(--turq);outline-offset:2px}
+.coin{outline:none}
+.coin .sh{fill:#12082a;opacity:.45}
+.coin.lift .sh{opacity:.25}
+.coin .rim{fill:url(#gGold);stroke:#8b6214;stroke-width:1.2}
+.coin .face{fill:none;stroke:#a3761d;stroke-opacity:.75;stroke-width:1}
+.coin text{font:600 14px var(--disp);fill:#3b1e06;text-anchor:middle;pointer-events:none}
+.coin.true .rim{fill:url(#gSilver);stroke:#7d8797}
+.coin.true text{fill:#2b3446}
+.coin.cleared{opacity:.3}
+.coin .mk{display:none;fill:var(--turq);stroke:#12082a;stroke-width:.8}
+.coin.mh .mh,.coin.ml .ml{display:inline}
+.coin:focus-visible .rim{stroke:var(--turq);stroke-width:3.2}
+.dish .glow{opacity:0}
+.dish.hot .glow{opacity:1}
+.prize{outline:none}
+.prize .ring{opacity:0;fill:none;stroke:var(--turq);stroke-width:2;stroke-dasharray:4 4}
+.dragging .prize .ring,.prize.invite .ring{opacity:.85}
+.prize.hot .ring{opacity:1;stroke-width:3.4;stroke-dasharray:none}
+.prize:focus-visible .ring{opacity:1}
+.genie{outline:none}
+.genie .cloud{transform-box:fill-box;transform-origin:center}
+.genie .ec,.genie .mo,.genie .ms{display:none}
+.genie.smile .eo,.genie.laugh .eo,.genie.happy .eo{display:none}
+.genie.smile .ec,.genie.laugh .ec,.genie.happy .ec,.genie.laugh .mo,.genie.happy .ms,.genie.smile .ms{display:inline}
+.genie .pup{transition:transform .3s}
+.genie.uneasy .pup{transform:translateX(1.3px)}
+.genie.laugh .cloud{animation:laugh .5s ease-in-out 3}
+.genie.no .cloud{animation:shake .35s ease-in-out 2}
+.genie.puff .cloud{animation:puff .45s ease-out}
+.genie:focus-visible .cloud circle,.genie:focus-visible .cloud rect.b{stroke:var(--ivory);stroke-width:1}
+@keyframes puff{0%{transform:scale(.9)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes laugh{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.sheet{position:fixed;inset:0;display:grid;align-items:end;justify-items:center;background:rgba(18,3,9,.55);padding:10px;z-index:10}
+.sheet.light{background:rgba(18,3,9,.16)}
+.sheet[hidden]{display:none}
+.card{width:min(520px,100%);max-height:80%;overflow:auto;background:var(--ind);border:1px solid rgba(233,188,80,.6);border-radius:20px;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.card h2{font:600 24px/1.1 var(--disp);color:var(--goldl);margin:0;text-wrap:balance}
+.card p{margin:4px 0 0}
+.res{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center}
+.res .ic{width:76px;height:76px}
+.ic.inl{width:26px;height:26px;vertical-align:-7px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{min-height:48px;padding:0 16px;border-radius:12px;border:1px solid rgba(233,188,80,.45);background:var(--rugd);color:var(--ivory);font:500 16px var(--disp);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn.primary{background:var(--gold);border-color:var(--goldl);color:#2a1206;font-weight:600}
+.btn svg{width:20px;height:22px}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn[hidden]{display:none}
+.grow{flex:1 1 auto}
+details{margin-top:12px;background:rgba(91,19,35,.45);border:1px solid rgba(233,188,80,.3);border-radius:12px;padding:0 12px}
+summary{cursor:pointer;min-height:42px;display:flex;align-items:center;font:500 15px var(--disp);color:var(--goldl)}
+details p{margin:0 0 10px;font-size:16px}
+.chip{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,#ecc055 50%,#a9791c);color:#3a1d05;font:600 13px/1 var(--disp);vertical-align:-6px;margin:0 2px}
+.how{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.how li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:center;line-height:1.3}
+.how svg{width:32px;height:32px}
+.how .chip{margin:0 auto}
+.how .lpair{display:flex;gap:3px;justify-content:center}
+.how .lpair svg{width:14px;height:22px}
+.how .pill{display:inline-grid;place-items:center;width:34px;height:26px;border-radius:8px;background:var(--gold);color:#2a1206}
+.how .pill svg{width:24px;height:18px}
+.how .spent{background:var(--ind);color:var(--turq);border:1px solid rgba(233,188,80,.45)}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font:500 16px var(--disp);cursor:pointer;border-top:1px solid rgba(233,188,80,.2);margin-top:10px;padding-top:8px}
+.toggle input{appearance:none;-webkit-appearance:none;width:46px;height:26px;flex:none;border-radius:13px;background:var(--rugd);border:1px solid rgba(233,188,80,.5);position:relative;margin:0;cursor:pointer}
+.toggle input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:left .15s}
+.toggle input:checked{background:var(--ind2);border-color:var(--turq)}
+.toggle input:checked::after{left:23px;background:var(--turq)}
+.toggle input:focus-visible{outline:2px solid var(--turq);outline-offset:2px}
+.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.choice{height:84px;border-radius:14px;border:1px solid rgba(233,188,80,.5);background:var(--rugd);color:var(--goldl);display:grid;place-items:center;align-content:center;gap:2px;cursor:pointer;padding:0}
+.choice svg{width:58px;height:42px}
+.choice span{font:500 14px var(--disp);color:var(--muted)}
+.choices.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.choices.two .choice{height:96px}
+.way-say{font-size:15px;color:var(--muted);margin-top:8px!important;line-height:1.3}
+.speech{margin:0;font-style:italic;font-size:19px;line-height:1.35;color:var(--ivory)}
+.prizerow{display:grid;grid-template-columns:60px minmax(0,1fr);gap:12px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(91,19,35,.55);border:1px solid rgba(233,188,80,.3)}
+.prizerow .ic{width:60px;height:60px}
+.prizerow b{display:block;font:500 19px/1.2 var(--disp);color:var(--goldl)}
+.prizerow span{color:var(--muted);font-size:16px;line-height:1.3}
+.sheet.bubble{background:transparent;display:block}
+.sheet.bubble .card{position:fixed;max-height:none;overflow:visible;background:#f8ecd4;color:#2a1206;border:2px solid var(--gold);border-radius:22px;padding:16px 16px 14px;box-shadow:0 8px 28px rgba(18,3,9,.4)}
+.sheet.bubble.above .card::after,.sheet.bubble.below .card::after{content:"";position:absolute;left:calc(var(--tx,40px) - 11px);width:20px;height:20px;background:#f8ecd4;border:2px solid var(--gold);transform:rotate(45deg)}
+.sheet.bubble.above .card::after{bottom:-12px;border-left:0;border-top:0}
+.sheet.bubble.below .card::after{top:-12px;border-right:0;border-bottom:0}
+.bubble .bin{overflow:auto;padding:4px;margin:-4px}
+.bubble .speech{color:#2a1206;font-size:18px;line-height:1.3}
+.bubble .prizerow{grid-template-columns:46px minmax(0,1fr);gap:10px;margin-top:10px;padding:8px 10px;background:rgba(91,19,35,.07);border-color:rgba(163,118,29,.45)}
+.bubble .prizerow .ic{width:46px;height:46px}
+.bubble .prizerow b{font-size:17px;color:#5b1323}
+.bubble .prizerow span{font-size:15px;color:#6b4a2a}
+.bubble .row{margin-top:10px}
+.bubble .btn{min-height:44px;background:transparent;color:#3b1e06;border-color:rgba(163,118,29,.6)}
+.bubble .btn.primary{background:var(--gold);border-color:#a3761d;color:#2a1206}
+.bubble .btn.quiet{border-color:transparent;color:#5b1323}
+.bubble .btn .ic{width:30px;height:18px}
+.bubble .choice{background:rgba(91,19,35,.06);color:#5b1323;border-color:rgba(163,118,29,.6)}
+.bubble .choice span{color:#5b1323}
+.genie .cloud{transition:transform .25s}
+.genie.speaking .cloud{transform:scale(1.18)}
+.lts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:12px 0 2px}
+.lt{display:grid;justify-items:center;gap:4px;padding:8px 0 6px;border-radius:12px;border:1px solid rgba(233,188,80,.3);background:rgba(91,19,35,.55);color:var(--ivory)}
+.lt.cur{border-color:var(--turq);background:var(--ind2)}
+.lt .lan{width:16px;height:24px}
+.lt .ic{width:34px;height:34px}
+.cur-name{margin:8px 0 0;font:500 17px/1.25 var(--disp);color:var(--goldl)}
+.cur-name span{display:block;font:italic 400 16px var(--text);color:var(--muted)}
+.time{margin:12px 0 0!important;font:600 22px/1.2 var(--disp);color:var(--goldl);font-variant-numeric:tabular-nums}
+.keep{align-items:center}
+.name-in{min-height:48px;padding:0 12px;border-radius:12px;border:1px solid rgba(233,188,80,.45);background:var(--rugd);color:var(--ivory);font:500 16px var(--disp);width:12em;max-width:100%;-webkit-user-select:text;user-select:text}
+.small{color:var(--muted);font-size:15px;line-height:1.35}
+.card .small:empty{display:none}
+.below{max-width:720px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-right,0px)) calc(40px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.below h2{font:600 21px/1.2 var(--disp);color:var(--goldl);margin:24px 0 8px}
+.brief{margin:0;font-size:17px}
+.below .btn{min-height:44px}
+.below .row{margin-top:10px}
+footer{margin-top:28px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+footer p{flex:1 1 100%;margin:8px 0 0}
+a{color:var(--goldl)}
+@media(min-width:900px){h1{font-size:44px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="gGold" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#ecc055"/><stop offset="1" stop-color="#a9791c"/></radialGradient>
+    <radialGradient id="gSilver" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#cdd4de"/><stop offset="1" stop-color="#7d8797"/></radialGradient>
+    <linearGradient id="gBrass" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f6dc95"/><stop offset=".5" stop-color="#cf9f43"/><stop offset="1" stop-color="#7a5613"/></linearGradient>
+    <linearGradient id="gPost" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#f3d58c"/><stop offset=".55" stop-color="#c8963b"/><stop offset="1" stop-color="#6f4d10"/></linearGradient>
+    <radialGradient id="gApple" cx="35%" cy="32%" r="75%"><stop offset="0" stop-color="#ffd36a"/><stop offset=".5" stop-color="#e0613d"/><stop offset="1" stop-color="#8e1c1c"/></radialGradient>
+    <linearGradient id="gIvory" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset=".5" stop-color="#e8dcc0"/><stop offset="1" stop-color="#b8a47c"/></linearGradient>
+    <radialGradient id="gStar" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#fffbe6"/><stop offset=".55" stop-color="#f3cd5c"/><stop offset="1" stop-color="#c8922a"/></radialGradient>
+    <pattern id="pVel" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M7 1 13 7 7 13 1 7Z" fill="none" stroke="#2a3478" stroke-width="1"/></pattern>
+    <symbol id="i-lantern" viewBox="0 0 24 36"><circle cx="12" cy="3" r="2" fill="none" stroke="var(--frame)" stroke-width="1.4"/><path d="M5 11Q12 3.5 19 11Z" fill="var(--frame)"/><path d="M6.5 11.5H17.5Q20 19 17.5 27H6.5Q4 19 6.5 11.5Z" fill="var(--glass)" stroke="var(--frame)" stroke-width="1.4"/><path d="M12 11.5V27M5.4 19H18.6" stroke="var(--frame)" stroke-width=".9" opacity=".8"/><path d="M7.5 27H16.5L14.5 31.5H9.5Z" fill="var(--frame)"/></symbol>
+    <symbol id="i-apple" viewBox="0 0 48 48"><path d="M24 15C16 8 5 13 6.5 25.5C8 37.5 16 45 24 41.5C32 45 40 37.5 41.5 25.5C43 13 32 8 24 15Z" fill="url(#gApple)" stroke="#6e1a14"/><path d="M15 20C12 23 12 28 14 31" stroke="#ffe7a8" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".7"/><path d="M24 15C24 10 25.5 6.5 28 4" stroke="#6b3d12" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M26.5 9.5C31 4 38.5 4.5 40 7.5C35 11 30 11.5 26.5 9.5Z" fill="#4fae6b" stroke="#2c6e3f" stroke-width=".8"/></symbol>
+    <symbol id="i-tube" viewBox="0 0 48 48"><g transform="rotate(-28 24 24)"><rect x="5" y="18" width="36" height="12" rx="4" fill="url(#gIvory)" stroke="#9c8a63"/><rect x="11" y="17" width="3.5" height="14" rx="1" fill="url(#gBrass)"/><rect x="22" y="17" width="3.5" height="14" rx="1" fill="url(#gBrass)"/><rect x="33" y="17" width="3.5" height="14" rx="1" fill="url(#gBrass)"/><ellipse cx="41.5" cy="24" rx="2.6" ry="6" fill="#62d9c7" stroke="#2f8f86" stroke-width=".8"/><path d="M8 21H38" stroke="#fffaf0" stroke-width="1.6" stroke-linecap="round" opacity=".8"/></g></symbol>
+    <symbol id="i-wish" viewBox="0 0 48 48"><path d="M9 44C2 35 13 30 9 21C6 14 12 9 17 10" fill="none" stroke="#62d9c7" stroke-width="3" stroke-linecap="round" opacity=".75"/><path d="M28 4C29.6 15 33 18.4 44 20C33 21.6 29.6 25 28 36C26.4 25 23 21.6 12 20C23 18.4 26.4 15 28 4Z" fill="url(#gStar)" stroke="#a3761d" stroke-width=".8"/><circle cx="40" cy="36" r="1.8" fill="#fbe5a0"/><circle cx="16" cy="34" r="1.3" fill="#fbe5a0"/><circle cx="39" cy="8" r="1.3" fill="#fbe5a0"/></symbol>
+    <symbol id="i-carpet" viewBox="0 0 48 48"><path d="M7 15C15 11 22 19 30 15C35 12.5 39 13 42 15V33C37 31 31 37 23 33C17 30 11 31 7 33Z" fill="#8a1f33" stroke="#e9bc50" stroke-width="1.3"/><path d="M10.5 18.3C16 16 21.5 21.6 29 18.3C33 16.6 36.5 16.8 38.6 18V30.2C34.5 28.8 30 33.6 23 30.2C18 27.8 14 28.6 10.5 29.8Z" fill="none" stroke="#e9bc50" stroke-width="1" stroke-dasharray="2 1.6"/><path d="M24.5 19.5 29.5 24.5 24.5 29.5 19.5 24.5Z" fill="#1c2457" stroke="#e9bc50"/><path d="M7 16 3.5 15.5M7 20 3.5 19.8M7 24 3.5 24M7 28 3.5 28.2M7 32 3.5 32.4M42 16 45.5 15.5M42 20 45.5 19.8M42 24 45.5 24M42 28 45.5 28.2M42 32 45.5 32.4" stroke="#fbe5a0" stroke-width="1.1" stroke-linecap="round"/></symbol>
+    <symbol id="i-truecoin" viewBox="0 0 48 48"><circle cx="24" cy="24" r="18" fill="url(#gSilver)" stroke="#7d8797" stroke-width="1.4"/><circle cx="24" cy="24" r="13.5" fill="none" stroke="#8d97a6"/><path d="M24 13 26.6 21.4 35 24 26.6 26.6 24 35 21.4 26.6 13 24 21.4 21.4Z" fill="#2b3446"/></symbol>
+    <symbol id="i-lamp" viewBox="6 38 82 34"><path d="M22 58Q8 54 10 61.5Q12 68 24 64" fill="none" stroke="#a3761d" stroke-width="2.6"/><path d="M20 58Q20 48 38 47Q55 47 61 54L80 46.5Q84.5 45.4 83 49L67 61Q61 65.5 47 65.5H31Q20 65.5 20 58Z" fill="url(#gBrass)" stroke="#76530f"/><path d="M27 58Q30 51 40 50.5" fill="none" stroke="#fff3c4" stroke-width="1.6" stroke-linecap="round" opacity=".7"/><ellipse cx="38" cy="47" rx="11" ry="3" fill="#e6bf62" stroke="#76530f" stroke-width=".8"/><circle cx="38" cy="42.6" r="2.6" fill="#f3d58c" stroke="#76530f" stroke-width=".8"/><path d="M31 65.5H51L53 69H29Z" fill="#a3761d"/></symbol>
+    <symbol id="i-laugh" viewBox="0 0 48 48"><path d="M12 46C10 41 15 39 13 35" stroke="#62d9c7" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/><circle cx="16" cy="26" r="11" fill="#62d9c7" opacity=".88"/><circle cx="27" cy="18" r="13" fill="#62d9c7" opacity=".95"/><circle cx="37" cy="27" r="9" fill="#62d9c7" opacity=".85"/><circle cx="26" cy="31" r="10" fill="#62d9c7" opacity=".9"/><path d="M19.5 19Q22 15.8 24.5 19M29.5 19Q32 15.8 34.5 19" fill="none" stroke="#1c2457" stroke-width="2" stroke-linecap="round"/><path d="M21 24H33Q32 31.5 27 31.5Q22 31.5 21 24Z" fill="#1c2457"/><path d="M23.6 29.2Q27 27.4 30.4 29.2" stroke="#e8857a" stroke-width="1.6" fill="none"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 48 48"><circle cx="16" cy="26" r="11" fill="#62d9c7" opacity=".88"/><circle cx="27" cy="18" r="13" fill="#62d9c7" opacity=".95"/><circle cx="37" cy="27" r="9" fill="#62d9c7" opacity=".85"/><circle cx="26" cy="31" r="10" fill="#62d9c7" opacity=".9"/><ellipse cx="22" cy="20" rx="3" ry="2" fill="#f8ecd4"/><ellipse cx="32" cy="20" rx="3" ry="2" fill="#f8ecd4"/><circle cx="22.8" cy="20.3" r="1.2" fill="#1c2457"/><circle cx="32.8" cy="20.3" r="1.2" fill="#1c2457"/></symbol>
+    <symbol id="i-palace" viewBox="0 0 48 48"><path d="M5 44V22H11V44Z" fill="#f2e6cc" stroke="#a3761d" stroke-width=".8"/><path d="M4.5 22 8 12 11.5 22Z" fill="url(#gStar)" stroke="#a3761d" stroke-width=".6"/><path d="M37 44V22H43V44Z" fill="#f2e6cc" stroke="#a3761d" stroke-width=".8"/><path d="M36.5 22 40 12 43.5 22Z" fill="url(#gStar)" stroke="#a3761d" stroke-width=".6"/><rect x="11" y="27" width="26" height="17" fill="#f8ecd4" stroke="#a3761d" stroke-width=".8"/><path d="M13 27C12 19 20 16 24 7C28 16 36 19 35 27Z" fill="url(#gStar)" stroke="#a3761d" stroke-width=".8"/><circle cx="24" cy="5.6" r="1.5" fill="#e9bc50"/><path d="M20.5 44V36.5Q24 31.5 27.5 36.5V44Z" fill="#1c2457"/><path d="M14 33.5Q15.5 31 17 33.5V37H14ZM31 33.5Q32.5 31 34 33.5V37H31ZM6.8 28Q8 26.5 9.2 28V31H6.8ZM38.8 28Q40 26.5 41.2 28V31H38.8Z" fill="#62d9c7"/></symbol>
+    <symbol id="i-robot" viewBox="0 0 48 48"><path d="M27 5.5V2.4" stroke="#76869a" stroke-width="1.6" stroke-linecap="round"/><circle cx="27" cy="2.2" r="1.8" fill="#e8857a"/><rect x="5" y="16" width="20" height="20" rx="4" fill="#aebdcc" opacity=".88"/><rect x="14" y="5" width="26" height="24" rx="4" fill="#aebdcc" opacity=".95"/><rect x="31" y="18" width="14" height="16" rx="4" fill="#aebdcc" opacity=".85"/><rect x="14" y="24" width="24" height="16" rx="4" fill="#aebdcc" opacity=".9"/><rect x="17" y="12.5" width="20" height="9.5" rx="2.5" fill="#1c2457"/><rect x="20" y="15.2" width="5" height="4" rx="1" fill="#7ff0de"/><rect x="29" y="15.2" width="5" height="4" rx="1" fill="#7ff0de"/><path d="M21 28.5H33" stroke="#5d6b7d" stroke-width="2" stroke-dasharray="3 1.5"/></symbol>
+    <symbol id="i-ring" viewBox="0 0 48 48"><ellipse cx="24" cy="30" rx="14.5" ry="11.5" fill="none" stroke="#a3761d" stroke-width="6.5"/><ellipse cx="24" cy="30" rx="14.5" ry="11.5" fill="none" stroke="#f3cd5c" stroke-width="4"/><path d="M14 26Q16 21.5 21 20" fill="none" stroke="#fff7d6" stroke-width="1.4" stroke-linecap="round" opacity=".8"/><path d="M16.5 17.5H31.5L28.5 21H19.5Z" fill="#e9bc50" stroke="#a3761d" stroke-width=".8"/><path d="M24 6 32 14 24 20 16 14Z" fill="#62d9c7" stroke="#2f8f86"/><path d="M24 6 28 14 24 20M16 14H32" fill="none" stroke="#bff3ea" stroke-width=".7" opacity=".8"/></symbol>
+  </defs>
+</svg>
+<div class="hem" aria-hidden="true"></div>
+<div class="app">
+  <header>
+    <div class="r1">
+      <h1 id="lvlName">The Genie's Scales</h1>
+    </div>
+    <div class="r2">
+      <p class="sub">The Genie's Scales<span id="day"></span></p>
+      <button class="lanterns" id="lanternsBtn" aria-label="The lanterns: how to play, the settings, and the other lanterns"></button>
+    </div>
+  </header>
+  <div class="stage" id="stage">
+    <svg id="scene" viewBox="0 0 360 360" role="group" aria-label="The balance, the genie's lamp, the answer cups and the coins"></svg>
+    <canvas id="game" aria-hidden="true"></canvas>
+  </div>
+  <p class="state" id="state" aria-live="polite"></p>
+  <nav class="weighs" id="weighs" aria-label="Weighings"></nav>
+</div>
+<main class="below">
+  <p class="brief" id="brief">The coins wait on the indigo cushion. Tap or drag them onto the brass dishes, and weigh. Find the false coin within the genie's weighings and lay it on the prize, as fast as you can.</p>
+  <h2 id="board-title">Today's board</h2>
+  <beach-board id="board" n="5" verify="checkRun" empty="Nobody has found today's false coin yet. The first is yours."></beach-board>
+  <div class="row"><button class="btn" id="board-all">Show all</button></div>
+  <p class="small" id="wave"></p>
+  <h2>The room</h2>
+  <beach-room n="5" placeholder="Say anything about today's scales"></beach-room>
+  <footer class="small"><button class="btn" id="sound">Sound on</button><button class="btn" id="skin">Skin: the genie</button>
+    <p>The Genie's Scales, by happyseaurchin · <a href="https://happyseaurchin.com/arcade" target="_top">the arcade</a></p></footer>
+</main>
+<div class="sheet" id="sheet" hidden><div class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div></div>
+
+<!-- THE TWO TAGS, in this order, and nothing else of the beach's -->
+<script src="https://beach.happyseaurchin.com/button/voice.js"></script>
+<script src="https://beach.happyseaurchin.com/button/game.js" data-game="the-genies-scales"></script>
+<script>
+// ENGINE BEGIN — The Genie's Scales: everything a run depends on, in whole numbers, with no page, no clock and no chance
+var ENGINE = (function () {
+  'use strict';
+  var RATE = 60;                 // steps a second, fixed for every run
+  var VERSION = 'gs3';           // the proof's name (gs1 and gs2 kept the six lanterns' plans); a new one if a rule changes
+  var LIMIT = 180 * RATE;        // the genie's patience: a run unfinished at three minutes is out of time
+  var SETTLE = 90;               // after a weighing the dishes hold their coins this many steps, or until the next touch
+  var M = 256;                   // a move is kept as one whole number, step * M + what was touched
+
+  /* WHAT A TOUCH IS, one whole number (the page turns every touch that counts into one of these):
+   *   c (1 to 31)   a tap on coin c: off the cushion onto the dish with fewer coins (the left when even), or back off it
+   *   32 + c        coin c dragged onto the left dish;   64 + c  onto the right dish;   96 + c  back onto the cushion
+   *   128 + c       coin c laid on the prize, heavier (or the way the genie said);   160 + c  laid there, lighter
+   *   192           weigh;   193 and 194   empty the left dish, the right dish
+   * A move the scales cannot use (a coin not there, a weighing with none left) changes nothing. */
+  var LEFT = 32, RIGHT = 64, CUSHION = 96, HEAVIER = 128, LIGHTER = 160, WEIGH = 192, EMPTY_L = 193, EMPTY_R = 194;
+
+  /* THE SIX LANTERNS, one a day: told, whether the genie says which way the false coin errs; extra, its own true coin
+   * beside the others; shapes, the coins (fewest, most) and the weighings it may lay out. Every one has a sure plan. */
+  var LANTERNS = [
+    { told: 1, extra: 0, shapes: [[6, 9, 3]] },               // 0 the apple of Samarkand: a weighing to spare
+    { told: 1, extra: 0, shapes: [[5, 9, 2]] },               // 1 the ivory tube of Shiraz
+    { told: 0, extra: 0, shapes: [[9, 12, 3]] },              // 2 a wish
+    { told: 1, extra: 0, shapes: [[10, 27, 3]] },             // 3 the flying carpet
+    { told: 0, extra: 0, shapes: [[3, 3, 2]] },               // 4 a palace in a night
+    { told: 0, extra: 1, shapes: [[4, 4, 2], [13, 13, 3]] }   // 5 Solomon's ring
+  ];
+  var POW3 = [1, 3, 9, 27, 81, 243];
+
+  /* the day's seed: FNV-1a over the day's address, then mulberry32; the same day draws the same numbers everywhere */
+  function hash(text) {
+    var h = 2166136261;
+    for (var i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return (t ^ (t >>> 14)) >>> 0;
+    };
+  }
+  /* THE LEVEL, drawn from the day alone: its lantern, how many coins, how many weighings, and the false coin the genie
+   * keeps in mind for the day and which way it errs (said aloud where the lantern tells it) */
+  function level(day) {
+    var r = rng(hash(String(day))), kind = r() % LANTERNS.length, lan = LANTERNS[kind];
+    var shape = lan.shapes[r() % lan.shapes.length], n = shape[0] + r() % (shape[1] - shape[0] + 1);
+    var heavy = r() % 2, fake = 1 + r() % n;
+    return { day: String(day), kind: kind, n: n, extra: lan.extra, k: shape[2], both: !lan.told, heavy: heavy, fake: fake };
+  }
+
+  /* WHAT THE FALSE COIN COULD BE, each a whole number: 2c + 1 is coin c heavier, 2c is coin c lighter */
+  function initHyps(lv) {
+    var h = [];
+    for (var c = 1; c <= lv.n; c++) {
+      if (lv.both) { h.push(2 * c + 1); h.push(2 * c); }
+      else h.push(2 * c + lv.heavy);
+    }
+    return h;
+  }
+  function coinOf(x) { return (x - x % 2) / 2; }
+  /* how the dishes go if x is the truth: the false coin's dish sinks if it is heavier, and rises if it is lighter */
+  function outcome(x, L, R) {
+    var c = coinOf(x), heavier = x % 2;
+    if (L.indexOf(c) >= 0) return heavier ? 'left' : 'right';
+    if (R.indexOf(c) >= 0) return heavier ? 'right' : 'left';
+    return 'level';
+  }
+  function partition(hyps, L, R) {
+    var p = { left: [], level: [], right: [] };
+    for (var i = 0; i < hyps.length; i++) p[outcome(hyps[i], L, R)].push(hyps[i]);
+    return p;
+  }
+  /* the coins by what they could still be: u either way, h only heavier, l only lighter, g proved true (the genie's own
+   * true coin among them) */
+  function classes(lv, hyps) {
+    var hv = {}, lt = {}, out = { u: [], h: [], l: [], g: [] }, i, c;
+    for (i = 0; i < hyps.length; i++) { if (hyps[i] % 2) hv[coinOf(hyps[i])] = 1; else lt[coinOf(hyps[i])] = 1; }
+    for (c = 1; c <= lv.n + lv.extra; c++) out[hv[c] && lt[c] ? 'u' : hv[c] ? 'h' : lt[c] ? 'l' : 'g'].push(c);
+    return out;
+  }
+
+  /* A SURE PLAN: whether k weighings always find the false coin among u, h and l coins with g proved true beside them,
+   * worked out once for each set of counts (the same on every day) */
+  var known = {};
+  function solvable(u, h, l, g, k) {
+    var P = 2 * u + h + l;
+    if (P <= 1) return true;
+    if (k <= 0 || P > POW3[k]) return false;
+    var key = u + ',' + h + ',' + l + ',' + Math.min(g, u + h + l) + ',' + k;
+    if (!(key in known)) known[key] = !!split(u, h, l, g, k);
+    return known[key];
+  }
+  function solvableHyps(lv, hyps, k) { var c = classes(lv, hyps); return solvable(c.u.length, c.h.length, c.l.length, c.g.length, k); }
+  /* the first weighing of a sure plan, fewest coins first, as counts: a1, b1, c1 of the either-way, heavier-only and
+   * lighter-only coins on the left, a2, b2, c2 on the right, the dishes evened with coins proved true; or null */
+  function split(u, h, l, g, k) {
+    var S = u + h + l;
+    if (g > S) g = S;
+    var N = S + g, cap = POW3[k - 1];
+    for (var a1 = 0; a1 <= u; a1++) for (var a2 = 0; a2 <= u - a1; a2++)
+    for (var b1 = 0; b1 <= h; b1++) for (var b2 = 0; b2 <= h - b1; b2++)
+    for (var c1 = 0; c1 <= l; c1++) for (var c2 = 0; c2 <= l - c1; c2++) {
+      var nl = a1 + b1 + c1, nr = a2 + b2 + c2;
+      if (nl + nr === 0 || Math.abs(nl - nr) > g) continue;
+      var lh = a1 + b1, ll = a2 + c2, rh = a2 + b2, rl = a1 + c1;
+      var eu = u - a1 - a2, eh = h - b1 - b2, el = l - c1 - c2, eP = 2 * eu + eh + el;
+      if (lh + ll > cap || rh + rl > cap || eP > cap) continue;
+      if (lh + ll > 1 && !solvable(0, lh, ll, N - lh - ll, k - 1)) continue;
+      if (rh + rl > 1 && !solvable(0, rh, rl, N - rh - rl, k - 1)) continue;
+      if (eP > 1 && !solvable(eu, eh, el, g + nl + nr, k - 1)) continue;
+      return { a1: a1, a2: a2, b1: b1, b2: b2, c1: c1, c2: c2 };
+    }
+    return null;
+  }
+  function sorted(a) { return a.slice().sort(function (x, y) { return x - y; }); }
+
+  /* THE GENIE hides no coin until it must. More coins on one dish only sink that dish, and tell nothing. Otherwise it
+   * answers whichever way leaves you no sure plan if it can, else the way that leaves the most possibilities; and among
+   * answers alike it answers for the day's own false coin where it still could be, else lets the day's hash choose, so
+   * the same weighings meet the same answers for everyone, and no guess, and no coin known beforehand, can win. */
+  function genie(lv, hyps, L, R, kLeft, i) {
+    if (L.length !== R.length) return { o: L.length > R.length ? 'left' : 'right', forced: true, hyps: hyps.slice() };
+    var p = partition(hyps, L, R), ways = ['left', 'level', 'right'], open = [], worst = [], tied = [], most = 0, j;
+    for (j = 0; j < 3; j++) if (p[ways[j]].length) open.push({ o: ways[j], hyps: p[ways[j]], sure: solvableHyps(lv, p[ways[j]], kLeft - 1) });
+    for (j = 0; j < open.length; j++) if (!open[j].sure) worst.push(open[j]);
+    if (!worst.length) worst = open;
+    for (j = 0; j < worst.length; j++) if (worst[j].hyps.length > most) most = worst[j].hyps.length;
+    for (j = 0; j < worst.length; j++) if (worst[j].hyps.length === most) tied.push(worst[j]);
+    var own = 2 * lv.fake + lv.heavy;
+    for (j = 0; j < tied.length; j++) if (tied[j].hyps.indexOf(own) >= 0) return { o: tied[j].o, forced: false, hyps: tied[j].hyps };
+    var pick = tied[hash(lv.day + '|' + i + '|' + sorted(L).join('.') + '|' + sorted(R).join('.')) % tied.length];
+    return { o: pick.o, forced: false, hyps: pick.hyps };
+  }
+
+  /* THE START: every coin on the cushion (loc 0; 1 the left dish, 2 the right), every possibility open */
+  function start(lv) {
+    var loc = [];
+    for (var c = 0; c <= lv.n + lv.extra; c++) loc.push(0);
+    return { step: 0, loc: loc, L: [], R: [], hyps: initHyps(lv), hist: [], settle: 0, answer: 0, won: false, lost: false };
+  }
+  function copy(s) {
+    return { step: s.step, loc: s.loc, L: s.L, R: s.R, hyps: s.hyps, hist: s.hist, settle: s.settle, answer: s.answer, won: s.won, lost: s.lost };
+  }
+  function without(a, c) { var out = []; for (var i = 0; i < a.length; i++) if (a[i] !== c) out.push(a[i]); return out; }
+  function place(n, c, side) {
+    var loc = n.loc.slice(), was = loc[c];
+    if (was === 1) n.L = without(n.L, c); else if (was === 2) n.R = without(n.R, c);
+    loc[c] = side; n.loc = loc;
+    if (side === 1) n.L = n.L.concat([c]); else if (side === 2) n.R = n.R.concat([c]);
+  }
+  function clear(n) { var loc = []; for (var i = 0; i < n.loc.length; i++) loc.push(0); n.loc = loc; n.L = []; n.R = []; n.settle = 0; }
+  function weigh(lv, n) {
+    var kLeft = lv.k - n.hist.length;
+    if (kLeft <= 0 || !(n.L.length + n.R.length)) return n;        // nothing on the dishes, or no weighing left: the beam only rocks
+    var sure = solvableHyps(lv, n.hyps, kLeft), g = genie(lv, n.hyps, n.L, n.R, kLeft, n.hist.length);
+    n.hist = n.hist.concat([{ L: n.L, R: n.R, o: g.o, forced: g.forced, P: g.hyps.length, wasSolv: sure, solvAfter: solvableHyps(lv, g.hyps, kLeft - 1) }]);
+    n.hyps = g.hyps;
+    n.settle = SETTLE;
+    return n;
+  }
+  /* ONE STEP: the rule. move is 0 on a step with no touch, else one of the touches above */
+  function step(lv, s, move) {
+    var n = copy(s), C = lv.n + lv.extra, c, what, i;
+    n.step = s.step + 1;
+    if (n.won || n.lost) return n;
+    if (n.settle > 0) {                                             // the dishes still show the last weighing
+      if (!move) { n.settle -= 1; if (!n.settle) clear(n); return n; }
+      clear(n);                                                     // a touch sends the coins home first, then counts as ever
+    }
+    if (!move) return n;
+    if (move === WEIGH) return weigh(lv, n);
+    if (move === EMPTY_L || move === EMPTY_R) {
+      var dish = move === EMPTY_L ? n.L : n.R;
+      for (i = 0; i < dish.length; i++) place(n, dish[i], 0);
+      return n;
+    }
+    c = move % 32; what = move - c;
+    if (c < 1 || c > C || what > LIGHTER) return n;
+    if (what === 0) place(n, c, n.loc[c] ? 0 : n.L.length <= n.R.length ? 1 : 2);
+    else if (what === LEFT) place(n, c, 1);
+    else if (what === RIGHT) place(n, c, 2);
+    else if (what === CUSHION) place(n, c, 0);
+    else if (c <= lv.n) {                                           // laid on the prize: only a coin the weighings have proved wins
+      n.answer = 2 * c + (lv.both ? (what === HEAVIER ? 1 : 0) : lv.heavy);
+      n.won = n.hyps.length === 1 && n.hyps[0] === n.answer;
+      n.lost = !n.won;
+    }                                                               // the genie's own true coin laid there: it only shakes its head
+    return n;
+  }
+  function finished(lv, s) { return s.won; }
+  function over(s) { return s.won || s.lost; }
+
+  /* a run kept as its moves: VERSION.<day>.<steps>.<each move: the steps since the one before, then what was touched in
+   * two digits>, base 36, joined by '-' (only the first move may come on the step after none) */
+  function encode(day, steps, moves) {
+    var last = 0, parts = [];
+    for (var i = 0; i < moves.length; i++) {
+      var at = Math.floor(moves[i] / M), what = moves[i] % M;
+      parts.push((at - last).toString(36) + (what < 36 ? '0' : '') + what.toString(36));
+      last = at;
+    }
+    return VERSION + '.' + day + '.' + steps.toString(36) + '.' + parts.join('-');
+  }
+  function decode(proof) {
+    var p = String(proof || '').split('.');
+    if (p.length !== 4 || p[0] !== VERSION || !/^\d{8}00$/.test(p[1]) || !/^[0-9a-z]+$/.test(p[2])) return null;
+    var steps = parseInt(p[2], 36), moves = [], at = 0;
+    if (!(steps > 0 && steps <= LIMIT)) return null;
+    if (p[3]) {
+      var d = p[3].split('-');
+      for (var i = 0; i < d.length; i++) {
+        if (!/^[0-9a-z]{3,}$/.test(d[i])) return null;
+        var gap = parseInt(d[i].slice(0, -2), 36), what = parseInt(d[i].slice(-2), 36);
+        if ((i && gap < 1) || what < 1 || what >= M) return null;
+        at += gap;
+        if (at >= steps) return null;
+        moves.push(at * M + what);
+      }
+    }
+    return { day: p[1], steps: steps, moves: moves };
+  }
+  function timeWords(steps) { return (steps / RATE).toFixed(2); }
+  /* a proof re-run: it counts only if it finishes on its last step */
+  function rerun(proof) {
+    var r = decode(proof);
+    if (!r) return { ok: false, error: 'not a run of this game' };
+    var lv = level(r.day), s = start(lv), at = {}, i;
+    for (i = 0; i < r.moves.length; i++) at[Math.floor(r.moves[i] / M)] = r.moves[i] % M;
+    for (i = 0; i < r.steps; i++) {
+      if (finished(lv, s)) return { ok: false, error: 'it finished before its last step' };
+      s = step(lv, s, at[i] || 0);
+    }
+    return finished(lv, s) ? { ok: true, day: r.day, steps: r.steps, time: timeWords(r.steps), state: s } : { ok: false, error: 'it does not finish' };
+  }
+
+  /* A GOOD PLAYER, for the checks: it finds a sure plan as it goes, a tap every TAP steps and READ steps to read each
+   * weighing, taps each weighing's coins left and right in turn, and lays the coin on the prize once only one is left */
+  var TAP = 12, READ = 36;
+  function plan(lv, hyps, k) {
+    var c = classes(lv, hyps), x = split(c.u.length, c.h.length, c.l.length, c.g.length, k);
+    if (!x) return null;
+    var L = c.u.slice(0, x.a1).concat(c.h.slice(0, x.b1), c.l.slice(0, x.c1));
+    var R = c.u.slice(x.a1, x.a1 + x.a2).concat(c.h.slice(x.b1, x.b1 + x.b2), c.l.slice(x.c1, x.c1 + x.c2));
+    var g = c.g.slice();
+    while (L.length < R.length) L.push(g.shift());                  // even the dishes with coins proved true
+    while (R.length < L.length) R.push(g.shift());
+    return { L: L, R: R };
+  }
+  function nextMoves(lv, s) {
+    if (s.hyps.length === 1) { var x = s.hyps[0]; return [(x % 2 ? HEAVIER : LIGHTER) + coinOf(x)]; }
+    var w = plan(lv, s.hyps, lv.k - s.hist.length), out = [];
+    if (!w) return out;
+    for (var i = 0; i < w.L.length; i++) out.push(w.L[i], w.R[i]);
+    out.push(WEIGH);
+    return out;
+  }
+  function bot(lv) {
+    var s = start(lv), moves = [], todo = [], wait = READ;
+    while (!over(s) && s.step < LIMIT) {
+      var move = 0;
+      if (wait > 0) wait -= 1;
+      else {
+        if (!todo.length) todo = nextMoves(lv, s);
+        if (!todo.length) return null;
+        move = todo.shift();
+        wait = move === WEIGH ? READ : TAP;
+      }
+      if (move) moves.push(s.step * M + move);
+      s = step(lv, s, move);
+    }
+    return finished(lv, s) ? { moves: moves, steps: s.step } : null;
+  }
+
+  return { RATE: RATE, VERSION: VERSION, LIMIT: LIMIT, level: level, start: start, step: step, finished: finished,
+    encode: encode, decode: decode, rerun: rerun, timeWords: timeWords, bot: bot,
+    // for the page: what a touch is, and the genie's reckoning, to draw and to say
+    M: M, SETTLE: SETTLE, LEFT: LEFT, RIGHT: RIGHT, CUSHION: CUSHION, HEAVIER: HEAVIER, LIGHTER: LIGHTER, WEIGH: WEIGH,
+    EMPTY_L: EMPTY_L, EMPTY_R: EMPTY_R, over: over, initHyps: initHyps, coinOf: coinOf, plan: plan, hash: hash };
+})();
+// ENGINE END
+
+// THE PAGE — the scene, the touch, the genie's words, and the beach through the plug. Nothing here changes what a run
+// is: every touch that counts is handed to ENGINE.step as a move, sixty steps a second, and the page draws the state
+// it gets back. The scene is the original's SVG; the canvas laid over it is where a finger touches, and draws the clock.
+(function () {
+  'use strict';
+  const $ = q => document.querySelector(q);
+  const params = new URLSearchParams(location.search);
+  const reduce = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  const plug = () => window.beachGame || null;
+  const tag = document.querySelector('script[data-game]');
+  const GAME = (plug() && plug().game) || (tag && tag.getAttribute('data-game')) || 'the-genies-scales';
+  // what this phone keeps (inside the plug's frame, /games/bridge.js keeps it for the game)
+  function get(k) { try { return localStorage.getItem(GAME + ':' + k); } catch (e) { return null; } }
+  function put(k, v) { try { localStorage.setItem(GAME + ':' + k, v); } catch (e) {} }
+
+  /* the day: the beach's day (today), or an earlier one from a challenge link (?track=<day>) */
+  function dayOf(d) { return String(d.getUTCFullYear()) + (Math.floor(d.getUTCMonth() / 3) + 1) + (d.getUTCMonth() % 3 + 1) + (Math.floor((d.getUTCDate() - 1) / 7) + 1) + ((d.getUTCDate() - 1) % 7 + 1) + '00'; }
+  const TODAY = plug() ? plug().today() : dayOf(new Date());
+  const asked = params.get('track') || '';
+  const DAY = /^\d{8}00$/.test(asked) && asked <= TODAY ? asked : TODAY;
+  const LV = ENGINE.level(DAY);                       // the day's lantern: its coins, its weighings, the genie's coin
+  const OWN = 2 * LV.fake + LV.heavy;
+  /* the board's verify: a line counts only if its run re-runs to a finish on its day in the time the line says */
+  window.checkRun = function (p) {
+    const r = ENGINE.rerun(p.proof || ''), m = /^\s*FINISHED\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(p.line || '');
+    return !!(r.ok && m && (+m[1]).toFixed(2) === r.time && r.day.indexOf(String(p.at || '').replace(/0+$/, '')) === 0);
+  };
+  /* a day's address in words: year, season, month in the season, week of the month, day in the week, then 00 */
+  function dateWords(day) {
+    const m = (+day[4] - 1) * 3 + (+day[5]) - 1, d = new Date(Date.UTC(+day.slice(0, 4), m, (+day[6] - 1) * 7 + (+day[7])));
+    return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  }
+
+  // ── the genie's words, for the day's lantern ──
+  const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+  const nw = n => n <= 20 ? WORDS[n] : n < 30 ? 'twenty-' + WORDS[n - 20] : String(n);
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const pl = (n, one, many) => n === 1 ? one : many;
+  const ORDW = ['First', 'Second', 'Third'], ORD = ['first', 'second', 'third'];
+  const PRIZES = [
+    { icon: 'apple', name: 'The apple of Samarkand', line: 'One breath of it heals any ill.' },
+    { icon: 'tube', name: 'The ivory tube of Shiraz', line: 'Look through it and see any place you wish.' },
+    { icon: 'wish', name: 'A wish', line: 'Any wish at all, once.' },
+    { icon: 'carpet', name: 'The flying carpet', line: 'It carries you wherever you name.' },
+    { icon: 'palace', name: 'A palace in a night', line: 'Raised between dusk and dawn.' },
+    { icon: 'ring', name: 'Solomon’s ring', line: 'It commands every genie, even this one.' }
+  ];
+  const PRIZE = PRIZES[LV.kind];
+  const SAYING = (() => {
+    const N = cap(nw(LV.n)), K = nw(LV.k), hl = LV.heavy ? 'heavier' : 'lighter', m = Math.ceil(LV.n / 3), even = LV.n % 3 === 0;
+    const w = ENGINE.plan(LV, ENGINE.initHyps(LV), LV.k), a = w ? w.L.filter(c => c <= LV.n).length : 0, b = w ? w.R.filter(c => c <= LV.n).length : 0;
+    const big = Math.max(a, b), small = Math.min(a, b);
+    return [
+      { say: N + ' coins, and one is false: a hair ' + hl + ' than the rest. Weigh them on my scales, ' + K + ' times at most. Lay the false coin on the apple, and the apple of Samarkand is yours.',
+        why: 'Each weighing has three answers: left sinks, right sinks, or level. ' + cap(nw(m)) + ' against ' + nw(m) + ' points to a pile of ' + nw(m) + (even ? '' : ' or fewer') + '; one against one points to the coin. ' + N + ' coins need only two weighings.',
+        hint: 'Weigh several coins at once.' },
+      { say: N + ' coins, one ' + hl + ', and only ' + K + ' weighings. Lay the false coin on the ivory tube of Shiraz, and you may see any place in the world.',
+        why: 'Three piles of ' + nw(m) + (even ? '' : ' at most') + ': weigh pile against pile, then coin against coin within the guilty pile. Count the coins in threes and each weighing reads one digit of the fake’s number.',
+        hint: 'Three piles of ' + nw(m) + (even ? '.' : ' at most.') },
+      { say: 'We meet again. ' + N + ' coins, and I won’t say whether the false one is heavier or lighter. ' + cap(K) + ' weighings. Lay it on the star, tell me which it is, and I grant you a wish.',
+        why: N + ' coins that may be heavy or light make ' + nw(2 * LV.n) + ' possibilities, and three weighings have only twenty-seven answers. Every weighing must split what is left as evenly as the dishes allow: ' + nw(big) + ' against ' + nw(big) + ' first, then bring in coins you have proved true.',
+        hint: 'Begin ' + nw(big) + ' against ' + nw(big) + '. Scratch paper, under the lanterns at the top, marks what each coin could still be.' },
+      { say: 'My own riddle: ' + nw(LV.n) + ' coins, one ' + hl + ', ' + K + ' weighings. Lay the false coin on the carpet, and it will carry you wherever you name.',
+        why: cap(nw(m)) + ' against ' + nw(m) + ', ' + nw(Math.ceil(m / 3)) + ' against ' + nw(Math.ceil(m / 3)) + ', one against one. Three weighings can sort twenty-seven coins, and never twenty-eight.',
+        hint: 'Three piles, then three piles again.' },
+      { say: N + ' coins, the false one heavier or lighter. ' + cap(K) + ' weighings. Lay it on the palace, tell me which it is, and I will build you that palace in a single night.',
+        why: N + ' coins that may be heavy or light make ' + nw(2 * LV.n) + ' possibilities, and ' + K + ' weighings have nine answers. One against one first: if they hang level, the third is false, and a coin you have proved true tells which way; if they tip, the third is true, to weigh against one of the two.',
+        hint: 'One against one, then bring in a coin you have proved true.' },
+      { say: N + ' coins, the false one heavier or lighter, and my own true coin beside them, marked with a star. ' + cap(K) + ' weighings. Lay the false one on Solomon’s ring, tell me which it is, and the ring is yours.',
+        why: 'With a coin you know is true, the first weighing can be ' + nw(big) + ' suspects against ' + nw(small) + ' and the true coin: ' + nw(big + small) + ' possibilities if the dishes tip, ' + nw(2 * (LV.n - big - small)) + ' if they hang level, and both fit in ' + nw(LV.k - 1) + ' ' + pl(LV.k - 1, 'weighing', 'weighings') + '.',
+        hint: 'Let the true coin make the first weighing uneven in suspects.' }
+    ][LV.kind];
+  })();
+  const STATE = { start: 'Touch the scales to start: the clock starts at your first touch.', again: 'Touch the scales to go again.' };
+
+  // ── the run ──
+  let mode = 'ready', s = ENGINE.start(LV), moves = [], queue = [], acc = 0, last = 0, endedAt = 0, tries = 0;
+  let view = null, laid = 0, ghost = null, proof = '', time = '', keptSlot = '', keepable = false, resultT = 0, dirty = true;
+  /* a touch that counts becomes a move, handed to the engine on the next step (one a step, in the order made) */
+  function send(code) { if (mode === 'play') queue.push(code); }
+  function begin() {
+    clearTimeout(resultT); closeSheet();
+    mode = 'play'; s = ENGINE.start(LV); moves = []; queue = []; acc = 0; last = performance.now(); view = null; laid = 0; drag = null;
+    if (ghost) ghost.s = ENGINE.start(LV);
+    const kept = (get('tries') || '').split(':');
+    tries = (kept[0] === DAY ? +kept[1] || 0 : 0) + 1; put('tries', DAY + ':' + tries);
+    $('#state').textContent = '';
+    mood(''); render(); dirty = true;
+  }
+  function loop(now) {
+    if (mode === 'play') {
+      acc += Math.min(250, now - last); last = now;
+      while (acc >= 1000 / ENGINE.RATE && mode === 'play') {
+        acc -= 1000 / ENGINE.RATE;
+        const move = queue.length ? queue.shift() : 0;
+        if (move) moves.push(s.step * ENGINE.M + move);
+        const was = s;
+        s = ENGINE.step(LV, s, move);
+        heard(was, s, move);
+        if (ghost && !ENGINE.over(ghost.s)) ghost.s = ENGINE.step(LV, ghost.s, ghost.moves[ghost.s.step] || 0);
+        if (ENGINE.finished(LV, s)) end(true);
+        else if (s.lost || s.step >= ENGINE.LIMIT) end(false);
+      }
+    } else last = now;
+    physics(now);
+    if (dirty || !still || moving) { moving = drawScene(reduce.matches); dirty = false; }
+    paint(now);
+    requestAnimationFrame(loop);
+  }
+  /* what the page makes of a step: the clink of a coin on a dish, the genie's face and the beam's rock at a weighing */
+  function heard(was, now, move) {
+    if (move === ENGINE.WEIGH && !was.L.length && !was.R.length) { vel += .9; dirty = true; }   // nothing to weigh: the beam only rocks
+    if (now.L === was.L && now.R === was.R && now.hist === was.hist && now.hyps === was.hyps) return;
+    dirty = true;
+    if (now.hist.length > was.hist.length) {
+      const w = now.hist[now.hist.length - 1];
+      if (w.o === 'level') vel = now.hist.length % 2 ? .9 : -.9;
+      mood(w.wasSolv && !w.solvAfter ? 'smile' : w.P === 1 ? 'uneasy' : '');
+      tone(196, 140);
+    } else if (now.L.length + now.R.length > (was.settle ? 0 : was.L.length + was.R.length)) tone(1320, 45);
+    render();
+  }
+  function end(done) {
+    mode = 'done'; endedAt = performance.now(); queue = [];
+    proof = done ? ENGINE.encode(DAY, s.step, moves) : '';
+    time = done ? ENGINE.timeWords(s.step) : '';
+    const check = done ? ENGINE.rerun(proof) : null;
+    keepable = !!(done && check && check.ok && plug());
+    if (done && won.indexOf(LV.kind) < 0) { won.push(LV.kind); put('lanterns', won.join('')); }
+    mood(done ? 'happy' : 'laugh');
+    if (done) { tone(880, 90); setTimeout(() => tone(1320, 160), 110); } else buzz();
+    $('#state').textContent = STATE.again;
+    render(); dirty = true;
+    resultT = setTimeout(showResult, reduce.matches ? 0 : 500);
+  }
+
+  // ── the scene: the original's balance, lamp, prize and coins, laid out to fill the stage ──
+  const svg = $('#scene'), cv = $('#game'), ctx = cv.getContext('2d'), sheet = $('#sheet'), card = $('#card'), weighsEl = $('#weighs');
+  const PIV = { x: 180, y: 44 }, ARM = 118, TILT = 8 * Math.PI / 180;
+  const RESET = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M19.6 3.6v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  let OY = 0, X = 0, T = null, coins = {}, beamEl = null, dishEls = {}, genieEl = null, phi = 0, vel = 0, lastT = 0, still = false, moving = true, drag = null, press = null;
+  const SKINS = ['genie', 'robot'];
+  let skin = SKINS.indexOf(get('skin')) >= 0 ? get('skin') : SKINS[0], scratch = get('scratch') === 'on';
+  const won = (get('lanterns') || '').split('').map(Number).filter(k => k >= 0 && k < 6);
+  // The robot, a skin: a cloud of blocks with a visor and an antenna. It keeps the genie's mood parts (eo, ec, mo, ms, pup).
+  const ROBOT_CLOUD = '<g class="cloud robo">'
+  + '<rect x="78.6" y="43" width="3" height="3" rx=".6" fill="#aebdcc" opacity=".6"/><rect x="80.2" y="38.6" width="3" height="3" rx=".6" fill="#aebdcc" opacity=".7"/><rect x="78.2" y="34.2" width="3" height="3" rx=".6" fill="#aebdcc" opacity=".8"/>'
+  + '<path d="M80.5 4.6V1.6" stroke="#76869a" stroke-width="1.3" stroke-linecap="round"/><circle cx="80.5" cy="1.4" r="1.4" fill="#e8857a"/>'
+  + '<rect class="b" x="61" y="14" width="17" height="17" rx="3.5" fill="#aebdcc" opacity=".88"/><rect class="b" x="69" y="4.5" width="23" height="21" rx="3.5" fill="#aebdcc" opacity=".95"/><rect class="b" x="86" y="16" width="12" height="13" rx="3" fill="#aebdcc" opacity=".85"/><rect class="b" x="70" y="20" width="19" height="14" rx="3.5" fill="#aebdcc" opacity=".9"/>'
+  + '<rect x="71.5" y="13" width="18" height="8.6" rx="2.2" fill="#1c2457"/>'
+  + '<g class="eo"><g class="pup"><rect x="73.9" y="15.4" width="4.6" height="3.6" rx=".9" fill="#7ff0de"/><rect x="82.4" y="15.4" width="4.6" height="3.6" rx=".9" fill="#7ff0de"/></g></g>'
+  + '<g class="ec" fill="none" stroke="#7ff0de" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M73.8 19.4 76.2 16.4 78.6 19.4"/><path d="M82.3 19.4 84.7 16.4 87.1 19.4"/></g>'
+  + '<g class="mo"><rect x="76.5" y="24.4" width="9" height="5.2" rx="1.2" fill="#1c2457"/><path d="M78 27H84" stroke="#7ff0de" stroke-width="1.2" stroke-dasharray="1.5 1"/></g>'
+  + '<path class="ms" d="M76.6 25.2 78.2 27.4H83.8L85.4 25.2" fill="none" stroke="#1c2457" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>';
+  const icon = (name, cls) => '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  const lanternSvg = cls => '<svg class="lan ' + (cls || '') + '" viewBox="0 0 24 36" aria-hidden="true"><use href="#i-lantern"/></svg>';
+  const chip = n => '<span class="chip">' + n + '</span>';
+  const tiltOf = o => o === 'left' ? TILT : o === 'right' ? -TILT : 0;
+  function glyph(o, coin) {
+    const a = o === 'left' ? .3 : o === 'right' ? -.3 : 0, cx = 15, cy = 6, arm = 11;
+    const lx = cx - arm * Math.cos(a), ly = cy + arm * Math.sin(a), rx = cx + arm * Math.cos(a), ry = cy - arm * Math.sin(a), f = v => v.toFixed(1);
+    const pan = (x, y) => 'M' + f(x) + ' ' + f(y) + 'L' + f(x - 5) + ' ' + f(y + 7) + 'M' + f(x) + ' ' + f(y) + 'L' + f(x + 5) + ' ' + f(y + 7) + 'M' + f(x - 5.5) + ' ' + f(y + 7) + 'Q' + f(x) + ' ' + f(y + 11) + ' ' + f(x + 5.5) + ' ' + f(y + 7) + 'Z';
+    return '<svg viewBox="0 0 30 24" aria-hidden="true"><path d="M15 6V21M10 22H20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M' + f(lx) + ' ' + f(ly) + 'L' + f(rx) + ' ' + f(ry) + '" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="' + pan(lx, ly) + pan(rx, ry) + '" stroke="currentColor" stroke-width=".9" fill="currentColor" fill-opacity=".85"/>' + (coin ? '<circle cx="' + f(lx) + '" cy="' + f(ly + 5.4) + '" r="3" fill="#e9bc50" stroke="#3b1e06" stroke-width=".7"/>' : '') + '</svg>';
+  }
+  const hypText = x => 'coin ' + ENGINE.coinOf(x) + (LV.both ? (x % 2 ? ', heavier' : ', lighter') : '');
+  const listText = xs => { const t = xs.slice(0, 4).map(hypText); const more = xs.length - t.length; if (more > 0) t.push(nw(more) + ' more'); return t.length > 1 ? t.slice(0, -1).join('; ') + '; or ' + t[t.length - 1] : t[0]; };
+
+  function trayFit(total, avail) {
+    let best = null;
+    for (let per = 3; per <= 9; per++) {
+      const rows = Math.ceil(total / per), r = Math.min(28, (324 / per - 6) / 2, ((avail - 24) / rows - 10) / 2);
+      if (!best || r > best.r + .25 || (Math.abs(r - best.r) <= .25 && rows < best.rows)) best = { rows, r };
+    }
+    const r = Math.max(13, best.r), rows = best.rows, per = Math.ceil(total / rows);
+    return { r, rows, sp: Math.min(2 * r + 12, 324 / per), rowH: 2 * r + 10, h: rows * (2 * r + 10) + 24 };
+  }
+  function trayLayout(total) {
+    const st = $('#stage'), sw = st.clientWidth || 360, sh = st.clientHeight || 360, unitsH = 360 * sh / sw;
+    const f = trayFit(total, Math.max(unitsH - 252, 120));
+    const H = Math.max(246 + f.h, unitsH), cy = H - 6 - f.h, pos = {}, free = H - 246 - f.h;
+    X = Math.min(56, Math.round(free * .55)); OY = Math.round((free - X) * .45);
+    const base = Math.floor(total / f.rows), more = total % f.rows;
+    let id = 1;
+    for (let row = 0; row < f.rows; row++) {
+      const inRow = base + (row < more ? 1 : 0), x0 = 180 - (inRow - 1) * f.sp / 2;
+      for (let i = 0; i < inRow; i++) pos[id++] = { x: x0 + i * f.sp, y: cy + 12 + f.r + row * f.rowH };
+    }
+    return { pos, r: f.r, cy, ch: f.h, H };
+  }
+  function dishLayout(count) {
+    const per = count <= 10 ? 5 : count <= 18 ? 6 : 7, r = count <= 10 ? 10 : count <= 18 ? 9 : 8, sp = 2 * r + 1, dy = 2 * r - 3, out = [];
+    for (let i = 0; i < count; i++) {
+      const row = Math.floor(i / per), inRow = Math.min(per, count - row * per), col = i % per;
+      out.push({ dx: (col - (inRow - 1) / 2) * sp, dy: 56 + X - row * dy, r });
+    }
+    return out;
+  }
+  const prizeAt = () => ({ x: 300, y: 194 + X + OY });
+
+  function buildScene() {
+    const total = LV.n + LV.extra;
+    T = trayLayout(total);
+    svg.setAttribute('viewBox', '0 0 360 ' + T.H);
+    let h = '<rect x="10" y="' + T.cy + '" width="340" height="' + T.ch + '" rx="18" fill="#1c2457"/><rect x="10" y="' + T.cy + '" width="340" height="' + T.ch + '" rx="18" fill="url(#pVel)"/>'
+      + '<rect x="17" y="' + (T.cy + 7) + '" width="326" height="' + (T.ch - 14) + '" rx="13" fill="none" stroke="#e9bc50" stroke-opacity=".55" stroke-dasharray="3 4"/>';
+    for (let id = 1; id <= total; id++) { const p = T.pos[id]; h += '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (T.r - 2) + '" fill="#141b45" stroke="#2f3a86"/>'; }
+    h += '<g transform="translate(0 ' + OY + ')"><ellipse cx="180" cy="' + (219 + X) + '" rx="62" ry="4.5" fill="#2a0610" opacity=".55"/>'
+      + '<g transform="translate(0 ' + X + ')"><path d="M136 208H224Q229 208 229 213V217H131V213Q131 208 136 208Z" fill="url(#gBrass)" stroke="#76530f"/>'
+      + '<path d="M157 196H203L212 208H148Z" fill="url(#gBrass)" stroke="#76530f"/></g>'
+      + '<rect x="176" y="44" width="8" height="' + (154 + X) + '" fill="url(#gPost)"/>'
+      + '<path d="M180 15 184.5 38H175.5Z" fill="url(#gPost)"/><circle cx="180" cy="13" r="3.4" fill="#f3d58c" stroke="#76530f" stroke-width=".8"/>'
+      + '<path d="M166 83Q180 90 194 83L195 87Q180 95 165 87Z" fill="url(#gBrass)" stroke="#76530f" stroke-width=".8"/><path d="M180 87V93" stroke="#3e0a17" stroke-width="1.4"/>';
+    const robo = skin === 'robot';
+    h += '<g class="genie" id="genieG" transform="translate(2 ' + (141 + X) + ') scale(1.15)" tabindex="0" role="button" aria-label="' + (robo ? 'The robot' : 'The genie') + ': the challenge and the prize"><rect x="4" y="0" width="94" height="72" fill="transparent"/>'
+      + (robo ? ROBOT_CLOUD : '<g class="cloud"><path d="M80 47C75 42 83 38 79 32" fill="none" stroke="#62d9c7" stroke-width="3" stroke-linecap="round" opacity=".7"/>'
+      + '<circle cx="70" cy="22" r="9" fill="#62d9c7" opacity=".85"/><circle cx="81" cy="16" r="11" fill="#62d9c7" opacity=".92"/><circle cx="91" cy="23" r="6.5" fill="#62d9c7" opacity=".8"/><circle cx="79" cy="27" r="8" fill="#62d9c7" opacity=".85"/>'
+      + '<g class="eo"><ellipse cx="76" cy="19" rx="2.7" ry="1.8" fill="#f8ecd4"/><ellipse cx="85" cy="19" rx="2.7" ry="1.8" fill="#f8ecd4"/><g class="pup"><circle cx="76.7" cy="19.3" r="1.05" fill="#1c2457"/><circle cx="85.7" cy="19.3" r="1.05" fill="#1c2457"/></g></g>'
+      + '<g class="ec" fill="none" stroke="#1c2457" stroke-width="1.7" stroke-linecap="round"><path d="M73.4 20Q76 16.8 78.6 20"/><path d="M82.4 20Q85 16.8 87.6 20"/></g>'
+      + '<path class="mo" d="M77 24H87Q86 30 82 30Q78 30 77 24Z" fill="#1c2457"/><path class="ms" d="M78 24.5Q82 28 86 24.5" fill="none" stroke="#1c2457" stroke-width="1.6" stroke-linecap="round"/></g>')
+      + '<ellipse cx="41" cy="68" rx="15" ry="2.6" fill="#2a0610" opacity=".5"/><use href="#i-lamp" x="6" y="38" width="82" height="34"/></g>';
+    const Q = { x: 300, y: 194 + X };
+    h += '<g class="prize" tabindex="0" role="button" aria-label="' + PRIZE.name + ': what the genie offers"><circle cx="' + Q.x + '" cy="' + (Q.y - 20) + '" r="40" fill="transparent"/><circle class="ring" cx="' + Q.x + '" cy="' + (Q.y - 20) + '" r="37"/>'
+      + '<ellipse cx="' + Q.x + '" cy="' + (Q.y + 22) + '" rx="34" ry="4.5" fill="#2a0610" opacity=".5"/>'
+      + '<path d="M' + (Q.x - 33) + ' ' + (Q.y + 9) + 'Q' + Q.x + ' ' + (Q.y + 1) + ' ' + (Q.x + 33) + ' ' + (Q.y + 9) + 'Q' + (Q.x + 35) + ' ' + (Q.y + 19) + ' ' + Q.x + ' ' + (Q.y + 21) + 'Q' + (Q.x - 35) + ' ' + (Q.y + 19) + ' ' + (Q.x - 33) + ' ' + (Q.y + 9) + 'Z" fill="#1c2457" stroke="#e9bc50" stroke-width="1.2"/>'
+      + '<path d="M' + (Q.x - 33) + ' ' + (Q.y + 9) + 'l-4 8M' + (Q.x + 33) + ' ' + (Q.y + 9) + 'l4 8" stroke="#e9bc50" stroke-width="2.2" stroke-linecap="round"/>'
+      + '<use href="#i-' + PRIZE.icon + '" x="' + (Q.x - 27) + '" y="' + (Q.y - 46) + '" width="54" height="54"/></g>';
+    const dish = side => '<g class="dish" data-side="' + side + '"><rect x="-66" y="-6" width="132" height="' + (104 + X) + '" fill="transparent"/>'
+      + '<path d="M0 0-50 ' + (60 + X) + 'M0 0 50 ' + (60 + X) + '" stroke="#8a6416" stroke-width="1.5" stroke-dasharray="2.4 1.6" fill="none"/><circle r="3.2" fill="none" stroke="#d1a246" stroke-width="1.6"/>'
+      + '<g transform="translate(0 ' + X + ')"><ellipse class="glow" cx="0" cy="64" rx="61" ry="9.5" fill="none" stroke="#62d9c7" stroke-width="2.5"/>'
+      + '<path d="M-58 62Q0 96 58 62Z" fill="url(#gBrass)" stroke="#76530f"/><ellipse cx="0" cy="62" rx="58" ry="5.5" fill="#f6dc95"/><ellipse cx="0" cy="62.6" rx="52" ry="3.6" fill="#a3761d"/></g></g>';
+    h += dish('L') + dish('R');
+    h += '<g class="beam"><path d="M62 42 180 37.5 298 42V46L180 50.5 62 46Z" fill="url(#gBrass)" stroke="#76530f"/><circle cx="62" cy="44" r="4.2" fill="#f3d58c" stroke="#76530f" stroke-width=".8"/><circle cx="298" cy="44" r="4.2" fill="#f3d58c" stroke="#76530f" stroke-width=".8"/><path d="M178.7 46H181.3L180.5 87H179.5Z" fill="#3e0a17"/></g>'
+      + '<circle cx="180" cy="44" r="6.5" fill="url(#gPost)" stroke="#76530f"/><circle cx="178" cy="42" r="1.8" fill="#fff3c4" opacity=".8"/></g>';
+    h += '<g class="coins">';
+    for (let id = 1; id <= total; id++) {
+      const tr = id > LV.n;
+      h += '<g class="coin' + (tr ? ' true' : '') + '" data-id="' + id + '" tabindex="0" role="button" aria-label="' + (tr ? 'The true coin' : 'Coin ' + id) + '">'
+        + '<circle class="sh" r="16" cx="1.6" cy="2.6"/><circle class="rim" r="16"/><circle class="face" r="12.4"/><text dy=".36em">' + (tr ? '✦' : id) + '</text>'
+        + '<path class="mk mh" d="M10-24 15.5-15.5H4.5Z"/><path class="mk ml" d="M10-15.5 15.5-24H4.5Z"/></g>';
+    }
+    svg.innerHTML = h + '</g>';
+    beamEl = svg.querySelector('.beam');
+    genieEl = svg.querySelector('#genieG');
+    dishEls = { L: svg.querySelector('.dish[data-side=L]'), R: svg.querySelector('.dish[data-side=R]') };
+    coins = {};
+    svg.querySelectorAll('.coin').forEach(el => { const id = +el.dataset.id; coins[id] = { el, x: T.pos[id].x, y: T.pos[id].y, s: T.r / 16, dragging: false }; });
+    if (curMood) genieEl.setAttribute('class', 'genie ' + curMood);
+    dirty = true;
+  }
+  function ends() {
+    const ex = ARM * Math.cos(phi), ey = ARM * Math.sin(phi);
+    return { L: { x: PIV.x - ex, y: PIV.y + OY + ey }, R: { x: PIV.x + ex, y: PIV.y + OY - ey } };
+  }
+  /* where each coin should be: on the cushion, on a dish in the order laid, or on the prize; a weighing seen again shows its coins */
+  function targets(e) {
+    const out = {}, P = prizeAt(), seen = view !== null ? s.hist[view] : null, lists = seen ? { L: seen.L, R: seen.R } : { L: s.L, R: s.R };
+    const lay = { L: dishLayout(lists.L.length), R: dishLayout(lists.R.length) };
+    for (const id in coins) {
+      const n = +id;
+      if (laid === n && !seen) { out[id] = { x: P.x, y: P.y - 16, s: .95 }; continue; }
+      const w = lists.L.indexOf(n) >= 0 ? 'L' : lists.R.indexOf(n) >= 0 ? 'R' : 'T';
+      if (w === 'T') { const p = T.pos[id]; out[id] = { x: p.x, y: p.y, s: T.r / 16 }; }
+      else { const i = lists[w].indexOf(n), d = lay[w][i]; out[id] = { x: e[w].x + d.dx, y: e[w].y + d.dy, s: d.r / 16 }; }
+    }
+    return out;
+  }
+  function drawScene(snap) {
+    const e = ends(), tg = targets(e), f = snap ? 1 : 1 - Math.exp(-(1 / 60) / 0.07);
+    beamEl.setAttribute('transform', 'rotate(' + (-phi * 180 / Math.PI).toFixed(3) + ' 180 44)');
+    dishEls.L.setAttribute('transform', 'translate(' + e.L.x.toFixed(2) + ' ' + (e.L.y - OY).toFixed(2) + ')');
+    dishEls.R.setAttribute('transform', 'translate(' + e.R.x.toFixed(2) + ' ' + (e.R.y - OY).toFixed(2) + ')');
+    let busy = false;
+    for (const id in coins) {
+      const c = coins[id];
+      if (c.dragging) { busy = true; continue; }
+      const t = tg[id];
+      c.x += (t.x - c.x) * f; c.y += (t.y - c.y) * f; c.s += (t.s - c.s) * f;
+      if (Math.abs(t.x - c.x) > .15 || Math.abs(t.y - c.y) > .15 || Math.abs(t.s - c.s) > .002) busy = true; else { c.x = t.x; c.y = t.y; c.s = t.s; }
+      c.el.setAttribute('transform', 'translate(' + c.x.toFixed(2) + ' ' + c.y.toFixed(2) + ') scale(' + c.s.toFixed(3) + ')');
+    }
+    return busy;
+  }
+  /* the beam, on a spring: it tilts the way the last weighing went while the dishes hold it, and comes level after */
+  function physics(t) {
+    const dt = Math.min(.05, Math.max(.001, (t - lastT) / 1000)); lastT = t;
+    const lastW = s.hist[s.hist.length - 1], target = view !== null ? tiltOf(s.hist[view].o) : s.settle > 0 && lastW ? tiltOf(lastW.o) : 0;
+    if (reduce.matches) { phi = target; vel = 0; }
+    else { const a = -70 * (phi - target) - 9 * vel; vel += a * dt; phi += vel * dt; }
+    const was = still;
+    still = Math.abs(phi - target) < .0004 && Math.abs(vel) < .002;
+    if (still) { phi = target; vel = 0; if (!was) dirty = true; }
+  }
+  let curMood = '';
+  function mood(m) {
+    curMood = m || '';
+    if (!genieEl) return;
+    genieEl.setAttribute('class', 'genie ' + curMood);
+    void genieEl.getBoundingClientRect();
+    if (m !== 'laugh' && m !== 'no') genieEl.classList.add('puff');
+  }
+
+  // ── the canvas over the scene: the touch surface, the clock, the ghost, and the genie's smoke ──
+  const DISP = getComputedStyle(document.documentElement).getPropertyValue('--disp').trim() || 'system-ui, sans-serif';
+  const TEXT = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || 'Georgia, serif';
+  function paint(now) {
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2.5, window.devicePixelRatio || 1), w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
+    const m = svg.getScreenCTM && svg.getScreenCTM();
+    if (!m || !w || !h) return;
+    ctx.setTransform(m.a * dpr, m.b * dpr, m.c * dpr, m.d * dpr, (m.e - r.left) * dpr, (m.f - r.top) * dpr);   // scene units from here
+    if (!reduce.matches && skin === 'genie') {                    // the turquoise smoke curling up from the lamp into the cloud
+      for (let i = 0; i < 4; i++) {
+        const q = (now / 2600 + i / 4) % 1, lx = 80 - 3 * Math.sin(q * 6.3 + i), ly = 47 - 17 * q;
+        ctx.globalAlpha = .32 * (1 - q); ctx.fillStyle = '#62d9c7';
+        ctx.beginPath(); ctx.arc(2 + 1.15 * lx, 141 + X + OY + 1.15 * ly, 1.6 + 3.2 * q, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillStyle = '#fbe5a0'; ctx.font = '600 17px ' + DISP;
+    ctx.fillText(mode === 'ready' ? 'touch to start' : ENGINE.timeWords(s.step) + ' s', 8, 8);
+    if (ghost && mode === 'play') {
+      ctx.fillStyle = '#e8d6b8'; ctx.font = 'italic 13px ' + TEXT;
+      ctx.fillText('racing ' + ghost.name + (ENGINE.finished(LV, ghost.s) ? ': found it at ' + ENGINE.timeWords(ghost.s.step) + ' s' : ': ' + nw(ghost.s.hist.length) + ' of ' + nw(LV.k) + ' weighed'), 8, 29);
+    }
+  }
+
+  // ── touch: where a finger lands on the canvas, in the scene's own units ──
+  const toSvg = e => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
+  function hitCoin(p) {
+    let best = 0, bd = Infinity;
+    for (const id in coins) {
+      const c = coins[id], d = Math.hypot(p.x - c.x, p.y - c.y);
+      if (d <= Math.max(16 * c.s, 11) + 3 && d < bd) { best = +id; bd = d; }
+    }
+    return best;
+  }
+  function hitDish(p) {
+    const e = ends();
+    for (const side of ['L', 'R']) if (Math.abs(p.x - e[side].x) < 66 && p.y > e[side].y - 6 && p.y < e[side].y + 98 + X) return side;
+    return null;
+  }
+  const hitPrize = p => { const q = prizeAt(); return Math.hypot(p.x - q.x, p.y - (q.y - 20)) < 42; };
+  const hitGenie = p => p.x >= 6 && p.x <= 115 && p.y >= 141 + X + OY && p.y <= 141 + X + OY + 83;
+  function dropAt(p) {
+    if (hitPrize(p)) return 'prize';
+    const side = hitDish(p);
+    if (side) return side;
+    if (p.y > T.cy - 8) return 'T';
+    return null;
+  }
+  function setHot(t, on) {
+    if (!t) return;
+    if (t === 'prize') { const el = svg.querySelector('.prize'); if (el) el.classList.toggle('hot', on); }
+    else if (dishEls[t]) dishEls[t].classList.toggle('hot', on);
+  }
+  const ready = () => mode === 'ready' || (mode === 'done' && performance.now() - endedAt > 800);
+  cv.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    const p = toSvg(e);
+    if (mode !== 'play') {
+      if (hitGenie(p) || hitPrize(p)) { press = { pid: e.pointerId }; return; }   // the challenge, read before the clock runs
+      e.preventDefault();
+      if (ready()) begin();                                                       // the first touch starts the clock, and is not a move
+      return;
+    }
+    if (view !== null) { view = null; render(); dirty = true; return; }           // a touch puts a weighing seen again away
+    const id = hitCoin(p);
+    if (id) {
+      drag = { id, pid: e.pointerId, sx: p.x, sy: p.y, ox: coins[id].x - p.x, oy: coins[id].y - p.y, moved: false, hot: null };
+      try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+      return;
+    }
+    const side = hitDish(p);
+    if (side) { send(side === 'L' ? ENGINE.EMPTY_L : ENGINE.EMPTY_R); return; }   // a tap on a dish empties it
+    if (hitGenie(p) || hitPrize(p)) press = { pid: e.pointerId };
+  });
+  cv.addEventListener('pointermove', e => {
+    const p = toSvg(e);
+    if (!drag || e.pointerId !== drag.pid) {
+      const k = mode !== 'play' ? 'pointer' : hitCoin(p) ? 'grab' : hitDish(p) || hitPrize(p) || hitGenie(p) ? 'pointer' : 'default';
+      if (cv.style.cursor !== k) cv.style.cursor = k;
+      return;
+    }
+    const cn = coins[drag.id];
+    if (!drag.moved) {
+      if (Math.hypot(p.x - drag.sx, p.y - drag.sy) < 5) return;
+      drag.moved = true; cn.dragging = true; cv.style.cursor = 'grabbing';
+      cn.el.classList.add('lift'); cn.el.parentNode.appendChild(cn.el); svg.classList.add('dragging');
+    }
+    cn.x = p.x + drag.ox; cn.y = p.y + drag.oy; cn.s = T.r / 16 * 1.08;
+    cn.el.setAttribute('transform', 'translate(' + cn.x.toFixed(2) + ' ' + cn.y.toFixed(2) + ') scale(' + cn.s.toFixed(3) + ')');
+    const hot = dropAt(cn);
+    if (hot !== drag.hot) { setHot(drag.hot, false); setHot(hot, true); drag.hot = hot; }
+  });
+  function endDrag(e) {
+    if (press && e.pointerId === press.pid) {
+      const p = toSvg(e), open = e.type === 'pointerup' && (hitGenie(p) || hitPrize(p));
+      press = null; if (open) openGenie(); return;
+    }
+    if (!drag || e.pointerId !== drag.pid) return;
+    const d = drag, cn = coins[d.id]; drag = null;
+    try { cv.releasePointerCapture(e.pointerId); } catch (err) {}
+    if (!d.moved) { if (e.type === 'pointerup') send(d.id); return; }           // a tap: onto the dish with fewer coins, or back
+    cn.dragging = false; cn.el.classList.remove('lift'); svg.classList.remove('dragging'); setHot(d.hot, false); cv.style.cursor = 'grab'; dirty = true;
+    const t = e.type === 'pointerup' ? dropAt(cn) : null;
+    if (t === 'prize') layOnPrize(d.id);
+    else if (t === 'L') send(ENGINE.LEFT + d.id);
+    else if (t === 'R') send(ENGINE.RIGHT + d.id);
+    else if (t === 'T') send(ENGINE.CUSHION + d.id);
+  }
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+  svg.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const c = e.target.closest && e.target.closest('.coin'), g = e.target.closest && (e.target.closest('.genie') || e.target.closest('.prize'));
+    if (c) { e.preventDefault(); if (mode === 'play') send(+c.dataset.id); else if (ready()) begin(); }
+    else if (g) { e.preventDefault(); openGenie(); }
+  });
+  /* the answer: a coin laid on the prize; where the genie has not said which way it errs, the player says */
+  function layOnPrize(id) {
+    if (id > LV.n) { mood('no'); return; }                                        // the genie's own true coin: it shakes its head
+    laid = id; dirty = true;
+    if (!LV.both) { send(ENGINE.HEAVIER + id); return; }
+    openBubble('<p class="speech" id="sheetTitle">' + chip(id) + ' Heavier than a true coin, or lighter?</p><div class="choices two">'
+      + '<button class="choice" data-h="1" aria-label="Heavier">' + glyph('left', true) + '<span>Heavier</span></button>'
+      + '<button class="choice" data-h="0" aria-label="Lighter">' + glyph('right', true) + '<span>Lighter</span></button></div>',
+      '<div class="row"><button class="btn quiet" data-act="back">Not this one</button></div>', b => {
+        if (b.dataset.h) { closeSheet(); send((b.dataset.h === '1' ? ENGINE.HEAVIER : ENGINE.LIGHTER) + id); }
+        else if (b.dataset.act === 'back') cancelLaid();
+      }, cancelLaid);
+  }
+  function cancelLaid() { if (mode === 'play') laid = 0; closeSheet(); dirty = true; }
+
+  // ── the weighings at the foot, the lanterns at the top ──
+  let lanternsDrawn = '';
+  function render() {
+    $('#lvlName').textContent = PRIZE.name;
+    const row = PRIZES.map((l, i) => lanternSvg((won.indexOf(i) >= 0 ? 'lit' : '') + (i === LV.kind ? ' cur' : ''))).join('');
+    if (lanternsDrawn !== row) { $('#lanternsBtn').innerHTML = row; lanternsDrawn = row; }
+    weighsEl.style.setProperty('--k', LV.k);
+    if (weighsEl.children.length !== LV.k + 1) {
+      let wb = '';
+      for (let i = 0; i < LV.k; i++) wb += '<button class="wb" data-i="' + i + '"></button>';
+      weighsEl.innerHTML = wb + '<button class="wb reset" data-act="reset" aria-label="Start this lantern again">' + RESET + '</button>';
+    }
+    for (let i = 0; i < LV.k; i++) {
+      const b = weighsEl.children[i], spent = i < s.hist.length, active = i === s.hist.length && !ENGINE.over(s);
+      const cls = 'wb ' + (spent ? 'spent' + (view === i ? ' viewing' : '') : active ? 'active' : 'later');
+      const label = spent ? ORDW[i] + ' weighing: ' + (s.hist[i].o === 'level' ? 'level' : s.hist[i].o + ' sank') + '. Tap to see it again' : ORDW[i] + ' weighing';
+      const inner = glyph(spent ? s.hist[i].o : null) + '<span>' + ORDW[i] + '</span>';
+      if (b.className !== cls) b.className = cls;
+      if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
+      if (b.dataset.o !== (spent ? s.hist[i].o : '-')) { b.innerHTML = inner; b.dataset.o = spent ? s.hist[i].o : '-'; }
+    }
+    // scratch paper: what each coin could still be
+    const H = new Set(), Lt = new Set();
+    for (const x of s.hyps) (x % 2 ? H : Lt).add(ENGINE.coinOf(x));
+    for (const id in coins) {
+      const n = +id, el = coins[id].el, sus = n <= LV.n, a = H.has(n), b = Lt.has(n);
+      el.classList.toggle('cleared', scratch && sus && !a && !b);
+      el.classList.toggle('mh', scratch && LV.both && a && !b);
+      el.classList.toggle('ml', scratch && LV.both && b && !a);
+    }
+    const invite = !ENGINE.over(s) && !s.settle && s.hist.length >= LV.k;
+    const pz = svg.querySelector('.prize'); if (pz) pz.classList.toggle('invite', invite);
+  }
+  weighsEl.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.act === 'reset') { if (mode !== 'ready') begin(); return; }     // start this lantern again: a new try
+    if (mode !== 'play') { if (ready()) begin(); return; }
+    const i = +b.dataset.i;
+    if (i < s.hist.length) { view = view === i ? null : i; render(); dirty = true; return; }   // a weighing made: see it again
+    if (view !== null) { view = null; render(); dirty = true; }
+    if (i === s.hist.length) send(ENGINE.WEIGH);
+  });
+  $('#lanternsBtn').onclick = openAbout;
+
+  // ── the end of a run: the genie's verdict, the time, and keeping it ──
+  function diagnosis() {
+    const i = s.hist.findIndex(w => w.wasSolv && !w.solvAfter);
+    if (i >= 0) {
+      const w = s.hist[i], k = LV.k - (i + 1), Pw = nw(w.P) + ' ' + pl(w.P, 'possibility', 'possibilities');
+      if (w.forced) return 'Your ' + ORD[i] + ' weighing had more coins on one dish, so that dish could only sink. It told you nothing.';
+      if (!k) return 'Your ' + ORD[i] + ' weighing left ' + Pw + ' and no weighing to tell them apart.';
+      if (w.P > Math.pow(3, k)) return 'Your ' + ORD[i] + ' weighing left ' + Pw + ', but ' + nw(k) + ' ' + pl(k, 'weighing', 'weighings') + ' can tell apart at most ' + nw(Math.pow(3, k)) + '.';
+      return 'After your ' + ORD[i] + ' weighing, ' + Pw + ' were left for ' + nw(k) + ' ' + pl(k, 'weighing', 'weighings') + ': few enough, but no weighing could split them evenly.';
+    }
+    const kLeft = LV.k - s.hist.length;
+    if (s.hyps.length > 1) return (s.answer ? 'You named it while ' : 'The time ran out while ') + nw(s.hyps.length) + ' possibilities were still open' + (kLeft ? ', with ' + nw(kLeft) + ' ' + pl(kLeft, 'weighing', 'weighings') + ' to spare' : '') + '.';
+    return 'The scales had told you: only ' + hypText(s.hyps[0]) + ' was left.';
+  }
+  function showResult() {
+    const win = s.won, robo = skin === 'robot';
+    let pic, title, line = '', fold, keepRow = '';
+    if (win) {
+      pic = icon(PRIZE.icon); title = PRIZE.name; line = PRIZE.line;
+      keepRow = '<p class="time">FINISHED ' + time + 's</p>'
+        + (keepable ? '<div class="row keep"><input class="name-in" id="who" maxlength="32" placeholder="your name" autocomplete="nickname" aria-label="Your name"><button class="btn primary" data-act="keep" id="keep-btn">Put it on the board</button></div>' : '')
+        + '<p class="small" id="keep-state">' + (plug() ? '' : 'The beach can’t be reached just now, so this time stays on this phone.') + '</p><p class="small" id="made"></p>';
+      fold = '<details><summary>Why it works</summary><p>' + SAYING.why + '</p></details>';
+    } else {
+      pic = icon(robo ? 'robot' : 'laugh'); title = robo ? 'The robot laughs' : 'The genie laughs';
+      const pool = s.hyps.filter(x => x !== s.answer);
+      const reveal = pool.indexOf(OWN) >= 0 ? OWN : pool[ENGINE.hash(DAY + '|reveal|' + s.hist.length + '|' + s.answer) % pool.length];
+      const others = pool.filter(x => x !== reveal);
+      line = (s.answer ? '' : 'Out of time. ') + 'The false coin was ' + chip(ENGINE.coinOf(reveal)) + (LV.both ? (reveal % 2 ? ', heavier.' : ', lighter.') : '.');
+      fold = '<details><summary>Why</summary><p>' + diagnosis() + '</p>' + (others.length ? '<p>It could also have been ' + listText(others) + '.</p>' : '') + '<p>' + (robo ? SAYING.hint.replace('Tap the genie', 'Tap the robot') : SAYING.hint) + '</p></details>';
+    }
+    const btns = '<div class="row"><button class="btn primary grow" data-act="again">' + RESET + (win ? 'Again' : 'Try again') + '</button>'
+      + (win ? '<button class="btn" data-act="challenge" id="challenge" hidden>Challenge someone</button>' : '')
+      + '<button class="btn" data-act="bring">Bring someone</button></div><p class="small" id="share-note"></p>';
+    openSheet('<div class="res">' + pic + '<div><h2 id="sheetTitle">' + title + '</h2>' + (line ? '<p>' + line + '</p>' : '') + '</div></div>' + keepRow + fold + btns, b => {
+      const a = b.dataset.act;
+      if (a === 'again') begin();
+      else if (a === 'keep') keep();
+      else if (a === 'challenge') share(pageLink() + '?track=' + DAY + '&ghost=' + keptSlot, 'Beat my ' + time + 's on ' + document.title + '.');
+      else if (a === 'bring') { const me = (plug() && plug().name()) || get('name') || ''; share(pageLink() + (me ? '?from=' + encodeURIComponent(me) : ''), 'Play ' + document.title + ' with me.'); }
+    }, true);
+    const who = $('#who'); if (who) who.value = (plug() && plug().name()) || get('name') || '';
+  }
+  function keep() {
+    const g = plug(), btn = $('#keep-btn'), st = $('#keep-state'), who = $('#who');
+    if (!g || !proof || !btn) return;
+    btn.disabled = true; st.textContent = 'Putting it on the board…';
+    g.result({ at: DAY, line: 'FINISHED ' + time + 's', proof: proof, name: (who && who.value.trim()) || undefined,
+      tries: String(tries), from: get('from') || undefined }).then(r => {
+      const say = (q, t) => { const el = $(q); if (el) el.textContent = t; };
+      if ($('#keep-btn')) $('#keep-btn').disabled = false;
+      if (!r || !r.ok) { say('#keep-state', r && r.quiet ? 'Not kept: the key for that name was not given.' : 'That did not reach the beach: ' + ((r && r.error) || 'no answer') + '.'); return; }
+      put('name', r.name); keptSlot = r.slot || '';
+      const row = document.querySelector('.keep'); if (row) row.hidden = true;
+      say('#keep-state', '');
+      say('#share-note', r.said ? 'Your time is on the board as ' + r.name + '. The board catches up in a few seconds.' : 'Kept in the room as ' + r.name + '; your best today still stands on the board.');
+      const made = g.made();
+      if (made) say('#made', 'This phone made you a name, ' + made.name + ', and a key, ' + made.key + '. Note the key to play as ' + made.name + ' on another phone.');
+      const ch = $('#challenge'); if (ch) ch.hidden = !keptSlot;
+      setTimeout(() => { const b = $('#board'); if (b.refresh) b.refresh(); wave(); }, 20000);
+    });
+  }
+  let LAW = null;
+  function pageLink() { return (LAW && LAW.page) || location.origin + location.pathname; }
+  function share(url, text) {
+    const note = t => { const el = $('#share-note'); if (el) el.textContent = t; };
+    if (navigator.share) { navigator.share({ title: document.title, text: text, url: url }).catch(() => {}); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => note('The link is copied: ' + url), () => note('Send them this link: ' + url));
+  }
+  if (params.get('from') && !get('from')) put('from', params.get('from').replace(/[^a-z0-9_ -]/gi, '').slice(0, 32));
+
+  // ── the genie's bubble, the sheets ──
+  function openGenie() {
+    if (!sheet.hidden) return;
+    openBubble('<p class="speech" id="sheetTitle">' + SAYING.say + '</p>'
+      + '<div class="prizerow">' + icon(PRIZE.icon) + '<div><b>' + PRIZE.name + '</b><span>' + PRIZE.line + '</span></div></div>',
+      '<div class="row"><button class="btn primary grow" data-act="play">Play</button></div>', b => {
+        if (b.dataset.act === 'play') { closeSheet(); if (mode !== 'play' && ready()) begin(); }
+      });
+  }
+  function openAbout() {
+    const who = skin === 'robot' ? 'robot' : 'genie';
+    const lts = PRIZES.map((l, i) => '<span class="lt' + (i === LV.kind ? ' cur' : '') + '" role="img" aria-label="' + l.name + (won.indexOf(i) >= 0 ? ', won' : '') + (i === LV.kind ? ', the lantern of the day' : '') + '">' + lanternSvg((won.indexOf(i) >= 0 ? 'lit' : '') + (i === LV.kind ? ' cur' : '')) + icon(l.icon) + '</span>').join('');
+    const marks = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 20 11 10 17 20Z" fill="#62d9c7"/><path d="M15 12 21 22 27 12Z" fill="#62d9c7"/></svg>';
+    const how = [
+      [chip(7), 'Tap or drag coins onto the dishes.'],
+      ['<span class="pill">' + glyph(null) + '</span>', 'Weigh. Each button below weighs once: ' + ORDW.slice(0, LV.k).join(', then ') + '.'],
+      ['<span class="pill spent">' + glyph('left') + '</span>', 'A weighing you have made, tilted the way the dishes went. Tap it to see it again.'],
+      ['<span class="pill spent">' + RESET + '</span>', 'Start this lantern again.'],
+      [icon(skin === 'robot' ? 'robot' : 'cloud'), 'Tap the ' + who + ' to hear the challenge.'],
+      [icon(PRIZE.icon), 'Lay the false coin on the prize to answer.'],
+      [marks, 'With scratch paper on, each coin shows what it could still be: heavier, or lighter. Cleared coins fade.'],
+      ['<span class="lpair">' + lanternSvg('lit') + lanternSvg('cur') + '</span>', 'A lantern you have won burns bright; the lantern of the day is ringed in turquoise.']
+    ].map(r => '<li>' + r[0] + '<span>' + r[1] + '</span></li>').join('');
+    openSheet('<h2 id="sheetTitle">The Genie’s Scales</h2><div class="lts">' + lts + '</div>'
+      + '<p class="cur-name">' + PRIZE.name + '<span>Lantern ' + nw(LV.kind + 1) + ' of six. The genie lights one each day, the same for everyone.</span></p>'
+      + '<p class="way-say">The ' + who + ' hides no coin. Whatever you guess, it was another, until your weighings leave only one: only a sure plan wins. The clock starts at your first touch.</p>'
+      + '<details open><summary>How to play</summary><ul class="how">' + how + '</ul></details>'
+      + '<label class="toggle">Scratch paper<input type="checkbox" id="optScratch"' + (scratch ? ' checked' : '') + '></label>'
+      + '<details><summary>Where these come from</summary><p>The first three lanterns follow exercises 31 to 33 of a proofs textbook in the AMS Open Math Notes. The twelve-coin puzzle went round mathematicians in the mid-1940s, and Freeman Dyson published a general method for it in 1946. The genie plays the way computer scientists prove limits, choosing the false coin as late as it can; each day it lays out one lantern’s coins, drawn from the day itself. The prizes come from the Thousand and One Nights: three princes bring home an apple from Samarkand, an ivory tube from Shiraz and a carpet that flies; the genie of the lamp raises a palace for Aladdin in one night; and Solomon’s ring is the seal the old tales give power over every jinni. The Genie’s Scales is happyseaurchin’s.</p></details>'
+      + '<div class="row"><button class="btn grow" data-act="close">Back to the scales</button></div>', b => {
+        if (b.dataset.act === 'close') closeSheet();
+      }, false, closeSheet);
+    card.onchange = e => { if (e.target.id === 'optScratch') { scratch = e.target.checked; put('scratch', scratch ? 'on' : 'off'); render(); } };
+  }
+  function openBubble(words, buttons, onBtn, dismiss) {
+    openSheet('<div class="bin">' + words + '</div>' + buttons, onBtn, false, dismiss || closeSheet);
+    sheet.classList.add('bubble');
+    if (genieEl) genieEl.classList.add('speaking');
+    placeBubble();
+  }
+  function placeBubble() {
+    if (sheet.hidden || !sheet.classList.contains('bubble') || !genieEl) return;
+    const g = genieEl.querySelector('.cloud').getBoundingClientRect(), vw = innerWidth, vh = innerHeight, bin = card.querySelector('.bin');
+    const w = Math.min(520, vw - 20), cx = g.left + g.width / 2, left = Math.max(10, Math.min(vw - w - 10, cx - 70));
+    card.style.left = left + 'px'; card.style.width = w + 'px'; card.style.top = '0px';
+    if (bin) bin.style.maxHeight = '';
+    let h = card.offsetHeight;
+    const above = g.top - 22, below = vh - g.bottom - 22;
+    const where = h <= below ? 'below' : h <= above ? 'above' : below >= above ? 'below' : 'above';
+    const room = where === 'below' ? below : above;
+    if (h > room && bin) { bin.style.maxHeight = Math.max(90, bin.offsetHeight - (h - room)) + 'px'; h = card.offsetHeight; }
+    sheet.classList.remove('above', 'below'); sheet.classList.add(where);
+    card.style.top = (where === 'below' ? g.bottom + 16 : Math.max(8, g.top - 16 - h)) + 'px';
+    card.style.setProperty('--tx', Math.max(22, Math.min(w - 22, cx - left)) + 'px');
+  }
+  let sheetDismiss = null;
+  function openSheet(html, onBtn, light, dismiss) {
+    card.onchange = null;
+    sheet.classList.remove('bubble', 'above', 'below'); card.removeAttribute('style'); if (genieEl) genieEl.classList.remove('speaking');
+    card.innerHTML = html;
+    sheet.classList.toggle('light', !!light);
+    sheet.hidden = false;
+    sheetDismiss = dismiss || null;
+    card.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled && onBtn) onBtn(b); };
+    const f = card.querySelector('button:not([disabled])'), ua = navigator.userActivation;
+    if (f && (!ua || ua.isActive)) f.focus({ preventScroll: true });   // in the plug's frame, focus may only follow a touch
+  }
+  function closeSheet() { sheet.hidden = true; card.innerHTML = ''; sheetDismiss = null; sheet.classList.remove('bubble', 'above', 'below'); card.removeAttribute('style'); if (genieEl) genieEl.classList.remove('speaking'); }
+  let downOnBackdrop = false;
+  sheet.addEventListener('pointerdown', e => { downOnBackdrop = e.target === sheet; });
+  sheet.addEventListener('click', e => { const ok = e.target === sheet && downOnBackdrop; downOnBackdrop = false; if (ok && sheetDismiss) sheetDismiss(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden && sheetDismiss) sheetDismiss(); });
+
+  // ── the board's Show all, and the wave: who came when, and where you stood in it (it ranks nobody) ──
+  $('#board-all').addEventListener('click', function () {
+    const b = $('#board'), all = b.getAttribute('n') !== '5';
+    b.setAttribute('n', all ? '5' : '100'); this.textContent = all ? 'Show all' : 'Show the top five';
+    if (b.refresh) b.refresh();
+  });
+  const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  function wave() {
+    if (!plug()) return;
+    plug().wave().then(w => {
+      if (!w || !w.ok || !w.count) return;
+      const me = plug().name() || get('name') || '';
+      let at = -1;
+      w.players.forEach((p, i) => { if (p.name === me) at = i; });
+      $('#wave').textContent = 'The wave: ' + w.count + (w.count === 1 ? ' player has' : ' players have') + ' kept a run here' + (at >= 0 ? '; you were the ' + ord(at + 1) + ' to come' : '') + '.';
+    }).catch(() => {});
+  }
+
+  // ── the ghost: the day's best run (or the one a challenge link names), re-run here beside yours ──
+  function ghostFrom(name, proofText) {
+    const r = ENGINE.decode(proofText); if (!r || r.day !== DAY || !ENGINE.rerun(proofText).ok) return;
+    const at = {}; r.moves.forEach(m => { at[Math.floor(m / ENGINE.M)] = m % ENGINE.M; });
+    ghost = { name: name, moves: at, s: ENGINE.start(LV) };
+  }
+  if (plug()) {
+    plug().law().then(l => { if (l && l.ok !== false) LAW = l; });
+    const slot = params.get('ghost');
+    (slot ? plug().room({ n: 500 }).then(r => {
+      const hit = r && r.ok ? r.lines.filter(x => x.slot === slot)[0] : null;
+      if (hit) ghostFrom(hit.name || 'a visitor', hit.proof);
+    }) : plug().top({ at: DAY, n: 1, verify: window.checkRun }).then(b => {
+      if (b && b.ok && b.top[0] && b.top[0].proof) ghostFrom(b.top[0].name, b.top[0].proof.text);
+    })).catch(() => {});
+  }
+
+  // ── sound and touch, which can be turned off; the skin, which touches no run ──
+  let soundOn = get('sound') !== 'off', audio = null;
+  const soundLabel = () => { $('#sound').textContent = soundOn ? 'Sound on' : 'Sound off'; };
+  $('#sound').addEventListener('click', () => { soundOn = !soundOn; put('sound', soundOn ? 'on' : 'off'); soundLabel(); });
+  function tone(f, ms) {
+    if (!soundOn) return;
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); const o = audio.createOscillator(), v = audio.createGain();
+      o.frequency.value = f; v.gain.value = 0.05; o.connect(v); v.connect(audio.destination); o.start(); o.stop(audio.currentTime + ms / 1000); } catch (e) {}
+  }
+  function buzz() { tone(150, 160); if (soundOn && navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} }
+  const skinLabel = () => { $('#skin').textContent = 'Skin: the ' + skin; };
+  $('#skin').addEventListener('click', () => { skin = SKINS[(SKINS.indexOf(skin) + 1) % SKINS.length]; put('skin', skin); skinLabel(); buildScene(); drawScene(true); render(); });
+
+  // ── begin: the scene, the day, and the genie's challenge ──
+  $('#day').textContent = ' · ' + (DAY === TODAY ? 'today' : dateWords(DAY).replace(/^\S+\s/, ''));
+  if (DAY !== TODAY) { $('#board').setAttribute('at', DAY); $('#board-title').textContent = 'The board for ' + dateWords(DAY); }
+  $('#state').textContent = STATE.start;
+  soundLabel(); skinLabel();
+  render(); buildScene(); drawScene(true); render(); wave();          // the weighings first, so the stage has its height
+  /* the scene is laid out to fill the stage: again whenever the stage changes size, but never under a finger */
+  let resizeT = 0, laidFor = '';
+  function relayout() {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => {
+      const st = $('#stage'), size = st.clientWidth + 'x' + st.clientHeight;
+      if (drag || size === laidFor) return;
+      laidFor = size; buildScene(); drawScene(true); render();
+      if (sheet.classList.contains('bubble')) { genieEl.classList.add('speaking'); placeBubble(); }
+    }, 120);
+  }
+  laidFor = $('#stage').clientWidth + 'x' + $('#stage').clientHeight;
+  addEventListener('resize', relayout);
+  if (window.ResizeObserver) new ResizeObserver(relayout).observe($('#stage'));
+  requestAnimationFrame(t => { lastT = t; last = t; requestAnimationFrame(loop); requestAnimationFrame(() => openGenie()); });
+})();
+</script>
+</body>
+</html>

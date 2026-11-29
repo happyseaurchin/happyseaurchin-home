@@ -167,7 +167,9 @@ try {
     const held = writes - before;
     assert(kept.out && kept.out.ok, 'result: ' + JSON.stringify(kept.out));
     assert(kept.out.made && kept.out.said, 'not made and said: ' + JSON.stringify(kept.out));
-    assert(kept.made && kept.made.name === kept.out.name && /^[a-z]+-[a-z]+-[a-z]+-\d\d$/.test(kept.made.key || ''), 'made() gave ' + JSON.stringify(kept.made));
+    /* a key made for a newcomer is three words and two digits; the beach's plug has made them digits first since late
+       November 2026 ('44-octave-mettled-edged'), so either order is the made key (29 Nov 2026, lane bridge-factory.1) */
+    assert(kept.made && kept.made.name === kept.out.name && /^(?:[a-z]+-[a-z]+-[a-z]+-\d\d|\d\d-[a-z]+-[a-z]+-[a-z]+)$/.test(kept.made.key || ''), 'made() gave ' + JSON.stringify(kept.made));
     assert(kept.again === null, 'made() said the key twice');
     assert(kept.name === kept.out.name, 'the device signs as ' + kept.name);
     await page.clock.runFor(200);
