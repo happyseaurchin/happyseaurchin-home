@@ -44,4 +44,4 @@ Headless from the branch at 1440 by 900 and on an iPhone 13 (390):
 - The three stills loaded, at 287×151 on a laptop and 104×104 on a phone.
 - No sideways scroll, no script error.
 - The pscale ecology's top bar reads ⊞ map, ☀ light, text ↗, ← home, the last linking `/virtual-ai-agents`.
-- The census and the fonts arrived in the first runs. In a later run the browser could not reach this sandbox's proxy (`ERR_PROXY_CONNECTION_FAILED`) while curl through it reached both, and the census script is the page's own, unchanged.
+- The census read live (2,641 blocks) and the fonts loaded (Cormorant Garamond, JetBrains Mono), with no failed request. A headless check here must take its proxy from `HTTPS_PROXY` at the time it runs: the sandbox's proxy changed port mid-session, and a stale port reads as dashes and fallback fonts.
