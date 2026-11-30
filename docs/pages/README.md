@@ -21,6 +21,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [arrange-js](arrange-js.md) | `arrange.js` | each person's own arrangement of the proposals (27 Oct 2026; |
 | [beach-schematic](beach-schematic.md) | `beach-schematic.html` | the beach map's crafted page (5 Nov 2026, lane systemic.1), at `/beach-schematic`, its Snazzy view once its law names it at 6 (`/schematic/beach` is i… |
 | [bridge](bridge.md) | `bridge.html` | the Bridge explainer (27 Nov 2026, lane bridge-factory.1), at `/bridge`, its snazzy view, which its law names at 6 (`/proposal/bridge` is its standard view): keel's engineer's print of the bridge between a factory's yard and the beach, its deck the four bridges (the factory, the push, the fill, the payway) as four lanes, and the beach version where they lead |
+| [burn](burn.md) | `burn.html` | the burn family's page (30 Nov 2026), at `/burn`: what the beach network burns in money, at every scale from the year to the beat, as candle clocks read live from `spine:burn`, the runs and the projections, in pounds with dollars… |
 | [button](button.md) | `button/` | a forwarding shim only: |
 | [character-block](character-block.md) | `character-block.html` | the character-block proposal (13 Nov 2026), at `/character-block`, its snazzy view, which its law names at 6 once keel re-says it, live from 14 Novemb… |
 | [character-sheets](character-sheets.md) | `character-sheets.html` | the character-sheets proposal (22 Oct 2026), at `/character-sheets`: |
