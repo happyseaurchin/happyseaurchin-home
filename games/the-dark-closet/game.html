@@ -1,0 +1,1237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/games/bridge.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Dark Closet</title>
+<meta name="description" content="The Dark Closet: logicians in a cloakroom of the House of Wisdom, caps maroon and grey, and you see every cap but your own. Say its colour, or that you cannot tell. Five closets; make your first go at one a premiere, and your time goes on its board.">
+<style>
+/* VOICE a closet of logicians: few words, the puzzle always in view, the keeper's lamp the one warm light
+   IDEA the cloakroom of the House of Wisdom in Baghdad: a closet door open on the caps it held, logicians on a bench, the
+   keeper with his lamp, the prize on an indigo cushion
+   COLOUR dark wood by candlelight, felt caps in maroon and grey, gold, turquoise for your own seat and your turn
+   TYPE Reem Kufi for names and buttons; Amiri for the words (where the device has them; else their fallbacks)
+   LAYOUT one screen: the prize as title, the caps at the top right; the scene; the line on your premiere; I can't tell
+   and the reset at the foot; below it, the cap's board (its premieres) and the room */
+:root{color-scheme:dark;--bg:#140b09;--wood:#2b1812;--wood2:#3b2319;--ivory:#f8ecd4;--gold:#e9bc50;--goldl:#f3d58a;--muted:#c9b48e;--turq:#62d9c7;--maroon:#8c2233;--grey:#9aa1aa;--ind:#1c2457;--ind2:#26306b;--rugd:#4a1420;--disp:'Reem Kufi','Trebuchet MS',system-ui,sans-serif;--text:'Amiri','Iowan Old Style','Palatino Linotype',Georgia,serif}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ivory);font:400 18px/1.35 var(--text);-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+.app{height:100vh;height:100svh;display:flex;flex-direction:column;max-width:720px;margin:0 auto}
+header{display:flex;align-items:flex-start;gap:10px;padding:max(10px,env(safe-area-inset-top)) 14px 4px}
+header .t{flex:1;min-width:0}
+h1{margin:0;font:600 23px/1.15 var(--disp);color:var(--goldl);letter-spacing:.2px}
+.sub{margin:2px 0 0;font:italic 400 15px var(--text);color:var(--muted)}
+#capsBtn{display:flex;gap:3px;padding:6px 7px;border-radius:12px;border:1px solid rgba(233,188,80,.35);background:rgba(43,24,18,.7);cursor:pointer}
+#capsBtn svg{width:18px;height:20px}
+#capsBtn svg.cur{outline:2px solid var(--turq);outline-offset:1px;border-radius:4px}
+.stage{flex:1;display:flex;min-height:0;position:relative}
+#scene{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.clock{position:absolute;left:14px;top:2px;max-width:46%;font:600 17px/1.2 var(--disp);color:var(--goldl);font-variant-numeric:tabular-nums;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.clock[hidden]{display:none}
+.clock span{display:block;font:italic 400 13px/1.25 var(--text);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.state{margin:0;padding:2px 14px 0;min-height:1.35em;text-align:center;font:italic 400 15px/1.35 var(--text);color:var(--muted)}
+.ctrl{display:flex;gap:10px;justify-content:center;align-items:center;padding:6px 14px max(12px,env(safe-area-inset-bottom))}
+.btn{font:500 17px var(--disp);color:var(--ivory);background:var(--wood2);border:1px solid rgba(233,188,80,.45);border-radius:14px;padding:10px 16px;min-height:46px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn.primary{background:linear-gradient(#f0c75c,#c99a2e);color:#2a1308;border-color:#f3d58a}
+.btn:disabled{opacity:.35;cursor:default}
+.btn[hidden]{display:none}
+.btn.icon{min-width:48px;padding:10px 12px}
+.btn svg{width:22px;height:22px;flex:none}
+.btn.wrap{white-space:normal;line-height:1.15;text-align:left}
+.btn.grow,.grow{flex:1 1 0;min-width:0}
+.btn:focus-visible,#capsBtn:focus-visible,summary:focus-visible,.choice:focus-visible,.lt:focus-visible,.door:focus-visible{outline:2px solid var(--turq);outline-offset:2px}
+#cantBtn{flex:1 1 auto;max-width:320px}
+#cantBtn.live{background:var(--ind2);border-color:var(--turq);box-shadow:0 0 0 2px rgba(98,217,199,.25)}
+/* the sheet: about, results, the name, and the keeper's bubble */
+.sheet{position:fixed;inset:0;background:rgba(10,5,4,.55);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet[hidden]{display:none!important}
+.sheet.light{background:rgba(10,5,4,.16)}
+.card{width:min(560px,100%);max-height:86vh;overflow:auto;background:#24130f;border:1px solid rgba(233,188,80,.35);border-radius:20px 20px 0 0;padding:18px 18px max(18px,env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.45)}
+.card h2{margin:0 0 6px;font:600 21px var(--disp);color:var(--goldl)}
+.card p{margin:6px 0}
+.card .row,.row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.sheet.bubble{background:transparent;display:block}
+.sheet.bubble .card{position:fixed;width:auto;max-height:none;overflow:visible;border-radius:18px;background:#f8ecd4;color:#3a1c10;border:1px solid #c9a05a;box-shadow:0 10px 34px rgba(0,0,0,.5);padding:14px 16px}
+.sheet.bubble.above .card::after,.sheet.bubble.below .card::after{content:'';position:absolute;left:calc(var(--tx,40px) - 10px);width:20px;height:20px;background:#f8ecd4;transform:rotate(45deg)}
+.sheet.bubble.above .card::after{bottom:-11px;border-right:1px solid #c9a05a;border-bottom:1px solid #c9a05a}
+.sheet.bubble.below .card::after{top:-11px;border-left:1px solid #c9a05a;border-top:1px solid #c9a05a}
+.bubble .bin{overflow:auto;padding:2px;margin:-2px}
+.bubble .speech{font:400 clamp(16.5px,4.9vw,19px)/1.36 var(--text);color:#3a1c10;margin:0}
+.bubble .prizerow{display:flex;align-items:center;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(163,118,29,.35)}
+.bubble .prizerow svg{width:44px;height:44px;flex:none}
+.bubble .prizerow b{display:block;font:600 16px var(--disp);color:#5b1323}
+.bubble .prizerow span{font-size:15px;color:#6b4a2a}
+.bubble .offer{margin:10px 0 0;font-size:16px;line-height:1.38;color:#3a1c10}
+.bubble .offer b{color:#5b1323;font-weight:600;font-family:var(--disp);font-size:15px}
+.bubble .row{margin-top:12px}
+.bubble .btn{background:#efe0c0;color:#3a1c10;border-color:#c9a05a}
+.bubble .btn.primary{background:linear-gradient(#f0c75c,#c99a2e);color:#2a1308}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.choice{display:grid;justify-items:center;gap:4px;padding:10px 8px;border-radius:14px;border:1px solid rgba(163,118,29,.6);background:rgba(91,19,35,.06);color:#5b1323;font:600 16px var(--disp);cursor:pointer}
+.choice svg{width:52px;height:46px}
+.res{display:flex;gap:14px;align-items:center}
+.res svg{width:78px;height:78px;flex:none}
+details{margin-top:12px;border-top:1px solid rgba(233,188,80,.2);padding-top:8px}
+summary{cursor:pointer;font:500 16px var(--disp);color:var(--goldl)}
+details p{font-size:16px;color:var(--muted)}
+.luck{display:block;margin-top:4px;font:italic 400 15px/1.3 var(--text);color:var(--muted)}
+.time{margin:12px 0 0!important;font:600 22px/1.2 var(--disp);color:var(--goldl);font-variant-numeric:tabular-nums}
+.small{color:var(--muted);font-size:15px;line-height:1.35}
+.card .small:empty{display:none}
+.namebox{display:grid;gap:6px;margin:14px 0 4px;font:500 15px var(--disp);color:var(--goldl)}
+.namebox input{font:500 18px var(--disp);padding:11px 12px;border-radius:12px;border:1px solid rgba(233,188,80,.55);background:var(--rugd);color:var(--ivory);min-width:0;-webkit-user-select:text;user-select:text}
+.namebox input:focus-visible{outline:2px solid var(--turq);outline-offset:2px}
+.premiere-note{font-size:15px;color:var(--muted);line-height:1.35;margin-top:10px!important}
+.lts{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px}
+.lt{display:grid;justify-items:center;gap:2px;padding:6px 6px 4px;border-radius:12px;border:1px solid rgba(233,188,80,.25);background:rgba(0,0,0,.18);cursor:pointer}
+.lt.cur{border-color:var(--turq)}
+.lt svg{width:30px;height:30px}
+.lt .cp{width:22px;height:24px}
+.cur-name{font:500 17px var(--disp);color:var(--goldl);margin-top:8px!important}
+.cur-name span{display:block;font:italic 400 15px var(--text);color:var(--muted)}
+.how{list-style:none;padding:0;margin:8px 0 0}
+.how li{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px;align-items:center;margin:8px 0;font-size:16px;color:var(--muted)}
+.how .pill{display:block;text-align:center;font:600 13px/1.15 var(--disp);color:var(--goldl)}
+.how svg{width:34px;height:34px}
+.doors{display:grid;gap:8px;margin-top:12px}
+.door{display:grid;grid-template-columns:46px minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid rgba(233,188,80,.35);background:rgba(91,19,35,.55);color:var(--ivory);text-decoration:none}
+.door svg{width:46px;height:46px}
+.door b{display:block;font:500 17px/1.2 var(--disp);color:var(--goldl)}
+.door span{display:block;margin-top:2px;font-size:15px;line-height:1.3;color:var(--muted)}
+/* below the game: the cap's board, the wave, the room, and the footer */
+.below{max-width:720px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.below h2{font:600 21px/1.2 var(--disp);color:var(--goldl);margin:24px 0 4px}
+.below h2 + .small{margin:0 0 8px}
+#board-wrap[hidden]{display:none}
+.brief{margin:0;font-size:17px;color:var(--ivory)}
+.below .btn{min-height:44px}
+.below .row{margin-top:10px}
+footer{margin-top:28px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+footer p{flex:1 1 100%;margin:8px 0 0}
+a{color:var(--goldl)}
+/* the scene */
+.fig .cap{transition:transform .35s}
+.fig.speaking .head{filter:drop-shadow(0 0 6px rgba(243,213,138,.6))}
+.mine{outline:none}
+.mine.live{cursor:grab;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{filter:drop-shadow(0 0 0 rgba(98,217,199,0))}50%{filter:drop-shadow(0 0 7px rgba(98,217,199,.95))}}
+.keeper{cursor:pointer;outline:none}
+.keeper .glowk{transition:opacity .3s}
+.keeper.speaking .glowk{opacity:1}
+.keeper.no{animation:shake .45s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.say{opacity:0;transition:opacity .3s}
+.say.on{opacity:1}
+.prize{cursor:pointer;outline:none}
+.prize.invite .pz{animation:pulse 1.6s ease-in-out infinite}
+.keeper:focus-visible .glowk,.prize:focus-visible .ring{opacity:1;stroke:var(--turq);stroke-width:2}
+@media (prefers-reduced-motion:reduce){.mine.live,.prize.invite .pz,.keeper.no{animation:none}.say,.keeper .glowk{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="t"><h1 id="lvlName">The Dark Closet</h1><p class="sub">The Dark Closet</p></div>
+    <button id="capsBtn" aria-label="The caps: everything about the game"></button>
+  </header>
+  <div class="stage" id="stage">
+    <svg id="scene" viewBox="0 0 400 540" preserveAspectRatio="xMidYMid meet" aria-label="The cloakroom of the House of Wisdom"></svg>
+    <div class="clock" id="clock" hidden aria-hidden="true"><b id="clockT"></b><span id="clockG"></span></div>
+  </div>
+  <p class="state" id="state" aria-live="polite"></p>
+  <div class="ctrl">
+    <button id="cantBtn" class="btn" disabled>I can’t tell</button>
+    <button id="resetBtn" class="btn icon" aria-label="Start this cap again, with a new deal"></button>
+  </div>
+</div>
+<main class="below">
+  <p class="brief">You see every cap but your own. Listen to each logician in turn; at your turn, lay your cap on the prize and say its colour, or say you cannot tell.</p>
+  <section id="board-wrap">
+    <h2 id="board-title">The board</h2>
+    <p class="small" id="board-what"></p>
+    <beach-board id="board" n="5" at="1" verify="checkRun" empty="No premiere of this cap has been won yet. Yours could be the first."></beach-board>
+    <div class="row"><button class="btn" id="board-all">Show all</button></div>
+  </section>
+  <p class="small" id="wave"></p>
+  <h2>The room</h2>
+  <beach-room n="5" placeholder="Say anything about the closet"></beach-room>
+  <footer class="small"><button class="btn" id="sound">Sound on</button><button class="btn" id="bring">Bring someone</button>
+    <p>The Dark Closet, by happyseaurchin · <a href="https://happyseaurchin.com/arcade" target="_top">the arcade</a></p><p id="share-foot"></p></footer>
+</main>
+<div id="sheet" class="sheet" hidden><div id="card" class="card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="gWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2219"/><stop offset="1" stop-color="#1f110c"/></linearGradient>
+    <radialGradient id="gLamp" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".9"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gMaroon" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6d1626"/><stop offset=".45" stop-color="#a3303f"/><stop offset="1" stop-color="#6d1626"/></linearGradient>
+    <linearGradient id="gGrey" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6f757d"/><stop offset=".45" stop-color="#b9bfc6"/><stop offset="1" stop-color="#6f757d"/></linearGradient>
+    <linearGradient id="gGoldB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6d77a"/><stop offset="1" stop-color="#a87a1d"/></linearGradient>
+    <symbol id="i-capM" viewBox="0 0 30 32"><path d="M7 28 9.6 10.2Q15 8.4 20.4 10.2L23 28Q15 30.6 7 28Z" fill="url(#gMaroon)" stroke="#3d0b14" stroke-width="1"/><ellipse cx="15" cy="10.1" rx="5.4" ry="1.6" fill="#7a1b2a"/><path d="M7.6 24.6Q15 27 22.4 24.6" fill="none" stroke="#3d0b14" stroke-width="1.1" opacity=".55"/><rect x="14.3" y="7" width="1.4" height="2.6" rx=".5" fill="#1c1210"/><path d="M15 7.6Q20.5 7.4 21.8 12.4" fill="none" stroke="#1c1210" stroke-width="1.1"/><path d="M20.6 12.2H23L23.9 17.6Q22.3 18.4 19.8 17.6Z" fill="#1c1210"/></symbol>
+    <symbol id="i-capG" viewBox="0 0 30 32"><path d="M7 28 9.6 10.2Q15 8.4 20.4 10.2L23 28Q15 30.6 7 28Z" fill="url(#gGrey)" stroke="#3e4248" stroke-width="1"/><ellipse cx="15" cy="10.1" rx="5.4" ry="1.6" fill="#80868e"/><path d="M7.6 24.6Q15 27 22.4 24.6" fill="none" stroke="#3e4248" stroke-width="1.1" opacity=".55"/><rect x="14.3" y="7" width="1.4" height="2.6" rx=".5" fill="#1c1210"/><path d="M15 7.6Q20.5 7.4 21.8 12.4" fill="none" stroke="#1c1210" stroke-width="1.1"/><path d="M20.6 12.2H23L23.9 17.6Q22.3 18.4 19.8 17.6Z" fill="#1c1210"/></symbol>
+    <symbol id="i-capQ" viewBox="0 0 30 32"><path d="M7 28 9.6 10.2Q15 8.4 20.4 10.2L23 28Q15 30.6 7 28Z" fill="#241416" stroke="#e9bc50" stroke-width="1.1" stroke-dasharray="2.2 1.6"/><text x="15" y="23.5" text-anchor="middle" font-family="Reem Kufi,Trebuchet MS,system-ui" font-size="12" fill="#f3d58a">?</text></symbol>
+    <symbol id="i-capO" viewBox="0 0 30 32"><path d="M7 28 9.6 10.2Q15 8.4 20.4 10.2L23 28Q15 30.6 7 28Z" fill="#2a1712" stroke="#c9b48e" stroke-width="1"/><rect x="14.3" y="7" width="1.4" height="2.6" rx=".5" fill="#c9b48e"/></symbol>
+    <symbol id="i-astrolabe" viewBox="0 0 48 48"><circle cx="24" cy="26" r="17" fill="url(#gGoldB)" stroke="#6b4a12" stroke-width="1.2"/><circle cx="24" cy="26" r="12.5" fill="none" stroke="#5a3d0e" stroke-width="1"/><path d="M24 9V43M7 26H41M13 15 35 37M35 15 13 37" stroke="#5a3d0e" stroke-width=".8" opacity=".7"/><circle cx="24" cy="26" r="2.4" fill="#5a3d0e"/><path d="M24 26 33 18" stroke="#2a1308" stroke-width="1.8" stroke-linecap="round"/><circle cx="24" cy="7" r="3" fill="none" stroke="#a87a1d" stroke-width="2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 48 48"><path d="M9 10H35Q39 10 39 14V40H13Q9 40 9 36Z" fill="#5b1323" stroke="#2a0910" stroke-width="1.2"/><path d="M13 40V14H39" fill="none" stroke="#e9bc50" stroke-width="1.2" opacity=".8"/><path d="M15 36H37V39H15Z" fill="#f8ecd4"/><rect x="18" y="18" width="16" height="10" rx="2" fill="none" stroke="#e9bc50" stroke-width="1.2"/><path d="M21 23H31M26 19.5V26.5" stroke="#e9bc50" stroke-width="1.2"/></symbol>
+    <symbol id="i-devices" viewBox="0 0 48 48"><path d="M9 10H35Q39 10 39 14V40H13Q9 40 9 36Z" fill="#1c3f5a" stroke="#0d1f2d" stroke-width="1.2"/><path d="M13 40V14H39" fill="none" stroke="#e9bc50" stroke-width="1.2" opacity=".8"/><path d="M15 36H37V39H15Z" fill="#f8ecd4"/><circle cx="26" cy="24" r="6" fill="none" stroke="#e9bc50" stroke-width="1.4"/><path d="M26 16V18M26 30V32M18 24H20M32 24H34M20.3 18.3 21.8 19.8M30.2 28.2 31.7 29.7M31.7 18.3 30.2 19.8M21.8 28.2 20.3 29.7" stroke="#e9bc50" stroke-width="1.4" stroke-linecap="round"/><circle cx="26" cy="24" r="2" fill="#e9bc50"/></symbol>
+    <symbol id="i-cipher" viewBox="0 0 48 48"><path d="M8 12Q24 7 40 12V39Q24 34 8 39Z" fill="#f8ecd4" stroke="#a3761d" stroke-width="1.2"/><path d="M24 9.5V36.5" stroke="#a3761d" stroke-width="1"/><text x="16" y="22" text-anchor="middle" font-family="Amiri,Georgia,serif" font-size="8" fill="#5b1323">ق ك</text><text x="16" y="31" text-anchor="middle" font-family="Amiri,Georgia,serif" font-size="8" fill="#5b1323">ل م</text><path d="M28 18H36M28 22H34M28 26H37M28 30H33" stroke="#5b1323" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-lamp" viewBox="0 0 48 48"><ellipse cx="24" cy="30" rx="15" ry="7" fill="url(#gGoldB)" stroke="#6b4a12" stroke-width="1.1"/><path d="M38 28Q45 24 46 21" fill="none" stroke="#a87a1d" stroke-width="3" stroke-linecap="round"/><path d="M10 29Q4 25 7 20" fill="none" stroke="#a87a1d" stroke-width="2.2" stroke-linecap="round"/><path d="M19 23Q24 17 29 23" fill="#c99a2e" stroke="#6b4a12" stroke-width="1"/><path d="M46 20Q44 13 46 9Q49 14 46 20Z" fill="#ffd86b"/><circle cx="46" cy="16" r="6" fill="url(#gLamp)"/><path d="M14 37H34" stroke="#6b4a12" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-keeper" viewBox="0 0 48 48"><path d="M10 46Q12 24 24 20Q36 24 38 46Z" fill="#22285e" stroke="#0e1230" stroke-width="1"/><path d="M15 22Q24 6 33 22Q30 26 24 26Q18 26 15 22Z" fill="#2c337a"/><circle cx="24" cy="20" r="6.5" fill="#c99a6b"/><path d="M20.5 19.5Q21.5 18.5 22.5 19.5M25.5 19.5Q26.5 18.5 27.5 19.5" fill="none" stroke="#3a1c10" stroke-width="1"/><path d="M18.6 22.4Q18.4 31.5 24 34Q29.6 31.5 29.4 22.4Q27 25.6 24 25.6Q21 25.6 18.6 22.4Z" fill="#e8e1d6"/><path d="M22.2 24.2Q24 25.2 25.8 24.2" fill="none" stroke="#8a6a4a" stroke-width=".9" stroke-linecap="round"/><circle cx="38" cy="30" r="7" fill="url(#gLamp)"/><path d="M36 31H40L39 34H37Z" fill="#c99a2e"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M19.5 12A7.5 7.5 0 1 1 15.8 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M15 2.5 19 5.6 15.2 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-torus" viewBox="0 0 48 48"><path d="M16 6H32L24 24Z" fill="#e9bc50" opacity=".85"/><path d="M16 42H32L24 24Z" fill="#e9bc50" opacity=".55"/><ellipse cx="24" cy="24" rx="19" ry="7.5" fill="none" stroke="#62d9c7" stroke-width="4.5" opacity=".9"/><circle cx="24" cy="24" r="2.2" fill="#f8ecd4"/></symbol>
+    <symbol id="i-masks" viewBox="0 0 48 48"><rect x="6" y="9" width="36" height="30" rx="5" fill="#2b1812" stroke="#e9bc50" stroke-width="1.2"/><circle cx="17" cy="24" r="6" fill="#c99a6b"/><circle cx="31" cy="24" r="6" fill="#c99a6b"/><use href="#i-capM" x="9" y="8" width="16" height="16"/><use href="#i-capQ" x="23" y="8" width="16" height="16"/><path d="M12 36H36" stroke="#62d9c7" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<!-- THE TWO TAGS, in this order, and nothing else of the beach's -->
+<script src="https://beach.happyseaurchin.com/button/voice.js"></script>
+<script src="https://beach.happyseaurchin.com/button/game.js" data-game="the-dark-closet"></script>
+<script>
+// ENGINE BEGIN — The Dark Closet: everything a run depends on, in whole numbers, with no page, no clock and no chance
+var ENGINE = (function () {
+  'use strict';
+  var RATE = 60;                  // steps a second, fixed for every run
+  var VERSION = 'dc3';            // the proof's name: dc3.<stop>.<steps>.<moves>; a new one if a closet or a rule changes
+  var LIMIT = 1800 * RATE;        // the keeper's patience: a premiere unfinished half an hour after it begins is out of time
+  var PACE = 66;                  // a logician speaks every 66 steps (1.1 seconds), the first as soon as you listen
+  var ROUND = 90;                 // in the rounds, the next round opens 90 steps (1.5 seconds) after a round's words land
+  var NEXT = 90;                  // in a premiere's run, the next deal is laid 90 steps (1.5 seconds) after a right answer
+  var M = 256;                    // a move is kept as one whole number, step * M + what was touched
+
+  /* WHAT A TOUCH IS, one whole number (the page turns every touch that counts into one of these):
+   *   1         a tap on the keeper: he speaks the challenge again, and nothing in the run changes
+   *   3         your cap laid on the prize, maroon;   4   laid there, grey;   5   I can't tell
+   *   16 + the stop (17 to 21)   Listen, in that stop's closet: the logicians begin, each in turn (in the rounds, the
+   *             first round opens); a Listen of another closet's changes nothing, so a run kept at one stop re-runs at
+   *             no other
+   * An answer counts only at your turn; before it, and any other code, changes nothing. */
+  var KEEPER = 1, MAROON = 3, GREY = 4, CANT = 5, LISTEN = 16;
+  /* what a seat says: 0 grey, 1 maroon, 2 that it cannot tell; what a seat knows of its own cap: 0, 1, or -1, nothing */
+  var SAYS_CANT = 2;
+  /* where a run stands: 0 not yet listening, 1 the logicians speaking (or a round's words landing), 2 your turn, 3 over,
+   * 4 a deal answered right, the next of the run about to be laid */
+  var READY = 0, SPEAK = 1, TURN = 2, OVER = 3, PAUSE = 4;
+  /* the verdict on an answer: 1 right; 2 a colour, not yours; 3 a colour you could not know, a guess; 4 that you cannot
+   * tell, when you could */
+  var RIGHT = 1, WRONG = 2, GUESS = 3, COULD = 4;
+
+  /* THE FIVE CLOSETS, a stop each, 1 to 5, as their maker set them: the seats (n); the maroon and grey caps the closet
+   * held (M, G), or only that at least one cap is maroon (one); whether you sit blind (blind); whether the two before you
+   * both said they cannot tell, as in the book (book); whether all speak at once, round after round, for at most maxR
+   * rounds (simul); the seats you may hold (seats); and how many deals in a hundred, in just play, are ones where you
+   * cannot tell (mix). THE PREMIERE'S RUN is the same for everyone: three deals in a row at the closet (the rounds, one),
+   * each [your seat, the caps as a bit a seat, 1 maroon], every one answered only by the reasoning, their answers not all
+   * alike, and all three to be right:
+   *   1  you blind and third, the three things a blind man can hear: both cannot tell (gmm, maroon, the book's own);
+   *      Hunayn cannot tell and Thabit says maroon (mmg, grey); Hunayn says maroon and Thabit grey (mgg, grey)
+   *   2  you second: Hunayn cannot tell, which tells you nothing (ggm, cannot tell); then you third, twice seeing two
+   *      maroon caps: Hunayn cannot tell and Thabit says maroon (mmg, grey), and both cannot tell (mmm, maroon)
+   *   3  you last, twice seeing the same three caps: Hunayn cannot tell (gmmg, grey), then he says grey (gmmm, maroon);
+   *      then you first, nothing said, two maroon and a grey in sight (mgmm, cannot tell)
+   *   4  you last, twice seeing the same four caps: Hunayn says grey (gmmgm, maroon), then he cannot tell (gmmgg, grey);
+   *      then you first, nothing said, two of each in sight (mggmm, cannot tell)
+   *   5  you second, mmmm: you cannot tell in the first three rounds, and in the fourth your cap is maroon */
+  var CLOSETS = [null,
+    { id: 'blind', n: 3, M: 3, G: 2, one: 0, blind: 1, book: 1, simul: 0, maxR: 1, seats: [2], mix: 0, run: [[2, 6], [2, 3], [2, 1]] },
+    { id: 'three', n: 3, M: 3, G: 2, one: 0, blind: 0, book: 0, simul: 0, maxR: 1, seats: [1, 2], mix: 50, run: [[1, 4], [2, 3], [2, 7]] },
+    { id: 'four', n: 4, M: 3, G: 2, one: 0, blind: 0, book: 0, simul: 0, maxR: 1, seats: [0, 1, 2, 3], mix: 34, run: [[3, 6], [3, 14], [0, 13]] },
+    { id: 'five', n: 5, M: 3, G: 3, one: 0, blind: 0, book: 0, simul: 0, maxR: 1, seats: [0, 1, 2, 3, 4], mix: 34, run: [[4, 22], [4, 6], [0, 25]] },
+    { id: 'rounds', n: 4, M: 4, G: 4, one: 1, blind: 0, book: 0, simul: 1, maxR: 5, seats: [0, 1, 2, 3], mix: 0, run: [[1, 15]] }
+  ];
+  var STOPS = ['1', '2', '3', '4', '5'];   // the stops that keep a board, of premieres: every closet
+  var PREMIERE = true;            // a game of premieres: each board keeps a player's first go at its stop, timed from when it begins
+
+  /* a closet with its run of deals; its first deal's seat and caps stand beside the run (you, w) */
+  function deal(L, stop, run) {
+    var r = [];
+    for (var i = 0; i < run.length; i++) r.push([run[i][0], run[i][1]]);
+    return { stop: stop, id: L.id, n: L.n, M: L.M, G: L.G, one: L.one, blind: L.blind, book: L.book, simul: L.simul, maxR: L.maxR,
+      seats: L.seats.slice(), mix: L.mix, run: r, you: r[0][0], w: r[0][1] };
+  }
+  /* THE LEVEL at a stop: the same closet and the same run of deals every time, the same for everyone; nothing at any
+   * other address */
+  function level(stop) {
+    var key = String(stop), L = /^[1-5]$/.test(key) ? CLOSETS[+key] : null;
+    return L ? deal(L, key, L.run) : null;
+  }
+  /* the k-th deal of a level's run, as a level of its own: that deal's seat and caps */
+  function dealt(lv, k) { return deal(lv, lv.stop, [lv.run[k]]); }
+  function bit(w, i) { return (w >> i) & 1; }
+  function count(w, n) { var k = 0; for (var i = 0; i < n; i++) k += (w >> i) & 1; return k; }
+
+  /* THE WORLDS: every capping of the seats the closet allows, each one whole number, a bit a seat */
+  function worlds(lv) {
+    var out = [];
+    for (var w = 0; w < (1 << lv.n); w++) {
+      var k = count(w, lv.n);
+      if (k <= lv.M && lv.n - k <= lv.G && (!lv.one || k > 0)) out.push(w);
+    }
+    return out;
+  }
+  /* the seats seat i sees, as bits: every cap but its own, and none at all for you when you sit blind */
+  function seen(lv, i) { return lv.blind && i === lv.you ? 0 : ((1 << lv.n) - 1) & ~(1 << i); }
+  /* what seat i knows of its own cap in world w, the worlds W still possible: 1 maroon, 0 grey, or -1 that it cannot tell */
+  function knows(lv, i, w, W) {
+    var mask = seen(lv, i), col = -1;
+    for (var j = 0; j < W.length; j++) {
+      if (((W[j] ^ w) & mask) !== 0) continue;
+      var c = (W[j] >> i) & 1;
+      if (col < 0) col = c; else if (col !== c) return -1;
+    }
+    return col;
+  }
+  /* words said together, each true and each from the same knowledge W, leave only the worlds where each would be said */
+  function announce(lv, W, stmts) {
+    var out = [];
+    for (var j = 0; j < W.length; j++) {
+      var keep = true;
+      for (var t = 0; t < stmts.length && keep; t++) {
+        var k = knows(lv, stmts[t].i, W[j], W);
+        keep = stmts[t].said === SAYS_CANT ? k < 0 : k === stmts[t].said;
+      }
+      if (keep) out.push(W[j]);
+    }
+    return out;
+  }
+  /* a whole play by a perfect player: what each said, round by round, and the round you knew in (0 if you could not) */
+  function simulate(lv) {
+    var W = worlds(lv), record = [], done = 0, r, i, k;
+    for (r = 1; r <= lv.maxR; r++) {
+      if (lv.simul) {
+        k = knows(lv, lv.you, lv.w, W);
+        if (k >= 0) return { record: record, knowsAt: r, color: k };
+        var stmts = [];
+        for (i = 0; i < lv.n; i++) if (!bit(done, i)) { var ki = i === lv.you ? -1 : knows(lv, i, lv.w, W); stmts.push({ i: i, r: r, said: ki < 0 ? SAYS_CANT : ki }); }
+        W = announce(lv, W, stmts);
+        for (i = 0; i < stmts.length; i++) { record.push(stmts[i]); if (stmts[i].said !== SAYS_CANT) done |= 1 << stmts[i].i; }
+      } else {
+        for (i = 0; i < lv.n; i++) {
+          if (bit(done, i)) continue;
+          k = knows(lv, i, lv.w, W);
+          if (i === lv.you) return { record: record, knowsAt: k < 0 ? 0 : r, color: k };
+          var s = { i: i, r: r, said: k < 0 ? SAYS_CANT : k };
+          record.push(s); W = announce(lv, W, [s]); if (k >= 0) done |= 1 << i;
+        }
+      }
+    }
+    return { record: record, knowsAt: 0, color: -1 };
+  }
+  /* THE DEALS a closet allows, as its maker drew them: never one you could tell by sight alone; in the book's closet,
+   * only those where the two before you both cannot tell; in the rounds, only those you know from the second round on */
+  function deals(lv) {
+    var W = worlds(lv), know = [], cant = [];
+    for (var a = 0; a < lv.seats.length; a++) for (var b = 0; b < W.length; b++) {
+      var t = deal(lv, lv.stop, [[lv.seats[a], W[b]]]);
+      if (!t.simul && knows(t, t.you, t.w, W) >= 0) continue;
+      var s = simulate(t);
+      if (t.book && !(s.record.length === 2 && s.record[0].said === SAYS_CANT && s.record[1].said === SAYS_CANT)) continue;
+      if (t.simul) { if (s.knowsAt >= 2) know.push({ you: t.you, w: t.w }); continue; }
+      (s.knowsAt === 1 ? know : cant).push({ you: t.you, w: t.w });
+    }
+    return { know: know, cant: lv.mix ? cant : [] };
+  }
+  /* JUST PLAY: one fresh deal from the same closet, drawn from a whole number the page chose (seed), with its maker's mix
+   * of deals where you cannot tell; it is never kept, and a kept run is always re-run on the premiere's run */
+  function variant(stop, seed) {
+    var lv = level(stop);
+    if (!lv) return null;
+    var x = seed >>> 0, ds = deals(lv), pool = ds.cant.length && x % 100 < lv.mix ? ds.cant : ds.know;
+    var d = pool[Math.floor(x / 100) % pool.length];
+    return deal(lv, lv.stop, [[d.you, d.w]]);
+  }
+
+  /* THE START: the run's first deal, nobody has spoken, and every world the closet allows is open; how is not used (every
+   * run is the level's) */
+  function start(lv, how) {
+    return { step: 0, phase: READY, wait: 0, deal: 0, right: 0, next: 0, round: 1, W: worlds(lv), done: 0, record: [], answers: [], verdict: 0,
+      won: false, lost: false };
+  }
+  function copy(s) {
+    return { step: s.step, phase: s.phase, wait: s.wait, deal: s.deal, right: s.right, next: s.next, round: s.round, W: s.W, done: s.done,
+      record: s.record, answers: s.answers, verdict: s.verdict, won: s.won, lost: s.lost };
+  }
+  /* THE NEXT TURN: in turn, the next logician says what he knows, and the knowledge of all is what it leaves; at your seat,
+   * or in the rounds at each round's opening, it is your turn */
+  function turn(lv, n) {                                            // lv: the deal in hand
+    if (lv.simul) { n.phase = TURN; return; }
+    var i = n.next;
+    while (i < lv.n && bit(n.done, i)) i++;
+    n.next = i;
+    if (i >= lv.n || i === lv.you) { n.phase = TURN; return; }
+    var k = knows(lv, i, lv.w, n.W), s = { i: i, r: n.round, said: k < 0 ? SAYS_CANT : k };
+    n.record = n.record.concat([s]);
+    n.W = announce(lv, n.W, [s]);
+    if (k >= 0) n.done |= 1 << i;
+    n.next = i + 1;
+    n.wait = PACE - 1;
+  }
+  /* YOUR ANSWER, at your turn: a colour is right only if you know it, and I can't tell only if you do not; in the rounds a
+   * true I can't tell lands with everyone's words of that round together, and the next round opens after a pause; a
+   * wrong answer ends the run, and a right one lays the next deal of the run, or wins it at the last */
+  function answer(run, n, said) {
+    var lv = dealt(run, n.deal), k = knows(lv, lv.you, lv.w, n.W), i;
+    var verdict = said === SAYS_CANT ? (k < 0 ? RIGHT : COULD) : k < 0 ? GUESS : said === k ? RIGHT : WRONG;
+    n.answers = n.answers.concat([said]);
+    if (lv.simul && verdict === RIGHT && said === SAYS_CANT) {
+      var stmts = [];
+      for (i = 0; i < lv.n; i++) if (!bit(n.done, i)) { var ki = i === lv.you ? -1 : knows(lv, i, lv.w, n.W); stmts.push({ i: i, r: n.round, said: ki < 0 ? SAYS_CANT : ki }); }
+      n.W = announce(lv, n.W, stmts);
+      n.record = n.record.concat(stmts);
+      for (i = 0; i < stmts.length; i++) if (stmts[i].said !== SAYS_CANT) n.done |= 1 << stmts[i].i;
+      n.round += 1;
+      if (n.round > lv.maxR) { n.verdict = RIGHT; onward(run, n); return; }
+      n.phase = SPEAK; n.wait = ROUND;
+      return;
+    }
+    n.verdict = verdict;
+    if (verdict !== RIGHT) { n.lost = true; n.phase = OVER; return; }
+    onward(run, n);
+  }
+  /* a deal answered right: the next of the run is laid after a pause, or, the last, the run is won */
+  function onward(run, n) {
+    n.right += 1;
+    if (n.deal + 1 < run.run.length) { n.phase = PAUSE; n.wait = NEXT; }
+    else { n.won = true; n.phase = OVER; }
+  }
+  /* THE NEXT DEAL of the run: new caps on the bench, nobody has spoken, every world open again; the first word comes a
+   * logician's pace after the caps are laid */
+  function lay(run, n) {
+    n.deal += 1; n.phase = SPEAK; n.wait = PACE; n.next = 0; n.round = 1; n.W = worlds(run); n.done = 0;
+    n.record = []; n.answers = []; n.verdict = 0;
+  }
+  /* ONE STEP: the rule. move is 0 on a step with no touch, else one of the touches above */
+  function step(lv, s, move) {
+    var n = copy(s);
+    n.step = s.step + 1;
+    if (n.won || n.lost) return n;
+    if (n.phase === READY) { if (move === LISTEN + +lv.stop) { n.phase = SPEAK; n.wait = 0; } }
+    else if (n.phase === TURN && (move === MAROON || move === GREY || move === CANT)) answer(lv, n, move === MAROON ? 1 : move === GREY ? 0 : SAYS_CANT);
+    if (n.phase === PAUSE) { if (n.wait > 0) n.wait -= 1; else lay(lv, n); }
+    if (n.phase === SPEAK) { if (n.wait > 0) n.wait -= 1; else turn(dealt(lv, n.deal), n); }
+    return n;
+  }
+  function finished(lv, s) { return s.won; }
+  function over(s) { return s.won || s.lost; }
+
+  /* a premiere kept as its moves, its whole run from Begin to the last answer: VERSION.<stop>.<steps>.<each move: the steps
+   * since the one before, then what was touched in two digits>, base 36, joined by '-' (only the first move may come on
+   * the first step) */
+  function encode(stop, steps, moves) {
+    var last = 0, parts = [];
+    for (var i = 0; i < moves.length; i++) {
+      var at = Math.floor(moves[i] / M), what = moves[i] % M;
+      parts.push((at - last).toString(36) + (what < 36 ? '0' : '') + what.toString(36));
+      last = at;
+    }
+    return VERSION + '.' + stop + '.' + steps.toString(36) + '.' + parts.join('-');
+  }
+  /* back from a proof: { day: the stop (the name every check reads), steps, moves }, or null; only a stop with a board */
+  function decode(proof) {
+    var p = String(proof || '').split('.');
+    if (p.length !== 4 || p[0] !== VERSION || STOPS.indexOf(p[1]) < 0 || !/^[0-9a-z]+$/.test(p[2])) return null;
+    var steps = parseInt(p[2], 36), moves = [], at = 0;
+    if (!(steps > 0 && steps <= LIMIT)) return null;
+    if (p[3]) {
+      var d = p[3].split('-');
+      for (var i = 0; i < d.length; i++) {
+        if (!/^[0-9a-z]{3,}$/.test(d[i])) return null;
+        var gap = parseInt(d[i].slice(0, -2), 36), what = parseInt(d[i].slice(-2), 36);
+        if ((i && gap < 1) || what < 1 || what >= M) return null;
+        at += gap;
+        if (at >= steps) return null;
+        moves.push(at * M + what);
+      }
+    }
+    return { day: p[1], steps: steps, moves: moves };
+  }
+  /* the time, steps over sixty to the hundredth, in whole numbers: hundredths = steps * 100 / 60, rounded */
+  function timeWords(steps) {
+    var h = Math.floor((5 * steps + 1) / 3), c = h % 100;
+    return Math.floor(h / 100) + '.' + (c < 10 ? '0' : '') + c;
+  }
+  /* a proof re-run on the premiere's run: it counts only if it finishes on its last step */
+  function rerun(proof) {
+    var r = decode(proof);
+    if (!r) return { ok: false, error: 'not a run of this game' };
+    var lv = level(r.day), s = start(lv), at = {}, i;
+    for (i = 0; i < r.moves.length; i++) at[Math.floor(r.moves[i] / M)] = r.moves[i] % M;
+    for (i = 0; i < r.steps; i++) {
+      if (finished(lv, s)) return { ok: false, error: 'it finished before its last step' };
+      s = step(lv, s, at[i] || 0);
+    }
+    return finished(lv, s) ? { ok: true, day: r.day, steps: r.steps, time: timeWords(r.steps), state: s } : { ok: false, error: 'it does not finish' };
+  }
+
+  /* A GOOD PLAYER, for the checks: it reads the challenge for READ steps and listens, and at each turn of each deal it
+   * thinks THINK steps and says what it knows: its colour if it knows it, else that it cannot tell */
+  var READ = 30, THINK = 30;
+  function bot(lv) {
+    if (!lv) return null;
+    var s = start(lv), moves = [], wait = READ;
+    while (!over(s) && s.step < LIMIT) {
+      var move = 0;
+      if (s.phase === READY || s.phase === TURN) {
+        if (wait > 0) wait -= 1;
+        else if (s.phase === READY) { move = LISTEN + +lv.stop; wait = THINK; }
+        else { var d = dealt(lv, s.deal), k = knows(d, d.you, d.w, s.W); move = k < 0 ? CANT : k ? MAROON : GREY; wait = THINK; }
+      } else wait = THINK;
+      if (move) moves.push(s.step * M + move);
+      s = step(lv, s, move);
+    }
+    return finished(lv, s) ? { moves: moves, steps: s.step } : null;
+  }
+
+  return { RATE: RATE, VERSION: VERSION, LIMIT: LIMIT, STOPS: STOPS, PREMIERE: PREMIERE, level: level, start: start, step: step,
+    finished: finished, encode: encode, decode: decode, rerun: rerun, timeWords: timeWords, bot: bot,
+    // for the page: what a touch is, where a run stands, and the reasoning over worlds, to draw, to deal and to explain
+    M: M, PACE: PACE, ROUND: ROUND, NEXT: NEXT, KEEPER: KEEPER, LISTEN: LISTEN, MAROON: MAROON, GREY: GREY, CANT: CANT, SAYS_CANT: SAYS_CANT,
+    READY: READY, SPEAK: SPEAK, TURN: TURN, OVER: OVER, PAUSE: PAUSE, RIGHT: RIGHT, WRONG: WRONG, GUESS: GUESS, COULD: COULD,
+    over: over, bit: bit, worlds: worlds, knows: knows, announce: announce, simulate: simulate, deals: deals, variant: variant, dealt: dealt };
+})();
+// ENGINE END
+
+// THE PAGE — the cloakroom, the touch, the keeper's words, and the beach through the plug. Nothing here changes what a run
+// is: every touch that counts is handed to ENGINE.step as a move, sixty steps a second, and the page draws the state it
+// gets back (who has spoken, whose turn it is, how it ended). The scene is the original's SVG.
+(function () {
+  'use strict';
+  const $ = q => document.querySelector(q);
+  const params = new URLSearchParams(location.search);
+  const reduce = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  const plug = () => window.beachGame || null;
+  const tag = document.querySelector('script[data-game]');
+  const GAME = (plug() && plug().game) || (tag && tag.getAttribute('data-game')) || 'the-dark-closet';
+  // what the arcade keeps on this phone (inside the plug's frame, /games/bridge.js keeps it for the game)
+  function get(k) { try { return localStorage.getItem(GAME + ':' + k); } catch (e) { return null; } }
+  function put(k, v) { try { localStorage.setItem(GAME + ':' + k, v); } catch (e) {} }
+
+  // ── the five closets' words, as their maker wrote them; ENGINE.level(<stop>) holds their numbers and the premiere's deal ──
+  const NAMES = ['Hunayn', 'Thabit', 'Kindi', 'Musa', 'Khwarizmi'];
+  const LEVELS = [
+    {id: 'blind', name: 'Blind among three',
+      reward: {name: 'A brass astrolabe', line: 'It tells the hour from the height of a star.', icon: 'astrolabe'},
+      say: 'Three of you took caps from my closet in the dark. There were three maroon caps in it, and two grey. Hunayn and Thabit can see; you are blind. Each says in turn whether he can tell his own colour, and a logician never guesses. Tell me yours, and the astrolabe is yours.',
+      why: 'Had yours been grey, Thabit would have known his own. Hunayn saw two caps and could not tell, so they were not both grey. If yours were grey, Thabit, seeing your grey cap and knowing the two were not both grey, would have known his was maroon. He could not tell, so yours is maroon.'},
+    {id: 'three', name: 'Three',
+      reward: {name: 'The Book of Balancing', line: 'Al-Khwarizmi’s al-jabr, the restoring, from which algebra takes its name.', icon: 'book'},
+      say: 'Three of you took caps from my closet in the dark, from three maroon and two grey. You see the others’ caps, never your own. Each says in turn his colour, if he knows it, or that he cannot tell. When it is your turn, do the same, and the Book of Balancing is yours.'},
+    {id: 'four', name: 'Four',
+      reward: {name: 'The Book of Ingenious Devices', line: 'The Banu Musa’s hundred clever machines, a flute that plays itself among them.', icon: 'devices'},
+      say: 'Four of you took caps from my closet in the dark, from three maroon and two grey. Listen to each in turn. At your turn, say your colour if you know it, or that you cannot tell, and the Book of Ingenious Devices is yours.'},
+    {id: 'five', name: 'Five',
+      reward: {name: 'Al-Kindi’s book of hidden writing', line: 'The first art of reading a secret letter by counting its letters.', icon: 'cipher'},
+      say: 'Five of you took caps from my closet in the dark, from three maroon and three grey. Listen to each in turn. At your turn, say your colour if you know it, or that you cannot tell, and al-Kindi’s book is yours.'},
+    {id: 'rounds', name: 'The rounds',
+      reward: {name: 'The lamp of the House of Wisdom', line: 'Whoever carries it may read in every library of Baghdad.', icon: 'lamp'},
+      say: 'Four of you wear caps, maroon or grey, and I tell you only this: at least one cap is maroon. Each round, all of you speak at once, your colour if you know it, or that you cannot tell. Speak truly every round, and the lamp of the House is yours.'}
+  ];
+  const COL = c => c ? 'maroon' : 'grey';
+  const nw = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] || String(n);
+  const icon = (name, cls) => '<svg class="' + (cls || 'ic') + '" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  const capSvg = (kind, cls) => '<svg class="' + (cls || 'cp') + '" viewBox="0 0 30 32" aria-hidden="true"><use href="#i-cap' + kind + '"/></svg>';
+  const RESET = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-reset"/></svg>';
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // ── what this device keeps: the caps won, the one you are on, and each cap met (its premiere won, with its time, or
+  //    spent; or passed by for just play), so a cap offers its premiere on this phone once; a fresh store, so plays of the
+  //    first page block no premiere ──
+  const store = {
+    read() { try { return JSON.parse(localStorage.getItem('dark-closet-2') || '{}') || {}; } catch (e) { return {}; } },
+    write(v) { try { localStorage.setItem('dark-closet-2', JSON.stringify(v)); } catch (e) {} }
+  };
+  const saved = store.read();
+  const S = { li: Number.isInteger(saved.li) && saved.li >= 0 && saved.li < LEVELS.length ? saved.li : 0, solved: saved.solved && typeof saved.solved === 'object' ? saved.solved : {},
+    met: saved.met && typeof saved.met === 'object' ? saved.met : {}, prem: saved.prem && typeof saved.prem === 'object' ? saved.prem : {}, lastResult: null };
+  // a link to a cap (?track=<stop>) opens it; one that races a kept run (&ghost=<slot>) races it in a premiere
+  const askedStop = /^[1-5]$/.test(params.get('track') || '') ? +params.get('track') : 0, ghostSlot = params.get('ghost') || '';
+  if (askedStop) S.li = askedStop - 1;
+  function persist() { store.write({ solved: S.solved, li: S.li, met: S.met, prem: S.prem }); }
+  /* A PREMIERE is a player's first go at a cap, chosen before it begins: their name first, then the premiere's deal, the
+   * same for everyone, timed from the moment it begins, and won, its time kept on that cap's board. Every other go is
+   * just play: a fresh deal each go, no clock, no limit, nothing written. A cap met once, by a premiere or by just play,
+   * offers no premiere again on this phone, and a name whose mirror holds a line at the cap has had its premiere there,
+   * wherever it played: one premiere each, as the beach's premieres are (function:reflexive-experience 5) */
+  let premiere = null, lastPremiere = null;                         // { name, made } while a premiere is set up or running
+  const timed = () => !!premiere;
+  const stopOf = () => String(S.li + 1);
+  const unmet = () => !S.met[stopOf()];
+  const needOffer = () => phase === 'ready' && !premiere && unmet();
+  /* the board's verify: a line counts only if its run re-runs to a finish at its stop in the time the line says */
+  window.checkRun = function (p) {
+    const r = ENGINE.rerun(p.proof || ''), m = /^\s*FINISHED\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(p.line || '');
+    return !!(r.ok && m && (+m[1]).toFixed(2) === r.time && r.day === String(p.at || ''));
+  };
+
+  // ── the run: a cap's state is the engine's; Listen starts it, and in a premiere Begin starts its clock ──
+  // LV is the closet in hand, its run of deals (a premiere's three, just play's one); DL the deal of it now on the bench
+  let LV = null, DL = null, phase = 'ready', s = null, moves = [], queue = [], acc = 0, last = 0, tries = 0, dark = false;
+  let ghost = null, proof = '', time = '', keptSlot = '', keepable = false, resultT = 0, drag = null, whys = [];
+  // Just play deals afresh each go: the chance is the page's, and the deal it draws is handed to the engine
+  function seed() {
+    let r; try { r = crypto.getRandomValues(new Uint32Array(1))[0]; } catch (e) { r = Math.floor(Math.random() * 4294967296); }
+    return r;
+  }
+  const listenCode = () => ENGINE.LISTEN + +LV.stop;
+  const live = () => phase === 'play' && !!s && s.phase === ENGINE.TURN;
+  function deal(lv) {
+    LV = lv; DL = ENGINE.dealt(LV, 0); whys = [];
+    phase = 'ready'; s = ENGINE.start(LV); moves = []; queue = []; proof = ''; keptSlot = ''; keepable = false; drag = null;
+  }
+  function newLevel(li, intro) {
+    clearTimeout(resultT);
+    premiere = null; lastPremiere = null;
+    S.li = li; persist();
+    // a cap met for the first time stays dark until its premiere or just play is chosen: nobody sees a cap of the
+    // premiere's deal before its clock runs
+    dark = unmet();
+    deal(dark ? ENGINE.level(stopOf()) : ENGINE.variant(stopOf(), seed()));
+    closeSheet(); buildScene(); render(); setBoard(); loadGhost();
+    $('#state').textContent = stateWords();
+    if (intro) requestAnimationFrame(() => requestAnimationFrame(() => { if (needOffer()) openOffer(); else openKeeper(); }));
+  }
+  /* just play: a fresh deal from the same closet */
+  function justPlay() {
+    dark = false;
+    deal(ENGINE.variant(stopOf(), seed()));
+    buildScene(); render();
+    $('#state').textContent = stateWords();
+  }
+  /* the line under the scene: where this cap's premiere stands */
+  function stateWords() {
+    const m = S.met[stopOf()];
+    if (timed()) return 'Your premiere: the clock is running.';
+    if (m === 'won') return 'Your premiere here: FINISHED ' + S.prem[stopOf()] + 's. Every go now is just play, with no clock.';
+    if (m === 'spent') return 'You have had your premiere here. Every go now is just play, with no clock.';
+    if (m === 'played') return 'Just play, with no clock.';
+    return '';
+  }
+  function begin() {
+    if (phase !== 'ready') return;
+    phase = 'play'; acc = 0; last = performance.now();
+    if (ghost) ghost.s = ENGINE.start(LV);
+    if (timed()) tries = 1;
+    $('#state').textContent = stateWords();
+  }
+  /* a touch that counts becomes a move, handed to the engine on the next step (one a step, in the order made) */
+  function send(code) { if (phase === 'ready') begin(); if (phase === 'play') queue.push(code); }
+  function loop(now) {
+    if (phase === 'play') {
+      acc += Math.min(250, now - last); last = now;
+      while (acc >= 1000 / ENGINE.RATE && phase === 'play') {
+        acc -= 1000 / ENGINE.RATE;
+        const move = queue.length ? queue.shift() : 0;
+        if (move) moves.push(s.step * ENGINE.M + move);
+        const was = s;
+        s = ENGINE.step(LV, s, move);
+        heard(was, s);
+        if (ghost && !ENGINE.over(ghost.s)) ghost.s = ENGINE.step(LV, ghost.s, ghost.moves[ghost.s.step] || 0);
+        if (ENGINE.over(s) || (timed() && s.step >= ENGINE.LIMIT)) end();
+      }
+    } else last = now;
+    paintClock();
+    requestAnimationFrame(loop);
+  }
+  /* what the page makes of a step: each logician's words as they come, a round's words together, your turn, your answer,
+   * a deal of a premiere's run answered right, and the next deal laid */
+  function heard(was, now) {
+    if (now.deal !== was.deal) {
+      // the next deal of the run: new caps on the bench, every word cleared, and the run's count moved on
+      DL = ENGINE.dealt(LV, now.deal); buildScene(); render(); tone(660, 60);
+      return;
+    }
+    if (now.record !== was.record) {
+      for (let j = was.record.length; j < now.record.length; j++) {
+        const x = now.record[j];
+        showSay(x.i, x.said);
+        if (DL.simul && x.said === ENGINE.SAYS_CANT) addTally(x.i);
+      }
+      tone(now.record[now.record.length - 1].said === ENGINE.SAYS_CANT ? 392 : 523, 70);
+    }
+    if (now.answers.length > was.answers.length && now.record.length === was.record.length) showSay(DL.you, now.answers[now.answers.length - 1]);
+    if (now.phase === ENGINE.PAUSE && was.phase !== ENGINE.PAUSE) {
+      // a deal of the run answered right: your cap shown, its reason kept for the end, and the next laid in a moment
+      whys.push(whyOf(now)); reveal(); tone(880, 90); setTimeout(() => tone(1320, 120), 110);
+    }
+    if (now.phase === ENGINE.TURN && was.phase !== ENGINE.TURN && DL.simul && now.round > 1) {
+      // a new round: the words of those who still cannot tell are cleared, and everyone speaks again
+      for (let i = 0; i < DL.n; i++) if (!ENGINE.bit(now.done, i)) { const g = $('#say' + i); if (g) g.classList.remove('on'); }
+    }
+    if (now.phase !== was.phase || now.round !== was.round) render();
+  }
+  /* your cap shown, and in the blind man's closet everyone's */
+  function reveal() {
+    const mc = $('#myCap'); if (mc) mc.setAttribute('href', '#i-cap' + (ENGINE.bit(DL.w, DL.you) ? 'M' : 'G'));
+    if (DL.blind) for (let i = 0; i < DL.n; i++) { const c = $('#cap' + i); if (c && i !== DL.you) c.setAttribute('href', '#i-cap' + (ENGINE.bit(DL.w, i) ? 'M' : 'G')); }
+  }
+  function end() {
+    phase = 'done'; queue = [];
+    const win = s.won, prem = premiere, out = !ENGINE.over(s);
+    time = ENGINE.timeWords(s.step); proof = ''; keepable = false; lastPremiere = prem;
+    // Only a premiere is timed and kept: won, its run is the proof the board re-runs; lost, or out of time, it is spent
+    if (prem) {
+      if (win) {
+        proof = ENGINE.encode(LV.stop, s.step, moves);
+        keepable = !!(ENGINE.rerun(proof).ok && plug());
+        S.met[LV.stop] = 'won'; S.prem[LV.stop] = time;
+      } else S.met[LV.stop] = 'spent';
+      premiere = null;
+    }
+    if (win) S.solved[LEVELS[S.li].id] = true;
+    persist(); $('#state').textContent = stateWords();
+    keepNote = { state: '', made: '', share: '', retry: false };
+    if (prem && win) keepPremiere(prem);                               // straight onto the board
+    else if (prem) spent(prem);
+    // your cap is shown at last, and in the blind man's closet everyone's; a run won keeps its last deal's reason too
+    reveal();
+    if (win) whys.push(whyOf(s));
+    const kp = $('#keeper'); if (!win && kp) { kp.classList.remove('no'); void kp.getBoundingClientRect(); kp.classList.add('no'); }
+    if (win) { tone(880, 90); setTimeout(() => tone(1320, 160), 110); } else buzz();
+    render();
+    const r = { win, verdict: s.verdict, premiere: !!prem, out };
+    resultT = setTimeout(() => showResult(r), reduce.matches ? 0 : 650);
+  }
+
+  // ── the scene: the original's cloakroom, the closet door open on the caps it held, the bench, the keeper, the prize ──
+  const svg = $('#scene'), sheet = $('#sheet'), card = $('#card');
+  const NS = 'http://www.w3.org/2000/svg';
+  const ROBES = ['#3a5a8c', '#8a5a1e', '#2f6b4f', '#6b3a74', '#7a3b2e'];
+  const SKIN = ['#c99a6b', '#b07f55', '#d6ab7f', '#a8774f', '#c48f62'];
+  let seatX = [];
+  function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  function buildScene() {
+    const n = LV.n, you = dark ? -1 : DL.you;
+    svg.innerHTML = '';
+    el('rect', {x: 0, y: -1400, width: 400, height: 1400, fill: '#2a1711'}, svg);
+    el('rect', {x: 0, y: 0, width: 400, height: 540, fill: 'url(#gWood)'}, svg);
+    for (let x = 20; x < 400; x += 46) el('path', {d: 'M' + x + ' -1400V330', stroke: '#1b0e0a', 'stroke-width': 2, opacity: .5}, svg);
+    el('path', {d: 'M0 -14H400', stroke: '#5a3a22', 'stroke-width': 5, opacity: .8}, svg);
+    el('rect', {x: 0, y: 330, width: 400, height: 210, fill: '#24130d'}, svg);
+    el('path', {d: 'M0 330H400', stroke: '#5a3a22', 'stroke-width': 3}, svg);
+    // the closet: its door open on the caps it held
+    const pool = el('g', {class: 'pool', 'aria-label': LV.one ? 'The closet: at least one cap is maroon' : 'The closet held ' + nw(LV.M) + ' maroon caps and ' + nw(LV.G) + ' grey'}, svg);
+    el('rect', {x: 108, y: 16, width: 184, height: 110, rx: 6, fill: '#120907', stroke: '#6b4a2a', 'stroke-width': 3}, pool);
+    el('path', {d: 'M292 16 330 28V114L292 126Z', fill: '#4a2c1c', stroke: '#6b4a2a', 'stroke-width': 2}, pool);
+    el('path', {d: 'M118 92H282', stroke: '#6b4a2a', 'stroke-width': 4}, pool);
+    if (LV.one) {
+      el('use', {href: '#i-capM', x: 176, y: 40, width: 48, height: 52}, pool);
+      const t = el('text', {x: 200, y: 115, 'text-anchor': 'middle', 'font-family': 'Reem Kufi,Trebuchet MS,system-ui', 'font-size': 14, fill: '#f3d58a'}, pool); t.textContent = 'at least one';
+    } else {
+      const total = LV.M + LV.G, w = Math.min(30, 160 / total), x0 = 200 - (total * w) / 2;
+      for (let k = 0; k < total; k++) el('use', {href: k < LV.M ? '#i-capM' : '#i-capG', x: x0 + k * w, y: 56, width: w, height: w * 32 / 30}, pool);
+    }
+    // the bench and the logicians
+    el('rect', {x: 14, y: 300, width: 372, height: 16, rx: 4, fill: '#5a3a22'}, svg);
+    seatX = [];
+    const span = 360, step = span / n;
+    for (let i = 0; i < n; i++) {
+      const x = 20 + step * (i + .5); seatX.push(x);
+      const f = el('g', {class: 'fig', id: 'fig' + i, transform: 'translate(' + x + ' 0)'}, svg);
+      const r = Math.min(26, step * .38);
+      el('path', {d: 'M' + (-r) + ' 330Q' + (-r) + ' 262 0 258Q' + r + ' 262 ' + r + ' 330Z', fill: i === you ? '#1f6f66' : ROBES[i % 5], stroke: '#120907', 'stroke-width': 1}, f);
+      el('circle', {class: 'head', cx: 0, cy: 240, r: Math.min(15, r * .62), fill: SKIN[i % 5]}, f);
+      const hs = Math.min(15, r * .62);
+      if (i !== you) {
+        el('path', {d: 'M' + (-hs * .45) + ' 236Q' + (-hs * .3) + ' 233 ' + (-hs * .15) + ' 236M' + (hs * .15) + ' 236Q' + (hs * .3) + ' 233 ' + (hs * .45) + ' 236', fill: 'none', stroke: '#3a1c10', 'stroke-width': 1.2}, f);
+        el('path', {d: 'M' + (-hs * .78) + ' 241Q' + (-hs * .7) + ' 256 0 ' + (240 + hs * 1.15) + 'Q' + (hs * .7) + ' 256 ' + (hs * .78) + ' 241Q' + (hs * .4) + ' 248 0 248Q' + (-hs * .4) + ' 248 ' + (-hs * .78) + ' 241Z', fill: i % 2 ? '#2a1a14' : '#4a3426', opacity: .9}, f);
+        el('path', {d: 'M' + (-hs * .22) + ' 245.4Q0 246.6 ' + (hs * .22) + ' 245.4', fill: 'none', stroke: '#2a120c', 'stroke-width': 1}, f);
+      } else {
+        el('path', {d: 'M' + (-hs * .45) + ' 238Q' + (-hs * .3) + ' 235 ' + (-hs * .15) + ' 238M' + (hs * .15) + ' 238Q' + (hs * .3) + ' 235 ' + (hs * .45) + ' 238', fill: 'none', stroke: '#3a1c10', 'stroke-width': 1.2}, f);
+      }
+      const cw = hs * 2.2, ch = cw * 32 / 30;
+      const kind = i === you ? 'Q' : (dark || DL.blind ? 'O' : (ENGINE.bit(DL.w, i) ? 'M' : 'G'));
+      const cap = el('use', {class: 'cap' + (i === you ? ' mine' : ''), id: 'cap' + i, href: '#i-cap' + kind, x: -cw / 2, y: 240 - hs - ch * .78, width: cw, height: ch}, f);
+      if (i === you) { cap.id = 'myCap'; cap.setAttribute('role', 'button'); cap.setAttribute('aria-label', 'Your cap, which you cannot see. At your turn, lay it on the prize and say its colour'); }
+      if (!dark) {
+        const nm = el('text', {x: 0, y: 352, 'text-anchor': 'middle', 'font-family': 'Reem Kufi,Trebuchet MS,system-ui', 'font-size': n > 4 ? 12 : 14, fill: i === you ? '#62d9c7' : '#e9d6ae'}, f);
+        nm.textContent = i === you ? 'You' : NAMES[i];
+      }
+      // a speech bubble above the head, empty until he speaks
+      const say = el('g', {class: 'say', id: 'say' + i}, f);
+      el('rect', {x: -step / 2 + 4, y: 168, width: step - 8, height: 34, rx: 9, fill: '#f8ecd4', stroke: '#c9a05a'}, say);
+      el('path', {d: 'M-6 201 0 210 6 201Z', fill: '#f8ecd4', stroke: '#c9a05a'}, say);
+      el('path', {d: 'M-5.4 201H5.4', stroke: '#f8ecd4', 'stroke-width': 2}, say);
+      const st = el('text', {x: 0, y: 190, 'text-anchor': 'middle', 'font-family': 'Amiri,Georgia,serif', 'font-size': n > 4 ? 13 : 15, fill: '#3a1c10', 'data-size': n > 4 ? 13 : 15, 'data-room': step - 16}, say); st.id = 'sayT' + i;
+      el('g', {id: 'tally' + i}, f);
+    }
+    // before premiere or just play is chosen, the bench is in the dark and no cap can be seen
+    if (dark) el('rect', {x: 0, y: 150, width: 400, height: 220, fill: '#0b0504', opacity: .45}, svg);
+    // the keeper, with a lamp
+    const k = el('g', {class: 'keeper', id: 'keeper', transform: 'translate(10 372)', role: 'button', tabindex: 0, 'aria-label': 'The keeper of the closet: the challenge and the prize'}, svg);
+    el('circle', {class: 'glowk', cx: 96, cy: 52, r: 46, fill: 'url(#gLamp)', opacity: .55}, k);
+    el('use', {href: '#i-keeper', x: 0, y: 0, width: 140, height: 140}, k);
+    // the prize on its cushion
+    const pr = el('g', {class: 'prize', id: 'prize', transform: 'translate(290 410)', role: 'button', tabindex: 0, 'aria-label': 'The prize: ' + LEVELS[S.li].reward.name}, svg);
+    el('ellipse', {cx: 50, cy: 98, rx: 46, ry: 14, fill: '#1c2457'}, pr);
+    el('path', {d: 'M8 96Q50 76 92 96Q50 114 8 96Z', fill: '#26306b', stroke: '#141a44'}, pr);
+    el('circle', {class: 'ring', cx: 50, cy: 52, r: 44, fill: 'transparent'}, pr);
+    el('use', {class: 'pz', href: '#i-' + LEVELS[S.li].reward.icon, x: 18, y: 18, width: 64, height: 64}, pr);
+    if (LV.simul) { const rt = el('text', {id: 'roundT', x: 200, y: 152, 'text-anchor': 'middle', 'font-family': 'Reem Kufi,Trebuchet MS,system-ui', 'font-size': 15, fill: '#c9b48e'}, svg); rt.textContent = ''; }
+    // a premiere's run: which of its deals is on the bench
+    if (LV.run.length > 1) el('text', {id: 'dealT', x: 200, y: 152, 'text-anchor': 'middle', 'font-family': 'Reem Kufi,Trebuchet MS,system-ui', 'font-size': 15, fill: '#c9b48e'}, svg);
+    bindScene(); fit();
+  }
+  // on a tall screen the wall runs higher, so the scene fills it with no bands above or below
+  function fit() {
+    const m = $('#stage'), r = m.clientHeight / Math.max(1, m.clientWidth);
+    const H = Math.max(540, Math.min(1500, 400 * r)), extra = H - 540;
+    svg.setAttribute('viewBox', '0 ' + (-extra) + ' 400 ' + H);
+  }
+  function showSay(i, said) {
+    const g = $('#say' + i), t = $('#sayT' + i); if (!g || !t) return;
+    const words = said === ENGINE.SAYS_CANT ? ['I can’t', 'tell'] : ['Mine is', COL(said)];
+    const room = +t.getAttribute('data-room'), size = +t.getAttribute('data-size');
+    t.textContent = words.join(' '); t.setAttribute('font-size', size);
+    let wide = 0; try { wide = t.getComputedTextLength(); } catch (e) {}
+    if (wide > room) {
+      // too long for one line between its neighbours: two lines in the bubble, as large as they fit
+      t.textContent = '';
+      const two = Math.min(size, 13.5);
+      t.setAttribute('font-size', two);
+      words.forEach((w, k) => { const sp = el('tspan', {x: 0, y: k ? 197.5 : 183}, t); sp.textContent = w; });
+      let most = 0; t.querySelectorAll('tspan').forEach(sp => { try { most = Math.max(most, sp.getComputedTextLength()); } catch (e) {} });
+      if (most > room) t.setAttribute('font-size', (two * room / most).toFixed(2));
+    }
+    g.classList.add('on');
+    const f = $('#fig' + i); if (f) { f.classList.add('speaking'); setTimeout(() => f.classList.remove('speaking'), 900); }
+  }
+  function addTally(i) {
+    const g = $('#tally' + i); if (!g) return;
+    el('circle', {cx: -12 + g.childNodes.length * 8, cy: 366, r: 3, fill: '#c9b48e'}, g);
+  }
+  let capsDrawn = '';
+  function render() {
+    const lv = LEVELS[S.li];
+    $('#lvlName').textContent = lv.reward.name;
+    const row = LEVELS.map((l, i) => '<svg viewBox="0 0 30 32" aria-hidden="true"' + (i === S.li ? ' class="cur"' : '') + '><use href="#i-cap' + (S.solved[l.id] ? 'M' : 'O') + '"/></svg>').join('');
+    if (capsDrawn !== row) { $('#capsBtn').innerHTML = row; capsDrawn = row; }
+    const on = live();
+    const cb = $('#cantBtn'); cb.disabled = !on; cb.classList.toggle('live', on);
+    const mc = $('#myCap'); if (mc) mc.classList.toggle('live', on);
+    const pz = $('#prize'); if (pz) pz.classList.toggle('invite', on);
+    const rt = $('#roundT'); if (rt) rt.textContent = LV.simul && !dark && s.phase !== ENGINE.READY ? 'Round ' + nw(Math.min(s.round, LV.maxR)) : '';
+    const dt = $('#dealT'); if (dt) dt.textContent = !dark && LV.run.length > 1 ? 'Deal ' + nw(s.deal + 1) + ' of ' + nw(LV.run.length) : '';
+  }
+  /* the clock, in a premiere, from Begin; and the best premiere of this cap raced beside it */
+  function paintClock() {
+    const c = $('#clock'), show = timed() || (phase === 'done' && !!lastPremiere);
+    if (c.hidden !== !show) c.hidden = !show;
+    if (!show) return;
+    const t = ENGINE.timeWords(s.step) + ' s';
+    if ($('#clockT').textContent !== t) $('#clockT').textContent = t;
+    let g = '';
+    if (ghost && phase !== 'ready') g = 'racing ' + ghost.name + (ENGINE.finished(LV, ghost.s) ? ': ' + ENGINE.timeWords(ghost.s.step) + ' s' : '');
+    if ($('#clockG').textContent !== g) $('#clockG').textContent = g;
+  }
+
+  // ── why: replay what was said against your cap the other way ──
+  function explain(rec) {
+    rec = rec || s.record;
+    const lv = LEVELS[S.li], mine = ENGINE.bit(DL.w, DL.you), flip = DL.w ^ (1 << DL.you);
+    // the blind man who heard both say they cannot tell: the book's own reasoning, in its maker's words
+    if (DL.blind && rec.length === 2 && rec.every(x => x.said === ENGINE.SAYS_CANT)) return lv.why;
+    let W = ENGINE.worlds(DL);
+    const byRound = {}; rec.forEach(x => (byRound[x.r] = byRound[x.r] || []).push(x));
+    for (const rr of Object.keys(byRound).map(Number).sort((a, b) => a - b)) {
+      const list = DL.simul ? [byRound[rr]] : byRound[rr].map(x => [x]);
+      for (const group of list) {
+        for (const x of group) {
+          const kv = ENGINE.knows(DL, x.i, flip, W), would = kv < 0 ? ENGINE.SAYS_CANT : kv;
+          if (x.i !== DL.you && would !== x.said) {
+            const who = NAMES[x.i];
+            if (x.said === ENGINE.SAYS_CANT) return 'Had your cap been ' + COL(1 - mine) + ', ' + who + ' would have known his own was ' + COL(kv) + (DL.simul ? ' in round ' + nw(rr) : '') + '. He said he could not tell, so yours is ' + COL(mine) + '.';
+            return 'Had your cap been ' + COL(1 - mine) + ', ' + who + ' could not have known his own' + (DL.simul ? ' in round ' + nw(rr) : '') + '. But he said his was ' + COL(x.said) + ', so yours is ' + COL(mine) + '.';
+          }
+        }
+        W = ENGINE.announce(DL, W, group);
+      }
+    }
+    return 'Either colour fits: with a maroon cap or a grey one, everyone would have said exactly what they said.';
+  }
+  /* why a deal answered right was right, from the state it ended in */
+  const whyOf = st => (st.answers[st.answers.length - 1] === ENGINE.SAYS_CANT ? 'You could not have known: ' : '') + explain(st.record);
+  const ORDS = ['first', 'second', 'third'];
+
+  // ── sheets and bubbles ──
+  let sheetDismiss = null, downOnBackdrop = false, bubbleFrom = null;
+  function openSheet(html, onBtn, light, dismiss) {
+    card.onchange = null;
+    sheet.classList.remove('bubble', 'above', 'below'); card.removeAttribute('style'); bubbleFrom = null;
+    const kp = $('#keeper'); if (kp) kp.classList.remove('speaking');
+    card.innerHTML = html;
+    sheet.classList.toggle('light', !!light);
+    sheet.hidden = false;
+    sheetDismiss = dismiss || null;
+    card.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled && onBtn) onBtn(b); };
+    const f = card.querySelector('button:not([disabled])'), ua = navigator.userActivation;
+    if (f && (!ua || ua.isActive)) f.focus({ preventScroll: true });   // in the plug's frame, focus may only follow a touch
+  }
+  function closeSheet() {
+    sheet.hidden = true; card.innerHTML = ''; sheetDismiss = null; bubbleFrom = null;
+    sheet.classList.remove('bubble', 'above', 'below', 'light'); card.removeAttribute('style');
+    const kp = $('#keeper'); if (kp) kp.classList.remove('speaking');
+  }
+  sheet.addEventListener('pointerdown', e => { downOnBackdrop = e.target === sheet; });
+  sheet.addEventListener('click', e => { const ok = e.target === sheet && downOnBackdrop; downOnBackdrop = false; if (ok && sheetDismiss) sheetDismiss(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden && sheetDismiss) sheetDismiss(); });
+  // a bubble that comes from the keeper (or from the prize), above it where it fits, else below
+  function openBubble(words, buttons, onBtn, from, dismiss) {
+    openSheet('<div class="bin">' + words + '</div>' + buttons, onBtn, false, dismiss || closeSheet);
+    sheet.classList.add('bubble');
+    bubbleFrom = from || null;
+    const kp = $('#keeper'); if (kp && !from) kp.classList.add('speaking');
+    placeBubble();
+  }
+  function placeBubble() {
+    if (sheet.hidden || !sheet.classList.contains('bubble')) return;
+    const src = bubbleFrom || $('#keeper'); if (!src) return;
+    const g = src.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, bin = card.querySelector('.bin');
+    const w = Math.min(520, vw - 24), cx = g.left + g.width * (bubbleFrom ? .5 : .62), left = Math.max(12, Math.min(vw - w - 12, cx - 70));
+    card.style.left = left + 'px'; card.style.width = w + 'px'; card.style.top = '0px';
+    if (bin) bin.style.maxHeight = '';
+    let h = card.offsetHeight;
+    // a bubble covers the scene it speaks of, and the title above it only on a screen too short for it to fit below the title
+    const head = document.querySelector('header'), hb = Math.max(8, head ? head.getBoundingClientRect().bottom + 6 : 8);
+    const minTop = h <= g.top - 14 - hb ? hb : 8;
+    const above = g.top - 14 - minTop, below = vh - g.bottom - 22;
+    const where = h <= above ? 'above' : h <= below ? 'below' : above >= below ? 'above' : 'below';
+    const room = where === 'below' ? below : above;
+    if (h > room && bin) { bin.style.maxHeight = Math.max(90, bin.offsetHeight - (h - room)) + 'px'; h = card.offsetHeight; }
+    sheet.classList.remove('above', 'below'); sheet.classList.add(where);
+    card.style.top = (where === 'below' ? g.bottom + 14 : Math.max(minTop, g.top - 14 - h)) + 'px';
+    card.style.setProperty('--tx', Math.max(22, Math.min(w - 22, cx - left)) + 'px');
+  }
+  /* THE KEEPER speaks the challenge, the prize beneath, and Listen begins the closet */
+  function openKeeper() {
+    if (phase === 'done' || !sheet.hidden) return;
+    if (needOffer()) { openOffer(); return; }
+    const lv = LEVELS[S.li], rw = lv.reward, started = s.phase !== ENGINE.READY || queue.indexOf(listenCode()) >= 0;
+    const say = lv.say + (timed() && LV.run.length > 1 ? ' For your premiere I deal three times: answer truly every time.' : '');
+    openBubble('<p class="speech" id="sheetTitle">' + say + '</p><div class="prizerow">' + icon(rw.icon) + '<div><b>' + rw.name + '</b><span>' + rw.line + '</span></div></div>',
+      '<div class="row"><button class="btn primary grow" data-act="play">' + (started ? 'Back to the closet' : 'Listen') + '</button></div>', b => {
+        if (b.dataset.act !== 'play') return;
+        closeSheet();
+        if (s.phase === ENGINE.READY && queue.indexOf(listenCode()) < 0 && phase !== 'done') send(listenCode());
+      });
+  }
+  /* THE FIRST GO at a cap, offered before anything is touched and before its challenge is heard: a premiere, or just play.
+   * Just play passes the premiere by, on this phone; a premiere asks a name, then runs on the clock */
+  function openOffer() {
+    if (!needOffer()) return;
+    const lv = LEVELS[S.li], rw = lv.reward, can = !!(plug() && window.beachVoice && window.beachVoice.enter);
+    closeSheet();
+    openBubble('<p class="speech" id="sheetTitle">' + (can ? 'You have not sat in this closet before. Will you make this your premiere?' : 'You have not sat in this closet before, but the beach can’t be reached just now, so a premiere can’t be kept.') + '</p>'
+      + '<div class="prizerow">' + icon(rw.icon) + '<div><b>' + rw.name + '</b><span>' + rw.line + '</span></div></div>'
+      + '<p class="offer">' + (can ? '<b>Premiere:</b> ' + (ENGINE.level(stopOf()).run.length > 1 ? 'three deals running, the same for everyone, timed from the moment you begin; all three right, and' : 'one go, the same for everyone, timed from the moment you begin; won, and') + ' your time goes on this cap’s board. <b>Just play:</b> no clock, a new deal each go, nothing kept; and this cap’s premiere is gone, on this phone.'
+        : '<b>Just play</b> has no clock and keeps nothing, and this cap’s premiere is then gone, on this phone. Or come back when the beach answers.') + '</p>',
+      '<div class="row">' + (can ? '<button class="btn primary grow" data-act="premiere">Premiere</button>' : '') + '<button class="btn grow" data-act="just">Just play</button>' + (can ? '' : '<button class="btn grow" data-act="later">Not now</button>') + '</div>', b => {
+        if (b.dataset.act === 'premiere') openNameStep();
+        else if (b.dataset.act === 'just') { S.met[stopOf()] = 'played'; persist(); closeSheet(); justPlay(); openKeeper(); }
+        else closeSheet();
+      });
+  }
+  const safeName = v => String(v || '').replace(/[^a-z0-9_ -]/gi, '').replace(/\s+/g, ' ').trim().slice(0, 32);
+  /* THE PREMIERE'S NAME, asked before it begins: the name this phone plays under, else one made up, else the player's own */
+  function openNameStep() {
+    const lv = LEVELS[S.li], V = window.beachVoice, have = safeName((plug() && plug().name()) || get('name'));
+    openSheet('<h2 id="sheetTitle">Your premiere of ' + lv.reward.name + '</h2>'
+      + '<label class="namebox"><span>Your name on the board</span><input id="pname" maxlength="32" autocomplete="nickname" autocapitalize="off" spellcheck="false" value="' + esc(have) + '" placeholder="a name of your own"></label>'
+      + '<p class="premiere-note">A name the beach already knows is asked for its key. A new one is made with a key of its own, shown to you at the end. The clock starts as you begin, and the keeper’s challenge is read on it.</p>'
+      + '<p class="small" id="pstate"></p>'
+      + '<div class="row"><button class="btn primary grow" data-act="begin">Begin the premiere</button><button class="btn grow" data-act="back">Back</button></div>', b => {
+        if (b.dataset.act === 'back') { closeSheet(); openOffer(); return; }
+        if (b.dataset.act !== 'begin' || b.disabled) return;
+        const box = $('#pname'), st = $('#pstate'), name = safeName(box && box.value);
+        if (!V || !V.enter) { st.textContent = 'The beach can’t be reached just now. Your premiere waits.'; return; }
+        b.disabled = true; st.textContent = 'Asking the beach…';
+        V.enter({ field: GAME, name: name || undefined }).then(r => {
+          if (!r || !r.ok) { b.disabled = false; st.textContent = r && r.quiet ? 'Not begun: the key for ' + (name || 'that name') + ' was not given. Your premiere waits.' : 'The beach did not answer (' + ((r && r.error) || 'no answer') + '). Your premiere waits.'; return; }
+          put('name', r.name);
+          const had = r.standing && r.mirror && plug() ? String(plug().lineAt(r.mirror, stopOf()) || '').trim() : '';
+          if (had) { hadPremiere(r.name, had); return; }
+          startPremiere({ name: r.name, made: !!r.made });
+        }, e => { b.disabled = false; st.textContent = 'The beach did not answer (' + ((e && e.message) || 'no answer') + '). Your premiere waits.'; });
+      }, false, () => { closeSheet(); });
+    if (!have && V && V.propose) V.propose().then(n => { const box = $('#pname'); if (box && !box.value) box.value = safeName(n); }).catch(() => {});
+  }
+  /* a name whose mirror already holds a line at this cap had its premiere there, on whatever phone */
+  function hadPremiere(name, had) {
+    const won = /^\s*FINISHED\s+(\d+(?:\.\d+)?)/i.exec(had);
+    S.met[stopOf()] = won ? 'won' : 'spent'; if (won) S.prem[stopOf()] = (+won[1]).toFixed(2); persist();
+    justPlay();
+    openSheet('<h2 id="sheetTitle">This premiere was had</h2><p>' + esc(safeName(name)) + ' met ' + LEVELS[S.li].reward.name + ' before' + (won ? ', and won it: FINISHED ' + S.prem[stopOf()] + 's.' : '.') + ' Every go now is just play, with no clock.</p>'
+      + '<div class="row"><button class="btn primary grow" data-act="play">Play</button></div>', () => { closeSheet(); openKeeper(); }, false, closeSheet);
+  }
+  /* THE PREMIERE BEGINS: the premiere's deal, the clock from this moment, the challenge read on it, the best raced */
+  function startPremiere(prem) {
+    closeSheet();
+    premiere = prem; S.met[stopOf()] = 'spent'; persist();          // begun is spent, unless it is won
+    dark = false;
+    deal(ENGINE.level(stopOf()));
+    buildScene(); render(); setBoard(); loadGhost();
+    begin();
+    openKeeper();
+  }
+  /* a premiere left before its end is spent, as a lost one is */
+  function openLeave(then) {
+    openSheet('<h2 id="sheetTitle">Your premiere is running</h2><p>Leave it now and it is spent: every go at this cap after is just play, with no clock.</p>'
+      + '<div class="row"><button class="btn primary grow" data-act="stay">Keep playing</button><button class="btn grow" data-act="leave">Leave it</button></div>', b => {
+        if (b.dataset.act === 'stay') closeSheet();
+        else if (b.dataset.act === 'leave') { const prem = premiere; premiere = null; S.met[stopOf()] = 'spent'; persist(); spent(prem); closeSheet(); newLevel(S.li, !then); if (then) then(); }
+      }, false, closeSheet);
+  }
+  /* your turn: lay your cap on the prize and say its colour */
+  function askColour() {
+    if (!live() || !sheet.hidden) return;
+    openBubble('<p class="speech" id="sheetTitle">My cap is…</p><div class="choices"><button class="choice" data-c="1">' + capSvg('M', 'cpx') + 'Maroon</button><button class="choice" data-c="0">' + capSvg('G', 'cpx') + 'Grey</button></div>',
+      '<div class="row"><button class="btn grow" data-act="no">Not yet</button></div>', b => {
+        if (b.dataset.c !== undefined) { closeSheet(); if (live()) send(b.dataset.c === '1' ? ENGINE.MAROON : ENGINE.GREY); }
+        else if (b.dataset.act === 'no') closeSheet();
+      }, $('#prize'));
+  }
+  function showResult(r) {
+    S.lastResult = r;
+    const lv = LEVELS[S.li], next = LEVELS[S.li + 1], mine = ENGINE.bit(DL.w, DL.you), runs = LV.run.length > 1;
+    let pic, title, line, fold, keepRow = '';
+    if (r.win) {
+      pic = icon(lv.reward.icon); title = lv.reward.name; line = lv.reward.line;
+      const ws = whys.length ? whys : [whyOf(s)];
+      fold = '<details><summary>Why it was right</summary>' + ws.map((t, k) => '<p>' + (ws.length > 1 ? 'The ' + ORDS[k] + ' deal: ' : '') + t + '</p>').join('') + '</details>';
+      if (r.premiere && proof) keepRow = '<p class="time">FINISHED ' + time + 's</p>'
+        + '<p class="small" id="keep-state"></p>'
+        + '<div class="row keep"><button class="btn primary" data-act="keep" id="keep-btn" hidden>Try again</button><button class="btn" data-act="challenge" id="challenge" hidden>Challenge someone</button></div>'
+        + '<p class="small" id="made"></p><p class="small" id="share-note"></p>';
+    } else {
+      pic = icon('keeper'); title = r.out ? 'Out of time' : r.verdict === ENGINE.GUESS ? 'A guess' : r.verdict === ENGINE.COULD ? 'You could have known' : 'Not your colour';
+      line = (runs ? 'In the ' + ORDS[s.deal] + ' deal of ' + nw(LV.run.length) + ', your cap was ' : 'Your cap was ') + COL(mine) + '.';
+      fold = '<details open><summary>Why</summary><p>' + explain() + '</p>' + (r.verdict === ENGINE.GUESS ? '<p>A logician never guesses: when either colour fits, the true answer is that you cannot tell.</p>' : '') + '</details>';
+      if (r.premiere) { line += '<small class="luck">Your premiere of this cap is spent: every go now is just play, with no clock.</small>'; keepRow = '<p class="small" id="made"></p>'; }
+    }
+    const btns = r.win && next
+      ? '<button class="btn primary grow wrap" data-act="next">' + icon(next.reward.icon, 'ic') + '<span>' + next.reward.name + '</span></button><button class="btn icon" data-act="again" aria-label="Play this cap again">' + RESET + '</button>'
+      : r.win
+      ? '<button class="btn primary grow" data-act="deeper">' + icon('torus') + 'Go deeper</button><button class="btn grow" data-act="caps">' + capSvg('M', 'cpi') + 'Caps</button>'
+      : '<button class="btn primary grow" data-act="again">' + RESET + 'Try again</button><button class="btn grow" data-act="caps">' + capSvg('O', 'cpi') + 'Caps</button>';
+    openSheet('<div class="res">' + pic + '<div><h2 id="sheetTitle">' + title + '</h2><p>' + line + '</p></div></div>' + keepRow + fold + '<div class="row">' + btns + '</div>', b => {
+      const a = b.dataset.act;
+      if (a === 'next') newLevel(S.li + 1, true);
+      else if (a === 'again') newLevel(S.li, true);
+      else if (a === 'caps') openAbout();
+      else if (a === 'deeper') openDeeper('result');
+      else if (a === 'keep') { if (lastPremiere) keepPremiere(lastPremiere); }
+      else if (a === 'challenge') share(pageLink() + '?track=' + LV.stop + '&ghost=' + keptSlot, 'Beat my ' + time + 's on ' + lv.reward.name + ', in The Dark Closet.', '#share-note');
+    }, true, closeSheet);
+    sayKeep();
+  }
+  /* the board: a premiere won goes to the plug at once, at the cap's stop, under the name given before it began; the plug
+   * asks a name already on the beach for its key, and a name made for a newcomer is told with its key */
+  let keepNote = { state: '', made: '', share: '', retry: false };
+  function sayKeep() {
+    const set = (q, v) => { const e = $(q); if (e) e.textContent = v; };
+    set('#keep-state', keepNote.state); set('#made', keepNote.made); set('#share-note', keepNote.share);
+    const kb = $('#keep-btn'); if (kb) { kb.hidden = !keepNote.retry; kb.disabled = false; }
+    const ch = $('#challenge'); if (ch) ch.hidden = !keptSlot;
+  }
+  function madeWords(prem, name) {
+    const V = window.beachVoice, g = plug();
+    let m = null;
+    try { m = (prem && prem.made && V && V.made ? V.made({ field: GAME, name: name || prem.name }) : null) || (g && g.made ? g.made() : null); } catch (e) { m = null; }
+    return m && m.key ? 'This phone made you a name, ' + m.name + ', and a key, ' + m.key + '. Note the key to play as ' + m.name + ' on another phone.' : '';
+  }
+  function keepPremiere(prem) {
+    const g = plug(), stop = LV.stop, at = time, run = proof;
+    if (!g || !run || !keepable) { keepNote = { state: 'The beach can’t be reached just now, so this time stays on this phone.', made: '', share: '', retry: false }; sayKeep(); return; }
+    keepNote = { state: 'Putting your premiere on the board…', made: '', share: '', retry: false }; sayKeep();
+    const kb = $('#keep-btn'); if (kb) kb.disabled = true;
+    g.result({ at: stop, line: 'FINISHED ' + at + 's', proof: run, name: prem.name, tries: '1', from: get('from') || undefined }).then(r => {
+      if (!r || !r.ok) {
+        keepNote = { state: r && r.quiet ? 'Not on the board yet: the key for ' + prem.name + ' was not given.' : 'That did not reach the beach: ' + ((r && r.error) || 'no answer') + '.', made: '', share: '', retry: true };
+        sayKeep(); return;
+      }
+      put('name', r.name); keptSlot = r.slot || '';
+      keepNote = { state: '', retry: false, made: madeWords(prem, r.name),
+        share: r.said ? 'Your premiere is on the board as ' + r.name + '. The board catches up in a few seconds.' : 'Kept in the room as ' + r.name + '.' };
+      sayKeep();
+      setTimeout(() => { const b = $('#board'); if (b.refresh && b.getAttribute('at') === stop) b.refresh(); wave(); }, 20000);
+    }, e => { keepNote = { state: 'That did not reach the beach: ' + ((e && e.message) || 'no answer') + '.', made: '', share: '', retry: true }; sayKeep(); });
+  }
+  /* a premiere lost, or left, is spent: the player's own mirror notes that they met the cap, so no phone offers it again
+   * under that name; the line opens MET, with no time, so no board counts it */
+  function spent(prem) {
+    const V = window.beachVoice, stop = stopOf();
+    if (!prem) return;
+    keepNote = { state: '', made: madeWords(prem, prem.name), share: '', retry: false };
+    if (!V || !V.say) return;
+    V.say({ field: GAME, at: stop, name: prem.name, text: 'MET ' + new Date().toISOString().slice(0, 10) + ' — a premiere, and the keeper kept his prize' }).catch(() => {});
+  }
+  let LAW = null;
+  function pageLink() { return (LAW && LAW.page) || location.origin + location.pathname; }
+  function share(url, text, where) {
+    const note = t => { const e = $(where); if (e) e.textContent = t; };
+    if (navigator.share) { navigator.share({ title: document.title, text: text, url: url }).catch(() => {}); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => note('The link is copied: ' + url), () => note('Send them this link: ' + url));
+  }
+  $('#bring').addEventListener('click', () => { const me = (plug() && plug().name()) || get('name') || ''; share(pageLink() + (me ? '?from=' + encodeURIComponent(me) : ''), 'Play The Dark Closet with me.', '#share-foot'); });
+  if (params.get('from') && !get('from')) put('from', params.get('from').replace(/[^a-z0-9_ -]/gi, '').slice(0, 32));
+
+  // ── the caps at the top: everything about the game; and the doors deeper ──
+  const DOORS = [
+    {icon: 'torus', name: 'The mathematics of thought', line: 'XQ by trying it, where an absence counts. Here, I can’t tell is an absence that tells.', url: 'https://happyseaurchin.com/xq'},
+    {icon: 'masks', name: 'The closet in the RPG', line: 'In Onen each seat is given only what it can see: the game ecology, small games played inside a story.', url: 'https://happyseaurchin.com/game-ecology'}
+  ];
+  function openDeeper(from) {
+    const back = from === 'result' && S.lastResult ? () => showResult(S.lastResult) : from === 'about' ? openAbout : closeSheet;
+    openSheet('<h2 id="sheetTitle">Go deeper</h2><p style="color:var(--muted)">The questions under the game. Each door opens a page on the beach.</p><div class="doors">'
+      + DOORS.map(d => '<a class="door" href="' + d.url + '" target="_blank" rel="noopener">' + icon(d.icon) + '<div><b>' + d.name + '</b><span>' + d.line + '</span></div></a>').join('')
+      + '</div><div class="row"><button class="btn grow" data-act="back">Back</button></div>', b => { if (b.dataset.act === 'back') back(); }, from === 'result', back);
+  }
+  function openAbout() {
+    if (timed() && phase === 'play') { openLeave(openAbout); return; }
+    const lv = LEVELS[S.li];
+    const metWords = i => { const st = String(i + 1), m = S.met[st]; return m === 'won' ? ', premiere won in ' + S.prem[st] + ' seconds' : m === 'spent' ? ', premiere had' : m === 'played' ? ', premiere passed by' : ', premiere waiting'; };
+    const lts = LEVELS.map((l, i) => '<button class="lt' + (i === S.li ? ' cur' : '') + '" data-lv="' + i + '" aria-label="' + l.reward.name + metWords(i) + (S.solved[l.id] ? ', won' : '') + (i === S.li ? ', the one you are on' : '') + '">' + capSvg(S.solved[l.id] ? 'M' : 'O') + icon(l.reward.icon) + '</button>').join('');
+    const st = stopOf(), m = S.met[st];
+    const here = m === 'won' ? 'Your premiere here: FINISHED ' + S.prem[st] + 's.' : m === 'spent' ? 'You have had your premiere here.' : m === 'played' ? 'You chose just play here, so its premiere has gone on this phone.' : 'This cap’s premiere is waiting for you.';
+    const prem = '<p class="premiere-note">The first time you meet a cap you can make it your premiere: three deals running (in the rounds, one), the same for everyone and timed from when you begin; all answered truly, and your time goes on that cap’s board. Every other go is just play, a new deal each time, with no clock. ' + here + '</p>';
+    const how = [
+      [capSvg('Q', 'cpb'), 'Your cap: you see everyone’s but your own.'],
+      [capSvg('M', 'cpb'), 'Each logician says, in turn, his colour if he knows it, or that he cannot tell. A logician never guesses and never lies.'],
+      [icon(lv.reward.icon), 'At your turn, lay your cap on the prize and say its colour, if you know it.'],
+      ['<span class="pill">I can’t tell</span>', 'Or say you cannot tell, if both colours still fit. That is often the right answer.'],
+      [icon('keeper'), 'Tap the keeper to hear the challenge again.'],
+      ['<svg viewBox="0 0 24 24" style="width:26px;height:26px;color:var(--ivory)"><use href="#i-reset"/></svg>', 'Start this cap again, with a new deal.']
+    ].map(r => '<li>' + r[0] + '<span>' + r[1] + '</span></li>').join('');
+    openSheet('<h2 id="sheetTitle">The Dark Closet</h2><div class="lts">' + lts + '</div>'
+      + '<p class="cur-name">' + lv.reward.name + '<span>Cap ' + nw(S.li + 1) + ' of five. Tap another to go there.</span></p>'
+      + prem
+      + '<details open><summary>How to play</summary><ul class="how">' + how + '</ul></details>'
+      + '<details><summary>Where this comes from</summary><p>From a book of proofs (the AMS Open Math Notes, exercise 34): three logicians, five hats, a dark closet, and a blind man who knows his colour because the others could not tell theirs. It is the logic of knowledge, where saying “I don’t know” is itself news, and its deep end is the old puzzle of the muddy children.</p><p>The closet stands in the House of Wisdom in Baghdad, where in the ninth century scholars translated Greek logic and went beyond it. The prizes are its real instruments and books: the astrolabe, al-Khwarizmi’s algebra, the Banu Musa’s machines, and al-Kindi’s art of breaking codes by counting letters. The lamp is a story. The Dark Closet is happyseaurchin’s.</p></details>'
+      + '<div class="row"><button class="btn grow" data-act="deeper">' + icon('torus') + 'Go deeper</button><button class="btn grow" data-act="close">Back to the closet</button></div>', b => {
+        if (b.dataset.lv) newLevel(+b.dataset.lv, true);
+        else if (b.dataset.act === 'close') closeSheet();
+        else if (b.dataset.act === 'deeper') openDeeper('about');
+      }, false, closeSheet);
+  }
+
+  // ── touch: drag your cap onto the prize, or tap it; the first touch on a cap not met brings the offer ──
+  function svgPt(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+  // a closet met for the first time: any touch on the scene, before premiere or just play is chosen, brings the offer back
+  svg.addEventListener('pointerdown', e => { if (e.button > 0 || !needOffer()) return; e.preventDefault(); e.stopPropagation(); if (sheet.hidden) openOffer(); }, true);
+  svg.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && needOffer()) { e.preventDefault(); e.stopPropagation(); if (sheet.hidden) openOffer(); } }, true);
+  function bindScene() {
+    const mc = $('#myCap'), kp = $('#keeper'), pr = $('#prize');
+    kp.addEventListener('click', () => { if (!needOffer()) openKeeper(); });
+    kp.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKeeper(); } });
+    pr.addEventListener('click', () => { if (drag || needOffer() || phase === 'done') return; if (live()) askColour(); else openKeeper(); });
+    pr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (live()) askColour(); else openKeeper(); } });
+    if (!mc) return;
+    mc.addEventListener('pointerdown', e => {
+      if (e.button > 0 || !live()) return;
+      e.preventDefault(); try { mc.setPointerCapture(e.pointerId); } catch (err) {}
+      const p = svgPt(e);
+      drag = {id: e.pointerId, x0: p.x, y0: p.y, moved: false, bx: +mc.getAttribute('x'), by: +mc.getAttribute('y')};
+    });
+    mc.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const p = svgPt(e), dx = p.x - drag.x0, dy = p.y - drag.y0;
+      if (Math.hypot(dx, dy) > 6) drag.moved = true;
+      mc.setAttribute('x', drag.bx + dx); mc.setAttribute('y', drag.by + dy);
+    });
+    const done = e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const p = svgPt(e), moved = drag.moved;
+      mc.setAttribute('x', drag.bx); mc.setAttribute('y', drag.by);
+      // the prize's cushion, where the cap is laid, in the scene's own units
+      const over = Math.hypot(p.x - 340, p.y - 462) < 62;
+      setTimeout(() => { drag = null; }, 0);
+      if (e.type === 'pointerup' && (!moved || over)) askColour();
+    };
+    mc.addEventListener('pointerup', done); mc.addEventListener('pointercancel', done);
+    mc.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); askColour(); } });
+    mc.setAttribute('tabindex', '0');
+  }
+  $('#cantBtn').addEventListener('click', () => { if (needOffer()) { openOffer(); return; } if (live()) send(ENGINE.CANT); });
+  $('#resetBtn').innerHTML = RESET;
+  $('#resetBtn').addEventListener('click', () => { if (timed() && phase === 'play') openLeave(); else newLevel(S.li, true); });   // start this cap again
+  $('#capsBtn').addEventListener('click', openAbout);
+
+  // ── each cap its own board, of its premieres won ──
+  function setBoard() {
+    const has = ENGINE.STOPS.indexOf(stopOf()) >= 0, b = $('#board');
+    $('#board-wrap').hidden = !has;
+    if (!has) return;
+    $('#board-what').textContent = LEVELS[S.li].reward.name + ': premieres won, the fastest first';
+    if (b.getAttribute('at') !== stopOf()) { b.setAttribute('at', stopOf()); if (b.refresh) b.refresh(); }
+  }
+  $('#board-all').addEventListener('click', function () {
+    const b = $('#board'), all = b.getAttribute('n') !== '5';
+    b.setAttribute('n', all ? '5' : '100'); this.textContent = all ? 'Show all' : 'Show the top five';
+    if (b.refresh) b.refresh();
+  });
+  /* the wave: who came when, and where you stood in it (it ranks nobody) */
+  const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  function wave() {
+    if (!plug()) return;
+    plug().wave().then(w => {
+      if (!w || !w.ok || !w.count) return;
+      const me = plug().name() || get('name') || '';
+      let at = -1;
+      w.players.forEach((p, i) => { if (p.name === me) at = i; });
+      $('#wave').textContent = 'The wave: ' + w.count + (w.count === 1 ? ' player has' : ' players have') + ' kept a run here' + (at >= 0 ? '; you were the ' + ord(at + 1) + ' to come' : '') + '.';
+    }).catch(() => {});
+  }
+  /* the ghost, in a premiere: the cap's best premiere (or the one a challenge link names), re-run beside yours */
+  let ghostAsked = !!(askedStop && ghostSlot);
+  function ghostFrom(name, proofText) {
+    const r = ENGINE.decode(proofText); if (!r || r.day !== LV.stop || !ENGINE.rerun(proofText).ok) return;
+    const at = {}; r.moves.forEach(m => { at[Math.floor(m / ENGINE.M)] = m % ENGINE.M; });
+    ghost = { name: safeName(name) || 'a visitor', moves: at, s: ENGINE.start(LV) };
+    if (phase === 'play') while (ghost.s.step < s.step && !ENGINE.over(ghost.s)) ghost.s = ENGINE.step(LV, ghost.s, ghost.moves[ghost.s.step] || 0);   // it arrived late: catch it up
+  }
+  function loadGhost() {
+    ghost = null;
+    if (!plug() || !timed() || ENGINE.STOPS.indexOf(LV.stop) < 0) return;
+    const stop = LV.stop, take = (name, text) => { if (LV.stop === stop && timed()) ghostFrom(name, text); };
+    if (ghostAsked && askedStop === +stop) {
+      ghostAsked = false;
+      plug().room({ n: 500 }).then(r => { const hit = r && r.ok ? r.lines.filter(x => x.slot === ghostSlot)[0] : null; if (hit) take(hit.name || 'a visitor', hit.proof); }).catch(() => {});
+    } else plug().top({ at: stop, n: 1, verify: window.checkRun }).then(b => { if (b && b.ok && b.top[0] && b.top[0].proof) take(b.top[0].name, b.top[0].proof.text); }).catch(() => {});
+  }
+  if (plug()) plug().law().then(l => { if (l && l.ok !== false) LAW = l; }).catch(() => {});
+
+  // ── sound and touch, which can be turned off ──
+  let soundOn = get('sound') !== 'off', audio = null;
+  const soundLabel = () => { $('#sound').textContent = soundOn ? 'Sound on' : 'Sound off'; };
+  $('#sound').addEventListener('click', () => { soundOn = !soundOn; put('sound', soundOn ? 'on' : 'off'); soundLabel(); });
+  function tone(f, ms) {
+    if (!soundOn) return;
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); const o = audio.createOscillator(), v = audio.createGain();
+      o.frequency.value = f; v.gain.value = 0.05; o.connect(v); v.connect(audio.destination); o.start(); o.stop(audio.currentTime + ms / 1000); } catch (e) {}
+  }
+  function buzz() { tone(150, 160); if (soundOn && navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} }
+
+  // what the page shows, for a look from outside (a test, or a curious hand): read only
+  window.closetState = () => ({ stop: stopOf(), level: LEVELS[S.li].id, dark: dark, premiere: !!premiere, phase: phase, turn: !!s && s.phase === ENGINE.TURN,
+    you: DL.you, caps: Array.from({ length: LV.n }, (_, i) => ENGINE.bit(DL.w, i)), deal: s.deal, deals: LV.run.length, right: s.right, round: s.round, step: s.step,
+    record: s.record.map(x => ({ i: x.i, r: x.r, said: x.said })), knows: ENGINE.knows(DL, DL.you, DL.w, s.W), met: Object.assign({}, S.met) });
+
+  // ── begin: the cap you are on (the first, for a newcomer), its keeper's offer or challenge, and the loop ──
+  function relayout() { fit(); placeBubble(); }
+  // a bubble follows its keeper (or the prize) as the page scrolls, and is put away once it has scrolled out of view
+  addEventListener('scroll', () => {
+    if (sheet.hidden || !sheet.classList.contains('bubble')) return;
+    const src = bubbleFrom || $('#keeper'), g = src && src.getBoundingClientRect();
+    if (!g || g.bottom < 0 || g.top > innerHeight) { if (sheetDismiss) sheetDismiss(); else closeSheet(); }
+    else placeBubble();
+  }, { passive: true });
+  soundLabel();
+  LV = ENGINE.level(stopOf()); DL = ENGINE.dealt(LV, 0); s = ENGINE.start(LV);
+  newLevel(S.li, true); wave();
+  addEventListener('resize', relayout);
+  if (window.ResizeObserver) new ResizeObserver(relayout).observe($('#stage'));
+  requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); });
+})();
+</script>
+</body>
+</html>
