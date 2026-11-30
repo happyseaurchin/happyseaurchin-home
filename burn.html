@@ -157,6 +157,7 @@ h3 { font: 700 1.05rem/1.3 var(--body); margin: 16px 0 6px; }
 .part .gauge u { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--link); }
 .part .sub { grid-column: 1 / -1; font-size: 0.84rem; color: var(--muted); }
 .chip { display: inline-block; font: 600 0.7rem var(--mono); letter-spacing: 0.02em; border-radius: 999px; padding: 0.05rem 0.5rem; margin-right: 4px; border: 1px solid currentColor; white-space: nowrap; }
+.chip.u { color: var(--muted); } .ln.u { border-left-color: var(--rule-2); }
 .chip.m { color: var(--m); } .chip.d { color: var(--d); } .chip.e { color: var(--e); } .chip.n { color: var(--n); } .chip.s { color: var(--s); }
 .lines { display: grid; gap: 10px; }
 .ln { background: var(--card); border: 1px solid var(--rule); border-left: 4px solid var(--n); border-radius: 10px; padding: 10px 12px; }
@@ -274,7 +275,7 @@ dl.gloss dd { margin: 0; color: var(--ink); }
   <section id="lines-sec" aria-labelledby="h-lines">
     <div class="kick">the lines</div>
     <h2 id="h-lines">What the runs say about it</h2>
-    <p class="in-short">Every figure is a line someone wrote in a run, saying how it was got: <span class="chip m">MEASURED</span> from the service, <span class="chip d">DERIVED</span> from a monthly report or a share, <span class="chip e">ESTIMATED</span> from a model. A bill for a longer period is <span class="chip s">SPREAD</span> evenly across the time inside it, and a part nobody could reach says <span class="chip n">NOT REACHED</span>, never zero.</p>
+    <p class="in-short">Every figure is a line someone wrote in a run, saying how it was got: <span class="chip m">MEASURED</span> from the service, <span class="chip d">DERIVED</span> from a monthly report or a share, <span class="chip e">ESTIMATED</span> from a model. A bill for a longer period is <span class="chip s">SPREAD</span> evenly across the time inside it, a part nobody could reach says <span class="chip n">NOT REACHED</span>, never zero, and a <span class="chip u">USAGE</span> line is what a part used in a shorter period (requests, bandwidth, CPU), the evidence behind a bill, never added to it.</p>
     <div class="lines" id="lines"></div>
   </section>
 
@@ -466,8 +467,8 @@ dl.gloss dd { margin: 0; color: var(--ink); }
   function nodeAt(tree, ds) { var n = tree; for (var i = 0; i < ds.length; i++) { if (!n || typeof n !== 'object') return null; n = n[ds.charAt(i)]; } return n; }
   function kids(n) { if (!n || typeof n !== 'object') return []; return Object.keys(n).filter(function (k) { return /^[1-9]$/.test(k); }).sort(); }
   function amountOf(t) { var m = /^\$\s?([0-9][0-9,]*(?:\.[0-9]+)?)/.exec(t || ''); return m ? +m[1].replace(/,/g, '') : null; }
-  function kindOf(t) { t = t || ''; if (/^NOT REACHED/i.test(t)) return 'n'; if (/\bMEASURED\b/.test(t)) return 'm'; if (/\bDERIVED\b/.test(t)) return 'd'; if (/\bESTIMATED\b/.test(t)) return 'e'; return amountOf(t) != null ? 'd' : ''; }
-  var RANK = { m: 3, d: 2, e: 1, n: 0, '': -1 };
+  function kindOf(t) { t = t || ''; if (/^USAGE\b/.test(t)) return 'u'; if (/^NOT REACHED/i.test(t)) return 'n'; if (/\bMEASURED\b/.test(t)) return 'm'; if (/\bDERIVED\b/.test(t)) return 'd'; if (/\bESTIMATED\b/.test(t)) return 'e'; return amountOf(t) != null ? 'd' : ''; }
+  var RANK = { m: 3, d: 2, e: 1, u: 0.5, n: 0, '': -1 };
   function flatten(tree) {
     var out = {};
     (function walk(n, ds) {
@@ -554,7 +555,7 @@ dl.gloss dd { margin: 0; color: var(--ink); }
       if (rungOf(r.T) > p) return;
       var X = cut(r.T, p);
       if (X > nowP) return;
-      var touches = Object.keys(r.flat).some(function (d) { return under(ds, d) && (amountOf(r.flat[d]) != null || kindOf(r.flat[d]) === 'n'); });
+      var touches = Object.keys(r.flat).some(function (d) { var k = kindOf(r.flat[d]); return under(ds, d) && (amountOf(r.flat[d]) != null || k === 'n' || k === 'u'); });
       if (touches && (!best || X > best)) best = X;
     });
     if (best) return { X: best, fine: true };
@@ -668,6 +669,7 @@ dl.gloss dd { margin: 0; color: var(--ink); }
   }
   function kindChip(k, spread) {
     if (spread) return '<span class="chip s">SPREAD</span>';
+    if (k === 'u') return '<span class="chip u">USAGE</span>';
     return k === 'm' ? '<span class="chip m">MEASURED</span>' : k === 'd' ? '<span class="chip d">DERIVED</span>' : k === 'e' ? '<span class="chip e">ESTIMATED</span>' : k === 'n' ? '<span class="chip n">NOT REACHED</span>' : '';
   }
   function paint() {
@@ -716,7 +718,7 @@ dl.gloss dd { margin: 0; color: var(--ink); }
     // the lines
     var lines = $('lines'), L = [];
     if (b) b.cs.forEach(function (c) { if (c.d === ds || !kidsDs.length || (c.amt != null && c.d.length === ds.length + 1) || (c.k === 'n' && c.d.length === ds.length + 1)) L.push(c); });
-    if (b && kidsDs.length) L = b.cs.filter(function (c) { return c.amt != null || c.k === 'n'; });
+    if (b && kidsDs.length) L = b.cs.filter(function (c) { return c.amt != null || c.k === 'n' || c.k === 'u'; });
     L.sort(function (x, y) { return (y.amt || 0) * y.share - (x.amt || 0) * x.share; });
     lines.innerHTML = L.length ? L.map(function (c) {
       var cls = c.spread ? 's' : c.k;
