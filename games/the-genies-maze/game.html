@@ -1,0 +1,1247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/games/bridge.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Genie's Maze</title>
+<meta name="description" content="The Genie's Maze: find the way out of the genie's dark maze before your lamp burns dry. Five lanterns; make your first go at one a premiere, and your time goes on its board.">
+<style>
+/* VOICE a parlour game with a mischievous genie: few words, the puzzle always in view
+   IDEA a maze inlaid in gold on indigo velvet, laid on a madder carpet; the genie's lamp above it, your own small lamp inside
+   PICTURE genie and prize above, the maze below, scaled to fill the screen between the title and the lamp at the foot
+   COLOUR madder ground, indigo velvet, gold and brass, the genie's turquoise smoke as the one accent
+   TYPE Reem Kufi for names and buttons; Amiri for the few lines of text (where the device has them; else their fallbacks)
+   LAYOUT one screen: lantern title, small lanterns and info on top; the scene in the middle; the doors opened, the clock
+   in a premiere, and reset at the foot; below it, the lantern's board (its premieres won) and the room */
+:root{color-scheme:dark;--rug:#5b1323;--rugd:#3e0a17;--ind:#1c2457;--ind2:#2a3478;--gold:#e9bc50;--goldd:#a3761d;--goldl:#fbe5a0;--turq:#62d9c7;--ivory:#f8ecd4;--muted:#e8d6b8;--disp:"Reem Kufi","Trebuchet MS",system-ui,sans-serif;--text:Amiri,"Iowan Old Style","Palatino Linotype",Georgia,serif}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--rug)}
+body{margin:0;min-height:100%;background-color:var(--rug);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cpath d='M28 3 53 28 28 53 3 28Z' fill='none' stroke='%236c1e2f' stroke-width='2'/%3E%3Cpath d='M28 17 39 28 28 39 17 28Z' fill='%234d0f1e'/%3E%3Ccircle cx='28' cy='28' r='1.8' fill='%23e9bc50' fill-opacity='.4'/%3E%3C/svg%3E");color:var(--ivory);font:17px/1.45 var(--text);-webkit-tap-highlight-color:transparent}
+.hem{height:12px;background:var(--ind) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='12' viewBox='0 0 16 12'%3E%3Cpath d='M0 10 8 2 16 10' fill='none' stroke='%23e9bc50' stroke-width='1.6'/%3E%3C/svg%3E") repeat-x center;border-bottom:2px solid var(--goldd)}
+.app{height:calc(100vh - 14px);height:calc(100svh - 14px);display:flex;flex-direction:column;max-width:720px;margin:0 auto;padding:8px max(14px,env(safe-area-inset-right,0px)) 10px max(14px,env(safe-area-inset-left,0px));-webkit-user-select:none;user-select:none}
+.r1,.r2{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font:600 clamp(26px,7vw,40px)/1.05 var(--disp);letter-spacing:-.01em;color:var(--goldl)}
+.sub{margin:0;font-style:italic;color:var(--muted);font-size:16px;line-height:1.2}
+.lanterns{display:flex;align-items:flex-end;gap:6px;height:40px;padding:0 2px 4px;border:0;background:none;cursor:pointer;flex:none;position:relative;z-index:11}
+.lan{width:15px;height:23px;--glass:#2b1410;--frame:#a3761d}
+.lan.lit{--glass:#ffcf5a}
+.lan.glow{--glass:#a8722a}
+.lan.cur{--frame:#62d9c7;width:17px;height:26px}
+.stage{flex:1 1 auto;min-height:0;position:relative;margin:2px 0 4px}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;-webkit-touch-callout:none}
+.state{margin:0 0 6px;min-height:1.35em;text-align:center;font-style:italic;font-size:15px;line-height:1.35;color:var(--muted)}
+.prize{cursor:pointer;outline:none}
+.prize .ring{opacity:0;fill:none;stroke:var(--turq);stroke-width:2;stroke-dasharray:4 4}
+.prize.invite .ring{opacity:.85}
+.prize:focus-visible .ring{opacity:1}
+.genie{cursor:pointer;outline:none}
+.genie .cloud{transform-box:fill-box;transform-origin:center}
+.genie .ec,.genie .mo,.genie .ms{display:none}
+.genie.smile .eo,.genie.laugh .eo,.genie.happy .eo{display:none}
+.genie.smile .ec,.genie.laugh .ec,.genie.happy .ec,.genie.laugh .mo,.genie.happy .ms,.genie.smile .ms{display:inline}
+.genie .pup{transition:transform .3s}
+.genie.uneasy .pup{transform:translateX(1.3px)}
+.genie.laugh .cloud{animation:laugh .5s ease-in-out 3}
+.genie.no .cloud{animation:shake .35s ease-in-out 2}
+.genie.puff .cloud{animation:puff .45s ease-out}
+.genie:focus-visible .cloud circle,.genie:focus-visible .cloud rect.b{stroke:var(--ivory);stroke-width:1}
+@keyframes puff{0%{transform:scale(.9)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes laugh{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+.sheet{position:fixed;inset:0;display:grid;align-items:end;justify-items:center;background:rgba(18,3,9,.55);padding:10px;z-index:10}
+.sheet.light{background:rgba(18,3,9,.16)}
+.sheet[hidden]{display:none}
+.card{width:min(520px,100%);max-height:80%;overflow:auto;background:var(--ind);border:1px solid rgba(233,188,80,.6);border-radius:20px;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.card h2{font:600 24px/1.1 var(--disp);color:var(--goldl);margin:0;text-wrap:balance}
+.card p{margin:4px 0 0}
+.res{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center}
+.res .ic{width:76px;height:76px}
+.ic.inl{width:26px;height:26px;vertical-align:-7px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{min-height:48px;padding:0 16px;border-radius:12px;border:1px solid rgba(233,188,80,.45);background:var(--rugd);color:var(--ivory);font:500 16px var(--disp);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn.primary{background:var(--gold);border-color:var(--goldl);color:#2a1206;font-weight:600}
+.btn svg{width:20px;height:22px}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn[hidden]{display:none}
+.grow{flex:1 1 auto}
+.wb:focus-visible,.lanterns:focus-visible,.btn:focus-visible,summary:focus-visible{outline:2px solid var(--turq);outline-offset:2px}
+details{margin-top:12px;background:rgba(91,19,35,.45);border:1px solid rgba(233,188,80,.3);border-radius:12px;padding:0 12px}
+summary{cursor:pointer;min-height:42px;display:flex;align-items:center;font:500 15px var(--disp);color:var(--goldl)}
+details p{margin:0 0 10px;font-size:16px}
+.how{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.how li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:center;line-height:1.3}
+.how svg{width:32px;height:32px}
+.ways{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.way{display:grid;justify-items:center;align-content:start;gap:3px;padding:10px 8px 12px;border-radius:14px;border:1px solid rgba(233,188,80,.5);background:var(--rugd);color:var(--goldl);cursor:pointer;font:inherit;text-align:center}
+.way .ic{width:46px;height:46px}
+.way b{font:600 17px/1.15 var(--disp)}
+.way small{font:italic 400 14px/1.25 var(--text);color:var(--muted)}
+.way[aria-pressed=true]{border-color:var(--turq);background:var(--ind2);box-shadow:inset 0 0 0 1px var(--turq)}
+.way:focus-visible{outline:2px solid var(--turq);outline-offset:2px}
+.wayset{margin-top:12px}
+.wayset>span{font:500 15px var(--disp);color:var(--goldl)}
+.way-say{font-size:15px;color:var(--muted);margin-top:8px!important;line-height:1.3}
+.how .lpair{display:flex;gap:3px;justify-content:center}
+.how .lpair svg{width:14px;height:22px}
+.luck{display:block;margin-top:4px;font:italic 400 15px/1.3 var(--text);color:var(--muted)}
+.doors{display:grid;gap:8px;margin-top:12px}
+.door{display:grid;grid-template-columns:46px minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid rgba(233,188,80,.35);background:rgba(91,19,35,.55);color:var(--ivory);text-decoration:none}
+.door .ic{width:46px;height:46px}
+.door b{display:block;font:500 17px/1.2 var(--disp);color:var(--goldl)}
+.door span{display:block;margin-top:2px;font-size:15px;line-height:1.3;color:var(--muted)}
+.door:focus-visible{outline:2px solid var(--turq);outline-offset:2px}
+.speech{margin:0;font-style:italic;font-size:19px;line-height:1.35;color:var(--ivory)}
+.prizerow{display:grid;grid-template-columns:60px minmax(0,1fr);gap:12px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(91,19,35,.55);border:1px solid rgba(233,188,80,.3)}
+.prizerow .ic{width:60px;height:60px}
+.prizerow b{display:block;font:500 19px/1.2 var(--disp);color:var(--goldl)}
+.prizerow span{color:var(--muted);font-size:16px;line-height:1.3}
+.btn small{margin-left:auto;font:italic 400 14px var(--text);color:var(--muted)}
+.sheet.bubble{background:transparent;display:block}
+.sheet.bubble .card{position:fixed;max-height:none;overflow:visible;background:#f8ecd4;color:#2a1206;border:2px solid var(--gold);border-radius:22px;padding:16px 16px 14px;box-shadow:0 8px 28px rgba(18,3,9,.4)}
+.sheet.bubble.above .card::after,.sheet.bubble.below .card::after{content:"";position:absolute;left:calc(var(--tx,40px) - 11px);width:20px;height:20px;background:#f8ecd4;border:2px solid var(--gold);transform:rotate(45deg)}
+.sheet.bubble.above .card::after{bottom:-12px;border-left:0;border-top:0}
+.sheet.bubble.below .card::after{top:-12px;border-right:0;border-bottom:0}
+.bubble .bin{overflow:auto;padding:4px;margin:-4px}
+.bubble .speech{color:#2a1206;font-size:18px;line-height:1.3}
+.bubble .prizerow{grid-template-columns:46px minmax(0,1fr);gap:10px;margin-top:10px;padding:8px 10px;background:rgba(91,19,35,.07);border-color:rgba(163,118,29,.45)}
+.bubble .prizerow .ic{width:46px;height:46px}
+.bubble .prizerow b{font-size:17px;color:#5b1323}
+.bubble .prizerow span{font-size:15px;color:#6b4a2a}
+.bubble .row{margin-top:10px}
+.bubble .btn{min-height:44px;background:transparent;color:#3b1e06;border-color:rgba(163,118,29,.6)}
+.bubble .btn.primary{background:var(--gold);border-color:#a3761d;color:#2a1206}
+.bubble .btn.quiet{border-color:transparent;color:#5b1323}
+.bubble .btn .ic{width:30px;height:18px}
+.bubble .way{background:rgba(91,19,35,.06);color:#5b1323;border-color:rgba(163,118,29,.6)}
+.bubble .way small{color:#6b4a2a}
+.bubble .offer{margin:10px 0 0;font-size:15.5px;line-height:1.4;color:#3b1e06}
+.bubble .offer b{color:#5b1323;font-weight:600}
+.namebox{display:grid;gap:6px;margin:14px 0 4px;font:500 15px var(--disp);color:var(--goldl)}
+.namebox input{font:500 18px var(--disp);padding:11px 12px;border-radius:12px;border:1px solid rgba(233,188,80,.55);background:var(--rugd);color:var(--ivory);min-width:0}
+.namebox input:focus-visible{outline:2px solid var(--turq);outline-offset:2px}
+.premiere-note{font-size:15px;color:var(--muted);line-height:1.35;margin-top:10px!important}
+.genie .cloud{transition:transform .25s}
+.genie.speaking .cloud{transform:scale(1.18)}
+.lts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0 2px}
+.lt{display:grid;justify-items:center;gap:4px;padding:8px 0 6px;border-radius:12px;border:1px solid rgba(233,188,80,.3);background:rgba(91,19,35,.55);color:var(--ivory);cursor:pointer;font:inherit}
+.lt.cur{border-color:var(--turq);background:var(--ind2)}
+.lt .lan{width:16px;height:24px}
+.lt .ic{width:34px;height:34px}
+.lt:focus-visible{outline:2px solid var(--turq);outline-offset:2px}
+.cur-name{margin:8px 0 0;font:500 17px/1.25 var(--disp);color:var(--goldl)}
+.cur-name span{display:block;font:italic 400 16px var(--text);color:var(--muted)}
+.time{margin:12px 0 0!important;font:600 22px/1.2 var(--disp);color:var(--goldl);font-variant-numeric:tabular-nums}
+.keep{align-items:center}
+.small{color:var(--muted);font-size:15px;line-height:1.35}
+.card .small:empty{display:none}
+@media(min-width:900px){h1{font-size:44px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.foot{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:8px}
+.gauge{height:58px;border-radius:14px;border:1px solid rgba(233,188,80,.45);background:var(--ind);display:grid;grid-template-columns:42px auto minmax(0,1fr);align-items:center;gap:10px;padding:0 14px 0 8px;color:var(--goldl)}
+.gauge svg{width:42px;height:42px}
+.gauge b{display:block;font:600 24px/1 var(--disp)}
+.gauge small{display:block;font:italic 400 14px/1.15 var(--text);color:var(--muted)}
+.gauge .clock{text-align:right}
+.gauge .clock b{font-variant-numeric:tabular-nums}
+.gauge .clock small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gauge.out{opacity:.55}
+.wb{height:58px;border-radius:14px;border:1px solid rgba(233,188,80,.45);background:var(--ind);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.wb svg{width:26px;height:26px}
+.wb:focus-visible{outline:2px solid var(--turq);outline-offset:2px}
+.mdoor{outline:none}
+.mdoor .arch{fill:#8a1f33;stroke:#e9bc50;stroke-width:1.6;transition:fill .3s}
+.mdoor .knob{fill:#e9bc50}
+.mdoor .rays{display:none;stroke:#fbe5a0;stroke-width:2;stroke-linecap:round}
+.mdoor.wall .arch{fill:#0e0820;stroke:#a3761d;stroke-opacity:.55}
+.mdoor.wall .knob,.mdoor.out .knob{display:none}
+.mdoor.out .arch{fill:url(#gStar);stroke:#fff3c4}
+.mdoor.out .rays{display:inline}
+.map{display:block;width:100%;max-width:250px;margin:10px auto 0}
+.cap{text-align:center;font-size:14px!important;color:var(--muted);margin:4px 0 10px!important}
+.how .pill{display:inline-grid;place-items:center;width:34px;height:26px;border-radius:8px;background:var(--ind);color:var(--muted);border:1px solid rgba(233,188,80,.45)}
+.how .pill svg{width:20px;height:20px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#me .bump.no{animation:shake .35s ease-in-out}
+span.soot{display:inline-block;width:34px;height:34px;border-radius:8px;background:#2a3478;position:relative;overflow:hidden}
+span.soot::before,span.soot::after{content:"";position:absolute;top:15px;height:5px;border-radius:3px}
+span.soot::before{left:3px;width:12px;background:rgba(11,4,20,.4)}
+span.soot::after{left:18px;width:13px;height:7px;top:14px;background:rgba(11,4,20,.8)}
+#maze{cursor:pointer}
+.below{max-width:720px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-right,0px)) calc(40px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.below h2{font:600 21px/1.2 var(--disp);color:var(--goldl);margin:24px 0 4px}
+.below h2 + .small{margin:0 0 8px}
+#board-wrap[hidden]{display:none}
+.brief{margin:0;font-size:17px}
+.below .btn{min-height:44px}
+.below .row{margin-top:10px}
+footer{margin-top:28px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+footer p{flex:1 1 100%;margin:8px 0 0}
+a{color:var(--goldl)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <radialGradient id="gGold" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#ecc055"/><stop offset="1" stop-color="#a9791c"/></radialGradient>
+    <linearGradient id="gBrass" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f6dc95"/><stop offset=".5" stop-color="#cf9f43"/><stop offset="1" stop-color="#7a5613"/></linearGradient>
+    <linearGradient id="gPost" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#f3d58c"/><stop offset=".55" stop-color="#c8963b"/><stop offset="1" stop-color="#6f4d10"/></linearGradient>
+    <radialGradient id="gStar" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#fffbe6"/><stop offset=".55" stop-color="#f3cd5c"/><stop offset="1" stop-color="#c8922a"/></radialGradient>
+    <pattern id="pVel" width="14" height="14" patternUnits="userSpaceOnUse"><path d="M7 1 13 7 7 13 1 7Z" fill="none" stroke="#2a3478" stroke-width="1"/></pattern>
+    <symbol id="i-lantern" viewBox="0 0 24 36"><circle cx="12" cy="3" r="2" fill="none" stroke="var(--frame)" stroke-width="1.4"/><path d="M5 11Q12 3.5 19 11Z" fill="var(--frame)"/><path d="M6.5 11.5H17.5Q20 19 17.5 27H6.5Q4 19 6.5 11.5Z" fill="var(--glass)" stroke="var(--frame)" stroke-width="1.4"/><path d="M12 11.5V27M5.4 19H18.6" stroke="var(--frame)" stroke-width=".9" opacity=".8"/><path d="M7.5 27H16.5L14.5 31.5H9.5Z" fill="var(--frame)"/></symbol>
+    <symbol id="i-lamp" viewBox="6 38 82 34"><path d="M22 58Q8 54 10 61.5Q12 68 24 64" fill="none" stroke="#a3761d" stroke-width="2.6"/><path d="M20 58Q20 48 38 47Q55 47 61 54L80 46.5Q84.5 45.4 83 49L67 61Q61 65.5 47 65.5H31Q20 65.5 20 58Z" fill="url(#gBrass)" stroke="#76530f"/><path d="M27 58Q30 51 40 50.5" fill="none" stroke="#fff3c4" stroke-width="1.6" stroke-linecap="round" opacity=".7"/><ellipse cx="38" cy="47" rx="11" ry="3" fill="#e6bf62" stroke="#76530f" stroke-width=".8"/><circle cx="38" cy="42.6" r="2.6" fill="#f3d58c" stroke="#76530f" stroke-width=".8"/><path d="M31 65.5H51L53 69H29Z" fill="#a3761d"/></symbol>
+    <symbol id="i-laugh" viewBox="0 0 48 48"><path d="M12 46C10 41 15 39 13 35" stroke="#62d9c7" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/><circle cx="16" cy="26" r="11" fill="#62d9c7" opacity=".88"/><circle cx="27" cy="18" r="13" fill="#62d9c7" opacity=".95"/><circle cx="37" cy="27" r="9" fill="#62d9c7" opacity=".85"/><circle cx="26" cy="31" r="10" fill="#62d9c7" opacity=".9"/><path d="M19.5 19Q22 15.8 24.5 19M29.5 19Q32 15.8 34.5 19" fill="none" stroke="#1c2457" stroke-width="2" stroke-linecap="round"/><path d="M21 24H33Q32 31.5 27 31.5Q22 31.5 21 24Z" fill="#1c2457"/><path d="M23.6 29.2Q27 27.4 30.4 29.2" stroke="#e8857a" stroke-width="1.6" fill="none"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 48 48"><circle cx="16" cy="26" r="11" fill="#62d9c7" opacity=".88"/><circle cx="27" cy="18" r="13" fill="#62d9c7" opacity=".95"/><circle cx="37" cy="27" r="9" fill="#62d9c7" opacity=".85"/><circle cx="26" cy="31" r="10" fill="#62d9c7" opacity=".9"/><ellipse cx="22" cy="20" rx="3" ry="2" fill="#f8ecd4"/><ellipse cx="32" cy="20" rx="3" ry="2" fill="#f8ecd4"/><circle cx="22.8" cy="20.3" r="1.2" fill="#1c2457"/><circle cx="32.8" cy="20.3" r="1.2" fill="#1c2457"/></symbol>
+    <symbol id="i-book" viewBox="0 0 48 48"><path d="M24 13C19 10 11 10 5 12V37C11 35 19 35 24 38Z" fill="#f8ecd4" stroke="#a3761d" stroke-width="1.4" stroke-linejoin="round"/><path d="M24 13C29 10 37 10 43 12V37C37 35 29 35 24 38Z" fill="#fbf1da" stroke="#a3761d" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 18H20M9 22.5H20M9 27H17" stroke="#a3761d" stroke-width="1.3" stroke-linecap="round"/><path d="M33.5 16V20.5M33.5 20.5 28.5 27M33.5 20.5V27M33.5 20.5 38.5 27" fill="none" stroke="#5b1323" stroke-width="1.5" stroke-linecap="round"/><circle cx="33.5" cy="20.5" r="1.7" fill="#5b1323"/><circle cx="28.5" cy="28" r="1.5" fill="#62d9c7"/><circle cx="33.5" cy="28" r="1.5" fill="#62d9c7"/><circle cx="38.5" cy="28" r="1.5" fill="#62d9c7"/></symbol>
+    <symbol id="i-torus" viewBox="0 0 48 48"><path d="M16 6H32L24 24Z" fill="#e9bc50" opacity=".85"/><path d="M16 42H32L24 24Z" fill="#e9bc50" opacity=".55"/><ellipse cx="24" cy="24" rx="19" ry="7.5" fill="none" stroke="#62d9c7" stroke-width="4.5" opacity=".9"/><ellipse cx="24" cy="24" rx="19" ry="7.5" fill="none" stroke="#bff3ea" stroke-width="1" opacity=".8"/><circle cx="24" cy="24" r="2.2" fill="#f8ecd4"/></symbol>
+    <symbol id="i-robot" viewBox="0 0 48 48"><path d="M27 5.5V2.4" stroke="#76869a" stroke-width="1.6" stroke-linecap="round"/><circle cx="27" cy="2.2" r="1.8" fill="#e8857a"/><rect x="5" y="16" width="20" height="20" rx="4" fill="#aebdcc" opacity=".88"/><rect x="14" y="5" width="26" height="24" rx="4" fill="#aebdcc" opacity=".95"/><rect x="31" y="18" width="14" height="16" rx="4" fill="#aebdcc" opacity=".85"/><rect x="14" y="24" width="24" height="16" rx="4" fill="#aebdcc" opacity=".9"/><rect x="17" y="12.5" width="20" height="9.5" rx="2.5" fill="#1c2457"/><rect x="20" y="15.2" width="5" height="4" rx="1" fill="#7ff0de"/><rect x="29" y="15.2" width="5" height="4" rx="1" fill="#7ff0de"/><path d="M21 28.5H33" stroke="#5d6b7d" stroke-width="2" stroke-dasharray="3 1.5"/></symbol>
+    <radialGradient id="gHalo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd98a" stop-opacity=".6"/><stop offset="1" stop-color="#ffb547" stop-opacity="0"/></radialGradient>
+    <symbol id="i-diamond" viewBox="0 0 48 48"><path d="M9 18 16.5 8H31.5L39 18 24 42Z" fill="#bff3ea" stroke="#2f8f86" stroke-width="1.3" stroke-linejoin="round"/><path d="M20 18 24 42 9 18Z" fill="#62d9c7" opacity=".45"/><path d="M9 18H39M16.5 8 20 18 24 42 28 18 31.5 8M20 18 24 8 28 18" fill="none" stroke="#2f8f86" stroke-width=".9" stroke-linejoin="round"/><path d="M13 16 17.5 10.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".85"/><circle cx="40" cy="8" r="1.5" fill="#fbe5a0"/><circle cx="7" cy="31" r="1.2" fill="#fbe5a0"/><circle cx="41" cy="30" r="1" fill="#fbe5a0"/></symbol>
+    <symbol id="i-tent" viewBox="0 0 48 48"><path d="M24 6 5 24H43Z" fill="#8a1f33" stroke="#e9bc50" stroke-width="1.2" stroke-linejoin="round"/><path d="M24 6 16 24M24 6 32 24" stroke="#e9bc50" stroke-width=".9"/><rect x="8" y="24" width="32" height="16" fill="#f8ecd4" stroke="#a3761d"/><path d="M20 40V31Q24 26 28 31V40Z" fill="#1c2457"/><path d="M8 24Q12 28 16 24Q20 28 24 24Q28 28 32 24Q36 28 40 24" fill="#e9bc50" stroke="#a3761d" stroke-width=".6"/><circle cx="24" cy="4.4" r="1.8" fill="#e9bc50"/><path d="M4 42H44" stroke="#a3761d" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-horse" viewBox="0 0 48 48"><path d="M14 42C14 35 16 30 21 26L19 23 12 25C9 25 8 22 9 20L17 11C19 8 22 6 25 6L26 3 28 6C35 8 39 15 38 24C37 31 34 36 34 42Z" fill="#241818" stroke="#e9bc50" stroke-width="1.3" stroke-linejoin="round"/><circle cx="23.5" cy="13" r="1.7" fill="#62d9c7"/><path d="M28.5 7.5C33.5 10.5 36.5 15.5 36.5 21.5" fill="none" stroke="#e9bc50" stroke-width="1" stroke-dasharray="2 2"/><path d="M35.5 27 43 24" stroke="#e9bc50" stroke-width="2" stroke-linecap="round"/><circle cx="43.4" cy="23.8" r="2" fill="#f3d58c" stroke="#a3761d" stroke-width=".6"/><rect x="11" y="41" width="26" height="4" rx="1.5" fill="#a3761d"/></symbol>
+    <symbol id="i-water" viewBox="0 0 48 48"><rect x="18" y="4" width="12" height="5" rx="1.6" fill="#a3761d"/><path d="M19.5 9H28.5V15Q38 19 38 29.5Q38 42.5 24 42.5Q10 42.5 10 29.5Q10 19 19.5 15Z" fill="#f8ecd4" fill-opacity=".18" stroke="#e9bc50" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 30Q12 40.5 24 40.5Q36 40.5 36 30Q30 27.5 24 30Q18 32.5 12 30Z" fill="url(#gStar)"/><path d="M15 22Q16.5 18.5 20 17.5" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round" opacity=".7"/><circle cx="29" cy="35" r="1.3" fill="#fff7d6"/><circle cx="20" cy="37" r=".9" fill="#fff7d6"/></symbol>
+    <symbol id="i-key" viewBox="0 0 48 48"><circle cx="15" cy="15" r="9" fill="none" stroke="#a3761d" stroke-width="6"/><circle cx="15" cy="15" r="9" fill="none" stroke="#f3cd5c" stroke-width="3.6"/><circle cx="15" cy="15" r="3" fill="#62d9c7"/><path d="M21.5 21.5 41 41" stroke="#a3761d" stroke-width="6" stroke-linecap="round"/><path d="M21.5 21.5 41 41" stroke="#f3cd5c" stroke-width="3.6" stroke-linecap="round"/><path d="M33 33 28.5 37.5M38.5 38.5 34 43" stroke="#a3761d" stroke-width="5" stroke-linecap="round"/><path d="M33 33 28.5 37.5M38.5 38.5 34 43" stroke="#f3cd5c" stroke-width="2.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-glamp" viewBox="0 0 48 48"><path d="M43 25C40 20 45 16 41 10C39 7 41 4.5 43 3" fill="none" stroke="#62d9c7" stroke-width="2.6" stroke-linecap="round" opacity=".85"/><circle cx="41" cy="5" r="3" fill="#62d9c7" opacity=".75"/><use href="#i-lamp" x="1" y="20" width="46" height="24"/></symbol>
+    <symbol id="i-door" viewBox="0 0 48 48"><path d="M13 42V21Q13 9 24 9Q35 9 35 21V42Z" fill="#8a1f33" stroke="#e9bc50" stroke-width="2"/><circle cx="29" cy="28" r="1.9" fill="#e9bc50"/><path d="M9 42H39" stroke="#a3761d" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-oil" viewBox="0 0 48 48"><circle cx="38" cy="14" r="10" fill="url(#gHalo)"/><path d="M38 6.5C35.5 11 35.8 13.6 38 15C40.2 13.6 40.5 11 38 6.5Z" fill="#ffcf5a" stroke="#e8857a" stroke-width=".7"/><path d="M6 30Q6 22 20 22Q28 22 31 25L37 19.5Q39.5 18.5 38.5 21L33 31Q29.5 35.5 21.5 35.5H14Q6 35.5 6 30Z" fill="url(#gBrass)" stroke="#76530f" stroke-width=".9"/><path d="M8 29Q1 27 2 31.5Q3 35.5 10 34.5" fill="none" stroke="#a3761d" stroke-width="1.8"/><path d="M15 35.5H25L26.5 38.5H13.5Z" fill="#a3761d"/><ellipse cx="19" cy="22" rx="5.5" ry="1.6" fill="#e6bf62" stroke="#76530f" stroke-width=".6"/></symbol>
+  </defs>
+</svg>
+<div class="hem" aria-hidden="true"></div>
+<div class="app">
+  <header>
+    <div class="r1">
+      <h1 id="lvlName">Sinbad’s diamond</h1>
+    </div>
+    <div class="r2">
+      <p class="sub">The Genie's Maze</p>
+      <button class="lanterns" id="lanternsBtn" aria-label="The lanterns: how to play, the ways of playing, and the other lanterns"></button>
+    </div>
+  </header>
+  <div class="stage" id="stage"><svg id="scene" viewBox="0 0 360 480" role="group" aria-label="The genie's maze, the genie's lamp and the prize"></svg></div>
+  <p class="state" id="state" aria-live="polite"></p>
+  <nav class="foot" id="foot" aria-label="Your lamp"></nav>
+</div>
+<main class="below">
+  <p class="brief" id="brief">The maze is dark but for your lamp. Tap the side you want to go, and it walks on round the corners until the passage forks or ends. Its oil does for every passage twice, there and back, and behind one door is the way out.</p>
+  <section id="board-wrap">
+    <h2 id="board-title">The board</h2>
+    <p class="small" id="board-what"></p>
+    <beach-board id="board" n="5" at="1" verify="checkRun" empty="No premiere of this lantern has been won yet. Yours could be the first."></beach-board>
+    <div class="row"><button class="btn" id="board-all">Show all</button></div>
+  </section>
+  <p class="small" id="wave"></p>
+  <h2>The room</h2>
+  <beach-room n="5" placeholder="Say anything about the maze"></beach-room>
+  <footer class="small"><button class="btn" id="sound">Sound on</button><button class="btn" id="bring">Bring someone</button>
+    <p>The Genie's Maze, by happyseaurchin · <a href="https://happyseaurchin.com/arcade" target="_top">the arcade</a></p><p id="share-foot"></p></footer>
+</main>
+<div class="sheet" id="sheet" hidden><div class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div></div>
+
+<!-- THE TWO TAGS, in this order, and nothing else of the beach's -->
+<script src="https://beach.happyseaurchin.com/button/voice.js"></script>
+<script src="https://beach.happyseaurchin.com/button/game.js" data-game="the-genies-maze"></script>
+<script>
+// ENGINE BEGIN — The Genie's Maze: everything a run depends on, in whole numbers, with no page, no clock and no chance
+var ENGINE = (function () {
+  'use strict';
+  var RATE = 60;                 // steps a second, fixed for every run
+  var VERSION = 'gm3';           // the proof's name: gm3.<stop>.<steps>.<moves>; a new one if a lantern or a rule changes
+  var LIMIT = 1800 * RATE;       // the genie's patience: a premiere unfinished half an hour after it begins is out of time
+  var WALK = 7;                  // steps the lamp takes from one room to the next (the original's 115 ms a room, near enough)
+  var M = 256;                   // a move is kept as one whole number, step * M + what was touched
+
+  /* WHAT A TOUCH IS, one whole number (the page turns every touch that counts into one of these):
+   *   1            a tap on the genie or the prize: the challenge heard again; it changes nothing in the maze
+   *   2, 3, 4, 5   a tap on the side to go, up, right, down or left. It counts only while the lamp stands still, and
+   *                only toward an opening; the lamp then walks on round the corners until the passage forks or ends
+   * Any other touch, and a side tapped while the lamp walks or toward a wall, changes nothing. */
+  var GENIE = 1, UP = 2, RIGHT = 3, DOWN = 4, LEFT = 5;
+
+  /* THE FIVE LANTERNS, each a stop of its own, 1 to 5, as their maker set them: the rooms across and down, how many
+   * doors (dead ends) the maze may hold, whether the lamp leaves soot, and the seed of the one maze its premiere is
+   * played in, the same for everyone. Just play draws a maze from a seed the page picks, and keeps nothing */
+  var LANTERNS = [null,
+    { id: 'first', cols: 4, rows: 4, lo: 3, hi: 4, soot: true, seed: 'lg18' },     // 1 Sinbad's diamond
+    { id: 'second', cols: 5, rows: 5, lo: 4, hi: 5, soot: true, seed: '16wzp' },    // 2 the tent of Peri Banu
+    { id: 'third', cols: 6, rows: 6, lo: 5, hi: 6, soot: true, seed: '1saz1' },     // 3 the ebony horse
+    { id: 'fourth', cols: 6, rows: 6, lo: 5, hi: 6, soot: false, seed: '2dr2e' },   // 4 the golden water
+    { id: 'fifth', cols: 7, rows: 7, lo: 6, hi: 8, soot: false, seed: '2z6tw' }     // 5 the genie's own lamp
+  ];
+  var STOPS = ['1', '2', '3', '4', '5'];   // the stops that keep a board, of premieres: every lantern
+  var PREMIERE = true;           // a game of premieres: each board keeps a player's first go at its stop, timed from when it begins
+
+  /* FNV-1a over a word, and the original's mulberry32 drawn as whole numbers (0 to 4294967295) */
+  function hash(text) {
+    var h = 2166136261;
+    for (var i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function draws(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return (t ^ t >>> 14) >>> 0;
+    };
+  }
+  /* one of n, the original's floor(R() * n) in whole numbers: the draw times n, over 2 to the 32, floored */
+  function one(R, n) { return Math.floor(R() * n / 4294967296); }
+
+  /* THE ORIGINAL'S CARVE: a perfect maze (every two rooms joined by exactly one way), cut by a wandering walk that backs
+   * up from dead ends; adj[c] lists the rooms joined to room c, numbered across then down */
+  function carve(cols, rows, R) {
+    var n = cols * rows, adj = [], seen = [], c, x, y, nb, d;
+    for (c = 0; c < n; c++) { adj.push([]); seen.push(0); }
+    var first = one(R, n), stack = [first];
+    seen[first] = 1;
+    while (stack.length) {
+      c = stack[stack.length - 1]; x = c % cols; y = (c - x) / cols; nb = [];
+      if (x > 0 && !seen[c - 1]) nb.push(c - 1);
+      if (x < cols - 1 && !seen[c + 1]) nb.push(c + 1);
+      if (y > 0 && !seen[c - cols]) nb.push(c - cols);
+      if (y < rows - 1 && !seen[c + cols]) nb.push(c + cols);
+      if (!nb.length) { stack.pop(); continue; }
+      d = nb[one(R, nb.length)];
+      adj[c].push(d); adj[d].push(c); seen[d] = 1; stack.push(d);
+    }
+    return adj;
+  }
+  /* AND ITS GEN: carved afresh until the maze holds the lantern's number of doors; the gate is the middle of the bottom row */
+  function gen(L, seed) {
+    var ent = (L.rows - 1) * L.cols + (L.cols - L.cols % 2) / 2;
+    for (var a = 0; a < 4000; a++) {
+      var adj = carve(L.cols, L.rows, draws(hash(seed + '|' + L.id + '|' + a))), doors = [];
+      for (var c = 0; c < adj.length; c++) if (adj[c].length === 1 && c !== ent) doors.push(c);
+      if (doors.length >= L.lo && doors.length <= L.hi) return { ent: ent, doors: doors, adj: adj, attempt: a };
+    }
+    return null;
+  }
+  function build(stop, seed) {
+    var key = String(stop), L = /^[1-5]$/.test(key) ? LANTERNS[+key] : null;
+    seed = String(seed);
+    if (!L || !/^[a-z0-9]{1,12}$/.test(seed)) return null;
+    var g = gen(L, seed);
+    if (!g) return null;
+    return { stop: key, id: L.id, seed: seed, cols: L.cols, rows: L.rows, n: L.cols * L.rows, soot: L.soot, ent: g.ent, doors: g.doors, adj: g.adj };
+  }
+  /* THE LEVEL at a stop: its premiere's maze, the same every time and for everyone; nothing at any other address */
+  function level(stop) { var key = String(stop); return /^[1-5]$/.test(key) ? build(key, LANTERNS[+key].seed) : null; }
+  /* a maze for just play, drawn from the seed the page picked (a-z and 0-9, up to twelve) */
+  function variant(stop, seed) { return build(stop, seed); }
+
+  var DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
+  /* the room through the opening on side d (0 up, 1 right, 2 down, 3 left) of room c, or -1 where a wall stands */
+  function toward(lv, c, d) {
+    if (d < 0 || d > 3) return -1;
+    var x = c % lv.cols + DX[d], y = (c - c % lv.cols) / lv.cols + DY[d];
+    if (x < 0 || y < 0 || x >= lv.cols || y >= lv.rows) return -1;
+    var e = y * lv.cols + x;
+    return lv.adj[c].indexOf(e) >= 0 ? e : -1;
+  }
+  /* each passage's own number, to count the oil it has cost: 2c to the room right of c, 2c + 1 to the room below it */
+  function passage(lv, a, b) { var lo = a < b ? a : b, hi = a < b ? b : a; return 2 * lo + (hi - lo === 1 ? 0 : 1); }
+  function unopened(lv, looked) { var out = []; for (var i = 0; i < lv.doors.length; i++) if (looked.indexOf(lv.doors[i]) < 0) out.push(lv.doors[i]); return out; }
+  /* the maze as a tree hung from a room: each room's parent, and the rooms in the order a flood from that room meets them */
+  function tree(lv, root) {
+    var par = [], q = [root], i, j, c, d;
+    for (i = 0; i < lv.n; i++) par.push(-1);
+    par[root] = root;
+    for (i = 0; i < q.length; i++) { c = q[i]; for (j = 0; j < lv.adj[c].length; j++) { d = lv.adj[c][j]; if (par[d] < 0) { par[d] = c; q.push(d); } } }
+    return { par: par, order: q };
+  }
+  /* THE GENIE'S TELL: could every door still shut be opened from room p, no passage walked a third time? A maze is a
+   * tree, so the cheapest such walk crosses every passage on the ways to them twice, but for the way to the door it ends
+   * at, once: a passage already walked may lie only on that last way, and only if walked once (the original's reckoning) */
+  function canFinish(lv, p, shut, cnt) {
+    if (!shut.length) return true;
+    var par = tree(lv, p).par, on = [], ways = [], used = [], i, j, c, k, w;
+    for (i = 0; i < shut.length; i++) {
+      w = [];
+      for (c = shut[i]; c !== p; c = par[c]) { k = passage(lv, c, par[c]); w.push(k); if (on.indexOf(k) < 0) on.push(k); }
+      ways.push(w);
+    }
+    for (i = 0; i < on.length; i++) if (cnt[on[i]]) { if (cnt[on[i]] > 1) return false; used.push(on[i]); }
+    for (i = 0; i < ways.length; i++) {
+      for (j = 0; j < used.length && ways[i].indexOf(used[j]) >= 0; j++);
+      if (j === used.length) return true;
+    }
+    return false;
+  }
+
+  /* THE START: the lamp lit at the gate, no passage walked, no door opened. how says the way of play for the page's
+   * other games: { exit } the door the robot hid the way out behind (with luck); with none, as every kept run is
+   * re-run, the genie plays with trickery and keeps the way out behind the last door opened */
+  function start(lv, how) {
+    var cnt = [];
+    for (var i = 0; i < 2 * lv.n; i++) cnt.push(0);
+    var exit = how && lv.doors.indexOf(how.exit) >= 0 ? how.exit : -1;
+    return { step: 0, pos: lv.ent, from: -1, to: -1, left: 0, cnt: cnt, looked: [], exit: exit, slip: -1, third: -1, won: false, lost: false };
+  }
+  function copy(s) {
+    return { step: s.step, pos: s.pos, from: s.from, to: s.to, left: s.left, cnt: s.cnt, looked: s.looked, exit: s.exit,
+      slip: s.slip, third: s.third, won: s.won, lost: s.lost };
+  }
+  /* whether a touch counts now: a side with an opening, tapped while the lamp stands still in a maze still in play */
+  function counts(lv, s, move) {
+    return !s.won && !s.lost && s.to < 0 && move >= UP && move <= LEFT && toward(lv, s.pos, move - UP) >= 0;
+  }
+  /* THE LAMP COMES INTO A ROOM: the passage behind it has cost a drop more oil, and a third time out it goes; a door
+   * opens on the way out, or on a wall; and a room that neither forks nor ends, and is not the gate, carries it on */
+  function arrive(lv, n) {
+    var a = n.pos, b = n.to, k = passage(lv, a, b), cnt = n.cnt.slice();
+    cnt[k] += 1; n.cnt = cnt; n.from = a; n.pos = b; n.to = -1; n.left = 0;
+    if (cnt[k] > 2) { n.lost = true; n.third = k; return; }
+    if (lv.doors.indexOf(b) >= 0 && n.looked.indexOf(b) < 0) {
+      n.looked = n.looked.concat([b]);
+      if (n.exit >= 0 ? b === n.exit : n.looked.length === lv.doors.length) { n.won = true; return; }
+    }
+    if (n.exit < 0 && n.slip < 0 && !canFinish(lv, b, unopened(lv, n.looked), cnt)) n.slip = b;   // the genie smiles here
+    var ways = lv.adj[b];
+    if (ways.length === 2 && b !== lv.ent) { n.to = ways[0] === a ? ways[1] : ways[0]; n.left = WALK; }
+  }
+  /* ONE STEP: the rule. move is 0 on a step with no touch, else one of the touches above */
+  function step(lv, s, move) {
+    var n = copy(s);
+    n.step = s.step + 1;
+    if (n.won || n.lost) return n;
+    if (n.to < 0) {
+      if (!counts(lv, s, move)) return n;
+      n.to = toward(lv, n.pos, move - UP); n.left = WALK;
+    }
+    n.left -= 1;
+    if (!n.left) arrive(lv, n);
+    return n;
+  }
+  function finished(lv, s) { return !!s.won; }
+  function over(s) { return !!(s.won || s.lost); }
+
+  /* a run with trickery kept as its moves: VERSION.<stop>.<steps>.<each move: the steps since the one before, then what
+   * was touched in two digits>, base 36, joined by '-' (only the first move may come on the first step) */
+  function encode(stop, steps, moves) {
+    var last = 0, parts = [];
+    for (var i = 0; i < moves.length; i++) {
+      var at = Math.floor(moves[i] / M), what = moves[i] % M;
+      parts.push((at - last).toString(36) + (what < 36 ? '0' : '') + what.toString(36));
+      last = at;
+    }
+    return VERSION + '.' + stop + '.' + steps.toString(36) + '.' + parts.join('-');
+  }
+  /* back from a proof: { day: the stop (the name every check reads), steps, moves }, or null; only a stop with a board */
+  function decode(proof) {
+    var p = String(proof || '').split('.');
+    if (p.length !== 4 || p[0] !== VERSION || STOPS.indexOf(p[1]) < 0 || !/^[0-9a-z]+$/.test(p[2])) return null;
+    var steps = parseInt(p[2], 36), moves = [], at = 0;
+    if (!(steps > 0 && steps <= LIMIT)) return null;
+    if (p[3]) {
+      var d = p[3].split('-');
+      for (var i = 0; i < d.length; i++) {
+        if (!/^[0-9a-z]{3,}$/.test(d[i])) return null;
+        var gap = parseInt(d[i].slice(0, -2), 36), what = parseInt(d[i].slice(-2), 36);
+        if ((i && gap < 1) || what < 1 || what >= M) return null;
+        at += gap;
+        if (at >= steps) return null;
+        moves.push(at * M + what);
+      }
+    }
+    return { day: p[1], steps: steps, moves: moves };
+  }
+  function timeWords(steps) { return (steps / RATE).toFixed(2); }
+  /* a proof re-run with trickery, in the premiere's maze: it counts only if it finishes on its last step */
+  function rerun(proof) {
+    var r = decode(proof);
+    if (!r) return { ok: false, error: 'not a run of this game' };
+    var lv = level(r.day), s = start(lv), at = {}, i;
+    for (i = 0; i < r.moves.length; i++) at[Math.floor(r.moves[i] / M)] = r.moves[i] % M;
+    for (i = 0; i < r.steps; i++) {
+      if (finished(lv, s)) return { ok: false, error: 'it finished before its last step' };
+      s = step(lv, s, at[i] || 0);
+    }
+    return finished(lv, s) ? { ok: true, day: r.day, steps: r.steps, time: timeWords(r.steps), state: s } : { ok: false, error: 'it does not finish' };
+  }
+
+  /* A GOOD PLAYER, for the checks: the walk that finishes each branch before it leaves it, saving the farthest door for
+   * last, with a tap the moment the lamp stands still */
+  function depths(lv) {   // the farthest door beneath each room, counted in rooms from the gate
+    var t = tree(lv, lv.ent), dist = [], deep = [], i, c;
+    for (i = 0; i < lv.n; i++) { dist.push(0); deep.push(0); }
+    for (i = 1; i < t.order.length; i++) { c = t.order[i]; dist[c] = dist[t.par[c]] + 1; }
+    for (i = t.order.length - 1; i > 0; i--) {
+      c = t.order[i];
+      if (lv.doors.indexOf(c) >= 0 && dist[c] > deep[c]) deep[c] = dist[c];
+      if (deep[c] > deep[t.par[c]]) deep[t.par[c]] = deep[c];
+    }
+    return deep;
+  }
+  function choose(lv, s, deep) {   // a passage not yet walked, the shallowest first; else the one walked once, back
+    var best = 0, most = 0, back = 0, d, e, k;
+    for (d = 0; d < 4; d++) {
+      e = toward(lv, s.pos, d);
+      if (e < 0) continue;
+      k = passage(lv, s.pos, e);
+      if (!s.cnt[k]) { if (!best || deep[e] < most) { best = UP + d; most = deep[e]; } }
+      else if (s.cnt[k] === 1) back = UP + d;
+    }
+    return best || back;
+  }
+  function bot(lv) {
+    if (!lv) return null;
+    var deep = depths(lv), s = start(lv), moves = [];
+    while (!over(s) && s.step < LIMIT) {
+      var move = s.to < 0 ? choose(lv, s, deep) : 0;
+      if (move) moves.push(s.step * M + move);
+      s = step(lv, s, move);
+    }
+    return finished(lv, s) ? { moves: moves, steps: s.step } : null;
+  }
+
+  return { RATE: RATE, VERSION: VERSION, LIMIT: LIMIT, STOPS: STOPS, PREMIERE: PREMIERE, level: level, start: start, step: step, finished: finished,
+    encode: encode, decode: decode, rerun: rerun, timeWords: timeWords, bot: bot,
+    // for the page: just play's mazes, what a touch is, and the maze's reckoning, to draw and to say
+    variant: variant, M: M, WALK: WALK, GENIE: GENIE, UP: UP, RIGHT: RIGHT, DOWN: DOWN, LEFT: LEFT,
+    counts: counts, over: over, toward: toward, passage: passage, unopened: unopened, canFinish: canFinish, tree: tree, depths: depths, hash: hash };
+})();
+// ENGINE END
+
+// THE PAGE — the maze, the touch, the genie's words, and the beach through the plug. Nothing here changes what a run
+// is: every touch that counts is handed to ENGINE.step as a move, sixty steps a second, and the page draws the state it
+// gets back: the lamp in its room or on its way to the next, the light, the soot and the doors.
+(function () {
+  'use strict';
+  const $ = q => document.querySelector(q);
+  const params = new URLSearchParams(location.search);
+  const reduce = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  const plug = () => window.beachGame || null;
+  const tag = document.querySelector('script[data-game]');
+  const GAME = (plug() && plug().game) || (tag && tag.getAttribute('data-game')) || 'the-genies-maze';
+  // what the arcade keeps on this phone (inside the plug's frame, /games/bridge.js keeps it for the game)
+  function get(k) { try { return localStorage.getItem(GAME + ':' + k); } catch (e) { return null; } }
+  function put(k, v) { try { localStorage.setItem(GAME + ':' + k, v); } catch (e) {} }
+
+  // ── the five lanterns' words, as their maker wrote them; ENGINE.level(<stop>) holds their mazes ──
+  const LEVELS = [
+    {id: 'first',
+      say: 'My maze is dark, and your lamp lights only where you stand. It holds oil for every passage twice, there and back, and not a drop more. Behind one of its doors is the way out: find it, and Sinbad’s diamond is yours.',
+      reward: {name: 'Sinbad’s diamond', line: 'From the Valley of Diamonds, where only eagles go.', icon: 'diamond'}},
+    {id: 'second',
+      say: 'A bigger maze, as dark, and oil for every passage twice. Find the way out, and the tent of Peri Banu is yours.',
+      reward: {name: 'The tent of Peri Banu', line: 'Folded, it fits in your hand; spread, it shelters an army.', icon: 'tent'}},
+    {id: 'third',
+      say: 'Bigger still, and oil for every passage twice. Find the way out, and the ebony horse will carry you home.',
+      reward: {name: 'The ebony horse', line: 'Turn the peg at its neck, and it flies.', icon: 'horse'}},
+    {id: 'fourth',
+      say: 'My fountain court, where your lamp leaves no soot. Oil for every passage twice, as before. Find the way out, and the golden water is yours.',
+      reward: {name: 'The golden water', line: 'A few drops fill a fountain that never runs dry.', icon: 'water'}},
+    {id: 'fifth',
+      say: 'My own court, wider, and no soot. Oil for every passage twice. Find the way out, and my own lamp is yours.',
+      reward: {name: 'The genie’s own lamp', line: 'Whoever holds it, I serve.', icon: 'glamp'}}
+  ];
+  const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  const nw = n => WORDS[n] || String(n);
+  const pl = (n, one, many) => n === 1 ? one : many;
+  const icon = (name, cls) => '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  const lanternSvg = cls => '<svg class="lan ' + (cls || '') + '" viewBox="0 0 24 36" aria-hidden="true"><use href="#i-lantern"/></svg>';
+  const RESET = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M19.6 3.6v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  // ── what this device keeps: the lanterns won, the one you are on, how you play, and each lantern met (its premiere
+  //    won, with its time, or spent; or passed by for just play), so a lantern offers its premiere on this phone once ──
+  const store = {
+    read() { try { return JSON.parse(localStorage.getItem('the-genies-maze') || '{}') || {}; } catch (e) { return {}; } },
+    write(v) { try { localStorage.setItem('the-genies-maze', JSON.stringify(v)); } catch (e) {} }
+  };
+  const saved = store.read();
+  const S = { li: Number.isInteger(saved.li) && saved.li >= 0 && saved.li < LEVELS.length ? saved.li : 0,
+    way: saved.way === 'luck' ? 'luck' : 'genie', solved: saved.solved && typeof saved.solved === 'object' ? saved.solved : {},   // trickery until you choose luck
+    met: saved.met && typeof saved.met === 'object' ? saved.met : {}, prem: saved.prem && typeof saved.prem === 'object' ? saved.prem : {} };
+  // a link to a lantern (?track=<stop>) opens it; one that races a kept run (&ghost=<slot>) plays it with trickery
+  const askedStop = /^[1-5]$/.test(params.get('track') || '') ? +params.get('track') : 0, ghostSlot = params.get('ghost') || '';
+  if (askedStop) S.li = askedStop - 1;
+  if (askedStop && ghostSlot) S.way = 'genie';
+  // A lantern won with trickery burns bright (2); won with luck, it glows (1).
+  const wonCls = id => S.solved[id] === 1 ? 'glow' : S.solved[id] ? 'lit' : '';
+  function persist() { store.write({ solved: S.solved, li: S.li, way: S.way, met: S.met, prem: S.prem }); }
+  const stopOf = () => String(S.li + 1);
+  /* A PREMIERE is a player's first go at a lantern, chosen before it begins: their name first, then the lantern's own
+   * maze with the genie's trickery, timed from the moment it begins, and won, its time kept on that lantern's board.
+   * Every other go is just play: a fresh maze, no clock, no limit, nothing written. A lantern met once, by a premiere or
+   * by just play, offers no premiere again on this phone, and a name whose mirror holds a line at the lantern has had
+   * its premiere there, wherever it played: one premiere each, as the beach's premieres are */
+  let premiere = null, lastPremiere = null;                         // { name, made } while a premiere is set up or running
+  const timed = () => !!premiere;
+  const unmet = () => !S.met[stopOf()];
+  const needOffer = () => phase === 'ready' && !premiere && unmet();
+  /* the board's verify: a line counts only if its run re-runs to a finish at its stop in the time the line says */
+  window.checkRun = function (p) {
+    const r = ENGINE.rerun(p.proof || ''), m = /^\s*FINISHED\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(p.line || '');
+    return !!(r.ok && m && (+m[1]).toFixed(2) === r.time && r.day === String(p.at || ''));
+  };
+
+  // ── the run: a lantern's state is the engine's; in just play the first touch starts it, in a premiere Begin does ──
+  let LV = null, phase = 'ready', s = null, moves = [], queue = [], acc = 0, last = 0, tries = 0;
+  let ghost = null, proof = '', time = '', keptSlot = '', keepable = false, resultT = 0, shown = -1, lastResult = null;
+  function rand32() { try { return crypto.getRandomValues(new Uint32Array(1))[0]; } catch (e) { return Math.floor(Math.random() * 4294967296); } }
+  // Every go but a premiere draws a fresh maze, from a seed picked here; with luck, the robot's door is picked here too
+  function freshLevel() { let lv = null; for (let i = 0; i < 8 && !lv; i++) lv = ENGINE.variant(stopOf(), rand32().toString(36)); return lv || ENGINE.level(stopOf()); }
+  const how = () => premiere ? {} : S.way === 'luck' ? { exit: LV.doors[rand32() % LV.doors.length] } : {};
+  const lucky = () => !!s && s.exit >= 0;
+  function setMaze(lv) {
+    LV = lv; phase = 'ready'; s = ENGINE.start(LV, how()); moves = []; queue = []; proof = ''; keptSlot = ''; keepable = false; shown = -1;
+    curMood = ''; buildScene(); buildFoot(); render();
+  }
+  function newLevel(li, intro) {
+    clearTimeout(resultT);
+    premiere = null; lastPremiere = null; lastResult = null;
+    S.li = li;
+    setMaze(unmet() ? ENGINE.level(stopOf()) : freshLevel());       // behind the offer stands the premiere's own maze, dark
+    persist(); closeSheet(); setBoard(); loadGhost();
+    $('#state').textContent = stateWords();
+    if (intro) requestAnimationFrame(() => requestAnimationFrame(() => { if (needOffer()) openOffer(); else openGenie(); }));
+  }
+  /* the line under the maze: where this lantern's premiere stands */
+  function stateWords() {
+    const m = S.met[stopOf()];
+    if (timed()) return 'Your premiere: the clock is running.';
+    if (m === 'won') return 'Your premiere here: FINISHED ' + S.prem[stopOf()] + 's. Every go now is just play, with no clock.';
+    if (m === 'spent') return 'You have had your premiere here. Every go now is just play, with no clock.';
+    if (m === 'played') return 'Just play, with no clock.';
+    return '';
+  }
+  function begin() {
+    if (phase !== 'ready') return;
+    phase = 'play'; acc = 0; last = performance.now();
+    if (ghost) ghost.s = ENGINE.start(ghost.lv);
+    if (timed()) tries = 1;
+    $('#state').textContent = stateWords();
+  }
+  /* a touch that counts becomes a move, handed to the engine on the next step (one a step, in the order made) */
+  function send(code) { if (phase === 'ready') begin(); if (phase === 'play') queue.push(code); }
+  function loop(now) {
+    if (phase === 'play') {
+      acc += Math.min(250, now - last); last = now;
+      while (acc >= 1000 / ENGINE.RATE && phase === 'play') {
+        acc -= 1000 / ENGINE.RATE;
+        let move = queue.length ? queue.shift() : 0;
+        if (move && !ENGINE.counts(LV, s, move)) move = 0;          // a touch the engine would not count is not kept either
+        if (move) moves.push(s.step * ENGINE.M + move);
+        const was = s;
+        s = ENGINE.step(LV, s, move);
+        heard(was, s);
+        if (ghost && !ENGINE.over(ghost.s)) ghost.s = ENGINE.step(ghost.lv, ghost.s, ghost.moves[ghost.s.step] || 0);
+        if (ENGINE.over(s) || (timed() && s.step >= ENGINE.LIMIT)) end();
+      }
+    } else last = now;
+    draw();
+    requestAnimationFrame(loop);
+  }
+  /* what the page makes of a step: the lamp setting off, a room reached, a door opened, the genie's face, the lamp out */
+  function heard(was, now) {
+    if (now.to >= 0 && was.to < 0 && now.pos === was.pos) tone(520, 25);
+    if (now.pos === was.pos && now.lost === was.lost) return;
+    const opened = now.looked.length > was.looked.length, c = now.looked[now.looked.length - 1];
+    if (opened) { if (now.won) shown = c; setDoor(c); updateFoot(); tone(now.won ? 880 : 330, 70); }
+    if (now.won) return;
+    if (now.lost) { lampOut(); return; }
+    // the genie's tell: it smiles at the step after which no walk could open every door; uneasy at the last door
+    if (opened) mood(!lucky() && now.slip >= 0 ? 'smile' : ENGINE.unopened(LV, now.looked).length === 1 ? 'uneasy' : '');
+    else if (now.slip >= 0 && was.slip < 0 && !lucky()) mood('smile');
+    if (now.to < 0) describe();
+  }
+  function end() {
+    phase = 'done'; queue = [];
+    const win = s.won, luck = lucky(), prem = premiere, out = !ENGINE.over(s);
+    time = ENGINE.timeWords(s.step); proof = ''; keepable = false; lastPremiere = prem;
+    // Only a premiere is timed and kept: won, its run is the proof the board re-runs; lost, it is spent
+    if (prem) {
+      if (win) {
+        proof = ENGINE.encode(LV.stop, s.step, moves);
+        keepable = !!(ENGINE.rerun(proof).ok && plug());
+        S.met[LV.stop] = 'won'; S.prem[LV.stop] = time;
+      } else S.met[LV.stop] = 'spent';
+      premiere = null;
+    }
+    const id = LEVELS[S.li].id;
+    if (win) S.solved[id] = Math.max(S.solved[id] || 0, luck ? 1 : 2);
+    persist(); $('#state').textContent = stateWords();
+    keepNote = { state: '', made: '', share: '', retry: false };
+    if (prem && win) keepPremiere(prem);                               // straight onto the board
+    else if (prem) spent(prem);
+    // where the way out was: with luck, the robot's door; with trickery, any door still shut will do, so the genie names one
+    const left = ENGINE.unopened(LV, s.looked);
+    if (!win) { shown = luck ? s.exit : left.length ? left[ENGINE.hash(LV.seed + '|reveal|' + s.looked.join('.')) % left.length] : -1; if (shown >= 0) setDoor(shown); }
+    mood(win ? 'happy' : 'laugh');
+    if (win) { tone(880, 90); setTimeout(() => tone(1320, 160), 110); } else buzz();
+    render();
+    const r = { win, luck, premiere: !!prem, out, left: left.length, reveal: shown };
+    lastResult = r;
+    resultT = setTimeout(() => showResult(r), reduce.matches ? 0 : 650);
+  }
+
+  // ── the maze on the screen: the original's scene, drawn from the engine's maze and the lamp's state ──
+  const svg = $('#scene'), sheet = $('#sheet'), card = $('#card'), foot = $('#foot');
+  let genieEl = null, me = null, meT = '', cs = 56, MX = 0, MY = 0, VBH = 480, curMood = '', laidFor = '';
+  // With luck, the lamp's smoke is a robot: a cloud of blocks with a visor and an antenna. It keeps the genie's mood parts (eo, ec, mo, ms, pup).
+  const ROBOT_CLOUD = '<g class="cloud robo">'
+    + '<rect x="78.6" y="43" width="3" height="3" rx=".6" fill="#aebdcc" opacity=".6"/><rect x="80.2" y="38.6" width="3" height="3" rx=".6" fill="#aebdcc" opacity=".7"/><rect x="78.2" y="34.2" width="3" height="3" rx=".6" fill="#aebdcc" opacity=".8"/>'
+    + '<path d="M80.5 4.6V1.6" stroke="#76869a" stroke-width="1.3" stroke-linecap="round"/><circle cx="80.5" cy="1.4" r="1.4" fill="#e8857a"/>'
+    + '<rect class="b" x="61" y="14" width="17" height="17" rx="3.5" fill="#aebdcc" opacity=".88"/><rect class="b" x="69" y="4.5" width="23" height="21" rx="3.5" fill="#aebdcc" opacity=".95"/><rect class="b" x="86" y="16" width="12" height="13" rx="3" fill="#aebdcc" opacity=".85"/><rect class="b" x="70" y="20" width="19" height="14" rx="3.5" fill="#aebdcc" opacity=".9"/>'
+    + '<rect x="71.5" y="13" width="18" height="8.6" rx="2.2" fill="#1c2457"/>'
+    + '<g class="eo"><g class="pup"><rect x="73.9" y="15.4" width="4.6" height="3.6" rx=".9" fill="#7ff0de"/><rect x="82.4" y="15.4" width="4.6" height="3.6" rx=".9" fill="#7ff0de"/></g></g>'
+    + '<g class="ec" fill="none" stroke="#7ff0de" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M73.8 19.4 76.2 16.4 78.6 19.4"/><path d="M82.3 19.4 84.7 16.4 87.1 19.4"/></g>'
+    + '<g class="mo"><rect x="76.5" y="24.4" width="9" height="5.2" rx="1.2" fill="#1c2457"/><path d="M78 27H84" stroke="#7ff0de" stroke-width="1.2" stroke-dasharray="1.5 1"/></g>'
+    + '<path class="ms" d="M76.6 25.2 78.2 27.4H83.8L85.4 25.2" fill="none" stroke="#1c2457" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>';
+  const GENIE_CLOUD = '<g class="cloud"><path d="M80 47C75 42 83 38 79 32" fill="none" stroke="#62d9c7" stroke-width="3" stroke-linecap="round" opacity=".7"/>'
+    + '<circle cx="70" cy="22" r="9" fill="#62d9c7" opacity=".85"/><circle cx="81" cy="16" r="11" fill="#62d9c7" opacity=".92"/><circle cx="91" cy="23" r="6.5" fill="#62d9c7" opacity=".8"/><circle cx="79" cy="27" r="8" fill="#62d9c7" opacity=".85"/>'
+    + '<g class="eo"><ellipse cx="76" cy="19" rx="2.7" ry="1.8" fill="#f8ecd4"/><ellipse cx="85" cy="19" rx="2.7" ry="1.8" fill="#f8ecd4"/><g class="pup"><circle cx="76.7" cy="19.3" r="1.05" fill="#1c2457"/><circle cx="85.7" cy="19.3" r="1.05" fill="#1c2457"/></g></g>'
+    + '<g class="ec" fill="none" stroke="#1c2457" stroke-width="1.7" stroke-linecap="round"><path d="M73.4 20Q76 16.8 78.6 20"/><path d="M82.4 20Q85 16.8 87.6 20"/></g>'
+    + '<path class="mo" d="M77 24H87Q86 30 82 30Q78 30 77 24Z" fill="#1c2457"/><path class="ms" d="M78 24.5Q82 28 86 24.5" fill="none" stroke="#1c2457" stroke-width="1.6" stroke-linecap="round"/></g>';
+  function layout() {
+    const st = $('#stage'), sw = st.clientWidth || 360, sh = st.clientHeight || 480;
+    cs = Math.min(72, Math.floor(336 / LV.cols));
+    const content = 100 + LV.rows * cs + 30;
+    VBH = Math.max(content, 360 * sh / sw);
+    const top = Math.round((VBH - content) * .5);
+    MX = (360 - LV.cols * cs) / 2; MY = top + 100;
+    return top;
+  }
+  const cx = c => MX + (c % LV.cols + .5) * cs, cy = c => MY + (Math.floor(c / LV.cols) + .5) * cs;
+  const ends = k => { const lo = k >> 1; return [lo, k % 2 ? lo + LV.cols : lo + 1]; };   // the two rooms of passage k
+  function wallPath(lv, X0, Y0, u) {
+    const has = (a, b) => lv.adj[a].indexOf(b) >= 0, X = x => (X0 + x * u).toFixed(1), Y = y => (Y0 + y * u).toFixed(1);
+    let d = '';
+    for (let y = 0; y < lv.rows; y++) for (let x = 0; x < lv.cols; x++) {
+      const c = y * lv.cols + x;
+      if (y === 0 || !has(c, c - lv.cols)) d += 'M' + X(x) + ' ' + Y(y) + 'H' + X(x + 1);
+      if (x === 0 || !has(c, c - 1)) d += 'M' + X(x) + ' ' + Y(y) + 'V' + Y(y + 1);
+      if (y === lv.rows - 1 && c !== lv.ent) d += 'M' + X(x) + ' ' + Y(y + 1) + 'H' + X(x + 1);
+      if (x === lv.cols - 1) d += 'M' + X(x + 1) + ' ' + Y(y) + 'V' + Y(y + 1);
+    }
+    return d;
+  }
+  const arch = (x, y, w, h) => 'M' + (x - w / 2).toFixed(1) + ' ' + (y + h / 2).toFixed(1) + 'V' + (y - h / 2 + w / 2).toFixed(1) + 'A' + (w / 2).toFixed(1) + ' ' + (w / 2).toFixed(1) + ' 0 0 1 ' + (x + w / 2).toFixed(1) + ' ' + (y - h / 2 + w / 2).toFixed(1) + 'V' + (y + h / 2).toFixed(1) + 'Z';
+  function doorState(c) { return c === shown ? 'out' : s.looked.indexOf(c) >= 0 ? 'wall' : ''; }
+  /* where the lamp is drawn: in its room, or part way to the next by the steps its walk has taken */
+  function lampAt() {
+    let x = cx(s.pos), y = cy(s.pos);
+    if (s.to >= 0 && !ENGINE.over(s)) {
+      const f = Math.min(1, (ENGINE.WALK - s.left + (phase === 'play' ? Math.min(1, acc * ENGINE.RATE / 1000) : 0)) / ENGINE.WALK);
+      x += (cx(s.to) - x) * f; y += (cy(s.to) - y) * f;
+    }
+    return { x, y: y + cs * .08 };
+  }
+  function avatar() {
+    const k = (cs / 58).toFixed(3), p = lampAt();
+    return '<g id="me" style="transform:translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px)"><g class="bump"><g transform="scale(' + k + ')">'
+      + '<ellipse cx="2" cy="13" rx="16" ry="3" fill="#0b0414" opacity=".5"/>'
+      + '<g class="flame"' + (s.lost ? ' style="display:none"' : '') + '><circle cx="16" cy="-9" r="17" fill="url(#gHalo)"/><path d="M16.5 -21C13.4 -15 13.8 -11.8 16.5 -10.2C19.2 -11.8 19.6 -15 16.5 -21Z" fill="#ffcf5a" stroke="#e8857a" stroke-width=".7"/><path d="M16.5 -17C15.5 -14.6 15.7 -13.4 16.5 -12.6C17.3 -13.4 17.5 -14.6 16.5 -17Z" fill="#fff3c4"/></g>'
+      + '<path d="M-14 3Q-14 -5 0 -5Q8 -5 11 -2L17 -7.5Q19.5 -8.5 18.5 -6L13 4Q9.5 8.5 1.5 8.5H-6Q-14 8.5 -14 3Z" fill="url(#gBrass)" stroke="#76530f" stroke-width=".8"/>'
+      + '<path d="M-12 2Q-19 0 -18 4.5Q-17 8.5 -10 7.5" fill="none" stroke="#a3761d" stroke-width="1.8"/><path d="M-5 8.5H5L6.5 11.5H-6.5Z" fill="#a3761d"/><ellipse cx="-1" cy="-5" rx="5.5" ry="1.6" fill="#e6bf62" stroke="#76530f" stroke-width=".6"/>'
+      + '</g></g></g>';
+  }
+  // what the lamp lights: the room you stand in, and one room along each passage out of it
+  function litCells() { return s.lost ? [s.pos] : [s.pos].concat(LV.adj[s.pos]); }
+  function lightHtml() {
+    return litCells().map(c => '<rect x="' + (cx(c) - cs / 2 - 5).toFixed(1) + '" y="' + (cy(c) - cs / 2 - 5).toFixed(1) + '" width="' + (cs + 10) + '" height="' + (cs + 10) + '" rx="' + (cs * .3).toFixed(1) + '" fill="#fff" opacity="' + (c === s.pos ? 1 : .8) + '"/>').join('');
+  }
+  // soot where the lamp has been: a light smudge for a passage walked once, a dark one for twice
+  function sootHtml() {
+    if (!LV.soot) return '';
+    let h = '';
+    for (let k = 0; k < s.cnt.length; k++) {
+      const n = s.cnt[k]; if (!n) continue;
+      const [a, b] = ends(k);
+      h += '<path d="M' + cx(a).toFixed(1) + ' ' + cy(a).toFixed(1) + 'L' + cx(b).toFixed(1) + ' ' + cy(b).toFixed(1) + '" stroke="#0b0414" stroke-opacity="' + (n >= 2 ? .62 : .3) + '" stroke-width="' + (cs * (n >= 2 ? .2 : .12)).toFixed(1) + '" stroke-linecap="round"/>';
+    }
+    return h;
+  }
+  function buildScene() {
+    const lv = LEVELS[S.li], top = layout(), W = LV.cols * cs, H = LV.rows * cs;
+    svg.setAttribute('viewBox', '0 0 360 ' + VBH.toFixed(1));
+    const fx = MX - 7, fy = MY - 7, fw = W + 14, fh = H + 14;
+    let h = '<defs><filter id="lampSoft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="' + (cs * .09).toFixed(1) + '"/></filter>'
+      + '<mask id="lampMask" maskUnits="userSpaceOnUse" x="' + fx + '" y="' + fy + '" width="' + fw + '" height="' + fh + '"><rect x="' + fx + '" y="' + fy + '" width="' + fw + '" height="' + fh + '" fill="#000"/><g id="lightG" filter="url(#lampSoft)">' + lightHtml() + '</g></mask></defs>';
+    h += '<g class="maze" id="maze" role="group" aria-label="The maze, dark but for your lamp">'
+      + '<rect x="' + fx + '" y="' + fy + '" width="' + fw + '" height="' + fh + '" rx="12" fill="#1c2457"/><rect x="' + fx + '" y="' + fy + '" width="' + fw + '" height="' + fh + '" rx="12" fill="url(#pVel)"/>'
+      + '<rect x="' + fx + '" y="' + fy + '" width="' + fw + '" height="' + fh + '" rx="12" fill="#07030f" opacity=".84"/>';
+    // the gate: a gap in the bottom wall, a mat before it, always in view
+    const gx = cx(LV.ent);
+    h += '<path d="M' + (gx - cs * .36) + ' ' + (MY + H + 8) + 'H' + (gx + cs * .36) + 'L' + (gx + cs * .3) + ' ' + (MY + H + 22) + 'H' + (gx - cs * .3) + 'Z" fill="#8a1f33" stroke="#e9bc50" stroke-width="1"/>'
+      + '<path d="M' + (gx - cs * .2) + ' ' + (MY + H + 15) + 'H' + (gx + cs * .2) + '" stroke="#e9bc50" stroke-width="1" stroke-dasharray="2 2"/>';
+    // what the lamp shows: the floor, the soot, the walls and the doors, all under the lamp's light
+    const wp = wallPath(LV, MX, MY, cs);
+    h += '<g id="seen" mask="url(#lampMask)"><rect x="' + fx + '" y="' + fy + '" width="' + fw + '" height="' + fh + '" fill="#2a3478"/><rect x="' + fx + '" y="' + fy + '" width="' + fw + '" height="' + fh + '" fill="url(#pVel)"/>'
+      + '<g id="soot">' + sootHtml() + '</g>'
+      + '<path d="' + wp + '" transform="translate(1.2 1.8)" stroke="#12082a" stroke-opacity=".7" stroke-width="6.5" stroke-linecap="round" fill="none"/>'
+      + '<path d="' + wp + '" stroke="#d9a842" stroke-width="4.6" stroke-linecap="round" fill="none"/><path d="' + wp + '" stroke="#fff3c4" stroke-opacity=".45" stroke-width="1.2" stroke-linecap="round" fill="none"/>';
+    for (const c of LV.doors) {
+      const x = cx(c), y = cy(c), st = doorState(c);
+      h += '<g class="mdoor' + (st ? ' ' + st : '') + '" data-c="' + c + '"><path class="arch" d="' + arch(x, y + cs * .02, cs * .48, cs * .64) + '"/><circle class="knob" cx="' + (x + cs * .1) + '" cy="' + (y + cs * .1) + '" r="' + (cs * .035).toFixed(1) + '"/>'
+        + '<path class="rays" d="M' + x + ' ' + (y - cs * .44) + 'V' + (y - cs * .5) + 'M' + (x - cs * .3) + ' ' + (y - cs * .3) + 'L' + (x - cs * .36) + ' ' + (y - cs * .36) + 'M' + (x + cs * .3) + ' ' + (y - cs * .3) + 'L' + (x + cs * .36) + ' ' + (y - cs * .36) + '"/></g>';
+    }
+    h += '</g>' + avatar() + '<rect id="dark" x="' + fx + '" y="' + fy + '" width="' + fw + '" height="' + fh + '" rx="12" fill="#0b0414" opacity="' + (s.lost ? .55 : 0) + '" pointer-events="none"/></g>';
+    const robo = !premiere && S.way === 'luck' && !needOffer();     // the offer is the genie's own; with luck, after it, the robot
+    h += '<g class="genie" id="genieG" transform="translate(2 ' + (top + 8) + ') scale(1.15)" tabindex="0" role="button" aria-label="' + (robo ? 'The robot' : 'The genie') + ': the challenge and the prize"><rect x="4" y="0" width="94" height="72" fill="transparent"/>'
+      + (robo ? ROBOT_CLOUD : GENIE_CLOUD) + '<ellipse cx="41" cy="68" rx="15" ry="2.6" fill="#2a0610" opacity=".5"/><use href="#i-lamp" x="6" y="38" width="82" height="34"/></g>';
+    const Q = {x: 300, y: top + 62};
+    h += '<g class="prize" tabindex="0" role="button" aria-label="' + lv.reward.name + ': what the genie offers"><circle cx="' + Q.x + '" cy="' + (Q.y - 20) + '" r="40" fill="transparent"/><circle class="ring" cx="' + Q.x + '" cy="' + (Q.y - 20) + '" r="37"/>'
+      + '<ellipse cx="' + Q.x + '" cy="' + (Q.y + 22) + '" rx="34" ry="4.5" fill="#2a0610" opacity=".5"/>'
+      + '<path d="M' + (Q.x - 33) + ' ' + (Q.y + 9) + 'Q' + Q.x + ' ' + (Q.y + 1) + ' ' + (Q.x + 33) + ' ' + (Q.y + 9) + 'Q' + (Q.x + 35) + ' ' + (Q.y + 19) + ' ' + Q.x + ' ' + (Q.y + 21) + 'Q' + (Q.x - 35) + ' ' + (Q.y + 19) + ' ' + (Q.x - 33) + ' ' + (Q.y + 9) + 'Z" fill="#1c2457" stroke="#e9bc50" stroke-width="1.2"/>'
+      + '<path d="M' + (Q.x - 33) + ' ' + (Q.y + 9) + 'l-4 8M' + (Q.x + 33) + ' ' + (Q.y + 9) + 'l4 8" stroke="#e9bc50" stroke-width="2.2" stroke-linecap="round"/>'
+      + '<use href="#i-' + lv.reward.icon + '" x="' + (Q.x - 27) + '" y="' + (Q.y - 46) + '" width="54" height="54"/></g>';
+    svg.innerHTML = h;
+    genieEl = svg.querySelector('#genieG'); me = svg.querySelector('#me'); meT = ''; drawn.pos = -2;
+    if (curMood) genieEl.setAttribute('class', 'genie ' + curMood);
+    laidFor = $('#stage').clientWidth + 'x' + $('#stage').clientHeight;
+    describe();
+  }
+  function updateLight() {
+    const l = svg.querySelector('#lightG'); if (l) l.innerHTML = lightHtml();
+    const k = svg.querySelector('#soot'); if (k) k.innerHTML = sootHtml();
+  }
+  function doorLabel(c) { const st = doorState(c); return st === 'out' ? 'the way out' : st === 'wall' ? 'a door you have opened: a wall' : 'a door'; }
+  const doorEl = c => svg.querySelector('.mdoor[data-c="' + c + '"]');
+  function setDoor(c) { const el = doorEl(c); if (el) el.setAttribute('class', 'mdoor' + (doorState(c) ? ' ' + doorState(c) : '')); }
+  function lampOut() {
+    const f = svg.querySelector('#me .flame'); if (f) f.style.display = 'none';
+    const d = svg.querySelector('#dark'); if (d) d.setAttribute('opacity', .55);
+    updateLight(); updateFoot();
+  }
+  // for a screen reader: where the lamp stands and which ways are open
+  const WAYS = ['up', 'right', 'down', 'left'];
+  function describe() {
+    const st = $('#where'); if (!st || !s || !LV) return;
+    const open = [0, 1, 2, 3].filter(d => ENGINE.toward(LV, s.pos, d) >= 0).map(d => WAYS[d]);
+    const door = LV.doors.indexOf(s.pos) >= 0 ? 'You stand at ' + doorLabel(s.pos) + '. ' : s.pos === LV.ent ? 'You stand at the gate. ' : '';
+    st.textContent = door + 'Open: ' + open.join(', ') + '.';
+  }
+  /* each frame: the lamp where its walk has got to, the light and soot when it reaches a room, and in a premiere the clock */
+  const drawn = { pos: -2, cnt: null, lost: false };
+  let clockT = '', ghostT = '';
+  function draw() {
+    if (!s || !me) return;
+    const p = lampAt(), t = 'translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px)';
+    if (t !== meT) { me.style.transform = t; meT = t; }
+    if (drawn.pos !== s.pos || drawn.cnt !== s.cnt || drawn.lost !== s.lost) { updateLight(); drawn.pos = s.pos; drawn.cnt = s.cnt; drawn.lost = s.lost; }
+    const clocked = timed() || (phase === 'done' && !!lastPremiere);
+    const ck = clocked ? ENGINE.timeWords(s.step) + ' s' : '';
+    if (ck !== clockT) { const el = $('#clk'); if (el) el.textContent = ck; clockT = ck; }
+    const gt = clocked && ghost ? 'racing ' + ghost.name + (ENGINE.finished(ghost.lv, ghost.s) ? ': out at ' + ENGINE.timeWords(ghost.s.step) + ' s' : '') : '';
+    if (gt !== ghostT) { const el = $('#gho'); if (el) el.textContent = gt; ghostT = gt; }
+  }
+
+  // ── the foot: the doors you have opened, the clock in a premiere, and starting again ──
+  function buildFoot() {
+    foot.innerHTML = '<div class="gauge" id="gauge"><svg viewBox="0 0 48 48" aria-hidden="true"><use href="#i-door"/></svg><div><b id="dN"></b><small id="dW"></small></div><div class="clock"><b id="clk"></b><small id="gho"></small></div><span class="sr" id="where" role="status" aria-live="polite"></span></div>'
+      + '<button class="wb reset" data-act="reset" aria-label="Start this lantern again">' + RESET + '</button>';
+    clockT = ''; ghostT = '';
+    updateFoot(); describe();
+  }
+  function updateFoot() {
+    const n = s.looked.length;
+    $('#dN').textContent = n; $('#dW').textContent = pl(n, 'door', 'doors') + ' opened';
+    $('#gauge').classList.toggle('out', !!s.lost);
+  }
+  foot.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || b.dataset.act !== 'reset') return;
+    if (timed() && phase === 'play') openLeave(); else newLevel(S.li);   // start this lantern again
+  });
+  function mood(m) {
+    curMood = m || '';
+    if (!genieEl) return;
+    genieEl.setAttribute('class', 'genie ' + curMood);
+    void genieEl.getBoundingClientRect();
+    if (m !== 'laugh' && m !== 'no') genieEl.classList.add('puff');
+  }
+  let lanternsDrawn = '';
+  function render() {
+    $('#lvlName').textContent = LEVELS[S.li].reward.name;
+    const row = LEVELS.map((l, i) => lanternSvg(wonCls(l.id) + (i === S.li ? ' cur' : ''))).join('');
+    if (lanternsDrawn !== row) { $('#lanternsBtn').innerHTML = row; lanternsDrawn = row; }
+  }
+
+  // ── touch: a tap in the maze walks the lamp toward it, up, down, left or right, whichever side it is furthest out on ──
+  function bump() { const b = svg.querySelector('#me .bump'); if (b) { b.classList.remove('no'); void b.getBoundingClientRect(); b.classList.add('no'); } tone(150, 40); }
+  function go(d) {
+    if (!sheet.hidden || phase === 'done' || !s) return;
+    if (s.to >= 0) return;                                            // walking: a tap counts once the lamp stands still
+    if (ENGINE.toward(LV, s.pos, d) < 0) { bump(); return; }          // a wall
+    send(ENGINE.UP + d);
+  }
+  function svgPt(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+  let press = null;
+  svg.addEventListener('pointerdown', e => {
+    if (e.button > 0 || !s) return;
+    if (phase === 'done') { if (sheet.hidden && lastResult) showResult(lastResult); return; }   // the verdict again
+    if (needOffer()) { e.preventDefault(); openOffer(); return; }    // a lantern met for the first time: premiere, or just play
+    if (e.target.closest('.genie') || e.target.closest('.prize')) { press = { pid: e.pointerId }; return; }   // the challenge
+    if (!e.target.closest('#maze')) return;
+    const p = svgPt(e), dx = p.x - cx(s.pos), dy = p.y - cy(s.pos);
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < cs * .3) return;
+    go(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0));
+  });
+  function release(e) {
+    if (!press || e.pointerId !== press.pid) return;
+    press = null;
+    if (e.type === 'pointerup' && e.target.closest && (e.target.closest('.genie') || e.target.closest('.prize'))) openGenie();
+  }
+  svg.addEventListener('pointerup', release);
+  svg.addEventListener('pointercancel', release);
+  svg.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.target.closest && (e.target.closest('.genie') || e.target.closest('.prize'))) { e.preventDefault(); if (needOffer()) openOffer(); else openGenie(); }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !sheet.hidden && sheetDismiss) { sheetDismiss(); return; }
+    const d = { ArrowUp: 0, ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3 }[e.key];
+    if (d === undefined || !sheet.hidden || (e.target.closest && e.target.closest('input,textarea,beach-room,beach-board'))) return;
+    if ($('#stage').getBoundingClientRect().bottom < innerHeight * .3) return;   // scrolled down to the board: the keys scroll
+    e.preventDefault();
+    if (phase === 'done') return;
+    if (needOffer()) { openOffer(); return; }
+    go(d);
+  });
+
+  // ── the end of a lantern: the verdict, the whole maze with your walk, and in a premiere the time and the board ──
+  function mapSvg(out, showSlip) {
+    const m = LV, u = 24, W = m.cols * u, H = m.rows * u, c0 = c => [(c % m.cols + .5) * u, (Math.floor(c / m.cols) + .5) * u];
+    let h = '<svg class="map" viewBox="-8 -8 ' + (W + 16) + ' ' + (H + 22) + '" role="img" aria-label="The whole maze, with your walk: passages walked once faint, twice bright, a third time red">'
+      + '<rect x="-5" y="-5" width="' + (W + 10) + '" height="' + (H + 10) + '" rx="6" fill="#141b45"/>';
+    for (let k = 0; k < s.cnt.length; k++) {
+      const n = s.cnt[k]; if (!n) continue;
+      const [a, b] = ends(k), [x1, y1] = c0(a), [x2, y2] = c0(b);
+      h += '<path d="M' + x1 + ' ' + y1 + 'L' + x2 + ' ' + y2 + '" stroke="' + (n >= 3 ? '#e8857a' : '#62d9c7') + '" stroke-opacity="' + (n === 1 ? .38 : .9) + '" stroke-width="' + (n >= 3 ? 4.4 : 3) + '" stroke-linecap="round"/>';
+    }
+    h += '<path d="' + wallPath(m, 0, 0, u) + '" stroke="#d9a842" stroke-width="2.4" stroke-linecap="round" fill="none"/>';
+    const [ga] = c0(m.ent);
+    h += '<path d="M' + ga + ' ' + (H + 12) + 'V' + (H + 3) + 'M' + (ga - 4) + ' ' + (H + 7) + 'L' + ga + ' ' + (H + 2.5) + 'L' + (ga + 4) + ' ' + (H + 7) + '" stroke="#62d9c7" stroke-width="2" fill="none" stroke-linecap="round"/>';
+    for (const d of m.doors) {
+      const [a, b] = c0(d), ex = d === out, opened = s.looked.indexOf(d) >= 0;
+      h += '<circle cx="' + a + '" cy="' + b + '" r="6.5" fill="' + (ex ? '#f3cd5c' : opened ? '#5b4a2a' : '#a3761d') + '" stroke="' + (ex ? '#fff3c4' : '#1c2457') + '"/>';
+    }
+    if (showSlip && s.slip >= 0) { const [a, b] = c0(s.slip); h += '<circle cx="' + a + '" cy="' + b + '" r="9" fill="none" stroke="#e8857a" stroke-width="2" stroke-dasharray="3 2"/>'; }
+    { const [a, b] = c0(s.pos); h += '<circle cx="' + a + '" cy="' + b + '" r="3.2" fill="#ffcf5a"/>'; }
+    return h + '</svg>';
+  }
+  function showResult(r) {
+    const lv = LEVELS[S.li], next = LEVELS[S.li + 1];
+    let pic, title, line = '', fold, keepRow = '';
+    if (r.win) {
+      pic = icon(lv.reward.icon); title = lv.reward.name; line = lv.reward.line;
+      if (r.luck && r.left > 0) line += '<small class="luck">Won with luck: ' + nw(r.left) + ' ' + pl(r.left, 'door was', 'doors were') + ' still unopened.</small>';
+      if (r.premiere && proof) keepRow = '<p class="time">FINISHED ' + time + 's</p>'
+        + '<p class="small" id="keep-state"></p>'
+        + '<div class="row keep"><button class="btn primary" data-act="keep" id="keep-btn" hidden>Try again</button><button class="btn" data-act="challenge" id="challenge" hidden>Challenge someone</button></div>'
+        + '<p class="small" id="made"></p><p class="small" id="share-note"></p>';
+      fold = '<details><summary>Why it works</summary><p>A maze is a tree of passages. To open every door you go down each passage and back, twice, except the way to the last door, once. So a walk that finishes each branch before it leaves it never needs a passage a third time, wherever it ends, and the genie can only keep the way out at that end.' + (LV.soot ? '' : ' With no soot to read, keep one hand on the wall: it takes you down every branch and back in turn.') + '</p>' + mapSvg(shown, false) + '<p class="cap">Your walk: once faint, twice bright.</p></details>';
+    } else {
+      pic = icon(r.luck ? 'robot' : 'laugh'); title = r.luck ? 'Bad luck' : 'The genie laughs';
+      line = (r.out ? 'Out of time, with ' : 'Your lamp went out in a passage you had walked twice, with ') + nw(r.left) + ' ' + pl(r.left, 'door', 'doors') + ' unopened.';
+      const ps = !r.luck && s.slip >= 0 ? '<p>The dashed ring is where the genie smiled: from that step, no walk could open every door.</p>' : '';
+      fold = '<details open><summary>Your walk</summary>' + mapSvg(r.reveal, !r.luck) + '<p class="cap">Passages walked once are faint, twice bright, and the third time red.' + (r.reveal >= 0 ? ' The way out was behind the gold door.' : '') + '</p>' + ps + '</details>';
+      if (r.premiere) { line += '<small class="luck">Your premiere of this lantern is spent: every go now is just play, with no clock.</small>'; keepRow = '<p class="small" id="made"></p>'; }
+    }
+    const btns = r.win && next
+      ? '<button class="btn primary grow" data-act="next">' + icon(next.reward.icon, 'inl') + next.reward.name + '</button><button class="btn" data-act="again" aria-label="Play this lantern again">' + RESET + '</button>'
+      : r.win
+      ? '<button class="btn primary grow" data-act="deeper">' + icon('book', 'inl') + 'Go deeper</button><button class="btn grow" data-act="lanterns">' + lanternSvg('lit') + 'Lanterns</button>'
+      : '<button class="btn primary grow" data-act="again">' + RESET + 'Try again</button><button class="btn grow" data-act="lanterns">' + lanternSvg('lit') + 'Lanterns</button>';
+    openSheet('<div class="res">' + pic + '<div><h2 id="sheetTitle">' + title + '</h2>' + (line ? '<p>' + line + '</p>' : '') + '</div></div>' + keepRow + fold + '<div class="row">' + btns + '</div>', b => {
+      const a = b.dataset.act;
+      if (a === 'next') newLevel(S.li + 1, true);
+      else if (a === 'again') newLevel(S.li);
+      else if (a === 'lanterns') openAbout();
+      else if (a === 'deeper') openDeeper('result');
+      else if (a === 'keep') { if (lastPremiere) keepPremiere(lastPremiere); }
+      else if (a === 'challenge') share(pageLink() + '?track=' + LV.stop + '&ghost=' + keptSlot, 'Beat my ' + time + 's on ' + lv.reward.name + ', in The Genie’s Maze.', '#share-note');
+    }, true, closeSheet);
+    sayKeep();
+  }
+  /* the board: a premiere won goes to the plug at once, at the lantern's stop, under the name given before it began;
+   * the plug asks a name already on the beach for its key, and a name made for a newcomer is told with its key */
+  let keepNote = { state: '', made: '', share: '', retry: false };
+  function sayKeep() {
+    const set = (q, v) => { const el = $(q); if (el) el.textContent = v; };
+    set('#keep-state', keepNote.state); set('#made', keepNote.made); set('#share-note', keepNote.share);
+    const kb = $('#keep-btn'); if (kb) { kb.hidden = !keepNote.retry; kb.disabled = false; }
+    const ch = $('#challenge'); if (ch) ch.hidden = !keptSlot;
+  }
+  function madeWords(prem, name) {
+    const V = window.beachVoice, g = plug();
+    let m = null;
+    try { m = (prem && prem.made && V && V.made ? V.made({ field: GAME, name: name || prem.name }) : null) || (g && g.made ? g.made() : null); } catch (e) { m = null; }
+    return m && m.key ? 'This phone made you a name, ' + m.name + ', and a key, ' + m.key + '. Note the key to play as ' + m.name + ' on another phone.' : '';
+  }
+  function keepPremiere(prem) {
+    const g = plug(), stop = LV.stop, at = time, run = proof;
+    if (!g || !run || !keepable) { keepNote = { state: 'The beach can’t be reached just now, so this time stays on this phone.', made: '', share: '', retry: false }; sayKeep(); return; }
+    keepNote = { state: 'Putting your premiere on the board…', made: '', share: '', retry: false }; sayKeep();
+    const kb = $('#keep-btn'); if (kb) kb.disabled = true;
+    g.result({ at: stop, line: 'FINISHED ' + at + 's', proof: run, name: prem.name, tries: '1', from: get('from') || undefined }).then(r => {
+      if (!r || !r.ok) {
+        keepNote = { state: r && r.quiet ? 'Not on the board yet: the key for ' + prem.name + ' was not given.' : 'That did not reach the beach: ' + ((r && r.error) || 'no answer') + '.', made: '', share: '', retry: true };
+        sayKeep(); return;
+      }
+      put('name', r.name); keptSlot = r.slot || '';
+      keepNote = { state: '', retry: false, made: madeWords(prem, r.name),
+        share: r.said ? 'Your premiere is on the board as ' + r.name + '. The board catches up in a few seconds.' : 'Kept in the room as ' + r.name + '.' };
+      sayKeep();
+      setTimeout(() => { const b = $('#board'); if (b.refresh && b.getAttribute('at') === stop) b.refresh(); wave(); }, 20000);
+    }, e => { keepNote = { state: 'That did not reach the beach: ' + ((e && e.message) || 'no answer') + '.', made: '', share: '', retry: true }; sayKeep(); });
+  }
+  /* a premiere lost, or left, is spent: the player's own mirror notes that they met the lantern, so no phone offers it
+   * again under that name; the line opens MET, with no time, so no board counts it */
+  function spent(prem) {
+    const V = window.beachVoice, stop = LV.stop;
+    if (!prem) return;
+    keepNote = { state: '', made: madeWords(prem, prem.name), share: '', retry: false };
+    if (!V || !V.say) return;
+    V.say({ field: GAME, at: stop, name: prem.name, text: 'MET ' + new Date().toISOString().slice(0, 10) + ' — a premiere the genie won' }).catch(() => {});
+  }
+  let LAW = null;
+  function pageLink() { return (LAW && LAW.page) || location.origin + location.pathname; }
+  function share(url, text, where) {
+    const note = t => { const el = $(where); if (el) el.textContent = t; };
+    if (navigator.share) { navigator.share({ title: document.title, text: text, url: url }).catch(() => {}); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => note('The link is copied: ' + url), () => note('Send them this link: ' + url));
+  }
+  $('#bring').addEventListener('click', () => { const me = (plug() && plug().name()) || get('name') || ''; share(pageLink() + (me ? '?from=' + encodeURIComponent(me) : ''), 'Play The Genie’s Maze with me.', '#share-foot'); });
+  if (params.get('from') && !get('from')) put('from', params.get('from').replace(/[^a-z0-9_ -]/gi, '').slice(0, 32));
+
+  // ── the genie's bubble, the lanterns, the sheets ──
+  function openGenie() {
+    if (phase === 'done' || !sheet.hidden) return;
+    if (needOffer()) { openOffer(); return; }
+    const lv = LEVELS[S.li], rw = lv.reward;
+    openBubble('<p class="speech" id="sheetTitle">' + lv.say + '</p>'
+      + '<div class="prizerow">' + icon(rw.icon) + '<div><b>' + rw.name + '</b><span>' + rw.line + '</span></div></div>',
+      '<div class="row"><button class="btn primary grow" data-act="play">Play</button></div>', b => { if (b.dataset.act === 'play') closeSheet(); });
+  }
+  /* THE FIRST GO at a lantern, offered before anything is touched and before its challenge is heard: a premiere, or just
+   * play. Just play passes the premiere by, on this phone; a premiere asks a name, then runs on the clock */
+  function openOffer() {
+    if (phase !== 'ready' || !needOffer()) return;
+    const lv = LEVELS[S.li], rw = lv.reward, can = !!(plug() && window.beachVoice && window.beachVoice.enter);
+    openBubble('<p class="speech" id="sheetTitle">' + (can ? 'A lantern you have not met. Will you make this your premiere?' : 'A lantern you have not met, but the beach can’t be reached just now, so a premiere can’t be kept.') + '</p>'
+      + '<div class="prizerow">' + icon(rw.icon) + '<div><b>' + rw.name + '</b><span>' + rw.line + '</span></div></div>'
+      + '<p class="offer">' + (can ? '<b>Premiere:</b> one go in this lantern’s own maze, against my trickery, timed from the moment you begin, and won, your time goes on its board. <b>Just play:</b> a fresh maze each go, no clock, as often as you like, nothing kept; and this lantern’s premiere is gone, on this phone.'
+        : '<b>Just play</b> has no clock and keeps nothing, and this lantern’s premiere is then gone, on this phone. Or come back when the beach answers.') + '</p>',
+      '<div class="row">' + (can ? '<button class="btn primary grow" data-act="premiere">Premiere</button>' : '') + '<button class="btn grow" data-act="just">Just play</button>' + (can ? '' : '<button class="btn grow" data-act="later">Not now</button>') + '</div>', b => {
+        if (b.dataset.act === 'premiere') openNameStep();
+        else if (b.dataset.act === 'just') { S.met[stopOf()] = 'played'; persist(); closeSheet(); setMaze(freshLevel()); $('#state').textContent = stateWords(); openGenie(); }
+        else closeSheet();
+      });
+  }
+  const safeName = v => String(v || '').replace(/[^a-z0-9_ -]/gi, '').replace(/\s+/g, ' ').trim().slice(0, 32);
+  /* THE PREMIERE'S NAME, asked before it begins: the name this phone plays under, else one made up, else the player's own */
+  function openNameStep() {
+    const lv = LEVELS[S.li], V = window.beachVoice, have = safeName((plug() && plug().name()) || get('name'));
+    openSheet('<h2 id="sheetTitle">Your premiere of ' + lv.reward.name + '</h2>'
+      + '<label class="namebox"><span>Your name on the board</span><input id="pname" maxlength="32" autocomplete="nickname" autocapitalize="off" spellcheck="false" value="' + have + '" placeholder="a name of your own"></label>'
+      + '<p class="premiere-note">A name the beach already knows is asked for its key. A new one is made with a key of its own, shown to you at the end. The clock starts as you begin, and the genie’s challenge is read on it.</p>'
+      + '<p class="small" id="pstate"></p>'
+      + '<div class="row"><button class="btn primary grow" data-act="begin">Begin the premiere</button><button class="btn grow" data-act="back">Back</button></div>', b => {
+        if (b.dataset.act === 'back') { closeSheet(); openOffer(); return; }
+        if (b.dataset.act !== 'begin' || b.disabled) return;
+        const box = $('#pname'), st = $('#pstate'), name = safeName(box && box.value);
+        if (!V || !V.enter) { st.textContent = 'The beach can’t be reached just now. Your premiere waits.'; return; }
+        b.disabled = true; st.textContent = 'Asking the beach…';
+        V.enter({ field: GAME, name: name || undefined }).then(r => {
+          if (!r || !r.ok) { b.disabled = false; st.textContent = r && r.quiet ? 'Not begun: the key for ' + (name || 'that name') + ' was not given. Your premiere waits.' : 'The beach did not answer (' + ((r && r.error) || 'no answer') + '). Your premiere waits.'; return; }
+          put('name', r.name);
+          const had = r.standing && r.mirror && plug() ? String(plug().lineAt(r.mirror, stopOf()) || '').trim() : '';
+          if (had) { hadPremiere(r.name, had); return; }
+          startPremiere({ name: r.name, made: !!r.made });
+        }, e => { b.disabled = false; st.textContent = 'The beach did not answer (' + ((e && e.message) || 'no answer') + '). Your premiere waits.'; });
+      }, false, () => { closeSheet(); });
+    if (!have && V && V.propose) V.propose().then(n => { const box = $('#pname'); if (box && !box.value) box.value = safeName(n); }).catch(() => {});
+  }
+  /* a name whose mirror already holds a line at this lantern had its premiere there, on whatever phone */
+  function hadPremiere(name, had) {
+    const won = /^\s*FINISHED\s+(\d+(?:\.\d+)?)/i.exec(had);
+    S.met[stopOf()] = won ? 'won' : 'spent'; if (won) S.prem[stopOf()] = (+won[1]).toFixed(2); persist();
+    setMaze(freshLevel());
+    $('#state').textContent = stateWords();
+    openSheet('<h2 id="sheetTitle">This premiere was had</h2><p>' + safeName(name) + ' met ' + LEVELS[S.li].reward.name + ' before' + (won ? ', and won it: FINISHED ' + S.prem[stopOf()] + 's.' : '.') + ' Every go now is just play, with no clock.</p>'
+      + '<div class="row"><button class="btn primary grow" data-act="play">Play</button></div>', () => { closeSheet(); openGenie(); }, false, closeSheet);
+  }
+  /* THE PREMIERE BEGINS: the lantern's own maze, the genie's trickery, the clock from this moment, the challenge read on
+   * it, the best premiere raced */
+  function startPremiere(prem) {
+    closeSheet();
+    premiere = prem; S.met[stopOf()] = 'spent'; persist();            // begun is spent, unless it is won
+    setMaze(ENGINE.level(stopOf()));
+    setBoard(); loadGhost();
+    begin();
+    openGenie();
+  }
+  /* a premiere left before its end is spent, as a lost one is */
+  function openLeave(then) {
+    openSheet('<h2 id="sheetTitle">Your premiere is running</h2><p>Leave it now and it is spent: every go at this lantern after is just play, with no clock.</p>'
+      + '<div class="row"><button class="btn primary grow" data-act="stay">Keep playing</button><button class="btn grow" data-act="leave">Leave it</button></div>', b => {
+        if (b.dataset.act === 'stay') closeSheet();
+        else if (b.dataset.act === 'leave') { const prem = premiere; premiere = null; S.met[stopOf()] = 'spent'; persist(); spent(prem); closeSheet(); newLevel(S.li); if (then) then(); }
+      }, false, closeSheet);
+  }
+  const DOORS = [
+    {icon: 'book', name: 'The genie’s book', line: 'The way out kept wherever you have not looked is how computer scientists prove that a search can need every step. For every door, against there is a door: P and NP, in the pscale lab.', url: 'https://happyseaurchin.com/pscale-lab'},
+    {icon: 'torus', name: 'The mathematics of thought', line: 'XQ by trying it: thought experiments tried before anything is said about them, with the genie’s trickery offered as one more.', url: 'https://happyseaurchin.com/xq'},
+    {icon: 'door', name: 'The maze in the RPG', line: 'In Onen a maze can be walked by a party, with the genie keeping the way out: the game ecology, small games played inside a story.', url: 'https://happyseaurchin.com/game-ecology'}
+  ];
+  function openDeeper(from) {
+    const back = from === 'result' && lastResult ? () => showResult(lastResult) : from === 'about' ? openAbout : closeSheet;
+    const doors = DOORS.map(d => '<a class="door" href="' + d.url + '" target="_blank" rel="noopener">' + icon(d.icon) + '<div><b>' + d.name + '</b><span>' + d.line + '</span></div></a>').join('');
+    openSheet('<h2 id="sheetTitle">Go deeper</h2><p class="way-say">The questions under the game. Each door opens a page on the beach.</p><div class="doors">' + doors + '</div>'
+      + '<div class="row"><button class="btn grow" data-act="back">Back</button></div>', b => { if (b.dataset.act === 'back') back(); }, from === 'result', back);
+  }
+  function openAbout() {
+    if (timed() && phase === 'play') { openLeave(openAbout); return; }
+    const lv = LEVELS[S.li];
+    const metWords = i => { const st = String(i + 1), m = S.met[st]; return m === 'won' ? ', premiere won in ' + S.prem[st] + ' seconds' : m === 'spent' ? ', premiere had' : m === 'played' ? ', premiere passed by' : ', premiere waiting'; };
+    const lts = LEVELS.map((l, i) => '<button class="lt' + (i === S.li ? ' cur' : '') + '" data-lv="' + i + '" aria-label="' + l.reward.name + metWords(i) + (S.solved[l.id] === 1 ? ', won with luck' : S.solved[l.id] ? ', won with trickery' : '') + (i === S.li ? ', the lantern you are on' : '') + '">' + lanternSvg(wonCls(l.id) + (i === S.li ? ' cur' : '')) + icon(l.reward.icon) + '</button>').join('');
+    const wayBtn = (w, ic, label) => '<button class="way" data-way="' + w + '" aria-pressed="' + (S.way === w) + '">' + icon(ic) + '<b>' + label + '</b></button>';
+    const waySay = S.way === 'luck' ? 'The robot hides the way out behind one door at the start, so the first door you open may be the one.'
+      : 'The genie hides no way out. Whichever door you open, it was behind another, until only one is left: only a walk that reaches every door wins.';
+    const ways = '<div class="wayset"><span>How we play, in just play</span><div class="ways">' + wayBtn('genie', 'cloud', 'With trickery') + wayBtn('luck', 'robot', 'With luck') + '</div><p class="way-say">' + waySay + ' No clock either way. Changing it starts this lantern again.</p></div>';
+    const st = stopOf(), m = S.met[st];
+    const here = m === 'won' ? 'Your premiere here: FINISHED ' + S.prem[st] + 's.' : m === 'spent' ? 'You have had your premiere here.' : m === 'played' ? 'You chose just play here, so its premiere has gone on this phone.' : 'This lantern’s premiere is waiting for you.';
+    const prem = '<p class="premiere-note">The first time you meet a lantern you can make it your premiere: one go in its own maze against the genie’s trickery, timed from when you begin, your time on that lantern’s board. Every other go is just play, in a fresh maze, with no clock. ' + here + '</p>';
+    const how = [
+      ['<span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 18 10H14V20H10V10H6Z" fill="currentColor"/></svg></span>', 'Tap the maze on the side you want to go, or use the arrow keys. Your lamp walks on round the corners until the passage forks or ends.'],
+      [icon('door'), 'At the end of every passage is a door: behind it a wall, or the way out.'],
+      [icon('oil'), 'Your lamp holds oil for every passage twice, there and back. Set foot in one a third time, and it goes out.'],
+      ['<span class="soot"></span>', 'In the first three lanterns your lamp leaves soot where it has been: a light smudge once, a dark one twice. In the genie’s own courts it leaves none.'],
+      ['<span class="pill">' + RESET + '</span>', 'Start this lantern again.'],
+      [icon(S.way === 'luck' ? 'robot' : 'cloud'), 'Tap the ' + (S.way === 'luck' ? 'robot' : 'genie') + ' to hear the challenge again.'],
+      [icon(lv.reward.icon), 'Find the way out, and the prize is yours.'],
+      ['<span class="lpair">' + lanternSvg('lit') + lanternSvg('glow') + '</span>', 'A lantern won with trickery burns bright. Won with luck, it glows.']
+    ].map(r => '<li>' + r[0] + '<span>' + r[1] + '</span></li>').join('');
+    openSheet('<h2 id="sheetTitle">The Genie’s Maze</h2><div class="lts">' + lts + '</div>'
+      + '<p class="cur-name">' + lv.reward.name + '<span>Lantern ' + nw(S.li + 1) + ' of ' + nw(LEVELS.length) + '. Tap another to go there.</span></p>'
+      + prem
+      + ways
+      + '<details open><summary>How to play</summary><ul class="how">' + how + '</ul></details>'
+      + '<details><summary>Where this comes from</summary><p>David’s idea, on the day of the Genie’s Scales: a maze of left and right turns, most ending in dead ends, played the Scales’ two ways. In the dark, with oil for every passage only twice, it asks the old question of any search: how to look everywhere without looking anywhere twice. With luck, a robot fixes the way out at the start. With trickery, the genie keeps it wherever you have not yet looked, and never moves a wall you have seen, so the way out is the last place you look. The prizes come from the Thousand and One Nights: the Valley of Diamonds of Sinbad’s second voyage, the tent the fairy Peri Banu gives Prince Ahmed, the ebony horse that flies, the golden water of the tale of the two sisters, and Aladdin’s lamp. The Genie’s Maze is happyseaurchin’s.</p></details>'
+      + '<div class="row"><button class="btn grow" data-act="deeper">' + icon('book', 'inl') + 'Go deeper</button><button class="btn grow" data-act="close">Back to the maze</button></div>', b => {
+        if (b.dataset.lv) newLevel(+b.dataset.lv, true);
+        else if (b.dataset.way) { if (b.dataset.way !== S.way) { S.way = b.dataset.way; persist(); newLevel(S.li); } openAbout(); }
+        else if (b.dataset.act === 'close') closeSheet();
+        else if (b.dataset.act === 'deeper') openDeeper('about');
+      }, false, closeSheet);
+  }
+  function openBubble(words, buttons, onBtn, dismiss) {
+    openSheet('<div class="bin">' + words + '</div>' + buttons, onBtn, false, dismiss || closeSheet);
+    sheet.classList.add('bubble');
+    if (genieEl) genieEl.classList.add('speaking');
+    placeBubble();
+  }
+  function placeBubble() {
+    if (sheet.hidden || !sheet.classList.contains('bubble') || !genieEl) return;
+    const g = genieEl.querySelector('.cloud').getBoundingClientRect(), vw = innerWidth, vh = innerHeight, bin = card.querySelector('.bin');
+    const w = Math.min(520, vw - 20), mid = g.left + g.width / 2, left = Math.max(10, Math.min(vw - w - 10, mid - 70));
+    card.style.left = left + 'px'; card.style.width = w + 'px'; card.style.top = '0px';
+    if (bin) bin.style.maxHeight = '';
+    let h = card.offsetHeight;
+    const above = g.top - 22, below = vh - g.bottom - 22;
+    const where = h <= below ? 'below' : h <= above ? 'above' : below >= above ? 'below' : 'above';
+    const room = where === 'below' ? below : above;
+    if (h > room && bin) { bin.style.maxHeight = Math.max(90, bin.offsetHeight - (h - room)) + 'px'; h = card.offsetHeight; }
+    sheet.classList.remove('above', 'below'); sheet.classList.add(where);
+    card.style.top = (where === 'below' ? g.bottom + 16 : Math.max(8, g.top - 16 - h)) + 'px';
+    card.style.setProperty('--tx', Math.max(22, Math.min(w - 22, mid - left)) + 'px');
+  }
+  let sheetDismiss = null;
+  function openSheet(html, onBtn, light, dismiss) {
+    sheet.classList.remove('bubble', 'above', 'below'); card.removeAttribute('style'); if (genieEl) genieEl.classList.remove('speaking');
+    card.innerHTML = html;
+    sheet.classList.toggle('light', !!light);
+    sheet.hidden = false;
+    sheetDismiss = dismiss || null;
+    card.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled && onBtn) onBtn(b); };
+    const f = card.querySelector('button:not([disabled])'), ua = navigator.userActivation;
+    if (f && (!ua || ua.isActive)) f.focus({ preventScroll: true });   // in the plug's frame, focus may only follow a touch
+  }
+  function closeSheet() { sheet.hidden = true; card.innerHTML = ''; sheetDismiss = null; sheet.classList.remove('bubble', 'above', 'below'); card.removeAttribute('style'); if (genieEl) genieEl.classList.remove('speaking'); }
+  let downOnBackdrop = false;
+  sheet.addEventListener('pointerdown', e => { downOnBackdrop = e.target === sheet; });
+  sheet.addEventListener('click', e => { const ok = e.target === sheet && downOnBackdrop; downOnBackdrop = false; if (ok && sheetDismiss) sheetDismiss(); });
+  $('#lanternsBtn').onclick = openAbout;
+
+  // ── each lantern its own board, of its premieres won ──
+  function setBoard() {
+    const b = $('#board');
+    $('#board-what').textContent = LEVELS[S.li].reward.name + ': premieres won, the fastest first';
+    if (b.getAttribute('at') !== stopOf()) { b.setAttribute('at', stopOf()); if (b.refresh) b.refresh(); }
+  }
+  $('#board-all').addEventListener('click', function () {
+    const b = $('#board'), all = b.getAttribute('n') !== '5';
+    b.setAttribute('n', all ? '5' : '100'); this.textContent = all ? 'Show all' : 'Show the top five';
+    if (b.refresh) b.refresh();
+  });
+  /* the wave: who came when, and where you stood in it (it ranks nobody) */
+  const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  function wave() {
+    if (!plug()) return;
+    plug().wave().then(w => {
+      if (!w || !w.ok || !w.count) return;
+      const me = plug().name() || get('name') || '';
+      let at = -1;
+      w.players.forEach((p, i) => { if (p.name === me) at = i; });
+      $('#wave').textContent = 'The wave: ' + w.count + (w.count === 1 ? ' player has' : ' players have') + ' kept a run here' + (at >= 0 ? '; you were the ' + ord(at + 1) + ' to come' : '') + '.';
+    }).catch(() => {});
+  }
+  /* the ghost, in a premiere: the lantern's best premiere (or the one a challenge link names), re-run beside yours in the
+   * engine and told at the foot (its lamp is never drawn: it would light the way) */
+  let ghostAsked = !!(askedStop && ghostSlot);
+  function ghostFrom(name, proofText) {
+    const r = ENGINE.decode(proofText); if (!r || r.day !== stopOf() || !ENGINE.rerun(proofText).ok) return;
+    const at = {}; r.moves.forEach(m => { at[Math.floor(m / ENGINE.M)] = m % ENGINE.M; });
+    const lv = ENGINE.level(r.day);
+    ghost = { name: name, moves: at, lv: lv, s: ENGINE.start(lv) };
+    if (phase === 'play') while (ghost.s.step < s.step && !ENGINE.over(ghost.s)) ghost.s = ENGINE.step(lv, ghost.s, ghost.moves[ghost.s.step] || 0);   // it arrived late: catch it up
+  }
+  function loadGhost() {
+    ghost = null;
+    if (!plug() || !timed() || ENGINE.STOPS.indexOf(stopOf()) < 0) return;
+    const stop = stopOf(), take = (name, text) => { if (stopOf() === stop && timed()) ghostFrom(name, text); };
+    if (ghostAsked && askedStop === +stop) {
+      ghostAsked = false;
+      plug().room({ n: 500 }).then(r => { const hit = r && r.ok ? r.lines.filter(x => x.slot === ghostSlot)[0] : null; if (hit) take(hit.name || 'a visitor', hit.proof); }).catch(() => {});
+    } else plug().top({ at: stop, n: 1, verify: window.checkRun }).then(b => { if (b && b.ok && b.top[0] && b.top[0].proof) take(b.top[0].name, b.top[0].proof.text); }).catch(() => {});
+  }
+  if (plug()) plug().law().then(l => { if (l && l.ok !== false) LAW = l; }).catch(() => {});
+
+  // ── sound and touch, which can be turned off ──
+  let soundOn = get('sound') !== 'off', audio = null;
+  const soundLabel = () => { $('#sound').textContent = soundOn ? 'Sound on' : 'Sound off'; };
+  $('#sound').addEventListener('click', () => { soundOn = !soundOn; put('sound', soundOn ? 'on' : 'off'); soundLabel(); });
+  function tone(f, ms) {
+    if (!soundOn) return;
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); const o = audio.createOscillator(), v = audio.createGain();
+      o.frequency.value = f; v.gain.value = 0.05; o.connect(v); v.connect(audio.destination); o.start(); o.stop(audio.currentTime + ms / 1000); } catch (e) {}
+  }
+  function buzz() { tone(150, 160); if (soundOn && navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} }
+
+  // ── begin: the lantern you are on (the first, for a newcomer), its offer or its genie's challenge, and the loop ──
+  /* the scene is laid out to fill the stage: again whenever the stage changes size */
+  let resizeT = 0;
+  function relayout() {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => {
+      const st = $('#stage'), size = st.clientWidth + 'x' + st.clientHeight;
+      if (!LV || size === laidFor) return;
+      buildScene();
+      if (sheet.classList.contains('bubble') && !sheet.hidden) { genieEl.classList.add('speaking'); placeBubble(); }
+    }, 120);
+  }
+  soundLabel();
+  newLevel(S.li, true); wave();
+  addEventListener('resize', relayout);
+  if (window.ResizeObserver) new ResizeObserver(relayout).observe($('#stage'));
+  requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); });
+  // for a test, and for anyone curious: the maze and the lamp as the engine has them
+  window.mazeState = () => JSON.parse(JSON.stringify({ stop: stopOf(), premiere: timed(), phase, way: S.way, seed: LV.seed, lv: LV, s }));
+  window.mazePoint = (c, d) => { const p = svg.createSVGPoint(); p.x = cx(c) + [0, 1, 0, -1][d] * cs * .45; p.y = cy(c) + [-1, 0, 1, 0][d] * cs * .45; const q = p.matrixTransform(svg.getScreenCTM()); return { x: q.x, y: q.y }; };
+})();
+</script>
+</body>
+</html>
