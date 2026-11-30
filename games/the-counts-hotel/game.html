@@ -1,0 +1,1704 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/games/bridge.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Count's Hotel</title>
+<meta name="description" content="Every room full, no end of rooms, and always room for more: one announcement at a time. Six levels; make your first go at one a premiere, and your time goes on its board.">
+<style>
+/* VOICE an old hotelier at the seaside, gracious and exact: few words, the hotel always in view
+   IDEA Hilbert's endless hotel at Transylvania Beach: a corridor of numbered doors running away to a point, odd rooms down one wall and even down the other
+   COLOUR night blue and wine, brass for the numbers, the sea's teal as the one accent
+   TYPE Playfair Display for names and numbers; EB Garamond for the few lines of text (where the device has them; else Georgia)
+   LAYOUT one screen: the prize as title and the keys on top; the scene in the middle; the card you lay on the prize, and reset, at the foot;
+   below it, the level's board of premieres and the room */
+:root{color-scheme:dark;--night:#141b3c;--night2:#1b2350;--wine:#6e1d2c;--wined:#4b1220;--brass:#d1a246;--brassl:#f3d58a;--cream:#f3e6c8;--muted:#d4c7ad;--sea:#7fd4cb;--rose:#e8857a;--disp:"Playfair Display",Georgia,"Times New Roman",serif;--text:"EB Garamond",Georgia,"Times New Roman",serif}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:#0d1230}
+body{margin:0;min-height:100%;background:#0d1230 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cpath d='M22 6C26 14 30 18 38 22C30 26 26 30 22 38C18 30 14 26 6 22C14 18 18 14 22 6Z' fill='none' stroke='%23182255' stroke-width='1.4'/%3E%3Ccircle cx='22' cy='22' r='1.6' fill='%23d1a246' fill-opacity='.3'/%3E%3C/svg%3E");color:var(--cream);font:18px/1.4 var(--text);-webkit-tap-highlight-color:transparent}
+.trim{height:10px;background:var(--wine);border-bottom:2px solid var(--brass)}
+.app{height:calc(100vh - 12px);height:calc(100svh - 12px);display:flex;flex-direction:column;max-width:720px;margin:0 auto;padding:8px max(14px,env(safe-area-inset-right,0px)) 10px max(14px,env(safe-area-inset-left,0px));-webkit-user-select:none;user-select:none}
+.r1,.r2{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{margin:0;font:600 clamp(24px,6.6vw,38px)/1.08 var(--disp);color:var(--brassl);text-wrap:balance}
+.sub{margin:0;font-style:italic;color:var(--muted);font-size:16px;line-height:1.2}
+.keys{display:flex;align-items:flex-end;gap:5px;height:40px;padding:0 2px 4px;border:0;background:none;cursor:pointer;flex:none}
+.kk{width:11px;height:22px;--k:#646a7c;--r:transparent}
+.kk.won{--k:#e9bc50}
+.kk.cur{--r:#7fd4cb;width:13px;height:26px}
+.keys:focus-visible,.btn:focus-visible,.slot:focus-visible,.tile:focus-visible,.wb:focus-visible,summary:focus-visible,.lt:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
+.stage{flex:1 1 auto;min-height:0;position:relative;margin:2px 0 4px}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+.clock{position:absolute;left:4px;top:4px;display:grid;gap:1px;padding:3px 9px 4px;border-radius:10px;background:rgba(13,18,48,.78);pointer-events:none;max-width:70%}
+.clock[hidden]{display:none}
+.clock b{font:600 17px/1.15 var(--disp);color:var(--brassl);font-variant-numeric:tabular-nums}
+.clock span{font:italic 13px/1.2 var(--text);color:var(--muted)}
+.clock span:empty{display:none}
+.state{margin:0 0 6px;min-height:1.35em;text-align:center;font-style:italic;font-size:15px;line-height:1.35;color:var(--muted)}
+.foot{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:8px;align-items:stretch}
+.cardx{border-radius:14px;border:1px solid rgba(209,162,70,.5);background:var(--night2);padding:5px 10px;display:grid;gap:2px;touch-action:none;cursor:grab}
+.cardx.ghost{position:fixed;z-index:30;pointer-events:none;transform:translate(-50%,-50%) rotate(-2deg);box-shadow:0 10px 30px rgba(0,0,0,.55);opacity:.96}
+.srow{display:flex;align-items:center;gap:6px;min-height:42px;font:500 16px/1.15 var(--text);color:var(--muted)}
+.srow span{margin-right:auto}
+.srow b{color:var(--brass);font-weight:600}
+.slot{min-height:38px;padding:0 12px;border-radius:10px;border:1.5px dashed rgba(209,162,70,.75);background:transparent;color:var(--brassl);font:600 15px var(--disp);cursor:pointer;white-space:nowrap;max-width:62vw;overflow:hidden;text-overflow:ellipsis}
+.slot.set{border-style:solid;background:var(--brass);color:#2a1206}
+.slot.bad{border-color:var(--rose);color:var(--rose)}
+.slot.sm{min-width:38px;padding:0 6px}
+@media(max-width:380px){.slot.sm{min-width:33px;min-height:36px}.srow{gap:4px;font-size:15px}}
+.wb{border-radius:14px;border:1px solid rgba(209,162,70,.45);background:var(--night2);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.wb svg{width:26px;height:26px}
+.dn{font-family:var(--disp);font-weight:600;fill:#2a1206;text-anchor:middle}
+.tg{font-family:var(--disp);font-weight:600;font-size:10px;fill:#1a1a24;text-anchor:middle}
+.an{font-family:var(--disp);font-weight:600;font-size:11px;fill:#f3e6c8;text-anchor:middle}
+.an.bus{font-size:10px;fill:#e9bc50}.an.dots{font-size:22px;fill:#d1a246}
+.hdoor .clash{display:none}.hdoor.bad .clash{display:inline}
+.count{cursor:pointer;outline:none}
+.count .ec,.count .fr{display:none}
+.count.happy .eo{display:none}.count.happy .ec{display:inline}
+.count.sad .sm{display:none}.count.sad .fr{display:inline}
+.count:focus-visible{outline:2px solid var(--sea)}
+.prize{cursor:pointer;outline:none}
+.prize .ring{opacity:0;fill:none;stroke:var(--sea);stroke-width:2;stroke-dasharray:4 4}
+.prize.invite .ring{opacity:.9;animation:pulse 1.6s ease-in-out infinite}
+.prize.hot .ring{opacity:1;stroke-width:3.4;stroke-dasharray:none;animation:none}
+.prize:focus-visible .ring{opacity:1}
+@keyframes pulse{0%,100%{stroke-opacity:.35}50%{stroke-opacity:1}}
+.board{font-family:var(--text);font-style:italic;font-size:13px;fill:var(--muted);text-anchor:middle}
+.board.big{font-family:var(--disp);font-style:normal;font-weight:600;font-size:22px;fill:var(--brassl)}
+.line{font-family:var(--disp);font-weight:600;font-size:17px;fill:var(--brassl);text-anchor:middle}
+.line.dots{font-size:20px}
+.pid{font-family:var(--disp);font-weight:600;font-size:9.5px;fill:#f3e6c8;text-anchor:middle}
+.who .tring{display:none}
+.who.target .tring{display:inline;animation:pulse 1.4s ease-in-out infinite}
+.who.starve .tring{display:inline;stroke:var(--rose);stroke-dasharray:none;animation:none}
+.gs{font-family:var(--disp);font-weight:600;font-size:10px;fill:#1a1a24;text-anchor:middle}
+.lh{font-family:var(--disp);font-weight:600;font-size:16px;fill:#4b1220;text-anchor:middle}
+.lc{font-family:var(--text);font-style:italic;font-size:14px;fill:#6b4a2a;text-anchor:middle}
+.lv{font-family:var(--disp);font-weight:600;font-size:17px;fill:#2a1206;text-anchor:middle}
+.lv.hid{fill:#a3761d}.lv.ok{fill:#1f7f76}.lv.no{fill:#b8382a}
+.lp{font-family:var(--text);font-size:14px;fill:#6b4a2a;text-anchor:middle}
+.pg rect{fill:none;stroke:#a3761d;stroke-opacity:.5}
+.pg.now rect{fill:#fbf1d8;stroke:#1f7f76;stroke-opacity:1;stroke-width:1.6}
+.pg.done text{fill:#1f7f76}
+.sheet{position:fixed;inset:0;display:grid;align-items:end;justify-items:center;background:rgba(5,8,20,.55);padding:10px;z-index:10}
+.sheet.light{background:rgba(5,8,20,.18)}
+.sheet[hidden]{display:none!important}
+.card{width:min(520px,100%);max-height:82%;overflow:auto;background:var(--night2);border:1px solid rgba(209,162,70,.6);border-radius:20px;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.card h2{font:600 23px/1.15 var(--disp);color:var(--brassl);margin:0;text-wrap:balance}
+.card p{margin:6px 0 0}
+.res{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center}
+.res .ic{width:76px;height:76px}
+.ic.inl{width:26px;height:26px;vertical-align:-7px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{min-height:48px;padding:0 16px;border-radius:12px;border:1px solid rgba(209,162,70,.45);background:var(--wined);color:var(--cream);font:500 16px var(--disp);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.btn.primary{background:var(--brass);border-color:var(--brassl);color:#2a1206;font-weight:600}
+.btn svg{width:20px;height:22px}
+.btn .kk{width:10px;height:20px}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn[hidden]{display:none}
+.grow{flex:1 1 auto}
+details{margin-top:12px;background:rgba(110,29,44,.35);border:1px solid rgba(209,162,70,.3);border-radius:12px;padding:0 12px}
+summary{cursor:pointer;min-height:42px;display:flex;align-items:center;font:500 15px var(--disp);color:var(--brassl)}
+details p{margin:0 0 10px;font-size:16px}
+.nm{display:grid;gap:1px}.nm b{font:500 15px var(--disp);color:var(--cream)}.nm span{color:var(--sea);font-size:16px;overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin-top:12px}
+.tile{min-height:48px;border-radius:12px;border:1px solid rgba(209,162,70,.55);background:var(--wined);color:var(--brassl);font:600 16px var(--disp);cursor:pointer;padding:6px 10px}
+.tile.quiet{background:transparent;color:var(--muted);font-weight:500}
+.err{color:var(--rose);font-size:15px;min-height:1.3em}
+.lts{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:12px 0 2px}
+.lt{display:grid;justify-items:center;gap:4px;padding:8px 0 6px;border-radius:12px;border:1px solid rgba(209,162,70,.3);background:rgba(110,29,44,.45);color:var(--cream);cursor:pointer;font:inherit}
+.lt.cur{border-color:var(--sea);background:#26306b}
+.lt .kk{width:10px;height:20px}
+.lt .ic{width:32px;height:32px}
+.cur-name{margin:8px 0 0;font:500 17px/1.25 var(--disp);color:var(--brassl)}
+.cur-name span{display:block;font:italic 400 16px var(--text);color:var(--muted)}
+.how{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.how li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center;line-height:1.3}
+.how li>svg{width:34px;height:34px;justify-self:center}
+.how li>span:first-child{justify-self:center}
+.pill{display:inline-grid;place-items:center;min-width:44px;height:26px;padding:0 6px;border-radius:8px;border:1.5px dashed rgba(209,162,70,.75);color:var(--brassl);font:600 12px var(--disp)}
+.pill svg{width:18px;height:18px}
+.tags{display:flex;flex-wrap:wrap;gap:2px;justify-content:center}
+.tagx{display:inline-block;padding:0 5px;border-radius:9px;background:#f3e6c8;color:#1a1a24;font:600 11px/1.5 var(--disp)}.tagx.t{background:#7fd4cb}.tagx.p{background:#e9bc50}
+.kpair{display:flex;gap:4px;justify-content:center}
+.doors{display:grid;gap:8px;margin-top:12px}
+.door{display:grid;grid-template-columns:46px minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid rgba(209,162,70,.35);background:rgba(110,29,44,.5);color:var(--cream);text-decoration:none}
+.door .ic{width:46px;height:46px}
+.door b{display:block;font:500 17px/1.2 var(--disp);color:var(--brassl)}
+.door span{display:block;margin-top:2px;font-size:15px;line-height:1.3;color:var(--muted)}
+.door:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
+.say2{color:var(--muted)}
+.speech{margin:0;font-style:italic;font-size:19px;line-height:1.35}
+.prizerow{display:grid;grid-template-columns:46px minmax(0,1fr);gap:10px;align-items:center;margin-top:10px;padding:8px 10px;border-radius:14px;background:rgba(110,29,44,.08);border:1px solid rgba(163,118,29,.45)}
+.prizerow .ic{width:46px;height:46px}
+.prizerow b{display:block;font:500 17px/1.2 var(--disp);color:#4b1220}
+.prizerow span{color:#6b4a2a;font-size:15px;line-height:1.3}
+.sheet.bubble{background:transparent;display:block}
+.sheet.bubble .card{position:fixed;max-height:none;overflow:visible;background:#f3e6c8;color:#2a1206;border:2px solid var(--brass);border-radius:22px;padding:16px 16px 14px;box-shadow:0 8px 28px rgba(5,8,20,.45)}
+.sheet.bubble.above .card::after,.sheet.bubble.below .card::after{content:"";position:absolute;left:calc(var(--tx,40px) - 11px);width:20px;height:20px;background:#f3e6c8;border:2px solid var(--brass);transform:rotate(45deg)}
+.sheet.bubble.above .card::after{bottom:-12px;border-left:0;border-top:0}
+.sheet.bubble.below .card::after{top:-12px;border-right:0;border-bottom:0}
+.bubble .bin{overflow:auto;padding:4px;margin:-4px}
+.bubble .row{margin-top:10px}
+.bubble .btn{min-height:44px;background:transparent;color:#3b1e06;border-color:rgba(163,118,29,.6)}
+.bubble .btn.primary{background:var(--brass);border-color:#a3761d;color:#2a1206}
+.bubble .offer{margin:10px 0 0;font-size:15.5px;line-height:1.4;color:#3b1e06}
+.bubble .offer b{color:#4b1220;font-weight:600}
+.namebox{display:grid;gap:6px;margin:14px 0 4px;font:500 15px var(--disp);color:var(--brassl)}
+.namebox input{font:500 18px var(--disp);padding:11px 12px;border-radius:12px;border:1px solid rgba(209,162,70,.55);background:#0d1230;color:var(--cream);min-width:0;-webkit-user-select:text;user-select:text}
+.namebox input:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
+.premiere-note{font-size:15px;color:var(--muted);line-height:1.35;margin-top:10px!important}
+.luck{display:block;margin-top:4px;font:italic 400 15px/1.3 var(--text);color:var(--muted)}
+.time{margin:12px 0 0!important;font:600 22px/1.2 var(--disp);color:var(--brassl);font-variant-numeric:tabular-nums}
+.keep{align-items:center}
+.small{color:var(--muted);font-size:15px;line-height:1.35}
+.card .small:empty{display:none}
+.below{max-width:720px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-right,0px)) calc(40px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+.below h2{font:600 21px/1.2 var(--disp);color:var(--brassl);margin:24px 0 4px}
+.below h2 + .small{margin:0 0 8px}
+#board-wrap[hidden]{display:none}
+.brief{margin:0;font-size:17px}
+.below .btn{min-height:44px}
+.below .row{margin-top:10px}
+footer{margin-top:28px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+footer p{flex:1 1 100%;margin:8px 0 0}
+a{color:var(--brassl)}
+@media(min-width:900px){h1{font-size:42px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.pad{margin-top:8px}
+.kline{display:flex;gap:8px;align-items:stretch}.kline .kshow{flex:1;min-width:0}.kc{width:54px;flex:none}
+.pk.w2{grid-column:span 2}
+.kshow{min-height:54px;border-radius:12px;border:1px solid rgba(209,162,70,.6);background:#0d1230;color:var(--cream);font:600 22px/1.2 var(--disp);padding:10px 14px;display:flex;align-items:center;gap:3px;overflow-x:auto;white-space:pre}
+.kshow .ph{color:var(--muted);font:italic 400 17px var(--text);white-space:normal}
+.kshow .cur{display:inline-block;width:2px;height:1.1em;background:var(--brassl);animation:blink 1.1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.kgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.pk{min-height:50px;border-radius:12px;border:1px solid rgba(209,162,70,.5);background:var(--wined);color:var(--brassl);font:600 21px var(--disp);cursor:pointer;padding:0;touch-action:manipulation}
+.pk.v{background:#1f2a66;color:#9fe3d9;font-style:italic}
+.pk.op{background:transparent}
+.pk:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.kshow .cur{animation:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="gBrass" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f6dc95"/><stop offset=".5" stop-color="#cf9f43"/><stop offset="1" stop-color="#7a5613"/></linearGradient>
+    <symbol id="i-torus" viewBox="0 0 48 48"><path d="M16 6H32L24 24Z" fill="#e9bc50" opacity=".85"/><path d="M16 42H32L24 24Z" fill="#e9bc50" opacity=".55"/><ellipse cx="24" cy="24" rx="19" ry="7.5" fill="none" stroke="#62d9c7" stroke-width="4.5" opacity=".9"/><ellipse cx="24" cy="24" rx="19" ry="7.5" fill="none" stroke="#bff3ea" stroke-width="1" opacity=".8"/><circle cx="24" cy="24" r="2.2" fill="#f8ecd4"/></symbol>
+    <radialGradient id="gSconce" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd98a" stop-opacity=".55"/><stop offset="1" stop-color="#ffb547" stop-opacity="0"/></radialGradient>
+    <symbol id="i-hook" viewBox="0 0 16 30"><circle cx="8" cy="7.5" r="7.2" fill="none" stroke="var(--r)" stroke-width="1.4"/><circle cx="8" cy="7.5" r="4.6" fill="none" stroke="var(--k)" stroke-width="2.4"/><path d="M8 12V27.5M8 20.5H12M8 24.5H11" stroke="var(--k)" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-book" viewBox="0 0 48 48"><path d="M24 12C19 9 11 9 5 11V37C11 35 19 35 24 38Z" fill="#f3e6c8" stroke="#8a6a3a" stroke-width="1.3" stroke-linejoin="round"/><path d="M24 12C29 9 37 9 43 11V37C37 35 29 35 24 38Z" fill="#faf1dc" stroke="#8a6a3a" stroke-width="1.3" stroke-linejoin="round"/><path d="M9 17H20M9 21H20M9 25H18M28 17H39M28 21H39M28 25H37M28 29H39M28 33H34" stroke="#6e1d2c" stroke-width="1.1" stroke-linecap="round" opacity=".7"/><path d="M33 9V22L35.5 19.5 38 22V9.5" fill="#6e1d2c"/><path d="M39 38Q43 41 44 45" stroke="#d1a246" stroke-width="1.2" fill="none" stroke-dasharray="1.6 1.6"/></symbol>
+    <symbol id="i-keys" viewBox="0 0 48 48"><circle cx="24" cy="11" r="7" fill="none" stroke="#c8ced8" stroke-width="2.4"/><g stroke="#c8ced8" stroke-width="2.6" stroke-linecap="round"><path d="M18.5 16 10 36M21 18 17.5 39M24 18V40M27 18 30.5 39M29.5 16 38 36"/></g><g fill="#e9eef5" stroke="#8d97a6" stroke-width=".8"><circle cx="10" cy="37" r="3"/><circle cx="17.5" cy="40" r="3"/><circle cx="24" cy="41" r="3"/><circle cx="30.5" cy="40" r="3"/><circle cx="38" cy="37" r="3"/></g></symbol>
+    <symbol id="i-shell" viewBox="0 0 48 48"><path d="M24 42 8 22Q8 8 24 7Q40 8 40 22Z" fill="#f3d9c4" stroke="#a3761d" stroke-width="1.3" stroke-linejoin="round"/><path d="M24 42 13 13M24 42 19 9M24 42V7M24 42 29 9M24 42 35 13" stroke="#c99a6a" stroke-width="1.1"/><path d="M13 28Q16.5 24.5 20 28T27 28T34 28T37 27" fill="none" stroke="#2e8a9a" stroke-width="2.4" stroke-linecap="round"/><path d="M19 42H29L27 46H21Z" fill="#e0b48a" stroke="#a3761d" stroke-width=".8"/></symbol>
+    <symbol id="i-master" viewBox="0 0 48 48"><circle cx="14" cy="14" r="9" fill="none" stroke="#a3761d" stroke-width="5.6"/><circle cx="14" cy="14" r="9" fill="none" stroke="#f3cd5c" stroke-width="3.2"/><path d="M14 9 17 14 14 19 11 14Z" fill="#7fd4cb"/><path d="M20.5 20.5 41 41" stroke="#a3761d" stroke-width="5.6" stroke-linecap="round"/><path d="M20.5 20.5 41 41" stroke="#f3cd5c" stroke-width="3.2" stroke-linecap="round"/><path d="M32 32 27 37M36 36 32 40M40 40 36 44" stroke="#a3761d" stroke-width="4.6" stroke-linecap="round"/><path d="M32 32 27 37M36 36 32 40M40 40 36 44" stroke="#f3cd5c" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-sandwich" viewBox="0 0 48 48"><path d="M6 30Q6 22 24 18Q42 22 42 30Z" fill="#e3b26a" stroke="#8a5a2c" stroke-width="1.2"/><path d="M5 31Q12 27 18 31T30 31T43 31" fill="none" stroke="#6aa84f" stroke-width="3" stroke-linecap="round"/><path d="M6 33H42L40 36H8Z" fill="#f3d36a"/><rect x="6" y="36" width="36" height="6" rx="3" fill="#e3b26a" stroke="#8a5a2c" stroke-width="1.2"/><path d="M14 24Q16 22 18 23M28 22Q30 21 32 22" stroke="#fff3c4" stroke-width="1.2" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-room1" viewBox="0 0 48 48"><path d="M12 44V18Q12 6 24 6Q36 6 36 18V44Z" fill="#4a2418" stroke="#d1a246" stroke-width="2"/><rect x="18" y="13" width="12" height="9" rx="2" fill="#d1a246"/><text x="24" y="20.6" text-anchor="middle" font-family="Playfair Display,Georgia,serif" font-weight="600" font-size="8" fill="#2a1206">1</text><circle cx="30" cy="30" r="1.8" fill="#d1a246"/><path d="M8 44H40" stroke="#a3761d" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-weave" viewBox="0 0 48 48"><path d="M4 18Q12 30 20 18T36 18T44 22" fill="none" stroke="#e9bc50" stroke-width="3.4" stroke-linecap="round"/><path d="M4 30Q12 18 20 30T36 30T44 26" fill="none" stroke="#7fd4cb" stroke-width="3.4" stroke-linecap="round"/><g font-family="Playfair Display,Georgia,serif" font-size="8" font-weight="600"><text x="9" y="13" fill="#e9bc50">9</text><text x="17" y="43" fill="#7fd4cb">2</text><text x="25" y="13" fill="#e9bc50">8</text><text x="33" y="43" fill="#7fd4cb">2</text></g></symbol>
+    <symbol id="i-count" viewBox="0 0 48 48"><path d="M8 48Q10 34 24 31Q38 34 40 48Z" fill="#6e1d2c"/><path d="M17 34 12 26 21 32ZM31 34 36 26 27 32Z" fill="#4b1220"/><ellipse cx="24" cy="20" rx="10" ry="12" fill="#ecd7bf"/><path d="M14 18Q14 6 24 6Q34 6 34 18Q32 12 28 11L24 15 20 11Q16 12 14 18Z" fill="#a7b0ba"/><circle cx="20.3" cy="20" r="1.2" fill="#2a1a14"/><circle cx="27.7" cy="20" r="1.2" fill="#2a1a14"/><path d="M24 26Q20.5 24.5 17.5 27Q21 28 24 27.2Q27 28 30.5 27Q27.5 24.5 24 26Z" fill="#a7b0ba"/><path d="M21 29.5Q24 31.5 27 29.5" fill="none" stroke="#7a3a2a" stroke-width="1" stroke-linecap="round"/></symbol>
+    <symbol id="i-countsad" viewBox="0 0 48 48"><path d="M8 48Q10 34 24 31Q38 34 40 48Z" fill="#6e1d2c"/><path d="M17 34 12 26 21 32ZM31 34 36 26 27 32Z" fill="#4b1220"/><ellipse cx="24" cy="20" rx="10" ry="12" fill="#ecd7bf"/><path d="M14 18Q14 6 24 6Q34 6 34 18Q32 12 28 11L24 15 20 11Q16 12 14 18Z" fill="#a7b0ba"/><path d="M18 16.5 22 17.6M30 16.5 26 17.6" stroke="#6d7680" stroke-width="1.1" stroke-linecap="round"/><circle cx="20.3" cy="20.4" r="1.2" fill="#2a1a14"/><circle cx="27.7" cy="20.4" r="1.2" fill="#2a1a14"/><path d="M24 26Q20.5 24.5 17.5 27Q21 28 24 27.2Q27 28 30.5 27Q27.5 24.5 24 26Z" fill="#a7b0ba"/><path d="M21 31Q24 29 27 31" fill="none" stroke="#7a3a2a" stroke-width="1" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+<div class="trim" aria-hidden="true"></div>
+<div class="app">
+  <header>
+    <div class="r1"><h1 id="lvlName">The guest book with no last page</h1></div>
+    <div class="r2"><p class="sub">The Count’s Hotel</p><button class="keys" id="keysBtn" aria-label="The keys: how to play, and the other levels"></button></div>
+  </header>
+  <div class="stage" id="stage">
+    <svg id="scene" viewBox="0 0 360 520" role="group" aria-label="The Count's hotel"></svg>
+    <div class="clock" id="clock" aria-hidden="true" hidden><b id="clockT"></b><span id="clockG"></span></div>
+  </div>
+  <p class="state" id="state" aria-live="polite"></p>
+  <nav class="foot" id="foot" aria-label="Your answer"></nav>
+</div>
+<main class="below">
+  <p class="brief" id="brief">Every room in the Count’s hotel is full, and there is no end of rooms. Write the rule on the card, one each guest can work out alone, and lay it on the prize.</p>
+  <section id="board-wrap">
+    <h2 id="board-title">The board</h2>
+    <p class="small" id="board-what"></p>
+    <beach-board id="board" n="5" at="1" verify="checkRun" empty="No premiere of this level has been won yet. Yours could be the first."></beach-board>
+    <div class="row"><button class="btn" id="board-all">Show all</button></div>
+  </section>
+  <p class="small" id="wave"></p>
+  <h2>The room</h2>
+  <beach-room n="5" placeholder="Say anything about the hotel"></beach-room>
+  <footer class="small"><button class="btn" id="sound">Sound on</button><button class="btn" id="bring">Bring someone</button>
+    <p>The Count’s Hotel, by happyseaurchin · <a href="https://happyseaurchin.com/arcade" target="_top">the arcade</a></p><p id="share-foot"></p></footer>
+</main>
+<div class="sheet" id="sheet" hidden><div class="card" id="card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div></div>
+
+<!-- THE TWO TAGS, in this order, and nothing else of the beach's -->
+<script src="https://beach.happyseaurchin.com/button/voice.js"></script>
+<script src="https://beach.happyseaurchin.com/button/game.js" data-game="the-counts-hotel"></script>
+<script>
+// ENGINE BEGIN — The Count's Hotel: everything a run depends on, in whole numbers, with no page, no clock and no chance
+var ENGINE = (function () {
+  'use strict';
+  var RATE = 60;                 // steps a second, fixed for every run
+  var VERSION = 'ch2';           // the proof's name: ch2.<stop>.<steps>.<moves>; a new one if a level or a rule changes
+  var LIMIT = 3600 * RATE;       // the Count's patience: a premiere unfinished an hour after it begins is out of time
+  var HOLD = 75;                 // a ledger page answered rightly stays open this many steps, its hidden lines shown, then turns
+  var M = 256;                   // a move is kept as one whole number, step * M + what was touched
+
+  /* WHAT A TOUCH IS, one whole number (the page turns every touch that counts into one of these):
+   *   1             a tap on the Count: it changes nothing
+   *   2             the card laid on the prize: the announcement, the serving order, or the ledger page's rule
+   *   3             telling the Count that no rule fits the ledger's page
+   *   32 + 32j + k  key k of the keypad, typed into the card's blank j (0 the first, 1 the second): k 0 to 9 the
+   *                 digits; 10 to 16 + - × ÷ ^ ( ); 17 to 21 the letters n t p b s; 22 rub out; 23 clear
+   *   96 + 8i + x   at the deli counter, place i of the serving order (0 and 1 served first, once; 2 to 5 served round
+   *                 and round) set to x: 0 empty, 1 the important guest, 2 line A, 3 line B, 4 line C
+   * A move the card cannot use (a letter not its blank's own, a blank it does not have, a card laid with a rule the
+   * keypad cannot read) changes nothing. */
+  var COUNT = 1, LAY = 2, REFUSE = 3, KEY = 32, DELI = 96;
+  var KEYS = '0123456789+-*/^()ntpbs', DEL = 22, CLR = 23, LONGEST = 60;
+
+  /* THE SIX LEVELS, each a stop of its own, 1 to 6. The four at the front desk are the same puzzle for everyone by their
+   * nature: every room full, and one traveller, ten, a bus without end, then buses without end. The deli counter and the
+   * night ledger have free choices, fixed here for the premiere (the same for everyone) and drawn afresh for just play
+   * (variant, from a seed the page draws). Each blank on a card is a rule in its own letters: n the room a guest is in,
+   * t a traveller, p a passenger, b a bus (the hotel's own guests are bus 0), s a sandwich. */
+  var VARS = { guest: ['n'], one: [], ten: ['t'], bus: ['p'], buses: ['b', 'p'], ledger: ['s'] };
+  var DESK = [null, ['one', ['guest', 'one']], ['ten', ['guest', 'ten']], ['bus', ['guest', 'bus']], ['buses', ['buses']]];
+  var STOPS = ['1', '2', '3', '4', '5', '6'];   // every level keeps a board, of premieres
+  var PREMIERE = true;           // a game of premieres: each board keeps a player's first go at its stop, timed from when it begins
+  /* the deli's premiere: line C's fifth gets sandwich 15. The important guest once takes sandwich 1, and each round
+   * serves one from each line, so C5 is served in the fifth round, at 14, 15 or 16 as C stands first, second or third:
+   * C must stand second, and the order the eye reaches for first (A, B, C) gives C5 sandwich 16 */
+  var DELI_PREMIERE = { who: 'C5', s: 15 };
+  /* the ledger's premiere: five pages in this order, each its visible lines and the two hidden lines that test a rule.
+   * The rules are t: 0 s/2, 1 s/3, 2 (s − 1)/3, 3 (s + 1)/3; page 45 is the misprint, and no rule fits it */
+  var PAGES = [
+    { id: 46, t: 0, rows: [[4, 2], [6, 3], [10, 5], [16, 8]], hidden: [[34, 17], [58, 29]] },
+    { id: 49, t: 3, rows: [[5, 2], [8, 3], [14, 5], [23, 8]], hidden: [[50, 17], [86, 29]] },
+    { id: 45, trap: 1, rows: [[1, 1], [2, 4], [3, 6], [4, 8]], hidden: [[5, 10], [6, 12]] },
+    { id: 47, t: 1, rows: [[6, 2], [9, 3], [15, 5], [21, 7]], hidden: [[57, 19], [93, 31]] },
+    { id: 48, t: 2, rows: [[4, 1], [10, 3], [16, 5], [25, 8]], hidden: [[52, 17], [88, 29]] }
+  ];
+  function cloneRows(r) { var out = []; for (var i = 0; i < r.length; i++) out.push([r[i][0], r[i][1]]); return out; }
+  function clonePage(p) { var q = { id: p.id, rows: cloneRows(p.rows), hidden: cloneRows(p.hidden) }; if (p.trap) q.trap = 1; else q.t = p.t; return q; }
+  /* THE LEVEL at a stop: the same every time, the same for everyone; nothing at any other address */
+  function level(stop) {
+    var key = String(stop);
+    if (STOPS.indexOf(key) < 0) return null;
+    var i = +key;
+    if (i <= 4) return { stop: key, id: DESK[i][0], kind: 'desk', slots: DESK[i][1].slice() };
+    if (i === 5) return { stop: key, id: 'deli', kind: 'deli', who: DELI_PREMIERE.who, s: DELI_PREMIERE.s };
+    return { stop: key, id: 'ledger', kind: 'ledger', slots: ['ledger'], pages: PAGES.map(clonePage) };
+  }
+
+  /* ---- a rule written on the keypad: whole numbers, the blank's letters, + − × ÷ ^ and brackets; 2n means 2 × n ---- */
+  function why(words) { return { why: words }; }
+  function parse(src, vars) {
+    var s = String(src).replace(/[−–]/g, '-').replace(/[×·]/g, '*').replace(/÷/g, '/').replace(/\s+/g, ''), i = 0;
+    if (!s || s.length > LONGEST) throw why('Write a rule using ' + (vars.length ? vars.join(' and ') : 'a room number') + '.');
+    function peek() { return s[i]; }
+    function eat(c) { if (s[i] === c) { i++; return true; } return false; }
+    function atom() {
+      if (eat('(')) { var e = expr(); if (!eat(')')) throw why('A bracket is not closed.'); return e; }
+      if (eat('-')) return { op: 'neg', a: atom() };
+      var m = /^\d+/.exec(s.slice(i)); if (m) { i += m[0].length; return { n: BigInt(m[0]) }; }
+      var c = peek(); if (c && vars.indexOf(c) >= 0) { i++; return { v: c }; }
+      throw why(c ? 'I can’t read “' + c + '” here.' : 'The rule ends too soon.');
+    }
+    function power() { var a = atom(); if (eat('^')) return { op: '^', a: a, b: power() }; return a; }
+    function term() {
+      var a = power();
+      for (;;) {
+        if (eat('*')) a = { op: '*', a: a, b: power() };
+        else if (eat('/')) a = { op: '/', a: a, b: power() };
+        else if (peek() === '(' || (peek() && vars.indexOf(peek()) >= 0) || /\d/.test(peek() || '')) a = { op: '*', a: a, b: power() };
+        else return a;
+      }
+    }
+    function expr() { var a = term(); for (;;) { if (eat('+')) a = { op: '+', a: a, b: term() }; else if (eat('-')) a = { op: '-', a: a, b: term() }; else return a; } }
+    var e = expr(); if (i < s.length) throw why('I can’t read “' + s.slice(i, i + 4) + '”.');
+    return e;
+  }
+  /* exact arithmetic: a fraction, or a room further than this page can count, is reported and never rounded; a power is
+   * refused when its exponent passes 4,000 or its answer would pass 65,536 binary digits (about 19,700 decimal ones) */
+  var WIDEST = 65536n;
+  function binaryDigits(a) { return BigInt((a < 0n ? -a : a).toString(2).length); }
+  function ev(e, env) {
+    if (e.n !== undefined) return e.n;
+    if (e.v) return env[e.v];
+    if (e.op === 'neg') return -ev(e.a, env);
+    var a = ev(e.a, env), b = ev(e.b, env);
+    if (e.op === '+') return a + b;
+    if (e.op === '-') return a - b;
+    if (e.op === '*') return a * b;
+    if (e.op === '/') { if (b === 0n || a % b !== 0n) throw { frac: true }; return a / b; }
+    if (b < 0n) throw { frac: true };
+    if ((a > 1n || a < -1n) && (b > 4000n || binaryDigits(a) * b > WIDEST)) throw { huge: true };
+    return a ** b;
+  }
+  /* a blank's rule as a function of its letters, in their order (b then p on the buses) */
+  function compile(src, kind) {
+    var vs = VARS[kind], ast = parse(src, vs);
+    if (vs.length === 0) return function () { return ev(ast, {}); };
+    if (vs.length === 1) return function (x) { var env = {}; env[vs[0]] = x; return ev(ast, env); };
+    return function (x, y) { var env = {}; env[vs[0]] = x; env[vs[1]] = y; return ev(ast, env); };
+  }
+  /* whether a blank's rule can go on the card, as the keypad's Use it asks: '' if it can, else the words why not */
+  function usable(src, kind) {
+    try {
+      if (kind === 'ledger') { parse(src, VARS.ledger); return ''; }
+      var f = compile(src, kind), ones = []; for (var i = 0; i < VARS[kind].length; i++) ones.push(1n);
+      f.apply(null, ones);
+      return '';
+    } catch (e) {
+      return e && e.why ? e.why : e && e.frac ? 'That rule does not always give a whole room.' : e && e.huge ? 'That rule sends someone further than this page can count.' : 'I can’t read that rule.';
+    }
+  }
+
+  /* ---- the announcement tried on everyone: the first two thousand of each crowd, or forty-five of each bus ---- */
+  function people(kind) {
+    var out = [], N = kind === 'buses' ? 45 : 2000, n, b;
+    for (n = 1; n <= N; n++) out.push({ g: 'G', n: n });
+    if (kind === 'one') out.push({ g: 'T', n: 1, only: 1 });
+    if (kind === 'ten') for (n = 1; n <= 10; n++) out.push({ g: 'T', n: n });
+    if (kind === 'bus') for (n = 1; n <= N; n++) out.push({ g: 'P', n: n });
+    if (kind === 'buses') for (b = 1; b <= N; b++) for (n = 1; n <= N; n++) out.push({ g: 'B', b: b, n: n });
+    return out;
+  }
+  /* where one person goes under the announcement: rules[0] for the hotel's guests, rules[1] for the arrivals; on the
+   * buses one rule for everyone, the guests riding as bus 0 */
+  function roomOf(q, rules, kind) {
+    try {
+      if (kind === 'buses') return rules[0](q.g === 'G' ? 0n : BigInt(q.b), BigInt(q.n));
+      return rules[q.g === 'G' ? 0 : 1](BigInt(q.n));
+    } catch (e) { if (e && (e.frac || e.huge)) throw e; throw { frac: true }; }
+  }
+  /* ---- crowds that meet too far out for any trial: rules a·n + c meet where a·n + c = a′·p + c′ has a whole solution ---- */
+  function egcd(a, b) {
+    var r0 = a, r1 = b, s0 = 1n, s1 = 0n, t0 = 0n, t1 = 1n, q, x;
+    while (r1 !== 0n) { q = r0 / r1; x = r0 - q * r1; r0 = r1; r1 = x; x = s0 - q * s1; s0 = s1; s1 = x; x = t0 - q * t1; t0 = t1; t1 = x; }
+    return [r0, s0, t0];
+  }
+  function ceilDiv(a, b) { var q = a / b; return a % b !== 0n && a > 0n ? q + 1n : q; }
+  function tryF(f, x, y) { try { var v = f(x, y); return typeof v === 'bigint' ? v : null; } catch (e) { return null; } }
+  var PROBE = [3n, 7n, 50n, 1000n, 1000000n, 1000000000n, 1000000000000n];
+  /* a rule that is a·n + c, with a > 0, read off two rooms and checked far out */
+  function affine(f) {
+    var y1 = tryF(f, 1n), y2 = tryF(f, 2n); if (y1 === null || y2 === null) return null;
+    var a = y2 - y1, c = y1 - a; if (a <= 0n) return null;
+    for (var i = 0; i < PROBE.length; i++) if (tryF(f, PROBE[i]) !== a * PROBE[i] + c) return null;
+    return { a: a, c: c };
+  }
+  /* the first n, p ≥ 1 where two such crowds share a room, if they ever do */
+  function meet(A, B) {
+    var g = egcd(A.a, B.a), d = B.c - A.c;
+    if (d % g[0] !== 0n) return null;
+    var k = d / g[0], n0 = g[1] * k, p0 = -g[2] * k, sn = B.a / g[0], sp = A.a / g[0];
+    var t1 = ceilDiv(1n - n0, sn), t2 = ceilDiv(1n - p0, sp), t = t1 > t2 ? t1 : t2;
+    var n = n0 + sn * t, p = p0 + sp * t;
+    return { n: n, p: p, room: A.a * n + A.c };
+  }
+  function increasing(f) { var prev = null; for (var x = 1n; x <= 60n; x++) { var v = tryF(f, x); if (v === null || (prev !== null && v <= prev)) return false; prev = v; } return true; }
+  /* which guest, if any, an increasing rule sends to room r */
+  function inImage(f, r) {
+    var hi = 1n, lo = 1n, k, v;
+    for (k = 0; k < 64; k++) { v = tryF(f, hi); if (v === null || v >= r) break; hi *= 2n; }
+    while (lo <= hi) { var mid = (lo + hi) / 2n; v = tryF(f, mid); if (v === null || v > r) hi = mid - 1n; else if (v < r) lo = mid + 1n; else return mid; }
+    return null;
+  }
+  function farClash(kind, rules) {
+    var gf = rules[0], i, j;
+    if (kind === 'one' || kind === 'ten') {
+      if (!increasing(gf)) return null;
+      var ts = kind === 'one' ? [{ g: 'T', n: 1, only: 1 }] : [];
+      if (kind === 'ten') for (i = 1; i <= 10; i++) ts.push({ g: 'T', n: i });
+      for (i = 0; i < ts.length; i++) { var r = roomOf(ts[i], rules, kind), n = inImage(gf, r); if (n !== null) return { fault: 'clash', q: { g: 'G', n: n }, q2: ts[i], room: r }; }
+      return null;
+    }
+    if (kind === 'bus') {
+      var pf = rules[1], A = affine(gf), B = affine(pf);
+      if (A && B) { var m = meet(A, B); return m ? { fault: 'clash', q: { g: 'G', n: m.n }, q2: { g: 'P', n: m.p }, room: m.room } : null; }
+      var lin = A || B, other = A ? pf : gf;
+      if (!lin || !increasing(other)) return null;
+      for (var x = 2001n; x <= 30000n; x++) {
+        var rr = tryF(other, x); if (rr === null) break;
+        var kk = rr - lin.c;
+        if (kk % lin.a === 0n && kk / lin.a >= 1n) { var mm = kk / lin.a; return { fault: 'clash', q: { g: 'G', n: A ? mm : x }, q2: { g: 'P', n: A ? x : mm }, room: rr }; }
+      }
+      return null;
+    }
+    if (kind === 'buses') {
+      var rows = [];
+      for (var b = 0n; b <= 12n; b++) rows.push(affine((function (bb) { return function (p) { return gf(bb, p); }; })(b)));
+      for (i = 0; i < rows.length; i++) for (j = i + 1; j < rows.length; j++) {
+        if (!rows[i] || !rows[j]) continue;
+        var mt = meet(rows[i], rows[j]);
+        if (mt) return { fault: 'clash', q: i === 0 ? { g: 'G', n: mt.n } : { g: 'B', b: i, n: mt.n }, q2: { g: 'B', b: j, n: mt.p }, room: mt.room };
+      }
+    }
+    return null;
+  }
+  /* the announcement tried on everyone: the first fault found, or none; a fault names who, and the room */
+  function test(kind, rules) {
+    var seen = new Map(), ps = people(kind), room, prev;
+    for (var i = 0; i < ps.length; i++) {
+      try { room = roomOf(ps[i], rules, kind); }
+      catch (e) { return { ok: false, fault: e && e.huge ? 'huge' : 'frac', q: ps[i] }; }
+      if (room < 1n) return { ok: false, fault: 'zero', q: ps[i], room: room };
+      prev = seen.get(room);
+      if (prev) return { ok: false, fault: 'clash', q: prev, q2: ps[i], room: room };
+      seen.set(room, ps[i]);
+    }
+    var far = farClash(kind, rules);
+    if (far) { far.ok = false; return far; }
+    return { ok: true };
+  }
+  /* who, as the state keeps it: whole numbers written as text, however large */
+  function person(q) { return q ? { g: q.g, n: String(q.n), b: q.b === undefined ? '' : String(q.b), only: q.only ? 1 : 0 } : null; }
+
+  /* ---- the deli counter: a first part served once, then a pattern served round and round ---- */
+  var LETTER = ['', 'V', 'A', 'B', 'C'];
+  function serve(first, repeat, count) {
+    var seq = [], k = { A: 0, B: 0, C: 0 }, i;
+    function give(x) { if (x === 'V') seq.push('V'); else { k[x] += 1; seq.push(x + k[x]); } }
+    for (i = 0; i < first.length && seq.length < count; i++) give(first[i]);
+    while (seq.length < count && repeat.length) for (i = 0; i < repeat.length && seq.length < count; i++) give(repeat[i]);
+    return seq;
+  }
+  /* who would wait for ever, and which sandwich the named person gets (0 if not among the first four hundred) */
+  function deliCheck(first, repeat, target) {
+    var vips = 0, starve = '', i, L;
+    for (i = 0; i < first.length; i++) if (first[i] === 'V') vips++;
+    for (i = 0; i < repeat.length; i++) if (repeat[i] === 'V') vips++;
+    if (vips === 0) starve = 'V';
+    else if (vips > 1) starve = 'V2';
+    else for (L = 0; L < 3; L++) if (repeat.indexOf('ABC'[L]) < 0) { var had = 0; for (i = 0; i < first.length; i++) if (first[i] === 'ABC'[L]) had++; starve = 'ABC'[L] + (had + 1); break; }
+    var seq = serve(first, repeat, 400);
+    return { starve: starve, s: seq.indexOf(target) + 1, seq: seq };
+  }
+  function deliOrder(dl) {
+    var first = [], repeat = [], i;
+    for (i = 0; i < 2; i++) if (dl[i]) first.push(LETTER[dl[i]]);
+    for (i = 2; i < 6; i++) if (dl[i]) repeat.push(LETTER[dl[i]]);
+    return { first: first, repeat: repeat };
+  }
+
+  /* ---- the night ledger: the clerk wrote the sandwich and the place in line, and nothing else ---- */
+  function gcd(a, b) { if (a < 0n) a = -a; if (b < 0n) b = -b; while (b) { var t = a % b; a = b; b = t; } return a; }
+  function frac(t, d) { if (d === 0n) throw { none: true }; if (d < 0n) { t = -t; d = -d; } var g = gcd(t, d); return g > 1n ? [t / g, d / g] : [t, d]; }
+  /* a ledger rule's value at sandwich s, exactly, as a fraction [top, bottom]; it throws where there is no number */
+  function qev(e, s) {
+    if (e.n !== undefined) return [e.n, 1n];
+    if (e.v) return [s, 1n];
+    if (e.op === 'neg') { var x = qev(e.a, s); return [-x[0], x[1]]; }
+    var a = qev(e.a, s), b = qev(e.b, s);
+    if (e.op === '+') return frac(a[0] * b[1] + b[0] * a[1], a[1] * b[1]);
+    if (e.op === '-') return frac(a[0] * b[1] - b[0] * a[1], a[1] * b[1]);
+    if (e.op === '*') return frac(a[0] * b[0], a[1] * b[1]);
+    if (e.op === '/') return frac(a[0] * b[1], a[1] * b[0]);
+    if (b[1] !== 1n) throw { none: true };
+    var k = b[0] < 0n ? -b[0] : b[0], big = a[0] > 1n || a[0] < -1n || a[1] > 1n;
+    if (big && (k > 4000n || (binaryDigits(a[0]) + binaryDigits(a[1])) * k > WIDEST)) throw { none: true };
+    return b[0] < 0n ? frac(a[1] ** k, a[0] ** k) : [a[0] ** k, a[1] ** k];
+  }
+  /* what a ledger rule gives for sandwich s, as text top and bottom, or null where it gives no number */
+  function ledgerValue(src, s) { try { var v = qev(parse(src, VARS.ledger), BigInt(s)); return [String(v[0]), String(v[1])]; } catch (e) { return null; } }
+  /* the rules a ledger page could be read as, (m·s + c)/d, for drawing a page that only one of them fits */
+  var TILES = [[1, 0, 2], [1, 0, 3], [1, -1, 3], [1, 1, 3], [2, 0, 1], [1, -1, 1], [1, 2, 3]];
+  var TABLES = [{ id: 46, t: 0, m: 2, c: 0 }, { id: 47, t: 1, m: 3, c: 0 }, { id: 48, t: 2, m: 3, c: 1 }, { id: 49, t: 3, m: 3, c: 2 }, { id: 45, trap: 1 }];
+  function tileAt(t, s) { var T = TILES[t], top = T[0] * s + T[1]; return (top - top % T[2]) / T[2]; }
+  function tileFits(t, rows) { var T = TILES[t]; for (var i = 0; i < rows.length; i++) if (T[0] * rows[i][0] + T[1] !== T[2] * rows[i][1]) return false; return true; }
+
+  /* ---- just play: a fresh deli target and a fresh ledger each go, drawn from a seed the page picks ---- */
+  function rng(seed) {
+    var x = (seed >>> 0) || 2654435769;
+    return function (k) { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x % k; };
+  }
+  function shuffle(a, r) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = r(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function byNumber(x, y) { return x - y; }
+  /* a target only the right order meets: the important guest first, then the three lines in some order */
+  function deliTarget(r) {
+    var order = shuffle(['A', 'B', 'C'], r), j = r(3), k = 3 + r(4);
+    return { who: order[j] + k, s: 1 + 3 * (k - 1) + j + 1 };
+  }
+  function ledgerRound(T, r) {
+    if (T.trap) return clonePage(PAGES[2]);
+    var dom = [], s, a, i;
+    for (s = 2; dom.length < 40; s++) if (s % T.m === T.c) dom.push(s);
+    for (a = 0; a < 200; a++) {
+      var vis = shuffle(dom.slice(0, 8), r).slice(0, 4).sort(byNumber), hid = shuffle(dom.slice(14, 40), r).slice(0, 2).sort(byNumber);
+      var rows = [], hidden = [], fits = 0;
+      for (i = 0; i < 4; i++) rows.push([vis[i], tileAt(T.t, vis[i])]);
+      for (i = 0; i < 2; i++) hidden.push([hid[i], tileAt(T.t, hid[i])]);
+      for (i = 0; i < TILES.length; i++) if (tileFits(i, rows)) fits++;
+      if (fits === 1) return { id: T.id, t: T.t, rows: rows, hidden: hidden };
+    }
+    for (i = 0; i < PAGES.length; i++) if (PAGES[i].id === T.id) return clonePage(PAGES[i]);
+    return null;
+  }
+  function variant(stop, seed) {
+    var lv = level(stop); if (!lv) return null;
+    var r = rng(seed);
+    if (lv.kind === 'deli') { var t = deliTarget(r); lv.who = t.who; lv.s = t.s; }
+    if (lv.kind === 'ledger') lv.pages = shuffle(TABLES, r).map(function (T) { return ledgerRound(T, r); });
+    return lv;
+  }
+
+  /* THE START: the card blank, and the first page. how.txt fills the card's blanks again for just play's Try again; a
+   * kept run is always re-run from a blank card */
+  function clean(t) { t = String(t || ''); var out = ''; for (var i = 0; i < t.length && out.length < LONGEST; i++) if (KEYS.indexOf(t[i]) >= 0) out += t[i]; return out; }
+  function start(lv, how) {
+    how = how || {};
+    var txt = how.txt ? [clean(how.txt[0]), clean(how.txt[1])] : ['', ''];
+    return { step: 0, txt: txt, dl: [0, 0, 0, 0, 0, 0], pg: 0, hold: 0, v: null, won: false, lost: false };
+  }
+  function copy(s) { return { step: s.step, txt: s.txt, dl: s.dl, pg: s.pg, hold: s.hold, v: s.v, won: s.won, lost: s.lost }; }
+  function slotsOf(lv) { return lv.kind === 'deli' ? [] : lv.slots; }
+  /* a key typed into blank j */
+  function key(lv, n, j, k) {
+    var slots = slotsOf(lv);
+    if (j >= slots.length || k > CLR) return n;
+    var was = n.txt[j], now = was;
+    if (k === DEL) now = was.slice(0, -1);
+    else if (k === CLR) now = '';
+    else {
+      var c = KEYS[k];
+      if (k >= 17 && VARS[slots[j]].indexOf(c) < 0) return n;   // a letter not this blank's own
+      if (was.length >= LONGEST) return n;
+      now = was + c;
+    }
+    if (now !== was) { n.txt = n.txt.slice(); n.txt[j] = now; }
+    return n;
+  }
+  /* THE CARD LAID ON THE PRIZE: the announcement tried on everyone, the serving order served, or the page's rule tried
+   * on every line of the page, the hidden ones too */
+  function lay(lv, n) {
+    var i;
+    if (lv.kind === 'desk') {
+      var rules = [];
+      for (i = 0; i < lv.slots.length; i++) { if (usable(n.txt[i], lv.slots[i])) return n; rules.push(compile(n.txt[i], lv.slots[i])); }
+      var r = test(lv.id, rules);
+      n.v = r.ok ? { ok: 1 } : { fault: r.fault, q: person(r.q), q2: person(r.q2), room: r.room === undefined ? '' : String(r.room) };
+      n.won = !!r.ok; n.lost = !r.ok;
+      return n;
+    }
+    if (lv.kind === 'deli') {
+      var o = deliOrder(n.dl);
+      if (!o.first.length && !o.repeat.length) return n;
+      var d = deliCheck(o.first, o.repeat, lv.who);
+      n.v = { starve: d.starve, s: d.s };
+      n.won = !d.starve && d.s === lv.s; n.lost = !n.won;
+      return n;
+    }
+    var ast;
+    try { ast = parse(n.txt[0], VARS.ledger); } catch (e) { return n; }
+    var pg = lv.pages[n.pg], all = pg.rows.concat(pg.hidden);
+    if (pg.trap) { n.v = { trap: 1 }; n.lost = true; return n; }
+    for (i = 0; i < all.length; i++) {
+      var got = null;
+      try { got = qev(ast, BigInt(all[i][0])); } catch (e) { got = null; }
+      if (!got || got[1] !== 1n || got[0] !== BigInt(all[i][1])) { n.v = { row: i }; n.lost = true; return n; }
+    }
+    n.v = { ok: 1 };
+    if (n.pg === lv.pages.length - 1) n.won = true; else n.hold = HOLD;
+    return n;
+  }
+  /* telling the Count no rule fits: right only on the misprint */
+  function refuse(lv, n) {
+    if (lv.kind !== 'ledger') return n;
+    var pg = lv.pages[n.pg];
+    if (!pg.trap) { n.v = { refused: 1 }; n.lost = true; return n; }
+    n.v = { ok: 1, refused: 1 };
+    if (n.pg === lv.pages.length - 1) n.won = true; else n.hold = HOLD;
+    return n;
+  }
+  /* ONE STEP: the rule. move is 0 on a step with no touch, else one of the touches above */
+  function step(lv, s, move) {
+    var n = copy(s);
+    n.step = s.step + 1;
+    if (n.won || n.lost) return n;
+    if (n.hold > 0) {                                               // a page answered: it shows its hidden lines, then turns
+      n.hold -= 1;
+      if (!n.hold) { n.pg += 1; n.txt = ['', '']; n.v = null; }
+      return n;
+    }
+    if (!move || move === COUNT) return n;
+    if (move === LAY) return lay(lv, n);
+    if (move === REFUSE) return refuse(lv, n);
+    if (move >= KEY && move < KEY + 64) return lv.kind === 'deli' ? n : key(lv, n, (move - KEY) >> 5, (move - KEY) & 31);
+    if (move >= DELI && move < DELI + 48 && lv.kind === 'deli') {
+      var i = (move - DELI) >> 3, x = (move - DELI) & 7;
+      if (i > 5 || x > 4 || (i >= 2 && x === 1)) return n;       // the important guest is served once, never round and round
+      if (n.dl[i] !== x) { n.dl = n.dl.slice(); n.dl[i] = x; }
+    }
+    return n;
+  }
+  function finished(lv, s) { return s.won; }
+  function over(s) { return s.won || s.lost; }
+
+  /* a run kept as its moves: VERSION.<stop>.<steps>.<each move: the steps since the one before, then what was touched in
+   * two digits>, base 36, joined by '-' (only the first move may come on the first step) */
+  function encode(stop, steps, moves) {
+    var last = 0, parts = [];
+    for (var i = 0; i < moves.length; i++) {
+      var at = Math.floor(moves[i] / M), what = moves[i] % M;
+      parts.push((at - last).toString(36) + (what < 36 ? '0' : '') + what.toString(36));
+      last = at;
+    }
+    return VERSION + '.' + stop + '.' + steps.toString(36) + '.' + parts.join('-');
+  }
+  /* back from a proof: { day: the stop (the name every check reads), steps, moves }, or null; only a stop with a board */
+  function decode(proof) {
+    var p = String(proof || '').split('.');
+    if (p.length !== 4 || p[0] !== VERSION || STOPS.indexOf(p[1]) < 0 || !/^[0-9a-z]+$/.test(p[2])) return null;
+    var steps = parseInt(p[2], 36), moves = [], at = 0;
+    if (!(steps > 0 && steps <= LIMIT)) return null;
+    if (p[3]) {
+      var d = p[3].split('-');
+      for (var i = 0; i < d.length; i++) {
+        if (!/^[0-9a-z]{3,}$/.test(d[i])) return null;
+        var gap = parseInt(d[i].slice(0, -2), 36), what = parseInt(d[i].slice(-2), 36);
+        if ((i && gap < 1) || what < 1 || what >= M) return null;
+        at += gap;
+        if (at >= steps) return null;
+        moves.push(at * M + what);
+      }
+    }
+    return { day: p[1], steps: steps, moves: moves };
+  }
+  function timeWords(steps) { return (steps / RATE).toFixed(2); }
+  /* a proof re-run on the premiere's own level: it counts only if it finishes on its last step */
+  function rerun(proof) {
+    var r = decode(proof);
+    if (!r) return { ok: false, error: 'not a run of this game' };
+    var lv = level(r.day), s = start(lv), at = {}, i;
+    for (i = 0; i < r.moves.length; i++) at[Math.floor(r.moves[i] / M)] = r.moves[i] % M;
+    for (i = 0; i < r.steps; i++) {
+      if (finished(lv, s)) return { ok: false, error: 'it finished before its last step' };
+      s = step(lv, s, at[i] || 0);
+    }
+    return finished(lv, s) ? { ok: true, day: r.day, steps: r.steps, time: timeWords(r.steps), state: s } : { ok: false, error: 'it does not finish' };
+  }
+
+  /* A GOOD PLAYER, for the checks: it reads the challenge, then writes a rule that works a key every TAP steps and lays
+   * the card; at the deli it sets the one order that meets the target; in the ledger it writes each page's rule, and tells
+   * the Count where no rule fits */
+  var TAP = 12, READ = 48;
+  var ANSWER = { one: ['n+1', '1'], ten: ['n+10', 't'], bus: ['2n', '2p-1'], buses: ['2^b(2p-1)'] };
+  var RULE = ['s/2', 's/3', '(s-1)/3', '(s+1)/3'];
+  function typing(j, txt) { var out = []; for (var i = 0; i < txt.length; i++) out.push(KEY + 32 * j + KEYS.indexOf(txt[i])); return out; }
+  function plan(lv, s) {
+    var out = [], i;
+    if (lv.kind === 'desk') { for (i = 0; i < lv.slots.length; i++) out = out.concat(typing(i, ANSWER[lv.id][i])); return out.concat([LAY]); }
+    if (lv.kind === 'deli') {
+      var orders = [['A', 'B', 'C'], ['A', 'C', 'B'], ['B', 'A', 'C'], ['B', 'C', 'A'], ['C', 'A', 'B'], ['C', 'B', 'A']];
+      for (i = 0; i < orders.length; i++) {
+        var d = deliCheck(['V'], orders[i], lv.who);
+        if (!d.starve && d.s === lv.s) return [DELI + 1].concat(orders[i].map(function (x, k) { return DELI + 8 * (k + 2) + LETTER.indexOf(x); }), [LAY]);
+      }
+      return out;
+    }
+    var pg = lv.pages[s.pg];
+    return pg.trap ? [REFUSE] : typing(0, RULE[pg.t]).concat([LAY]);
+  }
+  function bot(lv) {
+    if (!lv) return null;
+    var s = start(lv), moves = [], todo = [], wait = READ;
+    while (!over(s) && s.step < LIMIT) {
+      var move = 0;
+      if (s.hold) move = 0;                                         // the page is turning
+      else if (wait > 0) wait -= 1;
+      else {
+        if (!todo.length) todo = plan(lv, s);
+        if (!todo.length) return null;
+        move = todo.shift();
+        wait = move === LAY || move === REFUSE ? READ : TAP;
+      }
+      if (move) moves.push(s.step * M + move);
+      s = step(lv, s, move);
+    }
+    return finished(lv, s) ? { moves: moves, steps: s.step } : null;
+  }
+
+  return { RATE: RATE, VERSION: VERSION, LIMIT: LIMIT, STOPS: STOPS, PREMIERE: PREMIERE, level: level, start: start, step: step, finished: finished,
+    encode: encode, decode: decode, rerun: rerun, timeWords: timeWords, bot: bot,
+    // for the page: what a touch is, and the hotel's reckoning, to draw and to say
+    M: M, HOLD: HOLD, COUNT: COUNT, LAY: LAY, REFUSE: REFUSE, KEY: KEY, DELI: DELI, KEYS: KEYS, DEL: DEL, CLR: CLR, LONGEST: LONGEST,
+    VARS: VARS, LETTER: LETTER, variant: variant, over: over, parse: parse, compile: compile, usable: usable, roomOf: roomOf,
+    serve: serve, deliCheck: deliCheck, deliOrder: deliOrder, ledgerValue: ledgerValue };
+})();
+// ENGINE END
+
+// THE PAGE — the hotel drawn, the card at the foot and its keypad, the Count's words, and the beach through the plug.
+// Nothing here changes what a run is: every key, every place set and the card laid are handed to ENGINE.step as moves,
+// sixty steps a second, and the page draws the state it gets back.
+(function () {
+  'use strict';
+  const $ = q => document.querySelector(q);
+  const params = new URLSearchParams(location.search);
+  const reduce = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  const plug = () => window.beachGame || null;
+  const gameTag = document.querySelector('script[data-game]');
+  const GAME = (plug() && plug().game) || (gameTag && gameTag.getAttribute('data-game')) || 'the-counts-hotel';
+  // what the arcade keeps on this phone (inside the plug's frame, /games/bridge.js keeps it for the game)
+  function get(k) { try { return localStorage.getItem(GAME + ':' + k); } catch (e) { return null; } }
+  function put(k, v) { try { localStorage.setItem(GAME + ':' + k, v); } catch (e) {} }
+
+  // ── the six levels' words, as their maker wrote them; ENGINE.level(<stop>) holds their numbers ──
+  const LEVELS = [
+    {id: 'one', reward: {name: 'The guest book with no last page', line: 'There is always room in it for one more name.', icon: 'book'},
+      meet: 'A traveller you have not yet housed.',
+      say: 'Every room in my hotel is full, and there is no end of rooms. A traveller has come in from the storm. Write me one announcement that finds the traveller a room, and the guest book with no last page is yours.',
+      why: 'Every guest steps one door along, n to n + 1, and room 1 stands empty for the traveller. No guest is turned out, because there is no last room for anyone to fall off the end of.'},
+    {id: 'ten', reward: {name: 'Ten silver keys', line: 'Each opens a room that was full a moment ago.', icon: 'keys'},
+      meet: 'Ten travellers you have not yet housed.',
+      say: 'Ten more travellers, and still every room full. One announcement for all of them, and ten silver keys are yours.',
+      why: 'Every guest steps ten doors along, n to n + 10, and rooms 1 to 10 stand empty for the ten. Any finite crowd fits the same way.'},
+    {id: 'bus', reward: {name: 'A shell that holds the sea', line: 'Hold it to your ear: every wave there ever was.', icon: 'shell'},
+      meet: 'A bus you have not yet housed.',
+      say: 'A bus has drawn up, and on it no end of passengers. One announcement, and every one of them sleeps in my hotel tonight. The shell that holds the sea is yours.',
+      why: 'No number of steps along will do: the passengers would never finish arriving. Instead the guests take the even rooms, n to 2n, and the passengers the odd ones, p to 2p − 1. One endless crowd and another fill one endless hotel.'},
+    {id: 'buses', reward: {name: 'The master key', line: 'It opens every room in the hotel, and there is no last one.', icon: 'master'},
+      meet: 'Buses without end, and you have not yet housed them.',
+      say: 'Buses without end, each with no end of passengers, and my own guests besides. One rule for everyone, and the master key is yours.',
+      why: 'Filling one bus before the next leaves the second bus waiting for ever. A rule that works gives every pair, bus and passenger, its own room at once: the diagonal walks the table of pairs corner by corner, the weave writes their digits turn about, and the powers and doublings use the way every number factors in only one way.'},
+    {id: 'deli', reward: {name: 'The everlasting sandwich', line: 'Every bite leaves it whole.', icon: 'sandwich'},
+      meet: 'My deli counter, and you have not yet served at it.',
+      say: 'At my deli counter: one important guest, and three lines without end, A, B and C. One sandwich at a time. Set the order of serving so that everyone is fed, and {who} gets sandwich {s}. Then the everlasting sandwich is yours.',
+      why: 'Serve the important guest once, then take the three lines in turn, round and round: everyone reaches the front, because each round moves every line on by one. Serving one line for ever would starve the others.'},
+    {id: 'ledger', reward: {name: 'Room 1, kept for you', line: 'The one room the night ledger leaves free.', icon: 'room1'},
+      meet: 'My night ledger, and you have not yet read it.',
+      say: 'My night clerk wrote only numbers in the ledger: the sandwich, and the place in line. Five pages. Find the rule on each, and room 1 is kept for you.',
+      why: 'Pages 47, 48 and 49, s/3, (s − 1)/3 and (s + 1)/3, together take every sandwich from 2 up exactly once: they are the deli’s three lines served round by round, with sandwich 1 left for the important guest. One rule, read three ways, and one number left free.'}
+  ];
+  const PLACE = {desk: 'desk', deli: 'counter', ledger: 'ledger'};
+  const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  const nw = n => WORDS[n] || String(n);
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const fx = n => (+n).toFixed(1);
+  const commas = x => String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const icon = (name, cls) => '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 48 48" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  const keySvg = cls => '<svg class="kk ' + (cls || '') + '" viewBox="0 0 16 30" aria-hidden="true"><use href="#i-hook"/></svg>';
+  const RESET = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M19.6 3.6v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const wait = ms => new Promise(r => setTimeout(r, reduce.matches ? 0 : ms));
+  const tween = (ms, f) => new Promise(res => {
+    if (reduce.matches) { f(1); res(); return; }
+    const t0 = performance.now(), tick = t => { const k = Math.min(1, Math.max(0, (t - t0) / ms)); f(k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2); if (k < 1) requestAnimationFrame(tick); else res(); };
+    requestAnimationFrame(tick);
+  });
+
+  // ── what this device keeps: the levels won, the one you are on, and each level met (its premiere won, with its time,
+  //    or spent; or passed by for just play), so a level offers its premiere on this phone once ──
+  const store = {
+    read() { try { return JSON.parse(localStorage.getItem('counts-hotel-2') || '{}') || {}; } catch (e) { return {}; } },
+    write(v) { try { localStorage.setItem('counts-hotel-2', JSON.stringify(v)); } catch (e) {} }
+  };
+  const saved = store.read();
+  const S = { li: Number.isInteger(saved.li) && saved.li >= 0 && saved.li < LEVELS.length ? saved.li : 0, solved: saved.solved && typeof saved.solved === 'object' ? saved.solved : {},
+    met: saved.met && typeof saved.met === 'object' ? saved.met : {}, prem: saved.prem && typeof saved.prem === 'object' ? saved.prem : {}, fails: {} };
+  // a link to a level (?track=<stop>) opens it; one that races a kept run (&ghost=<slot>) races it in the premiere
+  const askedStop = /^[1-6]$/.test(params.get('track') || '') ? +params.get('track') : 0, ghostSlot = params.get('ghost') || '';
+  if (askedStop) S.li = askedStop - 1;
+  function persist() { store.write({ li: S.li, solved: S.solved, met: S.met, prem: S.prem }); }
+  const lvw = () => LEVELS[S.li];
+  const stopOf = () => String(S.li + 1);
+  /* A PREMIERE is a player's first go at a level, chosen before it begins: their name first, then the level as everyone
+   * meets it, timed from the moment it begins, and won, its time kept on that level's board. Every other go is just play:
+   * the deli and the ledger drawn afresh, no clock, no limit, nothing written. A level met once, by a premiere or by just
+   * play, offers no premiere again on this phone, and a name whose mirror holds a line at the level has had its premiere
+   * there, wherever it played: one premiere each */
+  let premiere = null, lastPremiere = null;                         // { name, made } while a premiere is set up or running
+  const timed = () => !!premiere;
+  const unmet = () => !S.met[stopOf()];
+  const needOffer = () => phase === 'ready' && !premiere && unmet();
+  /* the board's verify: a line counts only if its run re-runs to a finish at its stop in the time the line says */
+  window.checkRun = function (p) {
+    const r = ENGINE.rerun(p.proof || ''), m = /^\s*FINISHED\s+(\d+(?:\.\d+)?)\s*s\b/i.exec(p.line || '');
+    return !!(r.ok && m && (+m[1]).toFixed(2) === r.time && r.day === String(p.at || ''));
+  };
+
+  // ── the run: a level's state is the engine's; the first touch starts it, and in a premiere its clock ──
+  let LV = null, phase = 'ready', s = null, moves = [], queue = [], acc = 0, last = 0, tries = 0;
+  let ghost = null, proof = '', time = '', keptSlot = '', keepable = false, resultT = 0, outToken = 0, outBusy = false, pad = -1;
+  function chance() { try { return crypto.getRandomValues(new Uint32Array(1))[0]; } catch (e) { return Math.floor(Math.random() * 4294967296); } }
+  /* a level begun again: just play draws the deli's target and the ledger's pages afresh (a premiere takes the level as
+   * everyone meets it, at startPremiere); keep is the card's two blanks, for a desk tried again */
+  function newLevel(li, intro, keep) {
+    clearTimeout(resultT); outToken++; outBusy = false;
+    premiere = null; lastPremiere = null;
+    S.li = li; LV = ENGINE.variant(stopOf(), chance());
+    phase = 'ready'; s = ENGINE.start(LV, keep ? { txt: keep } : {}); moves = []; queue = []; proof = ''; keptSlot = ''; keepable = false; pad = -1;
+    curMood = '';
+    closeSheet(); renderFoot(); buildScene(); render(); persist(); setBoard(); loadGhost();
+    $('#state').textContent = stateWords();
+    if (intro) requestAnimationFrame(() => requestAnimationFrame(() => { if (needOffer()) openOffer(); else openCount(); }));
+  }
+  /* the line under the scene: where this level's premiere stands */
+  function stateWords() {
+    const m = S.met[stopOf()];
+    if (timed()) return 'Your premiere: the clock is running.';
+    if (m === 'won') return 'Your premiere here: FINISHED ' + S.prem[stopOf()] + 's. Every go now is just play, with no clock.';
+    if (m === 'spent') return 'You have had your premiere here. Every go now is just play, with no clock.';
+    if (m === 'played') return 'Just play, with no clock.';
+    return '';
+  }
+  function begin() {
+    if (phase !== 'ready') return;
+    phase = 'play'; acc = 0; last = performance.now();
+    if (ghost) ghost.s = ENGINE.start(ghost.lv);
+    if (timed()) tries = 1;
+    $('#state').textContent = stateWords();
+  }
+  /* a touch that counts becomes a move, handed to the engine on the next step (one a step, in the order made) */
+  function send(code) { if (phase === 'ready') begin(); if (phase === 'play') queue.push(code); }
+  /* the state as it will be once the touches waiting are handed over: what the card and the keypad show */
+  function ahead() { let v = s; for (const m of queue) if (m !== ENGINE.LAY && m !== ENGINE.REFUSE) v = ENGINE.step(LV, v, m); return v; }
+  const clockEl = $('#clock'), clockT = $('#clockT'), clockG = $('#clockG');
+  function loop(now) {
+    if (phase === 'play') {
+      acc += Math.min(250, now - last); last = now;
+      while (acc >= 1000 / ENGINE.RATE && phase === 'play') {
+        acc -= 1000 / ENGINE.RATE;
+        const move = queue.length ? queue.shift() : 0;
+        if (move) moves.push(s.step * ENGINE.M + move);
+        const was = s;
+        s = ENGINE.step(LV, s, move);
+        heard(was, s, move);
+        if (ghost && !ENGINE.over(ghost.s)) ghost.s = ENGINE.step(ghost.lv, ghost.s, ghost.moves[ghost.s.step] || 0);
+        if (ENGINE.over(s) || (timed() && s.step >= ENGINE.LIMIT)) end();
+      }
+    } else last = now;
+    const show = timed() || (phase === 'done' && !!lastPremiere);
+    if (clockEl.hidden === show) clockEl.hidden = !show;
+    if (show) {
+      const t = ENGINE.timeWords(s.step) + ' s', g = phase !== 'ready' ? ghostWords() : '';
+      if (clockT.textContent !== t) clockT.textContent = t;
+      if (clockG.textContent !== g) clockG.textContent = g;
+    }
+    requestAnimationFrame(loop);
+  }
+  /* what the page makes of a step: the card redrawn as it is written, and a ledger page answered, then turned */
+  function heard(was, now, move) {
+    if (now.txt !== was.txt || now.dl !== was.dl) { renderFoot(); if (pad >= 0) showPad(); }
+    if (LV.kind !== 'ledger') return;
+    if (now.hold && !was.hold) {
+      mood('happy'); tone(880, 70);
+      const pg = svg.querySelectorAll('.pg')[now.pg]; if (pg) { pg.setAttribute('class', 'pg done'); const t = pg.querySelector('text'); if (t) t.textContent = 'page ' + LV.pages[now.pg].id + ' ✓'; }
+      invite();
+    }
+    if (now.hold) ledgerReveal(now);
+    if (now.pg !== was.pg) { mood(''); buildScene(); renderFoot(); }
+  }
+  function end() {
+    phase = 'done'; queue = [];
+    const win = s.won, prem = premiere, out = !ENGINE.over(s);
+    time = ENGINE.timeWords(s.step); proof = ''; keepable = false; lastPremiere = prem;
+    if (pad >= 0) closePad();
+    // Only a premiere is timed and kept: won, its run is the proof the board re-runs; lost, it is spent
+    if (prem) {
+      if (win) {
+        proof = ENGINE.encode(LV.stop, s.step, moves);
+        keepable = !!(ENGINE.rerun(proof).ok && plug());
+        S.met[LV.stop] = 'won'; S.prem[LV.stop] = time;
+      } else S.met[LV.stop] = 'spent';
+      premiere = null;
+    }
+    if (win) S.solved[lvw().id] = true; else S.fails[lvw().id] = (S.fails[lvw().id] || 0) + 1;
+    persist(); $('#state').textContent = stateWords();
+    keepNote = { state: '', made: '', share: '', retry: false };
+    if (prem && win) keepPremiere(prem);                               // straight onto the board
+    else if (prem) spent(prem);
+    if (win) { tone(880, 90); setTimeout(() => tone(1320, 160), 110); } else buzz();
+    render(); invite();
+    const r = { win, premiere: !!prem, out }, tok = outToken;
+    outBusy = true;
+    (out ? Promise.resolve() : playOut(tok)).catch(() => {}).then(() => {
+      if (tok !== outToken) return;
+      outBusy = false; mood(win ? 'happy' : 'sad');
+      resultT = setTimeout(() => { if (tok === outToken) showResult(r); }, reduce.matches ? 0 : 350);
+    });
+  }
+
+  // ── the Count: an old hotelier in a high-collared coat, his own man and nobody else's ──
+  const COUNT = '<path d="M14 124Q16 80 45 72Q74 80 76 124Z" fill="#6e1d2c" stroke="#2a0a12"/>'
+    + '<path d="M31 77 21 57 41 72ZM59 77 69 57 49 72Z" fill="#4b1220" stroke="#2a0a12" stroke-linejoin="round"/>'
+    + '<path d="M38 74 45 95 52 74Z" fill="#f3e6c8"/><path d="M45 80 36 76 38.5 82 35 86 45 83 55 86 51.5 82 54 76Z" fill="#1a1a24"/>'
+    + '<circle cx="45" cy="101" r="1.9" fill="#d1a246"/><circle cx="45" cy="111" r="1.9" fill="#d1a246"/>'
+    + '<path d="M53 94Q61 100 59 109" fill="none" stroke="#d1a246" stroke-width="1.1"/><circle cx="59" cy="111.5" r="2.4" fill="none" stroke="#d1a246" stroke-width="1.3"/>'
+    + '<ellipse cx="45" cy="49" rx="15" ry="18" fill="#ecd7bf" stroke="#8a6a50" stroke-width=".8"/>'
+    + '<ellipse cx="30" cy="51" rx="2.6" ry="4" fill="#e3c9ad"/><ellipse cx="60" cy="51" rx="2.6" ry="4" fill="#e3c9ad"/>'
+    + '<path d="M29.5 47Q29 26 45 26Q61 26 60.5 47Q58 37 51.5 35L45 41 38.5 35Q32 37 29.5 47Z" fill="#a7b0ba" stroke="#6d7680" stroke-width=".8"/>'
+    + '<g class="eo"><circle cx="39.5" cy="49" r="1.7" fill="#2a1a14"/><circle cx="50.5" cy="49" r="1.7" fill="#2a1a14"/></g>'
+    + '<g class="ec" fill="none" stroke="#2a1a14" stroke-width="1.3" stroke-linecap="round"><path d="M37.5 49.5Q39.5 47.3 41.5 49.5"/><path d="M48.5 49.5Q50.5 47.3 52.5 49.5"/></g>'
+    + '<path d="M36 44.3Q39.5 42.6 43 44.3M47 44.3Q50.5 42.6 54 44.3" fill="none" stroke="#6d7680" stroke-width="1.3" stroke-linecap="round"/>'
+    + '<path d="M45 57Q40 55 35.5 58.3Q40 59.6 45 58.6Q50 59.6 54.5 58.3Q50 55 45 57Z" fill="#a7b0ba"/>'
+    + '<path class="sm" d="M41 61.6Q45 64.8 49 61.6" fill="none" stroke="#7a3a2a" stroke-width="1.3" stroke-linecap="round"/>'
+    + '<path class="fr" d="M41 63.4Q45 60.6 49 63.4" fill="none" stroke="#7a3a2a" stroke-width="1.3" stroke-linecap="round"/>';
+  let countEl = null, curMood = '';
+  function mood(m) { curMood = m || ''; if (countEl) countEl.setAttribute('class', 'count ' + curMood); }
+
+  // ── layout: the stage is filled, whatever its shape ──
+  const svg = $('#scene'), sheet = $('#sheet'), card = $('#card'), foot = $('#foot');
+  const NS = 'http://www.w3.org/2000/svg';
+  let VBH = 520, LY = 400, laidFor = '';
+  function layout() {
+    const st = $('#stage'), sw = st.clientWidth || 360, sh = st.clientHeight || 520;
+    VBH = Math.max(LV.kind === 'deli' ? 530 : 420, 360 * sh / sw);
+    LY = VBH - 122;
+    svg.setAttribute('viewBox', '0 0 360 ' + fx(VBH));
+  }
+  function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  /* before a level met for the first time is chosen, premiere or just play, the scene shows nothing of its puzzle */
+  const veiled = () => needOffer();
+
+  // ── the corridor: odd rooms down the left, even down the right, running away to a point ──
+  const C = {};
+  function corridor() {
+    const Hc = LY, V = {x: 180, y: Math.max(34, Hc * .18)}, hs = Math.min(1.3, Math.max(.72, (Hc - V.y) / 200));
+    const P = {L: {x: 60, y: Hc - 6}, R: {x: 300, y: Hc - 6}};
+    Object.assign(C, {V, Hc, hs});
+    C.door = k => { const side = k % 2 ? 'L' : 'R', i = (k - 1) >> 1, sc = 1 / (1 + .5 * i), p = P[side]; return {k, s: sc, x: V.x + (p.x - V.x) * sc, y: V.y + (p.y - V.y) * sc, w: 56 * sc * hs, h: 98 * sc * hs, f: sc * hs}; };
+    C.tagAt = k => { const d = C.door(k); return {x: d.x, y: d.y - d.h * .42, f: d.f}; };
+    let h = '<rect x="0" y="0" width="360" height="' + fx(Hc) + '" fill="#141b3c"/>'
+      + '<path d="M0 0H360L' + (V.x + 22) + ' ' + (V.y - 32) + 'H' + (V.x - 22) + 'Z" fill="#0d1230"/>'
+      + '<path d="M0 ' + fx(Hc) + 'H360L' + (V.x + 22) + ' ' + (V.y + 8) + 'H' + (V.x - 22) + 'Z" fill="#5a1626"/>'
+      + '<path d="M70 ' + fx(Hc) + 'L' + (V.x - 6) + ' ' + (V.y + 8) + 'M290 ' + fx(Hc) + 'L' + (V.x + 6) + ' ' + (V.y + 8) + '" stroke="#d1a246" stroke-opacity=".5" stroke-width="1.4"/>'
+      + '<rect x="' + (V.x - 22) + '" y="' + (V.y - 32) + '" width="44" height="40" fill="#1b2350"/>'
+      + '<rect x="' + (V.x - 11) + '" y="' + (V.y - 24) + '" width="22" height="20" rx="2" fill="#0a0f28" stroke="#d1a246" stroke-width=".8"/><circle cx="' + (V.x + 4) + '" cy="' + (V.y - 17) + '" r="3" fill="#f3e6c8"/><path d="M' + (V.x - 11) + ' ' + (V.y - 9) + 'Q' + (V.x - 5) + ' ' + (V.y - 11) + ' ' + V.x + ' ' + (V.y - 9) + 'T' + (V.x + 11) + ' ' + (V.y - 9) + 'V' + (V.y - 4) + 'H' + (V.x - 11) + 'Z" fill="#2e6f8a"/>';
+    for (const i of [0, 1, 2]) for (const side of [-1, 1]) {
+      const a = C.door(side < 0 ? 2 * i + 1 : 2 * i + 2), b = C.door(side < 0 ? 2 * i + 3 : 2 * i + 4), x = (a.x + b.x) / 2 + side * 6 * a.f, y = (a.y - a.h + b.y - b.h) / 2 - 4 * a.f, f = (a.f + b.f) / 2;
+      h += '<circle cx="' + fx(x) + '" cy="' + fx(y) + '" r="' + fx(16 * f) + '" fill="url(#gSconce)"/><path d="M' + fx(x - 3 * f) + ' ' + fx(y + 5 * f) + 'H' + fx(x + 3 * f) + 'L' + fx(x + 2 * f) + ' ' + fx(y - 3 * f) + 'H' + fx(x - 2 * f) + 'Z" fill="#f3d58a"/>';
+    }
+    for (let k = 14; k >= 1; k--) {
+      const d = C.door(k), top = d.y - d.h, r = d.w / 2;
+      h += '<g class="hdoor" data-k="' + k + '"><path d="M' + fx(d.x - r) + ' ' + fx(d.y) + 'V' + fx(top + r) + 'A' + fx(r) + ' ' + fx(r) + ' 0 0 1 ' + fx(d.x + r) + ' ' + fx(top + r) + 'V' + fx(d.y) + 'Z" fill="#4a2418" stroke="#d1a246" stroke-width="' + fx(1.5 * d.f) + '"/>'
+        + '<rect x="' + fx(d.x - 10 * d.f) + '" y="' + fx(top + r * .55) + '" width="' + fx(20 * d.f) + '" height="' + fx(12 * d.f) + '" rx="' + fx(2 * d.f) + '" fill="#d1a246"/>'
+        + '<text x="' + fx(d.x) + '" y="' + fx(top + r * .55 + 9.2 * d.f) + '" font-size="' + fx(10 * d.f) + '" class="dn">' + k + '</text>'
+        + '<path class="clash" d="M' + fx(d.x - r - 3 * d.f) + ' ' + fx(d.y) + 'V' + fx(top + r) + 'A' + fx(r + 3 * d.f) + ' ' + fx(r + 3 * d.f) + ' 0 0 1 ' + fx(d.x + r + 3 * d.f) + ' ' + fx(top + r) + 'V' + fx(d.y) + '" fill="none" stroke="#e8857a" stroke-width="' + fx(3 * d.f) + '"/></g>';
+    }
+    return h;
+  }
+  // the lobby: the Count at his desk, the arrivals at the door, the prize on its table
+  function lobby(art) {
+    const y = LY, w = lvw();
+    let h = '<rect x="0" y="' + fx(y) + '" width="360" height="' + fx(VBH - y + 2) + '" fill="#2a1e33"/><path d="M0 ' + fx(y) + 'H360" stroke="#d1a246" stroke-width="2"/>';
+    for (let x = 0; x < 360; x += 24) h += '<path d="M' + x + ' ' + fx(y + 2) + 'V' + fx(VBH) + '" stroke="#ffffff" stroke-opacity=".035" stroke-width="12"/>';
+    h += '<g class="count" id="countG" tabindex="0" role="button" aria-label="The Count: the challenge and the prize" transform="translate(6 ' + fx(y - 26) + ') scale(.95)"><rect x="8" y="20" width="76" height="110" fill="transparent"/>' + COUNT + '</g>'
+      + '<path d="M0 ' + fx(y + 60) + 'H120V' + fx(VBH + 4) + 'H0Z" fill="#5a2a1c" stroke="#2a0a12"/><path d="M0 ' + fx(y + 60) + 'H122" stroke="#d1a246" stroke-width="4" stroke-linecap="round"/>'
+      + '<path d="M10 ' + fx(y + 74) + 'H110M10 ' + fx(y + 98) + 'H110" stroke="#d1a246" stroke-opacity=".35"/>'
+      + '<g transform="translate(92 ' + fx(y + 32) + ')"><path d="M0 28V12" stroke="#a3761d" stroke-width="3"/><path d="M-2 12C-6 2 2-8 22-12L24 2C10 2 4 6 2 12Z" fill="url(#gBrass)" stroke="#76530f" stroke-width=".8"/><ellipse cx="23" cy="-5" rx="3.4" ry="7.6" fill="#2a1e33" stroke="#d1a246" stroke-width="1"/><rect x="-7" y="27" width="16" height="4" rx="1.5" fill="#a3761d"/></g>';
+    h += '<g id="arrivals">' + art + '</g>';
+    const Q = {x: 318, y: y + 64};
+    h += '<g class="prize" id="prize" tabindex="0" role="button" aria-label="' + w.reward.name + ': lay your answer here"><circle class="ring" cx="' + Q.x + '" cy="' + (Q.y - 22) + '" r="36"/><circle cx="' + Q.x + '" cy="' + (Q.y - 22) + '" r="38" fill="transparent"/>'
+      + '<path d="M' + (Q.x - 26) + ' ' + (Q.y + 8) + 'H' + (Q.x + 26) + 'L' + (Q.x + 20) + ' ' + (Q.y + 16) + 'H' + (Q.x - 20) + 'Z" fill="#6e1d2c" stroke="#d1a246"/><path d="M' + Q.x + ' ' + (Q.y + 16) + 'V' + (Q.y + 46) + 'M' + (Q.x - 14) + ' ' + (Q.y + 46) + 'H' + (Q.x + 14) + '" stroke="#a3761d" stroke-width="3"/>'
+      + '<use class="pz" href="#i-' + w.reward.icon + '" x="' + (Q.x - 26) + '" y="' + (Q.y - 46) + '" width="52" height="52"/></g>';
+    return h;
+  }
+  function arrivalsArt() {
+    const id = LV.id, y = LY + 58, fig = (x, yy, sc, n, col) => '<g transform="translate(' + fx(x) + ' ' + fx(yy) + ') scale(' + sc + ')"><circle cy="-30" r="6" fill="#ecd7bf"/><path d="M-8 0Q-8-22 0-22Q8-22 8 0Z" fill="' + (col || '#2e6f8a') + '"/>' + (n ? '<text y="-10" class="an">' + n + '</text>' : '') + '</g>';
+    if (id === 'one') return '<g class="arr" id="arrT">' + fig(196, y + 10, 1.05, '', '#2e6f8a') + '<path d="M181 ' + (y - 34) + 'Q196 ' + (y - 50) + ' 211 ' + (y - 34) + 'Z" fill="#1a1a24"/><path d="M196 ' + (y - 34) + 'V' + (y - 8) + '" stroke="#1a1a24"/><rect x="204" y="' + (y - 4) + '" width="14" height="11" rx="2" fill="#8a5a2c" stroke="#3b2319"/></g>';
+    if (id === 'ten') { let h = ''; for (let t = 1; t <= 10; t++) h += fig(142 + ((t - 1) % 5) * 26, y - 14 + ((t - 1) / 5 | 0) * 34, .7, t, '#2e6f8a'); return '<g class="arr">' + h + '</g>'; }
+    const bus = (x, yy, sc, n) => '<g transform="translate(' + fx(x) + ' ' + fx(yy) + ') scale(' + sc + ')"><rect x="-48" y="-40" width="96" height="40" rx="9" fill="#d1a246" stroke="#76530f"/>'
+      + '<rect x="-40" y="-33" width="78" height="14" rx="3" fill="#1b2350"/>' + [-30, -12, 6, 24].map(dx => '<circle cx="' + dx + '" cy="-27" r="3.4" fill="#ecd7bf"/>').join('')
+      + '<rect x="-14" y="-52" width="28" height="11" rx="2" fill="#141b3c" stroke="#76530f"/><text y="-43.6" class="an bus">' + (n || '∞') + '</text>'
+      + '<circle cx="-28" cy="0" r="6" fill="#1a1a24"/><circle cx="28" cy="0" r="6" fill="#1a1a24"/></g>';
+    if (id === 'bus') return '<g class="arr">' + bus(198, y + 6, .92, '∞') + '</g>';
+    return '<g class="arr">' + bus(254, y - 22, .42, '3') + bus(226, y - 10, .6, '2') + bus(186, y + 8, .82, '1') + '<text x="276" y="' + (y - 34) + '" class="an dots">…</text></g>';
+  }
+  function sceneDesk() {
+    svg.innerHTML = corridor() + '<g id="tags"></g>' + lobby(arrivalsArt());
+    countEl = svg.querySelector('#countG'); mood(curMood);
+    const map = {}; for (let i = 1; i <= 14; i++) map[i] = {g: 'G', n: i};
+    drawTags(map);
+  }
+  const tagCol = q => q.g === 'G' ? '#f3e6c8' : q.g === 'T' ? '#7fd4cb' : '#e9bc50';
+  const tagText = q => q.g === 'G' ? String(q.n) : q.g === 'T' ? (q.only ? 'T' : 'T' + q.n) : q.g === 'P' ? 'P' + q.n : q.b + '·' + q.n;
+  function tagSvg(q) { const t = tagText(q), w = 8 + t.length * 6.2; return '<rect x="' + fx(-w / 2) + '" y="-8" width="' + fx(w) + '" height="16" rx="8" fill="' + tagCol(q) + '" stroke="#1a1a24" stroke-width=".8"/><text y="4.2" class="tg">' + t + '</text>'; }
+  function drawTags(map) {
+    const g = svg.querySelector('#tags'); if (!g) return;
+    let h = '';
+    for (const k in map) { const p = C.tagAt(+k); h += '<g class="occ" transform="translate(' + fx(p.x) + ' ' + fx(p.y) + ') scale(' + fx(p.f) + ')">' + tagSvg(map[k]) + '</g>'; }
+    g.innerHTML = h;
+  }
+
+  // ── the deli counter: the Count behind it, the important guest, and three lines without end ──
+  const D = {};
+  function sceneDeli() {
+    const cy = 150, rows = Math.max(6, Math.floor((VBH - cy - 30) / 52));
+    Object.assign(D, {cy, rows, X: {A: 110, B: 190, C: 270, V: 52}, row: i => cy + 52 + i * 52});
+    let h = '<rect x="0" y="0" width="360" height="' + fx(VBH) + '" fill="#141b3c"/><rect x="0" y="0" width="360" height="' + cy + '" fill="#1b2350"/>';
+    h += '<g class="count" id="countG" tabindex="0" role="button" aria-label="The Count: the challenge and the prize" transform="translate(8 ' + (cy - 118) + ') scale(.9)"><rect x="8" y="20" width="76" height="110" fill="transparent"/>' + COUNT + '</g>';
+    h += '<rect x="0" y="' + (cy - 26) + '" width="360" height="30" fill="#5a2a1c" stroke="#2a0a12"/><path d="M0 ' + (cy - 26) + 'H360" stroke="#d1a246" stroke-width="4"/>';
+    h += '<g transform="translate(120 ' + (cy - 104) + ')"><rect width="128" height="56" rx="6" fill="#0d1230" stroke="#d1a246"/><text x="64" y="22" class="board">next sandwich</text><text x="64" y="46" class="board big" id="nextS">1</text></g>';
+    h += '<g id="stack">' + [0, 1, 2].map(i => '<use href="#i-sandwich" x="' + (150 + i * 14) + '" y="' + (cy - 46 - i * 3) + '" width="30" height="30"/>').join('') + '</g>';
+    const Q = {x: 318, y: cy - 28};
+    h += '<g class="prize" id="prize" tabindex="0" role="button" aria-label="' + lvw().reward.name + ': lay your serving order here"><circle class="ring" cx="' + Q.x + '" cy="' + (Q.y - 26) + '" r="32"/><circle cx="' + Q.x + '" cy="' + (Q.y - 26) + '" r="34" fill="transparent"/><use class="pz" href="#i-sandwich" x="' + (Q.x - 26) + '" y="' + (Q.y - 52) + '" width="52" height="52"/></g>';
+    h += '<g id="people">';
+    for (const L of ['A', 'B', 'C']) {
+      h += '<text x="' + D.X[L] + '" y="' + (cy + 18) + '" class="line">' + L + '</text>';
+      for (let i = 0; i < rows; i++) h += personSvg(L + (i + 1), D.X[L], D.row(i), i);
+      h += '<text x="' + D.X[L] + '" y="' + fx(D.row(rows) - 4) + '" class="line dots">⋮</text>';
+    }
+    h += personSvg('V', D.X.V, D.row(0), 0) + '</g><g id="fly"></g>';
+    svg.innerHTML = h;
+    countEl = svg.querySelector('#countG'); mood(curMood);
+    svg.querySelectorAll('.who').forEach(w => w.classList.toggle('target', !veiled() && w.dataset.id === LV.who));
+  }
+  function personSvg(id, x, y, i) {
+    const vip = id === 'V', sc = 1 - Math.min(i, 8) * .03;
+    return '<g class="who" data-id="' + id + '" transform="translate(' + x + ' ' + fx(y) + ') scale(' + fx(sc) + ')"><circle class="tring" r="23" cy="-14" fill="none" stroke="#7fd4cb" stroke-width="2.4" stroke-dasharray="4 3"/>'
+      + '<circle cy="-24" r="7" fill="#ecd7bf"/><path d="M-11 4Q-11-16 0-16Q11-16 11 4Z" fill="' + (vip ? '#6e1d2c' : '#2e6f8a') + '"/>'
+      + (vip ? '<path d="M0-40 2.2-35.2 7.4-34.6 3.6-31 4.6-25.8 0-28.4-4.6-25.8-3.6-31-7.4-34.6-2.2-35.2Z" fill="#e9bc50"/>' : '')
+      + '<text y="-2" class="pid">' + (vip ? '★' : id) + '</text><g class="got"></g></g>';
+  }
+
+  // ── the night ledger: an open book of numbers, sandwich and place, and nothing else ──
+  function sceneLedger() {
+    const y0 = Math.max(10, (LY - 300) * .5), shut = veiled(), r = shut ? null : LV.pages[s.pg];
+    let h = '<rect x="0" y="0" width="360" height="' + fx(VBH) + '" fill="#141b3c"/>';
+    h += '<g transform="translate(0 ' + fx(y0) + ')"><path d="M14 18Q96 4 178 18V292Q96 280 14 292Z" fill="#efe2c4" stroke="#8a6a3a"/><path d="M182 18Q264 4 346 18V292Q264 280 182 292Z" fill="#f3e8cf" stroke="#8a6a3a"/><path d="M180 16V294" stroke="#8a6a3a" stroke-width="2"/>';
+    h += '<text x="96" y="44" class="lh">Page ' + (r ? r.id : '') + '</text><text x="56" y="70" class="lc">sandwich</text><text x="136" y="70" class="lc">place</text><path d="M30 78H164M96 58V270" stroke="#8a6a3a" stroke-opacity=".5"/>';
+    const rows = r ? r.rows.map(x => ({s: x[0], r: x[1], hid: false})).concat(r.hidden.map(x => ({s: x[0], r: x[1], hid: true}))) : [];
+    rows.forEach((x, i) => { const yy = 104 + i * 30; h += '<text x="56" y="' + yy + '" class="lv">' + x.s + '</text><text x="136" y="' + yy + '" class="lv' + (x.hid ? ' hid' : '') + '" data-i="' + i + '">' + (x.hid ? '?' : x.r) + '</text>'; });
+    h += '<text x="264" y="44" class="lh">The clerk’s pages</text>';
+    LV.pages.forEach((q, i) => {
+      const yy = 80 + i * 36, done = !shut && (i < s.pg || (i === s.pg && s.hold > 0)), st = done ? 'done' : !shut && i === s.pg ? 'now' : '';
+      h += '<g class="pg ' + st + '"><rect x="222" y="' + (yy - 18) + '" width="84" height="26" rx="5"/><text x="264" y="' + (yy - 1) + '" class="lp">' + (shut ? 'page' : 'page ' + q.id + (done ? ' ✓' : '')) + '</text></g>';
+    });
+    h += '</g>';
+    h += lobby('');
+    svg.innerHTML = h;
+    countEl = svg.querySelector('#countG'); mood(curMood);
+    if (s.hold) ledgerReveal(s);
+  }
+  /* a rule's value written as the ledger writes it: whole, or a fraction to two places, or none */
+  function valueWords(q) {
+    if (!q) return 'no number';
+    const t = BigInt(q[0]), b = BigInt(q[1]);
+    if (b === 1n) return String(t);
+    const x = Number(t) / Number(b);
+    return Number.isFinite(x) ? String(+x.toFixed(2)) : 'no number';
+  }
+  /* a page answered rightly shows its hidden lines one by one as it turns, in the engine's own steps */
+  function ledgerReveal(now) {
+    if (now.v && now.v.refused) return;
+    const r = LV.pages[now.pg], gone = ENGINE.HOLD - now.hold, hid = svg.querySelectorAll('.lv.hid');
+    r.hidden.forEach((x, i) => { const e = hid[i]; if (!e || e.classList.contains('ok') || gone < 15 + 20 * i) return; e.textContent = valueWords(ENGINE.ledgerValue(now.txt[0], x[0])); e.classList.add('ok'); });
+  }
+  function buildScene() {
+    layout(); svg.removeAttribute('preserveAspectRatio');
+    if (LV.kind === 'desk') sceneDesk(); else if (LV.kind === 'deli') sceneDeli(); else sceneLedger();
+    bindScene(); invite();
+    laidFor = $('#stage').clientWidth + 'x' + $('#stage').clientHeight;
+  }
+  /* the stage changed size under a scene that must not be redrawn (an outcome still shown): it fills the stage, the
+   * ceiling cropped where the stage grew shorter */
+  function fitScene() { const st = $('#stage'); svg.setAttribute('preserveAspectRatio', 360 * st.clientHeight / Math.max(1, st.clientWidth) < VBH ? 'xMidYMax slice' : 'xMidYMid meet'); }
+
+  // ── the card at the foot: the announcement, the serving order, or the rule ──
+  const SLOT_LABEL = {guest: 'Guest in room n', one: 'The traveller', ten: 'Traveller t', bus: 'Passenger p', buses: 'Passenger p of bus b', ledger: 'Place in line'};
+  const DELI_LABEL = {V: 'the important guest', A: 'line A', B: 'line B', C: 'line C'};
+  const pretty = t => String(t).replace(/\*/g, '×').replace(/-/g, '−').replace(/\//g, '÷').replace(/\s*([+−×÷])\s*/g, ' $1 ').trim();
+  const kindOf = i => LV.kind === 'ledger' ? 'ledger' : LV.slots[i];
+  function slotBtn(v, i) {
+    const t = v.txt[i], ok = !!t && !ENGINE.usable(t, kindOf(i));
+    return '<button class="slot' + (ok ? ' set' : t ? ' bad' : '') + '" data-slot="' + i + '">' + (t ? (ok && LV.kind === 'desk' ? 'room ' : '') + pretty(t) : 'write') + '</button>';
+  }
+  function renderFoot() {
+    const v = ahead();
+    let h = '<div class="cardx" id="cardx" role="group" aria-label="Your answer: lay it on the prize">';
+    if (LV.kind === 'desk') h += LV.slots.map((k, i) => '<div class="srow"><span>' + SLOT_LABEL[k] + '</span><b>→</b>' + slotBtn(v, i) + '</div>').join('');
+    if (LV.kind === 'deli') {
+      const cell = (i, x, part) => '<button class="slot sm' + (x ? ' set' : '') + '" data-place="' + i + '" aria-label="' + part + ', place ' + (i < 2 ? i + 1 : i - 1) + ': ' + (x ? DELI_LABEL[ENGINE.LETTER[x]] : 'empty') + '">' + (x ? (x === 1 ? '★' : ENGINE.LETTER[x]) : '·') + '</button>';
+      h += '<div class="srow"><span>First</span>' + [0, 1].map(i => cell(i, v.dl[i], 'First')).join('') + '</div><div class="srow"><span>Round and round</span>' + [2, 3, 4, 5].map(i => cell(i, v.dl[i], 'Round and round')).join('') + '</div>';
+    }
+    if (LV.kind === 'ledger') h += '<div class="srow"><span>Place in line</span><b>=</b>' + slotBtn(v, 0) + '</div>';
+    h += '</div><button class="wb reset" data-act="reset" aria-label="Start this level again">' + RESET + '</button>';
+    foot.innerHTML = h;
+    bindCard();
+    invite();
+  }
+  function complete() {
+    if (phase === 'done' || s.hold || queue.indexOf(ENGINE.LAY) >= 0) return false;
+    const v = ahead();
+    if (LV.kind === 'desk') return LV.slots.every((k, i) => !!v.txt[i] && !ENGINE.usable(v.txt[i], k));
+    if (LV.kind === 'deli') return v.dl.some(Boolean);
+    return !!v.txt[0] && !ENGINE.usable(v.txt[0], 'ledger');
+  }
+  function invite() { const p = svg.querySelector('#prize'); if (p) p.classList.toggle('invite', !needOffer() && complete()); }
+  /* a blank tapped: the keypad, or at the counter the four who can be served */
+  function chooseFor(i) {
+    if (phase === 'done' || outBusy) return;
+    if (needOffer()) { openOffer(); return; }
+    if (s.hold) return;
+    if (LV.kind === 'deli') { openPlaces(i); return; }
+    openPad(i);
+  }
+  function openPlaces(i) {
+    const opts = i < 2 ? ['V', 'A', 'B', 'C'] : ['A', 'B', 'C'];
+    openSheet('<h2 id="sheetTitle">' + (i < 2 ? 'Served first, once' : 'Served round and round') + '</h2><div class="tiles">' + opts.map(x => '<button class="tile" data-x="' + x + '">' + (x === 'V' ? '★ the important guest' : 'line ' + x) + '</button>').join('') + '<button class="tile quiet" data-x="">leave it empty</button></div>', b => {
+      if (b.dataset.x === undefined) return;
+      closeSheet(); send(ENGINE.DELI + 8 * i + ENGINE.LETTER.indexOf(b.dataset.x)); tone(1320, 30); renderFoot();
+    }, false, closeSheet);
+  }
+  // a rule is written on a keypad: the blank's letters, the digits, + − × ÷ ^ and brackets. Nothing is offered to pick from.
+  const ASCII = {'−': '-', '×': '*', '÷': '/'};
+  function openPad(i) {
+    const k = kindOf(i), vars = ENGINE.VARS[k];
+    const title = LV.kind === 'ledger' ? 'The place in line is' : SLOT_LABEL[k] + ' goes to room';
+    const row1 = vars.concat(['(', ')']); if (row1.length < 4) row1.push('^');
+    while (row1.length < 4) row1.unshift('');
+    const x = row1.includes('^') ? '' : '^';
+    const keys = row1.concat(['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0'].concat(x ? [x, '⌫'] : ['⌫⌫'], ['+']));
+    const label = c => c === '⌫' ? 'Rub out' : c === '÷' ? 'Divided by' : c === '×' ? 'Times' : c === '−' ? 'Minus' : c === '+' ? 'Plus' : c === '^' ? 'To the power' : c;
+    openSheet('<h2 id="sheetTitle">' + title + '</h2><div class="pad"><div class="kline"><div class="kshow" id="kshow" role="status" aria-live="polite"></div><button class="pk op kc" data-k="C" aria-label="Clear">C</button></div><div class="kgrid">'
+      + keys.map(c => c === '⌫⌫' ? '<button class="pk op w2" data-k="⌫" aria-label="Rub out">⌫</button>' : c ? '<button class="pk' + (vars.includes(c) ? ' v' : /[0-9]/.test(c) ? '' : ' op') + '" data-k="' + c + '" aria-label="' + label(c) + '">' + c + '</button>' : '<span></span>').join('')
+      + '</div><p class="err" id="ownErr" role="alert"></p><div class="row"><button class="btn primary grow" data-act="use">Use it</button></div></div>', b => {
+        if (b.dataset.k) press(b.dataset.k);
+        else if (b.dataset.act === 'use') useIt();
+      }, false, closePad);
+    pad = i; showPad();
+  }
+  /* a key on the keypad: a move, typed into the blank the keypad is open on */
+  function press(c) {
+    if (pad < 0 || phase === 'done' || s.hold) return;
+    const idx = c === '⌫' ? ENGINE.DEL : c === 'C' ? ENGINE.CLR : ENGINE.KEYS.indexOf(ASCII[c] || c);
+    if (idx < 0) return;
+    send(ENGINE.KEY + 32 * pad + idx); tone(1500, 18); showPad();
+  }
+  function showPad() {
+    const k = $('#kshow'); if (!k || pad < 0) return;
+    const t = ahead().txt[pad], vars = ENGINE.VARS[kindOf(pad)];
+    k.innerHTML = t ? '<span>' + pretty(t) + '</span><i class="cur"></i>' : '<span class="ph">' + (vars.length ? 'a rule in ' + vars.join(' and ') : 'a room number') + '</span><i class="cur"></i>';
+    const e = $('#ownErr'); if (e) e.textContent = '';
+  }
+  function useIt() {
+    if (pad < 0) return;
+    const why = ENGINE.usable(ahead().txt[pad], kindOf(pad));
+    if (why) { const e = $('#ownErr'); if (e) e.textContent = why; return; }
+    closePad();
+  }
+  function closePad() { pad = -1; closeSheet(); renderFoot(); }
+  // the keyboard works the keypad too
+  document.addEventListener('keydown', e => {
+    if (pad < 0 || sheet.hidden) return;
+    const m = {'*': '×', 'x': '×', '/': '÷', '-': '−', '+': '+', '^': '^', '(': '(', ')': ')'}, vars = ENGINE.VARS[kindOf(pad)];
+    let k = /^[0-9]$/.test(e.key) ? e.key : vars.includes(e.key) ? e.key : m[e.key] || (e.key === 'Backspace' ? '⌫' : null);
+    if (e.key === 'Enter') { e.preventDefault(); useIt(); return; }
+    if (k) { e.preventDefault(); press(k); }
+  });
+
+  // ── laying the card on the prize ──
+  function lay() {
+    if (needOffer()) { openOffer(); return; }
+    if (!complete()) return;
+    send(ENGINE.LAY); invite();
+  }
+  // who moves where, for the rooms we can see: a sample, faults and all, so a clash shows at its door
+  function nearMoves(kind, rules) {
+    const out = [], qs = [];
+    for (let n = 1; n <= 40; n++) qs.push({g: 'G', n});
+    if (kind === 'one') qs.push({g: 'T', n: 1, only: true});
+    if (kind === 'ten') for (let t = 1; t <= 10; t++) qs.push({g: 'T', n: t});
+    if (kind === 'bus') for (let p = 1; p <= 30; p++) qs.push({g: 'P', n: p});
+    if (kind === 'buses') for (let b = 1; b <= 14; b++) for (let p = 1; p <= 14; p++) qs.push({g: 'B', b, n: p});
+    for (const q of qs) {
+      let room = null;
+      try { room = ENGINE.roomOf(q, rules, kind); } catch (e) { room = null; }
+      const to = room !== null && room >= 1n && room <= 14n ? Number(room) : null;
+      if (to || (q.g === 'G' && q.n <= 14)) out.push({q, from: q.g === 'G' && q.n <= 14 ? q.n : null, to});
+    }
+    return out;
+  }
+  /* after the card is laid: everyone walks at once, the sandwiches are handed out, or the page's hidden lines show */
+  async function playOut(tok) {
+    if (LV.kind === 'desk') await walkDesk(tok);
+    else if (LV.kind === 'deli') await serveDeli(tok);
+    else await revealLedger(tok);
+  }
+  async function walkDesk(tok) {
+    const kind = LV.id, rules = LV.slots.map((k, i) => ENGINE.compile(s.txt[i], k)), v = s.v || {};
+    const mv = nearMoves(kind, rules);
+    const g = svg.querySelector('#tags'); if (!g) return;
+    const V = C.V, lobbyAt = {x: 200, y: LY + 30, f: 1}, far = {x: V.x, y: V.y, f: .2}, count = {};
+    if (mv.length) g.innerHTML = '';
+    const items = mv.map(m => {
+      const a = m.from ? C.tagAt(m.from) : m.q.g === 'G' ? far : lobbyAt, b = m.to ? C.tagAt(m.to) : far;
+      if (m.to) count[m.to] = (count[m.to] || 0) + 1;
+      const node = el('g', {class: 'occ'}, g); node.innerHTML = tagSvg(m.q);
+      return {node, a, b, m, nth: m.to ? count[m.to] - 1 : 0};
+    });
+    const arr = svg.querySelector('#arrivals'); if (arr) arr.style.opacity = '.35';
+    await tween(1300, k => {
+      if (tok !== outToken) return;
+      for (const it of items) {
+        const off = it.nth ? 9 * it.b.f * it.nth : 0, x = it.a.x + (it.b.x - it.a.x) * k + off * k, y = it.a.y + (it.b.y - it.a.y) * k - Math.sin(k * Math.PI) * 14 * it.b.f, f = it.a.f + (it.b.f - it.a.f) * k;
+        it.node.setAttribute('transform', 'translate(' + fx(x) + ' ' + fx(y) + ') scale(' + Math.max(.15, f).toFixed(3) + ')');
+        it.node.style.opacity = it.m.to ? 1 : String(1 - k);
+      }
+    });
+    if (tok !== outToken) return;
+    for (const k in count) if (count[k] > 1) { const d = svg.querySelector('.hdoor[data-k="' + k + '"]'); if (d) d.classList.add('bad'); }
+    if (v.fault === 'clash' && /^\d{1,2}$/.test(v.room) && +v.room <= 14) { const d = svg.querySelector('.hdoor[data-k="' + v.room + '"]'); if (d) d.classList.add('bad'); }
+    await wait(500);
+  }
+  async function serveDeli(tok) {
+    const o = ENGINE.deliOrder(s.dl), res = ENGINE.deliCheck(o.first, o.repeat, LV.who), upto = Math.min(res.seq.length, Math.max(LV.s, 12));
+    const fly = svg.querySelector('#fly'), nextS = svg.querySelector('#nextS');
+    for (let k = 1; k <= upto; k++) {
+      if (tok !== outToken) return;
+      const id = res.seq[k - 1]; if (!id) break;
+      const w = svg.querySelector('.who[data-id="' + id + '"]');
+      if (nextS) nextS.textContent = k;
+      if (w && fly) {
+        const m = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(w.getAttribute('transform')), tx = +m[1], ty = +m[2] - 30;
+        const sw = el('use', {href: '#i-sandwich', width: 22, height: 22, x: -11, y: -11}, fly);
+        await tween(reduce.matches ? 0 : 260, q => sw.setAttribute('transform', 'translate(' + fx(176 + (tx - 176) * q) + ' ' + fx(D.cy - 30 + (ty - D.cy + 30) * q) + ')'));
+        sw.remove();
+        w.querySelector('.got').innerHTML = '<rect x="-12" y="5" width="24" height="13" rx="6.5" fill="#e9bc50" stroke="#1a1a24" stroke-width=".8"/><text y="15.2" class="gs">' + k + '</text>';
+        w.classList.add('fed');
+      } else await wait(90);
+    }
+    if (tok !== outToken) return;
+    if (nextS) nextS.textContent = upto + 1;
+    const st = s.v && s.v.starve;
+    if (st) { const w = svg.querySelector('.who[data-id="' + (st === 'V2' ? 'V' : st) + '"]'); if (w) w.classList.add('starve'); }
+    await wait(500);
+  }
+  async function revealLedger(tok) {
+    const v = s.v || {}, r = LV.pages[s.pg];
+    if (v.refused) { await wait(400); return; }
+    const hid = svg.querySelectorAll('.lv.hid');
+    for (let i = 0; i < r.hidden.length; i++) {
+      await wait(380);
+      if (tok !== outToken) return;
+      const x = r.hidden[i], got = ENGINE.ledgerValue(s.txt[0], x[0]), right = !!got && got[1] === '1' && got[0] === String(x[1]);
+      if (hid[i]) { hid[i].textContent = valueWords(got); hid[i].classList.add(right ? 'ok' : 'no'); }
+    }
+    await wait(500);
+  }
+
+  // ── after the card is laid: the verdict, and in a premiere the time and the board ──
+  const whoWords = q => q.g === 'G' ? 'the guest from room ' + commas(q.n) : q.g === 'T' ? (q.only ? 'the traveller' : 'traveller ' + q.n) : q.g === 'P' ? 'passenger ' + commas(q.n) : 'passenger ' + commas(q.n) + ' of bus ' + commas(q.b);
+  function faultLine(v) {
+    if (v.fault === 'clash') return {title: 'Two in one room', line: cap(whoWords(v.q)) + ' and ' + whoWords(v.q2) + ' would both go to room ' + commas(v.room) + '.'};
+    if (v.fault === 'zero') return {title: 'No such room', line: cap(whoWords(v.q)) + ' would go to room ' + v.room + ', and the rooms begin at 1.'};
+    if (v.fault === 'frac') return {title: 'No such room', line: cap(whoWords(v.q)) + ' would go to a room between two doors.'};
+    return {title: 'Too far to walk', line: 'The rule sends ' + whoWords(v.q) + ' further than this page can count.'};
+  }
+  const HINTS = {one: 'Move every guest along, and a room comes free.', ten: 'Move every guest along far enough for ten.', bus: 'No step along is far enough for no end of passengers. Split the rooms instead, into two endless sets.', buses: 'Give every pair of bus and passenger a room of its own, without waiting for any bus to finish.'};
+  /* where the book's named guests go under a winning announcement, worked out exactly; a number too long to write is
+   * given by its length, reckoned from the rule */
+  const NAMED = {one: [{g: 'G', n: 54601}], ten: [{g: 'G', n: 54601}], bus: [{g: 'G', n: 54601}, {g: 'P', n: 608}], buses: [{g: 'G', n: 54601}, {g: 'B', b: 98716234, n: 223897698}]};
+  function lg(e, env) {                                              // the rule's size as a power of ten
+    if (e.n !== undefined) return Math.log10(Math.max(1, Number(e.n)));
+    if (e.v) return Math.log10(Math.max(1, env[e.v]));
+    if (e.op === 'neg') return lg(e.a, env);
+    const a = lg(e.a, env), b = lg(e.b, env), hi = Math.max(a, b);
+    if (e.op === '+') return hi + Math.log10(1 + Math.pow(10, Math.min(a, b) - hi));
+    if (e.op === '-') return hi;
+    if (e.op === '*') return a + b;
+    if (e.op === '/') return a - b;
+    return Math.pow(10, b) * a;
+  }
+  function named(texts) {
+    const kind = LV.id;
+    return (NAMED[kind] || []).map(q => {
+      const i = kind === 'buses' || q.g === 'G' ? 0 : 1, k = LV.slots[i];
+      let room = null, note = '';
+      try { const f = ENGINE.compile(texts[i], k); room = kind === 'buses' ? f(q.g === 'G' ? 0n : BigInt(q.b), BigInt(q.n)) : f(BigInt(q.n)); }
+      catch (e) {
+        if (e && e.huge) {
+          let d = 0; try { const env = {}, vs = ENGINE.VARS[k]; if (kind === 'buses') { env.b = q.g === 'G' ? 0 : q.b; env.p = q.n; } else if (vs.length) env[vs[0]] = q.n; d = Math.floor(lg(ENGINE.parse(texts[i], vs), env)) + 1; } catch (er) { d = 0; }
+          note = d > 40 && Number.isFinite(d) ? 'a number about ' + commas(d) + ' digits long' : 'too large to write here';
+        } else note = e && e.frac ? 'not a whole room' : 'nowhere';
+      }
+      if (room !== null && room.toString().length > 40) { note = 'a number ' + commas(room.toString().length) + ' digits long'; room = null; }
+      return {who: whoWords({g: q.g, n: String(q.n), b: q.b === undefined ? '' : String(q.b)}), room: room !== null ? (room >= 1n ? commas(room) : 'none: ' + room) : null, note};
+    });
+  }
+  function showResult(r) {
+    const w = lvw(), next = LEVELS[S.li + 1], v = s.v || {};
+    let pic, title, line = '', fold = '', keepRow = '';
+    if (r.win) {
+      pic = icon(w.reward.icon); title = w.reward.name; line = w.reward.line;
+      if (r.premiere && proof) keepRow = '<p class="time">FINISHED ' + time + 's</p>'
+        + '<p class="small" id="keep-state"></p>'
+        + '<div class="row keep"><button class="btn primary" data-act="keep" id="keep-btn" hidden>Try again</button><button class="btn" data-act="challenge" id="challenge" hidden>Challenge someone</button></div>'
+        + '<p class="small" id="made"></p><p class="small" id="share-note"></p>';
+      fold = '<details><summary>Why it works</summary><p>' + w.why + '</p></details>';
+      if (LV.kind === 'desk') fold += '<details><summary>Where the book’s guests go</summary>' + named(s.txt).map(x => '<p class="nm"><b>' + cap(x.who) + '</b><span>' + (x.room ? 'room ' + x.room : x.note) + '</span></p>').join('') + '</details>';
+    } else {
+      pic = icon('countsad');
+      const twice = S.fails[w.id] >= 2;
+      if (r.out) { title = 'Out of time'; line = 'An hour has passed at the ' + PLACE[LV.kind] + '.'; }
+      else if (LV.kind === 'desk') { const f = faultLine(v); title = f.title; line = f.line; fold = '<details open><summary>Why</summary><p>The page tried your announcement on the first two thousand of everyone, and worked out where the rest would go, and stopped at the first who could not be housed.</p>' + (twice ? '<p>' + HINTS[w.id] + '</p>' : '') + '</details>'; }
+      else if (LV.kind === 'deli') {
+        if (v.starve) { title = 'Waiting for ever'; line = v.starve === 'V' ? 'The important guest would never be served.' : v.starve === 'V2' ? 'The important guest is one person, served once.' : v.starve + ' would wait for ever: the counter never comes back to line ' + v.starve[0] + '.'; }
+        else { title = 'The wrong sandwich'; line = LV.who + ' would get sandwich ' + v.s + ', not ' + LV.s + '.'; }
+        fold = twice ? '<details open><summary>A nudge</summary><p>Count where ' + LV.who + ' falls: each time round the counter serves one from each line.</p></details>' : '';
+      } else {
+        const pg = LV.pages[s.pg];
+        title = 'Not this page';
+        if (v.refused) line = 'A rule fits page ' + pg.id + '.';
+        else if (v.trap) line = 'No rule fits page 45, whatever the lines seem to say.';
+        else { const row = pg.rows.concat(pg.hidden)[v.row]; line = 'Your rule gives ' + valueWords(ENGINE.ledgerValue(s.txt[0], row[0])) + ' for sandwich ' + row[0] + ', but the clerk wrote ' + row[1] + '.'; }
+        fold = '<details open><summary>Why</summary><p>Each page holds one rule, and the hidden lines test it.' + (twice ? ' When no rule fits, tap the Count and tell him so.' : '') + '</p></details>';
+      }
+      if (r.premiere) { line += '<small class="luck">Your premiere of this level is spent: every go now is just play, with no clock.</small>'; keepRow = '<p class="small" id="made"></p>'; }
+    }
+    const btns = r.win && next
+      ? '<button class="btn primary grow" data-act="next">' + icon(next.reward.icon, 'inl') + next.reward.name + '</button><button class="btn" data-act="again" aria-label="Play this level again">' + RESET + '</button>'
+      : r.win
+      ? '<button class="btn primary grow" data-act="deeper">' + icon('weave', 'inl') + 'Go deeper</button><button class="btn grow" data-act="keys">' + keySvg('won') + 'Keys</button>'
+      : '<button class="btn primary grow" data-act="again">' + RESET + 'Try again</button><button class="btn grow" data-act="keys">' + keySvg('won') + 'Keys</button>';
+    openSheet('<div class="res">' + pic + '<div><h2 id="sheetTitle">' + title + '</h2>' + (line ? '<p>' + line + '</p>' : '') + '</div></div>' + keepRow + fold + '<div class="row">' + btns + '</div>', b => {
+      const a = b.dataset.act;
+      if (a === 'next') newLevel(S.li + 1, true);
+      else if (a === 'again') newLevel(S.li, false, !r.win && LV.kind === 'desk' ? s.txt.slice() : null);
+      else if (a === 'keys') openAbout();
+      else if (a === 'deeper') openDeeper();
+      else if (a === 'keep') { if (lastPremiere) keepPremiere(lastPremiere); }
+      else if (a === 'challenge') share(pageLink() + '?track=' + LV.stop + '&ghost=' + keptSlot, 'Beat my ' + time + 's on ' + w.reward.name + ', in The Count’s Hotel.', '#share-note');
+    }, true, closeSheet);
+    lastShown = r;
+    sayKeep();
+  }
+  let lastShown = null;
+  /* the board: a premiere won goes to the plug at once, at the level's stop, under the name given before it began; the
+   * plug asks a name already on the beach for its key, and a name made for a newcomer is told with its key */
+  let keepNote = { state: '', made: '', share: '', retry: false };
+  function sayKeep() {
+    const set = (q, v) => { const e = $(q); if (e) e.textContent = v; };
+    set('#keep-state', keepNote.state); set('#made', keepNote.made); set('#share-note', keepNote.share);
+    const kb = $('#keep-btn'); if (kb) { kb.hidden = !keepNote.retry; kb.disabled = false; }
+    const ch = $('#challenge'); if (ch) ch.hidden = !keptSlot;
+  }
+  function madeWords(prem, name) {
+    const V = window.beachVoice, g = plug();
+    let m = null;
+    try { m = (prem && prem.made && V && V.made ? V.made({ field: GAME, name: name || prem.name }) : null) || (g && g.made ? g.made() : null); } catch (e) { m = null; }
+    return m && m.key ? 'This phone made you a name, ' + m.name + ', and a key, ' + m.key + '. Note the key to play as ' + m.name + ' on another phone.' : '';
+  }
+  function keepPremiere(prem) {
+    const g = plug(), stop = LV.stop, at = time, run = proof;
+    if (!g || !run || !keepable) { keepNote = { state: 'The beach can’t be reached just now, so this time stays on this phone.', made: '', share: '', retry: false }; sayKeep(); return; }
+    keepNote = { state: 'Putting your premiere on the board…', made: '', share: '', retry: false }; sayKeep();
+    const kb = $('#keep-btn'); if (kb) kb.disabled = true;
+    g.result({ at: stop, line: 'FINISHED ' + at + 's', proof: run, name: prem.name, tries: '1', from: get('from') || undefined }).then(r => {
+      if (!r || !r.ok) {
+        keepNote = { state: r && r.quiet ? 'Not on the board yet: the key for ' + prem.name + ' was not given.' : 'That did not reach the beach: ' + ((r && r.error) || 'no answer') + '.', made: '', share: '', retry: true };
+        sayKeep(); return;
+      }
+      put('name', r.name); keptSlot = r.slot || '';
+      keepNote = { state: '', retry: false, made: madeWords(prem, r.name),
+        share: r.said ? 'Your premiere is on the board as ' + r.name + '. The board catches up in a few seconds.' : 'Kept in the room as ' + r.name + '.' };
+      sayKeep();
+      setTimeout(() => { const b = $('#board'); if (b.refresh && b.getAttribute('at') === stop) b.refresh(); wave(); }, 20000);
+    }, e => { keepNote = { state: 'That did not reach the beach: ' + ((e && e.message) || 'no answer') + '.', made: '', share: '', retry: true }; sayKeep(); });
+  }
+  /* a premiere lost, or left, is spent: the player's own mirror notes that they met the level, so no phone offers it
+   * again under that name; the line opens MET, with no time, so no board counts it */
+  function spent(prem) {
+    const V = window.beachVoice, stop = LV.stop;
+    if (!prem) return;
+    keepNote = { state: '', made: madeWords(prem, prem.name), share: '', retry: false };
+    if (!V || !V.say) return;
+    V.say({ field: GAME, at: stop, name: prem.name, text: 'MET ' + new Date().toISOString().slice(0, 10) + ' — a premiere spent, not won' }).catch(() => {});
+  }
+  let LAW = null;
+  function pageLink() { return (LAW && LAW.page) || location.origin + location.pathname; }
+  function share(url, text, where) {
+    const note = t => { const e = $(where); if (e) e.textContent = t; };
+    if (navigator.share) { navigator.share({ title: document.title, text: text, url: url }).catch(() => {}); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => note('The link is copied: ' + url), () => note('Send them this link: ' + url));
+  }
+  $('#bring').addEventListener('click', () => { const me = (plug() && plug().name()) || get('name') || ''; share(pageLink() + (me ? '?from=' + encodeURIComponent(me) : ''), 'Play The Count’s Hotel with me.', '#share-foot'); });
+  if (params.get('from') && !get('from')) put('from', params.get('from').replace(/[^a-z0-9_ -]/gi, '').slice(0, 32));
+
+  const DOORS = [
+    {icon: 'weave', name: 'Addresses that weave', line: 'The weave writes the bus and the passenger digit by digit, turn about, as a pscale address writes a place scale by scale. One announcement, and each guest works out its own room: the law travels with the message, in the pscale lab.', url: 'https://happyseaurchin.com/pscale-lab'},
+    {icon: 'torus', name: 'The mathematics of thought', line: 'XQ by trying it: an endless hotel that always has room for one more.', url: 'https://happyseaurchin.com/xq'},
+    {icon: 'room1', name: 'The hotel in the RPG', line: 'In Onen the Count keeps his hotel at Transylvania Beach: the game ecology, small games played inside a story.', url: 'https://happyseaurchin.com/game-ecology'}
+  ];
+  function openDeeper(from) {
+    const back = from === 'about' ? openAbout : lastShown && phase === 'done' ? () => showResult(lastShown) : closeSheet;
+    openSheet('<h2 id="sheetTitle">Go deeper</h2><p class="say2">The questions under the game. Each door opens a page on the beach.</p><div class="doors">'
+      + DOORS.map(d => '<a class="door" href="' + d.url + '" target="_blank" rel="noopener">' + icon(d.icon) + '<div><b>' + d.name + '</b><span>' + d.line + '</span></div></a>').join('')
+      + '</div><div class="row"><button class="btn grow" data-act="back">Back</button></div>', b => { if (b.dataset.act === 'back') back(); }, from !== 'about', back);
+  }
+  function openAbout() {
+    if (outBusy) return;
+    if (timed() && phase === 'play') { openLeave(openAbout); return; }
+    const w = lvw(), st = stopOf(), m = S.met[st];
+    const metWords = i => { const k = String(i + 1), x = S.met[k]; return x === 'won' ? ', premiere won in ' + S.prem[k] + ' seconds' : x === 'spent' ? ', premiere had' : x === 'played' ? ', premiere passed by' : ', premiere waiting'; };
+    const lts = LEVELS.map((l, i) => '<button class="lt' + (i === S.li ? ' cur' : '') + '" data-lv="' + i + '" aria-label="' + l.reward.name + metWords(i) + (S.solved[l.id] ? ', won' : '') + (i === S.li ? ', the level you are on' : '') + '">' + keySvg(S.solved[l.id] ? 'won' : '') + icon(l.reward.icon) + '</button>').join('');
+    const here = m === 'won' ? 'Your premiere here: FINISHED ' + S.prem[st] + 's.' : m === 'spent' ? 'You have had your premiere here.' : m === 'played' ? 'You chose just play here, so its premiere has gone on this phone.' : 'This level’s premiere is waiting for you.';
+    const prem = '<p class="premiere-note">The first time you meet a level you can make it your premiere: one go, the same for everyone, timed from when you begin, your time on that level’s board. Every other go is just play, with no clock, and the counter and the ledger drawn afresh. ' + here + '</p>';
+    const how = [
+      [icon('count'), 'Tap the Count to hear the challenge and the prize again.'],
+      ['<span class="pill">write</span>', 'Tap a blank on the card at the foot and write the rule on the keypad: n for a guest’s room, t for a traveller, p for a passenger, b for a bus, s for a sandwich.'],
+      [icon(w.reward.icon), 'Lay the card on the prize to answer: drag it there, or tap the prize.'],
+      ['<span class="tags"><span class="tagx">7</span><span class="tagx t">T</span><span class="tagx p">P3</span></span>', 'Who is behind each door: the guest from room 7, the traveller, passenger 3. Bus passengers show as bus·passenger.'],
+      [icon('sandwich'), 'At the deli counter, the card sets who is served first, once, and the order served round and round after.'],
+      [icon('book'), 'In the ledger, each page holds one rule from sandwich to place in line, and its hidden lines test yours. When no rule fits a page, tap the Count and tell him.'],
+      ['<span class="pill">' + RESET + '</span>', 'Start the level again.'],
+      ['<span class="kpair">' + keySvg('won') + keySvg('') + '</span>', 'A gold key for each level won.']
+    ].map(x => '<li>' + x[0] + '<span>' + x[1] + '</span></li>').join('');
+    openSheet('<h2 id="sheetTitle">The Count’s Hotel</h2><div class="lts">' + lts + '</div>'
+      + '<p class="cur-name">' + w.reward.name + '<span>Level ' + nw(S.li + 1) + ' of ' + nw(LEVELS.length) + '. Tap another to go there.</span></p>'
+      + prem
+      + '<details open><summary>How to play</summary><ul class="how">' + how + '</ul></details>'
+      + '<details><summary>Where this comes from</summary><p>From a book of proofs (the AMS Open Math Notes, exercises 35 to 49), which already sets its endless hotel at Transylvania Beach. The hotel is David Hilbert’s, from a lecture of 1924: every room full, no end of rooms, and still room for more, so long as one rule tells each guest where to go and every guest can work out their own room alone. The deli counter is the same idea with sandwiches, and the night ledger runs it backwards. One of the book’s pages has a misprint in its first line, kept here as a trap.</p><p>The numbers the book names are worked out exactly, however large: by the diagonal, passenger 223,897,698 of bus 98,716,234 sleeps in room 52,039,874,622,841,044. The Count’s Hotel is happyseaurchin’s.</p></details>'
+      + '<div class="row"><button class="btn grow" data-act="deeper">' + icon('weave', 'inl') + 'Go deeper</button><button class="btn grow" data-act="close">Back to the hotel</button></div>', b => {
+        if (b.dataset.lv) newLevel(+b.dataset.lv, true);
+        else if (b.dataset.act === 'close') closeSheet();
+        else if (b.dataset.act === 'deeper') openDeeper('about');
+      }, false, closeSheet);
+  }
+  /* the Count's challenge, and in the ledger the one answer that is no rule at all */
+  function sayWords() {
+    const w = lvw();
+    return LV.kind === 'deli' ? w.say.replace('{who}', LV.who).replace('{s}', nw(LV.s)) : w.say;
+  }
+  function prizeRow() { const rw = lvw().reward; return '<div class="prizerow">' + icon(rw.icon) + '<div><b>' + rw.name + '</b><span>' + rw.line + '</span></div></div>'; }
+  function openCount() {
+    if (!sheet.hidden || phase === 'done' || outBusy) return;
+    if (needOffer()) { openOffer(); return; }
+    const started = phase === 'play', fresh = started && !moves.length && !queue.length;
+    openBubble('<p class="speech" id="sheetTitle">' + sayWords() + '</p>' + prizeRow(),
+      '<div class="row"><button class="btn primary grow" data-act="play">' + (!started ? 'Begin' : fresh ? 'Play' : 'Back to the ' + PLACE[LV.kind]) + '</button>' + (LV.kind === 'ledger' && started && !s.hold ? '<button class="btn grow" data-act="refuse">No rule fits</button>' : '') + '</div>', b => {
+        if (b.dataset.act === 'play') { closeSheet(); begin(); }
+        else if (b.dataset.act === 'refuse') { closeSheet(); send(ENGINE.REFUSE); }
+      });
+  }
+  /* THE FIRST GO at a level, offered before anything is touched and before its challenge is heard: a premiere, or just
+   * play. Just play passes the premiere by, on this phone; a premiere asks a name, then runs on the clock */
+  function openOffer() {
+    if (phase !== 'ready' || !needOffer()) return;
+    const w = lvw(), can = !!(plug() && window.beachVoice && window.beachVoice.enter);
+    const one = LV.kind === 'desk' ? 'one announcement' : LV.kind === 'deli' ? 'one serving order' : 'one reading of the five pages';
+    openBubble('<p class="speech" id="sheetTitle">' + w.meet + (can ? ' Will you make this your premiere?' : ' The beach can’t be reached just now, so a premiere can’t be kept.') + '</p>' + prizeRow()
+      + '<p class="offer">' + (can ? '<b>Premiere:</b> ' + one + ', the same for everyone, timed from the moment you begin; won, your time goes on this level’s board. <b>Just play:</b> no clock, as often as you like, nothing kept; and this level’s premiere is gone, on this phone.'
+        : '<b>Just play</b> has no clock and keeps nothing, and this level’s premiere is then gone, on this phone. Or come back when the beach answers.') + '</p>',
+      '<div class="row">' + (can ? '<button class="btn primary grow" data-act="premiere">Premiere</button>' : '') + '<button class="btn grow" data-act="just">Just play</button>' + (can ? '' : '<button class="btn grow" data-act="later">Not now</button>') + '</div>', b => {
+        if (b.dataset.act === 'premiere') openNameStep();
+        else if (b.dataset.act === 'just') { S.met[LV.stop] = 'played'; persist(); closeSheet(); $('#state').textContent = stateWords(); buildScene(); renderFoot(); openCount(); }
+        else closeSheet();
+      });
+  }
+  const safeName = v => String(v || '').replace(/[^a-z0-9_ -]/gi, '').replace(/\s+/g, ' ').trim().slice(0, 32);
+  /* THE PREMIERE'S NAME, asked before it begins: the name this phone plays under, else one made up, else the player's own */
+  function openNameStep() {
+    const w = lvw(), V = window.beachVoice, have = safeName((plug() && plug().name()) || get('name'));
+    openSheet('<h2 id="sheetTitle">Your premiere of ' + w.reward.name + '</h2>'
+      + '<label class="namebox"><span>Your name on the board</span><input id="pname" maxlength="32" autocomplete="nickname" autocapitalize="off" spellcheck="false" value="' + have + '" placeholder="a name of your own"></label>'
+      + '<p class="premiere-note">A name the beach already knows is asked for its key. A new one is made with a key of its own, shown to you at the end. The clock starts as you begin, and my challenge is read on it.</p>'
+      + '<p class="small" id="pstate"></p>'
+      + '<div class="row"><button class="btn primary grow" data-act="begin">Begin the premiere</button><button class="btn grow" data-act="back">Back</button></div>', b => {
+        if (b.dataset.act === 'back') { closeSheet(); openOffer(); return; }
+        if (b.dataset.act !== 'begin' || b.disabled) return;
+        const box = $('#pname'), st = $('#pstate'), name = safeName(box && box.value);
+        if (!V || !V.enter) { st.textContent = 'The beach can’t be reached just now. Your premiere waits.'; return; }
+        b.disabled = true; st.textContent = 'Asking the beach…';
+        V.enter({ field: GAME, name: name || undefined }).then(r => {
+          if (!r || !r.ok) { b.disabled = false; st.textContent = r && r.quiet ? 'Not begun: the key for ' + (name || 'that name') + ' was not given. Your premiere waits.' : 'The beach did not answer (' + ((r && r.error) || 'no answer') + '). Your premiere waits.'; return; }
+          put('name', r.name);
+          const had = r.standing && r.mirror && plug() ? String(plug().lineAt(r.mirror, LV.stop) || '').trim() : '';
+          if (had) { hadPremiere(r.name, had); return; }
+          startPremiere({ name: r.name, made: !!r.made });
+        }, e => { b.disabled = false; st.textContent = 'The beach did not answer (' + ((e && e.message) || 'no answer') + '). Your premiere waits.'; });
+      }, false, () => { closeSheet(); });
+    if (!have && V && V.propose) V.propose().then(n => { const box = $('#pname'); if (box && !box.value) box.value = safeName(n); }).catch(() => {});
+  }
+  /* a name whose mirror already holds a line at this level had its premiere there, on whatever phone */
+  function hadPremiere(name, had) {
+    const won = /^\s*FINISHED\s+(\d+(?:\.\d+)?)/i.exec(had);
+    S.met[LV.stop] = won ? 'won' : 'spent'; if (won) S.prem[LV.stop] = (+won[1]).toFixed(2); persist();
+    $('#state').textContent = stateWords();
+    buildScene(); renderFoot();
+    openSheet('<h2 id="sheetTitle">This premiere was had</h2><p>' + safeName(name) + ' met ' + lvw().reward.name + ' before' + (won ? ', and won it: FINISHED ' + S.prem[LV.stop] + 's.' : '.') + ' Every go now is just play, with no clock.</p>'
+      + '<div class="row"><button class="btn primary grow" data-act="play">Play</button></div>', () => { closeSheet(); openCount(); }, false, closeSheet);
+  }
+  /* THE PREMIERE BEGINS: the level as everyone meets it, the clock from this moment, the challenge read on it, the ghost raced */
+  function startPremiere(prem) {
+    closeSheet(); clearTimeout(resultT); outToken++; outBusy = false;
+    premiere = prem; S.met[LV.stop] = 'spent'; persist();              // begun is spent, unless it is won
+    LV = ENGINE.level(stopOf());
+    phase = 'ready'; s = ENGINE.start(LV); moves = []; queue = []; proof = ''; keptSlot = ''; keepable = false; pad = -1;
+    curMood = '';
+    renderFoot(); buildScene(); render(); setBoard();
+    loadGhost();
+    begin();
+    openCount();
+  }
+  /* a premiere left before its end is spent, as a lost one is */
+  function openLeave(then) {
+    openSheet('<h2 id="sheetTitle">Your premiere is running</h2><p>Leave it now and it is spent: every go at this level after is just play, with no clock.</p>'
+      + '<div class="row"><button class="btn primary grow" data-act="stay">Keep playing</button><button class="btn grow" data-act="leave">Leave it</button></div>', b => {
+        if (b.dataset.act === 'stay') closeSheet();
+        else if (b.dataset.act === 'leave') { const prem = premiere; premiere = null; S.met[LV.stop] = 'spent'; persist(); spent(prem); closeSheet(); newLevel(S.li); if (then) then(); }
+      }, false, closeSheet);
+  }
+  function openBubble(words, buttons, onBtn, dismiss) {
+    openSheet('<div class="bin">' + words + '</div>' + buttons, onBtn, false, dismiss || closeSheet);
+    sheet.classList.add('bubble');
+    placeBubble();
+  }
+  function placeBubble() {
+    if (sheet.hidden || !sheet.classList.contains('bubble') || !countEl) return;
+    const g = countEl.getBoundingClientRect(), vw = innerWidth, vh = innerHeight, bin = card.querySelector('.bin');
+    const w = Math.min(520, vw - 20), mid = g.left + g.width * .5, left = Math.max(10, Math.min(vw - w - 10, mid - 60));
+    card.style.left = left + 'px'; card.style.width = w + 'px'; card.style.top = '0px';
+    if (bin) bin.style.maxHeight = '';
+    let h = card.offsetHeight;
+    const above = g.top - 18, below = vh - g.bottom - 18;
+    const where = h <= above ? 'above' : h <= below ? 'below' : above >= below ? 'above' : 'below';
+    const room = where === 'below' ? below : above;
+    if (h > room && bin) { bin.style.maxHeight = Math.max(90, bin.offsetHeight - (h - room)) + 'px'; h = card.offsetHeight; }
+    sheet.classList.remove('above', 'below'); sheet.classList.add(where);
+    card.style.top = (where === 'below' ? g.bottom + 14 : Math.max(8, g.top - 14 - h)) + 'px';
+    card.style.setProperty('--tx', Math.max(22, Math.min(w - 22, mid - left)) + 'px');
+  }
+  let sheetDismiss = null;
+  function openSheet(html, onBtn, light, dismiss) {
+    if (pad >= 0 && !html.includes('id="kshow"')) pad = -1;
+    sheet.classList.remove('bubble', 'above', 'below'); card.removeAttribute('style');
+    card.innerHTML = html; sheet.classList.toggle('light', !!light); sheet.hidden = false;
+    sheetDismiss = dismiss || null;
+    card.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled && onBtn) onBtn(b); };
+    const f = card.querySelector('button:not([disabled])'), ua = navigator.userActivation;
+    if (f && (!ua || ua.isActive)) f.focus({ preventScroll: true });   // in the plug's frame, focus may only follow a touch
+  }
+  function closeSheet() { sheet.hidden = true; card.innerHTML = ''; sheetDismiss = null; sheet.classList.remove('bubble', 'above', 'below'); card.removeAttribute('style'); }
+  let downOnBackdrop = false;
+  sheet.addEventListener('pointerdown', e => { downOnBackdrop = e.target === sheet; });
+  sheet.addEventListener('click', e => { const ok = e.target === sheet && downOnBackdrop; downOnBackdrop = false; if (ok && sheetDismiss) sheetDismiss(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden && sheetDismiss) sheetDismiss(); });
+
+  // ── the title and the keys at the top ──
+  function render() {
+    $('#lvlName').textContent = lvw().reward.name;
+    $('#keysBtn').innerHTML = LEVELS.map((l, i) => keySvg((S.solved[l.id] ? 'won' : '') + (i === S.li ? ' cur' : ''))).join('');
+    invite();
+  }
+  // ── touch ──
+  function bindScene() {
+    const c = svg.querySelector('#countG'), p = svg.querySelector('#prize');
+    if (c) { c.addEventListener('click', openCount); c.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCount(); } }); }
+    if (p) {
+      const tap = () => { if (dragging) return; if (needOffer()) openOffer(); else if (phase !== 'done' && complete()) lay(); else openCount(); };
+      p.addEventListener('click', tap); p.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } });
+    }
+  }
+  // a touch anywhere else on the scene, at a level not yet met, brings the offer back
+  svg.addEventListener('click', e => { if (e.target.closest && e.target.closest('#countG, #prize')) return; if (needOffer() && sheet.hidden) openOffer(); });
+  let dragging = false;
+  function bindCard() {
+    foot.querySelectorAll('.slot').forEach(b => b.addEventListener('click', () => chooseFor(+(b.dataset.slot !== undefined ? b.dataset.slot : b.dataset.place))));
+    foot.querySelector('[data-act="reset"]').addEventListener('click', () => { if (outBusy) return; if (timed() && phase === 'play') openLeave(); else newLevel(S.li); });
+    // the card itself can be carried onto the prize
+    const cx = $('#cardx');
+    let st = null, ghostCard = null;
+    cx.addEventListener('pointerdown', e => { if (e.target.closest('button') || needOffer() || !complete()) return; st = {x: e.clientX, y: e.clientY, id: e.pointerId}; try { cx.setPointerCapture(e.pointerId); } catch (er) {} });
+    cx.addEventListener('pointermove', e => {
+      if (!st || st.id !== e.pointerId) return;
+      if (!ghostCard && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 10) { ghostCard = cx.cloneNode(true); ghostCard.removeAttribute('id'); ghostCard.classList.add('ghost'); ghostCard.style.width = cx.offsetWidth + 'px'; document.body.appendChild(ghostCard); dragging = true; }
+      if (ghostCard) { ghostCard.style.left = e.clientX + 'px'; ghostCard.style.top = e.clientY + 'px'; const pz = $('#prize'), r = pz.getBoundingClientRect(); pz.classList.toggle('hot', e.clientX > r.left - 10 && e.clientX < r.right + 10 && e.clientY > r.top - 10 && e.clientY < r.bottom + 10); }
+    });
+    const endDrag = e => {
+      if (!st || st.id !== e.pointerId) return;
+      st = null; if (!ghostCard) return;
+      ghostCard.remove(); ghostCard = null; setTimeout(() => { dragging = false; }, 50);
+      const pz = $('#prize'); if (!pz) return;
+      const r = pz.getBoundingClientRect(), hit = e.type === 'pointerup' && e.clientX > r.left - 10 && e.clientX < r.right + 10 && e.clientY > r.top - 10 && e.clientY < r.bottom + 10;
+      pz.classList.remove('hot');
+      if (hit) lay();
+    };
+    cx.addEventListener('pointerup', endDrag); cx.addEventListener('pointercancel', endDrag);
+  }
+  $('#keysBtn').addEventListener('click', openAbout);
+
+  // ── each level its own board, of its premieres won ──
+  function setBoard() {
+    const has = ENGINE.STOPS.indexOf(stopOf()) >= 0, b = $('#board');
+    $('#board-wrap').hidden = !has;
+    if (!has) return;
+    $('#board-what').textContent = lvw().reward.name + ': premieres won, the fastest first';
+    if (b.getAttribute('at') !== stopOf()) { b.setAttribute('at', stopOf()); if (b.refresh) b.refresh(); }
+  }
+  $('#board-all').addEventListener('click', function () {
+    const b = $('#board'), all = b.getAttribute('n') !== '5';
+    b.setAttribute('n', all ? '5' : '100'); this.textContent = all ? 'Show all' : 'Show the top five';
+    if (b.refresh) b.refresh();
+  });
+  /* the wave: who came when, and where you stood in it (it ranks nobody) */
+  const ord = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+  function wave() {
+    if (!plug()) return;
+    plug().wave().then(w => {
+      if (!w || !w.ok || !w.count) return;
+      const me = plug().name() || get('name') || '';
+      let at = -1;
+      w.players.forEach((p, i) => { if (p.name === me) at = i; });
+      $('#wave').textContent = 'The wave: ' + w.count + (w.count === 1 ? ' player has' : ' players have') + ' kept a run here' + (at >= 0 ? '; you were the ' + ord(at + 1) + ' to come' : '') + '.';
+    }).catch(() => {});
+  }
+  /* the ghost, in a premiere: the level's best premiere (or the one a challenge link names), re-run beside yours */
+  let ghostAsked = !!(askedStop && ghostSlot);
+  function ghostWords() {
+    if (!ghost) return '';
+    if (ENGINE.finished(ghost.lv, ghost.s)) return 'racing ' + ghost.name + ': done at ' + ENGINE.timeWords(ghost.s.step) + ' s';
+    return 'racing ' + ghost.name + (ghost.lv.kind === 'ledger' ? ': page ' + nw(Math.min(5, ghost.s.pg + 1)) + ' of five' : '');
+  }
+  function ghostFrom(name, proofText) {
+    const r = ENGINE.decode(proofText); if (!r || r.day !== stopOf() || !ENGINE.rerun(proofText).ok) return;
+    const at = {}; r.moves.forEach(m => { at[Math.floor(m / ENGINE.M)] = m % ENGINE.M; });
+    const glv = ENGINE.level(r.day);
+    ghost = { name: safeName(name) || 'a visitor', moves: at, lv: glv, s: ENGINE.start(glv) };
+    if (phase === 'play') while (ghost.s.step < s.step && !ENGINE.over(ghost.s)) ghost.s = ENGINE.step(glv, ghost.s, ghost.moves[ghost.s.step] || 0);   // it arrived late: catch it up
+  }
+  function loadGhost() {
+    ghost = null;
+    if (!plug() || !timed() || ENGINE.STOPS.indexOf(stopOf()) < 0) return;
+    const stop = stopOf(), take = (name, text) => { if (stopOf() === stop && timed()) ghostFrom(name, text); };
+    if (ghostAsked && askedStop === +stop) {
+      ghostAsked = false;
+      plug().room({ n: 500 }).then(r => { const hit = r && r.ok ? r.lines.filter(x => x.slot === ghostSlot)[0] : null; if (hit) take(hit.name || 'a visitor', hit.proof); }).catch(() => {});
+    } else plug().top({ at: stop, n: 1, verify: window.checkRun }).then(b => { if (b && b.ok && b.top[0] && b.top[0].proof) take(b.top[0].name, b.top[0].proof.text); }).catch(() => {});
+  }
+  if (plug()) plug().law().then(l => { if (l && l.ok !== false) LAW = l; });
+
+  // ── sound and touch, which can be turned off ──
+  let soundOn = get('sound') !== 'off', audio = null;
+  const soundLabel = () => { $('#sound').textContent = soundOn ? 'Sound on' : 'Sound off'; };
+  $('#sound').addEventListener('click', () => { soundOn = !soundOn; put('sound', soundOn ? 'on' : 'off'); soundLabel(); });
+  function tone(f, ms) {
+    if (!soundOn) return;
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); const o = audio.createOscillator(), v = audio.createGain();
+      o.frequency.value = f; v.gain.value = 0.04; o.connect(v); v.connect(audio.destination); o.start(); o.stop(audio.currentTime + ms / 1000); } catch (e) {}
+  }
+  function buzz() { tone(150, 160); if (soundOn && navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} }
+
+  // ── begin: the level you are on (the first, for a newcomer), the Count's offer or challenge, and the loop ──
+  /* the scene is laid out to fill the stage: again whenever the stage changes size, but never under a finger or a walk */
+  let resizeT = 0;
+  function relayout() {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => {
+      const st = $('#stage'), size = st.clientWidth + 'x' + st.clientHeight;
+      if (dragging || size === laidFor) return;
+      if (outBusy || phase === 'done') { fitScene(); placeBubble(); return; }
+      buildScene(); placeBubble();
+    }, 150);
+  }
+  window.hotelState = () => ({ li: S.li, stop: stopOf(), kind: LV.kind, phase, premiere: !!premiere, step: s.step, txt: s.txt.slice(), dl: s.dl.slice(), pg: s.pg, hold: s.hold, won: s.won, lost: s.lost, v: s.v,
+    who: LV.who || null, target: LV.s || null, pages: LV.pages ? LV.pages.map(p => p.id) : null, met: Object.assign({}, S.met), solved: Object.assign({}, S.solved), busy: outBusy, moves: moves.length });
+  soundLabel();
+  LV = ENGINE.variant(stopOf(), chance()); s = ENGINE.start(LV);
+  newLevel(S.li, true); wave();
+  addEventListener('resize', relayout);
+  if (window.ResizeObserver) new ResizeObserver(relayout).observe($('#stage'));
+  requestAnimationFrame(t => { last = t; requestAnimationFrame(loop); });
+})();
+</script>
+</body>
+</html>
