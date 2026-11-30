@@ -143,8 +143,9 @@ try {
     return 'the beach answered ' + beach + '; example.com refused';
   });
   await check('a touch starts a run, and a minute of its clock passes with nothing thrown', async () => {
-    const canvas = await f.$('canvas');
-    assert(canvas, 'no canvas to touch');
+    /* a canvas game is touched on its canvas; a game drawn in SVG (The Genie's Maze, 30 Nov 2026) on its scene */
+    const canvas = (await f.$('canvas')) || (await f.$('svg#scene')) || (await f.$('main svg, .stage svg, svg[role]'));
+    assert(canvas, 'no canvas or scene to touch');
     await canvas.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true });
     for (let i = 0; i < 65; i++) await page.clock.runFor(1000);
     const thrown = errors.filter((e) => !/Failed to load resource|favicon|ERR_|net::|example\.com/i.test(e));   // example.com: refused above, on purpose
