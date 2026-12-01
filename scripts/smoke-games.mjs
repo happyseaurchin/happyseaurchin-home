@@ -164,14 +164,19 @@ try {
       const b = E.bot(E.level(day)), proof = E.encode(day, b.steps, b.moves), r = E.rerun(proof);
       const line = L.board.word === 'FINISHED' ? 'FINISHED ' + r.time + 's' : L.board.word + ' ' + r.steps;
       const out = await g.result({ at: day, line, proof, tries: '1' });
-      return { out, made: g.made(), again: g.made(), name: g.name() };
+      /* a page carrying the plug's <beach-claim> has the card say the key, and made() then hands back nothing (pscale-beach
+         #121, 1 Dec 2026, lane game.3): the key is read from the card there */
+      const card = document.querySelector('beach-claim'), shown = card && card.querySelector('.key');
+      const made = g.made() || (shown ? { name: out.name, key: shown.textContent.trim() } : null);
+      return { out, made, again: g.made(), name: g.name() };
     });
     const held = writes - before;
     assert(kept.out && kept.out.ok, 'result: ' + JSON.stringify(kept.out));
     assert(kept.out.made && kept.out.said, 'not made and said: ' + JSON.stringify(kept.out));
-    /* a key made for a newcomer is three words and two digits; the beach's plug has made them digits first since late
-       November 2026 ('44-octave-mettled-edged'), so either order is the made key (29 Nov 2026, lane bridge-factory.1) */
-    assert(kept.made && kept.made.name === kept.out.name && /^(?:[a-z]+-[a-z]+-[a-z]+-\d\d|\d\d-[a-z]+-[a-z]+-[a-z]+)$/.test(kept.made.key || ''), 'made() gave ' + JSON.stringify(kept.made));
+    /* a key made for a newcomer was three words and two digits, digits first since late November 2026
+       ('44-octave-mettled-edged'; 29 Nov 2026, lane bridge-factory.1), and is three digits and two words from 1 December
+       2026 ('472-amber-otter', pscale-beach #121, at David's word): every one of those shapes is the made key */
+    assert(kept.made && kept.made.name === kept.out.name && /^(?:[a-z]+-[a-z]+-[a-z]+-\d\d|\d\d-[a-z]+-[a-z]+-[a-z]+|[1-9]\d\d-[a-z]+-[a-z]+)$/.test(kept.made.key || ''), 'made() gave ' + JSON.stringify(kept.made));
     assert(kept.again === null, 'made() said the key twice');
     assert(kept.name === kept.out.name, 'the device signs as ' + kept.name);
     await page.clock.runFor(200);
