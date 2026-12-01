@@ -4246,3 +4246,287 @@
     open(t);
   });
 })();
+
+/* ── THE IDLE STOP (siteLive) — lane cr-costs.1, 30 Nov 2026, at David's word ('yes, do step 1 as a PR'): a page
+ * stops reading the beach after about ten minutes with no tap, key or scroll, and says 'paused, tap to refresh', one
+ * shared check in the script every page already loads. The burn family's first counts found the home beach read
+ * about half a million times in seven days, most of it by pages left open and polling with nobody there (one tab
+ * watching one world sent 143,944 reads); every read is a function call and storage commands, billed by the million.
+ *
+ * A read is a GET this page makes to a beach (<origin>[/w/<table>]/.well-known/pscale-beach, or any address on a
+ * beach. host) or to this site's own /api/. While someone is here, reads go as they always did. Someone is here
+ * while they tap, type, turn the wheel, touch or move the pointer, when the tab comes back into view, while the page
+ * is speaking or playing aloud, and while it keeps the screen awake (a stage or a room shown on a wall, a voice
+ * listening: stage, stack and verso hold a wake lock for that); a page's own synthetic events, and a pointer standing
+ * still, are no one. A page framed in another of this site's pages shares its person: a sign in either counts for
+ * both. After ten minutes of none, the next read finds the page paused, and from then each read waits: a newer read
+ * at the same address answers the ones waiting there from earlier with what the beach last said to this page at that
+ * address, so a page that polls keeps its rhythm and nothing leaves the device; and a button at the foot says
+ * 'Paused · tap to refresh'. The first sign of someone sends the waiting reads, once for each address, and the page
+ * shows what is new at once. A page that never reads again never pauses and never shows the button. Writes are never
+ * held, and a waiting read the page gives up on (its signal aborts) is let go as fetch would let it go.
+ *
+ * window.siteLive = { after, paused(), wake(), quiet(), saved }. after is the quiet that pauses, in milliseconds: ten
+ * minutes, and Infinity never pauses (the hook for liveness by level, keel's plex, where a paying member's pages may
+ * stay live longer). quiet() is how long since the last sign of someone; saved counts the reads this page did not
+ * send. The page hears 'site:paused' and 'site:awake' on window. Its note is docs/pages/theme-js-sitelive.md. */
+(function(){
+  'use strict';
+  if (!window.fetch || window.siteLive) return;
+  var next = window.fetch;
+  /* a read waiting under a second is the same moment's (two parts of a page asking at once), and waits on with the newest */
+  var SAME = 1000, PER = 8, ALL = 120, ECHO_ONE = 1 << 20, ECHO_ALL = 8 << 20, SEEN_MAX = 4000;
+  var last = Date.now(), asleep = false, saved = 0, mx = NaN, my = NaN;
+  var SEEN = new Map(), ECHO = new Map(), HELD = new Map(), echoBytes = 0;
+
+  var live = {
+    after: 10 * 60 * 1000,
+    paused: function(){ return asleep; },
+    wake: function(){ last = Date.now(); if (asleep) wake(); },
+    quiet: function(){ return Date.now() - last; }
+  };
+  Object.defineProperty(live, 'saved', { enumerable: true, get: function(){ return saved; } });
+  window.siteLive = live;
+
+  /* the address a read is kept under, a beach's or this site's own /api/'s, or '' for anything else; a cache-breaking
+   * _t is no part of it */
+  function keyOf(input, init){
+    try {
+      var url = '', method = 'GET';
+      if (typeof input === 'string') url = input;
+      else if (typeof URL !== 'undefined' && input instanceof URL) url = input.href;
+      else if (typeof Request !== 'undefined' && input instanceof Request) { url = input.url; method = input.method; }
+      if (init && init.method) method = String(init.method);
+      if (!url || !/^get$/i.test(method)) return '';
+      var u = new URL(url, location.href);
+      if (!/^https?:$/.test(u.protocol)) return '';
+      if (!(/\/\.well-known\/pscale-beach$/.test(u.pathname) || /(^|\.)beach\./.test(u.hostname) ||
+            (u.origin === location.origin && /^\/api\//.test(u.pathname)))) return '';
+      u.searchParams.delete('_t'); u.hash = '';
+      return u.href;
+    } catch(e){ return ''; }
+  }
+
+  /* someone is here */
+  function poke(e){
+    if (e){
+      if (e.isTrusted === false) return;
+      if (e.type === 'visibilitychange' && document.hidden) return;
+      if (e.type === 'pointermove'){
+        if (e.screenX === mx && e.screenY === my) return;
+        mx = e.screenX; my = e.screenY;
+      }
+    }
+    last = Date.now();
+    if (asleep) wake();
+    share();
+  }
+  /* a page and the pages framed in it (a presentation's slides, the eye's pages) are with the same person: a sign in
+   * either counts for both, and wakes whichever was paused, at most once a second, wherever the frame is this site's */
+  var shared = 0;
+  function share(){
+    var now = Date.now();
+    if (now - shared < 1000) return;
+    shared = now;
+    try { var p = window.parent; if (p && p !== window && p.siteLive) p.siteLive.wake(); } catch(e){}
+    var fr = document.getElementsByTagName('iframe');
+    for (var i = 0; i < fr.length; i++){
+      try { var w = fr[i].contentWindow; if (w && w.siteLive && w.siteLive.paused()) w.siteLive.wake(); } catch(e){}
+    }
+  }
+  ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'focusin'].forEach(function(t){
+    window.addEventListener(t, poke, { capture: true, passive: true });
+  });
+  window.addEventListener('focus', poke);
+  window.addEventListener('pageshow', poke);
+  document.addEventListener('visibilitychange', poke);
+
+  /* a page speaking or playing aloud has someone listening, and one keeping the screen awake someone watching */
+  var LOCKS = [];
+  try {
+    var W = navigator.wakeLock;
+    if (W && typeof W.request === 'function'){
+      var ask = W.request;
+      W.request = function(){ return ask.apply(W, arguments).then(function(s){ LOCKS.push(s); return s; }); };
+    }
+  } catch(e){}
+  function kept(){
+    LOCKS = LOCKS.filter(function(s){ return s && !s.released; });
+    if (LOCKS.length) return true;
+    try { if (window.speechSynthesis && window.speechSynthesis.speaking) return true; } catch(e){}
+    var m = document.querySelectorAll('audio,video');
+    for (var i = 0; i < m.length; i++) if (!m[i].paused && !m[i].ended && !m[i].muted) return true;
+    return false;
+  }
+  function away(){
+    var after = Number(live.after);
+    if (!(after > 0) || !isFinite(after) || Date.now() - last < after) return false;
+    if (kept()){ last = Date.now(); return false; }
+    try { var t = window.top; if (t && t !== window && t.siteLive && t.siteLive.quiet() < after) return false; } catch(e){}
+    return true;
+  }
+
+  /* what the beach last said at an address this page reads again and again */
+  function forget(key){ var e = ECHO.get(key); if (e){ echoBytes -= e.buf.byteLength; ECHO.delete(key); } }
+  function remember(key, r){
+    if (!r || r.status !== 200) return;
+    var c; try { c = r.clone(); } catch(e){ return; }
+    c.arrayBuffer().then(function(buf){
+      forget(key);
+      if (buf.byteLength > ECHO_ONE) return;
+      var hs = []; try { r.headers.forEach(function(v, k){ hs.push([k, v]); }); } catch(e){}
+      ECHO.set(key, { buf: buf, status: r.status, statusText: r.statusText, headers: hs });
+      echoBytes += buf.byteLength;
+      while (echoBytes > ECHO_ALL && ECHO.size) forget(ECHO.keys().next().value);
+    }, function(){});
+  }
+  function echo(e){ return new Response(e.buf, { status: e.status, statusText: e.statusText, headers: e.headers }); }
+  function send(key, input, init){
+    return next.call(window, input, init).then(function(r){
+      if ((SEEN.get(key) || 0) > 1) remember(key, r);
+      return r;
+    });
+  }
+
+  /* the waiting reads */
+  function aborted(sig){
+    if (sig && sig.reason !== undefined) return sig.reason;
+    try { return new DOMException('The operation was aborted.', 'AbortError'); }
+    catch(e){ var x = new Error('The operation was aborted.'); x.name = 'AbortError'; return x; }
+  }
+  function untie(h){ if (h.sig && h.off) h.sig.removeEventListener('abort', h.off); }
+  function letGo(h){ untie(h); h.done = true; }                      // unanswered, as a read cut off would be
+  function hold(key, input, init){
+    var sig = (init && init.signal) || (typeof Request !== 'undefined' && input instanceof Request ? input.signal : null);
+    if (sig && sig.aborted) return Promise.reject(aborted(sig));
+    saved++;
+    var now = Date.now(), list = HELD.get(key) || [], e = ECHO.get(key);
+    if (e) list = list.filter(function(h){
+      if (now - h.at < SAME) return true;
+      letGo(h); h.ok(echo(e)); return false;
+    });
+    var h = { at: now, input: input, init: init, sig: sig, done: false };
+    var p = new Promise(function(ok, no){ h.ok = ok; h.no = no; });
+    if (sig){
+      h.off = function(){
+        if (h.done) return;
+        h.done = true;
+        var l = HELD.get(key), i = l ? l.indexOf(h) : -1;
+        if (i >= 0){ l.splice(i, 1); if (!l.length) HELD.delete(key); }
+        h.no(aborted(sig));
+      };
+      sig.addEventListener('abort', h.off);
+    }
+    list.push(h);
+    while (list.length > PER) letGo(list.shift());
+    HELD.set(key, list);
+    var n = 0; HELD.forEach(function(l){ n += l.length; });
+    while (n > ALL){
+      var oldest = null, at = Infinity;
+      HELD.forEach(function(l, k){ if (l.length && l[0].at < at){ at = l[0].at; oldest = k; } });
+      if (oldest === null) break;
+      var l = HELD.get(oldest); letGo(l.shift()); n--;
+      if (!l.length) HELD.delete(oldest);
+    }
+    show();
+    return p;
+  }
+  function sleep(){
+    asleep = true;
+    try { window.dispatchEvent(new CustomEvent('site:paused')); } catch(e){}
+  }
+  function wake(){
+    asleep = false;
+    hide();
+    var all = HELD; HELD = new Map();
+    all.forEach(function(list, key){
+      list = list.filter(function(h){ return !h.done; });
+      if (!list.length) return;
+      var top = list[list.length - 1], init = top.init;
+      if (init && init.signal){ init = Object.assign({}, init); delete init.signal; }
+      saved--;
+      send(key, top.input, init).then(function(r){
+        var open = list.filter(function(h){ return !h.done; });
+        open.forEach(function(h, i){ untie(h); h.done = true; h.ok(i === open.length - 1 ? r : r.clone()); });
+      }, function(err){
+        list.forEach(function(h){ if (!h.done){ untie(h); h.done = true; h.no(err); } });
+      });
+    });
+    try { window.dispatchEvent(new CustomEvent('site:awake')); } catch(e){}
+  }
+
+  window.fetch = function(input, init){
+    var key = keyOf(input, init);
+    if (!key) return next.call(window, input, init);
+    if (SEEN.size > SEEN_MAX) SEEN.clear();
+    SEEN.set(key, (SEEN.get(key) || 0) + 1);
+    if (asleep || away()){
+      if (!asleep) sleep();
+      return hold(key, input, init);
+    }
+    return send(key, input, init);
+  };
+
+  /* the button: dark in both registers, at the foot, above the page and below the beach's own button */
+  var CSS =
+    '.site-live{position:fixed;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:2147483000;' +
+      'display:flex;justify-content:center;margin:0;padding:0;pointer-events:none}' +
+    '.site-live button{pointer-events:auto;display:inline-flex;align-items:center;gap:10px;max-width:100%;box-sizing:border-box;' +
+      'min-height:44px;margin:0;padding:10px 18px;border-radius:999px;border:1px solid rgba(244,243,238,.34);background:#1b1d22;' +
+      'color:#f4f3ee;cursor:pointer;font:600 14px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;' +
+      'text-align:left;text-transform:none;box-shadow:0 10px 30px rgba(0,0,0,.38);transition:opacity .3s ease;' +
+      '-webkit-tap-highlight-color:transparent}' +
+    '.site-live button:hover{background:#262931}' +
+    '.site-live button:focus-visible{outline:3px solid #33c2d2;outline-offset:3px}' +
+    '.site-live svg{flex:none;width:14px;height:14px}' +
+    '.site-live.is-going button{opacity:0}' +
+    '@media (prefers-reduced-motion:reduce){.site-live button{transition:none}}';
+  var box = null, btn = null, showT = 0, goneT = 0;
+  function words(){
+    var m = Math.round(Number(live.after) / 60000);
+    return 'No tap, key or scroll here for ' + (m >= 2 ? m + ' minutes' : m === 1 ? 'a minute' : 'a while') +
+      ', so this page stopped reading the beach (' + saved + (saved === 1 ? ' read' : ' reads') +
+      ' not sent). Anything you do here starts it again.';
+  }
+  function show(){
+    if (!document.body) return;
+    if (!box){
+      var st = document.createElement('style');
+      st.setAttribute('data-site-live', '');
+      st.textContent = CSS;
+      (document.head || document.documentElement).appendChild(st);
+      box = document.createElement('div');
+      box.className = 'site-live';
+      box.setAttribute('role', 'status');
+    }
+    if (box.parentNode !== document.body) document.body.appendChild(box);
+    clearTimeout(goneT);
+    box.classList.remove('is-going');
+    if (btn && btn.parentNode === box){ btn.title = words(); return; }
+    clearTimeout(showT);
+    /* the status region stands empty a moment first, so a screen reader hears the words arrive */
+    showT = setTimeout(function(){
+      if (!asleep) return;
+      if (!btn){
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true" focusable="false"><rect x="2.2" y="1.5" width="3.4" height="11" rx="1" fill="#e7b24c"/>' +
+          '<rect x="8.4" y="1.5" width="3.4" height="11" rx="1" fill="#e7b24c"/></svg><span>Paused · tap to refresh</span>';
+        btn.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); live.wake(); });
+      }
+      btn.title = words();
+      box.appendChild(btn);
+    }, 60);
+  }
+  /* it fades and stays a moment, so the tap that woke the page lands on it and not on what lies beneath */
+  function hide(){
+    clearTimeout(showT);
+    if (!box || !btn || btn.parentNode !== box) return;
+    box.classList.add('is-going');
+    clearTimeout(goneT);
+    goneT = setTimeout(function(){
+      if (!asleep && btn.parentNode === box) box.removeChild(btn);
+      box.classList.remove('is-going');
+    }, 1200);
+  }
+})();

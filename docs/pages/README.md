@@ -136,6 +136,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [theme-js-site-pages](theme-js-site-pages.md) | `theme.js` site pages | the site's own pages on the beach (19 Nov 2026, lane eye.15, at David's 'Yes, go ahead' to weft's reading of his 'the go menu for the site and the per… |
 | [theme-js-sitehand](theme-js-sitehand.md) | `theme.js` siteHand | the code card, handing a page on in person (17 Nov 2026, lane kernel-tidy.1, thread 49; |
 | [theme-js-sitekeys](theme-js-sitekeys.md) | `theme.js` siteKeys | the keys this device keeps, never in plain text (5 Nov 2026, the doors' battery §8 item 20; |
+| [theme-js-sitelive](theme-js-sitelive.md) | `theme.js` siteLive | the idle stop, for every page (30 Nov 2026, lane cr-costs.1, at David's 'yes, do step 1 as a PR'; |
 | [theme-js-sitepass](theme-js-sitepass.md) | `theme.js` sitePass | the pass at a members' beach, for every page (5 Nov 2026, the doors' battery §8 item 19; |
 | [thread-schematic](thread-schematic.md) | `thread-schematic.html` | the thread's crafted page (9 Nov 2026, lane threads.snazzy), at `/thread-schematic`, its Snazzy view once its law names it at 6 (`/schematic/thread` i… |
 | [threads](threads.md) | `threads.html` | the threads proposal (22 Oct 2026), at `/threads`: |
