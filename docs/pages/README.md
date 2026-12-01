@@ -11,10 +11,13 @@ Each note is what a session needs before it touches that file: what the page is,
 | [animations-before-it-breaks](animations-before-it-breaks.md) | `animations/before-it-breaks.html` | Before It Breaks (27 Oct 2026): |
 | [animations-endosystemics-in-practice](animations-endosystemics-in-practice.md) | `animations/endosystemics-in-practice.html` | Endosystemics in Practice (29 Oct 2026): |
 | [animations-fields-factories-services](animations-fields-factories-services.md) | `animations/fields-factories-services.html` | Fields, factories, services (24 Nov 2026), at `/animations/fields-factories-services`: keel's chart of ten rich economies, 1800 to 2025, as shares of output from agriculture, industry and services |
+| [animations-index](animations-index.md) | `animations/index.html` | the gallery, at `/animations`, read live from the beach’s `animations` block on every visit: the films at the root lead, every other group is a shelf, and a group nested in a shelf and voiced like one (‘Name — line’) is a shelf of its own within it… |
 | [animations-nearly-there](animations-nearly-there.md) | `animations/nearly-there.html` | Nearly There (24 Oct 2026), at `/animations/nearly-there` (`/nearly-there` redirects there, `vercel.json`): |
 | [animations-ride-the-barrel](animations-ride-the-barrel.md) | `animations/ride-the-barrel.html` | Ride the Barrel (27 Oct 2026): |
 | [animations-silo-buster-path](animations-silo-buster-path.md) | `animations/silo-buster-path.html` | Silo Buster Path (24 Oct 2026): |
 | [animations-survive-then-thrive](animations-survive-then-thrive.md) | `animations/survive-then-thrive.html` | Survive Then Thrive (29 Oct 2026): |
+| [animations-the-classic-throat](animations-the-classic-throat.md) | `animations/the-classic-throat.html` | The Classic Throat (1 Dec 2026), at `/animations/the-classic-throat`: keel’s plate of Batic, Dutykh and Sukaiti’s no-go result for one-pressure wormholes, read against the horn, spindle and ring torus, a fourth plate… |
+| [animations-the-throat-as-threshold](animations-the-throat-as-threshold.md) | `animations/the-throat-as-threshold.html` | The Throat as Threshold (1 Dec 2026), at `/animations/the-throat-as-threshold`: keel’s companion to The Classic Throat, the same shapes read as processes in time, provisional and never definitive… |
 | [animations-what-the-beach-gives](animations-what-the-beach-gives.md) | `animations/what-the-beach-gives.html` | What the Beach Gives (6 Nov 2026), at `/animations/what-the-beach-gives` (`/gives` and `/what-the-beach-gives` redirect there, `vercel.json`; |
 | [api](api.md) | `api/` | serverless functions (see below; |
 | [arcade](arcade.md) | `arcade.html` | the arcade's front door (26 Oct 2026; |
