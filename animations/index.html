@@ -58,6 +58,9 @@
   /* a shelf is one group of the block, headed by the group's own line */
   .shelf + .shelf{margin-top:48px}
   .shelf__line{margin:-8px 0 22px;max-width:62ch;color:var(--vapour);font-size:1.02rem}
+  /* a shelf within a shelf: its own head and line under the shelf's, its films in a row of their own */
+  .shelf__sub{margin-top:34px;padding-top:26px;border-top:1px solid var(--line)}
+  .films + .shelf__sub{margin-top:40px}
   /* the lead: a film standing at the root of the block heads the page and plays in place;
      its own page loads in a frame only when someone presses play */
   .lead{margin:0 0 56px}
@@ -195,6 +198,23 @@
   function voice(n){ while (n && typeof n === 'object') n = n._; return typeof n === 'string' ? n.trim() : ''; }
   // Each group at the root is a shelf; the films standing at the root itself lead the page, above the shelves,
   // side by side in the order of their digits.
+  // A group nested in a shelf and voiced like a shelf, 'Name — line', is a shelf of its own within it, under the
+  // shelf's line (psycho-social modelling at 6: pure mathematics, then speculative mapping). A nested group voiced
+  // without the spaced dash is the overflow of a full shelf ('The first nine films, …' at 1 and 4), and its films
+  // join the shelf's own row, as they always have.
+  function named(n){ var v = voice(n), cut = v.indexOf(' — '); return !isFilm(n) && cut > 0 && cut <= 60; }
+  function gather(node, row, subs){
+    if (!node || typeof node !== 'object') return;
+    if (node._ && typeof node._ === 'object') gather(node._, row, subs);
+    for (var k = 1; k <= 9; k++){
+      var c = node[k];
+      if (isFilm(c)) row.push(c);
+      else if (c && typeof c === 'object'){
+        if (named(c)){ var f = []; collect(c, f); if (f.length) subs.push({ line: voice(c), films: f }); }
+        else gather(c, row, subs);
+      }
+    }
+  }
   function shelves(block){
     var out = [], loose = [];
     (function root(node){
@@ -203,17 +223,26 @@
       for (var k = 1; k <= 9; k++){
         var c = node[k];
         if (isFilm(c)) loose.push(c);
-        else if (c && typeof c === 'object'){ var f = []; collect(c, f); if (f.length) out.push({ line: voice(c), films: f }); }
+        else if (c && typeof c === 'object'){
+          var row = [], subs = []; gather(c, row, subs);
+          if (row.length || subs.length) out.push({ line: voice(c), films: row, subs: subs });
+        }
       }
     })(block);
     out.lead = loose;
     return out;
   }
+  function heading(line){
+    var cut = line.indexOf(' — '), head = cut > 0 ? line.slice(0, cut) : line, rest = cut > 0 ? line.slice(cut + 3) : '';
+    return (head ? '<p class="eyebrow">' + esc(head) + '</p>' : '') +
+      (rest ? '<p class="shelf__line">' + esc(rest.replace(/^./, function(c){ return c.toUpperCase(); })) + '</p>' : '');
+  }
   function shelf(s){
-    var cut = s.line.indexOf(' — '), head = cut > 0 ? s.line.slice(0, cut) : s.line, rest = cut > 0 ? s.line.slice(cut + 3) : '';
-    return '<section class="shelf">' + (head ? '<p class="eyebrow">' + esc(head) + '</p>' : '') +
-      (rest ? '<p class="shelf__line">' + esc(rest.replace(/^./, function(c){ return c.toUpperCase(); })) + '</p>' : '') +
-      '<div class="films">' + s.films.map(tile).join('') + '</div></section>';
+    return '<section class="shelf">' + heading(s.line) +
+      (s.films.length ? '<div class="films">' + s.films.map(tile).join('') + '</div>' : '') +
+      s.subs.map(function(u){
+        return '<div class="shelf__sub">' + heading(u.line) + '<div class="films">' + u.films.map(tile).join('') + '</div></div>';
+      }).join('') + '</section>';
   }
 
   var box = document.getElementById('shelves');
