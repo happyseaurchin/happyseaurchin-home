@@ -1,6 +1,7 @@
 // /api/board checked offline: the beach and the fold mocked as global fetch, the handler called as Vercel
-// calls it. A plugged game's board is the fold of its players' mirrors at the day; a game with no mirror at
-// the day falls back to its room as Matthew's pages keep a run; a game with no law is not on the shelf.
+// calls it. A plugged game's board is the fold of its players' mirrors at the day, the family its law's room
+// names (a page of another family's game, as Fotronic 3D is Fotronic's, reads that family's board); a game with
+// no mirror at the day falls back to its room as Matthew's pages keep a run; a game with no law is not on the shelf.
 //   node scripts/check-board.mjs
 const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
 const DAY = '2026414500', NOW = new Date('2026-10-26T20:30:00Z');
@@ -27,6 +28,13 @@ const BLOCKS = {
   'coins:ann': { _: 'MIRROR — ann', 1: 'FINISHED 7.87s · proof pool:coins 3', 2: 'FINISHED 3.00s · proof pool:coins 4' },
   'coins:bob': { _: 'MIRROR — bob', 1: 'FINISHED 5.10s · proof pool:coins 5' },
   'pool:coins': { _: 'The room of coins.' },
+  // a page of another family's game (Fotronic 3D's shape, 1 Dec 2026): its law's room is the family's, so its board is the family's fold
+  'function:fotron': { _: 'THE LAW of fotron.', 1: 'mode: game', 3: 'room: pool:fotron', 4: 'board: SCORED, highest first, best per player', 6: 'page: https://example.org/fotron', 8: 'ghost: none' },
+  'function:fotron-3d': { _: 'THE LAW of fotron-3d.', 1: 'mode: game', 3: 'room: pool:fotron', 4: 'board: SCORED, highest first, best per player', 6: 'page: https://example.org/fotron-3d', 7: 'title: Fotron 3D', 8: 'ghost: none' },
+  'fotron:ann': mirror('ann', 'SCORED 14 · FOTRONIC local · BLUE 100 – GOLD 72 · rounds 6–3 · ann K3 D2 C2 · proof pool:fotron 1'),
+  'fotron:bob': mirror('bob', 'SCORED 22 · FOTRONIC online-x · BLUE 64 – GOLD 100 · rounds 3–6 · bob K5 D1 C3 · proof pool:fotron 2'),
+  'fotron-3d:zed': mirror('zed', 'SCORED 99 · a mirror under the page\'s own name, which keeps no board'),
+  'pool:fotron': { _: 'The room of fotron.' },
   'pool:ride': { _: 'The room of ride.', 1: { _: 'RODE 42 · 0:07 · tube 2.4 s', 1: 'ann, a visitor', 2: DAY, 3: '2026-10-26T10:00:00Z', 7: 'co1.x' }, 2: { _: 'RODE 17 · 0:04', 1: 'bob, a visitor', 2: DAY, 3: '2026-10-26T10:05:00Z', 7: 'co1.y' } },
   'pool:ghost-wire': { _: 'The room.', 1: { _: '2.62 s on the wire', 1: 'Darcy, a visitor', 2: DAY, 3: '2026-10-26T09:45:10Z', 7: 'gw1.' + DAY + '.157.AAA', 8: '32' }, 2: { _: '2.03 s', 1: 'Guest 4821', 2: DAY, 3: '2026-10-26T09:50:00Z', 7: 'gw1.' + DAY + '.122.AAA' }, 3: { _: '2.50 s', 1: 'Phenomemental, a visitor', 2: DAY, 3: '2026-10-26T10:00:00Z', 5: 'Guest 4821', 7: 'gw1.' + DAY + '.150.AAA' }, 4: { _: 'a note', 1: 'Jenna, a visitor', 2: DAY, 3: '2026-10-26T10:01:00Z' } }
 };
@@ -87,6 +95,15 @@ b = await boardOf('coins', NOW);
 check('a law naming its stops is read at its first stop, answered with stop and stops, the day that stop\'s address', b && b.stop && b.stop.at === '1' && b.stop.name === 'The first lantern' && b.stops.map((s) => s.at).join('') === '124' && b.day === '1', b);
 check('…its board each player\'s line at that stop in their own mirror, one deep, another stop\'s line left out', b && b.source === 'mirrors' && b.top.map((r) => r.name + ' ' + r.score).join('|') === 'bob 5.1|ann 7.87' && b.runs === 2 && b.players === 2, b && b.top);
 check('…and a daily game\'s answer names no stop', !('stop' in (await boardOf('wire', NOW))), null);
+
+console.log('\na page of another family\'s game');
+reads = [];
+b = await boardOf('fotron-3d', NOW);
+check('a law whose room is another family\'s (room: pool:fotron) folds that family\'s mirrors: its board is fotron\'s, highest first', b && b.source === 'mirrors' && b.top.map((r) => r.name + ' ' + r.score).join('|') === 'bob 22|ann 14' && b.players === 2, b && b.top);
+check('…answered under its own name, title and page, with the room and the board line its law gives', b && b.game === 'fotron-3d' && b.title === 'Fotron 3D' && b.page === 'https://example.org/fotron-3d' && b.law === 'function:fotron-3d' && b.room === 'pool:fotron' && b.board === 'SCORED, highest first, best per player' && b.ghost === false, b);
+check('…a mirror under the page\'s own name read by no board, the family\'s mirrors each read once', !b.top.some((r) => r.name === 'zed') && !reads.includes('fotron-3d:zed') && reads.filter((x) => x === 'fotron:ann').length === 1, reads);
+const flat = await boardOf('fotron', NOW);
+check('…and the family\'s own name answers the same board', flat && flat.top.map((r) => r.name + ' ' + r.score).join('|') === 'bob 22|ann 14' && flat.room === 'pool:fotron', flat && flat.top);
 
 console.log('\nthe door');
 let r = await call({ game: 'wire' });
