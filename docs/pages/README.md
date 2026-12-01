@@ -15,6 +15,8 @@ Each note is what a session needs before it touches that file: what the page is,
 | [animations-ride-the-barrel](animations-ride-the-barrel.md) | `animations/ride-the-barrel.html` | Ride the Barrel (27 Oct 2026): |
 | [animations-silo-buster-path](animations-silo-buster-path.md) | `animations/silo-buster-path.html` | Silo Buster Path (24 Oct 2026): |
 | [animations-survive-then-thrive](animations-survive-then-thrive.md) | `animations/survive-then-thrive.html` | Survive Then Thrive (29 Oct 2026): |
+| [animations-the-classic-throat](animations-the-classic-throat.md) | `animations/the-classic-throat.html` | The Classic Throat (1 Dec 2026), at `/animations/the-classic-throat`: keel’s plate of Batic, Dutykh and Sukaiti’s no-go result for one-pressure wormholes, read against the horn, spindle and ring torus, a fourth plate… |
+| [animations-the-throat-as-threshold](animations-the-throat-as-threshold.md) | `animations/the-throat-as-threshold.html` | The Throat as Threshold (1 Dec 2026), at `/animations/the-throat-as-threshold`: keel’s companion to The Classic Throat, the same shapes read as processes in time, provisional and never definitive… |
 | [animations-what-the-beach-gives](animations-what-the-beach-gives.md) | `animations/what-the-beach-gives.html` | What the Beach Gives (6 Nov 2026), at `/animations/what-the-beach-gives` (`/gives` and `/what-the-beach-gives` redirect there, `vercel.json`; |
 | [api](api.md) | `api/` | serverless functions (see below; |
 | [arcade](arcade.md) | `arcade.html` | the arcade's front door (26 Oct 2026; |
