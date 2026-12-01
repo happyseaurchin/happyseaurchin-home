@@ -25,6 +25,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [button](button.md) | `button/` | a forwarding shim only: |
 | [character-block](character-block.md) | `character-block.html` | the character-block proposal (13 Nov 2026), at `/character-block`, its snazzy view, which its law names at 6 once keel re-says it, live from 14 Novemb… |
 | [character-sheets](character-sheets.md) | `character-sheets.html` | the character-sheets proposal (22 Oct 2026), at `/character-sheets`: |
+| [clerk-trial](clerk-trial.md) | `clerk-trial.html` | the clerk trial (1 Dec 2026, lane clerk-pages.1), at `/clerk-trial`: the llm-clerk tried in one room by whoever turns up, in three rungs (READY, THE BRIEF, THE NAME): live letters, a line each, one tree from all of them by an AI clerk, ratified when enough of them like it |
 | [coloured-stigmergy](coloured-stigmergy.md) | `coloured-stigmergy.html` | the coloured-stigmergy proposal (26 Oct 2026), at `/coloured-stigmergy`: |
 | [colours](colours.md) | `colours.html` | what a reader's key opens (27 Nov 2026, lane go-menu.1), at `/colours`: every colour on the beach, lit where the key this device keeps opens a copy, grey where not; |
 | [common-ground](common-ground.md) | `common-ground.html` | the Common ground proposal (18 Nov 2026), at `/common-ground`, its snazzy view, which its law names at 6 (`/proposal/common-ground` is its standard vi… |
@@ -80,6 +81,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [leros-phase-three](leros-phase-three.md) | `/leros-phase-three` | a redirect (vercel.json) to Matthew's own crafted page for phase three, https://phenomemental.github.io/happyseaurchin-beach/leros-phase-three.html, s… |
 | [leros-phase-two](leros-phase-two.md) | `leros-phase-two.html` | the leros-phase-two proposal (28 Oct 2026), at `/leros-phase-two`, its snazzy view, once its law names it at 6 (`/proposal/leros-phase-two` is its sta… |
 | [listed-js](listed-js.md) | `listed.js` | the proposals on the beach read as one list (23 Nov 2026, lane arcade-credits.1, at David's word: "Go with the non-permission method; the listing on proposals page should go thr… |
+| [llm-clerk](llm-clerk.md) | `llm-clerk.html` | the llm-clerk proposal (1 Dec 2026, lane clerk-pages.1), at `/llm-clerk`, its snazzy view, which its law names at 6 (`/proposal/llm-clerk` is its standard view): keel's meeting run section by section, and where a section calls for it, everyone speaking at once while an AI clerk writes one minute that people move by changing their own words; condensation over dark water; Silo Buster's afternoon |
 | [look-js](look-js.md) | `look.js` | a maker's look, worn by any page that draws a family (29 Oct 2026, lane look.1; |
 | [loom](loom.md) | `loom.html` | the loom (27 Oct 2026), at `/loom`: |
 | [magic-mirror](magic-mirror.md) | `magic-mirror.html` | the magic-mirror proposal (16 Nov 2026), at `/magic-mirror`, its snazzy view, which its law names at 6 (`/proposal/magic-mirror` is its standard view,… |
