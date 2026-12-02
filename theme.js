@@ -3655,11 +3655,20 @@
  * pill() sets it there), light when off and dark when on, with a tool-tip; its first press explains it in a small
  * window and asks, after that it turns at a tap. window.siteBuilder: on(), set(bool), toggle(); a 'site:builder'
  * event on window carries { on } each time it turns.
+ *
+ * A page that asks every reader for a response in that layer may open with it on: data-builder-default="on" on its
+ * <html> turns builder on there while this device has made no choice, and the small window says so; once the device
+ * has chosen, on or off, its choice holds on that page too (/connect-your-ai the first, 2 December 2026, lane
+ * connect-voice.1, at David's word: 'Perhaps when build button on. If we can't enable the build button to be on by
+ * default, then perhaps we just add normal decision-points/comments as normal').
  * ───────────────────────────────────────────────────────────────────────────── */
 (function(){
   'use strict';
   var KEY = 'site:builder', TOLD = 'site:builder:told', h = document.documentElement;
-  function on(){ try { return localStorage.getItem(KEY) === 'on'; } catch(e){ return false; } }
+  /* the device's own choice, 'on' or 'off', or null while it has made none */
+  function picked(){ try { var v = localStorage.getItem(KEY); return v === 'on' || v === 'off' ? v : null; } catch(e){ return null; } }
+  function byPage(){ return !picked() && h.getAttribute('data-builder-default') === 'on'; }
+  function on(){ var v = picked(); return v ? v === 'on' : h.getAttribute('data-builder-default') === 'on'; }
   function told(){ try { return localStorage.getItem(TOLD) === '1'; } catch(e){ return true; } }
   h.setAttribute('data-builder', on() ? 'on' : 'off');
   var CSS =
@@ -3738,6 +3747,7 @@
     d.innerHTML = '<form method="dialog"><h2 id="bldTitle">Builder</h2>' +
       '<p>Builder shows the layer beneath a page: what people have said about each of its parts, and a place to add your own, a comment or a change you would make to that part.</p>' +
       '<p>Off, a page keeps to its content and its decisions. Your choice stays on this device, on every page, until you change it with this switch.</p>' +
+      (byPage() ? '<p>This page opens with builder on, because it asks how each part went for you; until you choose, other pages open with it off.</p>' : '') +
       '<p class="bld-here">' + here() + '</p>' +
       '<div class="bld-acts">' + (on() ? '<button value="keep" class="bld-go">Keep it on</button><button value="off">Turn it off</button>'
         : '<button value="on" class="bld-go">Turn builder on</button><button value="keep">Keep it off</button>') + '</div></form>';
