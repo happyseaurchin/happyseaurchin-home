@@ -8,7 +8,7 @@
 <meta property="og:title" content="The beach, from blocks to tables">
 <meta property="og:description" content="How the beach has grown since April 2026, and three routes it could take from here: the record on sand, intentions on the sea, the tide line now.">
 <meta property="og:image" content="https://happyseaurchin.com/animations/beach-trajectory.jpg">
-<script>if(window.self!==window.top)document.documentElement.classList.add('framed');</script>
+<script>if(window.self!==window.top)document.documentElement.classList.add('framed');(function(q){if(q.has('stage'))document.documentElement.classList.add('stage-only');var t=q.get('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);})(new URLSearchParams(location.search));</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -113,6 +113,12 @@ code{font-family:var(--font-m);font-size:.92em}
 /* set inside another page, the frame around it already names it, so the chart comes first */
 .framed .head{display:none}
 .framed .wrap{padding-block:12px 32px}
+/* ?stage: the canvas alone, filling its frame, for a page that sets the chart in a band (as /virtual-ai-agents does) */
+.stage-only,.stage-only body{margin:0;height:100%;overflow:hidden;background:var(--sand)}
+.stage-only .head,.stage-only .controls,.stage-only .scrub,.stage-only .caption,.stage-only .grid,.stage-only .notes{display:none}
+.stage-only .wrap{max-width:none;padding:0;gap:0}
+.stage-only .stagebox{border:0;border-radius:0;padding:0;background:transparent}
+.stage-only .stage{border-radius:0}
 </style>
 </head>
 <body>
@@ -475,9 +481,10 @@ const stage = document.getElementById('stage'), cv = document.getElementById('cv
 const tip = document.getElementById('tip');
 let W = 800, H = 480, DPR = 1;
 const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+const STAGE_ONLY = document.documentElement.classList.contains('stage-only');
 function resize() {
   const w = Math.max(300, Math.round(stage.getBoundingClientRect().width));
-  const h = Math.round(w < 600 ? Math.min(560, w * 1.18) : clamp(w * 0.56, 440, 680));
+  const h = STAGE_ONLY ? Math.max(160, window.innerHeight) : Math.round(w < 600 ? Math.min(560, w * 1.18) : clamp(w * 0.56, 440, 680));
   DPR = Math.min(2, window.devicePixelRatio || 1);
   stage.style.height = h + 'px';
   cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR);
@@ -1025,7 +1032,7 @@ function updatePlay() { playBtn.textContent = playing ? 'Pause' : (T >= T_END - 
 function frame(ts) {
   const dt = Math.min(0.1, (ts - last) / 1000); last = ts;
   let changed = dirty;
-  if (playing) { T = Math.min(T_END, T + dt * speed); changed = true; if (T >= T_END) { playing = false; updatePlay(); } }
+  if (playing) { T = Math.min(T_END, T + dt * speed); changed = true; if (T >= T_END) { playing = false; updatePlay(); if (STAGE_ONLY && !reduce.matches) setTimeout(() => { T = 5; playing = true; dirty = true; }, 7000); } }
   if (Math.abs(lin - linTarget) > 0.001) { lin += (linTarget - lin) * Math.min(1, dt * 5); if (Math.abs(lin - linTarget) < 0.002) lin = linTarget; changed = true; }
   if (fade < 1) { fade = Math.min(1, fade + dt * 3.5); changed = true; }
   if (!reduce.matches) changed = true;
@@ -1112,7 +1119,10 @@ setN('live', LIVE.read ? ` (${words1(LIVE.landings)} landing${LIVE.landings === 
 document.getElementById('livefoot').textContent = `Compiled by keel from beach.happyseaurchin.com on 4 October 2026, carried to ${dmy(dn(FR.compiled.through))} by weft on ${dmy(dn(FR.compiled.on))}, and kept each week from the beach's own log${LIVE.read ? `: the record now runs to ${dmy(NOW_END)}` : ''}.`;
 
 /* ---------- boot ---------- */
-readPen(); resize(); setView('river');
+readPen(); resize();
+const askedView = new URLSearchParams(location.search).get('stage');
+setView(STAGE_ONLY && VIEWS[askedView] ? askedView : 'river');
+if (STAGE_ONLY) { window.addEventListener('resize', resize); T = 5; speed = 1.5; }   // the stage has no captions, so it opens on the record and moves a little faster
 if (reduce.matches) { T = T_END; playing = false; }
 updatePlay();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { readPen(); dirty = true; });

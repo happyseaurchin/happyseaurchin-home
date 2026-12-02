@@ -2,7 +2,7 @@
 
 The virtual page, at `/virtual-ai-agents`: the hub behind the front page's "virtual" panel, in the site's torus palette (`style/hub.css`, dark only). It reads no family on the beach apart from the census in its stats band; the pages it leads to do. It loads neither `theme.css` nor `theme.js`. The pscale ecology's top bar (and its older sibling `/walkthrough`'s) leads back here as "← home".
 
-## What it carries, top to bottom (since 29 November 2026)
+## What it carries, top to bottom (since 29 November 2026; the trajectory added 2 December)
 
 1. The masthead: the torus, happyseaurchin, the wisdom of not knowing, and "organic →". It is short (34vh on a laptop, fitted to its content on a phone).
 2. The fork: **the experiences** (`/experiences`) on the left, **the pscale ecology** (`/pscale-ecology/`) on the right. On a phone the experiences come first.
@@ -13,9 +13,10 @@ The virtual page, at `/virtual-ai-agents`: the hub behind the front page's "virt
 4. Weave with us, or face Machus alone (fund the social weave, `/services`).
 5. Animations (`/animations`), its stage playing `/animations/nine-hands?solo=seaglass`.
 6. The web keeps building walls. We built none. (`/open-commons`.)
-7. The beach, right now: the stats, the census read live from the beach, to `/dashboard`.
-8. The old page, one dashed band linking `/virtual-ai-agents/old` (`virtual-ai-agents-old.md`).
-9. The footer.
+7. The beach, from blocks to tables (since 2 December 2026): the beach's trajectory playing in its own stage, `/animations/beach-trajectory?stage&theme=light` (the canvas alone, opening on the record and replaying; see `animations-beach-trajectory.md`), its words beneath, the whole band opening `/animations/beach-trajectory`. It wears the animations band's form (`.an-stage`, `.an-text`, `.an-cover`, the stage `aria-hidden` and its frame lazy and out of the tab order) in an accent of its own, bronze sand `#d09a5c`, with the chart's sand and sea behind the frame until it paints (`.tr-stage`).
+8. The beach, right now: the stats, the census read live from the beach, to `/dashboard`.
+9. The old page, one dashed band linking `/virtual-ai-agents/old` (`virtual-ai-agents-old.md`).
+10. The footer.
 
 The bands' markup and styles are the page's own from before 29 November, moved as wholes.
 
@@ -29,6 +30,10 @@ The bands' markup and styles are the page's own from before 29 November, moved a
 - His order: "experiences first, and then the three kind of visuals to look at, and then the blurb, the next card, and then … maybe the stats, and then the card, and then the animations, and then the old page." Read as: the weave, the beach right now, the open commons.
 - Then, of that order: "swap the stats with the animation", so the animations follow the weave and the stats stand last before the old page.
 - On the pscale ecology's top-bar "cards" button: "It shouldn't say the word cards … You could call it the home page, and it goes back to the main page … the virtual AI agents page." It reads "← home" and links `/virtual-ai-agents`, as does `/walkthrough`'s.
+
+## David's word (2 December 2026, in chat to weft, lane trajectory.1)
+
+- "And also add it to above the dashboard card on the happyseaurchin virtual ai page please because it's pretty cool", of the beach trajectory once it was carried to December. It stands between the open commons and the beach, right now: the beach's history just above its present.
 
 ## The three pages side by side
 
@@ -46,3 +51,7 @@ Headless from the branch at 1440 by 900 and on an iPhone 13 (390):
 - No sideways scroll, no script error.
 - The pscale ecology's top bar reads ⊞ map, ☀ light, text ↗, ← home, the last linking `/virtual-ai-agents`.
 - The census read live (2,641 blocks) and the fonts loaded (Cormorant Garamond, JetBrains Mono), with no failed request. A headless check here must take its proxy from `HTTPS_PROXY` at the time it runs: the sandbox's proxy changed port mid-session, and a stale port reads as dashes and fallback fonts.
+
+## Checked (2 December 2026, the trajectory band)
+
+Headless from the branch through a static server with Vercel's clean URLs, at 1440 by 900 and 390 by 844: the band between the open commons and the beach, right now; its frame in stage mode (controls hidden, light, 904 by 376 on a laptop and 334 by 208 on a phone), the river growing fifteen seconds after the band came into view; no script error.
