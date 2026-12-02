@@ -8,6 +8,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [ai-churn](ai-churn.md) | `ai-churn.html` | the AI churn explainer (18 Nov 2026; |
 | [ai-inoculation](ai-inoculation.md) | `ai-inoculation.html` | the AI Inoculation proposal (27 Oct 2026), at `/ai-inoculation`: |
 | [ai-inoculation-b](ai-inoculation-b.md) | `ai-inoculation-b.html` | AI Inoculation, B (27 Oct 2026), at `/ai-inoculation-b`: |
+| [animations-beach-trajectory](animations-beach-trajectory.md) | `animations/beach-trajectory.html` | The beach, from blocks to tables (4 Oct 2026, kept weekly since 2 Dec 2026), at `/animations/beach-trajectory`: how the beach has grown since April 2026, five ways over one dataset, its frame in `beach-trajectory.json` and its live log on the beach, kept by `ways:trajectory` |
 | [animations-before-it-breaks](animations-before-it-breaks.md) | `animations/before-it-breaks.html` | Before It Breaks (27 Oct 2026): |
 | [animations-endosystemics-in-practice](animations-endosystemics-in-practice.md) | `animations/endosystemics-in-practice.html` | Endosystemics in Practice (29 Oct 2026): |
 | [animations-fields-factories-services](animations-fields-factories-services.md) | `animations/fields-factories-services.html` | Fields, factories, services (24 Nov 2026), at `/animations/fields-factories-services`: keel's chart of ten rich economies, 1800 to 2025, as shares of output from agriculture, industry and services |
