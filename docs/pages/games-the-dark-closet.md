@@ -74,6 +74,7 @@ Each file block holds its page in two parts and is latched at spindle 0.
 - `game.html` (hosted sha256 `196b3d16…71fb1da42f`) and `index.html`, its sandboxed frame.
 - Its line in `games/list.json`, free at David's word.
 - Its line on `games:happyseaurchin`.
+- Since 1 Dec 2026 (lane game.3) the keep row of a won premiere ends with `<beach-claim passport="https://happyseaurchin.com/passport/{name}"></beach-claim>`, after its made line and share note: the plug's ready-made element (`button/game.js`), which shows nothing until a premiere is kept through `beachGame.result()`, then the name and key the phone made, with Copy and the advice to take a screenshot since they are shown once, and an offer to make the name one's own on the beach by founding its passport, the page's own made words going quiet while it stands; until the plug carries it (pscale-commons/pscale-beach) nothing defines the element and it shows nothing (the made line here asks the voice itself, `beachVoice.made`, where the premiere named a newcomer, so the plug's quieting of `beachGame.made()` alone may leave both speaking); nothing else of the game changed, and the hosted sha256 is now `f49230fc…384215c7`.
 
 **Checked**
 

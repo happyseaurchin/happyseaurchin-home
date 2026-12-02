@@ -86,10 +86,32 @@ select, input { font: inherit; color: var(--ink); background: #061020; border: 1
 #lobby beach-here .bh-count { font-family: var(--display); color: #36c9ff; }
 #lobby beach-here .bh-link { color: var(--muted); }
 .foot a { color: var(--muted); }
-@media (max-width: 480px) { .row { grid-template-columns: 1fr; } #top .score { font-size: 1.1rem; } }
+/* today's board and a match put on it (lane game.3): the plug's <beach-board> (button/game.js), worn in the grid's night,
+   each rider's name above their line, which wraps; and the keep, one box for each seat a person rode on this page */
+.board { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.board h2 { font: 700 0.8rem var(--display); letter-spacing: 0.12em; color: var(--ink); margin: 0 0 4px; }
+.board .hint { margin: 2px 0 6px; }
+.card beach-board { display: block; font-size: 0.84rem; }
+.card beach-board li { grid-template-columns: 2.4ch minmax(0, 1fr); gap: 0 10px; padding: 7px 0; border-top-color: var(--rule); opacity: 1; }
+.card beach-board li::before { color: var(--muted); font-family: var(--display); opacity: 1; }
+.card beach-board .who { font-family: var(--display); font-weight: 700; letter-spacing: 0.06em; }
+.card beach-board .score { grid-column: 2; white-space: normal; overflow-wrap: anywhere; color: var(--muted); font-size: 0.78rem; }
+.card beach-board p { color: var(--muted); font-size: 0.76rem; opacity: 1; }
+.card beach-claim { display: block; }
+.keep { margin: 12px 0 0; padding: 12px 14px; background: #061020; border: 1px solid var(--rule-2); border-radius: 8px; }
+.keep .kScore { margin: 0 0 8px; font: 700 0.8rem var(--display); letter-spacing: 0.1em; }
+.keep .kScore b { font-size: 1.4rem; color: #36c9ff; margin-left: 4px; }
+.keep.b .kScore b { color: var(--blue); } .keep.g .kScore b { color: var(--gold); }
+.keep .kScore span { display: inline-block; font: 400 0.78rem var(--mono); letter-spacing: 0; color: var(--muted); margin-left: 8px; }
+.keep .kRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.keep .kRow[hidden] { display: none; }
+.keep .kRow .btn { margin: 0; padding: 10px 18px; }
+.keep .hint { margin-top: 8px; min-height: 0; }
+.keep .kMade b { display: inline-block; color: var(--ink); font-weight: 500; }   /* the made name and key move to a line of their own rather than break */
+@media (max-width: 480px) { .row { grid-template-columns: 1fr; } #top .score { font-size: 1.1rem; } .keep .kRow { grid-template-columns: 1fr; } }
 </style>
 </head>
-<body>
+<body data-beach-button="off">
 <div id="stage">
   <div id="top">
     <div class="b"><span class="score" id="scoreBlue">0</span> BLUE</div>
@@ -123,6 +145,11 @@ select, input { font: inherit; color: var(--ink); background: #061020; border: 1
       <beach-here id="here" label="START THE MATCH"></beach-here>
       <button type="button" class="btn line" id="leaveRoom">LEAVE THE ROOM</button>
     </div>
+    <div class="board">
+      <h2>TODAY'S BOARD</h2>
+      <p class="hint">Each rider's best match today, the most points first: 2 for each rider brought down, 4 for each zone taken. The same board as Fotronic 3D.</p>
+      <beach-board id="boardStart" n="10" empty="Nobody has put a match on today's board yet. Play one to its end, and yours can be the first."></beach-board>
+    </div>
     <p class="foot">Bots fill the other seats. The match ends at 100. The spec and its decisions: <a href="/tronic-glass#fotronic">TRONIC Glass</a>.</p>
   </div>
 </section>
@@ -132,11 +159,17 @@ select, input { font: inherit; color: var(--ink); background: #061020; border: 1
     <h1 id="endTitle">MATCH OVER</h1>
     <p class="lede" id="endLede"></p>
     <div id="lines"></div>
+    <div id="keep"></div>
+    <beach-claim passport="https://happyseaurchin.com/passport/{name}"></beach-claim>
     <div class="hint" id="copied"></div>
     <button type="button" class="btn" id="copy">COPY THE LINE</button>
     <button type="button" class="btn line" id="again">PLAY AGAIN</button>
     <button type="button" class="btn line" id="toMenu">MENU</button>
-    <p class="foot">The line is the match's result, for the beach's voice to write into each player's own mirror at the match's address, where boards and cups read it (spine:tronic-glass 1.172).</p>
+    <div class="board">
+      <h2>TODAY'S BOARD</h2>
+      <beach-board id="boardEnd" n="10" empty="Nobody has put a match on today's board yet. Yours can be the first."></beach-board>
+    </div>
+    <p class="foot">The line is the match's result (spine:tronic-glass 1.172). PUT IT ON THE BOARD writes it into your own mirror, fotronic:&lt;name&gt;, at today's address, opening with your score, and the board reads it there: your claim, since nothing re-runs a match yet.</p>
   </div>
 </section>
 
@@ -150,6 +183,10 @@ select, input { font: inherit; color: var(--ink); background: #061020; border: 1
   </div>
 </section>
 
+<!-- THE BEACH'S TAGS, in this order: the voice, the plug (today's board, and a match put on it), and the room plug that plays online.
+     The voice puts no beach button here (data-beach-button="off" on the body): the arena's corners are the game's. -->
+<script src="https://beach.happyseaurchin.com/button/voice.js"></script>
+<script src="https://beach.happyseaurchin.com/button/game.js" data-game="fotronic"></script>
 <script src="https://beach.happyseaurchin.com/button/room.js" data-game="fotronic"></script>
 <script type="module">
 import * as sim from './fotronic/sim.js';
@@ -239,7 +276,7 @@ $('go').addEventListener('click', start);
 /* ── every screen has a way back (24 Nov 2026, David: 'all the choices allow the user to exit and go back'): ✕ MENU or Esc
  * in a match asks to leave, the match paused at home and going on online; the end card plays again or goes back;
  * the waiting room can be left. Back from an online match is the waiting room, and from there LEAVE THE ROOM is the menu. ── */
-function showMenu() { running = false; paused = false; $('end').classList.add('hidden'); $('leave').classList.add('hidden'); $('menu').classList.remove('on'); $('touch').classList.remove('on'); $('start').classList.remove('hidden'); }
+function showMenu() { running = false; paused = false; $('end').classList.add('hidden'); $('leave').classList.add('hidden'); $('menu').classList.remove('on'); $('touch').classList.remove('on'); $('start').classList.remove('hidden'); refreshBoard('boardStart'); }
 function askLeave() {
   if (!state || !running) return;
   paused = !NET.on;   // at home the match waits for the answer; online the others play on
@@ -547,11 +584,66 @@ function finish() {
   };
   $('again').textContent = wasOnline ? 'BACK TO THE ROOM' : 'PLAY AGAIN';
   $('toMenu').textContent = wasOnline ? 'LEAVE THE ROOM' : 'MENU';
+  offerKeep();
   $('leave').classList.add('hidden'); $('menu').classList.remove('on'); paused = false;
   $('end').classList.remove('hidden');
   $('touch').classList.remove('on');
+  refreshBoard('boardEnd');
 }
 function esc(s) { const d = document.createElement('span'); d.textContent = s; return d.innerHTML; }
+
+/* ── today's board, and a match put on it (lane game.3, 1 Dec 2026, David: 'put a scoreboard on Photonic and Photonic 3D').
+ * The beach's plug (button/game.js, data-game="fotronic" on both pages, so the flat page and the 3D page keep one board)
+ * keeps a match played to its end here, never one left: for each seat a person rode on THIS page (one rider; two at one
+ * keyboard, each under a name of its own; online, this page's own seat alone; a bot's never), its line opening SCORED, 2
+ * for each rider brought down and 4 for each zone helped take (function:fotronic 5), then the sim's own result line, into
+ * the rider's own mirror fotronic:<name> at the day's address. Nothing re-runs a match yet, so it goes with no proof, and
+ * the board (<beach-board>, on the start card and the end card) shows every line as a claim and says so. ── */
+const plug = () => window.beachGame || null;
+const cleanName = v => String(v || '').replace(/[^A-Za-z0-9_\s-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 32);
+function refreshBoard(id) { const b = $(id); if (b && typeof b.refresh === 'function') b.refresh(); }
+function offerKeep() {
+  const box = $('keep'), st = state, g = plug(), own = [humans.blue, humans.gold].filter(i => i !== null);
+  box.innerHTML = '';
+  if (!own.length) return;   // the bots played: nothing of theirs is kept
+  if (!g) { box.innerHTML = '<p class="hint">The beach can’t be reached just now, so this match stays on this page: COPY THE LINE keeps it.</p>'; return; }
+  const two = own.length > 1, ui = {};
+  own.forEach((i, n) => {
+    const team = st.seats[i].team, c = st.cycles[i], score = 2 * c.kills + 4 * c.conquests;
+    const line = 'SCORED ' + score + ' · ' + sim.resultLine(st, i);
+    const el = document.createElement('div');
+    el.className = 'keep ' + team[0];
+    el.innerHTML = '<p class="kScore">' + (two ? team.toUpperCase() + ' · ' : '') + 'SCORED <b>' + score + '</b><span>' + c.kills + (c.kills === 1 ? ' rider' : ' riders') + ' down · ' + c.conquests + (c.conquests === 1 ? ' zone' : ' zones') + ' taken</span></p>'
+      + '<div class="kRow"><input type="text" maxlength="32" autocomplete="nickname"><button type="button" class="btn">PUT IT ON THE BOARD</button></div>'
+      + '<p class="hint kState" aria-live="polite"></p><p class="hint kMade" hidden></p>';
+    const input = el.querySelector('input'), btn = el.querySelector('button'), row = el.querySelector('.kRow'), said = el.querySelector('.kState'), made = el.querySelector('.kMade');
+    input.placeholder = two ? team + ' rider’s name' : 'your name';
+    input.setAttribute('aria-label', (two ? 'The ' + team + ' rider’s' : 'Your') + ' name on the board');
+    input.value = n === 0 ? handle() || cleanName(g.name()) : '';   // the page's handle box; two at one keyboard, the second rider names themself
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); btn.click(); } });
+    ui[i] = { input, kept: '' };
+    btn.addEventListener('click', () => {
+      const name = cleanName(input.value);
+      if (two) {   // two riders keep under two names, or the second would land in the first's mirror
+        const o = ui[own.find(j => j !== i)], theirs = (o.kept || cleanName(o.input.value)).toLowerCase();
+        if (!name) { said.textContent = 'Give this rider a name first: two riders keep under two names.'; input.focus(); return; }
+        if (name.toLowerCase() === theirs) { said.textContent = 'That is the other rider’s name: give this one a name of its own.'; input.focus(); return; }
+      }
+      btn.disabled = true; input.disabled = true; said.textContent = 'Putting it on the board…';
+      Promise.resolve(g.result({ at: g.today(), line, name: name || undefined })).then(r => {
+        btn.disabled = false; input.disabled = false;
+        if (!r || !r.ok) { said.textContent = r && r.quiet ? 'Not kept: the key for that name was not given.' : 'That did not reach the beach: ' + ((r && r.error) || 'no answer') + '.'; return; }
+        ui[i].kept = r.name; row.hidden = true;
+        said.textContent = r.said ? 'Your score is on the board as ' + r.name + '; it catches up in a few seconds.' : 'Kept in the room as ' + r.name + '; ' + r.name + '’s better match today still stands on the board.';
+        const pair = g.made && g.made();   // a newcomer's name and key, handed back once (quiet where the plug's <beach-claim> shows them)
+        if (pair) { made.innerHTML = 'This phone made you a name, <b>' + esc(pair.name) + '</b>, and a key, <b class="kKey">' + esc(pair.key) + '</b>. Note the key to ride as ' + esc(pair.name) + ' on another phone.'; made.hidden = false; }
+        if (!two && !handle()) $('handle').value = r.name;
+        for (const t of [15000, 45000]) setTimeout(() => { refreshBoard('boardEnd'); refreshBoard('boardStart'); }, t);
+      }, e => { btn.disabled = false; input.disabled = false; said.textContent = 'That did not reach the beach: ' + ((e && e.message) || 'no answer') + '.'; });
+    });
+    box.appendChild(el);
+  });
+}
 
 /* ── the HUD ── */
 let gauges = [];

@@ -16,6 +16,13 @@
  * brought them, 7: the run, 8: which try}): the lines of today carrying a run, a Ghost Wire run's time read as
  * its law does (steps over sixty), a guest named as the name it later took (by 5), each player's best.
  *
+ * THE FAMILY FOLDED is the one the law's room names (room: pool:<family>), never the name asked for, so a page of
+ * another family's game keeps no board of its own: function:fotronic-3d, the 3D page of Fotronic, names
+ * room: pool:fotronic, and ?game=fotronic-3d answers with fotronic's board, every rider's fotronic:<handle> at the day,
+ * under the 3D page's own title and page (lane game.3, 1 Dec 2026, David: 'put a scoreboard on Photonic and Photonic
+ * 3D'). A law naming no room keeps pool:<game>, and every other game's law names pool:<game> (22 game laws on the
+ * beach that day, fotronic-3d the one other), so for them nothing changed.
+ *
  * No table of games stands here: the game's law (function:<game>, else game:<game> as Matthew's Arcade keeps
  * one) names its page, its room and its board line; a law with no board line is read by its SCORE LAW's
  * words ('fastest first' lowest first, 'most rats' highest first), a room line's score by its time or its
@@ -177,6 +184,9 @@ export function boardFromRoom(block, law, day) {
   return { top, runs: runs.length, players: Object.keys(best).length };
 }
 
+/* the family whose mirrors keep a game's results: the one its law's room names, pool:<family>, else the game's own */
+export const familyOf = (law, game) => ((law && /^pool:([a-z0-9][a-z0-9-]*)$/.exec(law.room)) || [, game])[1];
+
 export async function boardOf(game, now = new Date()) {
   const law = await readLaw(game);
   const stops = law && law.stops && law.stops.length ? law.stops : null;
@@ -188,7 +198,7 @@ export async function boardOf(game, now = new Date()) {
     return { game, title: titleOf(game), page: '', room, law: null, board: '', ranked: false, day, date: dateWords(now), source: 'room', ...boardFromRoom(block, null, day), recent: recentOf(block), read: now.toISOString(), asKept: true };
   }
   let fold = null;
-  try { fold = await mirrorsOf(game); } catch { fold = null; }
+  try { fold = await mirrorsOf(familyOf(law, game)); } catch { fold = null; }
   let b = fold && Object.keys(fold.mirrors || {}).length ? boardFromMirrors(fold, law, day) : { top: [], runs: 0, players: 0 };
   let source = 'mirrors', block = null;
   try { block = await readBlock(law.room); } catch { block = null; }
