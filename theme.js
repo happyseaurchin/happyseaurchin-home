@@ -1589,6 +1589,10 @@
      * hand's own, each opening its page after the hour (David, 2026-11-12, meetings.personal:
      * "rename meetings to ring-meetings and met-reviews so that I can find the /met page") */
     ['met-reviews',  'met',      'who'],
+    /* the meetings set up as proposals that this hand is in, by when each is meant to happen: being arranged, coming up,
+     * closed — a separate way of looking at the proposals, never a separate thing (David, 2026-12-03, proposal-phases.1:
+     * "Proposed meetings. Go menu. And then on the proposals, it connects to that, because they are really proposals") */
+    ['proposed-meetings', 'proposed-meetings', 'handle'],
     /* when people are free — each person's calendar on the clock, filled by their own
      * AI, drawn as a week; the handle rides the query and marks their own lane
      * (David, 2026-10-10, availability.1: "an /availability o-page … a traditional
