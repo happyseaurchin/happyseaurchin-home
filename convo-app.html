@@ -1,0 +1,1753 @@
+<!doctype html>
+<html lang="en" data-proposal="convo-app">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Convo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="A proposal: Convo writes a talk onto the beach as it is said, each line at its second in the speaker's own record, and each person's own AI answers its own person from it when asked. How it differs from verso, the middle point's app, what has been built, and the seven decisions to answer under your own name.">
+<meta property="og:title" content="Convo">
+<meta property="og:description" content="A talk written onto the beach as it is said, for each person's own AI to answer from when asked: what has been built, how it differs from verso, and the decisions still open.">
+<meta property="og:image" content="https://happyseaurchin.com/animations/convo-app.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://happyseaurchin.com/convo-app">
+<link rel="icon" href="/assets/torus.png" type="image/png">
+<script src="/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Recursive:slnt,wght,CASL,CRSV,MONO@-15..0,300..1000,0..1,0..1,0..1&display=swap">
+<style>
+/* Convo — a table at night, seen from above: one phone in the middle writes the talk onto the beach as it is said,
+   each line landing at its second in the speaker's own record, a stack of cards rewritten as each minute closes, and
+   each person's own AI waiting unlit at their shoulder until they turn to ask it. The band and the instruments stay
+   in the table's night in either theme; the paper around them is linen by day and ink by night. */
+:root{
+  color-scheme: light;
+  --paper:#f0f3f1; --paper-2:#e4eae6; --card:#fbfcfb; --card-2:#f4f7f5;
+  --ink:#14202a; --ink-2:#364450; --muted:#5f6e79; --line:#cbd5d0; --line-2:#dde4e0;
+  --accent:#0a7390; --accent-ink:#ffffff;
+  --ana:#0e7d67; --ben:#a95a14; --cleo:#6f4cbd; --room:#5b6b78;
+  --go:#1b7c45; --wait:#94650f; --change:#2a61a2; --two:#0a7390; --one:#6f4cbd; --site:#94650f; --own:#0e7d67;
+  --night:#091017; --night-2:#0f1922; --night-3:#15222d; --table:#15232b; --table-lit:#22363d;
+  --lamp:#f5d99c; --glow:#a5eaff; --rec:#ff6f6a;
+  --n-ink:#e7edf2; --n-ink-2:#b6c4cf; --n-muted:#7f91a0; --n-line:#24343f; --n-line-2:#1a2731;
+  --n-ana:#5dd6b2; --n-ben:#f6ad62; --n-cleo:#c5a0ff; --n-room:#9eafbc;
+  --n-go:#62d390; --n-wait:#ebba5c; --n-change:#82b4f2;
+  --f-display:"Bricolage Grotesque", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-body:"Atkinson Hyperlegible", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"Recursive", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* the tokens threads.js and the site's kit draw in */
+  --display: var(--f-display); --mono: var(--f-mono);
+  --foam: var(--ink); --vapour-dim: var(--muted); --line-strong: var(--ink-2); --liquid: var(--accent);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --paper:#0c131a; --paper-2:#121b24; --card:#121c26; --card-2:#16212c;
+    --ink:#e4eaef; --ink-2:#bac6d0; --muted:#8696a3; --line:#25333e; --line-2:#1b2731;
+    --accent:#7dd7f0; --accent-ink:#05202a;
+    --ana:#5dd6b2; --ben:#f6ad62; --cleo:#c5a0ff; --room:#9eafbc;
+    --go:#62d390; --wait:#ebba5c; --change:#82b4f2; --two:#7dd7f0; --one:#c5a0ff; --site:#ebba5c; --own:#5dd6b2;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --paper:#0c131a; --paper-2:#121b24; --card:#121c26; --card-2:#16212c;
+  --ink:#e4eaef; --ink-2:#bac6d0; --muted:#8696a3; --line:#25333e; --line-2:#1b2731;
+  --accent:#7dd7f0; --accent-ink:#05202a;
+  --ana:#5dd6b2; --ben:#f6ad62; --cleo:#c5a0ff; --room:#9eafbc;
+  --go:#62d390; --wait:#ebba5c; --change:#82b4f2; --two:#7dd7f0; --one:#c5a0ff; --site:#ebba5c; --own:#5dd6b2;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%; scroll-padding-top:76px}
+body{margin:0; background:var(--paper); color:var(--ink); font:17px/1.62 var(--f-body); overflow-x:hidden}
+a{color:var(--accent); text-underline-offset:.18em}
+button{font:inherit; color:inherit}
+h1,h2,h3{font-family:var(--f-display); font-weight:700; letter-spacing:-.015em; line-height:1.06; margin:0}
+p{margin:.7em 0}
+.wrap{max-width:1340px; margin:0 auto; padding:0 clamp(16px, 4vw, 52px)}
+.mono,.addr,.kick{font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .6}
+.visually-hidden{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+
+/* addresses: words before numbers, the numbers behind a switch */
+html:not([data-addr="on"]) .addr, html:not([data-addr="on"]) .ad{display:none !important}
+.addr{font-size:.74rem; letter-spacing:.05em; color:var(--muted)}
+.addr b{color:var(--ink-2); font-weight:600}
+.kick{font-size:.74rem; letter-spacing:.09em; text-transform:uppercase; color:var(--muted)}
+code.ad, span.ad{font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .4; font-size:.82em; color:var(--muted)}
+
+/* ── the band: the table at night ── */
+.band{position:relative; color:var(--n-ink); overflow:hidden; padding:22px 0 46px;
+  background:radial-gradient(70% 85% at 72% 46%, #1c2d35 0%, #111d25 38%, var(--night) 72%)}
+.band::after{content:""; position:absolute; inset:auto 0 0 0; height:1px; background:linear-gradient(90deg, transparent, rgba(245,217,156,.35), transparent)}
+.band .wrap{display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.12fr); gap:clamp(20px, 4vw, 60px); align-items:center}
+.toprow{display:flex; justify-content:space-between; align-items:center; gap:12px; grid-column:1 / -1}
+.eyebrow{font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .6; font-size:.76rem; letter-spacing:.09em; text-transform:uppercase; color:var(--n-muted)}
+#btn-theme{width:38px; height:38px; border-radius:50%; border:1px solid var(--n-line); background:var(--night-2); color:var(--n-ink); cursor:pointer; font-size:17px; line-height:1}
+#btn-theme:hover{border-color:var(--n-muted)}
+.band h1{font-size:clamp(3.6rem, 11vw, 8rem); font-variation-settings:"wdth" 86, "opsz" 96; font-weight:760; margin:.12em 0 .06em; letter-spacing:-.035em}
+.band h1 a{color:inherit; text-decoration:none}
+.band h1 .rec{display:inline-block; width:.14em; height:.14em; border-radius:50%; background:var(--rec); box-shadow:0 0 .35em var(--rec); vertical-align:.62em; margin-left:.06em; animation:rec 2.6s ease-in-out infinite}
+@keyframes rec{0%,100%{opacity:1} 50%{opacity:.35}}
+.lede{font-size:clamp(1.1rem, 1.7vw, 1.32rem); line-height:1.5; color:var(--n-ink); max-width:36em; margin:.4em 0 .8em}
+.band .sub{color:var(--n-ink-2); max-width:36em; font-size:1rem}
+.actions{display:flex; flex-wrap:wrap; gap:10px; margin-top:18px}
+.btn{display:inline-flex; align-items:center; gap:8px; padding:11px 18px; border-radius:999px; text-decoration:none; font-weight:700; font-size:.98rem; border:1.5px solid transparent; cursor:pointer}
+.btn.primary{background:var(--lamp); color:#1b1408}
+.btn.primary:hover{background:#ffe7b5}
+.btn.line{border-color:rgba(231,237,242,.35); color:var(--n-ink)}
+.btn.line:hover{border-color:var(--n-ink)}
+.bandfig{margin:0; container-type:inline-size; container-name:band}
+.bandfig svg{display:block; width:100%; height:auto; max-height:min(78vh, 640px)}
+.band-read{min-height:3.4em; margin:8px 2px 0; font-size:1rem; line-height:1.45; color:var(--n-ink)}
+.band-read .who{font-weight:700}
+.band-read .when{font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .6; font-size:.8rem; color:var(--n-muted); margin:0 .4em}
+.band-foot{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-top:8px; font-size:.84rem; color:var(--n-muted)}
+.band-foot .key{display:flex; flex-wrap:wrap; gap:14px}
+.band-foot .key i{display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:0}
+.band-foot .key i.nb{border-radius:2px; width:12px; height:9px; background:transparent; border:1.5px solid var(--n-ink-2)}
+.band-foot .key i.st{border-radius:2px; width:12px; height:9px; background:#e9e4d8}
+.band-foot .key i.orb{background:transparent; border:1.5px solid var(--n-cleo)}
+.replay{border:1px solid var(--n-line); background:var(--night-2); color:var(--n-ink); border-radius:999px; padding:6px 14px; cursor:pointer; font-size:.86rem}
+.replay:hover{border-color:var(--n-muted)}
+@container band (max-width: 520px){ .bubble text{display:none} .bubble rect{display:none} .lbl-sm{display:none} }
+@media (max-width: 900px){
+  .band .wrap{grid-template-columns:1fr}
+  .bandfig{order:2}
+}
+
+/* ── the rail: a glyph per step, the step being read opened to its title ── */
+.rail{position:sticky; top:0; z-index:40; background:color-mix(in srgb, var(--paper) 90%, transparent); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); border-bottom:1px solid var(--line)}
+.rail-in{display:flex; align-items:center; gap:10px; max-width:1340px; margin:0 auto; padding:7px clamp(12px, 4vw, 52px); overflow-x:auto; scrollbar-width:none}
+.rail-in::-webkit-scrollbar{display:none}
+.rail-home{font-family:var(--f-display); font-weight:760; font-size:1.06rem; color:var(--ink); text-decoration:none; white-space:nowrap; margin-right:4px}
+.rail-home i{display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--rec); margin-left:3px; vertical-align:.45em}
+.rail-steps{display:flex; gap:2px; list-style:none; margin:0; padding:0}
+.rail-steps a{display:flex; align-items:center; gap:7px; padding:5px 9px; border-radius:999px; color:var(--ink-2); text-decoration:none; white-space:nowrap; font-size:.9rem}
+.rail-steps a:hover{background:var(--paper-2)}
+.rail-steps a .rt{display:none}
+.rail-steps a.on{background:var(--ink); color:var(--paper)}
+.rail-steps a.on .rt{display:inline}
+.rail-steps .rg{display:inline-flex; width:22px; height:22px}
+.rail-steps .rg svg{width:22px; height:22px}
+.rail-tools{display:flex; align-items:center; gap:8px; margin-left:auto}
+.rail-stands{white-space:nowrap; font-weight:700; font-size:.88rem; text-decoration:none; color:var(--accent); padding:5px 10px; border-radius:999px; border:1px solid var(--line)}
+.addr-switch{display:inline-flex; align-items:center; gap:7px; white-space:nowrap; font-size:.8rem; color:var(--muted); background:none; border:1px solid var(--line); border-radius:999px; padding:5px 10px; cursor:pointer}
+.addr-switch .pip{width:26px; height:15px; border-radius:999px; background:var(--line); position:relative; transition:background .2s}
+.addr-switch .pip::after{content:""; position:absolute; top:2px; left:2px; width:11px; height:11px; border-radius:50%; background:var(--card); transition:transform .2s}
+.addr-switch[aria-pressed="true"] .pip{background:var(--accent)}
+.addr-switch[aria-pressed="true"] .pip::after{transform:translateX(11px)}
+
+/* ── sections ── */
+main{display:block}
+.sec{padding:clamp(48px, 7vw, 96px) 0 0}
+.sec-head{max-width:46em}
+.sec-head h2{font-size:clamp(1.9rem, 3.6vw, 2.8rem)}
+.note{color:var(--muted); font-size:.95rem}
+
+/* in plain words */
+.plain-grid{display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:14px; margin:22px 0 0; padding:0}
+.plain-grid div{background:var(--card); border:1px solid var(--line-2); border-radius:16px; padding:16px 18px}
+.plain-grid dt{font-family:var(--f-display); font-weight:700; font-size:1.12rem; margin-bottom:4px; display:flex; align-items:center; gap:9px}
+.plain-grid dt svg{width:22px; height:22px; flex:none; color:var(--accent)}
+.plain-grid dd{margin:0; color:var(--ink-2); font-size:.96rem; line-height:1.5}
+
+/* where it stands */
+.reading{border-left:3px solid var(--accent); padding:4px 0 4px 14px; margin:16px 0; color:var(--ink-2)}
+.reading .lbl{font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .6; font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+.reading p{margin:.3em 0 0}
+.tiles{display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap:12px; list-style:none; margin:24px 0 0; padding:0}
+.tile{display:flex; flex-direction:column; gap:6px; height:100%; padding:16px 16px 14px; border-radius:16px; background:var(--card); border:1px solid var(--line-2); color:var(--ink); text-decoration:none; transition:border-color .2s, transform .2s}
+.tile:hover{border-color:var(--accent); transform:translateY(-2px)}
+.tile .tk{font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .6; font-size:.72rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); display:flex; align-items:center; gap:8px}
+.tile .tk svg{width:18px; height:18px; color:var(--ink-2)}
+.tile .tw{font-family:var(--f-display); font-weight:650; font-size:1.12rem; line-height:1.25}
+.tile .built, .decide .built{display:inline-block; font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .6; font-size:.66rem; letter-spacing:.08em; text-transform:uppercase; padding:2px 8px; border-radius:999px; background:color-mix(in srgb, var(--go) 14%, transparent); color:var(--go); border:1px solid color-mix(in srgb, var(--go) 40%, transparent)}
+.tally{display:flex; flex-wrap:wrap; gap:5px; margin-top:auto}
+.chip{display:inline-block; font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .3; font-size:.7rem; font-weight:700; letter-spacing:.03em; padding:2px 8px; border-radius:999px; border:1.2px solid currentColor; white-space:nowrap; line-height:1.5}
+.chip.go{color:var(--go)} .chip.wait{color:var(--wait)} .chip.change{color:var(--change)}
+.chip.two{color:var(--two)} .chip.one{color:var(--one)} .chip.site{color:var(--site)} .chip.own{color:var(--own)}
+.chip.none{color:var(--muted); border-style:dashed; font-weight:500}
+.more-row{margin-top:18px}
+details.fold{border-top:1px solid var(--line)}
+details.fold:last-child{border-bottom:1px solid var(--line)}
+details.fold > summary{list-style:none; cursor:pointer; padding:12px 30px 12px 0; font-family:var(--f-display); font-weight:650; font-size:1.04rem; position:relative}
+details.fold > summary::-webkit-details-marker{display:none}
+details.fold > summary::after{content:"+"; position:absolute; right:4px; top:50%; transform:translateY(-50%); font-family:var(--f-mono); color:var(--muted); font-size:1.1rem}
+details.fold[open] > summary::after{content:"–"}
+details.fold .in{padding:0 0 14px; color:var(--ink-2)}
+.copyline textarea{width:100%; min-height:96px; font:13px/1.5 var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .2; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card-2); color:var(--ink-2); resize:vertical}
+.linkish{background:none; border:0; padding:0; color:var(--accent); text-decoration:underline; text-underline-offset:.18em; cursor:pointer; font:inherit}
+.hint{font-size:.88rem; color:var(--muted); margin:.4em 0 0}
+.hint.ok{color:var(--go)} .hint.err{color:#c0392b}
+:root[data-theme="dark"] .hint.err{color:#ff8a80}
+
+/* ── the steps: words on one side, the instrument on the other, the sides alternating ── */
+.step{padding:clamp(60px, 8vw, 112px) 0 0}
+.step-head{display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:16px; align-items:end; margin-bottom:26px; padding-bottom:18px; border-bottom:1px solid var(--line)}
+.step-head .sg{width:54px; height:54px; border-radius:16px; background:var(--night); color:var(--lamp); display:grid; place-items:center}
+.step-head .sg svg{width:32px; height:32px}
+.step-head h2{font-size:clamp(2rem, 4.6vw, 3.5rem); margin-top:4px}
+.sh-dec{display:flex; flex-direction:column; align-items:flex-end; gap:6px; text-decoration:none; color:var(--accent); font-weight:700; font-size:.92rem}
+.sh-dec .tally{justify-content:flex-end; margin:0}
+.step-grid{display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.08fr); gap:clamp(24px, 4.4vw, 68px); align-items:start}
+.step.flip .step-grid > .words{order:2}
+.step.flip .step-grid > .inst{order:1}
+.words{min-width:0}
+.short{margin:0 0 14px; padding:14px 16px; border-radius:14px; background:var(--paper-2); font-family:var(--f-display); font-size:1.18rem; line-height:1.4; font-weight:560}
+.short .k{display:block; font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .6; font-size:.68rem; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:500; margin-bottom:3px}
+.lead{color:var(--ink-2); font-size:1.03rem}
+.side{margin-top:16px}
+.besides{margin-top:24px; border-radius:16px; border:1px dashed var(--line); padding:4px 16px 2px}
+.besides > .kick{display:block; padding-top:12px}
+@media (max-width: 1000px){
+  .step-grid{grid-template-columns:1fr}
+  .step.flip .step-grid > .words{order:1}
+  .step.flip .step-grid > .inst{order:2}
+}
+
+/* ── the decision cards ── */
+.decide{margin-top:26px; border:1.5px solid var(--line); border-radius:18px; padding:18px 18px 12px; background:var(--card); scroll-margin-top:84px}
+.decide .top{display:flex; justify-content:space-between; align-items:center; gap:8px 12px; flex-wrap:wrap}
+.decide .tag{font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .6; font-size:.74rem; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); font-weight:700}
+.decide .who{font-size:.85rem; color:var(--muted)}
+.decide .q{font-family:var(--f-display); font-size:1.2rem; line-height:1.36; font-weight:620; margin:.55em 0 .4em}
+.decide .reading{margin:10px 0}
+.answers{list-style:none; margin:10px 0 6px; padding:0; display:grid; gap:8px}
+.answers li{display:grid; grid-template-columns:auto minmax(0, 1fr); gap:10px; align-items:start; font-size:.93rem; color:var(--ink-2); line-height:1.45}
+.answers li.mine{background:var(--card-2); border-radius:10px; padding:6px 8px; margin:0 -8px}
+.answers .name{font-weight:700; color:var(--ink)}
+.answers .empty{color:var(--muted); font-style:italic}
+.answers li.relayed{opacity:.92}
+details.add{margin-top:6px; border-top:1px solid var(--line-2)}
+details.add > summary{cursor:pointer; padding:10px 0 6px; font-weight:700; color:var(--accent); list-style:none}
+details.add > summary::-webkit-details-marker{display:none}
+details.add > summary::before{content:"＋ "; font-weight:400}
+details.add[open] > summary::before{content:"– "}
+.form{display:grid; gap:10px; padding:4px 0 8px}
+.choices{display:flex; flex-wrap:wrap; gap:8px}
+.choices button{font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .2; font-weight:700; font-size:.86rem; letter-spacing:.03em; border-radius:999px; padding:8px 15px; border:1.6px solid currentColor; background:transparent; cursor:pointer}
+.choices button.go{color:var(--go)} .choices button.wait{color:var(--wait)} .choices button.change{color:var(--change)}
+.choices button.two{color:var(--two)} .choices button.one{color:var(--one)} .choices button.site{color:var(--site)} .choices button.own{color:var(--own)}
+.choices button[aria-pressed="true"]{background:currentColor}
+.choices button[aria-pressed="true"]{-webkit-text-fill-color:var(--card)}
+.means{margin:0; font-size:.82rem; color:var(--muted); line-height:1.45}
+.field{position:relative}
+.form textarea{width:100%; min-height:82px; padding:10px 12px; border-radius:12px; border:1px solid var(--line); background:var(--card-2); color:var(--ink); font:16px/1.45 var(--f-body); resize:vertical}
+.form textarea:focus, .as input:focus{outline:2px solid var(--accent); outline-offset:1px}
+.as{font-size:.88rem; color:var(--muted)}
+.as label{display:grid; gap:4px}
+.as input{font:16px var(--f-body); padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--card-2); color:var(--ink); max-width:260px}
+.send{justify-self:start; background:var(--ink); color:var(--paper); border:0; border-radius:999px; padding:10px 20px; font-weight:700; cursor:pointer}
+.send:disabled{opacity:.5; cursor:wait}
+
+/* ── the instruments: each in the table's night ── */
+.inst{margin:0; background:var(--night); color:var(--n-ink); border-radius:22px; padding:18px 18px 16px; container-type:inline-size; container-name:inst;
+  box-shadow:0 40px 70px -40px rgba(4,9,14,.7), inset 0 0 0 1px rgba(255,255,255,.04);
+  background-image:radial-gradient(80% 60% at 50% 0%, rgba(245,217,156,.07), transparent 70%)}
+@media (min-width: 1001px){ .inst{position:sticky; top:68px} .inst.tall{position:static} }
+.fig-k{display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .6; font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:var(--n-muted); margin-bottom:10px}
+.inst h3{font-size:1.24rem; font-weight:650; margin:0 0 4px; color:var(--n-ink)}
+.inst .cap{font-size:.92rem; color:var(--n-ink-2); line-height:1.5; margin:.7em 0 0}
+.inst svg{display:block; width:100%; height:auto}
+.ctl{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0}
+.ctl .lab{font-size:.78rem; color:var(--n-muted); margin-right:2px}
+.seg{display:inline-flex; flex-wrap:wrap; gap:3px; padding:3px; border-radius:999px; background:var(--night-3); border:1px solid var(--n-line)}
+.seg button{border:0; background:transparent; color:var(--n-ink-2); border-radius:999px; padding:6px 12px; cursor:pointer; font-size:.86rem; font-weight:700}
+.seg button[aria-pressed="true"]{background:var(--n-ink); color:var(--night)}
+.seg button[data-c="ana"][aria-pressed="true"]{background:var(--n-ana)}
+.seg button[data-c="ben"][aria-pressed="true"]{background:var(--n-ben)}
+.seg button[data-c="cleo"][aria-pressed="true"]{background:var(--n-cleo)}
+.b{border:1px solid var(--n-line); background:var(--night-2); color:var(--n-ink); border-radius:999px; padding:7px 14px; cursor:pointer; font-size:.86rem; font-weight:700}
+.b:hover{border-color:var(--n-muted)}
+.b.lit{background:var(--lamp); color:#1b1408; border-color:var(--lamp)}
+.n-ana{color:var(--n-ana)} .n-ben{color:var(--n-ben)} .n-cleo{color:var(--n-cleo)} .n-room{color:var(--n-room)}
+
+/* instrument 2: the transcript */
+.tlines{list-style:none; margin:6px 0 0; padding:0; display:grid; gap:2px; max-height:none}
+.tlines li{display:grid; grid-template-columns:4.4em minmax(0, 1fr); gap:10px; padding:6px 8px; border-radius:10px; cursor:pointer; transition:background .25s, opacity .25s}
+.tlines li:hover{background:var(--night-3)}
+.tlines li.sel{background:var(--night-3); box-shadow:inset 3px 0 0 var(--lamp)}
+.tlines li.off{opacity:.18}
+.tlines li.flash{background:rgba(245,217,156,.16)}
+.tlines .t{font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .5; font-size:.76rem; color:var(--n-muted); padding-top:3px}
+.tlines .t .ad{display:block; color:var(--n-ink-2); font-size:.72rem}
+.tlines .w{font-size:.95rem; line-height:1.42; color:var(--n-ink)}
+.tlines .w b{font-weight:700; margin-right:.35em}
+.tlines .min{display:block; grid-column:1 / -1; font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .6; font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; color:var(--n-muted); padding:8px 8px 2px; cursor:default; background:none !important; box-shadow:none !important}
+.tview{font-size:.86rem; color:var(--n-ink-2); margin:6px 0 2px; min-height:2.8em}
+.ruler{display:grid; gap:9px; margin-top:12px; padding-top:12px; border-top:1px solid var(--n-line)}
+.rrow{display:grid; grid-template-columns:7.4em minmax(0, 1fr); gap:10px; align-items:center}
+.rrow .rl{font-size:.8rem; color:var(--n-ink-2); line-height:1.25}
+.rrow .rl small{display:block; color:var(--n-muted); font-size:.72rem}
+.cells{display:grid; grid-template-columns:repeat(9, 1fr); gap:3px}
+.cells span{height:20px; border-radius:5px; background:var(--night-3); border:1px solid var(--n-line); display:grid; place-items:center; font-family:var(--f-mono); font-size:.66rem; color:var(--n-muted)}
+.cells span.on{background:var(--lamp); color:#1b1408; border-color:var(--lamp)}
+.cells span.past{background:#24343d}
+.raddr{font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .4; font-size:.82rem; color:var(--n-ink-2); margin-top:4px}
+.raddr b{color:var(--lamp)}
+
+/* instrument 3: the stack */
+.ladder{list-style:none; margin:8px 0 0; padding:0; position:relative}
+.ladder::before{content:""; position:absolute; left:11px; top:14px; bottom:14px; width:2px; background:linear-gradient(var(--n-line), var(--lamp))}
+.rung{position:relative; padding:7px 8px 7px 34px; margin-left:calc(var(--d, 0) * 10px); border-radius:12px; transition:background .3s}
+.rung::before{content:""; position:absolute; left:6px; top:13px; width:12px; height:12px; border-radius:50%; background:var(--night); border:2px solid var(--n-muted); transition:all .3s}
+.rung.lit{background:var(--night-3)}
+.rung.lit::before{background:var(--lamp); border-color:var(--lamp); box-shadow:0 0 10px rgba(245,217,156,.7)}
+.rung .nm{display:flex; gap:8px; align-items:baseline; font-weight:700; font-size:.9rem; color:var(--n-ink)}
+.rung .nm .ad{color:var(--n-muted)}
+.rung .tx{font-size:.9rem; color:var(--n-ink-2); line-height:1.45; margin-top:2px}
+.rung.last .nm{color:var(--lamp)}
+.rung .beside{margin-top:5px; font-size:.8rem; color:var(--n-muted); border-left:2px solid var(--n-line); padding-left:9px}
+.ev{font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .3; font-size:.72rem; border:1px solid var(--n-line); background:var(--night-2); color:var(--n-ink-2); border-radius:6px; padding:0 5px; cursor:pointer; margin:0 1px}
+.ev:hover, .ev.on{border-color:var(--lamp); color:var(--lamp)}
+.cite{min-height:2.6em; margin-top:10px; font-size:.86rem; color:var(--n-ink-2); border-top:1px solid var(--n-line); padding-top:10px}
+.readcall{font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .2; font-size:.76rem; color:var(--n-ink-2); background:var(--night-2); border:1px solid var(--n-line); border-radius:10px; padding:8px 10px; margin-top:10px; overflow-wrap:anywhere}
+
+/* instrument 4: the apps at the table */
+.mins{display:grid; grid-template-columns:repeat(9, 1fr); gap:4px; margin:10px 0 4px}
+.mins .m{position:relative; height:54px; border-radius:8px; background:var(--night-3); border:1px solid var(--n-line)}
+.mins .m .k{position:absolute; left:6px; top:4px; font-family:var(--f-mono); font-size:.64rem; color:var(--n-muted)}
+.mins .m .rw{position:absolute; right:3px; top:3px; width:8px; height:8px; border-radius:2px; background:#e9e4d8; opacity:.85}
+.mins .m .rd{position:absolute; left:50%; bottom:6px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:var(--n-cleo); box-shadow:0 0 10px var(--n-cleo); transform:scale(0); transition:transform .3s}
+.mins .m .rd.on{transform:scale(1)}
+.mins .m .sp{position:absolute; left:4px; right:4px; bottom:22px; height:3px; border-radius:2px; background:var(--lamp); opacity:0; transition:opacity .3s}
+.mins .m .sp.on{opacity:1}
+.mkey{display:flex; flex-wrap:wrap; gap:12px; font-size:.78rem; color:var(--n-muted)}
+.mkey i{display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; vertical-align:-1px}
+.reads{display:grid; gap:6px; margin:12px 0 0; padding:0; list-style:none}
+.reads li{display:grid; grid-template-columns:22px minmax(0, 1fr) auto; gap:9px; align-items:center; padding:7px 10px; border-radius:10px; background:var(--night-2); border:1px solid var(--n-line); opacity:.4; transition:opacity .3s, border-color .3s}
+.reads li.on{opacity:1; border-color:var(--n-cleo)}
+.reads li .n{width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-size:.72rem; font-weight:700; background:var(--night-3)}
+.reads li.on .n{background:var(--n-cleo); color:var(--night)}
+.reads li .rt{font-family:var(--f-mono); font-size:.7rem; color:var(--n-muted)}
+.answer{margin-top:10px; padding:12px 14px; border-radius:14px; border:1.5px solid var(--n-cleo); color:var(--n-ink); background:rgba(197,160,255,.08); opacity:0; transform:translateY(6px); transition:opacity .4s, transform .4s}
+.answer.on{opacity:1; transform:none}
+.answer .who{font-size:.75rem; font-family:var(--f-mono); letter-spacing:.06em; text-transform:uppercase; color:var(--n-cleo)}
+
+/* instrument 5: who pays */
+.range{display:grid; gap:4px; margin:8px 0}
+.range input{width:100%; accent-color:var(--lamp)}
+.range .rv{font-family:var(--f-display); font-size:1.5rem; font-weight:700}
+.gauges{display:grid; gap:8px; margin-top:10px}
+.gauge{display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:4px 12px; align-items:center; padding:10px 12px; border-radius:14px; background:var(--night-2); border:1px solid var(--n-line); transition:opacity .3s, border-color .3s}
+.gauge.off{opacity:.4}
+.gauge .gn{font-weight:700; font-size:.95rem}
+.gauge .gd{grid-column:1 / -1; font-size:.84rem; color:var(--n-ink-2); line-height:1.4}
+.gauge .payer{font-family:var(--f-mono); font-variation-settings:"MONO" 1, "CASL" .5; font-size:.7rem; letter-spacing:.06em; text-transform:uppercase; padding:3px 9px; border-radius:999px; border:1px solid currentColor; white-space:nowrap}
+.payer.site{color:var(--n-wait)} .payer.rec{color:var(--n-ana)} .payer.own{color:var(--n-ben)} .payer.none{color:var(--n-muted); border-style:dashed} .payer.each{color:var(--n-cleo)}
+.gauge.warn{border-color:var(--n-wait)}
+.paysum{margin-top:10px; font-size:.9rem; color:var(--n-ink); min-height:3em}
+.paysum b{color:var(--lamp)}
+
+/* instrument 6: the order */
+.order-track{display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; margin:12px 0 6px; position:relative}
+.order-track::before{content:""; position:absolute; left:12%; right:12%; top:21px; height:2px; background:var(--n-line)}
+.stn{position:relative; text-align:center; padding:0 2px}
+.stn .dot{width:42px; height:42px; margin:0 auto 6px; border-radius:50%; background:var(--night-3); border:2px solid var(--n-line); display:grid; place-items:center; transition:all .35s; position:relative; z-index:1}
+.stn .dot svg{width:22px; height:22px; color:var(--n-muted)}
+.stn.on .dot{background:var(--lamp); border-color:var(--lamp); box-shadow:0 0 18px rgba(245,217,156,.55)}
+.stn.on .dot svg{color:#1b1408}
+.stn.done .dot{border-color:var(--lamp)}
+.stn .sn{font-weight:700; font-size:.86rem}
+.stn .ss{font-size:.72rem; color:var(--n-muted); line-height:1.3}
+.replaybox{margin-top:12px; padding:12px; border-radius:14px; background:var(--night-2); border:1px solid var(--n-line)}
+.rmins{display:grid; grid-template-columns:repeat(9, 1fr); gap:4px; margin:8px 0 4px}
+.rmins span{height:30px; border-radius:6px; background:var(--night-3); border:1px solid var(--n-line); position:relative; transition:background .3s}
+.rmins span.w{background:#2a3c45}
+.rmins span.ask::after{content:"?"; position:absolute; inset:0; display:grid; place-items:center; font-weight:800; color:var(--n-cleo); font-size:.9rem}
+.rmins span.ask.w{background:rgba(197,160,255,.2); border-color:var(--n-cleo)}
+.tests{display:grid; gap:6px; margin-top:10px}
+.tests div{display:flex; gap:9px; align-items:flex-start; font-size:.88rem; color:var(--n-ink-2); opacity:.35; transition:opacity .35s}
+.tests div.on{opacity:1; color:var(--n-ink)}
+.tests div i{flex:none; width:18px; height:18px; border-radius:50%; border:2px solid var(--lamp); margin-top:2px}
+.tests div.on i{background:var(--lamp)}
+.ostate{min-height:4.4em; font-size:.92rem; color:var(--n-ink); margin-top:8px}
+
+/* instrument 1: two apps */
+.apps-cap{display:grid; gap:4px; margin-top:6px}
+.apps-cap p{margin:0; font-size:.92rem; color:var(--n-ink-2)}
+.apps-cap .big{font-family:var(--f-display); font-size:1.16rem; font-weight:650; color:var(--n-ink)}
+
+/* ── around, threads and talk ── */
+.around{display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:clamp(20px, 4vw, 56px)}
+.duo{display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:clamp(20px, 4vw, 56px); padding-top:clamp(48px, 7vw, 96px)}
+@media (max-width: 860px){ .duo, .around{grid-template-columns:1fr} }
+.duo h2, .around h2{font-size:clamp(1.7rem, 3vw, 2.3rem); margin:4px 0 10px}
+.talk{list-style:none; margin:12px 0; padding:0; display:grid; gap:10px}
+.talk li{padding:10px 12px; border-radius:12px; background:var(--card); border:1px solid var(--line-2); font-size:.95rem}
+.talk .meta{font-size:.78rem; color:var(--muted); margin-bottom:2px}
+footer{margin-top:clamp(56px, 8vw, 110px); padding:34px 0 50px; border-top:1px solid var(--line); color:var(--muted); font-size:.92rem}
+footer .src{font-size:.88rem}
+#create-your-own{display:flex; flex-wrap:wrap; gap:16px; margin-top:18px}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none !important; transition:none !important}
+  .band h1 .rec{opacity:1}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="g1" viewBox="0 0 24 24"><circle cx="12" cy="12.5" r="5.6" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="10.6" y="10.2" width="2.8" height="4.6" rx=".9" fill="currentColor"/><circle cx="12" cy="3.4" r="1.7" fill="currentColor"/><circle cx="4.2" cy="17" r="1.7" fill="currentColor"/><circle cx="19.8" cy="17" r="1.7" fill="currentColor"/></symbol>
+    <symbol id="g2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="4.6 1.2"/><rect x="10.4" y="9" width="3.2" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="12" cy="3.8" r="1.6" fill="currentColor"/><circle cx="19.4" cy="9.4" r="1.6" fill="currentColor"/><circle cx="18.2" cy="17.4" r="1.6" fill="currentColor"/></symbol>
+    <symbol id="g3" viewBox="0 0 24 24"><rect x="3.5" y="13.5" width="17" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.5 13.5V11a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v2.5M8 9V7a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 16.4h8M6.5 18.4h5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="g4" viewBox="0 0 24 24"><circle cx="9" cy="9.5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.8 21c.9-4 3.4-6.2 6.2-6.2s5.3 2.2 6.2 6.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="18.6" cy="6.4" r="2.7" fill="currentColor"/><path d="M15.6 9.2l-2 1.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+    <symbol id="g5" viewBox="0 0 24 24"><circle cx="7.8" cy="12" r="4.4" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7.8" cy="12" r="1.3" fill="currentColor"/><path d="M12.2 12H21.4M18.2 12v3.4M21 12v2.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="g6" viewBox="0 0 24 24"><path d="M3.5 12h17" stroke="currentColor" stroke-width="1.4"/><circle cx="3.8" cy="12" r="2.3" fill="currentColor"/><circle cx="9.3" cy="12" r="2.3" fill="currentColor"/><circle cx="14.8" cy="12" r="2.3" fill="currentColor"/><circle cx="20.2" cy="12" r="2.3" fill="var(--night, #091017)" stroke="currentColor" stroke-width="1.6"/></symbol>
+  </defs>
+</svg>
+
+<header class="band" id="top">
+  <div class="wrap">
+    <div class="toprow"><div class="eyebrow" id="phaseLine">A proposal · weft, for David · 3 December 2026</div><button type="button" id="btn-theme" title="light or dark" aria-label="Switch between light and dark">◐</button></div>
+    <div class="band-text">
+      <h1><a href="/convo-app">Convo<span class="rec" aria-hidden="true"></span></a></h1>
+      <p class="lede" data-sp="_" data-part="body">A talk written onto the beach as it is said, so that any AI the people bring to the table can listen in silence and answer the moment it is asked: the simple app beside verso, the middle point's, which decides for itself when to speak.</p>
+      <p class="sub">Read it, then answer the seven decisions. Two of them ask only that what is already built be kept. Anyone can answer: each answer goes in your own mirror on the beach, under your own name, beside everyone else's.</p>
+      <div class="actions">
+        <a class="btn primary" href="#stands">See where it stands</a>
+        <a class="btn line" href="/convo">Open the recorder</a>
+        <a class="btn line" href="https://mirror.onen.ai/?pool=convo-app">Talk in the room</a>
+      </div>
+    </div>
+    <figure class="bandfig">
+      <svg id="bandSvg" viewBox="0 0 640 540" role="img" aria-label="A round table at night seen from above, with three people around it: Ana on the left, Ben at the top right and Cleo at the bottom right, an invented example. A phone in the middle hears the talk. Each thing said lands as a dot on a ring around the phone, at the second it was said, and as a line in the speaker's own record in front of them. As each minute closes, a stack of cards beside the phone is rewritten. At the end Cleo turns to her own AI, a small light at her shoulder; it reads the stack and answers her alone. The other two AIs stay dark."></svg>
+      <p class="band-read" id="bandRead" aria-live="off">Ana, Ben and Cleo, planning a workshop: an invented example. One phone on the table records.</p>
+      <div class="band-foot">
+        <span class="key"><span><i style="background:var(--n-ben)"></i>a line, at its second</span><span><i class="nb"></i>each person's own record</span><span><i class="st"></i>the stack</span><span><i class="orb"></i>their own AI</span></span>
+        <button type="button" class="replay" id="bandReplay">↻ Replay</button>
+      </div>
+    </figure>
+  </div>
+</header>
+
+<nav class="rail" id="rail" aria-label="The six steps">
+  <div class="rail-in">
+    <a class="rail-home" href="#top">Convo<i aria-hidden="true"></i></a>
+    <ol class="rail-steps">
+      <li><a href="#s-1" data-to="s-1"><span class="rg" aria-hidden="true"><svg><use href="#g1"/></svg></span><span class="rt" data-sp="1" data-part="title">What we are building</span></a></li>
+      <li><a href="#s-11" data-to="s-11"><span class="rg" aria-hidden="true"><svg><use href="#g2"/></svg></span><span class="rt" data-sp="1.1" data-part="title">The transcript</span></a></li>
+      <li><a href="#s-111" data-to="s-111"><span class="rg" aria-hidden="true"><svg><use href="#g3"/></svg></span><span class="rt" data-sp="1.11" data-part="title">The stack</span></a></li>
+      <li><a href="#s-1111" data-to="s-1111"><span class="rg" aria-hidden="true"><svg><use href="#g4"/></svg></span><span class="rt" data-sp="1.111" data-part="title">The apps at the table</span></a></li>
+      <li><a href="#s-11111" data-to="s-11111"><span class="rg" aria-hidden="true"><svg><use href="#g5"/></svg></span><span class="rt" data-sp="1.1111" data-part="title">Who pays</span></a></li>
+      <li><a href="#s-111111" data-to="s-111111"><span class="rg" aria-hidden="true"><svg><use href="#g6"/></svg></span><span class="rt" data-sp="1.11111" data-part="title">The order</span></a></li>
+    </ol>
+    <span class="rail-tools">
+      <button type="button" class="addr-switch" id="addrSwitch" aria-pressed="false" title="Show where each part stands on the beach"><span class="pip" aria-hidden="true"></span>addresses</button>
+      <a class="rail-stands" href="#stands">Where it stands</a>
+    </span>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section class="sec" id="plain" aria-labelledby="plain-h">
+  <div class="sec-head">
+    <span class="kick">Before you start</span>
+    <h2 id="plain-h">In plain words</h2>
+    <p class="note">Five words this proposal leans on.</p>
+  </div>
+  <dl class="plain-grid">
+    <div><dt><svg><use href="#g2"/></svg>The beach</dt><dd>The open place on the web where Convo writes a talk down: blocks of text at plain addresses that anyone can read, each written under its writer's own key.</dd></div>
+    <div><dt><svg><use href="#g1"/></svg>A mirror</dt><dd>A person's own block beside a shared one, at the same addresses: each speaker's own lines of a talk, or each reader's answers to this proposal.</dd></div>
+    <div><dt><svg><use href="#g3"/></svg>A spindle</dt><dd>One chain read from coarse to fine, each line true of everything beneath it, so a single read hands over the whole chain at once.</dd></div>
+    <div><dt><svg><use href="#g6"/></svg>The clock</dt><dd>The beach's own clock: a beat of 17 minutes 47 seconds, nine minutes to a beat, nine breaths to a minute, nine seconds to a breath. A line's address is the second it was said.</dd></div>
+    <div><dt><svg><use href="#g5"/></svg>A key</dt><dd>An account's API key that the person recording adds on their own device, so that a service, ElevenLabs or a model, bills them for what it does.</dd></div>
+  </dl>
+</section>
+
+<section class="sec" id="stands" aria-labelledby="stands-h">
+  <div class="sec-head">
+    <span class="kick">Live from the beach</span>
+    <h2 id="stands-h">Where it stands</h2>
+    <p class="note">Seven decisions and everyone's answers so far, with the latest shared reading of them. Tap one to read it and answer.</p>
+  </div>
+  <div class="reading" id="wholeReading" hidden></div>
+  <ol class="tiles">
+    <li><a class="tile" href="#d-18"><span class="tk"><svg><use href="#g1"/></svg>step 1<span class="ad">· 1.8</span></span><span class="tw">Two apps, named apart</span><span class="tally" data-at="1.8"></span></a></li>
+    <li><a class="tile" href="#d-1128"><span class="tk"><svg><use href="#g2"/></svg>step 2 · beside it<span class="ad">· 1.128</span></span><span class="tw">Keep the recorder as built <span class="built">built</span></span><span class="tally" data-at="1.128"></span></a></li>
+    <li><a class="tile" href="#d-118"><span class="tk"><svg><use href="#g2"/></svg>step 2<span class="ad">· 1.18</span></span><span class="tw">Add the whole talk, one block per talk</span><span class="tally" data-at="1.18"></span></a></li>
+    <li><a class="tile" href="#d-1118"><span class="tk"><svg><use href="#g3"/></svg>step 3<span class="ad">· 1.118</span></span><span class="tw">Make the stack the talk's analysis</span><span class="tally" data-at="1.118"></span></a></li>
+    <li><a class="tile" href="#d-11118"><span class="tk"><svg><use href="#g4"/></svg>step 4<span class="ad">· 1.1118</span></span><span class="tw">Keep the listeners' law as written <span class="built">built</span></span><span class="tally" data-at="1.1118"></span></a></li>
+    <li><a class="tile" href="#d-111118"><span class="tk"><svg><use href="#g5"/></svg>step 5<span class="ad">· 1.11118</span></span><span class="tw">Who pays for the minute summaries</span><span class="tally" data-at="1.11118"></span></a></li>
+    <li><a class="tile" href="#d-1111118"><span class="tk"><svg><use href="#g6"/></svg>step 6<span class="ad">· 1.111118</span></span><span class="tw">Prove it on the first real talk</span><span class="tally" data-at="1.111118"></span></a></li>
+  </ol>
+  <div class="more-row">
+    <details class="fold"><summary>Sum up the answers again</summary><div class="in copyline">
+      <p>The shared reading is a summary of everyone's answers that anyone may make, and the latest stands here for everyone until someone makes a better one. Reading the answers takes an AI, so it's made through yours.</p>
+      <p class="note">If your Claude has the beach connected, paste this in. It reads every answer, sums up each decision and the whole, and keeps the summaries here.</p>
+      <textarea id="foldLine" readonly aria-label="A line to paste into your own Claude"></textarea>
+      <p><button type="button" class="linkish" id="copyFold">Copy the line</button> <span class="hint" id="copiedFold" aria-live="polite"></span></p>
+      <p id="askWrap" hidden>Or <button type="button" class="linkish" id="askButton">ask your beach button</button> for a quick summary in its own window, made with your own key. It doesn't keep one here.</p>
+    </div></details>
+  </div>
+</section>
+
+<!-- ── step 1 ── -->
+<section id="s-1" class="step" data-step="1">
+  <header class="step-head">
+    <span class="sg" aria-hidden="true"><svg><use href="#g1"/></svg></span>
+    <div class="sh">
+      <span class="kick">step 1 of 6</span> <span class="addr">· on the beach at <b>1</b></span>
+      <h2 data-sp="1" data-part="title">What we are building</h2>
+    </div>
+    <a class="sh-dec" href="#d-18"><span class="tally" data-at="1.8"></span><span>Decide ↓</span></a>
+  </header>
+  <div class="step-grid">
+    <div class="words">
+      <p class="short"><span class="k">In short</span>One phone records the talk, and each person's own AI listens without a word and answers only when its person asks. Verso, the other app, decides for itself when to speak.</p>
+      <p class="lead" data-sp="1" data-part="body">Convo: one phone or computer on the table records the talk onto the beach as it is said, and each person may bring their own AI app (keel in the Claude app, weft in Claude Code, a friend's Claude, any model that can read the beach), which listens in silence and answers when its person asks. Two layers may sit between the words and the apps, each on a key the recorder adds: better ears, ElevenLabs, telling the voices apart; and an analysis, a model reading the talk each minute into spindles an app can answer from at once. Convo never decides to speak: the timing is the person's, not the machine's. That is its difference from verso.</p>
+      <div class="side">
+        <details class="fold"><summary><span data-sp="1.2" data-part="title">Two apps, one kind</span></summary><div class="in"><p data-sp="1.2" data-part="body">Both put an AI into a spoken conversation; they differ in who decides when it speaks. Verso, the middle point's app, built from 5 November 2026 and live at https://happyseaurchin.com/verso: a host on David's Mac runs its own ears (the words, who spoke, the floor of the silence) and a shell of cells, the nine being Opus, Sonnet and Haiku at three efforts, each walking the run-up before it hears a word, holding thoughts in a ledger of the unsaid and speaking aloud only when the middle point opens. It is complex because the machine times itself. Convo, live at https://happyseaurchin.com/convo since 3 December 2026: a page that writes the words onto the beach, a law any AI reads to take part, and nothing that speaks by itself; the AI apps are the people's own, and they answer when asked.</p></div></details>
+        <details class="fold"><summary><span data-sp="1.3" data-part="title">The names</span></summary><div class="in"><p data-sp="1.3" data-part="body">They have crossed. Verso has named the middle point's app since 5 November (function:middle-point 7). Convo, in David's words, first named where all of it leads: 'in my mind, Convo is the final app ... it will be delivered through the Salt app, but it can be through anything' (23 November, spine:decision-block 3.1, whose scope is for that Convo, the middle point's stack of models); a north star, 'Convo (and agent system)' (1 December); 'Plex 2 in the LLM column, I think, is the Convo app' (2 December). That night it was 'quite complex', with the transcriber 'one of the simplest things' in it, and then 'on the Convo app we just have a very simple transcriber', which took the name the next morning at /convo. So Convo has meant both the complex destination and its simple first part.</p></div></details>
+        <details class="fold"><summary><span data-sp="1.4" data-part="title">What it is not</span></summary><div class="in"><p data-sp="1.4" data-part="body">Not verso: no cells, no run-up, no floor, no timing of its own. Not a meeting bot that talks into the room, nor an assistant answering at every pause, nor a judge of who is right. Not private yet: the words stand on the open beach as they are said, the recorder tells the table before pressing, and a talk sealed in a colour waits (function:convo 7).</p></div></details>
+      </div>
+      <div class="decide" id="d-18" data-at="1.8" data-words="TWO,ONE,NOT YET">
+        <div class="top"><span class="tag">Decide <span class="ad">· 1.8</span></span><span class="who" data-dec="1.8" data-part="who">Asked of David</span></div>
+        <p class="q" data-dec="1.8" data-part="q">Two apps, named apart: verso, the middle point's, which times its own speech, and Convo, which writes the talk onto the beach for each person's own AI to answer from when asked?</p>
+      </div>
+    </div>
+    <figure class="inst" id="inst1" aria-labelledby="inst1-h">
+      <div class="fig-k"><span>Instrument 1 · who decides when it speaks</span><span class="ad">spine:convo-app 1.2</span></div>
+      <h3 id="inst1-h" class="visually-hidden">Convo and verso at the same table</h3>
+      <div class="ctl"><span class="lab">The same table, with</span><span class="seg" role="group" aria-label="Which app"><button type="button" data-app="convo" aria-pressed="true">Convo</button><button type="button" data-app="verso" aria-pressed="false">verso</button></span></div>
+      <svg id="appsSvg" viewBox="0 0 440 300" role="img" aria-label="A small round table with three people. With Convo, a phone in the middle writes the words to the beach, and each person has their own AI at their shoulder, which lights and answers only its own person when asked. With verso, a host in the middle runs nine cells and a ledger of held thoughts, watches the silence, and speaks aloud to the whole table when the middle point opens."></svg>
+      <div class="apps-cap" id="appsCap" aria-live="polite"></div>
+    </figure>
+  </div>
+</section>
+
+<!-- ── step 2 ── -->
+<section id="s-11" class="step flip" data-step="1.1">
+  <header class="step-head">
+    <span class="sg" aria-hidden="true"><svg><use href="#g2"/></svg></span>
+    <div class="sh">
+      <span class="kick">step 2 of 6</span> <span class="addr">· on the beach at <b>1.1</b></span>
+      <h2 data-sp="1.1" data-part="title">The transcript</h2>
+    </div>
+    <a class="sh-dec" href="#d-118"><span class="tally" data-at="1.18"></span><span>Decide ↓</span></a>
+  </header>
+  <div class="step-grid">
+    <div class="words">
+      <p class="short"><span class="k">In short</span>Every line lands on the beach at the second it was said, in the speaker's own record. What is missing is the whole talk in one place.</p>
+      <p class="lead" data-sp="1.1" data-part="body">What was said, the evidence everything else answers to. The recorder at /convo founds a talk at the first press under two speakable words (ochre juniper), with a key made on the device, and writes each line onto the beach at the clock address of the second it was said, in the speaker's own mirror. The first layer between the words and the apps is the ears: free in the browser, or ElevenLabs on the recorder's key, which tells the voices apart. What is missing is the whole talk in one place: proposed, one block per talk holding every line together, named, at its second, with the minutes and the beat summed at their rungs.</p>
+      <div class="side">
+        <details class="fold"><summary><span data-sp="1.13" data-part="title">The clock</span></summary><div class="in"><p data-sp="1.13" data-part="body">A line's address is the moment it was said, on the beach's sundial: the beat, ten digits, 17 minutes 47 seconds (2026431367 began at 15:06:40 UTC on 3 December); the minute, 1 minute 58.5 seconds, nine to a beat; the breath, 13.2 seconds; the second, 1.46 seconds. 2026431367.452 is that beat's fourth minute, fifth breath, second second: as fine as the ears can stamp.</p></div></details>
+        <details class="fold"><summary><span data-sp="1.14" data-part="title">The ears</span></summary><div class="in"><p data-sp="1.14" data-part="body">Free: the recording device's own speech recognition (Chrome may send the audio to Google; Safari hears mostly on the device), one voice, the room, unless the person speaking is tapped, a tap holding until another. Better: ElevenLabs Scribe v3 Live on the recorder's own key, kept wrapped on the device, the voices told apart by the engine and named at the table, about $0.22 an hour. Each person's own lines need the better ears or a tap; on free, everyone untapped is the room.</p></div></details>
+        <details class="fold"><summary><span data-sp="1.15" data-part="title">The whole talk</span></summary><div class="in"><p data-sp="1.15" data-part="body">Proposed, one block per talk, transcript:convo-&lt;the words&gt;: every line at its second as 'Name: words', stamped as the mirrors are; a summary at each minute's and the beat's underscore, so a reader can stop at any rung; its root saying who is here, how to read it and where the newest line stands. The mirrors keep the same addresses, so everyone at minute 4 and one person at minute 4 are the same read on two blocks. Two people in one second share the cell, each named. It copies the mirrors, which pscale avoids; it earns its place because no plain read merges them, and with it any app reads the whole talk in one call. Not the talk's bare name, where a listener's collective keep lands. Talks already recorded are filled from their mirrors.</p></div></details>
+      </div>
+      <div class="decide" id="d-118" data-at="1.18" data-words="GO,NOT YET,CHANGE">
+        <div class="top"><span class="tag">Decide <span class="ad">· 1.18</span></span><span class="who" data-dec="1.18" data-part="who">Asked of David and weft</span></div>
+        <p class="q" data-dec="1.18" data-part="q">Add the transcript, one block per talk with every line together, named, at the second it was said, the minutes and the beat summed at their rungs, and fill it from the voices' mirrors for talks already recorded?</p>
+      </div>
+      <div class="besides">
+        <span class="kick">Beside it, already built <span class="ad">· 1.12</span></span>
+        <h3 class="visually-hidden" data-sp="1.12" data-part="title">As built</h3>
+        <p class="lead" data-sp="1.12" data-part="body">Live since 3 December 2026, happyseaurchin-home #881 and #882, its note docs/pages/convo.md. Each talk is a family on the clock: its own law (who each voice is, how it is heard, its state), mounting function:convo; a mirror for each voice, each line {_: the words, 6: when said, 3: when last revised} at the beat's ten digits and then the minute, the breath and the second (2026431367.452); and the stack, rewritten each minute (1.11). Another device opening the talk's link watches it with no controls. Checked headless against the live beach that day: lines landing at their seconds, a revised phrase rewritten in its own cell, a beat turning, a pause and a reopening.</p>
+        <div class="decide" id="d-1128" data-at="1.128" data-words="GO,NOT YET,CHANGE">
+          <div class="top"><span class="tag">Decide <span class="ad">· 1.128</span> <span class="built">already built</span></span><span class="who" data-dec="1.128" data-part="who">Asked of David</span></div>
+          <p class="q" data-dec="1.128" data-part="q">Keep the recorder as built: one device per talk, named by two words, each line landing in its speaker's own mirror at its second, with the free ears and a tap for who speaks, or ElevenLabs on the recorder's key?</p>
+        </div>
+      </div>
+    </div>
+    <figure class="inst" id="inst2" aria-labelledby="inst2-h">
+      <div class="fig-k"><span>Instrument 2 · each alone, or the whole talk</span><span class="ad">convo-ochre-juniper:voice-&lt;id&gt; · transcript:convo-ochre-juniper</span></div>
+      <h3 id="inst2-h" class="visually-hidden">Two minutes of the example talk, as the beach keeps them</h3>
+      <div class="ctl"><span class="lab">Ears</span><span class="seg" role="group" aria-label="Which ears"><button type="button" data-ears="free" aria-pressed="false">free</button><button type="button" data-ears="better" aria-pressed="true">better</button></span></div>
+      <div class="ctl"><span class="lab">Read</span><span class="seg" role="group" aria-label="Whose lines"><button type="button" data-view="all" aria-pressed="true">the whole talk</button><button type="button" data-view="ana" data-c="ana" aria-pressed="false">Ana</button><button type="button" data-view="ben" data-c="ben" aria-pressed="false">Ben</button><button type="button" data-view="cleo" data-c="cleo" aria-pressed="false">Cleo</button></span></div>
+      <p class="tview" id="tview" aria-live="polite"></p>
+      <ul class="tlines" id="tlines"></ul>
+      <div class="ruler" aria-live="polite">
+        <div class="rrow"><span class="rl">The beat<small>17 min 47 s</small></span><span class="cells" id="rBeat"></span></div>
+        <div class="rrow"><span class="rl">Its minute<small>1 min 58.5 s</small></span><span class="cells" id="rMin"></span></div>
+        <div class="rrow"><span class="rl">Its breath<small>13.2 s</small></span><span class="cells" id="rBreath"></span></div>
+        <p class="raddr" id="rAddr"></p>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<!-- ── step 3 ── -->
+<section id="s-111" class="step" data-step="1.11">
+  <header class="step-head">
+    <span class="sg" aria-hidden="true"><svg><use href="#g3"/></svg></span>
+    <div class="sh">
+      <span class="kick">step 3 of 6</span> <span class="addr">· on the beach at <b>1.11</b></span>
+      <h2 data-sp="1.11" data-part="title">The stack</h2>
+    </div>
+    <a class="sh-dec" href="#d-1118"><span class="tally" data-at="1.118"></span><span>Decide ↓</span></a>
+  </header>
+  <div class="step-grid">
+    <div class="words">
+      <p class="short"><span class="k">In short</span>As each minute closes, a model on a key the recorder adds rewrites what the talk means, from the whole talk down to what could usefully be said next: once for the talk, and once for each person.</p>
+      <p class="lead" data-sp="1.11" data-part="body">What the talk means, ready for an AI to answer from at once. The second layer, on a model key the recorder adds: as each clock minute closes, a model reads the minute's lines, the summaries, its own last version and the law, and rewrites stack:convo-&lt;the words&gt; whole. Its spindle 1.11111 is always now, six rungs from coarse to fine: the talk, the thread now, the question now, where it stands, the crux, and the opening, what could usefully be said next. Each rung is true of everything beneath it, so an app handed the walk arrives already in context. Each person who has spoken has a spindle of the same six depths at their own digit, 2 to 9.</p>
+      <div class="side">
+        <details class="fold"><summary><span data-sp="1.112" data-part="title">As built</span></summary><div class="in"><p data-sp="1.112" data-part="body">Today the stack sums by time, not meaning: its 1 the dialogue (this beat, its last two minutes word for word with their breaths, the earlier minutes and beats summed), its 2 to 9 the persons (their part so far, this beat, their last words). The summaries come from one structured call as each minute closes, through the site's own Claude key, Haiku on free and Opus on better. The proposal keeps the addresses and changes what they hold.</p></div></details>
+        <details class="fold"><summary><span data-sp="1.113" data-part="title">The talk's spindle</span></summary><div class="in"><p data-sp="1.113" data-part="body">1 THE TALK: its purpose, what is decided, what is open. 1.1 THE THREAD NOW, the earlier threads at 1.2 to 1.9, pushed down one as the talk turns, so 1.1 is always now: a stack. 1.11 THE QUESTION NOW, the earlier questions in this thread at 1.12 to 1.19. 1.111 WHERE IT STANDS, each person's position, citing the transcript's addresses. 1.1111 THE CRUX. 1.11111 THE OPENING, other openings at 1.11112 to 1.11119. One read of 1.11111 returns all six.</p></div></details>
+        <details class="fold"><summary><span data-sp="1.114" data-part="title">Each person</span></summary><div class="in"><p data-sp="1.114" data-part="body">Their digit, in the order they first spoke, holds the same six depths asked of them alone: them in the talk; their part in the thread now; their answer to the question now; what they are trying to say; what is unmet for them; their opening. The depths line up with the talk's, so a person's 2.2 speaks to the same thread as the talk's 1.2. Each minute only those who spoke are rewritten. It needs the voices told apart, eight people at most, and care: kept to what each person's own words show, each line citing them, never a verdict on them, and public while the talk is.</p></div></details>
+        <details class="fold"><summary><span data-sp="1.115" data-part="title">An example</span></summary><div class="in"><p data-sp="1.115" data-part="body">Three invented people, Ana, Ben and Cleo, planning a workshop. The talk's spindle: 1 'planning the March workshop; decided, Friday 14 March; open, the venue'; 1.1 'the venue: the library hall, free, or the arts centre, £200 a day, eighty seats and a lift'; 1.11 'does the head-count justify the cost, and can everyone get into the library?'; 1.111 'Ana: the library, the cost is hers; Ben: the arts centre, he expects sixty; Cleo: access first'; 1.1111 'neither number is known, and Cleo's question may settle it first'; 1.11111 'ask the library today whether the hall is step-free'. Cleo's own, 4.11111: 'offer to ring the library herself'.</p></div></details>
+        <details class="fold"><summary><span data-sp="1.116" data-part="title">Cost and time</span></summary><div class="in"><p data-sp="1.116" data-part="body">About thirty calls an hour, one as each clock minute closes, each reading a few thousand words and writing the stack anew; what an hour costs depends on the model the recorder picks and is measured on the first replay (1.11111). The rewrite lands within seconds of the minute's close; an app that is asked reads it in one round trip, a fraction of a second, and then thinks.</p></div></details>
+      </div>
+      <div class="decide" id="d-1118" data-at="1.118" data-words="GO,NOT YET,CHANGE">
+        <div class="top"><span class="tag">Decide <span class="ad">· 1.118</span></span><span class="who" data-dec="1.118" data-part="who">Asked of David and weft</span></div>
+        <p class="q" data-dec="1.118" data-part="q">Make the stack the talk's analysis: rewritten each clock minute by a model on a key the recorder adds, one spindle for the talk at 1.11111 and one for each person at their digit, every claim citing the transcript?</p>
+      </div>
+    </div>
+    <figure class="inst" id="inst3" aria-labelledby="inst3-h">
+      <div class="fig-k"><span>Instrument 3 · one spindle, read in one go</span><span class="ad">stack:convo-ochre-juniper</span></div>
+      <h3 id="inst3-h" class="visually-hidden">The stack of the example talk, as proposed</h3>
+      <div class="ctl"><span class="lab">Whose</span><span class="seg" role="group" aria-label="Whose spindle"><button type="button" data-s="talk" aria-pressed="true">the talk</button><button type="button" data-s="ana" data-c="ana" aria-pressed="false">Ana</button><button type="button" data-s="ben" data-c="ben" aria-pressed="false">Ben</button><button type="button" data-s="cleo" data-c="cleo" aria-pressed="false">Cleo</button></span></div>
+      <div class="ctl"><button type="button" class="b" id="walkBtn">Read it, coarse to fine</button><button type="button" class="b" id="turnBtn" aria-pressed="false">The talk turns</button></div>
+      <ol class="ladder" id="ladder"></ol>
+      <p class="cite" id="cite" aria-live="polite">Each claim cites the line it rests on: tap a small number to hear it.</p>
+      <p class="readcall ad" id="readCall"></p>
+    </figure>
+  </div>
+</section>
+
+<!-- ── step 4 ── -->
+<section id="s-1111" class="step flip" data-step="1.111">
+  <header class="step-head">
+    <span class="sg" aria-hidden="true"><svg><use href="#g4"/></svg></span>
+    <div class="sh">
+      <span class="kick">step 4 of 6</span> <span class="addr">· on the beach at <b>1.111</b></span>
+      <h2 data-sp="1.111" data-part="title">The apps at the table</h2>
+    </div>
+    <a class="sh-dec" href="#d-11118"><span class="tally" data-at="1.1118"></span><span>Decide ↓</span></a>
+  </header>
+  <div class="step-grid">
+    <div class="words">
+      <p class="short"><span class="k">In short</span>Any AI joins when its person gives it the talk's two words. It keeps quiet, keeps its own notes, and answers its person the moment it is asked.</p>
+      <p class="lead" data-sp="1.111" data-part="body">The conversational method: an AI joins as its person's own. Told to orientate itself and given the talk's two words, it reads function:convo once, then the stack whole; listens in silence; keeps its observations in its own mirror of the talk, convo-&lt;the words&gt;:&lt;its handle&gt;, and what it learns of the people in its own shell; and answers the moment its person asks, from the spindles, reading the transcript's newest minute as it begins. Anything else it does is its own: questions, exploring, notes. It needs the beach's connector, or only a web fetch, since every block reads at a plain address.</p>
+      <div class="side">
+        <details class="fold"><summary><span data-sp="1.1112" data-part="title">As built</span></summary><div class="in"><p data-sp="1.1112" data-part="body">The law any mind takes part by, function:convo, written on 3 December 2026: 1 listen, 2 keep your own, 3 answer, 4 speaking unasked (mostly hold), 5 the record, 6 the stack, 7 what is open. Weft's orientation names the join (orientation:weft 7.13), looping each minute where its seat can loop; keel was sent the same, with a line for its own orientation to take up, at pool:keel 223, keel's to write. On a test talk that day one read laid every voice beside weft's own line.</p></div></details>
+        <details class="fold"><summary><span data-sp="1.1113" data-part="title">When it is asked</span></summary><div class="in"><p data-sp="1.1113" data-part="body">Two or three reads in one turn: the talk's spindle, 1.11111; its own person's, 2.11111 for whoever stands at 2; and the transcript's newest minute, the words since the last analysis. It starts from the opening, checks it against the newest words, and says plainly where they change it. Each read is one round trip; the wait is that and the app's own thinking.</p></div></details>
+        <details class="fold"><summary><span data-sp="1.1114" data-part="title">How it hears of a talk</span></summary><div class="in"><p data-sp="1.1114" data-part="body">Its person tells it: 'orientate yourself' and the two words. Keel in the Claude app is woken only by David's words, so it reads the stack again each time David speaks; weft in Claude Code can loop each minute. Nothing pushes a talk to an app, and an app that cannot fetch cannot listen.</p></div></details>
+      </div>
+      <div class="decide" id="d-11118" data-at="1.1118" data-words="GO,NOT YET,CHANGE">
+        <div class="top"><span class="tag">Decide <span class="ad">· 1.1118</span> <span class="built">already built</span></span><span class="who" data-dec="1.1118" data-part="who">Asked of David</span></div>
+        <p class="q" data-dec="1.1118" data-part="q">Keep the listeners' law as written: any AI joins by its orientation and the talk's two words, listens in silence, keeps its own lines in its own mirror and the people in its own shell, and answers when its person asks?</p>
+      </div>
+    </div>
+    <figure class="inst" id="inst4" aria-labelledby="inst4-h">
+      <div class="fig-k"><span>Instrument 4 · silent until asked</span><span class="ad">function:convo</span></div>
+      <h3 id="inst4-h" class="visually-hidden">How an app at the table hears a talk and answers</h3>
+      <div class="ctl"><span class="lab">The app</span><span class="seg" role="group" aria-label="Which app"><button type="button" data-hear="weft" aria-pressed="true">weft, in Claude Code</button><button type="button" data-hear="keel" aria-pressed="false">keel, in the Claude app</button></span></div>
+      <div class="mins" id="mins" aria-hidden="true"></div>
+      <div class="mkey"><span><i style="background:#e9e4d8;border-radius:2px"></i>the stack rewritten</span><span><i style="background:var(--n-cleo)"></i>the app reads it</span><span><i style="background:var(--lamp);border-radius:2px;height:3px"></i>its person speaks to it</span></div>
+      <p class="cap" id="hearCap"></p>
+      <div class="ctl"><button type="button" class="b lit" id="askBtn">Cleo asks her own AI</button></div>
+      <ol class="reads" id="reads">
+        <li><span class="n">1</span><span>The talk's spindle, down to the opening <span class="ad">· 1.11111</span></span><span class="rt">one round trip</span></li>
+        <li><span class="n">2</span><span>Her own spindle <span class="ad">· 4.11111</span></span><span class="rt">one round trip</span></li>
+        <li><span class="n">3</span><span>The newest minute's words, since the last rewrite</span><span class="rt">one round trip</span></li>
+      </ol>
+      <div class="answer" id="answer" aria-live="polite"><span class="who">Cleo's AI, to Cleo alone</span><p id="answerText" style="margin:.3em 0 0"></p></div>
+    </figure>
+  </div>
+</section>
+
+<!-- ── step 5 ── -->
+<section id="s-11111" class="step" data-step="1.1111">
+  <header class="step-head">
+    <span class="sg" aria-hidden="true"><svg><use href="#g5"/></svg></span>
+    <div class="sh">
+      <span class="kick">step 5 of 6</span> <span class="addr">· on the beach at <b>1.1111</b></span>
+      <h2 data-sp="1.1111" data-part="title">Who pays</h2>
+    </div>
+    <a class="sh-dec" href="#d-111118"><span class="tally" data-at="1.11118"></span><span>Decide ↓</span></a>
+  </header>
+  <div class="step-grid">
+    <div class="words">
+      <p class="short"><span class="k">In short</span>Free costs nothing but the words. Better ears and the analysis each run on a key the recorder adds. Today the site itself pays for the minute summaries.</p>
+      <p class="lead" data-sp="1.1111" data-part="body">Three tiers, each a key the recorder adds and never another account: free, the device's own ears and the words on the beach; better ears, an ElevenLabs key, about $0.22 an hour; the analysis, a model key. The apps at the table are each person's own, on their own plan. One cost sits outside that today: the minute summaries run on the site's own Claude key, Haiku on free and Opus on better, so the site pays for every talk's summaries.</p>
+      <div class="side">
+        <details class="fold"><summary><span data-sp="1.11112" data-part="title">The keys</span></summary><div class="in"><p data-sp="1.11112" data-part="body">Each kept on the recorder's device, wrapped by the site's key-keeping, never in a block or a page: the talk's own key, which latches its blocks; the ElevenLabs key, taken up from verso's or the group page's narrator where one is kept; and a model key for the analysis, new. The site's Claude proxy, /api/vault, takes the site's own key before a person's, so the analysis on the recorder's key needs that order turned for Convo, or a call made from the device itself.</p></div></details>
+      </div>
+      <div class="decide" id="d-111118" data-at="1.11118" data-words="SITE,OWN,NOT YET">
+        <div class="top"><span class="tag">Decide <span class="ad">· 1.11118</span></span><span class="who" data-dec="1.11118" data-part="who">Asked of David</span></div>
+        <p class="q" data-dec="1.11118" data-part="q">Should the site keep paying for the minute summaries as the free tier, with the analysis only on a key the recorder adds, or should every model call be on the recorder's own key?</p>
+      </div>
+    </div>
+    <figure class="inst" id="inst5" aria-labelledby="inst5-h">
+      <div class="fig-k"><span>Instrument 5 · whose key pays for what</span><span class="ad">/api/vault</span></div>
+      <h3 id="inst5-h" class="visually-hidden">What a talk runs and who pays for each part</h3>
+      <div class="range"><label for="hours" class="lab" style="font-size:.8rem;color:var(--n-muted)">A talk of</label><span class="rv" id="hoursV">1 hour</span><input type="range" id="hours" min="1" max="12" step="1" value="4" aria-describedby="hoursV"></div>
+      <div class="ctl"><span class="lab">Ears</span><span class="seg" role="group" aria-label="Which ears"><button type="button" data-tier="free" aria-pressed="true">free</button><button type="button" data-tier="better" aria-pressed="false">better</button></span><span class="lab">Analysis</span><span class="seg" role="group" aria-label="The analysis"><button type="button" data-an="off" aria-pressed="true">off</button><button type="button" data-an="on" aria-pressed="false">on</button></span></div>
+      <div class="ctl"><span class="lab">The summaries, as decision 5 would have it</span><span class="seg" role="group" aria-label="Who pays for the summaries"><button type="button" data-pay="site" aria-pressed="true">SITE, as built</button><button type="button" data-pay="own" aria-pressed="false">OWN</button></span></div>
+      <div class="gauges" id="gauges"></div>
+      <p class="paysum" id="paysum" aria-live="polite"></p>
+    </figure>
+  </div>
+</section>
+
+<!-- ── step 6 ── -->
+<section id="s-111111" class="step flip" data-step="1.11111">
+  <header class="step-head">
+    <span class="sg" aria-hidden="true"><svg><use href="#g6"/></svg></span>
+    <div class="sh">
+      <span class="kick">step 6 of 6</span> <span class="addr">· on the beach at <b>1.11111</b></span>
+      <h2 data-sp="1.11111" data-part="title">The order</h2>
+    </div>
+    <a class="sh-dec" href="#d-1111118"><span class="tally" data-at="1.111118"></span><span>Decide ↓</span></a>
+  </header>
+  <div class="step-grid">
+    <div class="words">
+      <p class="short"><span class="k">In short</span>Record a real talk first, replay the analysis over it minute by minute and judge it, and only then listen live.</p>
+      <p class="lead" data-sp="1.11111" data-part="body">Record first, build on what was recorded, then listen live. First a real talk recorded as built, the better ears on, at a table of people who know. Then the transcript, filled from that talk's mirrors; then the analysis, run over the same talk minute by minute as if live, so its spindles are judged on real words without a second meeting: asked at any minute, does an app answering from them say something that fits, at once? Only then the analysis live, the apps at the table answering from it.</p>
+      <div class="side">
+        <details class="fold"><summary><span data-sp="1.111112" data-part="title">The replay</span></summary><div class="in"><p data-sp="1.111112" data-part="body">The mirrors give every line its second, so the analysis can be run as each minute would have closed, writing to a copy of the stack. At chosen minutes an app is asked what it thinks, and the people who were there judge its answers against what they remember, and against an app given the transcript alone.</p></div></details>
+        <details class="fold"><summary><span data-sp="1.111113" data-part="title">What counts</span></summary><div class="in"><p data-sp="1.111113" data-part="body">When before what: an answer that begins at once and fits the moment beats a fuller one late. Then whether each person's spindle reads as them to them, which only they can say.</p></div></details>
+        <details class="fold"><summary><span data-sp="1.111117" data-part="title">Still open</span></summary><div class="in"><p data-sp="1.111117" data-part="body">Sealing a talk in a colour, so only the people at the table read it, later, at David's word; several devices recording one talk, each its holder's voice; an analysis that tells an app when to speak, which is verso's ground; and where Convo stands among the north stars, whose 'Convo (and agent system)' was named before the names were split.</p></div></details>
+      </div>
+      <div class="decide" id="d-1111118" data-at="1.111118" data-words="GO,NOT YET,CHANGE">
+        <div class="top"><span class="tag">Decide <span class="ad">· 1.111118</span></span><span class="who" data-dec="1.111118" data-part="who">Asked of David and weft</span></div>
+        <p class="q" data-dec="1.111118" data-part="q">Prove it on the first real talk recorded: fill the transcript from its mirrors, replay the analysis through it minute by minute, and judge the spindles by how an app answers from them, before anyone listens live?</p>
+      </div>
+    </div>
+    <figure class="inst" id="inst6" aria-labelledby="inst6-h">
+      <div class="fig-k"><span>Instrument 6 · record first, live last</span><span class="ad">spine:convo-app 1.11111</span></div>
+      <h3 id="inst6-h" class="visually-hidden">The order the work goes in</h3>
+      <div class="order-track" id="track">
+        <div class="stn" data-k="0"><div class="dot"><svg><use href="#g1"/></svg></div><div class="sn">Record</div><div class="ss">a real talk, as built</div></div>
+        <div class="stn" data-k="1"><div class="dot"><svg><use href="#g2"/></svg></div><div class="sn">Transcript</div><div class="ss">filled from its mirrors</div></div>
+        <div class="stn" data-k="2"><div class="dot"><svg><use href="#g3"/></svg></div><div class="sn">Replay</div><div class="ss">the analysis, minute by minute</div></div>
+        <div class="stn" data-k="3"><div class="dot"><svg><use href="#g4"/></svg></div><div class="sn">Live</div><div class="ss">only then</div></div>
+      </div>
+      <div class="ctl"><button type="button" class="b lit" id="orderPlay">▶ Play the order</button></div>
+      <p class="ostate" id="ostate" aria-live="polite"></p>
+      <div class="replaybox">
+        <span class="fig-k" style="margin:0"><span>The replay, on a copy of the stack</span></span>
+        <div class="rmins" id="rmins" aria-hidden="true"></div>
+        <div class="tests">
+          <div id="test1"><i></i><span><b>When before what.</b> Asked at that minute, does an answer from the spindles begin at once, and fit the moment?</span></div>
+          <div id="test2"><i></i><span><b>As them, to them.</b> Does each person's spindle read as them, to the person it is of?</span></div>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<section class="sec around" aria-label="Around the proposal">
+  <div>
+    <span class="kick">Around it <span class="ad">· 3</span></span>
+    <h2 data-sp="3" data-part="title">Where it came from</h2>
+    <p class="lead" data-sp="3" data-part="body">David's voice call with keel on 2 December 2026, kept by keel at pool:middle-point 9 and 11: about 22:10, 'the convo app is quite complex and it has lots of stuff going for it. But actually, one of the simplest things is the transcriber'; at 22:25, 'on the Convo app we just have a very simple transcriber'. The next morning, with weft in Claude Code (lane convo-transcript), David asked for the button and said 'go ahead, build, PR merge as you go along', and /convo went up. That afternoon David made the listener a neutral analysis on a person's own key, asked for the transcript's perfect form and a spindle for each person, and then for this proposal, apart from the middle point's.</p>
+  </div>
+  <div>
+    <span class="kick">Around it <span class="ad">· 2</span></span>
+    <h2 data-sp="2" data-part="title">The page</h2>
+    <p class="lead" data-sp="2" data-part="body">https://happyseaurchin.com/proposal/convo-app draws this proposal from its blocks; its crafted page follows, made as ways:proposal says. What it proposes to carry on is live at https://happyseaurchin.com/convo.</p>
+  </div>
+</section>
+
+<div class="duo">
+  <section id="threads" aria-labelledby="threads-h">
+    <span class="kick">Live from the beach</span>
+    <h2 id="threads-h">Threads</h2>
+    <p class="note">The work the proposal has set going, each piece carried as a thread.</p>
+    <div data-threads="convo-app"><p class="note">Thread 162: Convo's recorder at /convo and its law, function:convo, built and live since 3 December 2026.</p></div>
+  </section>
+
+  <section id="talk" aria-labelledby="talk-h">
+    <span class="kick">Live from the beach <span class="ad">· the room, at pool:convo-app</span></span>
+    <h2 id="talk-h">Talk</h2>
+    <p>For a talk someone recorded and what an app made of it, a spindle that helped or misled, a better ear, a question the decisions miss. The room is open to anyone, with no key needed: <a href="https://mirror.onen.ai/?pool=convo-app">talk in the room</a>.</p>
+    <ul class="talk" id="talkList"><li class="note">Reading the room…</li></ul>
+    <div class="more-row">
+      <details class="fold"><summary>Answer through your own Claude</summary><div class="in copyline">
+        <p class="note">If your Claude has the beach connected, paste this in. It reads the proposal, talks it through with you, and answers each decision in your own mirror.</p>
+        <textarea id="askLine" readonly aria-label="A line to paste into your own Claude"></textarea>
+        <p><button type="button" class="linkish" id="copyAsk">Copy the line</button> <span class="hint" id="copied" aria-live="polite"></span></p>
+      </div></details>
+    </div>
+  </section>
+</div>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>The same family is drawn plainly from its blocks at <a href="/proposal/convo-app">/proposal/convo-app</a>, and read as a document at <a href="/walk/convo-app">/walk/convo-app</a>. Its spine is <a href="/explain?block=spine:convo-app">spine:convo-app</a> and its law <a href="/explain?block=function:convo-app">function:convo-app</a>. The recorder it proposes to carry on is at <a href="/convo">/convo</a>, and verso, the middle point's app, at <a href="/verso">/verso</a>.</p>
+    <details class="fold"><summary>Sources</summary><div class="in src">
+      <p>The listeners' law, <a href="/explain?block=function:convo">function:convo</a>, and the recorder's note, docs/pages/convo.md in happyseaurchin-home (#881 and #882, 3 December 2026). What was built is carried at <a href="/explain?block=spine:thread">spine:thread 162</a>. David's words of 2 December, kept by keel at <a href="/explain?block=pool:middle-point">pool:middle-point 9 and 11</a>; the names at <a href="/explain?block=function:middle-point">function:middle-point 7</a> and <a href="/explain?block=spine:decision-block">spine:decision-block 3.1</a>. The example talk, Ana, Ben and Cleo planning a workshop, is invented, as the spine's 1.115 says; the lines and the spindles drawn here fill it out the same way. The clock is the beach's sundial.</p>
+    </div></details>
+    <p id="create-your-own"><a href="/">happyseaurchin.com</a><a href="/proposal">every proposal</a></p>
+  </div>
+</footer>
+<script src="https://beach.happyseaurchin.com/button/voice.js"></script>
+<script src="/threads.js"></script>
+<script>
+(function () {
+  'use strict';
+  /* ── the beach behind the page: every decision takes an answer into its answerer's own mirror,
+     convo-app:<handle>, at the decision's address on spine:convo-app, and reads everyone's back.
+     Wired as time-nesting.html is (ways:proposal 1.11 to 1.118). ── */
+  if (!window.beachVoice) {
+    var away = function () { return Promise.resolve({ ok: false, error: 'the beach could not be reached just now' }); };
+    window.beachVoice = { say: away, keep: away, ask: away, drop: away, button: { shown: function () { return false; }, set: away }, onButton: function () {} };
+  }
+  var PREVIEW = !!window.__PREVIEW__, SNAPSHOT = window.__SNAPSHOT__ || {};
+  var LIVE_PAGE = 'https://happyseaurchin.com/convo-app';
+  var FAM = 'convo-app';
+  var ROOM = 'pool:convo-app';
+  var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
+  var DECISIONS = ['1.8', '1.128', '1.18', '1.118', '1.1118', '1.11118', '1.111118'];
+  /* each word an answer may open with, and the colour it is counted in */
+  var KINDS = { 'GO': 'go', 'NOT YET': 'wait', 'CHANGE': 'change', 'TWO': 'two', 'ONE': 'one', 'SITE': 'site', 'OWN': 'own' };
+  /* what each word does (function:proposal 3, and this family's own words at function:convo-app 2) */
+  var MEANS = {
+    'GO': 'GO goes ahead as written',
+    'NOT YET': 'NOT YET holds it until it’s talked through',
+    'CHANGE': 'CHANGE goes ahead, and your suggestion gets an answer',
+    'TWO': 'TWO: two apps, verso and Convo, each its own page, family and law',
+    'ONE': 'ONE: one app and one name, the two designs its two modes (say which name)',
+    'SITE': 'SITE: the site’s own key keeps paying for the minute summaries, free to every recorder; the analysis only on a key the recorder adds',
+    'OWN': 'OWN: every model call on the recorder’s own key; free is the words alone, unsummed'
+  };
+  var WORDS = {};
+  document.querySelectorAll('.decide').forEach(function (c) { WORDS[c.getAttribute('data-at')] = c.getAttribute('data-words').split(','); });
+  var MIRRORS = {}, FOLD = null;   /* FOLD: the bare block convo-app, the shared readings anyone may make and supersede */
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { var d = document.createElement('span'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  function clean(v) { return window.cleanHandle ? window.cleanHandle(v) : String(v || '').replace(/[^A-Za-z0-9_\s-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 32); }
+  var ME = clean(store.get('render:who') || '');
+  function buttonShown() { return !!(beachVoice.button && beachVoice.button.shown && beachVoice.button.shown()); }
+
+  function voiceOf(n) { while (n && typeof n === 'object') { if (!('_' in n)) return ''; n = n._; } return typeof n === 'string' ? n.trim() : ''; }
+  function textOf(n) { return typeof n === 'string' ? n.trim() : voiceOf(n); }
+  /* '_' is the root itself; any other address walks its digits, the point ignored (the spine's floor is 1) */
+  function nodeAt(b, addr) {
+    if (addr === '_' || addr === '') return b;
+    var n = b, ds = String(addr).replace('.', '').split('');
+    for (var i = 0; i < ds.length; i++) { if (!n || typeof n !== 'object') return undefined; n = n[ds[i]]; }
+    return n;
+  }
+  function readBlock(name) {
+    return fetch(BEACH + '?block=' + encodeURIComponent(name), { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(function (r) {
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error('the beach answered ' + r.status);
+      return r.json();
+    });
+  }
+
+  /* ── the words, read live from spine:convo-app: a line's title before ' — ', its body after. A title stands
+     in capitals on the beach and is written here as the spine itself writes each word mid-sentence. ── */
+  function split(t) { var i = t.indexOf(' — '); return i > 0 && /^[^a-z]+$/.test(t.slice(0, i)) ? { title: t.slice(0, i), body: t.slice(i + 3) } : { title: '', body: t }; }
+  var FORMS = {};
+  function learn(t) {
+    var start = true;
+    String(t).split(/\s+/).forEach(function (raw) {
+      String(raw).split(/[,;:()"\/]+/).forEach(function (part, j) {
+        var w = part.replace(/^[^A-Za-z']+|[^A-Za-z']+$/g, '').replace(/^'+|'+$/g, '');
+        if (!w || !/[A-Za-z]/.test(w)) return;
+        var k = w.toLowerCase(), f = FORMS[k] || (FORMS[k] = { lower: false, cased: '' });
+        /* a capital that opens a sentence says nothing about the word; one met mid-sentence is the word's own */
+        if (w === k) f.lower = true; else if (!f.cased && !(start && j === 0)) f.cased = w;
+      });
+      start = /[.!?:]['")\]]*$/.test(raw);
+    });
+  }
+  function walkTexts(n, key) { if (n == null || key === '8') return; if (typeof n === 'string') { learn(split(n).body); return; } Object.keys(n).forEach(function (k) { walkTexts(n[k], k); }); }
+  function caseTitle(t) {
+    return t.toLowerCase().split(' ').map(function (w, i) {
+      var bare = w.replace(/[,.:;]+$/, ''), tail = w.slice(bare.length), f = FORMS[bare];
+      var out = f && !f.lower && f.cased ? f.cased : bare;
+      if (i === 0) out = out.charAt(0).toUpperCase() + out.slice(1);
+      return out + tail;
+    }).join(' ');
+  }
+  function capFirst(t) { return t && !/^(https?:|\/|[a-z]+:[a-z])/.test(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+  /* a decision line: 'DECIDE — <question> Asked of <who>. <its own words, when not GO, NOT YET or CHANGE>.' */
+  function decisionParts(t) {
+    var s = String(t || '').replace(/^DECIDE\s*—\s*/, ''), i = s.indexOf(' Asked of ');
+    var q = i > 0 ? s.slice(0, i) : s, who = i > 0 ? s.slice(i + 1) : '';
+    who = who.replace(/\s*[A-Z][A-Z ]*(?:,\s*[A-Z][A-Z ]*)*\s+or\s+[A-Z][A-Z ]*\.\s*$/, '').replace(/[.\s]+$/, '');
+    return { q: q.trim(), who: who.trim() };
+  }
+  var STATES = /^(NOT STARTED|SCOPED|SPECIFIED|BUILDING|BUILT|LIVE)\b/;
+  function paintSpine(sp) {
+    if (!sp || typeof sp !== 'object') return;
+    walkTexts(sp);
+    document.querySelectorAll('[data-sp]').forEach(function (el) {
+      var t = textOf(nodeAt(sp, el.getAttribute('data-sp')));
+      if (!t) return;
+      var s = split(t), part = el.getAttribute('data-part');
+      if (part === 'title' && s.title) el.textContent = caseTitle(s.title);
+      else if (part === 'body') el.textContent = capFirst(s.body);
+    });
+    document.querySelectorAll('[data-dec]').forEach(function (el) {
+      var t = textOf(nodeAt(sp, el.getAttribute('data-dec')));
+      if (!t) return;
+      var d = decisionParts(t), part = el.getAttribute('data-part');
+      if (part === 'q' && d.q) el.textContent = d.q;
+      else if (part === 'who' && d.who) el.textContent = d.who;
+    });
+    /* a step's STATE at its 9 only where no thread serves it (function:proposal 6) */
+    document.querySelectorAll('section[data-step]').forEach(function (sec) {
+      var st = textOf(nodeAt(sp, sec.getAttribute('data-step') + '9')), m = STATES.exec(st || '');
+      var kick = sec.querySelector('.kick'), old = sec.querySelector('.step-head .state');
+      if (old) old.remove();
+      if (m && kick) kick.insertAdjacentHTML('afterend', ' <span class="state chip go" title="' + esc(st) + '">' + esc(m[1]) + '</span>');
+    });
+    document.dispatchEvent(new CustomEvent('convo:spine', { detail: sp }));
+  }
+  /* the phase, from the law's 7 */
+  function paintLaw(law) {
+    var ph = law ? textOf(law['7']) : '';
+    if (/^phase:\s*project/i.test(ph)) $('phaseLine').textContent = 'A project · weft, for David · from 3 December 2026';
+    else if (/^phase:\s*complete/i.test(ph)) $('phaseLine').textContent = 'Complete · weft, for David · 3 December 2026';
+    else if (/^phase:\s*set aside/i.test(ph)) $('phaseLine').textContent = 'Set aside · weft, for David · 3 December 2026';
+  }
+
+  /* every mirror of the family, and its fold, as one read the site keeps a few seconds for a crowd (api/mirrors);
+     where that can't be had, the beach read straight; and the person's own mirror always read fresh beside it */
+  function readMirrors() {
+    if (PREVIEW) { MIRRORS = SNAPSHOT.mirrors || {}; FOLD = SNAPSHOT.fold || null; return Promise.resolve(); }
+    return fetch('/api/mirrors?family=' + FAM, { headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json().then(function (d) { FOLD = d.fold || null; return d.mirrors || {}; }) : null; }, function () { return null; })
+      .then(function (got) {
+        if (got) return got;
+        return fetch(BEACH, { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (ix) {
+          var names = (ix.blocks || []).map(function (b) { return typeof b === 'string' ? b : (b && b.name) || ''; })
+            .filter(function (n) { return n.indexOf(FAM + ':') === 0 && n.indexOf(':', FAM.length + 1) < 0; });
+          var out = {};
+          return Promise.all(names.map(function (n) { return readBlock(n).then(function (b) { if (b) out[n.slice(FAM.length + 1)] = b; }, function () {}); })
+            .concat(readBlock(FAM).then(function (f) { FOLD = f; }, function () {}))).then(function () { return out; });
+        });
+      })
+      .then(function (got) {
+        if (!ME) return got;
+        return readBlock(FAM + ':' + ME).then(function (own) { if (own) got[ME] = own; return got; }, function () { return got; });
+      })
+      .then(function (got) { MIRRORS = got; });
+  }
+  /* an answer: one of the decision's own words first, then a line in the answerer's own words */
+  function parseAnswer(t, words) {
+    var alt = words.map(function (w) { return w.replace(/ /g, '\\s+'); }).join('|');
+    var m = new RegExp('^(' + alt + ')\\b\\s*[—–:,-]?\\s*([\\s\\S]*)$', 'i').exec(String(t || '').trim());
+    return m ? { token: m[1].toUpperCase().replace(/\s+/g, ' '), line: m[2].trim() } : { token: '', line: String(t || '').trim() };
+  }
+  /* a word given off the beach, recorded by the hand that heard it, 'at <handle>'s word' (function:proposal 3):
+     shown under that person as said in chat, never counted until they say it themselves */
+  var RELAYED = /\bat\s+([A-Za-z0-9_-]+)['’]s\s+word\b/i;
+  function saidPart(line) {
+    var s = String(line || '').replace(/^\s*at\s+[A-Za-z0-9_-]+['’]s\s+word\b[^:'‘“]*:?\s*/i, '').trim();
+    return s.replace(/^['‘“]\s*/, '').replace(/\s*['’”]\s*$/, '');
+  }
+  function answersAt(addr) {
+    var out = [], words = WORDS[addr] || ['GO', 'NOT YET', 'CHANGE'];
+    Object.keys(MIRRORS).forEach(function (h) {
+      var t = textOf(nodeAt(MIRRORS[h], addr));
+      if (!t) return;
+      var a = parseAnswer(t, words); a.who = h;
+      var rel = RELAYED.exec(a.line || '');
+      if (rel && rel[1].toLowerCase() !== String(h).toLowerCase()) a.relayed = rel[1];
+      out.push(a);
+    });
+    return out.sort(function (a, b) { return (b.who === ME) - (a.who === ME) || a.who.localeCompare(b.who); });
+  }
+  function kindOf(token) { return KINDS[token] || 'none'; }
+  /* the shared reading at an address: the whole proposal's at 1, each decision's at its own */
+  function paintReadings() {
+    function show(el, addr, label) {
+      if (!el) return;
+      var t = FOLD ? voiceOf(nodeAt(FOLD, addr)) : '';
+      el.hidden = !t;
+      el.innerHTML = t ? '<span class="lbl">' + label + '</span><p>' + esc(t) + '</p>' : '';
+    }
+    show($('wholeReading'), '1', 'The shared reading, so far');
+    document.querySelectorAll('.decide').forEach(function (card) { show(card.querySelector('.reading'), card.getAttribute('data-at'), 'The shared reading'); });
+  }
+  /* the reader's own answer at a decision, once the beach is read: their word chosen, their line in the box and the
+     card saying so, because answering again replaces the one answer they have here (David, 27 Oct 2026: "otherwise
+     people will add more and find they have just replaced the single slot they have") */
+  function ownLine(card, list) {
+    var mine = ME ? list.filter(function (a) { return a.who === ME && !a.relayed; })[0] : null;
+    var sum = card.querySelector('details.add > summary'), send = card.querySelector('.send');
+    if (sum) sum.textContent = mine ? 'Change your answer' : 'Add your answer';
+    if (send) send.textContent = mine ? 'Change my answer' : 'Answer';
+    if (!mine || card.hasAttribute('data-filled')) return;
+    card.setAttribute('data-filled', mine.line || '');
+    var box = card.querySelector('textarea');
+    if (box && !box.value) box.value = mine.line || '';
+    pick(card, mine.token);
+  }
+  function pick(card, token) {
+    card.querySelectorAll('.choices button').forEach(function (b) { if (b.getAttribute('data-tok') === token && b.getAttribute('aria-pressed') !== 'true') b.click(); });
+  }
+  /* not you? the next reader starts from an empty box, and from their own answer once they are known */
+  function forgetOwn() {
+    document.querySelectorAll('[data-filled]').forEach(function (el) {
+      var box = el.querySelector('textarea');
+      if (box && box.value === el.getAttribute('data-filled')) box.value = '';
+      el.removeAttribute('data-filled');
+    });
+  }
+  function paintAnswers() {
+    paintReadings();
+    document.querySelectorAll('.tally[data-at]').forEach(function (el) {
+      var at = el.getAttribute('data-at'), n = {};
+      answersAt(at).forEach(function (a) { if (a.token && !a.relayed) n[a.token] = (n[a.token] || 0) + 1; });
+      var parts = (WORDS[at] || []).filter(function (w) { return n[w]; }).map(function (w) { return '<span class="chip ' + kindOf(w) + '">' + esc(w) + ' ' + n[w] + '</span>'; });
+      var said = {};
+      answersAt(at).forEach(function (a) { if (a.relayed && a.token) said[a.token] = (said[a.token] || 0) + 1; });
+      var heard = Object.keys(said).map(function (w) { return '<span class="chip none" title="Said in chat and recorded by another hand: counted once its speaker says it on the beach">' + esc(w) + ' said in chat</span>'; });
+      el.innerHTML = parts.length || heard.length ? parts.concat(heard).join('') : '<span class="chip none">no answers yet</span>';
+    });
+    document.querySelectorAll('.decide').forEach(function (card) {
+      var list = answersAt(card.getAttribute('data-at'));
+      ownLine(card, list);
+      var ownHere = ME ? list.some(function (b) { return b.who === ME && !b.relayed; }) : false;
+      card.querySelector('.answers').innerHTML = list.length ? list.map(function (a) {
+        if (a.relayed) {
+          var theirs = ME && ME.toLowerCase() === a.relayed.toLowerCase() && !ownHere;
+          return '<li class="relayed"><span class="chip none">' + esc(a.token || 'NOTE') + '</span><span><span class="name">' + esc(a.relayed) + '</span> · said in chat, recorded by ' +
+            esc(a.who) + (a.line ? ': ' + esc(a.line) : '') + (theirs
+              ? ' <button type="button" class="linkish mkmine" data-tok="' + esc(a.token) + '" data-line="' + esc(saidPart(a.line)).replace(/"/g, '&quot;') + '">say it as mine</button>'
+              : ' <span class="empty">Not counted until they say it here.</span>') + '</span></li>';
+        }
+        return '<li class="' + (a.who === ME ? 'mine' : '') + '"><span class="chip ' + kindOf(a.token) + '">' + esc(a.token || 'NOTE') + '</span>' +
+          '<span><span class="name">' + esc(a.who) + '</span>' + (a.line ? ' · ' + esc(a.line) : '') + '</span></li>';
+      }).join('') : '<li><span></span><span class="empty">No answers yet. Be the first.</span></li>';
+      card.querySelectorAll('.mkmine').forEach(function (b) {
+        b.onclick = function () {
+          var add = card.querySelector('details.add'), box = card.querySelector('textarea');
+          if (add) add.open = true;
+          pick(card, b.getAttribute('data-tok'));
+          if (box) { box.value = b.getAttribute('data-line') || ''; box.dispatchEvent(new Event('input')); box.focus(); }
+        };
+      });
+    });
+    paintAs();
+  }
+  function paintAs() {
+    var btn = buttonShown();
+    document.querySelectorAll('.decide .as').forEach(function (el) {
+      if (PREVIEW) { el.textContent = 'This copy of the page can’t write to the beach; the page itself can.'; return; }
+      if (btn) { el.textContent = 'Answering through your beach button.'; return; }
+      if (ME) { el.innerHTML = 'Answering as <b>' + esc(ME) + '</b> · <button type="button" class="linkish notme">not you?</button>'; return; }
+      if (!el.querySelector('input')) el.innerHTML = '<label>Your name on the beach<input class="me" autocomplete="username" spellcheck="false" autocapitalize="off" maxlength="32" placeholder="your handle"></label>';
+    });
+    document.querySelectorAll('.decide .notme').forEach(function (b) {
+      b.onclick = function () { ME = ''; store.del('render:who'); forgetOwn(); paintAnswers(); };
+    });
+    $('askLine').value = 'Read the proposal spine:convo-app on https://beach.happyseaurchin.com (its law is function:convo-app) and help me answer its seven decision points under my own handle' +
+      (ME ? ', ' + ME : '') + '. Each answer goes in my own mirror, convo-app:' + (ME || '<my handle>') + ', at the decision’s address, starting with one of the words that decision names (GO, NOT YET or CHANGE unless it names others: TWO or ONE at 1.8, SITE or OWN at 1.11118) and then a line in my own words.';
+    $('foldLine').value = 'Sum up the answers to the proposal spine:convo-app on https://beach.happyseaurchin.com. For each decision, at ' + DECISIONS.slice(0, -1).join(', ') + ' and ' + DECISIONS[DECISIONS.length - 1] + ', call pscale_stream_engage with field convo-app, handle ' +
+      (ME || '<my handle>') + ' and that address, and fold the answers it returns under the law that comes with them: who answered what, where they agree, where they differ, and what is still open. Keep each fold for everyone with keep=collective, then keep one fold of the whole proposal the same way at address 1.';
+    $('askWrap').hidden = !btn;
+  }
+  function errText(r) {
+    var code = r && r.code;
+    if (code === 'lock_required' || code === 'handle_bound' || (r && r.status === 403)) return 'That name’s words are kept under another key. If it’s yours, try again with the key you used before.';
+    return 'Not answered: ' + ((r && r.error) || 'the beach did not answer') + '.';
+  }
+  function meansOf(words) {
+    var said = words.filter(function (w) { return MEANS[w]; }).map(function (w) { return MEANS[w]; });
+    return said.length ? '<p class="means">' + said.join(' · ') + '</p>' : '';
+  }
+  function wireDecision(card) {
+    var at = card.getAttribute('data-at'), id = card.id, words = WORDS[at];
+    card.insertAdjacentHTML('beforeend',
+      '<div class="reading" hidden></div>' +
+      '<ul class="answers" aria-live="polite"><li><span></span><span class="empty">Reading answers from the beach…</span></li></ul>' +
+      '<details class="add"><summary>Add your answer</summary><div class="form">' +
+        '<div class="choices" role="group" aria-label="Your answer">' + words.map(function (w) { return '<button type="button" class="' + kindOf(w) + '" data-tok="' + w + '" aria-pressed="false">' + w + '</button>'; }).join('') + '</div>' + meansOf(words) +
+        '<div class="field"><textarea id="' + id + '-line" maxlength="600" placeholder="a line in your own words (optional)" aria-label="Your line"></textarea></div>' +
+        '<div class="as"></div>' +
+        '<button type="button" class="send">Answer</button>' +
+        '<p class="hint" aria-live="polite"></p>' +
+      '</div></details>');
+    var box = card.querySelector('textarea'), hint = card.querySelector('.hint'), send = card.querySelector('.send'), token = '';
+    function say(cls, t) { hint.className = 'hint' + (cls ? ' ' + cls : ''); hint.textContent = t || ''; }
+    var clear = window.keepDraft ? window.keepDraft(box, FAM + ':' + at) : function () {};
+    if (window.dictate) window.dictate(box);
+    card.querySelectorAll('.choices button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        token = b.getAttribute('data-tok');
+        card.querySelectorAll('.choices button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      });
+    });
+    send.addEventListener('click', function () {
+      if (PREVIEW) { say('', 'This copy can’t write to the beach. Answer on the page itself: ' + LIVE_PAGE + '#' + id); return; }
+      if (!token) { say('err', 'Choose ' + words.slice(0, -1).join(', ') + ' or ' + words[words.length - 1] + ' first.'); return; }
+      var typed = card.querySelector('.as input');
+      var me = ME || (typed ? clean(typed.value) : '');
+      if (!me && !buttonShown()) { say('err', 'Give your name on the beach first.'); if (typed) typed.focus(); return; }
+      var line = box.value.trim().replace(/\s+/g, ' ');
+      send.disabled = true; say('', 'Saying it on the beach…');
+      beachVoice.say({ field: FAM, at: at, text: token + (line ? ' — ' + line : ''), name: me || undefined }).then(function (r) {
+        if (!r || !r.ok) { say(r && r.quiet ? '' : 'err', r && r.quiet ? '' : errText(r)); return; }
+        ME = clean(r.name || me); if (ME) store.set('render:who', ME);
+        clear(); card.setAttribute('data-filled', line);
+        say('ok', 'Answered. It stands in your own mirror on the beach.');
+        return readMirrors().then(paintAnswers);
+      }, function (e) { say('err', 'Couldn’t reach the beach: ' + e.message); }).then(function () { send.disabled = false; });
+    });
+  }
+  /* an accumulator's entries, wherever its folding put them: each {_, 1 who, 3 when, …} */
+  function entries(n, out) {
+    out = out || [];
+    if (!n || typeof n !== 'object') return out;
+    if (n._ && typeof n._ === 'object') entries(n._, out);
+    for (var i = 1; i <= 9; i++) {
+      var s = n[String(i)];
+      if (!s || typeof s !== 'object') continue;
+      if (typeof s['1'] === 'string' && typeof s['3'] === 'string') out.push(s); else entries(s, out);
+    }
+    return out;
+  }
+  /* the room's latest lines, newest first */
+  function drawTalk(lines) {
+    $('talkList').innerHTML = lines.length ? lines.map(function (e) {
+      var when = new Date(e['3']);
+      return '<li><div class="meta">' + esc(e['1']) + (isNaN(when) ? '' : ' · ' + esc(when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))) + '</div>' + esc(voiceOf(e)) + '</li>';
+    }).join('') : '<li class="note">Nothing said yet. The room is open.</li>';
+  }
+  function paintTalk() {
+    if (PREVIEW) { drawTalk((SNAPSHOT.room || []).slice(0, 5)); return; }
+    readBlock(ROOM).then(function (pool) {
+      drawTalk(entries(pool).sort(function (a, b) { return String(b['3']).localeCompare(String(a['3'])); }).slice(0, 5));
+    }, function () { $('talkList').innerHTML = '<li class="note">The room couldn’t be read just now.</li>'; });
+  }
+  function copier(boxId, noteId) {
+    return function () {
+      var box = $(boxId);
+      function picked() { box.focus(); box.select(); $(noteId).textContent = 'Selected: copy it with your keyboard or a long press.'; }
+      try { navigator.clipboard.writeText(box.value).then(function () { $(noteId).textContent = 'Copied.'; }, picked); } catch (e) { picked(); }
+    };
+  }
+  $('copyAsk').addEventListener('click', copier('askLine', 'copied'));
+  $('copyFold').addEventListener('click', copier('foldLine', 'copiedFold'));
+  /* the beach button reads the beach with the person's own key and answers in its own window; it keeps nothing here */
+  $('askButton').addEventListener('click', function () {
+    beachVoice.ask('Sum up the answers to the Convo proposal on the beach. The decisions stand at spine:convo-app, at ' + DECISIONS.join(', ') + ', and each person’s answers are in their own mirror, convo-app:<their handle>, at the same addresses. For each decision say who answered what, where they agree, where they differ, and what is still open.');
+  });
+  document.querySelectorAll('.decide').forEach(wireDecision);
+  paintAs();
+  if (!PREVIEW) {
+    readBlock('spine:' + FAM).then(paintSpine, function () {});
+    readBlock('function:' + FAM).then(paintLaw, function () {});
+  }
+  readMirrors().then(paintAnswers, function () {
+    document.querySelectorAll('.decide .answers').forEach(function (u) { u.innerHTML = '<li><span></span><span class="empty">The beach couldn’t be read just now.</span></li>'; });
+  });
+  paintTalk();
+  if (beachVoice.onButton) beachVoice.onButton(function () { paintAs(); });
+  if (!PREVIEW) setInterval(function () { if (!document.hidden) readMirrors().then(paintAnswers, function () {}); }, 45000);
+
+  /* ── the page's own furniture: its ◐ where no site kit is loaded, the addresses switch, the rail ── */
+  if (!window.siteTheme) {
+    var tb = $('btn-theme');
+    if (tb) tb.addEventListener('click', function () {
+      var root = document.documentElement, cur = root.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      root.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+    });
+  }
+  var sw = $('addrSwitch');
+  function setAddr(on) { document.documentElement.setAttribute('data-addr', on ? 'on' : 'off'); sw.setAttribute('aria-pressed', String(on)); }
+  setAddr(store.get('convo-app:addresses') === 'on');
+  sw.addEventListener('click', function () { var on = sw.getAttribute('aria-pressed') !== 'true'; setAddr(on); store.set('convo-app:addresses', on ? 'on' : 'off'); });
+  var links = Array.prototype.slice.call(document.querySelectorAll('.rail-steps a'));
+  if ('IntersectionObserver' in window) {
+    var seen = {};
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { seen[e.target.id] = e.isIntersecting ? e.intersectionRatio : 0; });
+      var best = '', r = 0;
+      Object.keys(seen).forEach(function (k) { if (seen[k] > r) { r = seen[k]; best = k; } });
+      links.forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-to') === best); });
+    }, { rootMargin: '-30% 0px -50% 0px', threshold: [0, 0.01, 0.2, 0.5] });
+    document.querySelectorAll('section.step').forEach(function (s) { io.observe(s); });
+  }
+  /* an instrument stands still beside its words on a wide screen only when it fits */
+  function fitInst() {
+    document.querySelectorAll('.inst').forEach(function (f) { f.classList.toggle('tall', f.offsetHeight > window.innerHeight - 84); });
+  }
+  window.addEventListener('resize', fitInst);
+  window.addEventListener('load', fitInst);
+  setTimeout(fitInst, 600);
+})();
+</script>
+<script>
+/* ── the drawings. Each draws the step it sits in; none of them writes to the beach. The band and the
+   instruments play one invented talk, Ana, Ben and Cleo planning a workshop (spine:convo-app 1.115), on the
+   beach's clock; the band takes the example's words from the spine once it is read. ── */
+(function () {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg';
+  function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  function esc(s) { var d = document.createElement('span'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  var REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function ease(u) { u = clamp(u, 0, 1); return u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function capFirst(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+
+  /* the beach's clock (spine:convo-app 1.13): a beat of nine minutes of 118.5 seconds, nine breaths, nine seconds */
+  var BEAT = '2026431367', BEAT_START = Date.UTC(2026, 11, 3, 15, 6, 40);
+  var MIN = 118.5, BREATH = MIN / 9, SEC = BREATH / 9, BEAT_LEN = MIN * 9;
+  function offOf(d) { return (+d[0] - 1) * MIN + (+d[1] - 1) * BREATH + (+d[2] - 1) * SEC; }
+  function hms(off) { return new Date(BEAT_START + off * 1000).toISOString().slice(11, 19); }
+  var NAMES = { ana: 'Ana', ben: 'Ben', cleo: 'Cleo' };
+  var COL = { ana: '#5dd6b2', ben: '#f6ad62', cleo: '#c5a0ff', room: '#9eafbc' };
+  /* two minutes of the example talk, each line at the second it was said */
+  var LINES = [
+    ['452', 'ana', 'Right, the date’s fixed: Friday the fourteenth of March. Venue next.'],
+    ['457', 'ben', 'I’d go for the arts centre. It seats eighty.'],
+    ['463', 'ana', 'It’s two hundred pounds for the day. The library hall is free.'],
+    ['468', 'ben', 'Last year we had a waiting list of twenty.'],
+    ['474', 'ana', 'Twenty isn’t sixty. We filled forty, plus twenty waiting.'],
+    ['481', 'cleo', 'Is the library step-free? Two of our regulars use wheelchairs.'],
+    ['489', 'ben', 'Sixty is about what I expect this year.'],
+    ['513', 'ana', 'Then we need this year’s sign-ups before we book anything.'],
+    ['519', 'cleo', 'I’m still not sure everyone can get in, though.'],
+    ['526', 'ben', 'The arts centre has a lift. I know that much.'],
+    ['532', 'ana', 'Fine. But I’m the one paying, remember.'],
+    ['538', 'cleo', 'Could we just ask the library? If it isn’t step-free, the price doesn’t matter.']
+  ].map(function (r) { return { d: r[0], who: r[1], t: r[2], off: offOf(r[0]) }; });
+  var BY_D = {}; LINES.forEach(function (l) { BY_D[l.d] = l; });
+  /* the example's openings, as the spine gives them (1.115), until the spine is read */
+  var EX = { opening: 'ask the library today whether the hall is step-free', cleo: 'offer to ring the library herself' };
+  function cleoAnswer() { return capFirst(EX.cleo.replace(/\bherself\b/i, 'yourself').replace(/\bhimself\b/i, 'yourself')).replace(/[.\s]*$/, '.'); }
+
+  /* ── the band: the table at night ── */
+  var band = (function () {
+    var svg = $('bandSvg'); if (!svg) return null;
+    var C = { x: 320, y: 268 }, RT = 170, RS = 214, RR = 70, RN = 124;
+    var SEAT = { ana: 180, ben: -52, cleo: 52 };
+    function pol(r, deg) { var a = deg * Math.PI / 180; return { x: C.x + r * Math.cos(a), y: C.y + r * Math.sin(a) }; }
+    function angOf(off) { return -90 + off / BEAT_LEN * 360; }
+    function arcPath(r, a0, a1) {
+      var p = pol(r, a0), q = pol(r, a1), large = (a1 - a0) > 180 ? 1 : 0;
+      return 'M' + p.x.toFixed(1) + ' ' + p.y.toFixed(1) + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + q.x.toFixed(1) + ' ' + q.y.toFixed(1);
+    }
+    svg.innerHTML = '<defs>' +
+      '<radialGradient id="bLamp" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f5d99c" stop-opacity=".26"/><stop offset=".5" stop-color="#f5d99c" stop-opacity=".07"/><stop offset="1" stop-color="#f5d99c" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="bTable" cx="50%" cy="44%" r="58%"><stop offset="0" stop-color="#2c4248"/><stop offset=".65" stop-color="#1c2d34"/><stop offset="1" stop-color="#132029"/></radialGradient>' +
+      '<radialGradient id="bScreen" cx="50%" cy="40%" r="70%"><stop offset="0" stop-color="#a5eaff" stop-opacity=".55"/><stop offset="1" stop-color="#a5eaff" stop-opacity=".08"/></radialGradient>' +
+      '<filter id="bGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
+      '</defs>';
+    el('circle', { cx: C.x, cy: C.y, r: 270, fill: 'url(#bLamp)' }, svg);
+    el('circle', { cx: C.x, cy: C.y + 6, r: RT + 3, fill: '#050a0e', opacity: .5 }, svg);
+    el('circle', { cx: C.x, cy: C.y, r: RT, fill: 'url(#bTable)', stroke: '#33494f', 'stroke-width': 2 }, svg);
+    el('circle', { cx: C.x, cy: C.y, r: RT - 7, fill: 'none', stroke: 'rgba(245,217,156,.08)', 'stroke-width': 1 }, svg);
+    /* the talk's clock around the phone: a beat, nine minutes */
+    var ringG = el('g', {}, svg);
+    for (var m = 0; m < 9; m++) {
+      var a0 = -90 + m * 40 + 1.6, a1 = -90 + (m + 1) * 40 - 1.6;
+      el('path', { d: arcPath(RR, a0, a1), fill: 'none', stroke: m < 3 ? '#3b525c' : '#243540', 'stroke-width': 7, 'stroke-linecap': 'butt' }, ringG);
+      var tp = pol(RR + 15, -90 + m * 40 + 20);
+      el('text', { x: tp.x.toFixed(1), y: (tp.y + 4).toFixed(1), 'text-anchor': 'middle', 'font-size': 10, fill: '#5d7381', 'font-family': 'Recursive, ui-monospace, monospace', class: 'lbl-sm' }, ringG).textContent = String(m + 1);
+    }
+    var prog = el('path', { d: '', fill: 'none', stroke: '#a5eaff', 'stroke-width': 7, opacity: .85 }, svg);
+    /* the phone */
+    var ph = el('g', {}, svg);
+    el('rect', { x: C.x - 16, y: C.y - 29, width: 32, height: 58, rx: 8, fill: '#0a141a', stroke: '#5f7884', 'stroke-width': 1.6 }, ph);
+    el('rect', { x: C.x - 12, y: C.y - 23, width: 24, height: 44, rx: 4, fill: 'url(#bScreen)' }, ph);
+    var recDot = el('circle', { cx: C.x, cy: C.y - 16, r: 3, fill: '#ff6f6a', filter: 'url(#bGlow)' }, ph);
+    var phPulse = el('circle', { cx: C.x, cy: C.y, r: 34, fill: 'none', stroke: '#a5eaff', 'stroke-width': 1.5, opacity: 0 }, svg);
+    /* the stack, beside the phone */
+    var sp = pol(104, 136), stackG = el('g', { transform: 'translate(' + sp.x.toFixed(1) + ' ' + sp.y.toFixed(1) + ') rotate(-8)' }, svg);
+    el('rect', { x: -33, y: -19, width: 70, height: 46, rx: 4, fill: '#9d9a90', transform: 'translate(6 7)' }, stackG);
+    el('rect', { x: -33, y: -19, width: 70, height: 46, rx: 4, fill: '#c9c4b8', transform: 'translate(3 3.5)' }, stackG);
+    var topCard = el('g', {}, stackG);
+    var cardGlow = el('rect', { x: -37, y: -23, width: 78, height: 54, rx: 7, fill: 'none', stroke: '#f5d99c', 'stroke-width': 2.5, opacity: 0, filter: 'url(#bGlow)' }, topCard);
+    el('rect', { x: -33, y: -19, width: 70, height: 46, rx: 4, fill: '#ece7db' }, topCard);
+    var bars = [];
+    for (var b = 0; b < 6; b++) bars.push(el('rect', { x: -26 + b * 2, y: -13 + b * 6.6, width: 40, height: 3.2, rx: 1.6, fill: b === 5 ? '#c4801f' : '#55636c' }, topCard));
+    var VERS = [[52, 44, 38, 34, 28, 22], [50, 47, 40, 36, 31, 26], [53, 45, 42, 37, 33, 30]];
+    var stackLbl = el('text', { x: sp.x.toFixed(1), y: (sp.y + 46).toFixed(1), 'text-anchor': 'middle', 'font-size': 12, fill: '#8fa2b0', 'font-family': 'Recursive, ui-monospace, monospace', class: 'lbl-sm' }, svg);
+    stackLbl.textContent = 'the stack';
+    /* the people, their own records and their own AIs */
+    var P = {};
+    Object.keys(SEAT).forEach(function (k) {
+      var a = SEAT[k], s = pol(RS, a), n = pol(RN, a), col = COL[k];
+      var tang = { x: -Math.sin(a * Math.PI / 180), y: Math.cos(a * Math.PI / 180) }, out = { x: Math.cos(a * Math.PI / 180), y: Math.sin(a * Math.PI / 180) };
+      var note = el('g', { transform: 'translate(' + n.x.toFixed(1) + ' ' + n.y.toFixed(1) + ') rotate(' + (a - 90) + ')' }, svg);
+      el('rect', { x: -30, y: -20, width: 60, height: 40, rx: 4, fill: '#0f1a20', stroke: col, 'stroke-opacity': .55, 'stroke-width': 1.4 }, note);
+      var strokes = [];
+      for (var i = 0; i < 5; i++) strokes.push(el('rect', { x: -23, y: 12 - i * 6.4, width: 30, height: 2.6, rx: 1.3, fill: col, opacity: 0 }, note));
+      var body = el('g', { transform: 'translate(' + s.x.toFixed(1) + ' ' + s.y.toFixed(1) + ') rotate(' + (a - 90) + ')' }, svg);
+      el('ellipse', { cx: 0, cy: 9, rx: 31, ry: 14, fill: col, 'fill-opacity': .2, stroke: col, 'stroke-opacity': .6, 'stroke-width': 1.5 }, body);
+      el('circle', { cx: 0, cy: -3, r: 13, fill: '#0e1a21', stroke: col, 'stroke-width': 2 }, body);
+      var talkRing = el('circle', { cx: s.x.toFixed(1), cy: s.y.toFixed(1), r: 18, fill: 'none', stroke: col, 'stroke-width': 1.6, opacity: 0 }, svg);
+      var o = { x: s.x + tang.x * 34 + out.x * 12, y: s.y + tang.y * 34 + out.y * 12 };
+      var orbHalo = el('circle', { cx: o.x.toFixed(1), cy: o.y.toFixed(1), r: 15, fill: col, opacity: 0, filter: 'url(#bGlow)' }, svg);
+      var orb = el('circle', { cx: o.x.toFixed(1), cy: o.y.toFixed(1), r: 7.5, fill: '#0e1a21', stroke: col, 'stroke-width': 1.6, 'stroke-dasharray': '2.4 2.4' }, svg);
+      var lp = k === 'ana' ? { x: s.x, y: s.y + 46, an: 'middle' } : { x: s.x + 40, y: s.y + 5, an: 'start' };
+      var name = el('text', { x: lp.x.toFixed(1), y: lp.y.toFixed(1), 'text-anchor': lp.an, 'font-size': 16, 'font-weight': 700, fill: col, 'font-family': '"Bricolage Grotesque", system-ui, sans-serif' }, svg);
+      name.textContent = NAMES[k];
+      P[k] = { a: a, s: s, n: n, col: col, strokes: strokes, talkRing: talkRing, orb: orb, orbHalo: orbHalo, o: o };
+    });
+    /* the lines landing: one dot each */
+    var dots = LINES.map(function (l) {
+      var pt = pol(RR, angOf(l.off));
+      return { l: l, pt: pt, el: el('circle', { cx: pt.x, cy: pt.y, r: 4.6, fill: COL[l.who], opacity: 0, filter: 'url(#bGlow)' }, svg) };
+    });
+    /* speech: one bubble for each person, and one for Cleo's AI */
+    var BPOS = { ana: { x: 150, y: 168 }, ben: { x: 292, y: 38 }, cleo: { x: 292, y: 498 } };
+    function makeBubble(pos, col, dashed) {
+      var g = el('g', { class: 'bubble', opacity: 0 }, svg);
+      var r = el('rect', { x: pos.x - 120, y: pos.y - 24, width: 240, height: 48, rx: 14, fill: '#0c161c', stroke: col, 'stroke-width': 1.6 }, g);
+      if (dashed) r.setAttribute('stroke-width', 2.2);
+      var t1 = el('text', { x: pos.x, y: pos.y - 4, 'text-anchor': 'middle', 'font-size': 14, fill: '#e7edf2', 'font-family': '"Atkinson Hyperlegible", system-ui, sans-serif' }, g);
+      var t2 = el('text', { x: pos.x, y: pos.y + 14, 'text-anchor': 'middle', 'font-size': 14, fill: '#e7edf2', 'font-family': '"Atkinson Hyperlegible", system-ui, sans-serif' }, g);
+      return { g: g, r: r, t1: t1, t2: t2, pos: pos, text: '' };
+    }
+    function setBubble(bb, text) {
+      if (bb.text === text) return; bb.text = text;
+      var words = String(text).split(' '), l1 = '', l2 = '', MAX = 31;
+      words.forEach(function (w) { if (!l2 && (l1 + ' ' + w).trim().length <= MAX) l1 = (l1 + ' ' + w).trim(); else l2 = (l2 + ' ' + w).trim(); });
+      if (l2.length > MAX) l2 = l2.slice(0, MAX - 1).replace(/\s+\S*$/, '') + '…';
+      bb.t1.textContent = l1; bb.t2.textContent = l2;
+      var single = !l2; bb.t1.setAttribute('y', bb.pos.y + (single ? 5 : -4));
+      var w = Math.max(l1.length, l2.length) * 7.1 + 30;
+      bb.r.setAttribute('x', (bb.pos.x - w / 2).toFixed(1)); bb.r.setAttribute('width', w.toFixed(1));
+      bb.r.setAttribute('y', bb.pos.y - (single ? 17 : 24)); bb.r.setAttribute('height', single ? 34 : 48);
+    }
+    var BUB = { ana: makeBubble(BPOS.ana, COL.ana), ben: makeBubble(BPOS.ben, COL.ben), cleo: makeBubble(BPOS.cleo, COL.cleo) };
+    var aiBub = makeBubble({ x: 292, y: 498 }, COL.cleo, true);
+    var beam = el('line', { x1: sp.x, y1: sp.y, x2: P.cleo.o.x, y2: P.cleo.o.y, stroke: '#c5a0ff', 'stroke-width': 2, 'stroke-dasharray': '5 6', opacity: 0, filter: 'url(#bGlow)' }, svg);
+    var ear = el('path', { d: '', fill: 'none', stroke: '#c5a0ff', 'stroke-width': 1.8, opacity: 0 }, svg);
+    (function () { var o = P.cleo.o, s = P.cleo.s; ear.setAttribute('d', 'M' + o.x.toFixed(1) + ' ' + o.y.toFixed(1) + ' Q ' + ((o.x + s.x) / 2 - 8).toFixed(1) + ' ' + ((o.y + s.y) / 2 + 14).toFixed(1) + ' ' + (s.x - 6).toFixed(1) + ' ' + (s.y + 8).toFixed(1)); })();
+
+    /* the timeline, in milliseconds */
+    var T0 = 700, STEP = 1250, M4 = T0 + 7 * STEP, L7 = M4 + 1000, M5 = L7 + 5 * STEP, Q = M5 + 1200, ORB = Q + 800, BEAM = Q + 1100, ANS = Q + 2100, END = ANS + 1500;
+    LINES.forEach(function (l, i) { l.s = i < 7 ? T0 + i * STEP : L7 + (i - 7) * STEP; });
+    var KEYS = [[0, 3 * MIN]];
+    LINES.forEach(function (l, i) { KEYS.push([l.s + 700, l.off]); if (i === 6) KEYS.push([M4, 4 * MIN]); });
+    KEYS.push([M5, 5 * MIN], [END, 5 * MIN]);
+    function offAt(t) {
+      for (var i = 1; i < KEYS.length; i++) if (t <= KEYS[i][0]) { var a = KEYS[i - 1], b = KEYS[i]; return lerp(a[1], b[1], clamp((t - a[0]) / Math.max(1, b[0] - a[0]), 0, 1)); }
+      return KEYS[KEYS.length - 1][1];
+    }
+    var read = $('bandRead'), lastRead = '';
+    function setRead(h) { if (h !== lastRead) { lastRead = h; read.innerHTML = h; } }
+    function fade(t, a, b, f) { f = f || 160; return t < a || t > b ? 0 : Math.min(1, (t - a) / f, (b - t) / f); }
+    function draw(t) {
+      /* the clock's hand: what has been said of the beat so far */
+      var off = offAt(t);
+      prog.setAttribute('d', off > 3 * MIN + 1 ? arcPath(RR, -90 + 120 + 1.6, angOf(off)) : '');
+      recDot.setAttribute('opacity', t >= END ? 1 : (.55 + .45 * Math.abs(Math.sin(t / 420))).toFixed(2));
+      var counts = { ana: 0, ben: 0, cleo: 0 }, speaking = null;
+      dots.forEach(function (d, i) {
+        var l = d.l, from = P[l.who].s, u = (t - l.s - 200) / 500;
+        if (t < l.s + 200) d.el.setAttribute('opacity', 0);
+        else if (u < 1) { var e = ease(u); d.el.setAttribute('cx', lerp(from.x, d.pt.x, e).toFixed(1)); d.el.setAttribute('cy', lerp(from.y, d.pt.y, e).toFixed(1)); d.el.setAttribute('opacity', 1); d.el.setAttribute('r', 3.6); }
+        else { d.el.setAttribute('cx', d.pt.x.toFixed(1)); d.el.setAttribute('cy', d.pt.y.toFixed(1)); d.el.setAttribute('opacity', 1); d.el.setAttribute('r', 4.6); }
+        if (t >= l.s + 700) counts[l.who]++;
+        if (t >= l.s && t < l.s + 1150) speaking = l;
+      });
+      Object.keys(P).forEach(function (k) {
+        var p = P[k], n = counts[k];
+        p.strokes.forEach(function (s, i) { s.setAttribute('opacity', i < n ? (i === n - 1 && speaking && speaking.who === k ? 1 : .7) : 0); s.setAttribute('width', 18 + ((i * 7 + k.length * 5) % 20)); });
+        var bb = BUB[k], line = speaking && speaking.who === k ? speaking : null;
+        if (line) setBubble(bb, line.t);
+        bb.g.setAttribute('opacity', line ? fade(t, line.s, line.s + 1150).toFixed(2) : 0);
+        var pr = line ? clamp((t - line.s) / 700, 0, 1) : 0;
+        p.talkRing.setAttribute('r', (18 + pr * 26).toFixed(1));
+        p.talkRing.setAttribute('opacity', line ? (0.75 * (1 - pr)).toFixed(2) : 0);
+      });
+      var pp = speaking ? clamp((t - speaking.s - 650) / 400, 0, 1) : 0;
+      phPulse.setAttribute('opacity', speaking && pp > 0 && pp < 1 ? (0.7 * (1 - pp)).toFixed(2) : 0);
+      phPulse.setAttribute('r', (30 + pp * 16).toFixed(1));
+      /* the stack rewritten as each minute closes */
+      var v = t < M4 ? 0 : t < M5 ? 1 : 2, since = v === 0 ? 99999 : t - (v === 1 ? M4 : M5), fl = since < 700 ? Math.sin(Math.PI * since / 700) : 0;
+      bars.forEach(function (b, i) { b.setAttribute('width', VERS[v][i]); });
+      topCard.setAttribute('transform', 'translate(0 ' + (-7 * fl).toFixed(1) + ') scale(1 ' + (1 - .12 * fl).toFixed(3) + ')');
+      cardGlow.setAttribute('opacity', (since < 1600 ? (since < 700 ? fl : 1 - (since - 700) / 900) : 0).toFixed(2));
+      /* Cleo asks her own AI; it reads the stack and answers her alone */
+      var cl = P.cleo, lit = clamp((t - ORB) / 400, 0, 1);
+      cl.orbHalo.setAttribute('opacity', (lit * .55).toFixed(2));
+      cl.orb.setAttribute('fill', lit > .5 ? COL.cleo : '#0e1a21');
+      cl.orb.setAttribute('stroke-dasharray', lit > .5 ? 'none' : '2.4 2.4');
+      beam.setAttribute('opacity', t >= BEAM ? (t < ANS + 600 ? .9 : .45) : 0);
+      beam.setAttribute('stroke-dashoffset', (-(t / 40) % 22).toFixed(1));
+      ear.setAttribute('opacity', t >= ANS ? clamp((t - ANS) / 300, 0, 1).toFixed(2) : 0);
+      if (t >= Q && t < ANS) { setBubble(BUB.cleo, 'What should I say next?'); BUB.cleo.g.setAttribute('opacity', fade(t, Q, ANS - 100).toFixed(2)); }
+      setBubble(aiBub, cleoAnswer());
+      aiBub.g.setAttribute('opacity', t >= ANS ? clamp((t - ANS) / 300, 0, 1).toFixed(2) : 0);
+      /* the words, readable at any width */
+      if (t < T0) setRead('Ana, Ben and Cleo, planning a workshop: an invented example. One phone on the table writes the talk onto the beach.');
+      else if (speaking || (t < M4 && t >= T0) || (t >= L7 && t < M5)) {
+        var cur = speaking || LINES.filter(function (l) { return l.s <= t; }).pop();
+        if (cur) setRead('<span class="who n-' + cur.who + '">' + NAMES[cur.who] + '</span><span class="when">' + hms(cur.off) + '</span>“' + esc(cur.t) + '”');
+      }
+      else if (t >= M4 && t < L7) setRead('Minute 4 closes. The stack is rewritten: the talk, and each person who spoke, from coarse to fine.');
+      else if (t >= M5 && t < Q) setRead('Minute 5 closes, and the stack again. Its opening now: “' + esc(EX.opening) + '”.');
+      else if (t >= Q && t < ANS) setRead('Cleo turns to her own AI and asks: what should I say next?');
+      else setRead('It reads the stack and answers her at once: “' + esc(cleoAnswer()) + '” Nobody else’s AI says a word.');
+    }
+    var raf = 0, tNow = 0, t0 = null, onscreen = false, done = false;
+    function frame(ts) {
+      if (t0 === null) t0 = ts - tNow;
+      tNow = ts - t0; draw(Math.min(tNow, END));
+      if (tNow < END && onscreen && !document.hidden) raf = requestAnimationFrame(frame); else { raf = 0; t0 = null; if (tNow >= END) done = true; }
+    }
+    function run() { if (!raf && !done && onscreen && !document.hidden) raf = requestAnimationFrame(frame); }
+    function replay() { if (raf) cancelAnimationFrame(raf); raf = 0; t0 = null; tNow = 0; done = false; run(); }
+    if (REDUCE) { draw(END); $('bandReplay').hidden = true; }
+    else {
+      draw(0);
+      if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { onscreen = es[0].isIntersecting; if (onscreen) run(); }, { threshold: .25 }).observe(svg);
+      else { onscreen = true; run(); }
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) run(); });
+      $('bandReplay').addEventListener('click', replay);
+    }
+    return { draw: draw, END: END, still: function () { if (raf) cancelAnimationFrame(raf); raf = 0; done = true; draw(END); }, redraw: function () { draw(done || REDUCE ? END : Math.min(tNow, END)); } };
+  })();
+  window.__convoBand = band;
+
+  /* the spine, once read: the example's openings for the band and the fourth instrument */
+  document.addEventListener('convo:spine', function (e) {
+    var sp = e.detail, n = sp && sp['1'] && sp['1']['1'] && sp['1']['1']['1'] && sp['1']['1']['1']['5'];
+    var t = typeof n === 'string' ? n : n && typeof n._ === 'string' ? n._ : '';
+    var a = /1\.11111\s+'([^']+)'/.exec(t), b = /4\.11111:?\s+'([^']+)'/.exec(t);
+    if (a) EX.opening = a[1];
+    if (b) EX.cleo = b[1];
+    if (band) band.redraw();
+  });
+
+  /* ── instrument 1: the same table, with Convo or with verso ── */
+  (function () {
+    var svg = $('appsSvg'); if (!svg) return;
+    var C = { x: 220, y: 156 }, mode = 'convo';
+    function pol(r, deg) { var a = deg * Math.PI / 180; return { x: C.x + r * Math.cos(a), y: C.y + r * Math.sin(a) }; }
+    svg.innerHTML = '<defs><filter id="aGlow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
+      '<radialGradient id="aLamp" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f5d99c" stop-opacity=".18"/><stop offset="1" stop-color="#f5d99c" stop-opacity="0"/></radialGradient></defs>';
+    el('circle', { cx: C.x, cy: C.y, r: 170, fill: 'url(#aLamp)' }, svg);
+    el('circle', { cx: C.x, cy: C.y, r: 92, fill: '#1a2a31', stroke: '#33494f', 'stroke-width': 2 }, svg);
+    var SEAT = { ana: 180, ben: -50, cleo: 50 }, P = {};
+    Object.keys(SEAT).forEach(function (k) {
+      var a = SEAT[k], s = pol(124, a), col = COL[k], r = a * Math.PI / 180;
+      var tang = { x: -Math.sin(r), y: Math.cos(r) }, out = { x: Math.cos(r), y: Math.sin(r) };
+      var g = el('g', { transform: 'translate(' + s.x.toFixed(1) + ' ' + s.y.toFixed(1) + ') rotate(' + (a - 90) + ')' }, svg);
+      el('ellipse', { cx: 0, cy: 7, rx: 22, ry: 10, fill: col, 'fill-opacity': .2, stroke: col, 'stroke-opacity': .6, 'stroke-width': 1.3 }, g);
+      el('circle', { cx: 0, cy: -2, r: 9.5, fill: '#0e1a21', stroke: col, 'stroke-width': 1.8 }, g);
+      var o = { x: s.x + tang.x * 26 + out.x * 9, y: s.y + tang.y * 26 + out.y * 9 };
+      var halo = el('circle', { cx: o.x, cy: o.y, r: 11, fill: col, opacity: 0, filter: 'url(#aGlow)' }, svg);
+      var orb = el('circle', { cx: o.x, cy: o.y, r: 6, fill: '#0e1a21', stroke: col, 'stroke-width': 1.5, 'stroke-dasharray': '2 2' }, svg);
+      var ring = el('circle', { cx: s.x, cy: s.y, r: 14, fill: 'none', stroke: col, 'stroke-width': 1.4, opacity: 0 }, svg);
+      var lab = el('text', { x: k === 'ana' ? s.x : s.x + 30, y: k === 'ana' ? s.y + 36 : s.y + 5, 'text-anchor': k === 'ana' ? 'middle' : 'start', 'font-size': 13, 'font-weight': 700, fill: col, 'font-family': '"Bricolage Grotesque", system-ui, sans-serif' }, svg);
+      lab.textContent = NAMES[k];
+      P[k] = { s: s, o: o, orb: orb, halo: halo, ring: ring, col: col };
+    });
+    /* Convo's middle: a phone, and the beach it writes to */
+    var cv = el('g', {}, svg);
+    el('rect', { x: C.x - 9, y: C.y - 16, width: 18, height: 32, rx: 5, fill: '#0a141a', stroke: '#5f7884', 'stroke-width': 1.4 }, cv);
+    el('rect', { x: C.x - 6, y: C.y - 12, width: 12, height: 24, rx: 2.5, fill: '#a5eaff', opacity: .3 }, cv);
+    var beach = el('g', { transform: 'translate(376 30)' }, cv);
+    for (var i = 0; i < 4; i++) el('rect', { x: -26, y: -12 + i * 7, width: 52 - i * 6, height: 4, rx: 2, fill: '#a5eaff', opacity: .25 + i * .12 }, beach);
+    var bl = el('text', { x: 0, y: 30, 'text-anchor': 'middle', 'font-size': 11, fill: '#8fa2b0', 'font-family': 'Recursive, ui-monospace, monospace' }, beach); bl.textContent = 'the beach';
+    var flow = [0, 1, 2].map(function () { return el('circle', { r: 3, fill: '#a5eaff', opacity: 0, filter: 'url(#aGlow)' }, cv); });
+    var privateLine = el('path', { d: '', fill: 'none', stroke: COL.ben, 'stroke-width': 1.8, opacity: 0 }, cv);
+    var q = el('text', { 'font-size': 15, 'font-weight': 700, fill: COL.ben, opacity: 0, 'font-family': '"Bricolage Grotesque", system-ui, sans-serif' }, cv); q.textContent = '?';
+    /* verso's middle: a host, its nine cells, its ledger of the unsaid, the floor of the silence */
+    var vs = el('g', { opacity: 0 }, svg);
+    el('rect', { x: C.x - 30, y: C.y - 22, width: 60, height: 40, rx: 5, fill: '#0a141a', stroke: '#f5d99c', 'stroke-opacity': .6, 'stroke-width': 1.4 }, vs);
+    el('path', { d: 'M' + (C.x - 38) + ' ' + (C.y + 22) + ' h76 l-5 6 h-66 z', fill: '#2b3c45' }, vs);
+    var cells = [];
+    for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) cells.push(el('rect', { x: C.x - 23 + c * 16, y: C.y - 16 + r * 11, width: 13, height: 8, rx: 2, fill: '#f5d99c', opacity: .2 }, vs));
+    var ledger = [];
+    for (var j = 0; j < 5; j++) ledger.push(el('rect', { x: C.x + 40, y: C.y + 14 - j * 7, width: 22, height: 3.6, rx: 1.8, fill: '#f5d99c', opacity: 0 }, vs));
+    var lg = el('text', { x: C.x + 51, y: C.y - 21, 'text-anchor': 'middle', 'font-size': 9.5, fill: '#8fa2b0', 'font-family': 'Recursive, ui-monospace, monospace' }, vs); lg.textContent = 'ledger';
+    var floorArc = el('circle', { cx: C.x, cy: C.y, r: 50, fill: 'none', stroke: '#f5d99c', 'stroke-width': 3, 'stroke-dasharray': '0 400', transform: 'rotate(-90 ' + C.x + ' ' + C.y + ')', opacity: .9 }, vs);
+    var aloud = el('circle', { cx: C.x, cy: C.y, r: 40, fill: 'none', stroke: '#f5d99c', 'stroke-width': 2.5, opacity: 0 }, vs);
+    var vl = el('text', { x: C.x, y: C.y - 58, 'text-anchor': 'middle', 'font-size': 10, fill: '#8fa2b0', 'font-family': 'Recursive, ui-monospace, monospace' }, vs); vl.textContent = 'the floor of the silence';
+    var PERIOD = 7000, raf = 0, start = 0, onscreen = false;
+    var CAP = {
+      convo: '<p class="big">Who decides when it speaks: the person.</p><p>A page writes the words onto the beach, and a law any AI reads lets it take part; nothing at the table speaks by itself. Each person’s own AI answers its own person, when asked.</p>',
+      verso: '<p class="big">Who decides when it speaks: the machine.</p><p>A host runs its own ears and nine cells, Opus, Sonnet and Haiku at three efforts, which walk the run-up, hold thoughts in a ledger of the unsaid, and speak aloud only when the middle point opens.</p>'
+    };
+    function speakAt(k, t, a, b) { var p = P[k], u = clamp((t - a) / (b - a), 0, 1), on = t >= a && t <= b; p.ring.setAttribute('r', (13 + u * 18).toFixed(1)); p.ring.setAttribute('opacity', on ? (.8 * (1 - u)).toFixed(2) : 0); return on; }
+    function draw(t) {
+      var x = t % PERIOD, k;
+      cv.setAttribute('opacity', mode === 'convo' ? 1 : 0);
+      vs.setAttribute('opacity', mode === 'verso' ? 1 : 0);
+      Object.keys(P).forEach(function (k2) { P[k2].orb.style.display = mode === 'convo' ? '' : 'none'; P[k2].halo.style.display = mode === 'convo' ? '' : 'none'; });
+      if (mode === 'convo') {
+        var talk = [['ana', 0, 1200], ['cleo', 1300, 2500], ['ben', 2600, 3700]];
+        talk.forEach(function (s, i) {
+          speakAt(s[0], x, s[1], s[1] + 900);
+          var f = flow[i], u = (x - s[1] - 300) / 900, p = P[s[0]].s;
+          if (u > 0 && u < 1) { var mid = u < .5, w = mid ? u * 2 : (u - .5) * 2, ax = mid ? p.x : C.x, ay = mid ? p.y : C.y, bx = mid ? C.x : 376, by = mid ? C.y : 30; f.setAttribute('cx', lerp(ax, bx, ease(w)).toFixed(1)); f.setAttribute('cy', lerp(ay, by, ease(w)).toFixed(1)); f.setAttribute('opacity', 1); }
+          else f.setAttribute('opacity', 0);
+        });
+        var b = P.ben, ask = x > 4100 && x < 6600, lit = clamp((x - 4500) / 300, 0, 1) * (x < 6600 ? 1 : 0);
+        q.setAttribute('x', (b.s.x - 30).toFixed(1)); q.setAttribute('y', (b.s.y - 14).toFixed(1)); q.setAttribute('opacity', ask && x < 5200 ? 1 : 0);
+        Object.keys(P).forEach(function (k3) { var on = k3 === 'ben' ? lit : 0; P[k3].halo.setAttribute('opacity', (on * .6).toFixed(2)); P[k3].orb.setAttribute('fill', on > .5 ? P[k3].col : '#0e1a21'); P[k3].orb.setAttribute('stroke-dasharray', on > .5 ? 'none' : '2 2'); });
+        privateLine.setAttribute('d', 'M' + b.o.x.toFixed(1) + ' ' + b.o.y.toFixed(1) + ' Q ' + (b.o.x - 4).toFixed(1) + ' ' + (b.s.y + 2).toFixed(1) + ' ' + (b.s.x + 8).toFixed(1) + ' ' + (b.s.y + 2).toFixed(1));
+        privateLine.setAttribute('opacity', x > 5200 && x < 6600 ? .95 : 0);
+      } else {
+        var vt = [['ana', 0, 1000], ['ben', 1100, 2100], ['cleo', 2200, 3200]];
+        vt.forEach(function (s) { speakAt(s[0], x, s[1], s[1] + 900); });
+        cells.forEach(function (c2, i) { var on = x < 3400 ? .25 + .6 * Math.abs(Math.sin(x / 260 + i * 1.7)) : .85; c2.setAttribute('opacity', on.toFixed(2)); });
+        var held = Math.min(5, Math.floor(x / 650));
+        ledger.forEach(function (l, i) { l.setAttribute('opacity', i < held ? .8 : 0); });
+        var fill = clamp((x - 3400) / 1500, 0, 1);
+        floorArc.setAttribute('stroke-dasharray', (fill * 314).toFixed(1) + ' 400');
+        var sp2 = clamp((x - 5000) / 1500, 0, 1);
+        aloud.setAttribute('r', (40 + sp2 * 110).toFixed(1)); aloud.setAttribute('opacity', x > 5000 && x < 6500 ? (.9 * (1 - sp2)).toFixed(2) : 0);
+      }
+    }
+    function setMode(m) {
+      mode = m;
+      $('inst1').querySelectorAll('[data-app]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-app') === m)); });
+      $('appsCap').innerHTML = CAP[m];
+      if (REDUCE) draw(m === 'convo' ? 5800 : 5600); else start = performance.now();
+    }
+    function frame(ts) { draw(ts - start); raf = onscreen && !document.hidden ? requestAnimationFrame(frame) : 0; }
+    $('inst1').querySelectorAll('[data-app]').forEach(function (b) { b.addEventListener('click', function () { setMode(b.getAttribute('data-app')); if (!REDUCE && !raf && onscreen) raf = requestAnimationFrame(frame); }); });
+    setMode('convo');
+    if (REDUCE) return;
+    draw(0);
+    new IntersectionObserver(function (es) { onscreen = es[0].isIntersecting; if (onscreen && !raf) raf = requestAnimationFrame(frame); }, { threshold: .2 }).observe(svg);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && onscreen && !raf) raf = requestAnimationFrame(frame); });
+    window.__convoApps = { draw: draw, setMode: setMode };
+  })();
+
+  /* ── instrument 2: each alone, or the whole talk ── */
+  (function () {
+    var list = $('tlines'); if (!list) return;
+    var view = 'all', ears = 'better', sel = '452';
+    function render() {
+      var html = '', lastM = '';
+      LINES.forEach(function (l) {
+        if (l.d[0] !== lastM) { lastM = l.d[0]; html += '<li class="min" aria-hidden="true">Minute ' + lastM + ' · from ' + hms((+lastM - 1) * MIN) + ' UTC</li>'; }
+        var who = ears === 'free' ? 'room' : l.who, name = ears === 'free' ? 'the room' : NAMES[l.who];
+        var off = view !== 'all' && (ears === 'free' || l.who !== view);
+        html += '<li data-d="' + l.d + '" class="' + (off ? 'off' : '') + (l.d === sel ? ' sel' : '') + '" tabindex="0"><span class="t">' + hms(l.off) + '<span class="ad">…' + BEAT.slice(-3) + '.' + l.d + '</span></span>' +
+          '<span class="w"><b class="n-' + who + '">' + name + '</b>' + esc(l.t) + '</span></li>';
+      });
+      list.innerHTML = html;
+      var vtext;
+      if (ears === 'free' && view === 'all') vtext = 'On the free ears the device hears one voice, the room, unless the person speaking is tapped. Nobody tapped here, so every line is the room’s.';
+      else if (ears === 'free') vtext = 'On the free ears nobody here was tapped, so ' + NAMES[view] + ' has no lines of their own: each person’s own lines need the better ears or a tap.';
+      else if (view === 'all') vtext = 'The whole talk in one place, every line named at its second, the minutes summed at their rungs: proposed<span class="ad">, at transcript:convo-ochre-juniper</span>.';
+      else vtext = NAMES[view] + '’s own lines, as built<span class="ad"> in their mirror, convo-ochre-juniper:voice-' + view + '</span>: at the same addresses as the whole talk, the rest left empty.';
+      $('tview').innerHTML = vtext;
+      ruler();
+    }
+    function cells(id, n, on, pastBefore) {
+      var h = '';
+      for (var i = 1; i <= 9; i++) h += '<span class="' + (i === on ? 'on' : i < pastBefore ? 'past' : '') + '">' + i + '</span>';
+      $(id).innerHTML = h;
+    }
+    function ruler() {
+      var l = BY_D[sel], m = +l.d[0], b = +l.d[1], s = +l.d[2];
+      cells('rBeat', 9, m, m); cells('rMin', 9, b, b); cells('rBreath', 9, s, s);
+      $('rAddr').innerHTML = (ears === 'free' ? 'The room' : NAMES[l.who]) + ', at ' + hms(l.off) + ' UTC: minute <b>' + m + '</b>, breath <b>' + b + '</b>, second <b>' + s + '</b><span class="ad"> · ' + BEAT + '.<b>' + l.d + '</b></span>';
+    }
+    list.addEventListener('click', function (e) { var li = e.target.closest('li[data-d]'); if (!li) return; sel = li.getAttribute('data-d'); render(); });
+    list.addEventListener('keydown', function (e) { if (e.key !== 'Enter' && e.key !== ' ') return; var li = e.target.closest('li[data-d]'); if (!li) return; e.preventDefault(); sel = li.getAttribute('data-d'); render(); var n = list.querySelector('li[data-d="' + sel + '"]'); if (n) n.focus(); });
+    var fig = $('inst2');
+    fig.querySelectorAll('[data-view]').forEach(function (b) { b.addEventListener('click', function () { view = b.getAttribute('data-view'); fig.querySelectorAll('[data-view]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); render(); }); });
+    fig.querySelectorAll('[data-ears]').forEach(function (b) { b.addEventListener('click', function () { ears = b.getAttribute('data-ears'); fig.querySelectorAll('[data-ears]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); render(); }); });
+    render();
+    window.__convoTranscript = { select: function (d) { if (BY_D[d]) { sel = d; render(); } } };
+  })();
+
+  /* ── instrument 3: one spindle, read in one go ── */
+  (function () {
+    var lad = $('ladder'); if (!lad) return;
+    var SPINDLE = [
+      { ad: '1', nm: 'The talk', tx: 'Planning the March workshop: the date, the venue, who runs what. Decided: Friday 14 March. Open: the venue, now; who runs what, not reached.' },
+      { ad: '1.1', nm: 'The thread now', tx: 'The venue: the library hall, free, about forty seats, or the arts centre, £200 a day, eighty seats and a lift. Taken up as soon as the date was fixed {452}.',
+        beside: [{ ad: '1.2', tx: 'Earlier, the date: settled, Friday 14 March, moved off Saturday for Cleo.' }] },
+      { ad: '1.11', nm: 'The question now', tx: 'Does the head-count justify the arts centre’s cost, and can everyone get into the library?',
+        beside: [{ ad: '1.12', tx: 'Earlier in this thread: which venues are in reach? Two, the hall and the arts centre {457} {463}.' }] },
+      { ad: '1.111', nm: 'Where it stands', tx: 'Ana: the library, because it is free and the cost is hers {463} {532}. Ben: the arts centre; he expects sixty from last year’s forty plus twenty waiting {468} {489}, and it has a lift {526}. Cleo: access first, since two regulars use wheelchairs {481} {519}.' },
+      { ad: '1.1111', nm: 'The crux', tx: 'They argue cost against capacity, but neither number is known: nobody has this year’s sign-ups {513}. Cleo’s question may settle it first, since a hall that is not step-free is out whatever it costs {538}.' },
+      { ad: '1.11111', nm: 'The opening', tx: 'Ask the library today whether the hall is step-free; it may decide the venue at once.',
+        beside: [{ ad: '1.11112', tx: 'Another opening: open sign-ups before booking, so the head-count is a number.' }] }
+    ];
+    var TURNED = [
+      SPINDLE[0],
+      { ad: '1.1', nm: 'The thread now', tx: 'Who runs what on the day: the talk has just turned to it.', beside: [{ ad: '1.2', tx: 'Pushed down one: the venue, waiting on the library’s answer.' }, { ad: '1.3', tx: 'Pushed down one more: the date, Friday 14 March.' }] },
+      { ad: '1.11', nm: 'The question now', tx: 'Rewritten as the minute closes.', dim: true },
+      { ad: '1.111', nm: 'Where it stands', tx: 'Rewritten as the minute closes.', dim: true },
+      { ad: '1.1111', nm: 'The crux', tx: 'Rewritten as the minute closes.', dim: true },
+      { ad: '1.11111', nm: 'The opening', tx: 'Rewritten as the minute closes.', dim: true }
+    ];
+    var RUNGS = ['', 'In the thread now', 'On the question now', 'What they are trying to say', 'What is unmet', 'Their opening'];
+    var PERSONS = {
+      ana: { d: '2', r: ['Opened the talk and is paying for the workshop; wants it to happen without the cost falling on her alone.', 'Weighs the venues on cost: the arts centre is £200 a day, the library hall free {463}.', 'Not yet: she wants this year’s sign-ups before anything is booked {513}.', 'She will not risk her own money on last year’s numbers {474}: the cost is hers {532}.', 'Her reminder that she is paying has had no answer {532}.', 'Ask the others to share the arts centre’s cost, or to settle on the library if it is step-free.'] },
+      ben: { d: '3', r: ['Argues from numbers: wants room for everyone who came last year, and more.', 'Pushes for the arts centre: eighty seats {457} and a lift {526}.', 'Yes, the numbers justify it: he expects sixty this year {489}.', 'Last year turned people away {468}, and he does not want to again.', 'His sixty is last year’s demand, not this year’s count: nobody has signed up yet {513}.', 'Offer to open the sign-ups himself, so the head-count settles it.'] },
+      cleo: { d: '4', r: ['Holds the door: wants everyone able to get in, access before size.', 'Asks whether the library is step-free: two regulars use wheelchairs {481}.', 'Access first: if the hall is not step-free, the price does not matter {538}.', 'Not undecided so much as unwilling to choose blind {519}.', 'Nobody knows whether the library is step-free; her question has had no answer but Ben’s lift {526}.', 'Offer to ring the library today herself.'] }
+    };
+    var who = 'talk', turned = false, timer = 0;
+    function spindleOf(w) {
+      if (w === 'talk') return turned ? TURNED : SPINDLE;
+      var p = PERSONS[w];
+      return p.r.map(function (tx, i) { return { ad: p.d + (i ? '.' + '1111111'.slice(0, i) : ''), nm: i ? RUNGS[i] : NAMES[w], tx: tx }; });
+    }
+    function cites(s) { return esc(s).replace(/\{(\d{3})\}/g, function (m, d) { return '<button type="button" class="ev" data-l="' + d + '" aria-label="the line at ' + hms(BY_D[d] ? BY_D[d].off : 0) + '">·' + d + '</button>'; }); }
+    function render(lit) {
+      var sp = spindleOf(who);
+      lad.innerHTML = sp.map(function (r, i) {
+        return '<li class="rung' + (i === sp.length - 1 ? ' last' : '') + (lit != null && i <= lit ? ' lit' : '') + '" style="--d:' + i + (r.dim ? ';opacity:.45' : '') + '">' +
+          '<div class="nm">' + esc(r.nm) + ' <span class="ad">' + r.ad + '</span></div><div class="tx">' + cites(r.tx) + '</div>' +
+          (r.beside ? r.beside.map(function (b) { return '<div class="beside"><span class="ad">' + b.ad + ' · </span>' + cites(b.tx) + '</div>'; }).join('') : '') + '</li>';
+      }).join('');
+      var top = spindleOf(who)[5].ad;
+      $('readCall').textContent = 'bsp(block="stack:convo-ochre-juniper", spindle="' + top + '")   // one read, all six rungs';
+    }
+    lad.addEventListener('click', function (e) {
+      var b = e.target.closest('.ev'); if (!b) return;
+      var l = BY_D[b.getAttribute('data-l')]; if (!l) return;
+      lad.querySelectorAll('.ev.on').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on');
+      $('cite').innerHTML = '<b class="n-' + l.who + '">' + NAMES[l.who] + '</b>, at ' + hms(l.off) + ' UTC<span class="ad"> (' + BEAT + '.' + l.d + ')</span>: “' + esc(l.t) + '”';
+      if (window.__convoTranscript) window.__convoTranscript.select(l.d);
+    });
+    function walk() {
+      clearInterval(timer);
+      if (REDUCE) { render(5); return; }
+      var i = -1; render(-1);
+      timer = setInterval(function () { i++; render(i); if (i >= 5) clearInterval(timer); }, 240);
+    }
+    var fig = $('inst3');
+    fig.querySelectorAll('[data-s]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        who = b.getAttribute('data-s');
+        fig.querySelectorAll('[data-s]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        $('turnBtn').disabled = who !== 'talk';
+        $('turnBtn').title = who === 'talk' ? '' : 'The talk’s own spindle turns; a person’s follows at the minute’s close';
+        walk();
+      });
+    });
+    $('walkBtn').addEventListener('click', walk);
+    $('turnBtn').addEventListener('click', function () {
+      turned = !turned; $('turnBtn').setAttribute('aria-pressed', String(turned)); $('turnBtn').textContent = turned ? 'Back to the venue' : 'The talk turns';
+      $('cite').textContent = turned ? 'The thread now is always at 1.1: as the talk turns, the earlier threads are pushed down one, to 1.2 and 1.3.' : 'Each claim cites the line it rests on: tap a small number to hear it.';
+      render(5);
+    });
+    render(5);
+  })();
+
+  /* ── instrument 4: silent until asked ── */
+  (function () {
+    var mins = $('mins'); if (!mins) return;
+    var hear = 'weft', timers = [];
+    var CAP = {
+      weft: 'Weft in Claude Code can loop: it reads the stack again as each minute closes, and stays silent. Nothing pushes a talk to an app; an app that cannot fetch cannot listen.',
+      keel: 'Keel in the Claude app is woken only by David’s words, so it reads the stack again each time David speaks to it, and at no other time.'
+    };
+    function render(anim) {
+      var h = '';
+      for (var m = 1; m <= 9; m++) {
+        var spoke = hear === 'keel' && (m === 3 || m === 7), reads = hear === 'weft' || spoke;
+        h += '<div class="m"><span class="k">' + m + '</span><span class="rw"></span><span class="sp' + (spoke ? ' on' : '') + '"></span><span class="rd' + (reads && !anim ? ' on' : '') + '" data-m="' + m + '"></span></div>';
+      }
+      mins.innerHTML = h;
+      $('hearCap').textContent = CAP[hear];
+      if (anim && !REDUCE) mins.querySelectorAll('.rd').forEach(function (r) {
+        var m = +r.getAttribute('data-m'), spoke = hear === 'keel' && (m === 3 || m === 7);
+        if (hear === 'weft' || spoke) timers.push(setTimeout(function () { r.classList.add('on'); }, 120 + m * 140));
+      });
+      else if (anim) render(false);
+    }
+    var fig = $('inst4');
+    fig.querySelectorAll('[data-hear]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        hear = b.getAttribute('data-hear'); timers.forEach(clearTimeout); timers = [];
+        fig.querySelectorAll('[data-hear]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        render(true);
+      });
+    });
+    render(false);
+    $('askBtn').addEventListener('click', function () {
+      timers.forEach(clearTimeout); timers = [];
+      var reads = $('reads').querySelectorAll('li'), ans = $('answer');
+      reads.forEach(function (r) { r.classList.remove('on'); }); ans.classList.remove('on');
+      $('answerText').textContent = cleoAnswer() + ' That is still your opening, and nothing said in the newest minute changes it.';
+      if (REDUCE) { reads.forEach(function (r) { r.classList.add('on'); }); ans.classList.add('on'); return; }
+      reads.forEach(function (r, i) { timers.push(setTimeout(function () { r.classList.add('on'); }, 300 + i * 450)); });
+      timers.push(setTimeout(function () { ans.classList.add('on'); }, 300 + 3 * 450 + 250));
+    });
+  })();
+
+  /* ── instrument 5: whose key pays for what ── */
+  (function () {
+    var g = $('gauges'); if (!g) return;
+    var st = { q: 4, tier: 'free', an: 'off', pay: 'site' };
+    function dur(q) { var m = q * 15, h = Math.floor(m / 60), r = m % 60; return (h ? h + (h === 1 ? ' hour' : ' hours') : '') + (h && r ? ' ' : '') + (r ? r + ' minutes' : ''); }
+    function render() {
+      var hours = st.q / 4, calls = Math.round(hours * 3600 / MIN), better = st.tier === 'better', an = st.an === 'on', model = better ? 'Opus' : 'Haiku';
+      $('hoursV').textContent = dur(st.q);
+      var rows = [];
+      rows.push(better
+        ? { n: 'The words, heard', d: 'ElevenLabs Scribe v3 Live tells the voices apart: about $0.22 an hour, so about $' + (0.22 * hours).toFixed(2) + ' for this talk.', p: 'rec', pl: 'the recorder' }
+        : { n: 'The words, heard', d: 'The device’s own speech recognition: one voice, the room, unless the person speaking is tapped.', p: 'none', pl: 'nobody' });
+      var sums;
+      if (st.pay === 'site') sums = { n: 'The minute summaries', d: 'About ' + calls + ', one as each clock minute closes, on ' + model + ', through the site’s own Claude key.', p: 'site', pl: 'the site', warn: better };
+      else if (an) sums = { n: 'The minute summaries', d: 'About ' + calls + ', on the recorder’s own model key.', p: 'rec', pl: 'the recorder' };
+      else sums = { n: 'The minute summaries', d: 'None: on OWN, free is the words alone, unsummed.', p: 'none', pl: 'nobody', off: true };
+      rows.push(sums);
+      rows.push(an
+        ? { n: 'The analysis', d: 'About ' + calls + ' calls, each rewriting the stack as a clock minute closes, on the model key the recorder adds. What they cost depends on the model they pick, and is measured on the first replay.', p: 'rec', pl: 'the recorder' }
+        : { n: 'The analysis', d: 'Not running: the stack sums by time, not meaning.', p: 'none', pl: 'nobody', off: true });
+      rows.push({ n: 'Each person’s own AI', d: 'Keel, weft, a friend’s Claude: each on its own person’s plan.', p: 'each', pl: 'each person' });
+      g.innerHTML = rows.map(function (r) {
+        return '<div class="gauge' + (r.off ? ' off' : '') + (r.warn ? ' warn' : '') + '"><span class="gn">' + esc(r.n) + '</span><span class="payer ' + r.p + '">' + esc(r.pl) + '</span><span class="gd">' + esc(r.d) + '</span></div>';
+      }).join('');
+      var site = st.pay === 'site' ? 'The site pays for about <b>' + calls + ' ' + model + ' calls</b> for this talk' + (better ? ', Opus because the better ears are on: the one cost outside the recorder’s keys today.' : '.') : 'The site pays for nothing.';
+      var rec = [];
+      if (better) rec.push('ElevenLabs, about $' + (0.22 * hours).toFixed(2));
+      if (an) rec.push('the analysis' + (st.pay === 'own' ? ' and the summaries' : '') + ' on their model key');
+      $('paysum').innerHTML = site + ' ' + (rec.length ? 'The recorder pays for ' + rec.join(', and ') + '.' : 'The recorder pays for nothing.');
+    }
+    var fig = $('inst5');
+    $('hours').addEventListener('input', function (e) { st.q = +e.target.value; render(); });
+    [['tier', 'data-tier'], ['an', 'data-an'], ['pay', 'data-pay']].forEach(function (p) {
+      fig.querySelectorAll('[' + p[1] + ']').forEach(function (b) {
+        b.addEventListener('click', function () { st[p[0]] = b.getAttribute(p[1]); fig.querySelectorAll('[' + p[1] + ']').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); render(); });
+      });
+    });
+    render();
+  })();
+
+  /* ── instrument 6: record first, live last ── */
+  (function () {
+    var track = $('track'); if (!track) return;
+    var rm = $('rmins'), timers = [];
+    var ASK = { 3: 1, 6: 1, 8: 1 };
+    var SAY = [
+      'First a real talk, recorded as built, with the better ears on, at a table of people who know.',
+      'Then the transcript, filled from that talk’s mirrors: every line already has its second.',
+      'Then the analysis, run over the same talk minute by minute as if live, writing to a copy of the stack. At chosen minutes an app is asked, and the people who were there judge its answers.',
+      'Only then the analysis live, the apps at the table answering from it.'
+    ];
+    function cells(n) { var h = ''; for (var m = 1; m <= 9; m++) h += '<span class="' + (ASK[m] ? 'ask' : '') + (m <= n ? ' w' : '') + '"></span>'; rm.innerHTML = h; }
+    function stn(k) {
+      track.querySelectorAll('.stn').forEach(function (s) { var i = +s.getAttribute('data-k'); s.classList.toggle('on', i === k); s.classList.toggle('done', i < k); });
+      $('ostate').textContent = k >= 0 ? SAY[k] : 'Four stations, in order: press play.';
+    }
+    function finalState() { stn(3); cells(9); $('test1').classList.add('on'); $('test2').classList.add('on'); }
+    function play() {
+      timers.forEach(clearTimeout); timers = [];
+      $('test1').classList.remove('on'); $('test2').classList.remove('on'); cells(0);
+      if (REDUCE) { finalState(); return; }
+      stn(0);
+      timers.push(setTimeout(function () { stn(1); }, 1700));
+      timers.push(setTimeout(function () { stn(2); }, 3400));
+      for (var m = 1; m <= 9; m++) (function (m) { timers.push(setTimeout(function () { cells(m); if (m === 3) $('test1').classList.add('on'); }, 3600 + m * 420)); })(m);
+      timers.push(setTimeout(function () { $('test2').classList.add('on'); }, 3600 + 9 * 420 + 200));
+      timers.push(setTimeout(function () { stn(3); }, 3600 + 9 * 420 + 1200));
+    }
+    $('orderPlay').addEventListener('click', play);
+    if (REDUCE) finalState(); else { stn(-1); cells(0); }
+  })();
+})();
+</script>
+</body>
+</html>
