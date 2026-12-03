@@ -108,6 +108,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [premiere](premiere.md) | `premiere.html` | keel's reader for the reflexive experience form (18 Oct 2026), at `/premiere/<name>` (a rewrite in `vercel.json`; |
 | [presentation](presentation.md) | `presentation.html` | David's talk for makers at the code-sharing evening (10 Nov 2026, from 7.30, twenty minutes), at `/presentation`, with a stage view for the projector … |
 | [proposal](proposal.md) | `proposal.html` | the proposal package's page (22 Oct 2026; |
+| [proposed-meetings](proposed-meetings.md) | `proposed-meetings.html` | the meetings set up as proposals (3 Dec 2026, lane proposal-phases.1), at `/proposed-meetings` and `/proposed-meetings/<handle>`, laid out by when each is meant to happen: being arranged, coming up, closed |
 | [pscale-lab](pscale-lab.md) | `pscale-lab.html` | the pscale-lab proposal (19 Nov 2026), at `/pscale-lab`, its snazzy view, which its law names at 6 (`/proposal/pscale-lab` is its standard view, drawn… |
 | [pscale-mod](pscale-mod.md) | `pscale-mod.html` | the pscale-mod proposal (29 Oct 2026), at `/pscale-mod`, its snazzy view, which its law names at 6 (`/proposal/pscale-mod` is its standard view, drawn… |
 | [pscale-native](pscale-native.md) | `pscale-native.html` | the pscale-native proposal (26 Oct 2026), at `/pscale-native`: |
