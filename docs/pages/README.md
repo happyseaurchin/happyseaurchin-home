@@ -129,6 +129,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [shore](shore.md) | `shore.html` | the Shore page (25 Nov 2026), at `/shore`, the working page of the family Shore, which its law names at 6 once this page is live (`/proposal/shore` is… |
 | [stage](stage.md) | `stage.html` | the people's stage (20 Oct 2026), at `/stage/<family>` (a rewrite in `vercel.json`; |
 | [sticky-maths](sticky-maths.md) | `sticky-maths.html` | sticky maths (15 Nov 2026), at `/sticky-maths`, its snazzy view, which its law names at 6 (`/proposal/sticky-maths` is its standard view, drawn from i… |
+| [strategy](strategy.md) | `strategy.html` | the Strategy meeting (3 Dec 2026, lane proposal-phases.1), at `/strategy`, its snazzy view: the hour as a garden sundial, walked a step at a time with a timer, references as chips and a decision at each step (`/proposal/strategy` is its standard view) |
 | [string](string.md) | `string.html` | the String (27 Oct 2026, lane string.2; |
 | [sword-fight](sword-fight.md) | `sword-fight.html` | the sword-fight proposal (11 Nov 2026), at `/sword-fight`, its snazzy view once its law names it at 6 (`/proposal/sword-fight` is its standard view, d… |
 | [systemic-kernel](systemic-kernel.md) | `systemic-kernel.html` | the systemic kernel's standard view (17 Nov 2026, lane kernel-tidy.1, thread 49; |
