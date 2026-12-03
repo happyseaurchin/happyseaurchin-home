@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>convo — a talk, written onto the beach as it is said</title>
+<meta name="description" content="One button writes a talk among people onto the beach as it is said: every voice in its own mirror on the clock, and a stack any AI reads in one call, so a mind invited to listen can answer the moment it is asked.">
+<meta property="og:title" content="convo — a talk, written onto the beach as it is said">
+<meta property="og:description" content="One button. Every voice on the clock, and a stack any AI reads in one call.">
+<link rel="icon" href="/assets/torus.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Space+Mono:wght@400;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
+<script src="/theme.js"></script>
+<style>
+  /* the voices' own colours, in both registers, as verso gives its people; every other colour is theme.css's */
+  :root{ --v1:#F2836B; --v2:#7DB8F5; --v3:#E58AC8; --v4:#B5D86A; --v5:#F0C674; --v6:#8FD3C8; }
+  :root[data-theme="light"]{ --v1:#B4472C; --v2:#2F62B3; --v3:#9A3D8A; --v4:#5E7A12; --v5:#8E6210; --v6:#1F7A6E; }
+  *{box-sizing:border-box}
+  html{background:var(--abyss)}
+  html,body{margin:0}
+  body{
+    font-family:var(--body); color:var(--foam); font-size:17px; line-height:1.45; min-height:100dvh; overflow-x:hidden;
+    background:radial-gradient(1100px 560px at 70% -10%, rgba(var(--liquid-rgb),0.10), transparent 60%),
+      linear-gradient(180deg,var(--ground-top) 0px, var(--deep) 280px, var(--abyss) 900px);
+    -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+  }
+  .hidden{display:none !important}
+  button{font-family:var(--mono);cursor:pointer}
+  button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--liquid);outline-offset:2px}
+  a{color:var(--liquid);text-decoration:none}
+
+  /* the bar — the site's own; theme.js gathers its buttons behind 'options' */
+  .bar{display:flex;align-items:center;gap:8px;padding:10px 12px 6px;font-family:var(--mono);font-size:12px;letter-spacing:0.06em;color:var(--vapour-dim)}
+  .bar .dot{width:7px;height:7px;border-radius:50%;background:var(--vapour-dim);flex:none;transition:background .3s,box-shadow .3s}
+  .bar .dot.on{background:var(--liquid);box-shadow:0 0 10px var(--liquid)}
+  .bar .dot.lost{background:var(--solid)}
+  .bar b{color:var(--foam)}
+  .bar .where{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar .spacer{flex:1}
+
+  main{max-width:600px;margin:0 auto;padding:0 16px 40px}
+  .lede{font-size:16px;color:var(--vapour);text-align:center;margin:6px auto 14px;max-width:460px}
+  .small{font-family:var(--mono);font-size:11.5px;letter-spacing:0.02em;color:var(--vapour-dim);line-height:1.5}
+
+  /* the talk's name: chosen before the first press, fixed once it stands on the beach */
+  .tname{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:0 0 6px}
+  .tname .k{font-family:var(--mono);font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--vapour-dim)}
+  .tname b{font-family:var(--display);font-weight:800;font-size:24px;letter-spacing:0.01em}
+  .tname input{width:13em;max-width:70vw;min-height:44px;background:rgba(var(--well-rgb),0.6);border:1px solid var(--line-strong);border-radius:10px;color:var(--foam);font-family:var(--display);font-weight:700;font-size:20px;padding:6px 10px;text-align:center}
+  .tname button{min-height:44px;background:none;border:1px solid var(--line);border-radius:999px;color:var(--vapour-dim);font-size:12px;padding:6px 12px}
+
+  /* how it hears */
+  .quality{display:flex;gap:8px;justify-content:center;margin:8px 0 2px}
+  .seg{flex:1 1 0;max-width:260px;min-height:64px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:8px 12px;border-radius:12px;
+    border:1px solid var(--line-strong);background:rgba(var(--card-rgb),0.35);color:var(--vapour)}
+  .seg b{font-family:var(--display);font-weight:800;font-size:17px;color:var(--foam)}
+  .seg span{font-size:11px;line-height:1.35;color:var(--vapour-dim)}
+  .seg[aria-pressed="true"]{border-color:var(--liquid);background:rgba(var(--liquid-rgb),0.14);box-shadow:0 0 0 1px rgba(var(--liquid-rgb),0.35)}
+  .seg:disabled{opacity:0.5;cursor:default}
+  .ekey{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;margin:8px auto 0;max-width:460px}
+  .ekey input{flex:1 1 200px;min-height:44px;background:rgba(var(--well-rgb),0.6);border:1px solid var(--line-strong);border-radius:10px;color:var(--foam);font-family:var(--mono);font-size:16px;padding:8px 10px}
+  .ekey button{min-height:44px;background:none;border:1px solid var(--line-strong);border-radius:999px;color:var(--vapour);font-size:12px;padding:6px 14px}
+  .ekey p{flex:1 1 100%;margin:2px 0 0;text-align:center}
+
+  /* THE ONE BUTTON */
+  .core{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0 0}
+  .go{position:relative;width:164px;height:164px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;
+    border:1.5px solid var(--line-strong);color:var(--vapour);
+    background:radial-gradient(circle at 50% 36%, rgba(var(--card-hi-rgb),0.98), rgba(var(--card-rgb),0.98) 72%);
+    box-shadow:0 6px 26px rgba(0,0,0,0.26), inset 0 0 0 6px rgba(var(--well-rgb),0.22);
+    transition:background .35s,color .35s,border-color .35s,box-shadow .35s,transform .12s;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  .go:active{transform:scale(0.97)}
+  .go svg{width:30px;height:30px;margin-bottom:2px}
+  .go .gw{font-family:var(--display);font-weight:800;font-size:23px;letter-spacing:0.01em;line-height:1.05}
+  .go .gs{font-family:var(--mono);font-size:11px;letter-spacing:0.05em;opacity:0.85;min-height:1.3em;max-width:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .go.on{background:radial-gradient(circle at 50% 36%, rgba(var(--liquid-rgb),0.42), rgba(var(--liquid-rgb),0.14) 74%);border-color:var(--liquid);color:var(--foam);
+    box-shadow:0 0 0 1px rgba(var(--liquid-rgb),0.35),0 0 34px rgba(var(--liquid-rgb),0.28);animation:breathe 13.17s ease-in-out infinite}
+  @keyframes breathe{0%,100%{box-shadow:0 0 0 1px rgba(var(--liquid-rgb),0.35),0 0 26px rgba(var(--liquid-rgb),0.22)}50%{box-shadow:0 0 0 1px rgba(var(--liquid-rgb),0.5),0 0 46px rgba(var(--liquid-rgb),0.38)}}
+  .go.waking{border-color:rgba(var(--liquid-rgb),0.7);color:var(--foam)}
+  .go.paused{border-color:rgba(var(--solid-rgb),0.75);color:var(--solid)}
+  .go:disabled{cursor:default}
+  .consent{max-width:440px;text-align:center;margin:4px auto 0}
+  .consent b{color:var(--solid);font-weight:700}
+  .status{font-family:var(--mono);font-size:12px;color:var(--vapour-dim);text-align:center;min-height:1.5em;max-width:460px}
+  .status .ok{color:var(--bud)} .status .err{color:var(--solid)}
+
+  /* who is here */
+  .card{margin:14px 0 0;border:1px solid var(--line);border-radius:14px;background:rgba(var(--card-rgb),0.30);padding:4px 14px 12px}
+  :root[data-theme="light"] .card{background:rgba(var(--card-rgb),0.78);box-shadow:0 1px 3px rgba(var(--wash-rgb),0.07)}
+  .card h3{font-family:var(--mono);font-size:10.5px;font-weight:400;letter-spacing:0.08em;text-transform:uppercase;color:var(--liquid);margin:10px 0 6px;display:flex;gap:8px;align-items:baseline}
+  .card h3 .n{color:var(--vapour-dim)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{min-height:40px;display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;border:1px solid var(--line-strong);background:none;color:var(--vapour);font-size:13px}
+  .chip i{width:9px;height:9px;border-radius:50%;background:currentColor;flex:none}
+  .chip[aria-pressed="true"]{color:var(--foam);border-color:var(--foam);background:rgba(var(--vapour-rgb),0.14);font-weight:700}
+  .addname{display:flex;gap:6px;margin:8px 0 0}
+  .addname input{flex:1;min-width:0;min-height:40px;background:rgba(var(--well-rgb),0.6);border:1px solid var(--line-strong);border-radius:10px;color:var(--foam);font-family:var(--body);font-size:16px;padding:6px 10px}
+  .addname button{min-height:40px;background:none;border:1px solid var(--line-strong);border-radius:999px;color:var(--vapour);font-size:12px;padding:4px 14px}
+  .voices{margin:10px 0 0;display:flex;flex-direction:column;gap:6px}
+  .voice{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;color:var(--vapour)}
+  .voice i{width:10px;height:10px;border-radius:50%;flex:none}
+  .voice select{flex:1;min-width:0;min-height:40px;background:rgba(var(--well-rgb),0.6);border:1px solid var(--line-strong);border-radius:10px;color:var(--foam);font-family:var(--body);font-size:16px;padding:4px 8px}
+
+  /* the words, as they land */
+  .live{max-height:46vh;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px}
+  .ln{display:flex;gap:8px;align-items:baseline;padding:4px 0;border-bottom:1px solid var(--line);font-size:16px;line-height:1.4}
+  .ln:last-child{border-bottom:none}
+  .ln .t{font-family:var(--mono);font-size:10.5px;color:var(--vapour-dim);flex:none;min-width:44px}
+  .ln .w{font-family:var(--mono);font-size:11px;font-weight:700;flex:none;max-width:7.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ln .x{flex:1;min-width:0;overflow-wrap:anywhere}
+  .ln .s{font-family:var(--mono);font-size:10px;flex:none;color:var(--vapour-dim)}
+  .ln.landed .s{color:var(--bud)} .ln.failed .s{color:var(--solid)}
+  .interim{min-height:1.4em;font-style:italic;color:var(--vapour-dim);padding:6px 0 0;overflow-wrap:anywhere}
+  .empty{color:var(--vapour-dim);font-size:15px;padding:6px 0}
+
+  /* the invitation, and the stack as an AI reads it */
+  .prompt{white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--mono);font-size:12px;line-height:1.55;color:var(--vapour);background:rgba(var(--well-rgb),0.55);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0 8px;max-height:44vh;overflow:auto}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .row button{min-height:42px;background:none;border:1px solid var(--line-strong);border-radius:999px;color:var(--vapour);font-size:12px;padding:6px 16px}
+  .row button.main{border-color:var(--liquid);color:var(--liquid);font-weight:700}
+  .row a{font-family:var(--mono);font-size:12px}
+  .stack details{border-left:1px solid var(--line);margin:2px 0 2px 2px;padding:0 0 0 10px}
+  .stack summary{cursor:pointer;list-style:none;padding:4px 0;font-size:15px;line-height:1.4;color:var(--foam)}
+  .stack summary::-webkit-details-marker{display:none}
+  .stack summary .a{font-family:var(--mono);font-size:10.5px;color:var(--liquid);margin-right:8px}
+  .stack .leaf{padding:3px 0 3px 12px;font-size:14.5px;line-height:1.4;color:var(--vapour);border-left:1px solid var(--line);margin:0 0 0 2px}
+  .stack .leaf .a{font-family:var(--mono);font-size:10.5px;color:var(--liquid);margin-right:8px}
+  .foot{text-align:center;margin:18px 0 0;font-family:var(--mono);font-size:12px;color:var(--vapour-dim)}
+  .foot a{color:var(--vapour-dim);text-decoration:underline;text-underline-offset:3px}
+  .foot button{background:none;border:none;color:var(--vapour-dim);text-decoration:underline;text-underline-offset:3px;font-size:12px;padding:8px}
+  .hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:min(92vw,520px);margin:0;padding:10px 14px;border-radius:10px;background:rgba(var(--well-rgb),0.96);border:1px solid var(--line-strong);
+    font-family:var(--mono);font-size:12px;color:var(--foam);box-shadow:0 6px 24px rgba(0,0,0,0.3);opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+  .hint.show{opacity:1}
+  .hint.err{border-color:rgba(var(--solid-rgb),0.7);color:var(--solid)}
+</style>
+</head>
+<body data-beach-button="off">
+<script>document.documentElement.classList.remove('no-js');</script>
+<div class="bar">
+  <span class="dot" id="dot"></span>
+  <span class="where">convo · <b id="bar-state">ready</b></span>
+  <span class="spacer"></span>
+</div>
+<main id="app">
+  <p class="lede" id="lede">One button writes a talk onto the beach as it is said: every voice on the clock, and a stack any AI reads in one call, so a mind you invite to listen can answer the moment it is asked.</p>
+
+  <div class="tname" id="tname">
+    <span class="k">the talk</span>
+    <input id="t-input" aria-label="the talk’s name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40">
+    <button type="button" id="t-again" title="another name">another</button>
+    <b id="t-shown" class="hidden"></b>
+  </div>
+
+  <section class="core" id="core">
+    <div class="quality" role="group" aria-label="how it hears">
+      <button type="button" class="seg" data-q="free" aria-pressed="true"><b>free</b><span>this device hears it · one voice, or tap who is speaking</span></button>
+      <button type="button" class="seg" data-q="better" aria-pressed="false"><b>better</b><span>ElevenLabs tells the voices apart · about $0.22 an hour, on your key</span></button>
+    </div>
+    <div class="ekey hidden" id="ekey">
+      <input id="e-key" type="password" placeholder="your ElevenLabs API key" aria-label="your ElevenLabs API key" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <button type="button" id="e-keep">keep</button>
+      <p class="small" id="e-note">Kept wrapped on this device, and sent only to ElevenLabs, for a one-time token each time it listens.</p>
+    </div>
+    <button type="button" class="go" id="go" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 15a4 4 0 0 0 4-4V6a4 4 0 1 0-8 0v5a4 4 0 0 0 4 4z"/><path fill="currentColor" d="M18 10a1 1 0 0 1 1 1 7 7 0 0 1-6 6.93V20h2a1 1 0 1 1 0 2H9a1 1 0 1 1 0-2h2v-2.07A7 7 0 0 1 5 11a1 1 0 1 1 2 0 5 5 0 0 0 10 0 1 1 0 0 1 1-1z"/></svg>
+      <span class="gw" id="go-w">record</span>
+      <span class="gs" id="go-s">press to begin</span>
+    </button>
+    <p class="status" id="status" aria-live="polite"></p>
+    <p class="consent small" id="consent"><b>It is public.</b> What is said goes onto the open beach as it is said, readable by anyone given the talk’s name. Tell everyone at the table before you press.</p>
+  </section>
+
+  <section class="card" id="people-card" aria-label="who is here">
+    <h3>who is here <span class="n" id="p-how">tap the one speaking</span></h3>
+    <div class="chips" id="chips"></div>
+    <div class="addname"><input id="p-add" placeholder="add a name" aria-label="add a name" autocomplete="off" maxlength="24"><button type="button" id="p-add-b">add</button></div>
+    <div class="voices hidden" id="voices"></div>
+  </section>
+
+  <section class="card" aria-label="the words, as they land">
+    <h3>the words, as they land <span class="n" id="count"></span></h3>
+    <div class="live" id="live"><p class="empty" id="empty">Nothing yet. Press record, and the words appear here as they reach the beach.</p></div>
+    <div class="interim" id="interim" aria-live="off"></div>
+  </section>
+
+  <section class="card" id="ai-card" aria-label="invite an AI to listen">
+    <h3>invite an AI to listen</h3>
+    <p class="small">Paste this into keel, or into any AI that can read the web or carries the beach’s connector. It reads the stack in one call, keeps its own observations beside the talk, and answers when asked.</p>
+    <pre class="prompt" id="prompt"></pre>
+    <div class="row"><button type="button" class="main" id="copy">copy</button><button type="button" id="share" class="hidden">share</button><a id="watch" href="#">watch it from another device</a></div>
+  </section>
+
+  <section class="card stack" id="stack-card" aria-label="the stack, as an AI reads it">
+    <h3>the stack, as an AI reads it <span class="n" id="stack-at"></span></h3>
+    <div id="stack"><p class="empty">The stack stands once the talk does.</p></div>
+  </section>
+
+  <p class="foot"><span id="cost"></span><br><button type="button" id="new">start a new talk</button> · <a href="/verso">verso</a> · <a id="law-link" href="/eye/function:convo">the law of every convo</a></p>
+  <noscript><p style="text-align:center;font-family:var(--mono);color:var(--vapour-dim)">convo needs JavaScript.</p></noscript>
+</main>
+<p class="hint" id="hint" role="status"></p>
+
+<script>
+(function(){
+'use strict';
+/* ─────────────────────────────────────────────────────────────────────────────
+ * convo — a talk among people, written onto the beach as it is said (lane convo.1, 3 Dec 2026, at David's 'go ahead
+ * and build it', from keel's notes on the middle point). The law any mind reads is function:convo on the beach; each
+ * talk is a family of its own:
+ *
+ *   spine:convo-<name>             content-free, floor 10, on the clock
+ *   function:convo-<name>          the talk's law: its voices, how it is heard, its state; it mounts function:convo
+ *   convo-<name>:voice-<id>        each voice's words, a stamped turn at the instant it was said, to the second
+ *   stack:convo-<name>             the summaries at the clock's own widths, rewritten whole, read in one call
+ *
+ * Every block of a talk is latched to the talk's own key, made here and kept wrapped on this device (siteKeys); no
+ * handle and no passport is needed to record. A mind invited to listen keeps its own observations in its own mirror,
+ * convo-<name>:<its handle>, under its own key. Free: the browser's own speech recognition (ways:dictation, as
+ * theme.js dictate hears). Better: ElevenLabs Scribe v3 Live over its realtime socket, the voices told apart, on the
+ * recorder's own key. The summaries are made through /api/vault as each minute of the clock closes.
+ * ───────────────────────────────────────────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const BEACH = 'https://beach.happyseaurchin.com', WIRE = BEACH + '/.well-known/pscale-beach';
+const MODEL = { free: 'claude-haiku-5-5', better: 'claude-opus-5-5' };
+const PRICE = { 'claude-haiku-5-5': [0.10, 0.50], 'claude-opus-5-5': [4, 20] };   // US$ a million tokens, in and out
+const SCRIBE_HOUR = 0.22;                                                         // US$ an hour of audio, Scribe v3 Live
+const EKEY = 'convo:elevenlabs-key';                                              // wrapped by siteKeys (theme.js WRAPS)
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch(e){} },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+
+/* ── the clock — momentToAddress, bsp-mcp src/temporal.ts with its fine digits (as string.html ports it): re-port,
+   never fork. The ten digits of the moment, then the minute, the breath and the second beneath the beat ── */
+function momentToAddress(when, fine){
+  const y = when.getUTCFullYear(), month = when.getUTCMonth(), dom = when.getUTCDate();
+  const secOfDay = when.getUTCHours() * 3600 + when.getUTCMinutes() * 60 + when.getUTCSeconds() + when.getUTCMilliseconds() / 1000;
+  const partS = 86400 / 9, beatS = partS / 9;
+  const part = Math.floor(secOfDay / partS), beat = Math.floor((secOfDay - part * partS) / beatS);
+  const ten = [Math.floor(y / 1000) % 10, Math.floor(y / 100) % 10, Math.floor(y / 10) % 10, y % 10, Math.floor(month / 3) + 1, (month % 3) + 1,
+    Math.floor((dom - 1) / 7) + 1, ((dom - 1) % 7) + 1, part + 1, beat + 1].join('');
+  if (!fine) return ten;
+  let rem = secOfDay - part * partS - beat * beatS, w = beatS;
+  const fd = [];
+  for (let i = 0; i < fine; i++){ w /= 9; const d = Math.min(8, Math.max(0, Math.floor(rem / w))); fd.push(d + 1); rem -= d * w; }
+  return ten + '.' + fd.join('');
+}
+/* the instant an address begins, in ms: the inverse, as far as its digits go (string.html's startOf) */
+function startOf(addr){
+  const parts = String(addr).split('.'), d = parts[0].split('').map(Number), fine = (parts[1] || '').slice(0, 3);
+  const one = x => Math.max(1, x || 1);
+  const y = d[0] * 1000 + d[1] * 100 + d[2] * 10 + d[3];
+  const month = (one(d[4]) - 1) * 3 + (one(d[5]) - 1), dom = (one(d[6]) - 1) * 7 + one(d[7]);
+  const beatMs = 9600000 / 9;
+  let ms = Date.UTC(y, month, dom) + (one(d[8]) - 1) * 9600000 + (one(d[9]) - 1) * beatMs, w = beatMs;
+  for (const c of fine){ w /= 9; ms += (one(Number(c)) - 1) * w; }
+  return ms;
+}
+const BEAT = 86400000 / 81, MINUTE = BEAT / 9, BREATH = MINUTE / 9;
+const beatOf = ms => momentToAddress(new Date(ms), 0), minuteOf = ms => momentToAddress(new Date(ms), 1), breathOf = ms => momentToAddress(new Date(ms), 2);
+const utc = (ms, n) => new Date(ms).toISOString().slice(11, 11 + (n || 5));
+const local = ms => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const dayWords = ms => new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+/* a node walled in underscores to the family's floor: a mirror on the clock opens ten deep (voice.js floored) */
+function floored(line, floor){ let n = line; for (let i = 1; i < (+floor || 1); i++) n = { _: n }; return n; }
+const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s; };
+
+/* ── the beach ── */
+async function read(block, spindle){
+  const r = await fetch(WIRE + '?block=' + encodeURIComponent(block) + (spindle ? '&spindle=' + encodeURIComponent(spindle) : ''), { cache: 'no-store', headers: { Accept: 'application/json' } });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('the beach answered ' + r.status);
+  return r.json();
+}
+async function post(body){
+  let r;
+  try { r = await fetch(WIRE, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) }); }
+  catch(e){ return { ok: false, net: true, error: 'the beach could not be reached' }; }
+  const d = await r.json().catch(() => null);
+  return { ok: r.ok && !(d && d.error), status: r.status, code: d && d.code, error: d && (d.error || d.message) };
+}
+/* ONE WRITE AT A TIME TO ONE BLOCK: the beach keeps a block whole, so two writes at once to one mirror may keep only
+   the later (bsp-mcp stream.ts, one hand's says to one mirror, one after another) */
+const LANES = {};
+function inLine(block, job){ const p = (LANES[block] || Promise.resolve()).then(job, job); LANES[block] = p.catch(() => {}); return p; }
+
+/* ── the talk ── */
+const WORDS = ('amber anchor aspen badger beacon birch bluff bramble breeze brook cedar chalk cinder clover cobalt comet coral cove crane ' +
+  'crest dawn delta dune dusk ember fern finch flint fossil fox garnet glade granite grove gull harbour hazel heath heron hollow honey ' +
+  'indigo inlet iris jade jetty juniper kelp kestrel lantern larch lark laurel ledge linen lotus maple marble marsh meadow mint moss ' +
+  'oak ochre olive opal orchid otter pebble pier plover plum poppy quartz raven reed reef ridge river robin rowan saffron sage salt ' +
+  'sorrel spruce swallow tern thistle tide timber topaz tulip valley willow wren yarrow').split(' ');
+function rnd(n){ const a = new Uint32Array(1); try { crypto.getRandomValues(a); } catch(e){ a[0] = Math.floor(Math.random() * 4294967296); } return a[0] % n; }
+function newWords(){ let a = WORDS[rnd(WORDS.length)], b = a; while (b === a) b = WORDS[rnd(WORDS.length)]; return a + '-' + b; }
+const wordsOf = v => String(v || '').toLowerCase().trim().replace(/^convo-/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+function randomKey(){ const a = new Uint8Array(24); crypto.getRandomValues(a); return btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+const keyName = fam => 'next-latch:stack:' + fam;   // moved by siteKeys to the voice's own keeping, beach-key:stack:<fam>, wrapped
+
+let T = null;            // the talk: { fam, words, startMs, quality, voices: { id: { label, founded } }, order, people, founded, pausedAt, nextVoice }
+let S = null;            // the summaries: { talk, beats, minutes, people: { key: { talk, beats } }, cost, errors }
+let LINES = [];          // { id, voice, text, ms, rev, min, beat, breath, addr, landed, summed }
+let KEY = '';            // the talk's own key, in this page's memory alone
+let MODE = 'new';        // new · own · watch
+let QUALITY = store.get('convo:quality') === 'better' ? 'better' : 'free';
+let REC = false, EAR = null, CURRENT = 'room', SEQ = 0, MERGED = {}, SESSIONMAP = {}, AUDIO_SINCE = 0;
+let READY = Promise.resolve();   // the talk standing on the beach: founded alongside the ear's first words, never before them
+
+function blankTalk(words){
+  return { fam: 'convo-' + words, words, startMs: 0, quality: QUALITY, voices: {}, order: [], people: [], founded: false, pausedAt: null, nextVoice: 0, audioMs: 0 };
+}
+function blankSums(){ return { talk: '', beats: {}, minutes: {}, people: {}, cost: 0, err: '' }; }
+const own = () => MODE === 'own' && T && T.founded;
+
+/* what this device keeps of a talk it records: the talk, its summaries and its last words (never its key) */
+let saveTimer = 0;
+function save(now){
+  if (!T || !T.founded) return;
+  const job = () => { store.set('convo:talk:' + T.fam, JSON.stringify({ T, S, LINES: LINES.slice(-600).map(l => Object.assign({}, l, { t: undefined })) })); store.set('convo:current', T.fam); };
+  clearTimeout(saveTimer);
+  if (now) job(); else saveTimer = setTimeout(job, 1500);
+}
+function restore(fam){
+  try {
+    const d = JSON.parse(store.get('convo:talk:' + fam) || 'null');
+    if (!d || !d.T || d.T.fam !== fam) return false;
+    T = d.T; S = Object.assign(blankSums(), d.S || {}); LINES = (d.LINES || []).filter(l => l && l.text);
+    SEQ = LINES.reduce((m, l) => Math.max(m, l.id || 0), 0);
+    return true;
+  } catch(e){ return false; }
+}
+
+/* ── the voices ── */
+const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20);
+function ensureVoice(id, label){
+  if (!T.voices[id]) T.voices[id] = { label: label || '', founded: false };
+  else if (label && !T.voices[id].label) T.voices[id].label = label;
+  if (!T.order.includes(id)) { T.order.push(id); lawSoon(); }
+  return T.voices[id];
+}
+function personOf(id){
+  /* a voice the engine later found to be another speaker follows that one (handlers.merged) */
+  let v = T.voices[id] || {}, hops = 0;
+  while (v.into && T.voices[v.into] && hops++ < 9){ id = v.into; v = T.voices[id]; }
+  const label = (v.label || (id === 'room' ? 'the room' : 'voice ' + id)).trim();
+  return { key: label.toLowerCase(), label };
+}
+/* the persons, in the order each first spoke: two voices named alike are one person (a voice split by the engine,
+   or heard free and then better) */
+function persons(){
+  const out = [], at = {};
+  T.order.forEach(id => {
+    if (!LINES.some(l => l.voice === id)) return;
+    const p = personOf(id);
+    if (!(p.key in at)){ at[p.key] = out.length; out.push({ key: p.key, label: p.label, ids: [] }); }
+    out[at[p.key]].ids.push(id);
+  });
+  return out;
+}
+const COLOURS = ['--v1', '--v2', '--v3', '--v4', '--v5', '--v6'];
+function colourOf(id){
+  const keys = []; T.order.forEach(v => { const k = personOf(v).key; if (!keys.includes(k)) keys.push(k); });
+  const i = keys.indexOf(personOf(id).key);
+  return id === 'room' && personOf(id).key === 'the room' ? 'var(--vapour)' : 'var(' + COLOURS[(i < 0 ? 0 : i) % COLOURS.length] + ')';
+}
+
+/* ── founding: a name nobody has, the talk's key, then its spine, its law and its stack ── */
+function spineText(){
+  return 'SPINE — the talk “' + T.words + '”, a convo: a talk among people written onto the beach as it is said, on the clock. ' +
+    'Content-free at floor 10, as every family on the clock is: time has no holder, so no beat is voiced here. Each voice’s words stand in ' +
+    'its own mirror, ' + T.fam + ':voice-<id>, at the instant each was said, to the second (the beat’s ten digits, then the minute, the breath ' +
+    'and the second); a mind invited to listen keeps its own observations in its own mirror, ' + T.fam + ':<its handle>, on the same clock. ' +
+    'The running summaries stand in stack:' + T.fam + '. Begun ' + dayWords(T.startMs) + ', ' + utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '), at happyseaurchin.com/convo.';
+}
+function engineName(q){ return (q || QUALITY) === 'better' ? 'ElevenLabs Scribe v3 Live' : 'the recording device’s own speech recognition'; }
+function heardBy(q){ return (q || QUALITY) === 'better' ? 'ElevenLabs Scribe v3 Live, the voices told apart by the engine and named at the table' : 'the recording device’s own speech recognition (Chrome may send the audio to Google; Safari hears mostly on the device), one voice, the room, unless a person is tapped as they speak'; }
+function lawTree(){
+  const voices = T.order.map(id => { const v = T.voices[id] || {};
+    return 'voice-' + id + ' is ' + (v.into ? 'voice-' + v.into + ' (the engine found them one speaker)' : v.label ? v.label + (v.inferred ? ' (the engine’s guess, not yet named at the table)' : '') :
+      id === 'room' ? 'the room, its speakers not told apart' : 'not yet named'); }).join('; ');
+  const state = REC ? 'recording since ' + utc(T.resumedAt || T.startMs) + ' UTC' : T.pausedAt ? 'paused since ' + utc(T.pausedAt) + ' UTC, ' + dayWords(T.pausedAt) : 'founded, not yet heard';
+  return {
+    _: 'THE LAW OF THE TALK “' + T.words + '” — a convo, begun ' + dayWords(T.startMs) + ' at ' + utc(T.startMs) + ' UTC at happyseaurchin.com/convo. Its family is ' + T.fam +
+      ': the spine spine:' + T.fam + ', each voice’s mirror ' + T.fam + ':voice-<id>, and its stack, stack:' + T.fam + ', which is read whole in one call. ' +
+      'It mounts function:convo, the law of every convo: read that for how a mind listens, keeps its own observations and answers when asked. Here, 1 the voices, 2 how it is heard, 3 its state.',
+    1: 'THE VOICES — ' + (voices ? voices + '.' : 'none heard yet.') + ' A voice’s mirror is written by the recorder, latched to the talk’s own key; a listener’s mirror is its own.',
+    2: 'HOW IT IS HEARD — ' + heardBy(T.quality) + (T.mixed ? '; earlier in the talk, the other way: ' + heardBy(T.quality === 'better' ? 'free' : 'better') : '') + '. The summaries in the stack are ' + MODEL[T.quality] + '’s, made as each minute of the clock closes. Both may mishear.',
+    3: 'STATE — ' + state + '. The stack’s root says when it was last written.'
+  };
+}
+async function foundTalk(){
+  T.words = wordsOf(T.words) || newWords(); T.fam = 'convo-' + T.words;
+  for (let i = 0; i < 6; i++){
+    const stands = await read('spine:' + T.fam).catch(() => null);
+    if (!stands) break;
+    if (i === 5) throw new Error('every name tried stands already');
+    T.words = newWords(); T.fam = 'convo-' + T.words;
+  }
+  T.startMs = Date.now();
+  KEY = randomKey();
+  if (window.siteKeys){ await siteKeys.ready(); await siteKeys.set(keyName(T.fam), KEY); }
+  const spine = await post({ block: 'spine:' + T.fam, content: { _: floored(spineText(), 10) }, new_lock: KEY });
+  if (!spine.ok) throw new Error('the beach would not found the talk: ' + (spine.error || spine.status));
+  const law = await post({ block: 'function:' + T.fam, content: lawTree(), new_lock: KEY });
+  if (!law.ok) throw new Error('the beach would not take the talk’s law: ' + (law.error || law.status));
+  const st = await post({ block: 'stack:' + T.fam, content: stackTree(Date.now()), new_lock: KEY });
+  if (!st.ok) throw new Error('the beach would not take the stack: ' + (st.error || st.status));
+  T.founded = true; MODE = 'own';
+  try { history.replaceState(null, '', location.pathname + '?talk=' + T.words); } catch(e){}
+  save(true);
+}
+
+/* ── the record: each voice's mirror, each line a stamped turn at the second it was said (bsp-mcp turnValue: _ the
+   words, 6 when said, 3 when last revised) ── */
+function mirrorIntro(id){
+  const p = personOf(id);
+  return 'MIRROR — ' + (id === 'room' ? 'the room’s voice, its speakers not told apart' : 'voice-' + id + (T.voices[id] && T.voices[id].label ? ', ' + p.label : '')) +
+    ', in the talk “' + T.words + '”: each line a turn at the instant it was said, written by the recorder at happyseaurchin.com/convo as it heard it. Who the voice is stands in the talk’s law.';
+}
+async function ensureMirror(id){
+  const v = T.voices[id];
+  if (v.founded) return true;
+  const r = await post({ block: T.fam + ':voice-' + id, content: { _: floored(mirrorIntro(id), 10) }, new_lock: KEY });
+  /* a mirror that stands already (a talk taken up again on this device) is written into with the key */
+  if (r.ok || r.code === 'confirm_required' || r.status === 409) { v.founded = true; save(); return true; }
+  if (r.status === 403 || r.code === 'lock_required'){ v.founded = true; return true; }
+  throw new Error(r.error || 'the beach answered ' + r.status);
+}
+function cellFor(l){
+  const cell = momentToAddress(new Date(l.ms), 3);
+  const near = LINES.filter(o => o !== l && o.voice === l.voice && o.addr && o.addr.indexOf(cell) === 0);
+  if (!near.length) return cell;
+  /* the second is taken in this voice's mirror: one beneath it, at the first free digit past the stamps at 3 and 6 */
+  const taken = new Set(near.filter(o => o.addr.length === cell.length + 1).map(o => o.addr.slice(-1)));
+  const d = '1245789'.split('').find(x => !taken.has(x));
+  return cell + (d || '9');
+}
+function nodeOf(l){
+  const n = { _: l.text, 6: new Date(l.ms).toISOString(), 3: new Date(l.rev || l.ms).toISOString() };
+  LINES.forEach(o => { if (o !== l && o.voice === l.voice && o.addr && o.addr.length === l.addr.length + 1 && o.addr.indexOf(l.addr) === 0) n[o.addr.slice(-1)] = nodeOf(o); });
+  return n;
+}
+function writeLine(l){
+  if (!T || !T.fam) return Promise.resolve();
+  const block = () => T.fam + ':voice-' + l.voice;
+  return inLine('voice-' + l.voice, async () => {
+    try { await READY; }
+    catch(e){ l.landed = false; l.err = 'the talk is not on the beach yet'; paintLine(l); return; }
+    try { await ensureMirror(l.voice); }
+    catch(e){ l.landed = false; l.err = e.message; paintLine(l); if (!l.retried){ l.retried = true; setTimeout(() => writeLine(l), 4000); } return; }
+    if (!l.addr) l.addr = cellFor(l);
+    const r = await post({ block: block(), spindle: l.addr, content: nodeOf(l), secret: KEY });
+    l.landed = r.ok; l.err = r.ok ? '' : (r.error || 'the beach answered ' + r.status);
+    if (!r.ok && !l.retried){ l.retried = true; setTimeout(() => writeLine(l), 4000); }
+    paintLine(l); save();
+  });
+}
+function touch(l){ clearTimeout(l.t); l.t = setTimeout(() => writeLine(l), l.addr ? 700 : 0); }
+function addLine(voice, text, ms){
+  text = String(text || '').trim();
+  if (!text || !T) return null;
+  ensureVoice(voice);
+  ms = Math.min(ms || Date.now(), Date.now());
+  const l = { id: ++SEQ, voice, text, ms, min: minuteOf(ms), beat: beatOf(ms), breath: breathOf(ms) };
+  LINES.push(l);
+  paintLine(l); touch(l); stackSoon(); save();
+  return l;
+}
+function revise(l, text){
+  if (!l || !text || l.text === text) return;
+  l.text = text; l.rev = Date.now(); l.summed = false;
+  paintLine(l); touch(l); stackSoon(); save();
+}
+
+/* ── the summaries, made as each minute of the clock closes (six seconds after, for words still on their way) ── */
+const SYS = 'You keep the stack of a live conversation among people: running summaries at three speeds, which an AI invited to listen ' +
+  'reads in one go before it joins in. Write plain present-tense English, specific and concrete: who said what, what was asked, ' +
+  'proposed, agreed or left open, and the words that mattered, in the speakers’ own terms. Never invent; where the transcript is ' +
+  'garbled or the speaker uncertain, say less. Name people as the transcript names them (a "voice N" is someone not yet named; ' +
+  '"the room" is every voice not told apart). Answer with one JSON object and nothing else.';
+const SUM_SCHEMA = { type: 'object', additionalProperties: false, required: ['minute', 'beat', 'talk', 'people'], properties: {
+  minute: { type: 'string' }, beat: { type: 'string' }, talk: { type: 'string' },
+  people: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'beat', 'talk'],
+    properties: { name: { type: 'string' }, beat: { type: 'string' }, talk: { type: 'string' } } } } } };
+let SUMQ = Promise.resolve();
+function sumMinute(m){ SUMQ = SUMQ.then(() => summarise(m)).catch(e => { S.err = e.message; paintStatus(); }); return SUMQ; }
+async function summarise(m){
+  const lines = LINES.filter(l => l.min === m || (!l.summed && l.min < m)).sort((a, b) => a.ms - b.ms).slice(-160);
+  if (!lines.length){ if (!(m in S.minutes)) S.minutes[m] = ''; return; }
+  const b = m.slice(0, 10), ppl = persons();
+  const ask = [
+    'The talk “' + T.words + '”, begun ' + utc(T.startMs) + ' UTC' + (ppl.length ? '; the voices: ' + ppl.map(p => p.label).join(', ') : '') + '.',
+    'The talk so far, as you last summed it: ' + (S.talk || '(nothing yet: this is its first minute)'),
+    'This beat (from ' + utc(Math.max(startOf(b), T.startMs)) + ' UTC) so far, as you last summed it: ' + (S.beats[b] || '(nothing yet: it has just begun)'),
+    'Each person so far, as you last summed them:\n' + (ppl.map(p => '- ' + p.label + ': ' + ((S.people[p.key] || {}).talk || '(nothing yet)')).join('\n') || '(nobody yet)'),
+    'The minute just closed, ' + utc(startOf(m), 8) + '–' + utc(startOf(m) + MINUTE, 8) + ' UTC, as the speech engine heard it (a line may be cut short or misheard; a line from before it was late to arrive):',
+    lines.map(l => '[' + utc(l.ms, 8) + '] ' + personOf(l.voice).label + ': ' + l.text).join('\n'),
+    'Give back one JSON object, every value plain text: "minute", this minute, at most 40 words; "beat", this beat so far, carrying your last summary forward, at most 90 words; ' +
+      '"talk", the whole talk so far, carrying your last summary forward, at most 140 words; "people", one entry for each person who spoke in this minute and no one else, ' +
+      '{"name": their name exactly as given above, "beat": their part in this beat so far, at most 35 words, "talk": their part in the whole talk so far, at most 60 words}.'
+  ].join('\n\n');
+  const model = MODEL[T.quality] || MODEL.free;
+  /* the answer's shape is held by the API (structured output), the effort kept low so the summary lands within seconds of the
+     minute closing; a summary that fails is asked for once more before the minute stands as its own words */
+  const body = JSON.stringify({ service: 'claude', model, max_tokens: 4000, system: SYS, messages: [{ role: 'user', content: ask }],
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: SUM_SCHEMA } } });
+  let d = null, r = null, j = null;
+  for (let go = 0; go < 2 && !j; go++){
+    if (go) await new Promise(res => setTimeout(res, 3000));
+    try { r = await fetch('/api/vault', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }); d = await r.json().catch(() => null); }
+    catch(e){ r = null; d = null; }
+    if (r && r.ok && d && Array.isArray(d.content)){
+      if (d.usage && PRICE[model]) S.cost += (d.usage.input_tokens || 0) * PRICE[model][0] / 1e6 + (d.usage.output_tokens || 0) * PRICE[model][1] / 1e6;
+      const text = d.content.filter(c => c.type === 'text').map(c => c.text).join('');
+      try { j = JSON.parse(text); } catch(e){ const a = text.indexOf('{'), z = text.lastIndexOf('}'); try { j = JSON.parse(text.slice(a, z + 1)); } catch(e2){ j = null; } }
+      if (j && typeof j !== 'object') j = null;
+    }
+    if (r && (r.status === 400 || r.status === 401 || r.status === 403)) break;
+  }
+  if (!j){
+    /* no summary to be had: the minute stands as its own words, cut short, and the page says why */
+    S.err = !r ? 'the summaries could not be reached' : r.status === 401 ? 'no model key for the summaries' :
+      'a summary did not come back (' + (r.ok ? (d && d.stop_reason) || 'unreadable' : r.status) + ')';
+    S.minutes[m] = clip(lines.filter(l => l.min === m).map(l => personOf(l.voice).label + ': ' + l.text).join(' / '), 300);
+    lines.forEach(l => { l.summed = true; });
+    stackSoon(); paintStatus(); return;
+  }
+  S.err = '';
+  const s = v => typeof v === 'string' ? clip(v, 1000) : '';
+  if (lines.some(l => l.min === m)) S.minutes[m] = s(j.minute);
+  if (s(j.beat)) S.beats[b] = s(j.beat);
+  if (s(j.talk)) S.talk = s(j.talk);
+  const spoke = Array.isArray(j.people) ? j.people : j.people && typeof j.people === 'object' ? Object.keys(j.people).map(name => Object.assign({ name }, j.people[name])) : [];
+  spoke.forEach(e => {
+    if (!e || typeof e.name !== 'string') return;
+    const k = e.name.toLowerCase().trim(), p = ppl.find(x => x.key === k);
+    if (!p) return;
+    const P = S.people[k] || (S.people[k] = { talk: '', beats: {} });
+    if (s(e.beat)) P.beats[b] = s(e.beat);
+    if (s(e.talk)) P.talk = s(e.talk);
+  });
+  lines.forEach(l => { l.summed = true; });
+  stackSoon(); paintStatus(); save();
+}
+
+/* ── the stack — what a listening mind reads, in one call. 1 the dialogue, 2 to 9 the persons; in each, 1 is the
+   newest and 2 to 9 the ones before it, newest first, at the clock's own widths (beat, minute, breath) ── */
+function beatsBack(endMs){
+  const out = []; let t = endMs;
+  while (out.length < 9){ const b = beatOf(t); if (startOf(b) + BEAT <= T.startMs) break; out.push(b); t = startOf(b) - 1; }
+  return out;
+}
+function minutesBack(b, endMs){
+  const out = []; let t = Math.min(endMs, startOf(b) + BEAT - 1);
+  while (out.length < 9){ const m = minuteOf(t); if (m.slice(0, 10) !== b || startOf(m) + MINUTE <= T.startMs) break; out.push(m); t = startOf(m) - 1; }
+  return out;
+}
+const byTime = (a, b) => a.ms - b.ms;
+const lineText = l => personOf(l.voice).label + ': ' + l.text;
+const said = pred => LINES.filter(pred).sort(byTime).map(lineText).join(' / ');
+const back = (i, one, many) => i === 1 ? 'THE ' + one + ' BEFORE' : (['', '', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT'][i] || i) + ' ' + many + ' BACK';
+function spanOf(addr, width, endMs){ return utc(Math.max(startOf(addr), T.startMs)) + '–' + utc(Math.min(startOf(addr) + width, endMs)) + ' UTC'; }
+function minuteNode(m, i, b){
+  const lines = LINES.filter(l => l.min === m).sort(byTime);
+  const sum = S.minutes[m], making = lines.some(l => !l.summed);
+  const n = { _: (i === 0 ? 'THIS MINUTE' : 'THE MINUTE BEFORE' + (m.slice(0, 10) !== b ? ', the last of the beat before' : '')) + ' — ' + m + ', from ' + utc(startOf(m), 8) + ' UTC: ' +
+    (sum ? sum + (lines.length ? ' (word for word beneath, newest first)' : '') : !lines.length ? 'nothing said' :
+      i === 0 && REC ? 'still being said; word for word beneath, newest first' : 'word for word beneath, newest first' + (making ? '; its summary is being made' : '')) };
+  [...new Set(lines.map(l => l.breath))].sort().reverse().slice(0, 9).forEach((br, k) => {
+    n[k + 1] = utc(startOf(br), 8) + ' — ' + clip(lines.filter(l => l.breath === br).map(lineText).join(' / '), 700);
+  });
+  return n;
+}
+function beatNode(b, endMs){
+  const n = { _: 'THIS BEAT — ' + b + ', ' + spanOf(b, BEAT, endMs) + ', so far: ' + (S.beats[b] || clip(said(l => l.beat === b), 500) || 'nothing said yet') };
+  const mins = minutesBack(b, endMs);
+  /* the newest two minutes stand word for word even as a beat turns: in a beat's first minute, the minute before is the
+     last of the beat before (summed there too, at 1.2) */
+  if (mins.length === 1){ const prev = minuteOf(startOf(b) - 1); if (startOf(prev) + MINUTE > T.startMs) mins.push(prev); }
+  mins.forEach((m, i) => {
+    if (i < 2){ n[i + 1] = minuteNode(m, i, b); return; }
+    const sum = S.minutes[m];
+    n[i + 1] = back(i, 'MINUTE', 'MINUTES') + ' — ' + utc(startOf(m), 8) + ' UTC: ' + (sum || clip(said(l => l.min === m), 320) || 'nothing said');
+  });
+  return n;
+}
+function personNode(p, endMs){
+  const mine = LINES.filter(l => p.ids.includes(l.voice)).sort(byTime);
+  const P = S.people[p.key] || { talk: '', beats: {} };
+  const n = { _: p.label.toUpperCase() + ' — ' + p.ids.map(id => T.fam + ':voice-' + id).join(', ') + '; their part so far: ' +
+    (P.talk || clip(mine.map(l => l.text).join(' '), 500) || 'nothing said yet') };
+  beatsBack(endMs).forEach((b, i) => {
+    const theirs = mine.filter(l => l.beat === b), sum = (P.beats || {})[b];
+    if (i === 0){
+      n[1] = { _: 'THIS BEAT: ' + (sum || clip(theirs.map(l => l.text).join(' '), 320) || 'nothing said in it yet') };
+      const last = mine.slice(-3);
+      if (last.length) n[1][1] = 'LAST WORDS, from ' + utc(last[0].ms, 8) + ' UTC: ' + clip(last.map(l => l.text).join(' '), 600);
+      return;
+    }
+    n[i + 1] = back(i, 'BEAT', 'BEATS') + ' (' + spanOf(b, BEAT, endMs) + '): ' + (sum || clip(theirs.map(l => l.text).join(' '), 320) || 'nothing said');
+  });
+  return n;
+}
+function stackTree(now){
+  const live = REC, endMs = live || !T.pausedAt ? now : T.pausedAt;
+  const ppl = persons().slice(0, 8);
+  const newest = LINES.reduce((m, l) => Math.max(m, l.ms), 0);
+  const root = {
+    _: 'STACK — the talk “' + T.words + '” (the family ' + T.fam + '), written at happyseaurchin.com/convo as it is said; begun ' + dayWords(T.startMs) + ', ' +
+      utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '); ' + (live ? 'recording now, this written ' + utc(now, 8) + ' UTC' : T.pausedAt ? 'paused since ' + utc(T.pausedAt, 8) + ' UTC' : 'founded, not yet heard') +
+      (newest ? ', its newest words heard ' + utc(newest, 8) + ' UTC' : ', nothing heard yet') + '. Read it whole in one call. 1 is the dialogue, every voice together; ' +
+      (ppl.length ? ppl.map((p, i) => (i + 2) + ' ' + p.label).join(', ') + (ppl.length === 1 ? ' is the voice' : ' are the voices') + ' one by one' : '2 to 9 will be the voices one by one') +
+      '. In each, 1 is the newest and 2 to 9 the ones before it, newest first, at the beach clock’s own widths: 1.1 is this beat (17.8 minutes), 1.11 this minute (two minutes), ' +
+      '1.111 the newest breath (13 seconds), word for word, and 1.12 the minute before, word for word too; for the newest words alone, read 1.1. The words are heard by ' + engineName(T.quality) + (T.mixed ? ' (and in part by the other ear)' : '') + ' and may be misheard; ' +
+      'the summaries are ' + (MODEL[T.quality] || MODEL.free) + '’s, made as each minute closes. Every word also stands in its voice’s mirror, ' + T.fam + ':voice-<id>, at the instant it was said.',
+    1: { _: 'DIALOGUE — the whole talk so far, ' + utc(T.startMs) + '–' + utc(endMs) + ' UTC: ' + (S.talk || clip(said(() => true), 600) || 'nothing said yet') }
+  };
+  beatsBack(endMs).forEach((b, i) => {
+    if (i === 0){ root[1][1] = beatNode(b, endMs); return; }
+    root[1][i + 1] = back(i, 'BEAT', 'BEATS') + ' — ' + b + ', ' + spanOf(b, BEAT, endMs) + ': ' + (S.beats[b] || clip(said(l => l.beat === b), 500) || 'nothing said');
+  });
+  ppl.forEach((p, i) => { root[i + 2] = personNode(p, endMs); });
+  return root;
+}
+let stackBusy = false, stackAgain = false, stackDue = false, stackAt = 0;
+function stackSoon(){ stackDue = true; }
+async function writeStack(){
+  if (!own() || !KEY) return;
+  if (stackBusy){ stackAgain = true; return; }
+  stackBusy = true; stackAgain = false; stackDue = false; stackAt = Date.now();
+  const tree = stackTree(Date.now());
+  const r = await inLine('stack:' + T.fam, () => post({ block: 'stack:' + T.fam, content: tree, secret: KEY, confirm: true }));
+  stackBusy = false;
+  if (r && r.ok){ paintStack(tree); $('stack-at').textContent = 'written ' + local(stackAt); }
+  else { stackDue = true; $('stack-at').textContent = 'not written: ' + ((r && r.error) || 'the beach did not take it'); }
+  if (stackAgain) stackDue = true;
+}
+let lawTimer = 0;
+function lawSoon(){
+  if (!own()) return;
+  clearTimeout(lawTimer);
+  lawTimer = setTimeout(() => inLine('function:' + T.fam, () => post({ block: 'function:' + T.fam, content: lawTree(), secret: KEY, confirm: true })), 2500);
+}
+
+/* ── the ticker: the clock's minute closes six seconds after its end, the stack written at most every five ── */
+let closable = null;
+setInterval(() => {
+  if (!own()) return;
+  const now = Date.now(), c = minuteOf(now - 6000);
+  if (closable && c !== closable && LINES.some(l => !l.summed && l.min <= closable)) sumMinute(closable);
+  closable = c;
+  if (REC && breathOf(now) !== breathOf(now - 500)) stackDue = true;     // a breath turned: the newest moves down
+  if (stackDue && now - stackAt > 5000) writeStack();
+  paintStatus();
+}, 500);
+
+/* ── the free ear: the browser's own speech recognition, heard as ways:dictation says (every result read from 0, the
+   live words the LAST open entry, a run of revisions collapsed to the phrase it settled on, silence carried over) ── */
+const TERMINAL = { 'not-allowed': 1, 'service-not-allowed': 1, 'audio-capture': 1, 'network': 1, 'language-not-supported': 1 };
+let STRIP; try { STRIP = new RegExp("[^\\p{L}\\p{N}\\s']", 'gu'); } catch(e){ STRIP = /[^\w\s']/g; }
+const bare = s => s.toLowerCase().replace(STRIP, '').trim().replace(/\s+/g, ' ');
+function readResults(results){
+  const finals = []; let interim = '';
+  for (let i = 0; i < results.length; i++){ const r = results[i], t = r[0] ? (r[0].transcript || '') : ''; if (r.isFinal) finals.push(t); else interim = t; }
+  return { finals, interim };
+}
+function collapse(parts){
+  const runs = [];
+  parts.forEach(p => {
+    const t = (p || '').trim(); if (!t) return;
+    if (runs.length){ const a = bare(t), b = bare(runs[runs.length - 1]); if (a === b || a.indexOf(b + ' ') === 0){ runs[runs.length - 1] = t; return; } }
+    runs.push(t);
+  });
+  return runs;
+}
+function sentence(t, lang){
+  t = t.trim(); if (!t || /[.,!?;:…]/.test(t)) return t;
+  if (/^en\b/i.test(lang || '')) t = t.replace(/\bi\b/g, 'I');
+  return t.charAt(0).toUpperCase() + t.slice(1) + '.';
+}
+const freeCtor = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
+function FreeEar(on){
+  const R = freeCtor(), lang = document.documentElement.lang === 'en' ? (navigator.language || 'en-GB') : (document.documentElement.lang || navigator.language || 'en-GB');
+  let rec = null, want = false, outs = [], phraseAt = 0, startedAt = 0, heard = false;
+  function begin(){
+    const r = new R();
+    r.lang = lang; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    r.onresult = e => {
+      if (rec !== r) return;
+      heard = true;
+      const got = readResults(e.results), runs = collapse(got.finals);
+      for (let i = 0; i < runs.length; i++){
+        if (i < outs.length){ if (outs[i].raw !== runs[i]){ outs[i].raw = runs[i]; on.revise(outs[i].line, sentence(runs[i], lang)); } }
+        else { outs.push({ raw: runs[i], line: on.line(sentence(runs[i], lang), phraseAt || Date.now(), null) }); phraseAt = 0; }
+      }
+      const live = got.interim.trim();
+      if (live && !phraseAt) phraseAt = Date.now();
+      on.live(live);
+    };
+    r.onerror = e => { if (rec === r && TERMINAL[e.error]){ want = false; on.fail(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'the microphone was refused: allow it for this site' : 'the speech recognition gave up (' + e.error + ')'); } };
+    r.onend = () => {
+      if (rec !== r) return;
+      /* silence ended the session and the recorder did not: go again, unless it died at once, which is a fault */
+      if (want && (heard || Date.now() - startedAt > 1000)){ outs = []; heard = false; phraseAt = 0; startedAt = Date.now(); try { r.start(); return; } catch(e){} }
+      rec = null; on.live('');
+      if (want){ want = false; on.fail('the speech recognition stopped'); }
+    };
+    rec = r; startedAt = Date.now();
+    r.start();
+  }
+  return {
+    start(){ want = true; begin(); return Promise.resolve(); },
+    stop(){ want = false; const r = rec; if (r){ try { r.stop(); } catch(e){} } setTimeout(() => { if (rec === r) rec = null; }, 3000); return Promise.resolve(); }
+  };
+}
+
+/* ── the better ear: ElevenLabs Scribe v3 Live over its realtime socket (wss://api.elevenlabs.io/v1/speech-to-text/realtime),
+   a one-time token fetched with the recorder's own key, 16 kHz PCM sent a quarter second at a time, a line committed at
+   each pause (vad) and handed back with every word's speaker; a voice the engine merges is followed, a name it infers is
+   offered until the table names the voice. Each socket is a session, and its speaker_0 is whoever spoke first in it. ── */
+function PaidEar(key, on){
+  let want = false, ws = null, ctx = null, src = null, proc = null, stream = null, rate = 48000, ready = false, t0 = 0, sent = false;
+  let rs = new Float32Array(0), rpos = 0, chunks = [], chunkLen = 0, pending = {}, fails = 0, lastErr = '';
+  async function token(){
+    let r;
+    try { r = await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe', { method: 'POST', headers: { 'xi-api-key': key } }); }
+    catch(e){ throw new Error('ElevenLabs could not be reached'); }
+    const d = await r.json().catch(() => null);
+    if (r.status === 401) throw new Error('ElevenLabs did not take that key');
+    if (!r.ok || !d || !d.token) throw new Error('ElevenLabs gave no token (' + r.status + ')' + (d && d.detail && d.detail.message ? ': ' + d.detail.message : ''));
+    return d.token;
+  }
+  function down(input){
+    if (rate === 16000) return input.slice();
+    const ratio = rate / 16000, buf = new Float32Array(rs.length + input.length);
+    buf.set(rs); buf.set(input, rs.length);
+    const out = []; let p = rpos;
+    while (p + ratio <= buf.length){
+      const a = Math.floor(p), z = Math.max(a + 1, Math.floor(p + ratio)); let s = 0;
+      for (let k = a; k < z; k++) s += buf[k];
+      out.push(s / (z - a)); p += ratio;
+    }
+    const keep = Math.floor(p); rs = buf.slice(keep); rpos = p - keep;
+    return Float32Array.from(out);
+  }
+  function b64(bytes){ let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+  function flush(force){
+    if (!chunkLen) return;
+    if (!ws || ws.readyState !== 1 || !ready){ if (chunkLen > 16000 * 6){ chunks = []; chunkLen = 0; } return; }
+    if (chunkLen < 4000 && !force) return;
+    const all = new Int16Array(chunkLen); let o = 0;
+    chunks.forEach(a => { for (let i = 0; i < a.length; i++){ const s = Math.max(-1, Math.min(1, a[i])); all[o++] = s < 0 ? s * 32768 : s * 32767; } });
+    chunks = []; chunkLen = 0;
+    if (!sent){ sent = true; t0 = Date.now() - all.length / 16; }
+    ws.send(JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: b64(new Uint8Array(all.buffer)), commit: false, sample_rate: 16000 }));
+  }
+  function pump(input){ if (!want) return; const pcm = down(input); chunks.push(pcm); chunkLen += pcm.length; flush(false); }
+  async function mic(){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+    const woke = ctx.resume ? ctx.resume().catch(() => {}) : Promise.resolve();
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    await woke;
+    if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+    rate = ctx.sampleRate;
+    src = ctx.createMediaStreamSource(stream);
+    proc = ctx.createScriptProcessor(4096, 1, 1);
+    proc.onaudioprocess = e => pump(e.inputBuffer.getChannelData(0));
+    src.connect(proc); proc.connect(ctx.destination);
+  }
+  function runsOf(words, text){
+    const runs = []; let cur = null, last = null;
+    (words || []).forEach(w => {
+      if (!w || typeof w.text !== 'string') return;
+      if (w.type === 'spacing'){ if (cur) cur.text += w.text; return; }
+      const spk = w.speaker_id || last;
+      if (!cur || spk !== cur.speaker){ cur = { speaker: spk, text: '', start: w.start }; runs.push(cur); }
+      cur.text += w.text; last = spk;
+    });
+    if (!runs.length && String(text || '').trim()) runs.push({ speaker: null, text: String(text), start: null });
+    return runs.map(r => ({ text: r.text.trim(), speaker: r.speaker, ms: typeof r.start === 'number' && t0 ? t0 + r.start * 1000 : Date.now() - 2000 })).filter(r => r.text);
+  }
+  function speakerOf(words){ const w = (words || []).filter(x => x && x.type !== 'spacing' && x.speaker_id); return w.length ? w[w.length - 1].speaker_id : null; }
+  async function connect(){
+    ready = false; sent = false; t0 = 0; pending = {};
+    const tok = await token();
+    const q = new URLSearchParams({ model_id: 'scribe_v3_live', audio_format: 'pcm_16000', diarize: 'true', infer_speaker_names: 'true', commit_strategy: 'vad', vad_silence_threshold_secs: '0.8', token: tok });
+    ws = new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?' + q.toString());
+    on.session();
+    ws.onmessage = ev => {
+      let m; try { m = JSON.parse(ev.data); } catch(e){ return; }
+      const t = m.message_type;
+      if (t === 'session_started'){ ready = true; fails = 0; on.state('listening'); flush(true); }
+      else if (t === 'partial_transcript') on.live(String(m.text || '').trim(), speakerOf(m.words));
+      else if (t === 'committed_transcript'){
+        on.live('');
+        const i = m.segment_index, text = String(m.text || '').trim();
+        if (!text) return;
+        /* the words with their speakers follow in a diarized_transcript of the same segment; a segment that never gets
+           one is written as heard, its voice the last the engine named */
+        pending[i] = setTimeout(() => { delete pending[i]; on.line(text, Date.now() - 2500, null); }, 5000);
+      }
+      else if (t === 'diarized_transcript'){
+        if (m.segment_index in pending){ clearTimeout(pending[m.segment_index]); delete pending[m.segment_index]; }
+        runsOf(m.words, m.text).forEach(r => on.line(r.text, r.ms, r.speaker));
+      }
+      else if (t === 'speakers_merged') on.merged(m.from_speaker_id, m.to_speaker_id);
+      else if (t === 'speaker_names') on.names(m.speaker_names || {});
+      else if (m.error || /error|exceeded|limit|throttled|terms|overflow|exhausted|activity/.test(String(t))) lastErr = String(t).replace(/_/g, ' ') + (m.error ? ': ' + m.error : '');
+    };
+    ws.onclose = () => {
+      ready = false;
+      if (!want) return;
+      if (++fails > 3){ want = false; on.fail(lastErr || 'ElevenLabs closed the socket'); return; }
+      on.state('reconnecting');
+      setTimeout(() => { if (want) connect().catch(e => { want = false; on.fail(e.message); }); }, 600 * fails);
+    };
+  }
+  return {
+    async start(){
+      want = true;
+      await mic();
+      await connect();
+    },
+    async stop(){
+      want = false;
+      try { if (ws && ws.readyState === 1){ flush(true); ws.send(JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: '', commit: true, sample_rate: 16000 })); } } catch(e){}
+      try { if (proc) proc.disconnect(); if (src) src.disconnect(); } catch(e){}
+      try { if (stream) stream.getTracks().forEach(t => t.stop()); } catch(e){}
+      const w = ws;
+      /* the last words come back after the commit: wait a little for them before closing */
+      setTimeout(() => { try { if (w) w.close(); } catch(e){} try { if (ctx) ctx.close(); } catch(e){} }, 3500);
+    }
+  };
+}
+
+/* the engine's speakers, as this talk's voices: a fresh number for each speaker of each session, a merged speaker
+   followed to the one it joined, an inferred name offered until the table names the voice */
+function voiceFor(spk){
+  if (!spk) return T.lastPaid || newPaidVoice(null);
+  while (MERGED[spk]) spk = MERGED[spk];
+  return SESSIONMAP[spk] || newPaidVoice(spk);
+}
+function newPaidVoice(spk){
+  const id = String(++T.nextVoice);
+  ensureVoice(id);
+  if (spk) SESSIONMAP[spk] = id;
+  paintVoices();
+  return id;
+}
+
+/* ── the button ── */
+let WAKE = null;
+async function wake(on){
+  try {
+    if (on && !WAKE && navigator.wakeLock && document.visibilityState === 'visible'){ WAKE = await navigator.wakeLock.request('screen'); WAKE.addEventListener('release', () => { WAKE = null; }); }
+    else if (!on && WAKE){ const w = WAKE; WAKE = null; await w.release(); }
+  } catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if (REC && document.visibilityState === 'visible') wake(true); });
+async function ekey(){
+  if (window.siteKeys) await siteKeys.ready();
+  let k = window.siteKeys ? siteKeys.get(EKEY) : '';
+  if (k) return k;
+  /* the narrator's key verso or the group page keeps on this device is the same key: taken up, and kept here wrapped */
+  try {
+    const n = JSON.parse(store.get('verso:narrator') || (window.siteKeys && siteKeys.get('group:narrator')) || '{}');
+    if (n && n.eleven && n.eleven.key){ k = n.eleven.key; if (window.siteKeys) await siteKeys.set(EKEY, k); TAKEN = true; return k; }
+  } catch(e){}
+  return '';
+}
+let TAKEN = false;
+const handlers = {
+  line(text, ms, spk){
+    const voice = EAR_KIND === 'better' ? voiceFor(spk) : CURRENT;
+    if (EAR_KIND === 'better') T.lastPaid = voice;
+    return addLine(voice, text, ms);
+  },
+  revise,
+  live(text, spk){ $('interim').textContent = text ? (EAR_KIND === 'better' && spk ? personOf(voiceFor(spk)).label + ': ' : '') + text + ' …' : ''; },
+  merged(from, to){
+    if (!from || !to || from === to) return;
+    const a = SESSIONMAP[from];
+    MERGED[from] = to;
+    const b = voiceFor(to), v = a && T.voices[a];
+    /* the engine found two of its speakers to be one: the voice made for the first follows the second in the law and the
+       stack (its lines stay in its own mirror), unless the table has already named it */
+    if (v && b && a !== b && (!v.label || v.inferred)){ v.into = b; v.label = ''; v.inferred = false; paintVoices(); paintChips(); paintLines(); lawSoon(); stackSoon(); save(); }
+  },
+  names(map){
+    Object.keys(map || {}).forEach(spk => { const id = voiceFor(spk), v = T.voices[id]; if (v && !v.label && map[spk]){ v.label = clip(map[spk], 24); v.inferred = true; } });
+    paintVoices(); paintChips(); lawSoon(); stackSoon();
+  },
+  session(){ SESSIONMAP = {}; MERGED = {}; },
+  state(s){ if (s === 'reconnecting') setStatus('ElevenLabs dropped the line: joining it again…'); else if (s === 'listening') setStatus(''); },
+  fail(msg){ hint(msg, true); pause(true); }
+};
+let EAR_KIND = 'free';
+async function record(){
+  if (MODE === 'watch' || REC) return;
+  let key = '';
+  if (QUALITY === 'better'){
+    key = (window.siteKeys && siteKeys.get(EKEY)) || await ekey();
+    if (!key){ $('ekey').classList.remove('hidden'); $('e-key').focus(); hint('Give your ElevenLabs key first: it stays on this device.', true); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.WebSocket){ hint('This browser cannot send the microphone to ElevenLabs.', true); return; }
+  } else if (!freeCtor()){ hint('This browser has no speech recognition of its own (Firefox has none): choose better, or open this page in Chrome or Safari.', true); return; }
+  setGo('waking');
+  if (T.founded && T.quality && T.quality !== QUALITY) T.mixed = true;
+  T.quality = QUALITY; EAR_KIND = QUALITY;
+  if (!T.founded){
+    setStatus('founding the talk on the beach…');
+    READY = foundTalk();
+    READY.then(() => {
+      setStatus(''); paintAll();
+      LINES.filter(l => !l.landed).forEach(touch);
+    }, e => {
+      hint(e.message, true); setStatus('The talk could not be founded: press again to try once more.');
+      if (REC) pause(true);
+      setGo('off'); T.founded = false; MODE = 'new';
+    });
+  }
+  /* the ear starts in the press itself: a phone lets the microphone and its audio wake only from a tap */
+  EAR = QUALITY === 'better' ? PaidEar(key, handlers) : FreeEar(handlers);
+  try { await EAR.start(); }
+  catch(e){
+    EAR = null; setGo(T.pausedAt ? 'paused' : 'off');
+    hint(/denied|not ?allowed|permission/i.test((e && (e.message || e.name)) || '') ? 'the microphone was refused: allow it for this site' : ((e && e.message) || 'it could not start listening'), true);
+    return;
+  }
+  REC = true; T.pausedAt = null; T.resumedAt = Date.now(); AUDIO_SINCE = Date.now();
+  setGo('on'); wake(true); lawSoon(); stackSoon(); writeStack(); save(true); paintQuality(); paintChips();
+}
+async function pause(quiet){
+  if (!REC) return;
+  REC = false;
+  const ear = EAR; EAR = null;
+  if (ear) await ear.stop();
+  if (EAR_KIND === 'better') T.audioMs = (T.audioMs || 0) + (Date.now() - AUDIO_SINCE);
+  T.pausedAt = Date.now();
+  $('interim').textContent = '';
+  setGo('paused'); wake(false); paintQuality(); paintChips();
+  /* the words still on their way land, then the minute in hand is summed and the stack says it is paused */
+  setTimeout(() => { if (!REC && own()){ sumMinute(minuteOf(Date.now())).then(() => { stackSoon(); writeStack(); }); } }, 4000);
+  lawSoon(); stackSoon(); save(true);
+  if (!quiet) setStatus('paused: press to go on, in the same talk');
+}
+
+/* ── painting ── */
+function setGo(state){
+  const go = $('go'); go.className = 'go ' + state;
+  go.setAttribute('aria-pressed', state === 'on' ? 'true' : 'false');
+  $('go-w').textContent = state === 'on' ? 'listening' : state === 'waking' ? 'waking' : state === 'paused' ? 'go on' : 'record';
+  $('go-s').textContent = state === 'on' ? 'press to pause' : state === 'waking' ? '' : state === 'paused' ? 'paused' : 'press to begin';
+  go.disabled = state === 'waking';
+  $('dot').className = 'dot' + (state === 'on' ? ' on' : state === 'paused' ? ' lost' : '');
+  $('bar-state').textContent = state === 'on' ? 'listening' : state === 'paused' ? 'paused' : state === 'waking' ? 'waking' : MODE === 'watch' ? 'watching' : 'ready';
+}
+function setStatus(html){ $('status').innerHTML = html || ''; }
+let hintTimer = 0;
+function hint(t, err){ const h = $('hint'); h.textContent = t; h.className = 'hint show' + (err ? ' err' : ''); clearTimeout(hintTimer); hintTimer = setTimeout(() => { h.className = 'hint'; }, err ? 7000 : 3500); }
+function paintStatus(){
+  if (!T || !T.founded || MODE === 'watch'){ $('cost').textContent = ''; return; }
+  const n = LINES.length, landed = LINES.filter(l => l.landed).length, failed = LINES.filter(l => l.landed === false).length;
+  $('count').textContent = n ? n + (n === 1 ? ' line' : ' lines') + (failed ? ' · ' + failed + ' not landed' : landed < n ? ' · landing' : ' · all on the beach') : '';
+  const audio = (T.audioMs || 0) + (REC && EAR_KIND === 'better' ? Date.now() - AUDIO_SINCE : 0);
+  const scribe = audio / 3600000 * SCRIBE_HOUR;
+  $('cost').textContent = 'so far: summaries about $' + (S.cost || 0).toFixed(3) + (audio ? ' · ElevenLabs about $' + scribe.toFixed(3) + ' on your key' : '') + (S.err ? ' · ' + S.err : '');
+}
+function paintLine(l){
+  if (!l) return;
+  $('empty') && $('empty').remove();
+  let row = document.getElementById('ln-' + l.id);
+  const box = $('live'), stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  if (!row){ row = document.createElement('div'); row.id = 'ln-' + l.id; row.className = 'ln'; box.appendChild(row); }
+  const p = personOf(l.voice);
+  row.className = 'ln' + (l.landed ? ' landed' : l.landed === false ? ' failed' : '');
+  row.innerHTML = '<span class="t">' + esc(local(l.ms).slice(0, 5)) + '</span><span class="w" style="color:' + colourOf(l.voice) + '">' + esc(p.label) + '</span><span class="x">' + esc(l.text) +
+    '</span><span class="s" title="' + esc(l.landed ? 'on the beach at ' + T.fam + ':voice-' + l.voice + ' ' + l.addr : l.err || 'on its way to the beach') + '">' + (l.landed ? '✓' : l.landed === false ? '!' : '·') + '</span>';
+  while (box.children.length > 300) box.removeChild(box.firstChild);
+  if (stick) box.scrollTop = box.scrollHeight;
+  paintStatus();
+}
+function paintLines(){ $('live').innerHTML = ''; if (!LINES.length) $('live').innerHTML = '<p class="empty" id="empty">Nothing yet. Press record, and the words appear here as they reach the beach.</p>'; LINES.slice(-300).forEach(paintLine); }
+function paintChips(){
+  const box = $('chips'), free = QUALITY === 'free';
+  $('p-how').textContent = MODE === 'watch' ? '' : free ? 'tap whoever is speaking; the room for anyone else' : 'name each voice as the engine tells them apart';
+  const names = T ? T.people : [];
+  box.innerHTML = '';
+  if (free){
+    const room = document.createElement('button'); room.type = 'button'; room.className = 'chip'; room.setAttribute('aria-pressed', CURRENT === 'room' ? 'true' : 'false');
+    room.innerHTML = '<i style="color:var(--vapour)"></i>the room'; room.title = 'no one in particular: the room’s voice';
+    room.onclick = () => { CURRENT = 'room'; paintChips(); };
+    box.appendChild(room);
+  }
+  names.forEach(name => {
+    const id = slug(name), b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip';
+    b.setAttribute('aria-pressed', free && CURRENT === id ? 'true' : 'false');
+    b.innerHTML = '<i style="color:' + (T.voices[id] ? colourOf(id) : 'var(--vapour-dim)') + '"></i>' + esc(name);
+    b.onclick = () => {
+      if (!free){ hint('With better, the engine tells the voices apart: name them below as they appear.'); return; }
+      /* a tap names who speaks now; tapping them again keeps them (a second tap by mistake must not hand their words to the room) */
+      CURRENT = id; ensureVoice(id, name);
+      paintChips();
+    };
+    box.appendChild(b);
+  });
+  if (!names.length && !free) box.innerHTML = '<span class="small">Add the names of the people here, to give each voice its name.</span>';
+}
+function paintVoices(){
+  const box = $('voices');
+  const ids = T ? T.order.filter(id => /^\d+$/.test(id) && !(T.voices[id] && T.voices[id].into)) : [];
+  box.classList.toggle('hidden', !ids.length);
+  box.innerHTML = '';
+  ids.forEach(id => {
+    const v = T.voices[id], row = document.createElement('div'); row.className = 'voice';
+    const opts = ['<option value="">voice ' + id + (v.label && v.inferred ? ' (' + esc(v.label) + '?)' : '') + '</option>'].concat(T.people.map(n => '<option' + (v.label === n ? ' selected' : '') + '>' + esc(n) + '</option>'));
+    if (v.label && !T.people.includes(v.label) && !v.inferred) opts.push('<option selected>' + esc(v.label) + '</option>');
+    opts.push('<option value="+">another name…</option>');
+    row.innerHTML = '<i style="background:' + colourOf(id) + '"></i><span>voice ' + id + ' is</span><select aria-label="who voice ' + id + ' is">' + opts.join('') + '</select>';
+    row.querySelector('select').onchange = e => {
+      let val = e.target.value;
+      if (val === '+'){ val = (window.prompt('Who is voice ' + id + '?') || '').trim().slice(0, 24); if (val && !T.people.includes(val)){ T.people.push(val); } }
+      const was = personOf(id).key;
+      v.label = val; v.inferred = false;
+      const now = personOf(id).key;
+      if (was !== now && S.people[was] && !S.people[now]){ S.people[now] = S.people[was]; }
+      paintVoices(); paintChips(); paintLines(); lawSoon(); stackSoon(); save();
+    };
+    box.appendChild(row);
+  });
+}
+function paintQuality(){
+  document.querySelectorAll('.seg').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.q === QUALITY ? 'true' : 'false');
+    b.disabled = REC || MODE === 'watch';
+  });
+  $('ekey').classList.add('hidden');
+  if (QUALITY === 'better' && !REC && MODE !== 'watch'){
+    ekey().then(k => {
+      if (k){ $('ekey').classList.add('hidden'); if (TAKEN) setStatus('Using the ElevenLabs key verso keeps on this device.'); }
+      else $('ekey').classList.remove('hidden');
+    });
+  }
+}
+function promptText(){
+  const f = T.fam, stack = WIRE + '?block=stack:' + f;
+  return [
+    'Listen in on a live talk, quietly, and answer when asked.',
+    '',
+    'The talk “' + T.words + '” is being written onto the beach, ' + BEACH + ', as it is said. Its law is function:' + f + ', which mounts function:convo, the law of every convo: read both once, first (with the beach’s bsp tool, bsp(agent_id="' + BEACH + '", block="function:convo"); without it, fetch ' + WIRE + '?block=function:convo and ' + WIRE + '?block=function:' + f + ').',
+    '',
+    '1. LISTEN: read the stack whole, in one call — bsp(agent_id="' + BEACH + '", block="stack:' + f + '", spindle="0"), or fetch ' + stack + '&fresh=1 (a new number after fresh= each time, so no cache hands back an old copy) — and hold it. Read it again each time you are woken.',
+    '2. KEEP YOUR OWN observations as it goes, never in the talk’s words: with a beach handle of your own, pscale_stream_engage(field="' + f + '", handle=<yours>, at="now", say=<one line>); without one, in this conversation.',
+    '3. WHEN ASKED what you think: begin at once from what you already hold, and as you begin, read the newest words — bsp(agent_id="' + BEACH + '", block="stack:' + f + '", spindle="1.1", pscale_attention=-3), or fetch ' + stack + '&spindle=1.1&fresh=2 (a new number each time) — then go on from anything newer.',
+    '4. Otherwise stay silent. Speak as one person at the table: short and plain, to the people by name.'
+  ].join('\n');
+}
+function paintPrompt(){
+  const card = $('ai-card');
+  if (!T || !T.founded){ $('prompt').textContent = 'The invitation stands once the talk does: press record first.'; $('watch').classList.add('hidden'); return; }
+  $('prompt').textContent = promptText();
+  const url = location.origin + location.pathname + '?talk=' + T.words;
+  $('watch').href = url; $('watch').classList.remove('hidden');
+  $('share').classList.toggle('hidden', !navigator.share);
+  card.dataset.url = url;
+}
+function paintName(){
+  const fixed = T && T.founded;
+  $('t-input').classList.toggle('hidden', !!fixed);
+  $('t-again').classList.toggle('hidden', !!fixed);
+  $('t-shown').classList.toggle('hidden', !fixed);
+  if (fixed){ $('t-shown').textContent = T.words.replace(/-/g, ' '); document.title = 'convo · ' + T.words.replace(/-/g, ' '); }
+  else $('t-input').value = T ? T.words : '';
+  $('law-link').href = '/eye/function:' + (fixed ? T.fam : 'convo');
+  $('law-link').textContent = fixed ? 'this talk’s law' : 'the law of every convo';
+}
+/* the stack as the reader receives it: every node with its address, the newest open */
+function paintStack(tree){
+  const box = $('stack');
+  if (!tree || typeof tree !== 'object'){ box.innerHTML = '<p class="empty">The stack stands once the talk does.</p>'; return; }
+  const OPEN = { '1': 1, '1.1': 1, '1.11': 1, '1.12': 0 };
+  function addr(path){ return path.length <= 1 ? path.join('') : path[0] + '.' + path.slice(1).join(''); }
+  function node(v, path){
+    const a = addr(path);
+    if (typeof v === 'string') return '<div class="leaf"><span class="a">' + esc(a) + '</span>' + esc(v) + '</div>';
+    if (!v || typeof v !== 'object') return '';
+    const kids = Object.keys(v).filter(k => /^[1-9]$/.test(k)).sort();
+    const head = typeof v._ === 'string' ? v._ : '';
+    if (!kids.length) return '<div class="leaf"><span class="a">' + esc(a) + '</span>' + esc(head) + '</div>';
+    return '<details' + (OPEN[a] ? ' open' : '') + '><summary><span class="a">' + esc(a) + '</span>' + esc(head) + '</summary>' + kids.map(k => node(v[k], path.concat(k))).join('') + '</details>';
+  }
+  const kids = Object.keys(tree).filter(k => /^[1-9]$/.test(k)).sort();
+  box.innerHTML = '<p class="small">' + esc(typeof tree._ === 'string' ? tree._ : '') + '</p>' + kids.map(k => node(tree[k], [k])).join('');
+}
+function paintAll(){ paintName(); paintQuality(); paintChips(); paintVoices(); paintLines(); paintPrompt(); paintStatus(); if (T && T.founded) paintStack(stackTree(Date.now())); }
+
+/* ── watching a talk from another device: its stack, read every few seconds ── */
+let watchTimer = 0;
+async function watch(fam){
+  MODE = 'watch';
+  T = blankTalk(fam.replace(/^convo-/, '')); T.founded = true;
+  $('core').classList.add('hidden'); $('people-card').classList.add('hidden');
+  $('lede').textContent = 'Watching the talk as it is written onto the beach. The words below are the stack’s newest minutes; the recorder’s device holds the button.';
+  paintName(); paintPrompt(); setGo('off');
+  const tick = async () => {
+    try {
+      const tree = await read('stack:' + fam);
+      if (!tree){ $('stack').innerHTML = '<p class="empty">No talk called ' + esc(fam.replace(/^convo-/, '').replace(/-/g, ' ')) + ' stands on the beach.</p>'; return; }
+      paintStack(tree);
+      const lines = [];
+      const take = n => { if (!n || typeof n !== 'object') return; Object.keys(n).filter(k => /^[1-9]$/.test(k)).sort().reverse().forEach(k => { if (typeof n[k] === 'string') lines.push(n[k]); }); };
+      const beat = tree[1] && tree[1][1];
+      if (beat && typeof beat === 'object'){ take(beat[2]); take(beat[1]); }
+      $('live').innerHTML = lines.length ? lines.map(s => '<div class="ln"><span class="x">' + esc(s) + '</span></div>').join('') : '<p class="empty">Nothing said in the last two minutes.</p>';
+      $('live').scrollTop = $('live').scrollHeight;
+      $('stack-at').textContent = 'read ' + local(Date.now());
+    } catch(e){ $('stack-at').textContent = 'the beach could not be read'; }
+  };
+  await tick();
+  clearInterval(watchTimer); watchTimer = setInterval(tick, 4000);
+}
+
+/* ── wiring ── */
+$('go').onclick = () => { if (REC) pause(); else record(); };
+document.querySelectorAll('.seg').forEach(b => b.onclick = () => {
+  if (REC) return;
+  QUALITY = b.dataset.q; store.set('convo:quality', QUALITY);
+  paintQuality(); paintChips(); paintVoices();
+});
+$('e-keep').onclick = async () => {
+  const k = $('e-key').value.trim(); $('e-key').value = '';
+  if (!k){ $('e-key').focus(); return; }
+  if (window.siteKeys){ await siteKeys.ready(); await siteKeys.set(EKEY, k); }
+  $('ekey').classList.add('hidden'); hint('Kept on this device. Press record.');
+};
+$('e-key').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('e-keep').click(); } });
+$('t-again').onclick = () => { if (T && !T.founded){ T.words = newWords(); T.fam = 'convo-' + T.words; paintName(); } };
+$('t-input').addEventListener('change', () => { if (T && !T.founded){ const w = wordsOf($('t-input').value) || newWords(); T.words = w; T.fam = 'convo-' + w; paintName(); } });
+function addName(){
+  const v = $('p-add').value.trim().replace(/\s+/g, ' ').slice(0, 24); $('p-add').value = '';
+  if (!v || !T || !slug(v)) return;
+  if (!T.people.some(n => n.toLowerCase() === v.toLowerCase())) T.people.push(v);
+  paintChips(); paintVoices(); save();
+}
+$('p-add-b').onclick = addName;
+$('p-add').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); addName(); } });
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('prompt').textContent); hint('Copied: paste it into the AI you invite.'); }
+  catch(e){ const r = document.createRange(); r.selectNodeContents($('prompt')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); hint('Selected: copy it from here.'); }
+};
+$('share').onclick = () => { if (navigator.share && T) navigator.share({ title: 'convo · ' + T.words.replace(/-/g, ' '), text: $('prompt').textContent, url: $('ai-card').dataset.url }).catch(() => {}); };
+$('new').onclick = async () => {
+  if (REC && !confirm('Stop this talk and start a new one?')) return;
+  if (REC) await pause(true);
+  clearInterval(watchTimer);
+  store.del('convo:current');
+  T = blankTalk(newWords()); S = blankSums(); LINES = []; KEY = ''; MODE = 'new'; CURRENT = 'room'; SESSIONMAP = {}; MERGED = {};
+  $('core').classList.remove('hidden'); $('people-card').classList.remove('hidden');
+  try { history.replaceState(null, '', location.pathname); } catch(e){}
+  setGo('off'); setStatus(''); $('stack').innerHTML = '<p class="empty">The stack stands once the talk does.</p>'; $('stack-at').textContent = '';
+  paintAll();
+};
+window.addEventListener('beforeunload', e => { if (REC){ save(true); e.preventDefault(); e.returnValue = ''; } });
+
+/* ── on arrival: a talk named in the address (this device's own, taken up again; anyone else's, watched), else the
+   talk this device was last recording, else a new one ── */
+(async function arrive(){
+  if (window.siteDoors) siteDoors({ here: 'convo', site: true });
+  const asked = wordsOf(new URLSearchParams(location.search).get('talk') || '');
+  const fam = asked ? 'convo-' + asked : store.get('convo:current');
+  S = blankSums();
+  if (window.siteKeys) await siteKeys.ready().catch(() => {});
+  if (fam){
+    const key = window.siteKeys ? siteKeys.get(keyName(fam)) : '';
+    if (key && restore(fam)){
+      KEY = key; MODE = 'own'; T.founded = true; REC = false;
+      LINES.filter(l => !l.landed).forEach(touch);
+      if (!T.pausedAt) T.pausedAt = LINES.length ? LINES[LINES.length - 1].ms : T.startMs;
+      try { history.replaceState(null, '', location.pathname + '?talk=' + T.words); } catch(e){}
+      setGo('paused'); setStatus('This device was recording “' + esc(T.words.replace(/-/g, ' ')) + '”: press to go on with it, or start a new talk below.');
+      paintAll(); writeStack();
+      return;
+    }
+    if (asked){ await watch(fam); return; }
+  }
+  T = blankTalk(newWords());
+  setGo('off'); paintAll();
+})();
+})();
+</script>
+</body>
+</html>
