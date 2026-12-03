@@ -116,7 +116,8 @@
  * page's, one copy a block: wrapped where they stood, the voice would read the wrapped text as a key. Every other
  * name a key stood under (here-latch:, journal-latch:, grain-latch:, shell-latch:, the keepers' next-keeper:,
  * morning-keeper: and invite-keeper:, models:key:, gallery:pass, gallery:key, gallery:place-key, group:narrator,
- * clerk-trial:anthropic-key, the presser's own key in the clerk trial) is
+ * clerk-trial:anthropic-key, the presser's own key in the clerk trial, convo:elevenlabs-key, the recorder's own
+ * ElevenLabs key at /convo) is
  * WRAPPED WHERE IT STANDS, under its own name, in localStorage, or sessionStorage for a tab. Where two old names held
  * different keys for one block, the second stands beside the first as a spare (beach-spare:<old name>), read back
  * under its own name until a key is next given for that block, so no key anyone kept is lost.
@@ -132,7 +133,7 @@
   var SEAL = 'https://beach.happyseaurchin.com/button/seal.js';
   var ABLE = 'site-keys:able', SPARE = 'beach-spare:';
   var MOVES = /^(next-latch|mirror-latch|passport-latch|lists-latch|now-latch):(.+)$/;
-  var WRAPS = /^(?:here-latch:|journal-latch:|grain-latch:|shell-latch:|next-keeper:|morning-keeper:|invite-keeper:|models:key:).+|^gallery:(?:pass|key|place-key)$|^group:narrator$|^clerk-trial:anthropic-key$/;
+  var WRAPS = /^(?:here-latch:|journal-latch:|grain-latch:|shell-latch:|next-keeper:|morning-keeper:|invite-keeper:|models:key:).+|^gallery:(?:pass|key|place-key)$|^group:narrator$|^clerk-trial:anthropic-key$|^convo:elevenlabs-key$/;
   var MEM = {}, TAB = {}, GONE = {}, READY = null, ABLE_NOW = false, sealP = null;
 
   function store(tab){ try { return tab ? window.sessionStorage : window.localStorage; } catch(e){ return null; } }
@@ -1713,6 +1714,9 @@
     /* the middle point's app: one button over a host of cells that listen at several speeds and speak only at the middle
      * point, with the settings, the score and the voice out (the verso build record, §2.3; lane verso.1, 5 Nov 2026) */
     ['verso',       'verso'],
+    /* a talk among people written onto the beach as it is said, at the clock's own widths, for a mind invited to listen
+     * and answer at once (function:convo; at David's word, 3 Dec 2026) */
+    ['convo',       'convo'],
     /* an open model in the visitor's own browser (WebLLM), with the beach as its memory, its knowledge and its company
      * (lane web-llm.1, 6 Nov 2026, at David's GO) */
     ['webllm',      'a mind in your browser'],
