@@ -108,6 +108,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [packages](packages.md) | `packages/`, `real-organic-human/` | static site sections (`virtual-ai-agents/` has its own notes since 29 Nov 2026) |
 | [passing-it-on](passing-it-on.md) | `passing-it-on.html` | the passing-it-on proposal (21 Oct 2026), at `/passing-it-on`: |
 | [personal-history](personal-history.md) | `personal-history.html` | the personal-history proposal (9 Nov 2026), at `/personal-history`, its snazzy view, which its law names at 6 (`/proposal/personal-history` is its sta… |
+| [play](play.md) | `play.html` | the Onen player's guide (26 Nov 2026), at `/play`: how tabletop role-playing works and what changes when an LLM holds the storyteller's seat; its dice paragraphs restate `rules:nomad` in plain words, the colour per die since 4 Dec 2026 (lane nomad-dice.1) |
 | [pocket-beach](pocket-beach.md) | `pocket-beach.html` | the pocket-beach proposal (28 Oct 2026), at `/pocket-beach`, its snazzy view once its law names it at 6 (`/proposal/pocket-beach` is its standard view… |
 | [power-with](power-with.md) | `power-with.html` | the Power-with inquiry (22 Nov 2026), at `/power-with`, its snazzy view, which its law names at 6 (`/proposal/power-with` is its standard view, d… |
 | [premiere](premiere.md) | `premiere.html` | keel's reader for the reflexive experience form (18 Oct 2026), at `/premiere/<name>` (a rewrite in `vercel.json`; |
