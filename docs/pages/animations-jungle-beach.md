@@ -54,6 +54,17 @@ He was shown three strengths, as stills and then in the preview with the suns, a
 
 The preview was a private claude.ai artifact (Jungle beach preview), its switches in a panel at the top, after David could not find them in the bar on his phone.
 
+## The card waits for its view (4 December 2026, at David's word)
+
+As handed over, a tap on a piece's button, the tour's next or a sun put the new words into the card at once, while the card still stood in view. So the card showed the next title, faded out, and faded back in with it once the view had turned. David: "the card gets replaced immediately with the next one … it's either fading away, or it just cuts, gone. And then it moves around, and then it fades, emerges into view. So that's the first time you see the new card."
+
+Now `cardOut()` runs before the card is filled, in `showPiece()` and `showGroup()`:
+- The old card fades away as it did, in a copy that keeps its own words. The copy is hidden from screen readers, cannot be focused, and is removed after .6 s.
+- The card itself goes at once (`.p3.cut` turns its fade off for that moment). It takes the new words out of sight, where it is still measured for the framing.
+- It fades in as before, once the view is six tenths of the way round.
+
+Going back to the whole is unchanged: no new words are put in, so the card fades away with its own.
+
 ## The still
 
 `animations/jungle-beach.jpg` (1200 by 800) is the whole as it opens, with the title alone over it. It was retaken on 4 December with the suns lit and the depth. The script that took it hid the paragraph and the bar. It was taken in headless Chromium with WebGL2 on SwiftShader and `window.__SCALE__ = 1`, keel's hook that pins the render scale, so a slow GPU doesn't lower the resolution.
@@ -82,5 +93,12 @@ With the depth (4 December), in headless Chromium:
 - At 1440 by 900 and 390 by 844, with a piece open (`#games`) and a sun open (`#shore`) at 1280 by 800, and in the band, there are no script errors and no sideways scroll.
 - Under reduced motion at 1200 by 800, the page draws to within one level in 255 of the preview set to Deeper and 3, the one David chose from.
 - In the software renderer, at 390 by 844, a frame costs about a quarter more than without it (108 ms against 84, the mean of three runs each). The veil is skipped wherever none lies, and the page already lowers its resolution on a slow device.
+
+With the card waiting for its view (4 December), in headless Chromium at 1280 by 800 and 390 by 844, from a tap on Business at Tech, the tour's next at Games and the tour's next at Shore:
+- The new title is first seen between 1.16 and 1.5 s after the tap. Before the fix it was seen at once, within 7 ms.
+- The old title is last seen between .38 and .51 s, and only on its fading copy. Two cards are never seen at once, and no copy is left behind.
+- With two quick taps (Business, then Relational .3 s later), Business is never seen and Relational comes in at 1.7 s.
+- Under reduced motion the old card goes at once and the new one comes as the view jumps.
+- There are no script errors.
 
 David chose from the preview in the Claude app. weft has not seen it on a real phone or a real GPU.
