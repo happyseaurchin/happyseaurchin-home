@@ -8,7 +8,7 @@ How it is used:
   - 62 open a proposal's own page, its snazzy view, where its standard view's Snazzy button goes. One of them, LEROs on the Commons, stands on another site.
   - 8 open a proposal's standard view at `/proposal/<name>`. These proposals have no page of their own.
   - 3 open the site's other pages: `/minimal`, `/globe` and `/fotronic`.
-- All goes back to the whole. Words names the pieces, and the items of an open sun. The tour walks from piece to piece, and from sun to sun once a sun is open.
+- All goes back to the whole. Words puts the names in the scene: the pieces in the whole, the suns of an open piece, and in an open sun its items and the suns beside it. With Words off the scene carries no names, and the card names what is open. The tour walks from piece to piece, and from sun to sun once a sun is open.
 - The routes are hashes: `#all`, `#<piece>` and `#<group>`, by the ids in the page's `PIECES` and `G`.
 
 It is one WebGL2 page, drawn analytically in one pass per piece with a bound to skip it (no three.js, no video model). It loads Fraunces and Instrument Sans from Google Fonts and nothing else from outside. Where WebGL2 is missing, the same content stands as a plain list, which screen readers get either way.
@@ -84,6 +84,12 @@ Each item's link is now its proposal's own page wherever it has one: 57 links mo
 
 A version listing each sun's proposals as rows on its card, each with its page, was set aside at David's word. The links were already there, behind each name.
 
+## Words governs every name in the scene (4 December 2026, at David's word)
+
+As handed over, an open piece named its suns in the scene whether Words was on or off. Only the whole and an open sun waited for Words. David: "Get rid of the intermediary big titles on the blob, because they should only appear if words is actually highlighted … They should only appear if the tab button toggle for words is on. Otherwise, they shouldn't be visible."
+
+Now a sun's title stands in the scene only with Words on, in an open piece as in an open sun. A piece's card still lists its suns, and a sun still opens from its light or its row on the card.
+
 ## The still
 
 `animations/jungle-beach.jpg` (1200 by 800) is the whole as it opens, with the title alone over it. It was retaken on 4 December with the suns lit and the depth. The script that took it hid the paragraph and the bar. It was taken in headless Chromium with WebGL2 on SwiftShader and `window.__SCALE__ = 1`, keel's hook that pins the render scale, so a slow GPU doesn't lower the resolution.
@@ -126,5 +132,11 @@ With the card taking every tap (4 December), in headless Chromium:
 - **Real clicks.** At 390 by 844 and 1440 by 900, a real click on each of the 102 names on its sun's card names it in the note and keeps the view on its sun. A real click on its "Open its page" opens a tab at the page in the page's data, for all 73.
 - **Before.** The same clicks on the live page at 390 by 844 failed on 23 names, in five suns' cards: Power-with, Silo Buster, Flock World, Coil–Fotronic and Open KV beach. The tap fell through to the scene. There it opened nothing, opened another piece, or named another proposal.
 - **The pages.** All 73 pages answer 200, each titled as its name. Each proposal's own page is where its standard view's Snazzy button goes (read live on 4 December).
+
+With Words governing every name (4 December), in headless Chromium at 390 by 844 and 1440 by 900, in all 29 views (the whole, 7 pieces and 21 suns):
+- With Words off, no name stands in the scene.
+- With it on, the whole shows its 7 pieces, a piece its suns, and a sun its items and the suns beside it.
+- Turned off again, every name goes.
+- The card still takes a tap, in a piece (Business) and in a sun (Power-with). There are no script errors.
 
 David chose from the preview in the Claude app. weft has not seen it on a real phone or a real GPU.
