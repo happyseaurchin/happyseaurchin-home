@@ -360,35 +360,41 @@ const VS = `#version 300 es
 void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}`;
 const FS = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;
-uniform vec2 uRes;uniform vec3 uCP,uCR,uCU,uCF;uniform float uTH,uT,uK;uniform int uNP;uniform ivec4 uRg[8];uniform vec4 uBd[8];uniform sampler2D uO;
+uniform vec2 uRes;uniform vec3 uCP,uCR,uCU,uCF;uniform float uTH,uT,uK;uniform int uNP;uniform ivec4 uRg[8];uniform vec4 uBd[8];uniform sampler2D uO;uniform vec4 uDp;uniform vec2 uVl;
 out vec4 o;
+// depth: x the distance to what is looked at, y how fast the back fades, z how much the back softens, w how much the front lifts
+float zr(float d){float D=max(uDp.x,1.);return (d-D)/(.5*D);}
+float dw(float d){float z=zr(d);return z>0.?exp(-uDp.y*z):1.+uDp.w*min(-z,1.5);}
+float db(float d){return 1.+uDp.z*clamp(zr(d),0.,2.);}
 // rows 0-2, the points: [reach, share of the glow, glow brightness, light] [x,y,z, light radius] [r,g,b, kind 0 sun point, 1 item, 2 opened sun]
 // rows 3-5, the threads: [reach, light, glow brightness, b] [end a, r] [end b, g]
 void main(){
 vec2 n=gl_FragCoord.xy/uRes*2.-1.;float as=uRes.x/uRes.y;
 vec3 rd=normalize(uCF+uCR*n.x*as*uTH+uCU*n.y*uTH),ro=uCP;
 vec3 bg=mix(vec3(.003,.011,.016),vec3(.014,.052,.064),smoothstep(-.9,.75,rd.y));
-vec3 acc=vec3(0.);
+vec3 acc=vec3(0.),sum=vec3(0.);float pm=0.;
+vec3 PC[8];float PA[8],PZ[8];
+for(int p=0;p<8;p++){PC[p]=vec3(0.);PA[p]=0.;PZ[p]=0.;}
 for(int p=0;p<8;p++){if(p>=uNP)break;
  vec4 bd=uBd[p];vec3 bv=bd.xyz-ro;float btc=dot(bv,rd);
  if(btc<-bd.w||dot(bv,bv)-btc*btc>bd.w*bd.w)continue;
- ivec4 rg=uRg[p];float S=0.,AE=0.;vec3 CE=vec3(0.);
+ ivec4 rg=uRg[p];float S=0.,AE=0.,ZE=0.;vec3 CE=vec3(0.),pa=vec3(0.);PZ[p]=max(btc,0.);
  for(int i=0;i<128;i++){int j=rg.x+i;if(j>=rg.y)break;
   vec4 F=texelFetch(uO,ivec2(j,0),0);if(F.y<=0.&&F.w<.003)continue;
   vec4 A=texelFetch(uO,ivec2(j,1),0),C=texelFetch(uO,ivec2(j,2),0);
   vec3 v=A.xyz-ro;float tc=dot(v,rd);if(tc<0.)continue;
   float dp=sqrt(max(dot(v,v)-tc*tc,0.)),att=1./(1.+tc*.018);
-  if(F.y>0.){float x=dp/F.x;if(x<3.5){float e=F.y*exp(-x/uK);S+=e;CE+=e*C.rgb;AE+=e*F.z;}}
+  if(F.y>0.){float x=dp/F.x;if(x<3.5){float e=F.y*exp(-x/uK);S+=e;CE+=e*C.rgb;AE+=e*F.z;ZE+=e*tc;}}
   if(F.w>.003){
    if(C.w>1.5){
     vec3 pv=v-rd*tc;float an=atan(dot(pv,uCU),dot(pv,uCR)+1e-6);
     float w=1.+.03*sin(an*3.+uT*.5)+.02*sin(an*5.-uT*.35);
     float x=dp/(A.w*w),q=(x-1.)/.07,rim=exp(-q*q);
-    acc+=att*F.w*(C.rgb*(rim*.3+(x<1.?sqrt(1.-x*x):0.)*.1+(x>1.?exp(-(x-1.)*4.):0.)*.12+exp(-x*x*4.5)*.2)+vec3(.9,1.,1.)*rim*.03);
+    pa+=dw(tc)*att*F.w*(C.rgb*(rim*.3+(x<1.?sqrt(1.-x*x):0.)*.1+(x>1.?exp(-(x-1.)*4.):0.)*.12+exp(-x*x*4.5)*.2)+vec3(.9,1.,1.)*rim*.03);
    }else{
-    float z=dp/A.w;vec3 c=mix(C.rgb,vec3(1.),.5)*(exp(-z*z)*1.6+exp(-z/2.3)*.2);
+    float bl=db(tc),z=dp/(A.w*bl);vec3 c=mix(C.rgb,vec3(1.),.5)*(exp(-z*z)*1.6+exp(-z/2.3)*.2)/bl;
     if(C.w<.5){float h=dp/(F.x*.5);c+=C.rgb*exp(-h*h)*.42;}
-    acc+=att*F.w*c;
+    pa+=dw(tc)*att*F.w*c;
    }}
  }
  for(int i=0;i<128;i++){int j=rg.z+i;if(j>=rg.w)break;
@@ -397,14 +403,19 @@ for(int p=0;p<8;p++){if(p>=uNP)break;
   vec3 ba=B.xyz-A.xyz,oa=ro-A.xyz;float d1=dot(rd,ba),d2=max(dot(ba,ba),1e-5),d3=dot(rd,oa),d4=dot(ba,oa);
   float u=clamp((d4-d3*d1)/max(d2-d1*d1,1e-5),0.,1.),t=max(u*d1-d3,0.);u=clamp((d4+t*d1)/d2,0.,1.);
   float d=length(oa+rd*t-ba*u);vec3 c=vec3(A.w,B.w,F.w);
-  if(F.x>0.){float x=d/F.x;if(x<3.5){float e=exp(-x/uK);S+=e;CE+=e*c;AE+=e*F.z;}}
-  if(F.y>.003){float q=d/.02,s=u-fract(uT*.11+float(j)*.37),pl=exp(-s*s*49.);
-   acc+=F.y/(1.+t*.018)*c*(exp(-q*q)*(.5+.9*pl)+exp(-d/.1)*.05);}
+  if(F.x>0.){float x=d/F.x;if(x<3.5){float e=exp(-x/uK);S+=e;CE+=e*c;AE+=e*F.z;ZE+=e*t;}}
+  if(F.y>.003){float bl=db(t),q=d/(.02*bl),s=u-fract(uT*.11+float(j)*.37),pl=exp(-s*s*49.);
+   pa+=dw(t)/bl*F.y/(1.+t*.018)*c*(exp(-q*q)*(.5+.9*pl)+exp(-d/.1)*.05);}
  }
- if(S>1e-7){float x=max(-uK*log(S),0.),q=(x-1.)/.09,rim=exp(-q*q),att=1./(1.+max(btc,0.)*.018);
+ if(S>1e-7){float zm=ZE/S,bm=db(zm),x=max(-uK*log(S),0.),q=(x-1.)/(.09*bm),rim=exp(-q*q)/bm,att=dw(zm)/(1.+max(btc,0.)*.018);
   float inr=x<1.?sqrt(1.-x*x)*.21+exp(-(1.-x)*4.)*.15:exp(-(x-1.)*3.5)*.14;
-  acc+=att*(AE/S)*(CE/S*(rim*.26+inr)+vec3(.9,1.,1.)*rim*.025);}
+  pa+=att*(AE/S)*(CE/S*(rim*.26+inr)+vec3(.9,1.,1.)*rim*.025);PZ[p]=zm;PA[p]=uVl.x*smoothstep(1.25,.85,x)*clamp(AE/S,0.,1.);}
+ PC[p]=pa;sum+=pa;pm=max(pm,PA[p]);
 }
+// each piece is seen through the veils of the pieces in front of it here; where no veil lies, the sum as before
+if(pm<.001)acc=sum;else for(int i=0;i<8;i++){if(i>=uNP)break;vec3 ci=PC[i];if(ci.r+ci.g+ci.b<1e-5)continue;float vis=1.;
+ for(int j=0;j<8;j++){if(j>=uNP)break;float aj=PA[j];if(j==i||aj<.001)continue;vis*=1.-aj*smoothstep(-uVl.y,uVl.y,PZ[i]-PZ[j]);}
+ acc+=vis*ci;}
 vec3 col=bg+acc;
 col=1.-exp(-col*1.3);
 vec2 uv=gl_FragCoord.xy/uRes-.5;col*=1.-.25*dot(uv,uv);
@@ -670,6 +681,8 @@ function run() {
   addEventListener("resize", () => { size(); if (mode === "all") goTo(allGoal(), 300, false); else if (mode === "piece") showPiece(curP); else showGroup(curG); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { document.querySelectorAll(".p3").forEach(e => { e._ww = e._hh = 0; }); if (mode === "piece") showPiece(curP); else if (mode === "group") showGroup(curG); });
 
+  const DEP = [1.8, 2.2, 0.35];   // the back fades, the back softens, the front lifts
+  const VEIL = [0.65, 0.08];   // how much a piece veils what lies behind it, and how softly the order turns over
   let started = false, inView = true;
   if (document.documentElement.classList.contains("framed") && "IntersectionObserver" in window) new IntersectionObserver(es => { inView = es[es.length - 1].isIntersecting; }).observe(cv);
   function frame(now) {
@@ -690,7 +703,8 @@ function run() {
       if (mode === "piece") { te = inP ? 1 : .13; th = inP ? 1.1 : .18; } else if (mode === "group") { te = foc ? .18 : inP ? .32 : .1; th = foc ? .55 : inP ? .45 : .13; }
       g.E += (te - g.E) * k3; g.Hc += (th - g.Hc) * k3; g.O += ((foc ? 1 : 0) - g.O) * k3;
       const o = g.O * g.O * (3 - 2 * g.O), br = reduce ? 0 : Math.sin(t * .7 + g.ph * 2);
-      put(g.si, 0, g.Re * (1 + .03 * br), 1 - o, g.E, g.Hc);   // opened, it leaves its piece's glow for a sun of its own put(g.si, 1, g.p[0], g.p[1], g.p[2], g.rcN); put(g.si, 2, g.rgb[0], g.rgb[1], g.rgb[2], 0);
+      put(g.si, 0, g.Re * (1 + .03 * br), 1 - o, g.E, g.Hc);   // opened, it leaves its piece's glow for a sun of its own
+      put(g.si, 1, g.p[0], g.p[1], g.p[2], g.rcN); put(g.si, 2, g.rgb[0], g.rgb[1], g.rgb[2], 0);
       put(g.shi, 0, 0, 0, 0, o); put(g.shi, 1, g.p[0], g.p[1], g.p[2], g.Ro * (1 + .02 * br)); put(g.shi, 2, g.rgb[0], g.rgb[1], g.rgb[2], 2);
       const qr = qax(g.ax, reduce ? 0 : t * g.om);
       g.B.forEach(b => {
@@ -725,7 +739,7 @@ function run() {
     gl.useProgram(pR.p); const u = pR.u;
     gl.uniform2f(u.uRes, cv.width, cv.height); gl.uniform3fv(u.uCP, b.pos); gl.uniform3fv(u.uCR, b.R); gl.uniform3fv(u.uCU, b.U); gl.uniform3fv(u.uCF, b.F);
     gl.uniform1f(u.uTH, TH); gl.uniform1f(u.uT, reduce ? 0 : t); gl.uniform1f(u.uK, .26); gl.uniform1i(u.uNP, PIECES.length);
-    gl.uniform4iv(u.uRg, rgA); gl.uniform4fv(u.uBd, bdA); gl.uniform1i(u.uO, 0);
+    gl.uniform4iv(u.uRg, rgA); gl.uniform4fv(u.uBd, bdA); gl.uniform1i(u.uO, 0); gl.uniform4f(u.uDp, cam.D, DEP[0], DEP[1], DEP[2]); gl.uniform2f(u.uVl, VEIL[0], VEIL[1] * cam.D);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.bindVertexArray(vEmpty); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(pP.p); const q = pP.u;
