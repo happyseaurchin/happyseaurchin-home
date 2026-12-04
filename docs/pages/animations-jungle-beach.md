@@ -4,7 +4,10 @@ Jungle beach (4 Dec 2026), at `/animations/jungle-beach`: David's 3D map of the 
 
 How it is used:
 - Drag to turn it; pinch or wheel to come close.
-- Tap a piece, or its colour in the bar, to open it out. Tap a sun to open it to its items, and an item to read its line and open its page. 73 items have a page: 65 at `happyseaurchin.com/proposal/<name>`, every one with its `spine:<name>` on the beach, and 8 of the site's own pages, every one served (all checked on 4 December 2026).
+- Tap a piece, or its colour in the bar, to open it out. Tap a sun to open it to its items, and an item to read its line and open its page. 73 items have a page, each opened in a new tab, every one served (all checked on 4 December 2026):
+  - 62 open a proposal's own page, its snazzy view, where its standard view's Snazzy button goes. One of them, LEROs on the Commons, stands on another site.
+  - 8 open a proposal's standard view at `/proposal/<name>`. These proposals have no page of their own.
+  - 3 open the site's other pages: `/minimal`, `/globe` and `/fotronic`.
 - All goes back to the whole. Words names the pieces, and the items of an open sun. The tour walks from piece to piece, and from sun to sun once a sun is open.
 - The routes are hashes: `#all`, `#<piece>` and `#<group>`, by the ids in the page's `PIECES` and `G`.
 
@@ -64,6 +67,22 @@ Now `cardOut()` runs before the card is filled, in `showPiece()` and `showGroup(
 - It fades in as before, once the view is six tenths of the way round.
 
 Going back to the whole is unchanged: no new words are put in, so the card fades away with its own.
+
+## The card takes every tap, and a name opens its proposal's own page (4 December 2026, at David's word)
+
+David, on the live page: the sea, on Power-with's card, "doesn't go to the proposal". A tap on it went to Silo Buster.
+
+The cause was the card itself. It scrolled when its words ran long (`overflow: auto`), laid on its plane in the scene. In some views Chromium's hit test misses a box like that, which clips what it holds, and a tap on it falls through to the canvas. There the nearest sun under the finger opens, and under the sea's name that was Silo Buster. The share of the card that took a tap, before:
+- **None.** All of Power-with's card at 390 by 844 and at 1440 by 900; Silo Buster, Flock World and Coil–Fotronic at 390 by 844; Meeting at 1440 by 900.
+- **Part.** Open KV beach (61% and 1%), First contact (51% at 1440 by 900) and Pscale blocks (84% at 390 by 844).
+
+`overflow: hidden`, `overflow: clip` and `clip-path` on the card missed alike. With nothing clipping the card, it took every tap.
+
+Now the card is a frame: its border, rounding, background and shadow, with nothing clipped. The box inside it (`#card > .in`) holds the words and scrolls. It takes the height the card had, less the frame's two border pixels. The fading copy keeps that box's scroll.
+
+Each item's link is now its proposal's own page wherever it has one: 57 links moved there from the standard view, the sea's to `/the-sea`. The names, their lines and their order are unchanged.
+
+A version listing each sun's proposals as rows on its card, each with its page, was set aside at David's word. The links were already there, behind each name.
 
 ## The still
 
