@@ -74,7 +74,7 @@ David, on the live page: the sea, on Power-with's card, "doesn't go to the propo
 
 The cause was the card itself. It scrolled when its words ran long (`overflow: auto`), laid on its plane in the scene. In some views Chromium's hit test misses a box like that, which clips what it holds, and a tap on it falls through to the canvas. There the nearest sun under the finger opens, and under the sea's name that was Silo Buster. The share of the card that took a tap, before:
 - **None.** All of Power-with's card at 390 by 844 and at 1440 by 900; Silo Buster, Flock World and Coil–Fotronic at 390 by 844; Meeting at 1440 by 900.
-- **Part.** Open KV beach (61% and 1%), First contact (51% at 1440 by 900) and Pscale blocks (84% at 390 by 844).
+- **Part.** Open KV beach (61% at 390 by 844, 1% at 1440 by 900), First contact (51% at 1440 by 900) and Pscale blocks (84% at 390 by 844).
 
 `overflow: hidden`, `overflow: clip` and `clip-path` on the card missed alike. With nothing clipping the card, it took every tap.
 
@@ -119,5 +119,11 @@ With the card waiting for its view (4 December), in headless Chromium at 1280 by
 - With two quick taps (Business, then Relational .3 s later), Business is never seen and Relational comes in at 1.7 s.
 - Under reduced motion the old card goes at once and the new one comes as the view jumps.
 - There are no script errors.
+
+With the card taking every tap (4 December), in headless Chromium:
+- **Every card.** At 390 by 844, 768 by 1024, 1280 by 800 and 1440 by 900, in all 28 views with a card (7 pieces, 21 suns), the card is what takes a tap at 99.6% or more of the points on a 14-pixel grid over it. The rest fall at its rounded corners. Before the fix, Power-with's card took none at 390 by 844 or at 1440 by 900.
+- **The look.** Before and after, in five views at three sizes, no pixel differs by more than 8 levels in 255.
+- **Real clicks.** At 390 by 844, a real click on each of the 102 names on its sun's card names it in the note and keeps the view on its sun. A real click on its "Open its page" opens a tab, for all 73.
+- **The pages.** All 73 pages answer 200, each titled as its name. Each proposal's own page is where its standard view's Snazzy button goes (read live on 4 December).
 
 David chose from the preview in the Claude app. weft has not seen it on a real phone or a real GPU.
