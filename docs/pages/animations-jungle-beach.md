@@ -1,6 +1,6 @@
 # `animations/jungle-beach.html`
 
-Jungle beach (4 Dec 2026), at `/animations/jungle-beach`: David's 3D map of the beach's proposals, made by keel as The Beach in Layers and renamed when weft brought it to the site, at David's word ("Change title to jungle-beach", lane jungle-beach.1). The name is his month's line for the plex at `now:happyseaurchin` 2026430000: "the jungle that grows from the sand". Seven pieces nestle round one point: the core, tech, relational, business, other industries, games and the RPG. Each is one membrane of light in its own colour, drawn round its own network of suns (21 groups, 102 items inside them). The pieces open out along their own axes, with the words on a plane facing the viewer.
+Jungle beach (4 Dec 2026), at `/animations/jungle-beach`: David's 3D map of the beach's proposals, made by keel as The Beach in Layers and renamed when weft brought it to the site, at David's word ("Change title to jungle-beach", lane jungle-beach.1). The name is his month's line for the plex at `now:happyseaurchin` 2026430000: "the jungle that grows from the sand". Seven pieces nestle round one point: the core, tech, relational, business, other industries, games and the RPG. Each is one membrane of light in its own colour, drawn round its own network of suns (21 groups, 102 items inside them). The pieces open out along their own axes, with the words on a plane facing the viewer. The back fades and is veiled behind the front.
 
 How it is used:
 - Drag to turn it; pinch or wheel to come close.
@@ -38,13 +38,25 @@ Shown that the same afternoon, David said: "I think we should get rid of the bla
 2. the two calls restored, with the heart's light left off: the ball gone, the glow alone;
 3. the two calls restored as keel wrote them.
 
-The third stands here, for him to look at before it goes live.
+He chose the third: "Deeper and 3" (with the depth below).
 
 The two calls now stand on their own line. So each of the 21 groups' sun points stands at its group's place, in its colour, with its bright heart, at the hub where the group's threads meet. The heart is a small star whose middle is its colour mixed half with white, bright enough to read as white, with a soft halo of its colour round it. Each piece's glow is drawn round its suns as well as its items, so the pieces are rounder and fuller, and overlap more. Nothing dark stands at the centre. Opened, a piece shows its suns brightest; an opened sun becomes a sun of its own, as before.
 
+## The depth (4 December 2026, at David's word)
+
+With the suns lit, the pieces overlap more. David asked: "Can we fade the background through the images because they're transparent right now, but the back images are kind of interfering with the front images? … Is there a way of doing some kind of effect so that the front is more obvious than the back?"
+
+Two things were added to the shader. Both are measured from the point looked at, the camera's distance to its target, so they follow the view as it turns and as a piece or a sun opens.
+- **The back recedes.** Behind that point, every light, thread and membrane fades with its depth and softens: its light spreads wider and dimmer. In front of it, a piece lifts a little.
+- **Each piece veils what lies behind it**, like frosted glass. Where a piece's glow covers a pixel, the pieces behind it there are seen through it, dimmed. The order is taken at each pixel by depth and turns over softly, so nothing pops as the whole turns. Where no veil lies, the light adds up as before.
+
+He was shown three strengths, as stills and then in the preview with the suns, and chose the strongest, Deeper. Its numbers stand in the page's script: `DEP` (the back fades 1.8, softens 2.2, the front lifts .35) and `VEIL` (a piece veils .65 of what lies behind it, and the order turns over within .08 of the distance looked at). With every one of them at zero it draws as it did before, to the pixel.
+
+The preview was a private claude.ai artifact (Jungle beach preview), its switches in a panel at the top, after David could not find them in the bar on his phone.
+
 ## The still
 
-`animations/jungle-beach.jpg` (1200 by 800) is the whole as it opens, with the title alone over it. It was retaken on 4 December with the suns lit. The script that took it hid the paragraph and the bar. It was taken in headless Chromium with WebGL2 on SwiftShader and `window.__SCALE__ = 1`, keel's hook that pins the render scale, so a slow GPU doesn't lower the resolution.
+`animations/jungle-beach.jpg` (1200 by 800) is the whole as it opens, with the title alone over it. It was retaken on 4 December with the suns lit and the depth. The script that took it hid the paragraph and the bar. It was taken in headless Chromium with WebGL2 on SwiftShader and `window.__SCALE__ = 1`, keel's hook that pins the render scale, so a slow GPU doesn't lower the resolution.
 
 ## Where it stands
 
@@ -66,4 +78,9 @@ With the suns lit (4 December), in headless Chromium:
 - At 1440 by 900 and 390 by 844, with a piece open (`#games`), a sun open (`#shore`) and in the band, there are no script errors and no sideways scroll.
 - The preview's switch, under reduced motion, drew each of the three to within one level in 255 of the file it stood for.
 
-Not yet seen on a real phone or a real GPU.
+With the depth (4 December), in headless Chromium:
+- At 1440 by 900 and 390 by 844, with a piece open (`#games`) and a sun open (`#shore`) at 1280 by 800, and in the band, there are no script errors and no sideways scroll.
+- Under reduced motion at 1200 by 800, the page draws to within one level in 255 of the preview set to Deeper and 3, the one David chose from.
+- In the software renderer, at 390 by 844, a frame costs about a quarter more than without it (108 ms against 84, the mean of three runs each). The veil is skipped wherever none lies, and the page already lowers its resolution on a slow device.
+
+David chose from the preview in the Claude app. weft has not seen it on a real phone or a real GPU.
