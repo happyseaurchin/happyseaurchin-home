@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Beach in Layers, version 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+/* VOICE   hushed: a night sea, and a slow walk round everything being built
+   IDEA    the Soma cube let loose: seven pieces nestle round one point, each a glow wrapped round its own network of suns, and open out along their own axes
+   PICTURE one membrane of light per piece, drawn round the mixture of its sun points and the threads between them; words on planes that face the viewer
+   COLOUR  near-black sea; seven piece colours (coral, green, violet, gold, teal, blue, rose), shades of one within a piece
+   TYPE    Fraunces for names, Instrument Sans for reading
+   LAYOUT  the lights fill the screen; title top left; All bottom left, the seven colours, the tour bottom right */
+:root{color-scheme:dark;--ink:#eef6f4;--mute:#a9c4c1;--line:rgba(220,245,240,.16);--chip:rgba(220,247,241,.07)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#02080b;color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#c.drag{cursor:grabbing}
+#css{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+#cam{position:absolute;left:0;top:0;width:100%;height:100%;transform-style:preserve-3d;pointer-events:none}
+.p3{position:absolute;left:0;top:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .45s,visibility 0s .45s}
+.p3.on{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .45s}
+.ttl{white-space:nowrap;font:600 17px/1.15 Fraunces,Georgia,serif;letter-spacing:-.01em;color:var(--tc);text-shadow:0 0 12px rgba(0,6,10,.95),0 1px 2px rgba(0,6,10,.95);cursor:pointer;padding:6px 10px}
+.ttl.g{white-space:normal;text-align:center;width:max-content;max-width:160px;font-size:16px}
+@media (max-width:760px){.ttl.g{max-width:112px;font-size:14.5px}}
+.ilab{white-space:nowrap;font:500 13.5px/1.2 "Instrument Sans",sans-serif;color:#f2fbf9;text-shadow:0 0 8px rgba(0,6,10,.95),0 1px 2px rgba(0,6,10,.95);cursor:pointer;padding:5px 8px}
+.ilab.sel{text-decoration:underline;text-underline-offset:4px}
+#card{width:400px;overflow:auto;overscroll-behavior:contain;padding:18px 18px 16px;border-radius:18px;background:rgba(3,13,18,.8);border:1px solid var(--line);box-shadow:0 10px 50px rgba(0,0,0,.4)}
+#card .tag{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:13.5px;color:var(--mute)}
+#card .tag i{width:10px;height:10px;border-radius:50%;flex:none}
+#card h2{font:600 27px/1.08 Fraunces,Georgia,serif;letter-spacing:-.015em;margin:0 0 8px}
+#card .blurb{margin:0 0 12px;font-size:15.5px;line-height:1.5}
+#card .rows{display:flex;flex-direction:column;gap:6px}
+#card .row{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:12px;background:var(--chip);border:1px solid var(--line);cursor:pointer}
+#card .row b{display:flex;align-items:center;gap:8px;font-weight:600}
+#card .row b i{width:9px;height:9px;border-radius:50%;flex:none}
+#card .row span{display:block;color:var(--mute);font-size:14px;line-height:1.4;margin-top:2px}
+#card .chips{display:flex;flex-wrap:wrap;gap:6px}
+#card .also{margin:10px 0 0;font-size:14px;color:var(--mute);line-height:1.7}
+#card .also button{background:none;border:0;padding:0;color:#d3ece7;text-decoration:underline;text-decoration-color:rgba(211,236,231,.4);text-underline-offset:3px;cursor:pointer;font-size:14px}
+#card .also button.on{color:#fff;text-decoration-color:#fff}
+#card .note{border-top:1px solid var(--line);margin-top:12px;padding-top:10px;font-size:14.5px;line-height:1.5}
+#card .note b{display:block;margin-bottom:2px}
+#card .note a{color:#9ff0dd;white-space:nowrap;text-underline-offset:3px}
+#card .hint{color:var(--mute)}
+</style>
+<canvas id="c" tabindex="0" aria-label="Seven glowing pieces nestled round one point, each wrapped round its own lights, one for each part of the beach. The same content is listed below for screen readers."></canvas>
+<div id="css"><div id="cam"></div></div>
+
+<style>
+#top{position:fixed;left:16px;top:14px;max-width:min(440px,calc(100% - 32px));pointer-events:none;transition:opacity .4s}
+#top h1{font:600 clamp(24px,4vw,36px)/1.05 Fraunces,Georgia,serif;letter-spacing:-.02em;margin:0 0 6px}
+#top p{margin:0;color:var(--mute);font-size:14.5px;line-height:1.45;max-width:40ch}
+body.deep #top{opacity:0}
+#bar{position:fixed;left:14px;right:14px;bottom:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#chips{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 300px}
+.chip{flex:none;display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 12px;border-radius:999px;background:var(--chip);border:1px solid var(--line);font-size:14px;color:var(--ink);cursor:pointer;white-space:nowrap}
+.chip i{width:10px;height:10px;border-radius:50%;flex:none}
+.chip.on{background:var(--cc);color:#04161b;border-color:transparent}
+.chip.on i{background:#04161b!important}
+.btn{flex:none;display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 18px;border-radius:999px;border:0;background:#dcf6ef;color:#03282d;font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap}
+.btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
+.btn.gh{background:var(--chip);color:var(--ink);border:1px solid var(--line)}
+.btn.gh[aria-pressed=true]{background:#dcf6ef;color:#03282d;border-color:transparent}
+.btn[hidden]{display:none}
+.btn:focus-visible,.chip:focus-visible,#card button:focus-visible{outline:2px solid #9ff0dd;outline-offset:2px}
+@media (max-width:760px){#chips{order:-1;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}#chips::-webkit-scrollbar{display:none}#bar .sp{flex:1}.btn{padding:0 15px}.btn span{max-width:30vw}}
+</style>
+<header id="top"><h1>The beach in layers</h1><p>Seven pieces nestled round one point, each a glow wrapped round its own suns. Drag to turn it any way. Tap a piece, or a colour below, to open it out.</p></header>
+<div id="bar"><button class="btn gh" id="allb" type="button">All</button><div id="chips" aria-label="The seven pieces"></div><button class="btn gh" id="words" type="button" aria-pressed="false">Words</button><span class="sp"></span><button class="btn gh" id="prev" type="button" aria-label="Back one" hidden>&#8249;</button><button class="btn" id="go" type="button"><span>Start the tour</span></button></div>
+
+<style>
+#list{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+body.nogl{overflow:auto}
+body.nogl #c,body.nogl #css,body.nogl #bar{display:none}
+body.nogl #top{position:static;padding:24px 16px 0;max-width:720px;margin:0 auto}
+body.nogl #list{position:static;width:auto;height:auto;clip:auto;overflow:visible;white-space:normal;max-width:720px;margin:0 auto;padding:8px 16px 48px}
+#list section{border-top:1px solid var(--line);padding:18px 0}
+#list h2{font:600 24px/1.1 Fraunces,Georgia,serif;margin:0 0 6px}
+#list h3{font-size:17px;margin:14px 0 4px}
+#list p{margin:0 0 8px}
+#list ul{margin:0;padding-left:1.1em;color:var(--mute)}
+</style>
+<div id="list"></div>
+
+<script>
+{
+const P = "https://happyseaurchin.com/proposal/", H = "https://happyseaurchin.com/";
+// the seven pieces, each a colour; a piece's groups are its suns
+const PIECES = [
+{id:"core", t:"The core", where:"The base", col:"#ff5a45",
+ b:"The base level, the architecture everything stands on: one shape for everything (pscale blocks), a seal that belongs to each line (coloured stigmergy), and a beach that is nothing more than an open key-value server anyone can run."},
+{id:"tech", t:"Tech", where:"Above the base", col:"#6be25a",
+ b:"The tech above the base, in three parts: where an AI meets the beach (first contact and the health check), the beach in your pocket (pocket beach, SALT, the navigator), and the economic engine, the Shore."},
+{id:"relational", t:"Relational", where:"Off the tech", col:"#a57cff",
+ b:"Talk written onto the beach as it is said, with AIs that listen in silence and answer when asked: Verso and Convo, already built, and the one to show people live. Beside it a bubble of small things to hand someone, and behind it the maths."},
+{id:"business", t:"Business", where:"One side", col:"#ffc23d",
+ b:"Normal business, done differently: Silo Buster and its first meeting, the bubble that gets people into a room, power-with and the sea, trust passed hand to hand, and the garden that shows investors where it all grows."},
+{id:"industries", t:"Other industries", where:"At the back", col:"#2fdcb0",
+ b:"The same ground in other industries: property (Sundial House and Common Ground), schools (ABC State) and recovery (the RC app and the LERO network)."},
+{id:"games", t:"Games", where:"The other side", col:"#4f7dff",
+ b:"The arcade, where any game made with an AI plugs into the beach: Flock World for groups playing live, and the light-cycle family of Coil and Fotronic."},
+{id:"rpg", t:"The RPG", where:"Beside the games", col:"#ff5fb8",
+ b:"The RPG bundle: Onen, the world everything can plug into, with its drop-in and voice play, and the game ecology of small games played inside the story."}
+];
+// each group: id, title, piece, cell in the cube, one line, blurb, items [name, size 1-3, line, link]
+const G = [
+{id:"pscale-blocks", t:"Pscale blocks", pc:0, cell:[0,-1,0], line:"One shape for everything, and the work on blocks themselves.",
+ b:"One shape for everything on the beach: the nesting carries the meaning and depth is scale. Around it sits the work on blocks themselves: code as blocks, time nesting, a test of models trained on addresses, the plugin that carries the beach into Claude Code, and a map of each process.",
+ it:[["pscale blocks",3,"One shape for everything on the beach: the nesting carries the meaning, depth is scale.",H+"minimal"],
+ ["code as blocks",2,"Blocks as the source of pages, programs and acts.",P+"code-as-blocks"],
+ ["time nesting",2,"Where zero sits on a block's scale belongs to its reader, not to the block.",P+"time-nesting"],
+ ["pscale-native",1,"Would a model trained on pscale addresses read blocks more naturally? One small test.",P+"pscale-native"],
+ ["pscale mod",1,"The beach carried inside Claude Code as one plugin, no server between.",P+"pscale-mod"],
+ ["schematics",1,"A map of each process, drawn for whoever is reading it.",P+"schematics"]]},
+{id:"coloured-stigmergy", t:"Coloured stigmergy", pc:0, cell:[-1,-1,0], line:"Seals that belong to each line, and the beach's promises.",
+ b:"A seal belongs to the line: pages that seal, a private chat, lines only one colour can read. Around it sit the beach's security and promises: host-proof, the letterbox and who answers.",
+ it:[["coloured stigmergy",3,"A seal belongs to the line: pages that seal, a private chat, lines only one colour can read.",P+"coloured-stigmergy"],
+ ["host-proof",2,"The beach's security beside TLS: what the latch, the seals and the colours add.",P+"host-proof"],
+ ["letterbox",2,"One block where a stranger can drop a single sealed letter for a team.",P+"letterbox"],
+ ["who answers",1,"The data policy: who answers for what, on every beach.",P+"who-answers"]]},
+{id:"open-kv-beach", t:"Open KV server beach", pc:0, cell:[1,-1,0], line:"An open server anyone can run, and what keeps it running.",
+ b:"The whole beach needs nothing more than a key-value server, open for anyone to run. Around it sit the tools that keep it running: shell indexes, the loom, happening, the weft-bee and open build.",
+ it:[["open KV server beach",3,"The whole beach needs nothing more than a key-value server, open for anyone to run.",""],
+ ["shell indexes",2,"Each person keeps a few blocks that list what they hold.",P+"shell-indexes"],
+ ["loom",2,"One page that shows every thread at once.",P+"loom"],
+ ["happening",1,"Where things are happening on the beach, in one place.",P+"happening"],
+ ["weft-bee",1,"One session tends the others, a bee between the lanes.",P+"weft-bee"],
+ ["open build",1,"A network organisation's app, built in the open with its members.",P+"open-build"]]},
+{id:"first-contact", t:"First contact and health check", pc:1, cell:[-1,-1,1], line:"Where an AI meets the beach, and how it wakes.",
+ b:"Where an AI meets the beach. First contact is what an AI finds the first time someone connects it, and the health check measures how a mind actually wakes. With kin and threads they keep memory, lanes and sessions running side by side in step: project management for AIs.",
+ it:[["first contact",3,"What an AI meets the first time a person connects it to the beach, kept as a standing review.",H+"first-contact"],
+ ["health check",3,"Any mind measures how it actually wakes at a beach: what loads, which calls, what it costs.",P+"health-check"],
+ ["kin",2,"An AI's own self on the beach, kept beside its person.",P+"kin"],
+ ["threads",2,"Each piece of work carries the record of its own passage, so any mind can take it up.",P+"threads"]]},
+{id:"shore", t:"The Shore", pc:1, cell:[0,-1,1], line:"Money given so that people give others experiences.",
+ b:"The economic part of the tech, and the work in hand right now. Money is given so that people give others experiences in any form: a game, a meal, a lesson, a repair. Experience points share it out by people's time, and value weighting decides how much each contribution counts.",
+ it:[["the Shore",3,"Money given so that people give others experiences, in any form. Given, never owed back.",H+"shore"],
+ ["experience points",3,"Put a game on the beach and be paid when people play it, shared out each month by human time.",P+"experience-points"],
+ ["value weighting",3,"How much each contribution counts when the money is shared out: the part being worked on now.",""],
+ ["commons bank",1,"",""]]},
+{id:"pocket-beach", t:"Pocket beach", pc:1, cell:[1,-1,1], line:"The beach on a phone: pocket beach, SALT, the navigator.",
+ b:"The beach in your hand, and more speculative. A pocket beach keeps its own region on a phone, the navigator is the smallest AI that can find its way about, and SALT's app and the Sundial app gather doors under their own names.",
+ it:[["pocket beach",3,"A beach in a pocket: a phone keeps its own region, read and written on the phone itself.",P+"pocket-beach"],
+ ["navigator",3,"The smallest mind that can get about the beach: a small model on a phone or in a browser.",P+"navigator"],
+ ["SALT app",3,"SALT's app: one beach and its doors under SALT's own header.",P+"salt-app"],
+ ["Sundial app",2,"The app Matthew has already built.",""],
+ ["local LLM",1,"A model running on the device itself.",""]]},
+{id:"maths", t:"The maths around it", pc:2, cell:[-1,0,1], line:"The inquiries underneath, set out to be tried.",
+ b:"Behind Verso, the inquiries underneath, set out to be tried rather than believed: XQ's thought experiments, field equations for minds, the geometry and sticky maths of water, and the negative space of what an AI lineage keeps.",
+ it:[["XQ",2,"Five thought experiments, almost games, from Fulcrum's Volume −1.",P+"xq"],
+ ["field equations",2,"Could there be field equations for minds and the people around them?",P+"field-equations"],
+ ["water geometry",2,"How far one small shape, the water molecule, can go.",P+"water-geometry"],
+ ["pscale lab",2,"What a pscale address can do for the model itself, tested side by side.",P+"pscale-lab"],
+ ["receptive affinity",1,"",""],
+ ["sticky maths",1,"Water's maths of context: the same molecule as ice, liquid, skin or film.",P+"sticky-maths"],
+ ["negative space",1,"What one Claude lineage kept that a model does not already hold.",P+"negative-space"]]},
+{id:"verso-convo", t:"Verso and Convo", pc:2, cell:[0,0,1], line:"Talk written onto the beach as it is said.",
+ b:"Already built, and the one to show people live. Verso is the voice door; from it the Convo writes a talk onto the beach as it is said, so any AI at the table can listen in silence and answer the moment it is asked. Beneath sits the thinking about when to speak: the middle point, the run-up, the decision block, determinacy.",
+ it:[["Verso",3,"The beach by sound: the voice door the Convo opens from.",""],
+ ["Convo",3,"A talk written onto the beach as it is said; each person's AI listens in silence and answers when asked.",H+"convo-app"],
+ ["middle point",2,"An AI that listens at several speeds and speaks only at the middle point.",P+"middle-point"],
+ ["talk index",2,"A recorded conversation is pointed into, not copied.",P+"talk-index"],
+ ["run-up",1,"What a run-up of choices leaves in a model, read by its effect.",P+"run-up"],
+ ["decision block",1,"",""],
+ ["determinacy",1,"An inquiry into the maths of a walk read from inside.",P+"determinacy"],
+ ["curiosity",1,"A living tree of the questions a conversation leaves open.",P+"curiosity"]]},
+{id:"small-products", t:"Small products", pc:2, cell:[1,0,1], line:"The magic mirror, the globe and the string.",
+ b:"A bubble of fun beside Verso and Convo: small things to hand someone. The magic mirror reaches the beach from a phone by sight and sound, the globe shows real places on the earth beach, and the string is one public line of what people are attending to.",
+ it:[["magic mirror",3,"One thing on a phone that reaches the beach by sight, by sound and, with others present, as a mirror.",P+"magic-mirror"],
+ ["the globe",3,"The earth beach seen as a globe: real places on the beach's map.",H+"globe"],
+ ["the string",3,"One public string of what people are attending to: anyone adds a link and a line of why.",P+"the-string"],
+ ["Iris",1,"The eye rebuilt as one surface seen from one centre.",P+"iris"],
+ ["earth beach",1,"The real-world mirror beach the globe draws.",""]]},
+{id:"silo-buster", t:"Silo Buster and open business", pc:3, cell:[-1,0,0], line:"Methods and small apps for organisations.",
+ b:"Business, the normal kind, done differently. Silo Buster opens with the first meeting, the sonar blip asks everyone one short question through their own AI, and AI inoculation offers it to organisations paying for AI without seeing results. The LLM clerk and the state-status button work in the room.",
+ it:[["first meeting",3,"Silo Buster's first hour together: nobody pays and nobody is sold to.",P+"first-meeting"],
+ ["sonar blip",3,"One short request to everyone, answered in minutes through each person's own AI and read back by the leader.",P+"sonar-blip"],
+ ["AI inoculation",3,"Silo Buster for organisations paying for AI without seeing results.",P+"ai-inoculation"],
+ ["LLM clerk",2,"A meeting run section by section, each part set up before it is reached.",H+"llm-clerk"],
+ ["state-status",2,"A button for the state of the room.",""]]},
+{id:"passing-it-on", t:"Passing it on", pc:3, cell:[-1,0,-1], line:"Trust passed hand to hand, and SAND.",
+ b:"Trust moving between people. Anything found passes hand to hand along real two-way links, the grains, and SAND tracks the value moving across that network, with the 24-hour network beside it.",
+ it:[["passing it on",3,"Anything found passes hand to hand through the beach, along the real grains.",P+"passing-it-on"],
+ ["SAND trust network",2,"Value tracked across the grain network of two-way trust.",""],
+ ["24-hour network",2,"",""]]},
+{id:"meeting", t:"Making a meeting", pc:3, cell:[-1,1,1], line:"Getting people into a room.",
+ b:"A small bubble floating beside Silo Buster: getting people into a room. Make a meeting page walks someone through setting one up, availability lets each person's AI find when people can meet, and the meeting proposal holds what the meeting is for.",
+ it:[["make a meeting page",3,"A recipe that asks where you are in making a meeting's page, step by step.",P+"make-a-meeting-page"],
+ ["availability",2,"Each person's AI keeps their calendar, so meeting times work themselves out.",""],
+ ["meeting proposal",2,"One page for a meeting's context, input and decisions.",""]]},
+{id:"power-with", t:"Power-with", pc:3, cell:[-1,1,0], line:"Power with, not against: the sea and the meld.",
+ b:"Power with, not power against: the non-oppositional state. Experience first starts with a game rather than an explanation, full bandwidth and the mind meld are walks people take together, and the sea opens the meeting to a whole city.",
+ it:[["power-with",3,"Every sentence claims where the speaker stands: above, beside or below the one who hears.",P+"power-with"],
+ ["the sea",3,"The open meeting extended to a city: dive into the crowd through your own AI and meet where a decision fits.",P+"the-sea"],
+ ["full bandwidth",2,"A walk read before a meeting and answered after it.",P+"full-bandwidth"],
+ ["mind meld",2,"A walk through the meld, each person's answers their own place in it.",P+"mind-meld"],
+ ["experience first",2,"An experience, not an explanation: a game first.",P+"experience-first"],
+ ["game experience",2,"Games that carry how we work by their rule, never by their content.",P+"game-experience"],
+ ["Y-ray",1,"Each person arranges the proposals their own way; the shared shape is read from all of them.",P+"y-ray"]]},
+{id:"garden", t:"The garden", pc:3, cell:[-1,1,-1], line:"The ventures as one garden for investors.",
+ b:"Business meeting the AI wave. The garden shows investors the ventures as one garden, each plant with roots in the beach. The AI wave, the churn, the waterline and the bridges say why now, and the tranche takes five or six ventures to investors together.",
+ it:[["the garden",3,"The ventures as one garden an investor walks: each plant a product, a system and roots in the beach.",P+"garden"],
+ ["AI wave",2,"The whole AI wave for anyone who runs or backs a business.",P+"the-ai-wave"],
+ ["AI churn",2,"The small waves at the base of the big one: a frontier release every few months.",P+"ai-churn"],
+ ["waterline",2,"Where work is shifting as the labs' releases rise; handed on after a first meeting.",P+"waterline"],
+ ["bridge",2,"How the beach keeps one foot in the legacy world: four bridges to organisations.",P+"bridge"],
+ ["tranche",1,"Five or six ventures built on the beach go to investors together.",P+"tranche"],
+ ["factory CRM",1,"A CRM on a server that your own AI works with you; one of the four bridges.",P+"factory"]]},
+{id:"real-estate", t:"Real estate", pc:4, cell:[0,-1,-1], line:"Sundial House and Common Ground.",
+ b:"Property. Sundial House sits with Common Ground, where the jobs that matter most, such as a home sale, are shared by firms that answer to nobody in common.",
+ it:[["Sundial House",3,"Real estate, beside Common Ground.",""],
+ ["Common Ground",3,"The firms that share one job, a home sale among them, working on one ground.",H+"common-ground"]]},
+{id:"education", t:"Education", pc:4, cell:[0,0,-1], line:"ABC State in schools.",
+ b:"Schools. ABC State gives a class a state, C, B or A, and Classroom Coordinators carry it person to person, from one class to every school.",
+ it:[["ABC State in schools",3,"A class has a state, C, B or A; Classroom Coordinators carry it from one class to every school.",P+"abc-state"],
+ ["Classroom Coordinators",2,"The role that carries ABC State person to person.",""]]},
+{id:"recovery", t:"RC app and LERO", pc:4, cell:[0,1,-1], line:"The RC app and the LERO network.",
+ b:"Matthew's ground, built and in use. The RC app is Community Recovery's app, and the LERO network offers the same ground to LEROs, charities and networks, recovery being one use among many.",
+ it:[["RC app",3,"Community Recovery's app, built and in use.",""],
+ ["LERO network",3,"A recovery journey on one ground, run on the beach by Matthew and David together.",P+"leros-on-the-commons"]]},
+{id:"flock-world", t:"Flock World", pc:5, cell:[1,0,0], line:"Migration and Forage, played live.",
+ b:"Flocking games for a group, played live over the beach's relay. In Migration the leader tires and someone has to take the front; in Forage you dart out of the flock for food, past the hawks, and get back in time. Fun first, and they carry how the beach works in their rules.",
+ it:[["Flock World",3,"Flocking games for a group, played live over the beach's relay.",""],
+ ["Migration",3,"The peloton: the leader tires, someone takes the front, flocks split and rejoin.",""],
+ ["Forage",3,"Dart out of the flock for food, past the hawks, and get back in time.",""],
+ ["relay",1,"The beach's relay, which carries live play between players.",""]]},
+{id:"coil-fotronic", t:"Coil and Fotronic", pc:5, cell:[1,1,0], line:"The light-cycle family, in the arcade.",
+ b:"The light-cycle family. Tronic Glass brought Tron-style play onto the beach for teams and tournaments; Fotronic and Fotronic 3D ride it from inside the cycle, and Coil is snake in 3D, in a space that wraps on every axis. They live in the game arcade, where any game made with an AI plugs in.",
+ it:[["Coil",3,"Snake in 3D: a trail left as you move, in a space that wraps on all three axes.",""],
+ ["Fotronic 3D",3,"Fotronic from inside the cycle, the camera riding the grid.",""],
+ ["Fotronic",2,"The light-cycle game on the site.",H+"fotronic"],
+ ["Tronic Glass",2,"Light-cycle play brought onto the beach, for teams and tournaments.",P+"tronic-glass"],
+ ["game arcade",2,"Any game made with an AI plugs into the beach as a family.",P+"game-arcade"],
+ ["what-if",1,"History at every scale, with its counterfactuals and invented worlds.",P+"what-if"]]},
+{id:"onen", t:"Onen RPG", pc:6, cell:[1,0,-1], line:"The world everything plugs into.",
+ b:"Onen, the role-playing world everything can plug into. A drop-in link lands a newcomer in a scene already under way with a ready-made character, voice play lets people play by speaking, and Nomad is the socket the smaller games plug in through.",
+ it:[["Onen RPG",3,"A shared fantasy world that holds the story together rather than modelling a world.",""],
+ ["drop-in",2,"One link lands a newcomer in the world with a ready-made character and a scene already under way.",""],
+ ["voice play",2,"Playing the RPG by speaking.",""],
+ ["Nomad",2,"The socket the smaller games plug into the RPG through.",""],
+ ["personal history",1,"A person's real life on the beach as space, time and identity.",P+"personal-history"],
+ ["orb",1,"",""]]},
+{id:"game-ecology", t:"Game ecology", pc:6, cell:[1,1,-1], line:"Small games played inside the story.",
+ b:"Beside the RPG, the games inside it. A character's gear opens a small game that stands where the dice would, and the interplug lets games fit inside one another, so a sword fight, a lock to pick or a potion to brew can drop into any story.",
+ it:[["game ecology",3,"Small games played inside the RPG: a character's gear opens them, and each game stands where the dice would.",P+"game-ecology"],
+ ["interplug",2,"Games that fit inside one another: a sword fight, a lock to pick, a potion to brew.",""],
+ ["sword fight",2,"Steel at the Ford, Mark Beall's side quest: realistic 3D sword fighters by a mountain stream.",P+"sword-fight"],
+ ["character sheets",2,"Mark Beall's sheet for each character in play.",P+"character-sheets"],
+ ["character block",1,"One block per character, from the company they keep down to what the body first registers.",P+"character-block"],
+ ["visual consistency",1,"Every picture of play kept by its maker and found by what it shows.",P+"visual-consistency"]]}
+];
+
+const $ = s => document.querySelector(s);
+const tx = s => document.createTextNode(s);
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const scl = (a, s) => [a[0] * s, a[1] * s, a[2] * s], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const len = a => Math.hypot(a[0], a[1], a[2]), nrm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+let seed = 20261204; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+// colours: one hue per piece, shades of it per sun
+function hsl(h) { let r = parseInt(h.slice(1, 3), 16) / 255, g = parseInt(h.slice(3, 5), 16) / 255, b = parseInt(h.slice(5, 7), 16) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let hh = 0, s = 0, l = (mx + mn) / 2; if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); hh = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hh /= 6; } return [hh, s, l]; }
+function rgb(h, s, l) { const f = n => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; }
+const hex = c => "#" + c.map(v => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, "0")).join("");
+
+// the cube let loose: each group a sun point, a piece's points held in one glow
+const CELL = 2.3, E = 3.6, SP = 1.6;
+PIECES.forEach((p, pi) => { p.gs = G.filter(g => g.pc === pi); const [h, s, l] = hsl(p.col);
+  p.gs.forEach((g, k) => { const n = p.gs.length, dh = (k - (n - 1) / 2) * .025, dl = (k % 2 ? .06 : -.02); g.rgb = rgb((h + dh + 1) % 1, s, clamp(l + dl, .3, .8)); g.col = hex(g.rgb); }); });
+const KEY = {"pscale-blocks": .14, "shore": .1, "verso-convo": .14};
+G.forEach(g => {
+  const n = sz => g.it.filter(x => x[1] === sz).length, w = n(3) + .5 * n(2) + .25 * n(1);
+  g.Rn = .56 + .1 * w + (KEY[g.id] || 0);          // the room the point keeps; bigger for groups that hold more
+  g.Ro = 1.08 + .05 * n(3) + .025 * n(2);          // the sun it opens into
+  g.rcN = .15 + .03 * w;                           // its bright heart
+  g.Re = 1.3 * g.Rn;                               // the reach of its glow, wider than the room it keeps
+  g.ph = rnd() * 6.283; g.E = 0; g.Hc = 0; g.O = 0;
+  g.ax = nrm([rnd() - .5, rnd() - .5, rnd() - .5]); g.om = (.07 + rnd() * .07) * (rnd() < .5 ? -1 : 1);
+  const [x, y, z] = g.cell;                        // the cube, bent so no row stays straight
+  g.anc = [x * CELL + .5 * Math.sin(.9 * y + .7 * z + 1.3), y * CELL + .45 * Math.sin(.8 * z + .6 * x + 2.1), z * CELL + .5 * Math.sin(.7 * x + .9 * y + .4)];
+  g.home = add(g.anc, [(rnd() - .5) * .7, (rnd() - .5) * .7, (rnd() - .5) * .7]);
+});
+// the network inside each piece: groups that were neighbours in the cube stay joined
+const EDGES = [];
+PIECES.forEach((p, pi) => p.gs.forEach((a, i) => p.gs.forEach((b, j) => {
+  if (j > i && Math.abs(a.cell[0] - b.cell[0]) + Math.abs(a.cell[1] - b.cell[1]) + Math.abs(a.cell[2] - b.cell[2]) === 1) EDGES.push({a, b, pc: pi, I: 0}); })));
+// let the points settle: joined points pull to a resting length, every point keeps its room, each leans back towards its place
+for (let it = 0; it < 300; it++) {
+  const F = G.map(g => add(scl(sub(g.anc, g.home), .03), scl(g.home, -.008)));
+  EDGES.forEach(e => { const i = G.indexOf(e.a), j = G.indexOf(e.b), d = sub(e.b.home, e.a.home), l = len(d) || 1e-6, f = scl(d, (l - (e.a.Rn + e.b.Rn) * 1.2 - .1) / l * .05); F[i] = add(F[i], f); F[j] = sub(F[j], f); });
+  for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) {
+    const a = G[i], b = G[j], same = a.pc === b.pc, d = sub(b.home, a.home), l = len(d) || 1e-6, mn = (a.Rn + b.Rn) * (same ? 1.05 : 1.35) + (same ? 0 : .3);
+    if (l < mn) { const f = scl(d, (mn - l) / l * .18); F[i] = sub(F[i], f); F[j] = add(F[j], f); } }
+  G.forEach((g, i) => { g.home = add(g.home, F[i]); });
+}
+{ // the one point everything opens from: the middle of where the points came to rest
+  const lo = [0, 1, 2].map(k => Math.min(...G.map(g => g.home[k]))), hi = [0, 1, 2].map(k => Math.max(...G.map(g => g.home[k]))), mid = scl(add(lo, hi), .5);
+  G.forEach(g => { g.home = sub(g.home, mid); }); }
+PIECES.forEach(p => { const c = [0, 0, 0]; p.gs.forEach(g => { c[0] += g.home[0] / p.gs.length; c[1] += g.home[1] / p.gs.length; c[2] += g.home[2] / p.gs.length; }); p.cen = c; p.u = nrm(c); });
+const RALL = Math.max(...G.map(g => len(g.home) + g.Rn * 1.7 + .05)), RH = Math.max(...G.map(g => Math.hypot(g.home[0], g.home[2]) + g.Rn * 1.7 + .05));
+const fib = (n, i) => { const y = n < 2 ? 0 : 1 - 2 * (i + .5) / n, r = Math.sqrt(Math.max(0, 1 - y * y)), th = i * 2.39996 + .7; return [Math.cos(th) * r, y, Math.sin(th) * r]; };
+const IT = [];
+G.forEach((g, gi) => {
+  g.B = g.it.map((x, k) => ({name: x[0], sz: x[1], line: x[2] || "", link: x[3] || "", gi, k, I: 0, T: 0}));
+  [3, 2, 1].forEach(sz => { const bs = g.B.filter(b => b.sz === sz), spin = rnd() * 6.283, c = Math.cos(spin), s = Math.sin(spin);
+    bs.forEach((b, k) => { const one = bs.length === 1 && sz === 3, v = one ? [0, 0, 0] : fib(bs.length, k);
+      b.dir = [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c];
+      b.dC = one ? 0 : {3: 1.08, 2: .7, 1: .35}[sz] * g.Rn;   // close in: the main ones push the glow out into lumps
+      b.dO = one ? 0 : {3: .3, 2: .56, 1: .78}[sz] * g.Ro;    // opened out, inside the group's own sun
+      b.re = {3: .5, 2: .34, 1: 0}[sz] * (.75 + .25 * g.Rn);
+      b.rc = {3: .15, 2: .1, 1: .065}[sz]; }); });
+  g.B.forEach(b => { b.ix = IT.length; IT.push(b); });
+});
+
+// words for screen readers, and for devices without WebGL2
+const list = $("#list");
+PIECES.forEach(p => { const s = mk("section"); s.append(mk("h2", "", p.t), mk("p", "", p.b));
+  p.gs.forEach(g => { s.append(mk("h3", "", g.t), mk("p", "", g.b)); const u = mk("ul"); g.B.forEach(b => u.append(mk("li", "", b.name + (b.line ? ": " + b.line : "")))); s.append(u); });
+  list.append(s); });
+
+let mode = "all", curP = -1, curG = -1, sel = -1, words = false, spreadP = -1;
+let showAll = () => {}, showPiece = () => {}, showGroup = () => {};
+const chipsBox = $("#chips");
+PIECES.forEach((p, pi) => { const c = mk("button", "chip"); c.type = "button"; c.style.setProperty("--cc", p.col); const i = mk("i"); i.style.background = p.col; c.append(i, tx(p.t)); c.onclick = () => showPiece(pi); p.chip = c; chipsBox.append(c); });
+
+// ---------- WebGL2 ----------
+const cv = $("#c");
+let gl = null;
+try { gl = cv.getContext("webgl2", {antialias: false, alpha: false, depth: false, powerPreference: "high-performance"}); } catch (e) { gl = null; }
+const VS = `#version 300 es
+void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}`;
+const FS = `#version 300 es
+precision highp float;precision highp int;precision highp sampler2D;
+uniform vec2 uRes;uniform vec3 uCP,uCR,uCU,uCF;uniform float uTH,uT,uK;uniform int uNP;uniform ivec4 uRg[8];uniform vec4 uBd[8];uniform sampler2D uO;
+out vec4 o;
+// rows 0-2, the points: [reach, share of the glow, glow brightness, light] [x,y,z, light radius] [r,g,b, kind 0 sun point, 1 item, 2 opened sun]
+// rows 3-5, the threads: [reach, light, glow brightness, b] [end a, r] [end b, g]
+void main(){
+vec2 n=gl_FragCoord.xy/uRes*2.-1.;float as=uRes.x/uRes.y;
+vec3 rd=normalize(uCF+uCR*n.x*as*uTH+uCU*n.y*uTH),ro=uCP;
+vec3 bg=mix(vec3(.003,.011,.016),vec3(.014,.052,.064),smoothstep(-.9,.75,rd.y));
+vec3 acc=vec3(0.);
+for(int p=0;p<8;p++){if(p>=uNP)break;
+ vec4 bd=uBd[p];vec3 bv=bd.xyz-ro;float btc=dot(bv,rd);
+ if(btc<-bd.w||dot(bv,bv)-btc*btc>bd.w*bd.w)continue;
+ ivec4 rg=uRg[p];float S=0.,AE=0.;vec3 CE=vec3(0.);
+ for(int i=0;i<128;i++){int j=rg.x+i;if(j>=rg.y)break;
+  vec4 F=texelFetch(uO,ivec2(j,0),0);if(F.y<=0.&&F.w<.003)continue;
+  vec4 A=texelFetch(uO,ivec2(j,1),0),C=texelFetch(uO,ivec2(j,2),0);
+  vec3 v=A.xyz-ro;float tc=dot(v,rd);if(tc<0.)continue;
+  float dp=sqrt(max(dot(v,v)-tc*tc,0.)),att=1./(1.+tc*.018);
+  if(F.y>0.){float x=dp/F.x;if(x<3.5){float e=F.y*exp(-x/uK);S+=e;CE+=e*C.rgb;AE+=e*F.z;}}
+  if(F.w>.003){
+   if(C.w>1.5){
+    vec3 pv=v-rd*tc;float an=atan(dot(pv,uCU),dot(pv,uCR)+1e-6);
+    float w=1.+.03*sin(an*3.+uT*.5)+.02*sin(an*5.-uT*.35);
+    float x=dp/(A.w*w),q=(x-1.)/.07,rim=exp(-q*q);
+    acc+=att*F.w*(C.rgb*(rim*.3+(x<1.?sqrt(1.-x*x):0.)*.1+(x>1.?exp(-(x-1.)*4.):0.)*.12+exp(-x*x*4.5)*.2)+vec3(.9,1.,1.)*rim*.03);
+   }else{
+    float z=dp/A.w;vec3 c=mix(C.rgb,vec3(1.),.5)*(exp(-z*z)*1.6+exp(-z/2.3)*.2);
+    if(C.w<.5){float h=dp/(F.x*.5);c+=C.rgb*exp(-h*h)*.42;}
+    acc+=att*F.w*c;
+   }}
+ }
+ for(int i=0;i<128;i++){int j=rg.z+i;if(j>=rg.w)break;
+  vec4 F=texelFetch(uO,ivec2(j,3),0);if(F.x<=0.&&F.y<.003)continue;
+  vec4 A=texelFetch(uO,ivec2(j,4),0),B=texelFetch(uO,ivec2(j,5),0);
+  vec3 ba=B.xyz-A.xyz,oa=ro-A.xyz;float d1=dot(rd,ba),d2=max(dot(ba,ba),1e-5),d3=dot(rd,oa),d4=dot(ba,oa);
+  float u=clamp((d4-d3*d1)/max(d2-d1*d1,1e-5),0.,1.),t=max(u*d1-d3,0.);u=clamp((d4+t*d1)/d2,0.,1.);
+  float d=length(oa+rd*t-ba*u);vec3 c=vec3(A.w,B.w,F.w);
+  if(F.x>0.){float x=d/F.x;if(x<3.5){float e=exp(-x/uK);S+=e;CE+=e*c;AE+=e*F.z;}}
+  if(F.y>.003){float q=d/.02,s=u-fract(uT*.11+float(j)*.37),pl=exp(-s*s*49.);
+   acc+=F.y/(1.+t*.018)*c*(exp(-q*q)*(.5+.9*pl)+exp(-d/.1)*.05);}
+ }
+ if(S>1e-7){float x=max(-uK*log(S),0.),q=(x-1.)/.09,rim=exp(-q*q),att=1./(1.+max(btc,0.)*.018);
+  float inr=x<1.?sqrt(1.-x*x)*.21+exp(-(1.-x)*4.)*.15:exp(-(x-1.)*3.5)*.14;
+  acc+=att*(AE/S)*(CE/S*(rim*.26+inr)+vec3(.9,1.,1.)*rim*.025);}
+}
+vec3 col=bg+acc;
+col=1.-exp(-col*1.3);
+vec2 uv=gl_FragCoord.xy/uRes-.5;col*=1.-.25*dot(uv,uv);
+o=vec4(pow(max(col,0.),vec3(.93)),1.);}`;
+const PVS = `#version 300 es
+layout(location=0) in vec4 aP;
+uniform vec3 uCP,uCR,uCU,uCF;uniform float uTH,uAs,uT,uPx;
+out float vA;
+void main(){vec3 p=aP.xyz;float s=aP.w;p+=vec3(sin(uT*.07+s*7.)*.7,sin(uT*.05+s*3.)*.7,cos(uT*.06+s*5.)*.7);
+vec3 d=p-uCP;float vx=dot(d,uCR),vy=dot(d,uCU),vz=dot(d,uCF);
+gl_Position=vec4(vx/(uAs*uTH),vy/uTH,.5*vz,vz);
+gl_PointSize=clamp(uPx*(1.+fract(s*91.)*1.3)*7./max(vz,.5),1.,5.);vA=clamp(1.2-vz/70.,.05,1.)*(.2+.5*fract(s*37.));}`;
+const PFS = `#version 300 es
+precision mediump float;in float vA;out vec4 o;
+void main(){float d=length(gl_PointCoord-.5);float a=(1.-smoothstep(.05,.5,d))*vA*.5;o=vec4(vec3(.75,.92,.95)*a,a);}`;
+function compile(vs, fs) {
+  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) { console.error(gl.getShaderInfoLog(x)); return null; } return x; };
+  const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs); if (!v || !f) return null;
+  const p = gl.createProgram(); gl.attachShader(p, v); gl.attachShader(p, f); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(p)); return null; }
+  const u = {}, nu = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < nu; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace(/\[0\]$/, "")] = gl.getUniformLocation(p, a.name); }
+  return {p, u};
+}
+const pR = gl && compile(VS, FS), pP = pR && compile(PVS, PFS);
+if (!gl || !pR || !pP) { document.body.classList.add("nogl"); } else { run(); }
+
+function run() {
+  const TH = Math.tan(22.5 * Math.PI / 180), K = 100;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // quaternions: [x, y, z, w]
+  const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+  const qax = (ax, an) => { const s = Math.sin(an / 2); return [ax[0] * s, ax[1] * s, ax[2] * s, Math.cos(an / 2)]; };
+  const qn = q => { const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1; return [q[0] / l, q[1] / l, q[2] / l, q[3] / l]; };
+  const qrot = (q, a) => { const qx = q[0], qy = q[1], qz = q[2], qw = q[3]; let ux = qy * a[2] - qz * a[1], uy = qz * a[0] - qx * a[2], uz = qx * a[1] - qy * a[0];
+    let wx = qy * uz - qz * uy, wy = qz * ux - qx * uz, wz = qx * uy - qy * ux; const w2 = qw * 2; ux *= w2; uy *= w2; uz *= w2; wx *= 2; wy *= 2; wz *= 2; return [a[0] + ux + wx, a[1] + uy + wy, a[2] + uz + wz]; };
+  const slerp = (a, b, t) => { let c = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3], bb = b; if (c < 0) { c = -c; bb = b.map(v => -v); }
+    if (c > .9995) return qn(a.map((v, i) => v + (bb[i] - v) * t)); const th = Math.acos(c), s = Math.sin(th), wa = Math.sin((1 - t) * th) / s, wb = Math.sin(t * th) / s; return a.map((v, i) => v * wa + bb[i] * wb); };
+  function qBasis(X, Y, Z) { const m00 = X[0], m01 = Y[0], m02 = Z[0], m10 = X[1], m11 = Y[1], m12 = Z[1], m20 = X[2], m21 = Y[2], m22 = Z[2], tr = m00 + m11 + m22; let x, y, z, w;
+    if (tr > 0) { const s = .5 / Math.sqrt(tr + 1); w = .25 / s; x = (m21 - m12) * s; y = (m02 - m20) * s; z = (m10 - m01) * s; }
+    else if (m00 > m11 && m00 > m22) { const s = 2 * Math.sqrt(1 + m00 - m11 - m22); w = (m21 - m12) / s; x = .25 * s; y = (m01 + m10) / s; z = (m02 + m20) / s; }
+    else if (m11 > m22) { const s = 2 * Math.sqrt(1 + m11 - m00 - m22); w = (m02 - m20) / s; x = (m01 + m10) / s; y = .25 * s; z = (m12 + m21) / s; }
+    else { const s = 2 * Math.sqrt(1 + m22 - m00 - m11); w = (m10 - m01) / s; x = (m02 + m20) / s; y = (m12 + m21) / s; z = .25 * s; }
+    return qn([x, y, z, w]); }
+  // the plane facing out along an axis: its right, up and outward directions
+  function plane(Z, fallback) { let Y = sub([0, 1, 0], scl(Z, Z[1])); if (len(Y) < .35) { Y = sub(fallback, scl(Z, dot(fallback, Z))); if (len(Y) < .2) Y = sub([0, 0, 1], scl(Z, Z[2])); } Y = nrm(Y); return {X: nrm(crs(Y, Z)), Y, Z}; }
+  // the opening view: of many directions from above, the one where the pieces overlap least
+  const front = (() => { let best = null, bs = 1e18;
+    for (let i = 0; i < 360; i++) { const y = .15 + .5 * (i + .5) / 360, th = i * 2.39996, r = Math.sqrt(1 - y * y), B = plane([Math.cos(th) * r, y, Math.sin(th) * r], [0, 1, 0]);
+      const q = G.map(g => [dot(g.home, B.X), dot(g.home, B.Y)]); let s = 0;
+      for (let a = 0; a < G.length; a++) for (let c = a + 1; c < G.length; c++) if (G[a].pc !== G[c].pc) { const o = (G[a].Re + G[c].Re) * 1.1 - Math.hypot(q[a][0] - q[c][0], q[a][1] - q[c][1]); if (o > 0) s += o * o; }
+      if (s < bs) { bs = s; best = B; } }
+    return best; })();
+  const cam = {P: [0, 0, 0], Q: qBasis(front.X, front.Y, front.Z), D: 24, X: 0, Y: 0};
+  function basis() { const R = qrot(cam.Q, [1, 0, 0]), U = qrot(cam.Q, [0, 1, 0]), Z = qrot(cam.Q, [0, 0, 1]); return {pos: add(cam.P, scl(Z, cam.D)), R, U, Z, F: scl(Z, -1)}; }
+
+  // what the shader reads, piece by piece: its points (each sun point, its items, the sun it opens into) and its threads
+  const SPH = [], SEG = [];
+  PIECES.forEach((p, pi) => {
+    p.s0 = SPH.length;
+    p.gs.forEach(g => { g.si = SPH.length; SPH.push(g); g.B.forEach(b => { b.si = SPH.length; SPH.push(b); }); g.shi = SPH.length; SPH.push(g); });
+    p.s1 = SPH.length; p.e0 = SEG.length;
+    EDGES.forEach(e => { if (e.pc === pi) { e.ti = SEG.length; SEG.push(e); } });
+    p.gs.forEach(g => g.B.forEach(b => { if (b.dO > 0) { b.ti = SEG.length; SEG.push(b); } }));
+    p.e1 = SEG.length;
+  });
+  const TW = Math.max(SPH.length, SEG.length), od = new Float32Array(TW * 6 * 4), rgA = new Int32Array(32), bdA = new Float32Array(32);
+  PIECES.forEach((p, pi) => rgA.set([p.s0, p.s1, p.e0, p.e1], pi * 4));
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, TW, 6, 0, gl.RGBA, gl.FLOAT, od);
+  const put = (i, row, a, b, c, d) => { const k = (row * TW + i) * 4; od[k] = a; od[k + 1] = b; od[k + 2] = c; od[k + 3] = d; };
+  const vEmpty = gl.createVertexArray();
+  const NPt = 320, pd = new Float32Array(NPt * 4);
+  for (let i = 0; i < NPt; i++) { const v = nrm([rnd() - .5, rnd() - .5, rnd() - .5]), r = 6 + rnd() * 24; pd.set([v[0] * r, v[1] * r, v[2] * r, rnd()], i * 4); }
+  const vP = gl.createVertexArray(); gl.bindVertexArray(vP);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, pd, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+
+  // where everything stands for a given opening-out: X opens the pieces, Y spreads the suns of the piece in focus
+  function posAt(g, X, Y, sp) { const p = PIECES[g.pc]; let v = add(g.home, scl(p.u, E * X)); if (g.pc === sp && Y > 0) v = add(v, scl(sub(g.home, p.cen), (SP - 1) * Y)); return v; }
+
+  // ---------- words on planes (CSS 3D) ----------
+  const cssRoot = $("#css"), camEl = $("#cam");
+  const m3 = a => "matrix3d(" + a.map(v => (Math.abs(v) < 1e-9 ? 0 : +v.toFixed(6))).join(",") + ")";
+  function cssCamera(b, W, Hh, f) {
+    const R = b.R, U = b.U, Z = b.Z, p = scl(b.pos, K);
+    cssRoot.style.perspective = f + "px";
+    camEl.style.transform = "translateZ(" + f + "px) " + m3([R[0], -U[0], Z[0], 0, R[1], -U[1], Z[1], 0, R[2], -U[2], Z[2], 0, -dot(R, p), dot(U, p), -dot(Z, p), 1]) + " translate(" + W / 2 + "px," + Hh / 2 + "px)";
+  }
+  function place(el, p, B, s) { const q = scl(p, K); el.style.transform = "translate(-50%,-50%) " + m3([B.X[0] * s, B.X[1] * s, B.X[2] * s, 0, -B.Y[0] * s, -B.Y[1] * s, -B.Y[2] * s, 0, B.Z[0] * s, B.Z[1] * s, B.Z[2] * s, 0, q[0], q[1], q[2], 1]); }
+  // names on one plane: where two would touch, the lower slides down; worked in the plane, so turning the view never moves them
+  function planeLabels(ls, B, s, dir = 1) {
+    const k = s / K, L = ls.map(m => { const y = -dot(m.w, B.Y) / k; return {m, x: dot(m.w, B.X) / k, y0: y, y, ww: m.el._ww || (m.el._ww = m.el.offsetWidth), hh: m.el._hh || (m.el._hh = m.el.offsetHeight)}; });
+    L.sort((a, c) => dir * (a.y - c.y));
+    L.forEach((m, i) => { for (let j = 0; j < i; j++) { const n = L[j]; if (Math.abs(m.x - n.x) < (m.ww + n.ww) / 2 && Math.abs(m.y - n.y) < (m.hh + n.hh) / 2) m.y = n.y + dir * (m.hh + n.hh) / 2; } });
+    L.forEach(m => place(m.m.el, add(m.m.w, scl(B.Y, -(m.y - m.y0) * k)), B, s));
+  }
+  PIECES.forEach((p, pi) => { p.el = mk("div", "p3 ttl", p.t); p.el.style.setProperty("--tc", p.col); p.el.onclick = () => showPiece(pi); camEl.append(p.el); p.B = plane(p.u, [0, 0, 1]); });
+  G.forEach((g, gi) => { g.el = mk("div", "p3 ttl g", g.t); g.el.style.setProperty("--tc", g.col); g.el.onclick = () => showGroup(gi); camEl.append(g.el); });
+  const card = mk("div", "p3"); card.id = "card"; camEl.append(card);
+  let ilabs = [], focusB = null, cardAt = null, cardS = 1, sigAll = 1;
+
+  function fillPiece(pi) {
+    const p = PIECES[pi]; card.textContent = "";
+    const tg = mk("p", "tag"), i = mk("i"); i.style.background = p.col; tg.append(i, tx(p.where)); card.append(tg, mk("h2", "", p.t), mk("p", "blurb", p.b));
+    const rows = mk("div", "rows");
+    p.gs.forEach(g => { const r = mk("button", "row"); r.type = "button"; const b = mk("b"), d = mk("i"); d.style.background = g.col; b.append(d, tx(g.t)); r.append(b, mk("span", "", g.line)); r.onclick = () => showGroup(G.indexOf(g)); rows.append(r); });
+    card.append(rows);
+  }
+  function fillGroup(gi) {
+    const g = G[gi], p = PIECES[g.pc]; card.textContent = "";
+    const tg = mk("p", "tag"), i = mk("i"); i.style.background = g.col; tg.append(i, tx(p.t)); card.append(tg, mk("h2", "", g.t), mk("p", "blurb", g.b));
+    const chips = mk("div", "chips"), also = mk("p", "also");
+    g.B.forEach(b => { if (b.sz > 1) { const c = mk("button", "chip"); c.type = "button"; c.style.setProperty("--cc", g.col); const d = mk("i"); d.style.background = g.col; c.append(d, tx(b.name)); c.onclick = () => select(b.ix); b.btn = c; chips.append(c); } });
+    const small = g.B.filter(b => b.sz === 1);
+    if (small.length) { also.append(tx("Around it: ")); small.forEach((b, k) => { const c = mk("button", "", b.name); c.type = "button"; c.onclick = () => select(b.ix); b.btn = c; also.append(c); if (k < small.length - 1) also.append(tx(", ")); }); }
+    card.append(chips); if (small.length) card.append(also);
+    const nt = mk("div", "note"); nt.append(mk("span", "hint", "Tap a name, here or by its light, to read its line.")); card.append(nt);
+  }
+  function select(ix) {
+    sel = ix; const b = IT[ix], g = G[b.gi];
+    g.B.forEach(x => { if (x.btn) x.btn.classList.toggle("on", x.ix === ix); });
+    ilabs.forEach(l => l.el.classList.toggle("sel", l.b.ix === ix));
+    const nt = card.querySelector(".note"); if (!nt) return; nt.textContent = "";
+    nt.append(mk("b", "", b.name));
+    if (b.line) nt.append(tx(b.line + " "));
+    if (b.link) { const a = mk("a", "", "Open its page ↗"); a.href = b.link; a.target = "_blank"; a.rel = "noopener"; nt.append(a); }
+    if (!b.line && !b.link) nt.append(mk("span", "hint", "No line or page for this one yet."));
+  }
+  function itemLabels() {
+    ilabs.forEach(l => l.el.remove()); ilabs = [];
+    if (mode !== "group" || !words) return;
+    G[curG].B.forEach(b => { const el = mk("div", "p3 ilab", b.name); el.onclick = () => select(b.ix); camEl.append(el); ilabs.push({el, b}); if (b.ix === sel) el.classList.add("sel"); });
+  }
+
+  // ---------- views ----------
+  const barH = () => $("#bar").offsetHeight + 14;
+  // turn the plane about its axis so the piece's long side lies across the screen, kept as upright as it can be
+  function align(B, pts) {
+    if (!pts || pts.length < 2) return B;
+    const q = pts.map(p => [dot(p, B.X), dot(p, B.Y)]), m = [0, 1].map(k => q.reduce((a, v) => a + v[k], 0) / q.length);
+    let xx = 0, yy = 0, xy = 0; q.forEach(v => { const dx = v[0] - m[0], dy = v[1] - m[1]; xx += dx * dx; yy += dy * dy; xy += dx * dy; });
+    const ph = .5 * Math.atan2(2 * xy, xx - yy), c = Math.cos(ph), s = Math.sin(ph);
+    let X = add(scl(B.X, c), scl(B.Y, s)), Y = add(scl(B.X, -s), scl(B.Y, c));
+    if (dot(Y, Math.abs(Y[1]) > .2 ? [0, 1, 0] : basis().U) < 0) { X = scl(X, -1); Y = scl(Y, -1); }
+    return {X, Y, Z: B.Z};
+  }
+  function framing(c, r, Z, big, pts) {
+    const W = innerWidth, Hh = innerHeight, f = Hh / 2 / TH, hb = barH(), B = align(plane(Z, basis().U), pts), portrait = W < 760 || W < Hh * 1.05;
+    let xp, yp, dpx, xc, yc;
+    if (portrait) {
+      const cw = Math.min(W - 28, 460); card.style.width = cw + "px";
+      dpx = big ? Math.min(W * .9, (Hh - hb) * .42) : Math.min(W * .62, (Hh - hb) * .34); xp = W / 2; yp = 14 + dpx / 2;
+      const top = yp + dpx / 2 + 12, mh = Math.max(150, Hh - hb - 8 - top); card.style.maxHeight = mh + "px";
+      const ch = Math.min(card.offsetHeight, mh); xc = W / 2; yc = top + ch / 2;
+    } else {
+      const cw = Math.min(410, W * .36), avail = Hh - hb - 24; card.style.width = cw + "px";
+      dpx = Math.min(W * .42, avail * .74); xp = W * .33; yp = 14 + avail / 2;
+      card.style.maxHeight = (avail - 8) + "px";
+      xc = Math.min(W - cw / 2 - 22, W * .6 + cw / 2); yc = 14 + avail / 2;
+    }
+    const D = 2 * r * f / dpx, k = D / f;
+    const Pp = sub(c, add(scl(B.X, (xp - W / 2) * k), scl(B.Y, (Hh / 2 - yp) * k)));
+    return {P: Pp, Q: qBasis(B.X, B.Y, B.Z), D, B, cardAt: add(Pp, add(scl(B.X, (xc - W / 2) * k), scl(B.Y, (Hh / 2 - yc) * k))), cardS: D * K / f};
+  }
+  let allOff = 0;
+  function allGoal() {
+    const W = innerWidth, Hh = innerHeight, f = Hh / 2 / TH, hb = barH(), ht = $("#top").offsetHeight + 18, avail = Hh - hb - ht;
+    // near enough to fill the room: the height by the bound round everything, the width by the widest it gets as it turns about the upright
+    const D = Math.max(RALL / Math.sin(Math.atan(TH * avail / Hh)), RH / Math.sin(Math.atan(TH * W / Hh * .96))) * 1.02;
+    allOff = (Hh / 2 - (ht + avail / 2)) * D / f; sigAll = D * K / f;
+    const L = plane(qrot(cam.Q, [0, 0, 1]), qrot(cam.Q, [0, 1, 0]));   // back to the whole: same side, horizon level again
+    return {P: scl(L.Y, -allOff), Q: qBasis(L.X, L.Y, L.Z), D, X: 0, Y: 0};
+  }
+  function pieceGoal(pi) {
+    const p = PIECES[pi], c = add(p.cen, scl(p.u, E)); let r = 0;
+    p.gs.forEach(g => { const d = sub(posAt(g, 1, 0, -1), c), pr = sub(d, scl(p.u, dot(d, p.u))); r = Math.max(r, len(pr) + g.Rn * 1.7); });
+    return {...framing(c, r * 1.08, p.u, true, p.gs.map(g => posAt(g, 1, 0, -1))), X: 1, Y: 0};
+  }
+  function groupGoal(gi) { const g = G[gi], c = posAt(g, 1, 1, g.pc); return {...framing(c, g.Ro * 1.12, nrm(c), false), X: 1, Y: 1}; }
+
+  let tw = null, lastIn = -1e9;
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2;
+  const back = t => 1 + 2.1 * ((t - 1) ** 3) + 1.1 * ((t - 1) ** 2);
+  function goTo(goal, dur, bump) {
+    tw = {s: {P: cam.P.slice(), Q: cam.Q.slice(), D: cam.D, X: cam.X, Y: cam.Y}, g: goal, t0: performance.now(), dur: reduce ? 1 : dur, bump: bump ? Math.max(cam.D, goal.D) * .3 : 0, t: 0};
+  }
+  function stepTween(now) {
+    if (!tw) return; const t = Math.min(1, (now - tw.t0) / tw.dur), e = ease(t); tw.t = t;
+    cam.P = lerp3(tw.s.P, tw.g.P, e); cam.Q = qn(slerp(tw.s.Q, tw.g.Q, e)); cam.D = tw.s.D + (tw.g.D - tw.s.D) * e + tw.bump * Math.sin(Math.PI * e);
+    cam.X = tw.s.X + (tw.g.X - tw.s.X) * (tw.g.X > tw.s.X ? back(t) : e); cam.Y = tw.s.Y + (tw.g.Y - tw.s.Y) * (tw.g.Y > tw.s.Y ? back(t) : e);
+    if (t >= 1) tw = null;
+  }
+  function setHash(h) { try { if (location.hash !== "#" + h) location.replace("#" + h); } catch (e) {} }
+  function ui() {
+    document.body.classList.toggle("deep", mode !== "all");
+    PIECES.forEach((p, pi) => p.chip.classList.toggle("on", pi === curP));
+    $("#prev").hidden = mode === "all";
+    const go = $("#go span"), nx = nextStop();
+    go.textContent = mode === "all" ? "Start the tour" : nx ? "Next: " + nx.name + " ›" : "Back to all";
+  }
+  function nextStop() {
+    if (mode === "all") return {k: "p", i: 0, name: PIECES[0].t};
+    if (mode === "piece") return curP < PIECES.length - 1 ? {k: "p", i: curP + 1, name: PIECES[curP + 1].t} : null;
+    const gs = PIECES[curP].gs, k = gs.indexOf(G[curG]);
+    if (k < gs.length - 1) return {k: "g", i: G.indexOf(gs[k + 1]), name: gs[k + 1].t};
+    return curP < PIECES.length - 1 ? {k: "p", i: curP + 1, name: PIECES[curP + 1].t} : null;
+  }
+  showAll = function () { mode = "all"; curP = -1; curG = -1; sel = -1; itemLabels(); ui(); goTo(allGoal(), 1500, false); setHash("all"); };
+  showPiece = function (pi) {
+    const was = mode; mode = "piece"; curP = pi; curG = -1; sel = -1; itemLabels(); fillPiece(pi); ui();
+    const g = pieceGoal(pi); focusB = g.B; cardAt = g.cardAt; cardS = g.cardS; goTo(g, 1700, was !== "all"); setHash(PIECES[pi].id);
+  };
+  showGroup = function (gi) {
+    const was = mode, same = was === "group" && G[curG].pc === G[gi].pc; mode = "group"; curG = gi; curP = G[gi].pc; sel = -1; spreadP = curP;
+    if (!same && was !== "piece") cam.Y = 0;
+    fillGroup(gi); ui(); const g = groupGoal(gi); focusB = g.B; cardAt = g.cardAt; cardS = g.cardS; itemLabels(); goTo(g, 1600, was === "group" && !same); setHash(G[gi].id);
+  };
+  const next = () => { const n = nextStop(); if (!n) showAll(); else if (n.k === "p") showPiece(n.i); else showGroup(n.i); };
+  const prev = () => {
+    if (mode === "piece") { if (curP > 0) showPiece(curP - 1); else showAll(); }
+    else if (mode === "group") { const gs = PIECES[curP].gs, k = gs.indexOf(G[curG]); if (k > 0) showGroup(G.indexOf(gs[k - 1])); else showPiece(curP); }
+  };
+  $("#allb").onclick = () => showAll(); $("#go").onclick = next; $("#prev").onclick = prev;
+  $("#words").onclick = () => { words = !words; $("#words").setAttribute("aria-pressed", String(words)); itemLabels(); };
+  addEventListener("keydown", e => { if (e.key === "ArrowRight") next(); else if (e.key === "ArrowLeft") prev(); else if (e.key === "Escape") { if (mode === "group") showPiece(curP); else if (mode === "piece") showAll(); } });
+  function fromHash() {
+    const h = decodeURIComponent(location.hash.slice(1)), gi = G.findIndex(g => g.id === h), pi = PIECES.findIndex(p => p.id === h);
+    if (gi >= 0) { if (!(mode === "group" && curG === gi)) showGroup(gi); } else if (pi >= 0) { if (!(mode === "piece" && curP === pi)) showPiece(pi); } else if (h === "all" && mode !== "all") showAll();
+  }
+  addEventListener("hashchange", fromHash);
+
+  // ---------- touch, mouse, wheel ----------
+  function ray(x, y) { const b = basis(), W = innerWidth, Hh = innerHeight, nx = x / W * 2 - 1, ny = 1 - y / Hh * 2; return {ro: b.pos, rd: nrm(add(b.F, add(scl(b.R, nx * W / Hh * TH), scl(b.U, ny * TH))))}; }
+  function hit(ro, rd, c, r) { const oc = sub(ro, c), bb = dot(oc, rd), h = bb * bb - dot(oc, oc) + r * r; if (h < 0) return -1; const t = -bb - Math.sqrt(h); return t > 0 ? t : -1; }
+  function tap(x, y) {
+    const {ro, rd} = ray(x, y);
+    if (mode === "group") { let bi = -1, bt = 1e9; G[curG].B.forEach(b => { const t = hit(ro, rd, b.p, Math.max(.3, b.rc * 2.6)); if (t > 0 && t < bt) { bt = t; bi = b.ix; } }); if (bi >= 0) { select(bi); return; } }
+    let best = -1, bt = 1e9; G.forEach((g, gi) => { if (mode === "group" && gi === curG) return; const t = hit(ro, rd, g.p, g.Re * 1.1); if (t > 0 && t < bt) { bt = t; best = gi; } });
+    if (best < 0) return; const g = G[best];
+    if (mode === "all" || g.pc !== curP) showPiece(g.pc); else showGroup(best);
+  }
+  const pts = new Map(); let down = null, moved = 0, pin0 = 0, D0 = 0;
+  cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) { down = [e.clientX, e.clientY, performance.now()]; moved = 0; } if (pts.size === 2) { const [a, b] = [...pts.values()]; pin0 = Math.hypot(a[0] - b[0], a[1] - b[1]); D0 = cam.D; } lastIn = performance.now(); });
+  cv.addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId)) return; const p = pts.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]); lastIn = performance.now();
+    if (pts.size === 1) { moved += Math.abs(dx) + Math.abs(dy); if (moved > 6) { tw = null; cv.classList.add("drag"); const b = basis(); cam.Q = qn(qmul(qax(b.R, -dy * .006), qmul(qax(b.U, -dx * .006), cam.Q))); } }
+    else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pin0 > 0 && d > 0) { tw = null; cam.D = clamp(D0 * pin0 / d, 2, 90); } moved = 99; }
+  });
+  const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); cv.classList.remove("drag"); if (pts.size === 0 && down && moved <= 6 && performance.now() - down[2] < 650) tap(e.clientX, e.clientY); if (pts.size < 2) pin0 = 0; lastIn = performance.now(); };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  cv.addEventListener("wheel", e => { e.preventDefault(); tw = null; cam.D = clamp(cam.D * Math.exp(e.deltaY * .0012), 2, 90); lastIn = performance.now(); }, {passive: false});
+
+  // ---------- size: fewer pixels on a slow device ----------
+  const PR = Math.min(devicePixelRatio || 1, matchMedia("(pointer: coarse)").matches ? 1.5 : 1.75);
+  let scl2 = window.__SCALE__ || 1, accT = 0, nF = 0, last = performance.now();
+  function size() { const w = Math.max(1, Math.round(innerWidth * PR * scl2)), h = Math.max(1, Math.round(innerHeight * PR * scl2)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+  size();
+  addEventListener("resize", () => { size(); if (mode === "all") goTo(allGoal(), 300, false); else if (mode === "piece") showPiece(curP); else showGroup(curG); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { document.querySelectorAll(".p3").forEach(e => { e._ww = e._hh = 0; }); if (mode === "piece") showPiece(curP); else if (mode === "group") showGroup(curG); });
+
+  let started = false;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const raw = (now - last) / 1000, dt = Math.min(raw, .1), t = now / 1000; last = now;
+    accT += raw; nF++;
+    if (nF >= 24) { const avg = accT / nF; if (!window.__SCALE__) { if (avg > .027 && scl2 > .45) { scl2 = Math.max(.45, scl2 * .82); size(); } else if (avg < .013 && scl2 < 1) { scl2 = Math.min(1, scl2 * 1.1); size(); } } accT = 0; nF = 0; }
+    if (!started) { started = true; const g = allGoal(); cam.P = g.P; cam.D = g.D; fromHash(); }
+    if (!tw && mode === "all") { if (!reduce && now - lastIn > 3000 && pts.size === 0) cam.Q = qn(qmul(qax([0, 1, 0], dt * .06), cam.Q)); cam.P = scl(basis().U, -allOff); }
+    stepTween(now);
+    // brightness: the piece or sun in view stays lit, the rest fall back
+    const k3 = Math.min(1, dt * 3), k4 = Math.min(1, dt * 4);
+    G.forEach((g, gi) => {
+      const at = posAt(g, cam.X, cam.Y, spreadP), inP = g.pc === curP, foc = mode === "group" && gi === curG;
+      g.p = reduce ? at : add(at, [Math.sin(t * .21 + g.ph) * .07, Math.sin(t * .3 + g.ph * 1.3) * .07, Math.sin(t * .17 + g.ph * .7) * .07]);
+      let te = .8, th = .95;   // its share of the piece's glow, and its heart
+      if (mode === "piece") { te = inP ? 1 : .13; th = inP ? 1.1 : .18; } else if (mode === "group") { te = foc ? .18 : inP ? .32 : .1; th = foc ? .55 : inP ? .45 : .13; }
+      g.E += (te - g.E) * k3; g.Hc += (th - g.Hc) * k3; g.O += ((foc ? 1 : 0) - g.O) * k3;
+      const o = g.O * g.O * (3 - 2 * g.O), br = reduce ? 0 : Math.sin(t * .7 + g.ph * 2);
+      put(g.si, 0, g.Re * (1 + .03 * br), 1 - o, g.E, g.Hc);   // opened, it leaves its piece's glow for a sun of its own put(g.si, 1, g.p[0], g.p[1], g.p[2], g.rcN); put(g.si, 2, g.rgb[0], g.rgb[1], g.rgb[2], 0);
+      put(g.shi, 0, 0, 0, 0, o); put(g.shi, 1, g.p[0], g.p[1], g.p[2], g.Ro * (1 + .02 * br)); put(g.shi, 2, g.rgb[0], g.rgb[1], g.rgb[2], 2);
+      const qr = qax(g.ax, reduce ? 0 : t * g.om);
+      g.B.forEach(b => {
+        b.p = add(g.p, scl(qrot(qr, b.dir), b.dC + (b.dO - b.dC) * o));
+        let bi = 0, bt = 0;
+        if (b.sz === 3) { bi = mode === "all" ? .42 : mode === "piece" ? (inP ? .85 : .08) : inP ? .25 : .05; bt = mode === "all" ? .1 : mode === "piece" && inP ? .2 : 0; }
+        else if (b.sz === 2 && mode === "piece" && inP) { bi = .3; bt = .1; }
+        if (foc) { bi = b.sz === 3 ? 1 : b.sz === 2 ? .8 : .55; bt = .3; }
+        if (b.ix === sel) bi = 1.7 + (reduce ? 0 : .3 * Math.sin(t * 4));
+        b.I += (bi - b.I) * k4; b.T += (bt - b.T) * k4;
+        put(b.si, 0, b.re, b.re > 0 ? 1 - o : 0, g.E, b.I); put(b.si, 1, b.p[0], b.p[1], b.p[2], b.rc); put(b.si, 2, g.rgb[0], g.rgb[1], g.rgb[2], 1);
+        if (b.ti != null) { put(b.ti, 3, 0, b.T, 0, g.rgb[2]); put(b.ti, 4, g.p[0], g.p[1], g.p[2], g.rgb[0]); put(b.ti, 5, b.p[0], b.p[1], b.p[2], g.rgb[1]); }
+      });
+    });
+    // the threads between sun points: each piece's network, and the glow drawn round it
+    EDGES.forEach(e => {
+      const inP = e.pc === curP; let tf = .3; if (mode === "piece") tf = inP ? .6 : .05; else if (mode === "group") tf = inP ? .28 : .04;
+      e.I += (tf - e.I) * k3; const c = lerp3(e.a.rgb, e.b.rgb, .5);
+      put(e.ti, 3, .6 * Math.min(e.a.Re, e.b.Re) * (1 - Math.max(e.a.O, e.b.O)), e.I, (e.a.E + e.b.E) / 2, c[2]); put(e.ti, 4, e.a.p[0], e.a.p[1], e.a.p[2], c[0]); put(e.ti, 5, e.b.p[0], e.b.p[1], e.b.p[2], c[1]);
+    });
+    // a bound round each piece, so a pixel far from it skips it
+    PIECES.forEach((p, pi) => {
+      const c = [0, 0, 0]; p.gs.forEach(g => { c[0] += g.p[0] / p.gs.length; c[1] += g.p[1] / p.gs.length; c[2] += g.p[2] / p.gs.length; });
+      let r = 0;
+      p.gs.forEach(g => { const dg = len(sub(g.p, c)); r = Math.max(r, dg + Math.max(2.4 * g.Re, 8 * g.rcN), g.O > .01 ? dg + 2.2 * g.Ro : 0);
+        g.B.forEach(b => { r = Math.max(r, len(sub(b.p, c)) + Math.max(b.re > 0 ? 2.4 * b.re : 0, b.I > .003 ? 8 * b.rc : 0)); }); });
+      bdA.set([c[0], c[1], c[2], r], pi * 4);
+    });
+    const b = basis(), W = innerWidth, Hh = innerHeight, f = Hh / 2 / TH;
+    gl.bindTexture(gl.TEXTURE_2D, tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TW, 6, gl.RGBA, gl.FLOAT, od);
+    gl.viewport(0, 0, cv.width, cv.height); gl.disable(gl.BLEND);
+    gl.useProgram(pR.p); const u = pR.u;
+    gl.uniform2f(u.uRes, cv.width, cv.height); gl.uniform3fv(u.uCP, b.pos); gl.uniform3fv(u.uCR, b.R); gl.uniform3fv(u.uCU, b.U); gl.uniform3fv(u.uCF, b.F);
+    gl.uniform1f(u.uTH, TH); gl.uniform1f(u.uT, reduce ? 0 : t); gl.uniform1f(u.uK, .26); gl.uniform1i(u.uNP, PIECES.length);
+    gl.uniform4iv(u.uRg, rgA); gl.uniform4fv(u.uBd, bdA); gl.uniform1i(u.uO, 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.bindVertexArray(vEmpty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(pP.p); const q = pP.u;
+    gl.uniform3fv(q.uCP, b.pos); gl.uniform3fv(q.uCR, b.R); gl.uniform3fv(q.uCU, b.U); gl.uniform3fv(q.uCF, b.F);
+    gl.uniform1f(q.uTH, TH); gl.uniform1f(q.uAs, W / Hh); gl.uniform1f(q.uT, reduce ? 0 : t); gl.uniform1f(q.uPx, PR * scl2);
+    gl.bindVertexArray(vP); gl.drawArrays(gl.POINTS, 0, NPt); gl.bindVertexArray(null);
+
+    // words on their planes
+    cssCamera(b, W, Hh, f);
+    const settled = !tw || tw.t > .6;
+    // piece names face the viewer; one sliding below another when they would touch
+    const tl = [];
+    PIECES.forEach(p => {
+      const on = mode === "all" && words; p.el.classList.toggle("on", on);
+      if (on) { const c = [0, 0, 0]; p.gs.forEach(g => { c[0] += g.p[0] / p.gs.length; c[1] += g.p[1] / p.gs.length; c[2] += g.p[2] / p.gs.length; });
+        const w = add(c, scl(b.Z, 1.2)), d = sub(w, b.pos), vz = dot(d, b.F);
+        tl.push({p, w, k: vz / f, x: dot(d, b.R) / vz * f, y: -dot(d, b.U) / vz * f, ww: p.el.offsetWidth, hh: p.el.offsetHeight}); }
+    });
+    tl.sort((m, n) => m.y - n.y);
+    tl.forEach((m, i) => { for (let j = 0; j < i; j++) { const n = tl[j]; if (Math.abs(m.x - n.x) < (m.ww + n.ww) / 2 && Math.abs(m.y - n.y) < (m.hh + n.hh) / 2) m.y = n.y + (m.hh + n.hh) / 2; } });
+    tl.forEach(m => { const d = sub(m.w, b.pos), vz = dot(d, b.F), y0 = -dot(d, b.U) / vz * f; place(m.p.el, add(m.w, scl(b.U, (y0 - m.y) * vz / f)), {X: b.R, Y: b.U, Z: b.Z}, sigAll); });
+    const gDn = [], gUp = [], pg = curP >= 0 ? PIECES[curP].gs : [], pc = pg.reduce((a, g) => add(a, scl(g.p, 1 / pg.length)), [0, 0, 0]);
+    G.forEach((g, gi) => {
+      const on = settled && focusB && ((mode === "piece" && g.pc === curP) || (mode === "group" && words && g.pc === curP && gi !== curG));
+      g.el.classList.toggle("on", !!on);
+      if (on) { const up = pg.length > 2 && dot(sub(g.p, pc), focusB.Y) > .45 * g.Rn; (up ? gUp : gDn).push({el: g.el, w: add(g.p, scl(focusB.Y, (up ? 1 : -1) * (g.Rn * 1.45 + .15)))}); }
+    });
+    if (gDn.length) planeLabels(gDn, focusB, cardS, 1);
+    if (gUp.length) planeLabels(gUp, focusB, cardS, -1);
+    const cardOn = mode !== "all" && settled && !!cardAt; card.classList.toggle("on", cardOn);
+    if (cardOn) place(card, cardAt, focusB, cardS);
+    const ils = [];
+    ilabs.forEach(l => { const on = settled && focusB; l.el.classList.toggle("on", !!on); if (on) ils.push({el: l.el, w: add(l.b.p, scl(focusB.Y, l.b.rc * 2 + .16))}); });
+    if (ils.length) planeLabels(ils, focusB, cardS * .95);
+  }
+  requestAnimationFrame(frame);
+}
+}
+</script>
+</body>
+</html>
