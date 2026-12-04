@@ -7,7 +7,7 @@
  * people from it and from nothing else. The keeper's evening pass folds it once
  * a day (pscale-beach-happyseaurchin scripts/earth-census.mjs, run by weft's
  * daily wake); this is that fold, ported line for line, run by the site the
- * moment a page writes a Location line — /welcome, /here, /walk, /connect — so
+ * moment a page writes a Location line — /welcome, /here, /walk, /connect, /sea — so
  * a person who stands is on the globe within seconds, not the next evening.
  * Re-port, never fork: a change to the fold lands in the script first.
  *
