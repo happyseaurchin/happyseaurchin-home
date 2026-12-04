@@ -91,6 +91,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [look-js](look-js.md) | `look.js` | a maker's look, worn by any page that draws a family (29 Oct 2026, lane look.1; |
 | [loom](loom.md) | `loom.html` | the loom (27 Oct 2026), at `/loom`: |
 | [magic-mirror](magic-mirror.md) | `magic-mirror.html` | the magic-mirror proposal (16 Nov 2026), at `/magic-mirror`, its snazzy view, which its law names at 6 (`/proposal/magic-mirror` is its standard view,… |
+| [market-gaps](market-gaps.md) | `market-gaps.html` | the market-gaps proposal (4 Dec 2026, keel's thread 163 to weft), at `/market-gaps`, the crafted view of `spine:market-gaps` (`/proposal/market-gaps` its standard view): Matthew Bushell's map of every door into the beach set against what the world already sells, keel's page put up with its six decisions and 114 doors answerable, opening on the plex drawn small and the decisions, everything else in drop-downs |
 | [met](met.md) | `met.html` | a meeting after the hour, its standard view (9 Nov 2026, lane meeting.link; |
 | [middle-point](middle-point.md) | `middle-point.html` | the middle-point proposal (3 Nov 2026), at `/middle-point`, its snazzy view, which its law names at 6 (`/proposal/middle-point` is its standard view, … |
 | [mind-meld](mind-meld.md) | `mind-meld.html` | the mind-meld walk (10 Nov 2026), at `/mind-meld`, its crafted page, which its law names at 6 (`/walk/mind-meld` draws the same family plainly, from i… |
