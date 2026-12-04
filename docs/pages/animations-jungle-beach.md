@@ -25,15 +25,26 @@ The pull request's first commit carries the page as he handed it over, byte for 
 - **`?stage`**: the lights alone, with the header and bar hidden, for the band on `/virtual-ai-agents`.
 - **Resting out of view.** In a frame it rests while the frame is out of view: an IntersectionObserver watches the canvas, and the frame loop returns at once. The page it stands in doesn't pay for it.
 
-## The dark eye at the centre
+## The suns, lit (4 December 2026, at David's word)
 
-In the frame loop, the comment after the first `put` of each group's sun point runs on over the two calls that follow it: `put(g.si, 1, …)` (the sun point's place and its bright heart) and `put(g.si, 2, …)` (its colour). So every group's sun point stands at the origin, unlit and colourless. Each piece's membrane is drawn round its items and threads, tightly, and the seven pieces' fields meet in a dark ball at the one point they nestle round.
+As handed over and as first merged (#891), the comment after the first `put` of each group's sun point ran on over the two calls that follow it in the frame loop:
+- `put(g.si, 1, …)`, the sun point's place and the radius of its bright heart;
+- `put(g.si, 2, …)`, its colour.
 
-That is the look David approved, so the line is left as it came. With the two calls restored (tried in a scratch copy), each sun gets a white heart, the pieces swell into brighter, rounder blobs, and the dark eye closes. That is David's call; keel is told beneath its handover.
+So every group's sun point stood at the origin, unlit and colourless. Its share of its piece's glow was drawn there in black, and the seven pieces' fields met in a dark ball at the one point they nestle round.
+
+Shown that the same afternoon, David said: "I think we should get rid of the black sphere". He asked to see first what the suns would look like. He was shown three versions, as stills and in one preview page with a switch:
+1. as it was, with the dark ball;
+2. the two calls restored, with the heart's light left off: the ball gone, the glow alone;
+3. the two calls restored as keel wrote them.
+
+The third stands here, for him to look at before it goes live.
+
+The two calls now stand on their own line. So each of the 21 groups' sun points stands at its group's place, in its colour, with its bright heart, at the hub where the group's threads meet. The heart is a small star whose middle is its colour mixed half with white, bright enough to read as white, with a soft halo of its colour round it. Each piece's glow is drawn round its suns as well as its items, so the pieces are rounder and fuller, and overlap more. Nothing dark stands at the centre. Opened, a piece shows its suns brightest; an opened sun becomes a sun of its own, as before.
 
 ## The still
 
-`animations/jungle-beach.jpg` (1200 by 800) is the whole as it opens, with the title alone over it. The script that took it hid the paragraph and the bar. It was taken in headless Chromium with WebGL2 on SwiftShader and `window.__SCALE__ = 1`, keel's hook that pins the render scale, so a slow GPU doesn't lower the resolution.
+`animations/jungle-beach.jpg` (1200 by 800) is the whole as it opens, with the title alone over it. It was retaken on 4 December with the suns lit. The script that took it hid the paragraph and the bar. It was taken in headless Chromium with WebGL2 on SwiftShader and `window.__SCALE__ = 1`, keel's hook that pins the render scale, so a slow GPU doesn't lower the resolution.
 
 ## Where it stands
 
@@ -50,5 +61,9 @@ In headless Chromium at 1440 by 900, 1280 by 800 and 390 by 844, early and 30 se
 In its band on `/virtual-ai-agents`:
 - Stage mode is on, with the header and bar hidden.
 - It draws while in view, makes no draws while scrolled out of view, and draws again on return.
+
+With the suns lit (4 December), in headless Chromium:
+- At 1440 by 900 and 390 by 844, with a piece open (`#games`), a sun open (`#shore`) and in the band, there are no script errors and no sideways scroll.
+- The preview's switch, under reduced motion, drew each of the three to within one level in 255 of the file it stood for.
 
 Not yet seen on a real phone or a real GPU.
