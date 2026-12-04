@@ -98,6 +98,7 @@
   #roster li { display: flex; justify-content: space-between; gap: 8px; padding: 7px 2px; border-top: 1px solid var(--line); }
   #roster li span:last-child { color: var(--dim); font-size: 13px; }
   #wire { font-size: 13px; color: var(--dim); margin: 4px 0 8px; line-height: 1.4; }
+  #lobbyLink { font-size: 12.5px; color: var(--dim); margin: -4px 0 8px; line-height: 1.35; word-break: break-all; -webkit-user-select: text; user-select: text; }
   .elsewhere { font-size: 13px; color: var(--dim); margin: 6px 0 4px; line-height: 1.4; }
   .small h2 { margin-bottom: 14px; }
   @media (max-height: 560px) { .panel h1 { font-size: 46px; } .lede { margin-bottom: 8px; } .big { font-size: 54px; } }
@@ -122,7 +123,7 @@
 <section id="title" class="panel">
   <h1>Forage</h1>
   <p class="lede">Stay in the flock and starve, or dart out to feed and race back before the hawk finds you.</p>
-  <div class="go"><button id="fly" class="primary">Fly</button><button id="together" class="secondary" hidden>Fly together</button></div>
+  <div class="go"><button id="fly" class="primary">Fly</button><button id="together" class="secondary" hidden>Fly together</button><button id="invite" class="secondary" hidden>Invite a friend</button><button id="openSky" class="secondary" hidden>The open sky</button></div>
   <p id="tElse" class="elsewhere" hidden></p>
   <div class="opts"><button id="optView"></button><button id="optSound"></button><button id="optTheme"></button></div>
   <div id="today" class="board"></div>
@@ -141,7 +142,7 @@
 </section>
 
 <section id="lobby" class="panel" hidden>
-  <h2>Fly together</h2>
+  <h2 id="lobbyH">Fly together</h2>
   <label>Your name<input id="lobbyName" type="text" maxlength="32" autocomplete="nickname" spellcheck="false"></label>
   <div class="sides" role="radiogroup" aria-label="Your side">
     <button data-side="0" role="radio" aria-checked="true">In the flock</button>
@@ -150,8 +151,9 @@
   </div>
   <ul id="roster"></ul>
   <p id="wire"></p>
+  <p id="lobbyLink" hidden></p>
   <p id="lElse" class="elsewhere" hidden></p>
-  <div class="go"><button id="liveGo" class="primary">Fly</button><button id="liveBack" class="secondary">Back</button></div>
+  <div class="go"><button id="liveGo" class="primary">Fly</button><button id="liveInvite" class="secondary">Invite a friend</button><button id="liveBack" class="secondary">Back</button></div>
 </section>
 
 <section id="paused" class="panel small" hidden>
@@ -2078,10 +2080,47 @@ var ENGINE = (function () {
    * flies the same world forward itself between, so a tap answers at once. The host takes each player's orders as
    * they arrive. When the host leaves or falls silent, the next lowest takes up the world as it stands. */
   var lobbyOn = false, helloTimer = 0;
+  /* A FLOCK FOR FRIENDS (4 Dec 2026, lane flock-play.1, at David's word: 'an optional invite a friend button … the idea of
+   * actually joining in the same flock, I think, is absolutely essential'). This page's address with ?with=<word> is a room
+   * of its own, the room plug's pool:forage:<word>, never split; such a page opens on its room, Fly there starts everyone in
+   * it at once, and all who fly in the flock fly in one; a friend who comes later is seated in their side's flock (admit). */
+  var FRIENDS = (function () { try { var x = String(new URL(location.href).searchParams.get('with') || '').trim().toLowerCase(); return /^[a-z0-9][a-z0-9-]{0,31}$/.test(x) ? x : ''; } catch (e) { return ''; } })();
+  var WORD_A = ['amber', 'brisk', 'calm', 'dusk', 'early', 'fern', 'gold', 'high', 'iron', 'jade', 'kind', 'late', 'misty', 'north', 'oak', 'quiet'];
+  var WORD_B = ['heron', 'wren', 'finch', 'kite', 'rook', 'swift', 'tern', 'owl', 'crane', 'lark', 'plover', 'curlew', 'dunlin', 'merlin', 'raven', 'swallow'];
+  var friendsOpened = false, linkSaid = false;
+  function friendsWord() { function p(a) { return a[Math.floor(Math.random() * a.length)]; } return p(WORD_A) + '-' + p(WORD_B) + '-' + (10 + Math.floor(Math.random() * 90)); }
+  function friendsLink(word) { var Rm = hub(); try { return Rm && Rm.link ? Rm.link(word || FRIENDS) : ''; } catch (e) { return ''; } }
+  function frameUrl(word) { try { var u = new URL(location.href); if (word) u.searchParams.set('with', word); else u.searchParams['delete']('with'); u.hash = ''; return u.toString(); } catch (e) { return ''; } }
+  function goTo(top, here) {   // the site's frame moves to the address (the link a friend is sent); if it will not, this game moves
+    var moved = false;
+    if (top) { try { window.top.location.href = top; moved = true; } catch (e) {} }
+    if (!moved) { if (here) location.href = here; return; }
+    if (here) setTimeout(function () { try { location.href = here; } catch (e) {} }, 1500);
+  }
+  function inviteFriend() {   // a room of one's own for friends, at this page's address with an easy word
+    if (!hub()) return;
+    if (mode === 'lobby') { S.name = clean($('lobbyName').value) || S.name; put('name', S.name); }
+    var word = friendsWord(); goTo(friendsLink(word), frameUrl(word));
+  }
+  function sendLink() {
+    var url = friendsLink(); if (!url) return;
+    function said(t) { linkSaid = true; $('lobbyLink').textContent = t; $('lobbyLink').hidden = false; }
+    if (navigator.share) { navigator.share({ title: 'Forage', text: 'Fly with me: one flock, out to feed and back before the hawk finds us.', url: url })['catch'](function () {}); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(function () { said('Link copied: ' + url); }, function () { said(url); }); return; }
+    said(url);
+  }
+  function openSky() { var top = ''; try { var u = new URL(friendsLink()); u.searchParams['delete']('with'); top = u.toString(); } catch (e) {} goTo(top, frameUrl('')); }
+  function lobbyFace() {   // the room's face: a room for friends says so, and gives its link
+    $('lobbyH').textContent = FRIENDS ? 'A flock for friends' : 'Fly together';
+    $('liveInvite').textContent = FRIENDS ? 'Send the link' : 'Invite a friend';
+    $('liveInvite').hidden = !hub();
+    if (FRIENDS && !linkSaid) { $('lobbyLink').textContent = friendsLink(); }
+    $('lobbyLink').hidden = !FRIENDS;
+  }
   function sides() { Array.prototype.forEach.call(document.querySelectorAll('.sides button'), function (b) { b.setAttribute('aria-checked', String(+b.getAttribute('data-side') === S.side)); }); }
-  function openLobby() {
+  function openLobby(auto) {
     var Rm = hub(); if (!Rm) return;
-    audioInit(); lobbyOn = true; mode = 'lobby'; screen('lobby');
+    if (!auto) audioInit(); lobbyOn = true; mode = 'lobby'; screen('lobby'); lobbyFace();   // opened by a friend's link: the sound waits for a tap
     $('lobbyName').value = S.name || (plug() && plug().name && clean(plug().name())) || '';
     sides(); roster();
     if (!R.joined) joinRoom();
@@ -2101,7 +2140,8 @@ var ENGINE = (function () {
     var name = clean($('lobbyName').value) || S.name || undefined;
     /* a room holds a dozen: the room plug seats the thirteenth in the next, pool:forage:2, and on, each its own crossing
        of the flock world (spine:flock-world 1.113) */
-    Rm.join({ name: name, max: 12 }).then(function (j) {
+    var op = { name: name, max: 12 }; if (FRIENDS) op['with'] = FRIENDS;   // a room for friends is its word's, and never split
+    Rm.join(op).then(function (j) {
       if (!j || !j.ok) { $('wire').textContent = 'The room can’t be opened just now' + (j && j.error ? ': ' + j.error : '') + '.'; return; }
       R.joined = true; R.id = j.id; R.name = j.name; R.wire = j.wire; R.room = roomNo(j.room);
       if (!S.name && !/^guest-\d+$/.test(j.name)) { S.name = clean(j.name); }
@@ -2124,6 +2164,14 @@ var ENGINE = (function () {
     var ids = Object.keys(R.peers), relayed = 0;
     ids.forEach(function (id) { var p = R.peers[id]; if (!p.direct) relayed++; row(p.name, p.side, p.st === 'run' ? 'flying' : p.direct ? '' : 'slow line'); });
     if (!R.joined) return;
+    var flying = ids.filter(function (id) { return R.peers[id].st === 'run'; }).map(function (id) { return R.peers[id].name; });
+    if (FRIENDS) {   // a room for friends: who is here, and what Fly does
+      $('wire').textContent = !ids.length ? 'Nobody else is here yet. Send the link to a friend; when they come, Fly starts you both at once, in one flock.'
+        : flying.length ? (flying.length < 2 ? flying[0] : flying.slice(0, -1).join(', ') + ' and ' + flying[flying.length - 1]) + (flying.length === 1 ? ' is' : ' are') + ' flying. Fly, and you join them: on their side, you fly in their flock.'
+        : relayed ? 'Someone here is not connected directly yet: until they are, their flight moves in steps, a second or two behind.'
+        : (ids.length === 1 ? 'One other here.' : ids.length + ' others here.') + ' Fly starts everyone here at once: all in the flock fly in one.';
+      return;
+    }
     $('wire').textContent = !ids.length ? 'Nobody else is here yet. Fly now among the computer’s birds, or wait: the room tells you who comes.'
       : relayed ? 'Someone here is not connected directly yet: until they are, their flight moves in steps, a second or two behind.'
       : ids.length === 1 ? 'One other here. Fly when you are both ready.' : ids.length + ' others here. Fly when you are ready.';
@@ -2146,7 +2194,7 @@ var ENGINE = (function () {
   function ids() { var a = [R.id]; Object.keys(R.peers).forEach(function (id) { if (now() - R.peers[id].seen < 9000) a.push(id); }); return a.sort(); }
   function isLowest() { return ids()[0] === R.id; }
   $('liveGo').addEventListener('click', function () {
-    S.name = clean($('lobbyName').value) || S.name; put('name', S.name);
+    audioInit(); S.name = clean($('lobbyName').value) || S.name; put('name', S.name);
     var Rm = hub(); if (!Rm || !R.joined) return;
     if (isLowest() && !flyingElsewhere()) startLive(); else Rm.send('go', { s: S.side, n: S.name });
   });
@@ -2312,6 +2360,9 @@ var ENGINE = (function () {
   // ── the buttons ──
   $('fly').addEventListener('click', function () { startSolo(); });
   $('together').addEventListener('click', function () { openLobby(); });
+  $('invite').addEventListener('click', function () { inviteFriend(); });
+  $('openSky').addEventListener('click', function () { openSky(); });
+  $('liveInvite').addEventListener('click', function () { if (FRIENDS) sendLink(); else inviteFriend(); });
   $('again').addEventListener('click', function () { if (mode === 'end-live') { mode = 'lobby'; openLobby(); return; } startSolo(); });
   $('asHawk').addEventListener('click', function () { asHawk(); });
   $('liveBack').addEventListener('click', function () { leaveRoom(); mode = 'title'; pauseIcon(); attract(); screen('title'); titleBoard(); });
@@ -2351,6 +2402,9 @@ var ENGINE = (function () {
   function titleBoard() {
     boardInto($('today'), 0);
     $('together').hidden = !hub();
+    $('together').textContent = FRIENDS ? 'Fly with friends' : 'Fly together';
+    $('invite').hidden = !hub() || !!FRIENDS; $('openSky').hidden = !hub() || !FRIENDS;
+    if (FRIENDS && hub() && !friendsOpened && mode === 'title') { friendsOpened = true; openLobby(true); }   // a friend's link opens on its room
   }
 
   // ── the loop ──
@@ -2386,6 +2440,7 @@ var ENGINE = (function () {
     routeX: function (y) { return E.routeX(w.c, y); },
     prof: function (on) { var r = PROF; PROF = on ? { ground: 0, things: 0, rest: 0, n: 0 } : null; return r; },
     setView: function (v) { S.view = v; opts(); }, engine: E,
+    friends: function () { return FRIENDS; }, openLobby: openLobby, room: function () { return R; },
     census: Census, elsewhere: elsewhere, asLiveHost: function (on) { mode = on ? 'live' : 'title'; R.host = !!on; }   // a check's way to stand as a live room's host
   };
 

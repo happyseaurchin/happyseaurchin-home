@@ -115,6 +115,14 @@ body.night .pace button[aria-pressed="true"]{background:#eef0f6;color:#14161b}
 .birds{display:flex;align-items:center;gap:6px;font-family:var(--italic);font-style:italic;font-size:16px}
 .birds button{appearance:none;border:1px solid rgba(241,239,232,.45);background:rgba(241,239,232,.1);color:var(--paper);border-radius:999px;padding:5px 11px;font:700 14px var(--ui);cursor:pointer;min-width:42px}
 .birds button[aria-pressed="true"]{background:var(--paper);color:var(--ink)}
+/* a sky for friends: the waiting room on the title (lane flock-play.1) */
+.wait{display:flex;flex-direction:column;align-items:center;gap:5px;max-width:100%}
+.wait[hidden]{display:none}
+.wfor{font-family:var(--italic);font-style:italic;font-size:clamp(18px,4.8vw,22px);margin:0}
+.wwho{font-size:14px;font-weight:650;line-height:1.35;margin:0;opacity:.92;text-wrap:balance;min-height:1.35em}
+.wlink{font-size:12.5px;font-weight:600;line-height:1.3;margin:-6px 0 0;opacity:.78;word-break:break-all;-webkit-user-select:text;user-select:text;max-width:100%}
+.wlink[hidden]{display:none}
+.alt.small{font-size:15px;opacity:.85}
 
 /* ---------- end sheet and menu ---------- */
 .sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;width:min(560px,100%);max-height:82%;overflow:auto;background:var(--paper);color:var(--ink);
@@ -186,12 +194,20 @@ body.night .pace button[aria-pressed="true"]{background:#eef0f6;color:#14161b}
     <p class="route" id="tRoute"></p>
   </div>
   <div class="go">
+    <div class="wait" id="wait" hidden aria-live="polite">
+      <p class="wfor">A sky for friends</p>
+      <p class="wwho" id="wWho"></p>
+    </div>
     <button class="fly" id="fly">Fly</button>
     <button class="alt" id="alone" hidden>practise alone</button>
+    <button class="alt" id="invite" hidden>invite a friend</button>
+    <button class="alt" id="wSend" hidden>send the link</button>
+    <p class="wlink" id="wLink" hidden></p>
     <label class="who" for="tName">flying as <input id="tName" maxlength="16" autocomplete="off" spellcheck="false"></label>
     <div class="birds" id="tBirds" role="group" aria-label="Birds in the sky"><span>birds</span></div>
     <div class="best" id="tBest"></div>
     <div class="best" id="tElse" hidden></div>
+    <button class="alt small" id="wOpen" hidden>back to the open sky</button>
   </div>
 </div>
 
@@ -240,6 +256,16 @@ const R0 = 0.05;          // breath won back per second deep inside a flock; rig
 const FOODG = 0.05;       // breath gained per second over a feeding ground
 const ROOM = 'migration';
 const SKY_HOLDS = 12;   // a sky holds a dozen players: the room plug seats the thirteenth in the next sky, migration:2, then :3 (spine:flock-world 1.113)
+/* A SKY FOR FRIENDS (4 Dec 2026, lane flock-play.1, at David's word: 'an optional invite a friend button … the idea of
+ * actually joining in the same flock, I think, is absolutely essential'). This page's address with ?with=<word> is a sky of
+ * its own, the room plug's pool:migration:<word>, never split. It opens on a waiting room that says who is here; a start
+ * called there lands on every phone at once (beachRoom.start), the room's host raises the sky at dawn and the rest are
+ * handed it; and in every live sky a player, early or late, is seated in the flock the other players fly in (hostAssign),
+ * and at each new dawn the host seats them in one dawn flock again (seatTogether). */
+const FRIENDS = (() => { try { const w = String(new URL(location.href).searchParams.get('with') || '').trim().toLowerCase(); return /^[a-z0-9][a-z0-9-]{0,31}$/.test(w) ? w : ''; } catch (e) { return ''; } })();
+const WORD_A = ['amber', 'brisk', 'calm', 'dusk', 'early', 'fern', 'gold', 'high', 'iron', 'jade', 'kind', 'late', 'misty', 'north', 'oak', 'quiet'];
+const WORD_B = ['heron', 'wren', 'finch', 'kite', 'rook', 'swift', 'tern', 'owl', 'crane', 'lark', 'plover', 'curlew', 'dunlin', 'merlin', 'raven', 'swallow'];
+function friendsWord() { const p = (a) => a[Math.floor(Math.random() * a.length)]; return p(WORD_A) + '-' + p(WORD_B) + '-' + (10 + Math.floor(Math.random() * 90)); }   // an easy word, as the room plug offers one
 const SLOT_B = 23, SLOT_L = 15;
 const ROUTE = 15200;      // start to roost, map units
 const TURN_ROOT = 1.5, TURN_F = 3.4;
@@ -1738,7 +1764,8 @@ const Net = {
   async join(name) {
     const R = window.beachRoom; this.R = R;
     let res = null;
-    try { res = await Promise.race([Promise.resolve(R.join({ room: ROOM, name, max: SKY_HOLDS })), new Promise((r) => setTimeout(() => r(null), 9000))]); } catch (e) { res = null; }
+    const op = { room: ROOM, name, max: SKY_HOLDS }; if (FRIENDS) op['with'] = FRIENDS;   // a sky for friends is its word's, and never split
+    try { res = await Promise.race([Promise.resolve(R.join(op)), new Promise((r) => setTimeout(() => r(null), 9000))]); } catch (e) { res = null; }
     if (!res || res.ok === false || res.id == null) return false;
     this.on = true; this.id = String(res.id); this.name = res.name || name; this.room = roomNo(res.room); this.peers.clear(); this.silent.clear(); this.lastW = 0; this.joinAt = performance.now(); this.hostId = null;
     const safe = (fn) => (...a) => { try { fn(...a); } catch (e) { console.warn('migration', e); } };
@@ -1748,13 +1775,14 @@ const Net = {
     try { R.on('gone', safe((p) => this.dropPeer(p))); } catch (e) {}
     try { R.on('message', safe((...a) => this.recv(a))); } catch (e) {}
     try { R.on('direct', safe((...a) => this.recv(a))); } catch (e) {}
+    try { R.on('start', safe((x) => onRoomStart(x))); } catch (e) {}
     try { let ps = R.peers ? R.peers() : []; if (ps && typeof ps.then === 'function') ps = await ps; if (ps && !Array.isArray(ps) && typeof ps === 'object') ps = Object.values(ps); for (const p of ps || []) this.addPeer(p); } catch (e) {}
     return true;
   },
   leave() { if (!this.on) return; this.on = false; Census.leave(); try { this.R && this.R.leave && this.R.leave(); } catch (e) {} this.peers.clear(); this.id = 'me'; },
-  addPeer(p) { const id = this.pid(p); if (!id || id === this.id) return; if (!this.peers.has(id)) this.peers.set(id, { id, name: (p && p.name) || '' }); this.silent.delete(id); },
-  dropPeer(p) { const id = this.pid(p); if (!id || !this.peers.has(id)) return; this.peers.delete(id); this.silent.delete(id); onPeerGone(id); },
-  host() { let h = this.id; for (const id of this.peers.keys()) { if (this.silent.has(id)) continue; if (this.cmp(id, h) < 0) h = id; } return h; },
+  addPeer(p) { const id = this.pid(p); if (!id || id === this.id) return; if (!this.peers.has(id)) { this.peers.set(id, { id, name: (p && p.name) || '', wait: false }); this.ev({ e: 'hi', nm: readName(), w: S.wait ? 1 : 0 }, id); drawWait(); } this.silent.delete(id); },
+  dropPeer(p) { const id = this.pid(p); if (!id || !this.peers.has(id)) return; this.peers.delete(id); this.silent.delete(id); onPeerGone(id); drawWait(); },
+  host() { let h = this.id; for (const [id, p] of this.peers) { if (this.silent.has(id) || p.wait) continue; if (this.cmp(id, h) < 0) h = id; } return h; },   // a friend still waiting never carries the sky
   send(kind, body, reliable, to) { if (!this.on || !this.R) return; try { const o = { reliable: !!reliable }; if (to) o.to = to; this.R.send(kind, body, o); } catch (e) {} },
   ev(body, to) { if (!this.on) return; body.f = this.id; this.send('ev', body, true, to); },
   recv(a) {
@@ -1766,6 +1794,7 @@ const Net = {
     from = body.f != null ? String(body.f) : from != null ? String(from) : null;
     if (!from || from === this.id) return;
     if (!this.peers.has(from)) this.addPeer({ id: from });
+    if (kind === 'w' || kind === 'b') { const p = this.peers.get(from); if (p) p.wait = false; }   // whoever sends a sky or a bird is flying
     if (kind === 'w') onWorld(body, from);
     else if (kind === 'b') onBirdState(body, from);
     else if (kind === 'ev') onEvent(body, from);
@@ -1794,6 +1823,7 @@ function sendWorld() {
   Net.send('w', body, false);
 }
 function onWorld(m, from) {
+  if (S.wait) { const was = skyFlying(); S.skyAt = performance.now(); if (!was) drawWait(); return; }   // waiting for friends: a sky is up in the room, to join
   if (W.host && W.adopted && Net.cmp(from, Net.id) > 0) return;          // a newer page thinks it hosts; it will hear us
   if (W.host && Net.cmp(from, Net.id) < 0) {                              // an older host is here: hand back
     W.host = false;
@@ -1825,6 +1855,7 @@ function onWorld(m, from) {
   if (first) { W.adopted = true; onAdopted(); }
 }
 function onBirdState(m, from) {
+  if (S.wait) return;
   const s = m.s; if (!Array.isArray(s)) return;
   const i = s[0] | 0; if (i < 0 || i > 400) return;
   ensureBirds(i + 1);
@@ -1833,6 +1864,8 @@ function onBirdState(m, from) {
   if (m.nm) b.name = String(m.nm).slice(0, 24);
 }
 function onEvent(m, from) {
+  if (m.e === 'hi') { const p = Net.peers.get(String(from)); if (p) { if (m.nm) p.name = String(m.nm).slice(0, 16); p.wait = !!m.w; drawWait(); } return; }   // a name said in the room, and whether they wait
+  if (S.wait) return;
   const B = W.birds;
   switch (m.e) {
     case 'tg': {
@@ -1865,41 +1898,101 @@ function onEvent(m, from) {
       if (W.me === bb.i && p !== Net.id) { W.me = -1; Net.wantBird = true; Net.helloAt = 0; }
       bb.own = p; if (m.nm) bb.name = String(m.nm).slice(0, 24);
       if (p === Net.id && W.me !== bb.i) takeBird(bb, m.s);
+      else if (m.j && p !== Net.id) saidJoin(bb.name, Array.isArray(m.s) ? m.s[7] | 0 : -1);   // a friend arrives
       break;
     }
   }
 }
+/* FRIENDS FLY TOGETHER (lane flock-play.1): with players already flying, a newcomer is seated in their flock, the one most
+ * of them fly in, read along the lines as they stand now (frontOf), never by a flock list a step old; alone in the sky, as
+ * before, in the biggest */
+function playersFront(pid) {
+  const n = new Map(); let best = -1, most = 0;
+  for (const b of W.birds) {
+    if (b.own === 'ai' || b.own === pid || b.st !== 0) continue;
+    const f = frontOf(b).i, c = (n.get(f) || 0) + 1; n.set(f, c);
+    if (c > most) { most = c; best = f; }
+  }
+  return best;
+}
 function hostAssign(pid, name) {
   const B = W.birds;
-  let b = B.find((x) => x.own === pid);
+  let b = B.find((x) => x.own === pid), arrived = false;
   if (!b) {
+    arrived = true;
     let best = null, bs = -1e9;
     let big = null; for (const f of W.flocks.values()) if (!big || f.size > big.size) big = f;
+    const pf = playersFront(pid);
     for (const x of B) {
       if (x.own !== 'ai' || x.st === 3 || x.kind === 2 || (x.ai && x.ai.keen)) continue;
+      if (pf >= 0 && (x.st !== 0 || frontOf(x).i !== pf)) continue;   // players are flying: a bird of their flock, or none
       let sc = Math.random() * 0.5;
       if (x.st === 0) sc += 1; if (big && x.root === big.root) sc += 1.5; if (x.st === 0 && x.drag < 0.45) sc += 0.6; if (x.tg < 0) sc -= 1;
       if (sc > bs) { bs = sc; best = x; }
     }
     if (!best || B.filter((x) => x.own === 'ai').length < 6) { // the sky is full of people: a new bird joins
       const i = B.length; best = newBird(i, name || PLAYER_NAMES[i % PLAYER_NAMES.length], 0); B.push(best); resetBirdAtDawn(best);
-      if (big && W.phase === 'fly') { const m = big.m[Math.floor(Math.random() * big.m.length)]; best.x = m.x - Math.cos(m.hd) * 30; best.y = m.y - Math.sin(m.hd) * 30; best.hd = m.hd; best.tg = m.i; best.slot = freeSlot(m.i, best); best.st = 0; }
+      const into = pf >= 0 ? B.filter((x) => x !== best && x.st === 0 && frontOf(x).i === pf) : big ? big.m : null;   // beside the players, else into the biggest
+      if (into && into.length && W.phase === 'fly') { const m = into[Math.floor(Math.random() * into.length)]; best.x = m.x - Math.cos(m.hd) * 30; best.y = m.y - Math.sin(m.hd) * 30; best.hd = m.hd; best.tg = m.i; best.slot = freeSlot(m.i, best); best.st = 0; }
     }
     b = best;
   }
   b.own = pid; if (name) b.name = name;
-  Net.ev({ e: 'own', i: b.i, p: pid, nm: b.name, s: stateArr(b) });
+  Net.ev({ e: 'own', i: b.i, p: pid, nm: b.name, s: stateArr(b), j: arrived ? 1 : 0 });
+  if (arrived) Net.nameTick = 15;   // the sky's next word carries every bird's name, so the newcomer sees who flies
   if (pid === Net.id) takeBird(b, null);
+  else if (arrived) saidJoin(b.name, b.tg);
+}
+function saidJoin(name, tg) {   // a friend arrives in the sky: said, and whether they fly in your flock
+  const me = myBird(); if (!me || S.mode !== 'fly') return;
+  const t = tg >= 0 && tg < W.birds.length ? W.birds[tg] : null;
+  const same = !!t && me.st === 0 && t.st === 0 && frontOf(t) === frontOf(me);
+  toast((name || 'A friend') + (same ? ' joins your flock' : ' joins the sky'));
+}
+/* each new dawn of a live sky the host seats the players in one dawn flock, the one most of them rise in (the host's on a
+ * tie), handing each player outside it a bird of that flock by the same word that seats a newcomer ('own'), so friends
+ * seated late, or flown on in another bird, rise together; a flock with no bird left to hand leaves the rest where they are */
+function seatTogether() {
+  const B = W.birds, nd = W.nDawn | 0;
+  if (!W.live || !W.host || nd < 2) return;
+  const players = B.filter((b) => b.own !== 'ai');
+  if (players.length < 2) return;
+  const fOf = (b) => (b && b.kind === 0 && b.i < nd ? dawnFlock(b.i).f : -1);
+  const count = new Map(); let F = -1, most = 0;
+  for (const b of players) { const f = fOf(b); if (f < 0) continue; const c = (count.get(f) || 0) + 1; count.set(f, c); if (c > most || (c === most && f === fOf(myBird()))) { most = c; F = f; } }
+  if (F < 0) F = Math.max(0, fOf(myBird()));
+  for (const p of players) {
+    if (fOf(p) === F) continue;
+    const x = B.find((y) => y.own === 'ai' && fOf(y) === F && dawnFlock(y.i).l > 0 && !(y.ai && y.ai.keen));
+    if (!x) break;
+    const pid = p.own, nm = p.name;
+    p.own = 'ai'; p.ai = newAI(p.i); p.name = BIRD_NAMES[(p.i * 7) % BIRD_NAMES.length]; resetBirdAtDawn(p);
+    x.own = pid; x.name = nm;
+    Net.ev({ e: 'own', i: x.i, p: pid, nm, s: stateArr(x) });
+    if (pid === Net.id) takeBird(x, null);
+  }
+}
+function flockNow(b) { if (!b || b.st !== 0) return 1; const f = frontOf(b).i; let n = 0; for (const x of W.birds) if (x.st === 0 && frontOf(x).i === f) n++; return Math.max(1, n); }   // the flock as its lines stand now
+function playersWith(b) {   // the players flying in b's line, by the names they said in the room (a bird's own name may still be a step old)
+  if (!b || b.st !== 0) return [];
+  const f = frontOf(b).i, out = [];
+  for (const x of W.birds) {
+    if (x === b || x.own === 'ai' || x.own === 'me' || x.own === Net.id || x.st !== 0 || frontOf(x).i !== f) continue;
+    const p = Net.peers.get(x.own), nm = (p && p.name) || x.name;
+    if (nm) out.push(nm);
+  }
+  return out;
 }
 function takeBird(b, s) {
+  for (const o of W.birds) if (o !== b && o.own === Net.id) o.own = 'ai';   // a player flies one bird: the one handed on is let go
   if (s && Array.isArray(s)) { b.x = +s[1]; b.y = +s[2]; b.vx = +s[3]; b.vy = +s[4]; b.hd = s[5] / 100; b.b = s[6] / 100; b.tg = s[7] | 0; b.hdes = s[8] / 100; b.st = s[9] | 0; b.slot = s[10] | 0; }
   b.own = Net.id; b.hs = b.hd; b.sp = V * 0.92; b.nt = 0;
   if (S.name) b.name = S.name;
   W.me = b.i; Net.wantBird = false; Net.fresh = false;
   if (b.st !== 0 || W.phase === 'night') resetBirdAtDawn(b);
   beginMyRun(true);
-  const fl = flockOf(b);
-  toast('You are ' + b.name + ', one bird in a flock of ' + (fl ? fl.size : W.birds.length));
+  const mates = playersWith(b);
+  toast('You are ' + b.name + ', one bird in a flock of ' + flockNow(b) + (mates.length ? ', with ' + listNames(mates) : ''));
 }
 function onAdopted() {
   if (Net.host() === Net.id) becomeHost();
@@ -1922,7 +2015,7 @@ function onPeerGone(id) {
   if (wasHost && Net.host() === Net.id) { becomeHost(); for (const b of W.birds) if (b.own === id) b.own = 'ai'; toast('You are carrying the sky now'); }
 }
 function netPump(dt) {
-  if (!Net.on) return;
+  if (!Net.on || S.wait) return;   // waiting for friends: no sky is raised until a start is called
   const now = performance.now();
   if (!W.adopted) {
     if (Net.peers.size === 0 && now - Net.joinAt > 2500) { freshLiveWorld(); return; }
@@ -2082,6 +2175,7 @@ function onDawn(asHost) {
   // a new day begins in a live sky
   if (asHost) { W.run++; W.t = 0; W.phase = 'fly'; W.pend = []; W.args.clear(); W.argGate = 0; W.peelGate = 0; W.tallies.clear(); for (const b of W.birds) { if (b.own === 'ai') b.ai = newAI(b.i); if (canControl(b)) resetBirdAtDawn(b); } W.keen = -1; W.gath = new Map(); for (const b of W.birds) b.gby = -1; chooseKeen(W.me); }
   else { const me = myBird(); if (me) resetBirdAtDawn(me); W.phase = 'fly'; }
+  if (asHost) seatTogether();   // friends rise together
   beginMyRun(true);
 }
 function beginMyRun(quiet) {
@@ -2814,19 +2908,23 @@ function fillTitle() {
   $('tDay').textContent = d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
   $('tRoute').textContent = (P.south ? 'South' : 'North') + ' to ' + P.names.roost + ' before nightfall';
   $('alone').hidden = !Net.available(); $('eAlone').hidden = !Net.available();
+  drawWait();
   updateTitleBest();
 }
 function showTitle() {
   S.mode = 'title'; showHud(false); hideEnd(); closeMenu();
   $('title').classList.remove('off');
-  Net.leave(); W.live = false; W.host = true; Net.id = 'me';
+  if (!S.wait) { Net.leave(); Net.id = 'me'; } W.live = false; W.host = true;   // a friends' waiting room stays in its room
   setCountry(dayKey(), 1); spawnFlock(FILL); W.me = -1; W.t = 12; W.phase = 'fly'; W.run++; W.pend = []; W.args.clear(); W.argGate = 0; W.peelGate = 0; W.ghosts = []; W.rec = [];
   const sv = store.d.view; cam.mode = 'sky'; store.d.view = sv; fillTitle();
   if (Board.ok()) Board.top(10).then((l) => { W.board = l; updateTitleBest(); });
+  if (FRIENDS) enterWait();
 }
 function hideTitle() { $('title').classList.add('off'); }
 function readName() { const v = ($('tName').value || '').trim().replace(/\s+/g, ' ').slice(0, 16); return v || S.name; }
 async function startFly(alone) {
+  if (S.wait && !alone) { waitGo(); return; }   // in a friends' sky the one Fly is the waiting room's
+  if (S.wait) { S.wait = false; drawWait(); }
   Sound.init(); S.name = readName(); store.d.name = S.name; store.save();
   hideTitle(); S.actions = 0; $('hint').classList.remove('gone'); S.hintT = 16;
   setView(store.d.view === 'bird' ? 'bird' : 'sky');
@@ -2838,6 +2936,96 @@ async function startFly(alone) {
     return;
   }
   newTrainingRun();
+}
+// ---- a sky for friends: the waiting room on the title (lane flock-play.1) ----
+function listNames(a) { return a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+function skyFlying() { return S.skyAt > 0 && performance.now() - S.skyAt < 4000; }
+function friendsLink(word) { try { return window.beachRoom && beachRoom.link ? beachRoom.link(word || FRIENDS) : ''; } catch (e) { return ''; } }
+async function enterWait() {   // into the friends' room, the title's sky flying behind; no sky is raised until a start
+  if (!FRIENDS || !Net.available()) return;
+  if (S.wait && (Net.on || S.joining)) { drawWait(); return; }
+  S.wait = true; S.waitGo = 0; S.skyAt = 0; S.joinFail = false; S.joining = true;
+  drawWait();
+  const ok = Net.on ? true : await Net.join(readName());
+  S.joining = false;
+  if (!S.wait) return;
+  if (!ok) S.joinFail = true;
+  drawWait();
+}
+function drawWait() {
+  const on = !!(S.wait && FRIENDS), av = Net.available();
+  const set = (id, t) => { const el = $(id); if (el && el.textContent !== t) el.textContent = t; };
+  $('wait').hidden = !on; $('wSend').hidden = !on; $('wOpen').hidden = !on; $('wLink').hidden = !on;
+  $('alone').hidden = on || !av; $('invite').hidden = on || !av || !!FRIENDS;
+  if (!on) { set('fly', 'Fly'); return; }
+  if (!S.linkSaid) set('wLink', friendsLink());
+  const here = [...Net.peers.values()].filter((p) => !Net.silent.has(p.id)), flying = skyFlying();
+  const names = here.map((p) => p.name || 'a friend'), flyers = here.filter((p) => !p.wait).map((p) => p.name || 'a friend');
+  let who;
+  if (S.waitGo) { const left = Math.ceil((S.waitGo - performance.now()) / 1000); who = S.waitBy + ' started the sky' + (left > 0 ? ' · ' + left : ''); }
+  else if (S.joinFail) who = 'The sky can’t be reached just now. Try again in a moment.';
+  else if (!Net.on) who = 'Opening the sky…';
+  else if (!names.length) who = 'Nobody else is here yet. Send the link to a friend, then fly together: you start at dawn in one flock.';
+  else if (flying) { const f = flyers.length ? flyers : names; who = listNames(f) + (f.length === 1 ? ' is' : ' are') + ' flying. Join them, and you fly in their flock.'; }
+  else who = listNames(names) + (names.length === 1 ? ' is' : ' are') + ' here. Fly together when you’re ready: you all start at dawn in one flock.';
+  set('wWho', who);
+  set('fly', flying ? 'Join them' : 'Fly together');
+}
+function waitGo() {   // the waiting room's Fly: join a sky that is up, or call a start for everyone here
+  if (!S.wait || !Net.on || S.waitGo) return;
+  Sound.init();
+  if (skyFlying()) { waitFly(false); return; }
+  const others = [...Net.peers.keys()].filter((id) => !Net.silent.has(id)).length;
+  try { if (Net.R && Net.R.start) Net.R.start({ in: others ? 3000 : 0, body: { e: 'dawn' } }); } catch (e) {}
+  if (!S.waitGo) waitFly(true);   // the plug says a start to its caller at once; without one, fly now
+}
+function onRoomStart(x) {   // a start called in the room (beachRoom.start): every phone waiting there flies at one moment
+  if (!S.wait || !x || S.waitGo || skyFlying()) return;
+  const p = x.from != null ? Net.peers.get(String(x.from)) : null;
+  S.waitBy = x.me ? 'You' : ((p && p.name) || x.name || 'A friend');
+  S.waitGo = performance.now() + Math.max(0, +x.in || 0);
+  drawWait();
+}
+function waitTick() {
+  const t = performance.now();
+  if (S.waitGo && t >= S.waitGo) { S.waitGo = 0; waitFly(true); return; }
+  if (t - (S.waitDrawn || 0) > 250) { S.waitDrawn = t; drawWait(); }
+}
+function waitFly(fresh) {   // out of the waiting room into the sky: the room's host raises it at dawn, the rest are handed it
+  S.wait = false; S.waitGo = 0;
+  Sound.init(); S.name = readName(); store.d.name = S.name; store.save();
+  drawWait(); hideTitle(); S.actions = 0; $('hint').classList.remove('gone'); S.hintT = 16;
+  setView(store.d.view === 'bird' ? 'bird' : 'sky');
+  S.mode = 'fly'; showHud(true); W.me = -1; W.adopted = false; W.host = false; W.live = true;
+  Net.joinAt = performance.now(); Net.wantBird = false; Net.lastW = 0; Net.hostId = null;
+  if (fresh) for (const p of Net.peers.values()) p.wait = false;   // a start lands on every waiting phone: all of them fly now
+  Net.ev({ e: 'hi', nm: S.name, w: 0 });
+  if (fresh && !skyFlying() && Net.host() === Net.id) freshLiveWorld();
+  else toast('Finding the flock');
+}
+function frameUrl(word) { try { const u = new URL(location.href); if (word) u.searchParams.set('with', word); else u.searchParams.delete('with'); u.hash = ''; return u.toString(); } catch (e) { return ''; } }
+function goTo(top, here) {   // the site's frame moves to the address (the link a friend is sent); if it will not, this game moves
+  let moved = false;
+  if (top) { try { window.top.location.href = top; moved = true; } catch (e) {} }
+  if (!moved) { if (here) location.href = here; return; }
+  if (here) setTimeout(() => { try { location.href = here; } catch (e) {} }, 1500);
+}
+function inviteFriend() {   // a sky of one's own for friends, at this page's address with an easy word
+  if (!Net.available()) return;
+  S.name = readName(); store.d.name = S.name; store.save();
+  const word = friendsWord();
+  goTo(friendsLink(word), frameUrl(word));
+}
+function sendLink() {
+  const url = friendsLink(); if (!url) return;
+  const said = (t) => { S.linkSaid = true; $('wLink').textContent = t; $('wLink').hidden = false; };
+  if (navigator.share) { navigator.share({ title: 'Migration', text: 'Fly with me: one flock, crossing the country before nightfall.', url }).catch(() => {}); return; }
+  if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(url).then(() => said('Link copied: ' + url), () => said(url)); return; }
+  said(url);
+}
+function openSky() {   // back to the open sky: this page's address without the word
+  let top = ''; try { const u = new URL(friendsLink()); u.searchParams.delete('with'); top = u.toString(); } catch (e) {}
+  goTo(top, frameUrl(''));
 }
 function showEnd() {
   const E = W.myEnd; if (!E) return;
@@ -2999,7 +3187,11 @@ function bindInput() {
     flyOn();
   });
   $('eAlone').addEventListener('click', () => { hideEnd(); Net.leave(); newTrainingRun(); });
-  $('tName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); startFly(false); } });
+  $('tName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (S.wait) { $('tName').blur(); return; } startFly(false); } });
+  $('tName').addEventListener('change', () => { if (!S.wait) return; S.name = readName(); store.d.name = S.name; store.save(); Net.ev({ e: 'hi', nm: S.name, w: 1 }); });   // a name said to the room
+  $('invite').addEventListener('click', () => inviteFriend());
+  $('wSend').addEventListener('click', () => sendLink());
+  $('wOpen').addEventListener('click', () => openSky());
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!W.live && S.mode === 'fly') S.paused = true; } else { S.paused = S.menu && !W.live; lastT = performance.now(); } });
   window.addEventListener('pagehide', () => Net.leave());
@@ -3032,7 +3224,7 @@ function frame(now) {
   Tiles.pump();
   if (S.mode === 'title' && (FRAME & 1)) FRAME++; else draw(now);
   hudUpdate(dt);
-  netPump(dt); Census.tick(); Elsewhere.tick();
+  netPump(dt); Census.tick(); Elsewhere.tick(); if (S.wait) waitTick();
   const me = myBird();
   if (me && me.st === 0 && S.mode === 'fly') { W.F.env(me.x, me.y, W.t, PL); const fl = flockOf(me); Sound.update(dt, me.drag, PL.storm, me.sp / V, fl ? fl.size : 1); }
   else Sound.update(dt, 0.1, 0, 0.5, 0);
@@ -3064,11 +3256,11 @@ function start(data) {
   }
   showTitle();
   try { if (document.fonts && document.fonts.load) { document.fonts.load('16px "IM Fell English SC"'); document.fonts.load('italic 16px "IM Fell English"'); } } catch (e) {}
-  window.addEventListener('load', () => { if (S.mode === 'title') { const k = dayKey(); if (!W.P || W.P.key !== k) showTitle(); else fillTitle(); } });
+  window.addEventListener('load', () => { if (S.mode === 'title') { const k = dayKey(); if (!W.P || W.P.key !== k) showTitle(); else fillTitle(); } if (FRIENDS && S.mode === 'title') enterWait(); });
   requestAnimationFrame((t) => { lastT = t; frame(t); });
   const hot = window.claude && window.claude.hot;
   if (hot && typeof hot.snapshot === 'function') { try { hot.snapshot(() => ({ view: cam.mode, muted: Sound.muted, rm: S.rmUser })); } catch (e) {} }
-  window.__migration = { W, cam, S, Net, sim: simFor, tick, newTrainingRun, spawnFlock, setCountry, makeParams, encodeProof, decodeProof, skyToWorld, Census, Elsewhere, startFly, myBird, setView, myFollow, myTakeFront, myUp, myPeel, setPace, cyclePace, spareOf, yoursWith, yoursHome, drawNow: () => draw(performance.now()) };
+  window.__migration = { W, cam, S, Net, enterWait, drawWait, waitGo, hostAssign, playersFront, seatTogether, flockNow, playersWith, friends: () => FRIENDS, sim: simFor, tick, newTrainingRun, spawnFlock, setCountry, makeParams, encodeProof, decodeProof, skyToWorld, Census, Elsewhere, startFly, myBird, setView, myFollow, myTakeFront, myUp, myPeel, setPace, cyclePace, spareOf, yoursWith, yoursHome, drawNow: () => draw(performance.now()) };
 }
 function simFor(seconds) { // headless check of a whole day with computer birds only
   const n = Math.round(seconds / STEP); for (let k = 0; k < n; k++) tick(STEP);
