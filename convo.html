@@ -206,6 +206,30 @@
     font-family:var(--mono);font-size:12px;color:var(--foam);box-shadow:0 6px 24px rgba(0,0,0,0.3);opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
   .hint.show{opacity:1}
   .hint.err{border-color:rgba(var(--solid-rgb),0.7);color:var(--solid)}
+  /* SETTINGS — a sheet from the foot, as /sea opens its depth (ways:low-word 4): the talk, and deleting it behind a
+     switch that starts off each time the sheet opens */
+  .sheet-back{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:rgba(var(--well-rgb),0.6);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  .sheet{width:min(560px,100%);max-height:min(88dvh,720px);display:flex;flex-direction:column;background:var(--deep);border:1px solid var(--line-strong);border-bottom:none;border-radius:18px 18px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,0.35)}
+  .sheet-head{flex:none;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;font-family:var(--mono);font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--liquid);border-bottom:1px solid var(--line)}
+  .sheet-head span{flex:1;min-width:0}
+  .sheet-head button{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--vapour);font-size:16px;padding:0}
+  .sheet-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
+  .set-talk{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .set-talk b{font-family:var(--display);font-weight:800;font-size:clamp(20px,5vmin,26px);line-height:1.15;overflow-wrap:anywhere}
+  .danger{border:1px solid rgba(var(--solid-rgb),0.45);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+  .danger h3{margin:0;font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:0.1em;text-transform:uppercase;color:var(--solid)}
+  .danger .can{display:flex;flex-direction:column;gap:10px}
+  .arm{position:relative;display:flex;align-items:center;gap:12px;min-height:44px;font-family:var(--mono);font-size:13px;color:var(--vapour);cursor:pointer}
+  .arm input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+  .arm .sw{flex:none;width:46px;height:26px;border-radius:13px;border:1px solid var(--line-strong);background:rgba(var(--well-rgb),0.6);position:relative;transition:background .2s,border-color .2s}
+  .arm .sw::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--vapour-dim);transition:transform .2s,background .2s}
+  .arm input:checked + .sw{background:rgba(var(--solid-rgb),0.22);border-color:rgba(var(--solid-rgb),0.85)}
+  .arm input:checked + .sw::after{transform:translateX(20px);background:var(--solid)}
+  .arm input:focus-visible + .sw{outline:2px solid var(--liquid);outline-offset:2px}
+  .arm input:disabled + .sw{opacity:0.5}
+  .del{min-height:48px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--vapour-dim);font-family:var(--display);font-weight:700;font-size:17px;padding:8px 14px}
+  .del:not(:disabled){border-color:var(--solid);background:rgba(var(--solid-rgb),0.16);color:var(--solid)}
+  .del:disabled{opacity:0.55;cursor:not-allowed}
 </style>
 </head>
 <body data-beach-button="off">
@@ -217,6 +241,7 @@
     <span class="spacer"></span>
     <button type="button" id="c-words" aria-pressed="false" title="the words: what each button does, the talk as it lands, and the depth beneath">show the words</button>
     <button type="button" id="new" title="stop this talk, if it records, and start a new one">start a new talk</button>
+    <button type="button" id="c-set" title="settings: this talk, and deleting it">settings</button>
   </div>
 
   <main class="stage tall" id="stage">
@@ -292,6 +317,22 @@
     </details>
   </section>
   <noscript><p style="text-align:center;font-family:var(--mono);color:var(--vapour-dim)">convo needs JavaScript.</p></noscript>
+</div>
+<div class="sheet-back hidden" id="set-back">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="set-k">
+    <div class="sheet-head"><span id="set-k">settings</span><button type="button" id="set-x" aria-label="close the settings">✕</button></div>
+    <div class="sheet-body">
+      <div class="set-talk"><span class="cap">this talk</span><b id="set-name"></b><span class="cap" id="set-state"></span></div>
+      <section class="danger" aria-labelledby="del-k">
+        <h3 id="del-k">delete this talk</h3>
+        <div class="can" id="del-can">
+          <label class="arm"><input type="checkbox" role="switch" id="del-arm"><span class="sw" aria-hidden="true"></span><span>enable delete</span></label>
+          <button type="button" class="del" id="del-go" disabled>delete this talk</button>
+        </div>
+        <p class="cap" id="del-says" aria-live="polite"></p>
+      </section>
+    </div>
+  </div>
 </div>
 <p class="hint" id="hint" role="status"></p>
 
@@ -369,7 +410,22 @@ async function read(block, spindle){
   if (!r.ok) throw new Error('the beach answered ' + r.status);
   return r.json();
 }
+/* A TALK DELETED IS WRITTEN TO NO MORE: from the press of delete, any write to its blocks from this tab, or from any
+   other tab on this device (the sea's frame among them), is refused here, so no late line, stack or law can found
+   it again, open, after the wipe. The mark lasts a day, and founding a talk under the same words clears it. */
+const GONE = new Set();
+const goneKey = fam => 'convo:gone:' + fam;
+const famOf = b => { const m = /^(?:spine:|function:|stack:)?(convo-[a-z0-9-]+)(?::|$)/.exec(String(b || '')); return m ? m[1] : ''; };
+function gone(fam){
+  if (!fam) return false;
+  if (GONE.has(fam)) return true;
+  const at = +store.get(goneKey(fam)) || 0;
+  if (!at) return false;
+  if (Date.now() - at > 86400000){ store.del(goneKey(fam)); return false; }
+  GONE.add(fam); return true;
+}
 async function post(body){
+  if (gone(famOf(body && body.block))) return { ok: false, status: 410, code: 'gone', error: 'this talk was deleted' };
   let r;
   try { r = await fetch(WIRE, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) }); }
   catch(e){ return { ok: false, net: true, error: 'the beach could not be reached' }; }
@@ -411,8 +467,8 @@ const own = () => MODE === 'own' && T && T.founded;
 /* what this device keeps of a talk it records: the talk, its summaries and its last words (never its key) */
 let saveTimer = 0;
 function save(now){
-  if (!T || !T.founded) return;
-  const job = () => { store.set('convo:talk:' + T.fam, JSON.stringify({ T, S, LINES: LINES.slice(-600).map(l => Object.assign({}, l, { t: undefined })) })); store.set('convo:current', T.fam); };
+  if (!T || !T.founded || gone(T.fam)) return;
+  const job = () => { if (!T || !T.founded || gone(T.fam)) return; store.set('convo:talk:' + T.fam, JSON.stringify({ T, S, LINES: LINES.slice(-600).map(l => Object.assign({}, l, { t: undefined })) })); store.set('convo:current', T.fam); };
   clearTimeout(saveTimer);
   if (now) job(); else saveTimer = setTimeout(job, 1500);
 }
@@ -493,6 +549,7 @@ async function foundTalk(){
     T.words = newWords(); T.fam = 'convo-' + T.words;
   }
   T.startMs = Date.now();
+  GONE.delete(T.fam); store.del(goneKey(T.fam));     // the words free again after a talk under them was deleted
   KEY = randomKey();
   if (window.siteKeys){ await siteKeys.ready(); await siteKeys.set(keyName(T.fam), KEY); }
   const spine = await post({ block: 'spine:' + T.fam, content: { _: floored(spineText(), 10) }, new_lock: KEY });
@@ -991,6 +1048,13 @@ const handlers = {
   state(s){ if (s === 'reconnecting') setStatus('ElevenLabs dropped the line: joining it again…'); else if (s === 'listening') setStatus(''); },
   fail(msg){ hint(msg, true); pause(true); }
 };
+/* an ear hears for the talk it was started for: once that talk is left behind (deleted, or a new one started), what
+   its ear still hands back in the moment after it stops belongs to no talk here, and is dropped */
+function heardFor(talk){
+  const h = {};
+  Object.keys(handlers).forEach(k => { h[k] = (...a) => T === talk ? handlers[k](...a) : (k === 'line' ? null : undefined); });
+  return h;
+}
 let EAR_KIND = 'free';
 async function record(){
   if (MODE === 'watch' || REC) return;
@@ -1016,7 +1080,7 @@ async function record(){
     });
   }
   /* the ear starts in the press itself: a phone lets the microphone and its audio wake only from a tap */
-  EAR = QUALITY === 'better' ? PaidEar(key, handlers) : FreeEar(handlers);
+  EAR = QUALITY === 'better' ? PaidEar(key, heardFor(T)) : FreeEar(heardFor(T));
   try { await EAR.start(); }
   catch(e){
     EAR = null; setGo(T.pausedAt ? 'paused' : 'off');
@@ -1057,7 +1121,7 @@ function setStatus(html){ $('status').innerHTML = html || ''; }
 let hintTimer = 0;
 function hint(t, err){ const h = $('hint'); h.textContent = t; h.className = 'hint show' + (err ? ' err' : ''); clearTimeout(hintTimer); hintTimer = setTimeout(() => { h.className = 'hint'; }, err ? 7000 : 3500); }
 function paintStatus(){
-  if (!T || !T.founded || MODE === 'watch'){ $('cost').textContent = ''; return; }
+  if (!T || !T.founded || MODE === 'watch'){ $('cost').textContent = ''; $('count').textContent = ''; return; }
   const n = LINES.length, landed = LINES.filter(l => l.landed).length, failed = LINES.filter(l => l.landed === false).length;
   $('count').textContent = n ? n + (n === 1 ? ' line' : ' lines') + (failed ? ' · ' + failed + ' not landed' : landed < n ? ' · landing' : ' · all on the beach') : '';
   const audio = (T.audioMs || 0) + (REC && EAR_KIND === 'better' ? Date.now() - AUDIO_SINCE : 0);
@@ -1188,13 +1252,14 @@ function paintPrompt(){
   $('share').classList.toggle('hidden', !navigator.share);
   card.dataset.url = url;
 }
+const TITLE = document.title;
 function paintName(){
   const fixed = T && T.founded;
   $('t-input').classList.toggle('hidden', !!fixed);
   $('t-again').classList.toggle('hidden', !!fixed);
   $('t-shown').classList.toggle('hidden', !fixed);
   if (fixed){ $('t-shown').textContent = T.words.replace(/-/g, ' '); document.title = 'convo · ' + T.words.replace(/-/g, ' '); }
-  else $('t-input').value = T ? T.words.replace(/-/g, ' ') : '';
+  else { $('t-input').value = T ? T.words.replace(/-/g, ' ') : ''; $('t-shown').textContent = ''; document.title = TITLE; }
   $('law-link').href = '/eye/function:' + (fixed ? T.fam : 'convo');
   $('law-link').textContent = fixed ? 'this talk’s law' : 'the law of every convo';
 }
@@ -1286,19 +1351,138 @@ $('copy').onclick = async () => {
   }
 };
 $('share').onclick = () => { if (navigator.share && T) navigator.share({ title: 'convo · ' + T.words.replace(/-/g, ' '), text: $('prompt').textContent, url: $('ai-card').dataset.url }).catch(() => {}); };
-$('new').onclick = async () => {
-  if (REC && !confirm('Stop this talk and start a new one?')) return;
-  if (REC) await pause(true);
-  clearInterval(watchTimer);
-  store.del('convo:current');
-  T = blankTalk(newWords()); S = blankSums(); LINES = []; KEY = ''; MODE = 'new'; CURRENT = 'room'; SESSIONMAP = {}; MERGED = {};
+/* a new talk in the old one's place: the old one left as it stands (start a new talk), or gone (delete) */
+function freshTalk(){
+  clearInterval(watchTimer); clearTimeout(saveTimer); clearTimeout(lawTimer);
+  T = blankTalk(newWords()); S = blankSums(); LINES = []; KEY = ''; MODE = 'new'; CURRENT = 'room'; SESSIONMAP = {}; MERGED = {}; READY = Promise.resolve();
   $('core').classList.remove('hidden'); $('people-card').classList.remove('hidden');
   $('app').classList.remove('watching'); layout();
   $('lede').textContent = LEDE;
   try { history.replaceState(null, '', location.pathname); } catch(e){}
   setGo('off'); setStatus(''); $('stack').innerHTML = '<p class="empty">The stack stands once the talk does.</p>'; $('stack-at').textContent = '';
+  $('interim').textContent = '';
   paintAll();
+}
+$('new').onclick = async () => {
+  if (REC && !confirm('Stop this talk and start a new one?')) return;
+  if (REC) await pause(true);
+  store.del('convo:current');
+  freshTalk();
 };
+
+/* ── settings (David, 4 Dec 2026: 'put it in some kind of settings space so that I don't accidentally hit it … one of
+   them is delete this conversation. If I can enable it, then I can delete it'): a sheet under options, holding the
+   talk and its delete. The delete waits on a switch that starts off each time the sheet opens. It wipes every block
+   of the talk with the talk's own key (the beach's DELETE with {confirm: true}, which keeps no copy of a latched
+   block): each voice's mirror, then the stack, the law and the spine. A listener's own mirror of the talk is its
+   holder's, under its holder's key, and stays. Only a device holding the talk's key can delete it. ── */
+let DELETING = false, SET_SAID = '';
+async function talkKey(){
+  if (!T || !T.founded) return '';
+  if (MODE === 'own' && KEY) return KEY;
+  if (!window.siteKeys) return '';
+  await siteKeys.ready().catch(() => {});
+  return siteKeys.get(keyName(T.fam)) || '';
+}
+async function wipe(block, key){
+  let r;
+  try { r = await fetch(WIRE, { method: 'DELETE', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ block, confirm: true, secret: key }) }); }
+  catch(e){ return { ok: false, net: true }; }
+  const d = await r.json().catch(() => null);
+  return { ok: r.ok || r.status === 404, status: r.status, code: d && d.code, error: d && d.error };
+}
+/* every block of the talk: each voice the beach's index shows under its name, each this device knows, each its law
+   names; the listeners' own mirrors found beside them, to be told of and left */
+async function partsOf(fam){
+  const voices = new Set(), theirs = [];
+  try {
+    const r = await fetch(WIRE, { cache: 'no-store', headers: { Accept: 'application/json' } });
+    const ix = r.ok ? await r.json() : null;
+    ((ix && ix.blocks) || []).map(b => typeof b === 'string' ? b : (b && b.name) || '').forEach(n => {
+      if (n.indexOf(fam + ':voice-') === 0) voices.add(n);
+      else if (n.indexOf(fam + ':') === 0) theirs.push(n.slice(fam.length + 1));
+    });
+  } catch(e){}
+  if (T && T.fam === fam) Object.keys(T.voices || {}).forEach(id => voices.add(fam + ':voice-' + id));
+  try {
+    const law = await read('function:' + fam), one = law && (typeof law[1] === 'string' ? law[1] : law[1] && law[1]._);
+    String(one || '').replace(/voice-([a-z0-9-]+)/g, (m, id) => { voices.add(fam + ':voice-' + id); return m; });
+  } catch(e){}
+  return { parts: [...voices, 'stack:' + fam, 'function:' + fam, 'spine:' + fam], theirs };
+}
+async function paintSettings(){
+  const t = T && T.founded ? T : null, key = await talkKey();
+  $('set-name').textContent = T ? T.words.replace(/-/g, ' ') : '';
+  $('set-state').textContent = !t ? 'not on the beach yet' : REC ? 'recording now' : MODE === 'watch' ? 'watching it' :
+    (LINES.length ? LINES.length + (LINES.length === 1 ? ' line' : ' lines') + ' · ' : '') + (T.pausedAt ? 'paused' : 'on the beach');
+  const can = !!(t && key);
+  $('del-can').classList.toggle('hidden', !can);
+  $('del-arm').disabled = DELETING;
+  $('del-go').disabled = !can || DELETING || !$('del-arm').checked;
+  $('del-go').textContent = DELETING ? 'deleting…' : 'delete this talk';
+  $('del-says').textContent = SET_SAID || (!t ? 'Nothing of this talk is on the beach yet.' :
+    !key ? 'Only the device that recorded this talk can delete it.' :
+    'Takes its words, its summaries and its law off the beach, and forgets it on this device. Notes an invited AI kept stay in its own block.');
+}
+function openSettings(){
+  if (DELETING) return;
+  $('del-arm').checked = false; SET_SAID = '';
+  $('set-back').classList.remove('hidden');
+  paintSettings();
+  $('set-x').focus();
+}
+function closeSettings(){
+  if (DELETING) return;
+  $('set-back').classList.add('hidden');
+  $('del-arm').checked = false; SET_SAID = '';
+}
+async function deleteTalk(){
+  if (DELETING || !T || !T.founded || !$('del-arm').checked) return;
+  const fam = T.fam, words = T.words, key = await talkKey();
+  if (!key){ paintSettings(); return; }
+  DELETING = true; SET_SAID = ''; paintSettings();
+  /* nothing more is written to it, here or in any other tab on this device; the ear stops; what is on its way lands,
+     refused at the door of post() */
+  GONE.add(fam); store.set(goneKey(fam), String(Date.now()));
+  if (REC) await pause(true);
+  clearTimeout(lawTimer); clearTimeout(saveTimer); clearInterval(watchTimer);
+  try { await READY; } catch(e){}
+  await Promise.all(Object.values(LANES)).catch(() => {});
+  const { parts, theirs } = await partsOf(fam);
+  const res = [];
+  for (const b of parts) res.push(await wipe(b, key));
+  DELETING = false;
+  const left = res.filter(r => !r.ok);
+  if (left.length){
+    /* nothing taken (this device's key does not open it): the talk stands as it was, and may be written again */
+    if (left.length === res.length){ GONE.delete(fam); store.del(goneKey(fam)); }
+    const why = left.some(r => r.status === 403) ? 'the beach did not take this device’s key' : left.some(r => r.net) ? 'the beach could not be reached' : 'the beach answered ' + left[0].status;
+    SET_SAID = (left.length === res.length ? 'Nothing was deleted: ' : (res.length - left.length) + ' of ' + res.length + ' parts are gone and the rest still stand: ') + why + '. Press again to try once more.';
+    paintSettings(); return;
+  }
+  /* off the beach: forgotten on this device, and a new talk in its place */
+  if (window.siteKeys) await siteKeys.del(keyName(fam)).catch(() => {});
+  store.del('convo:talk:' + fam);
+  if (store.get('convo:current') === fam) store.del('convo:current');
+  freshTalk();
+  closeSettings();
+  hint('Deleted: “' + words.replace(/-/g, ' ') + '” is off the beach' +
+    (theirs.length ? '. The notes ' + (theirs.length === 1 ? 'an AI' : theirs.length + ' AIs') + ' kept on it stay in ' + (theirs.length === 1 ? 'its' : 'their') + ' own block' + (theirs.length === 1 ? '' : 's') : '') + '.');
+}
+$('c-set').onclick = openSettings;
+$('set-x').onclick = closeSettings;
+$('set-back').addEventListener('click', e => { if (e.target === $('set-back')) closeSettings(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('set-back').classList.contains('hidden')) closeSettings(); });
+$('del-arm').addEventListener('change', () => { SET_SAID = ''; paintSettings(); });
+$('del-go').onclick = deleteTalk;
+/* deleted in another tab on this device (the sea's frame, or a second /convo): this one lets the talk go too */
+window.addEventListener('storage', e => {
+  if (!e.key || e.key.indexOf('convo:gone:') !== 0 || !e.newValue || !T || DELETING) return;
+  const fam = e.key.slice('convo:gone:'.length);
+  if (fam !== T.fam) return;
+  GONE.add(fam);
+  (REC ? pause(true) : Promise.resolve()).then(() => { freshTalk(); closeSettings(); hint('That talk was deleted on this device.'); });
+});
 /* ── the low-word screen (ways:low-word on the beach): buttons first; the words behind 'show the words' under
    options, kept on the device; the depth in drop-downs, an opened one remembered; the stage re-laid by its aspect ── */
 const LEDE = $('lede').textContent;
