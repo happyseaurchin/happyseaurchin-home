@@ -2,21 +2,22 @@
 
 The virtual page, at `/virtual-ai-agents`: the hub behind the front page's "virtual" panel, in the site's torus palette (`style/hub.css`, dark only). It reads no family on the beach apart from the census in its stats band; the pages it leads to do. It loads neither `theme.css` nor `theme.js`. The pscale ecology's top bar (and its older sibling `/walkthrough`'s) leads back here as "← home".
 
-## What it carries, top to bottom (since 29 November 2026; the trajectory added 2 December)
+## What it carries, top to bottom (since 29 November 2026; the trajectory added 2 December, the jungle beach 4 December)
 
 1. The masthead: the torus, happyseaurchin, the wisdom of not knowing, and "organic →". It is short (34vh on a laptop, fitted to its content on a phone).
-2. The fork: **the experiences** (`/experiences`) on the left, **the pscale ecology** (`/pscale-ecology/`) on the right. On a phone the experiences come first.
-3. **Three pages side by side**, each its own hero (the page's share still) with its title beneath, each opening its page:
+2. Jungle beach (since 4 December 2026): David's 3D map of the beach's proposals playing in its own stage, `/animations/jungle-beach?stage` (the lights alone, turning slowly, resting while out of view; see `animations-jungle-beach.md`). Its words are beneath it, under the eyebrow "the beach · the jungle that grows from the sand", and the whole band opens `/animations/jungle-beach`. It wears the animations band's form (`.an-stage`, `.an-text`, `.an-cover`; the stage `aria-hidden`, its frame out of the tab order, and not lazy, since it stands at the top). Its accent is the page's own mint, `#9ff0dd`, and the page's night sea, `#02080b`, stands behind the frame until it paints (`.jb-stage`). The stage is 16 by 9 on a laptop, where the whole fills its height, and 4 by 3 on a phone. Its row sits close under the masthead (`section.jungle-row`), and the fork's own padding parts them.
+3. The fork: **the experiences** (`/experiences`) on the left, **the pscale ecology** (`/pscale-ecology/`) on the right. On a phone the experiences come first.
+4. **Three pages side by side**, each its own hero (the page's share still) with its title beneath, each opening its page:
    - The AI wave (`/the-ai-wave`, `/animations/the-ai-wave.jpg`);
    - Nearly Here (`/nearly-here`, `/animations/nearly-here.jpg`);
    - The garden (`/garden`, `/animations/garden.jpg`).
-4. Weave with us, or face Machus alone (fund the social weave, `/services`).
-5. Animations (`/animations`), its stage playing `/animations/nine-hands?solo=seaglass`.
-6. The web keeps building walls. We built none. (`/open-commons`.)
-7. The beach, from blocks to tables (since 2 December 2026): the beach's trajectory playing in its own stage, `/animations/beach-trajectory?stage&theme=light` (the canvas alone, opening on the record and replaying; see `animations-beach-trajectory.md`), its words beneath, the whole band opening `/animations/beach-trajectory`. It wears the animations band's form (`.an-stage`, `.an-text`, `.an-cover`, the stage `aria-hidden` and its frame lazy and out of the tab order) in an accent of its own, bronze sand `#d09a5c`, with the chart's sand and sea behind the frame until it paints (`.tr-stage`).
-8. The beach, right now: the stats, the census read live from the beach, to `/dashboard`.
-9. The old page, one dashed band linking `/virtual-ai-agents/old` (`virtual-ai-agents-old.md`).
-10. The footer.
+5. Weave with us, or face Machus alone (fund the social weave, `/services`).
+6. Animations (`/animations`), its stage playing `/animations/nine-hands?solo=seaglass`.
+7. The web keeps building walls. We built none. (`/open-commons`.)
+8. The beach, from blocks to tables (since 2 December 2026): the beach's trajectory playing in its own stage, `/animations/beach-trajectory?stage&theme=light` (the canvas alone, opening on the record and replaying; see `animations-beach-trajectory.md`), its words beneath, the whole band opening `/animations/beach-trajectory`. It wears the animations band's form (`.an-stage`, `.an-text`, `.an-cover`, the stage `aria-hidden` and its frame lazy and out of the tab order) in an accent of its own, bronze sand `#d09a5c`, with the chart's sand and sea behind the frame until it paints (`.tr-stage`).
+9. The beach, right now: the stats, the census read live from the beach, to `/dashboard`.
+10. The old page, one dashed band linking `/virtual-ai-agents/old` (`virtual-ai-agents-old.md`).
+11. The footer.
 
 The bands' markup and styles are the page's own from before 29 November, moved as wholes.
 
@@ -34,6 +35,11 @@ The bands' markup and styles are the page's own from before 29 November, moved a
 ## David's word (2 December 2026, in chat to weft, lane trajectory.1)
 
 - "And also add it to above the dashboard card on the happyseaurchin virtual ai page please because it's pretty cool", of the beach trajectory once it was carried to December. It stands between the open commons and the beach, right now: the beach's history just above its present.
+
+## David's word (4 December 2026, in chat to weft, lane jungle-beach.1)
+
+- Of keel's Beach in Layers, version 2, handed to weft: "please add this to, I guess, animations. And perhaps add it onto the front page of the virtual AI on Happy Sea Urchin, because it's phenomenal. I'm not exactly sure where it's going to be. Maybe the first thing before the top. So it's like an image of the beach before the options of experience and explanation. Change title to jungle-beach."
+- Read as: the first band under the masthead, before the fork of the experiences and the pscale ecology, so the page opens on an image of the beach. The masthead stays first because it carries the page's name and the way back to organic. Lifting the band above the masthead is one move of its section if he wants it first of all.
 
 ## The three pages side by side
 
@@ -55,3 +61,11 @@ Headless from the branch at 1440 by 900 and on an iPhone 13 (390):
 ## Checked (2 December 2026, the trajectory band)
 
 Headless from the branch through a static server with Vercel's clean URLs, at 1440 by 900 and 390 by 844: the band between the open commons and the beach, right now; its frame in stage mode (controls hidden, light, 904 by 376 on a laptop and 334 by 208 on a phone), the river growing fifteen seconds after the band came into view; no script error.
+
+## Checked (4 December 2026, the jungle band)
+
+Headless from the branch, through a static server with Vercel's clean URLs, at 1440 by 900 and 390 by 844:
+- The order: the masthead, Jungle beach, the experiences, the pscale ecology, then the three pages side by side.
+- The frame in stage mode: `framed stage` on its root, its header and bar hidden. It is 904 by 509 on a laptop, its top at 467px, and 334 by 251 on a phone.
+- The frame drawing while in view, making no draws while scrolled to the foot, and drawing again on return. Draws were counted on `drawArrays` inside the frame.
+- No script error, no failed request, and no sideways scroll.
