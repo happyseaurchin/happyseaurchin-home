@@ -4,8 +4,11 @@ Jungle beach (4 Dec 2026), at `/animations/jungle-beach`: David's 3D map of the 
 
 How it is used:
 - Drag to turn it; pinch or wheel to come close.
-- Tap a piece, or its colour in the bar, to open it out. Tap a sun to open it to its items, and an item to read its line and open its page. 73 items have a page: 65 at `happyseaurchin.com/proposal/<name>`, every one with its `spine:<name>` on the beach, and 8 of the site's own pages, every one served (all checked on 4 December 2026).
-- All goes back to the whole. Words names the pieces, and the items of an open sun. The tour walks from piece to piece, and from sun to sun once a sun is open.
+- Tap a piece, or its colour in the bar, to open it out. Tap a sun to open it to its items, and an item to read its line and open its page. 73 items have a page, each opened in a new tab, every one served (all checked on 4 December 2026):
+  - 62 open a proposal's own page, its snazzy view, where its standard view's Snazzy button goes. One of them, LEROs on the Commons, stands on another site.
+  - 8 open a proposal's standard view at `/proposal/<name>`. These proposals have no page of their own.
+  - 3 open the site's other pages: `/minimal`, `/globe` and `/fotronic`.
+- All goes back to the whole. Words puts the names in the scene: the pieces in the whole, the suns of an open piece, and in an open sun its items and the suns beside it. With Words off the scene carries no names, and the card names what is open. The tour walks from piece to piece, and from sun to sun once a sun is open.
 - The routes are hashes: `#all`, `#<piece>` and `#<group>`, by the ids in the page's `PIECES` and `G`.
 
 It is one WebGL2 page, drawn analytically in one pass per piece with a bound to skip it (no three.js, no video model). It loads Fraunces and Instrument Sans from Google Fonts and nothing else from outside. Where WebGL2 is missing, the same content stands as a plain list, which screen readers get either way.
@@ -65,6 +68,28 @@ Now `cardOut()` runs before the card is filled, in `showPiece()` and `showGroup(
 
 Going back to the whole is unchanged: no new words are put in, so the card fades away with its own.
 
+## The card takes every tap, and a name opens its proposal's own page (4 December 2026, at David's word)
+
+David, on the live page: the sea, on Power-with's card, "doesn't go to the proposal". A tap on it went to Silo Buster.
+
+The cause was the card itself. It scrolled when its words ran long (`overflow: auto`), laid on its plane in the scene. In some views Chromium's hit test misses a box like that, which clips what it holds, and a tap on it falls through to the canvas. There the nearest sun under the finger opens, and under the sea's name that was Silo Buster. The share of the card that took a tap, before:
+- **None.** All of Power-with's card at 390 by 844 and at 1440 by 900; Silo Buster, Flock World and Coil–Fotronic at 390 by 844; Meeting at 1440 by 900.
+- **Part.** Open KV beach (61% at 390 by 844, 1% at 1440 by 900), First contact (51% at 1440 by 900) and Pscale blocks (84% at 390 by 844).
+
+`overflow: hidden`, `overflow: clip` and `clip-path` on the card missed alike. With nothing clipping the card, it took every tap.
+
+Now the card is a frame: its border, rounding, background and shadow, with nothing clipped. The box inside it (`#card > .in`) holds the words and scrolls. It takes the height the card had, less the frame's two border pixels. The fading copy keeps that box's scroll.
+
+Each item's link is now its proposal's own page wherever it has one: 57 links moved there from the standard view, the sea's to `/the-sea`. The names, their lines and their order are unchanged.
+
+A version listing each sun's proposals as rows on its card, each with its page, was set aside at David's word. The links were already there, behind each name.
+
+## Words governs every name in the scene (4 December 2026, at David's word)
+
+As handed over, an open piece named its suns in the scene whether Words was on or off. Only the whole and an open sun waited for Words. David: "Get rid of the intermediary big titles on the blob, because they should only appear if words is actually highlighted … They should only appear if the tab button toggle for words is on. Otherwise, they shouldn't be visible."
+
+Now a sun's title stands in the scene only with Words on, in an open piece as in an open sun. A piece's card still lists its suns, and a sun still opens from its light or its row on the card.
+
 ## The still
 
 `animations/jungle-beach.jpg` (1200 by 800) is the whole as it opens, with the title alone over it. It was retaken on 4 December with the suns lit and the depth. The script that took it hid the paragraph and the bar. It was taken in headless Chromium with WebGL2 on SwiftShader and `window.__SCALE__ = 1`, keel's hook that pins the render scale, so a slow GPU doesn't lower the resolution.
@@ -100,5 +125,18 @@ With the card waiting for its view (4 December), in headless Chromium at 1280 by
 - With two quick taps (Business, then Relational .3 s later), Business is never seen and Relational comes in at 1.7 s.
 - Under reduced motion the old card goes at once and the new one comes as the view jumps.
 - There are no script errors.
+
+With the card taking every tap (4 December), in headless Chromium:
+- **Every card.** At 390 by 844, 768 by 1024, 1280 by 800 and 1440 by 900, in all 28 views with a card (7 pieces, 21 suns), the card is what takes a tap at 99.6% or more of the points on a 14-pixel grid over it. The rest fall at its rounded corners. Before the fix, Power-with's card took none at 390 by 844 or at 1440 by 900.
+- **The look.** Before and after, in five views at three sizes, no pixel differs by more than 8 levels in 255.
+- **Real clicks.** At 390 by 844 and 1440 by 900, a real click on each of the 102 names on its sun's card names it in the note and keeps the view on its sun. A real click on its "Open its page" opens a tab at the page in the page's data, for all 73.
+- **Before.** The same clicks on the live page at 390 by 844 failed on 23 names, in five suns' cards: Power-with, Silo Buster, Flock World, Coil–Fotronic and Open KV beach. The tap fell through to the scene. There it opened nothing, opened another piece, or named another proposal.
+- **The pages.** All 73 pages answer 200, each titled as its name. Each proposal's own page is where its standard view's Snazzy button goes (read live on 4 December).
+
+With Words governing every name (4 December), in headless Chromium at 390 by 844 and 1440 by 900, in all 29 views (the whole, 7 pieces and 21 suns):
+- With Words off, no name stands in the scene.
+- With it on, the whole shows its 7 pieces, a piece its suns, and a sun its items and the suns beside it.
+- Turned off again, every name goes.
+- The card still takes a tap, in a piece (Business) and in a sun (Power-with). There are no script errors.
 
 David chose from the preview in the Claude app. weft has not seen it on a real phone or a real GPU.
