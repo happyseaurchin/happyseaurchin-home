@@ -130,7 +130,7 @@
 </head>
 <body data-beach-button="off">
 
-<canvas id="stage" aria-label="the grain network of this beach drawn as a brain: handles as neurons, grains as synapses, sand riders as firing along them"></canvas>
+<canvas id="stage" aria-label="the grain network of this beach drawn as a brain: handles as neurons, grains as synapses, sand riders as firing along them, the sea's threads as thin lines beside them"></canvas>
 
 <div class="bar">
   <span class="dot" aria-hidden="true"></span>
@@ -139,6 +139,7 @@
   <button id="tg-grains"  aria-pressed="true">grains</button>
   <button id="tg-reaches" aria-pressed="true">reaches waiting</button>
   <button id="tg-riders"  aria-pressed="true">sand riders</button>
+  <button id="tg-sea"     aria-pressed="true" title="the sea's threads: who came into the water through whose code (function:sea 5.1), lighter than a grain">sea threads</button>
   <button id="tg-labels"  aria-pressed="true">names</button>
   <button id="tg-turn"    aria-pressed="true" title="the figure turns on its own; off holds it still">turning</button>
   <button id="tg-everyone" aria-pressed="false" class="hidden" title="the whole beach — off, only your own place in it: your grains two steps out, the reaches touching them, and who met you in your room lately">everyone</button>
@@ -215,8 +216,16 @@ document.documentElement.classList.remove('no-js');
    the address the whole beach is what is drawn. The near cloud is laid out
    on its own with the standing hand at its centre, filling the sphere.
 
-   THE ECONOMICS: one reading of the index and every grain block per visit,
-   and, standing as a handle, one light reading of its room — then stillness,
+   THE SEA (4 Dec 2026, function:sea 5.1 and 5.2): a thread is lighter than a
+   grain: a code shown at a moment in one hand's sea:<handle> mirror, and a
+   coming-in at the same address in another's, each its own holder's line. The
+   family is read once (/api/mirrors?family=sea, the cached read /sea makes),
+   a coming-in counted only where its showing stands, and drawn as a layer of
+   its own, thin and in the water's colour, its pull on the figure weaker than
+   a grain's. Standing as a handle, its threads two steps out are drawn too.
+
+   THE ECONOMICS: one reading of the index and every grain block per visit
+   (and one cached read of the sea's mirrors), and, standing as a handle, one light reading of its room — then stillness,
    no polling. Writes are the visitor's own: a message
    appended beneath their side of a grain (the beach allocates the slot), an
    acceptance, or a reach — each latched by the side key they chose.
@@ -324,13 +333,13 @@ function gauss(r){ let u = 0, v = 0; while (u === 0) u = r(); while (v === 0) v 
 let LIVE = null;         /* the beach as read: { nodes, edges, pending, byId, debris, readAt, blockCount, grainCount } */
 let G = null;            /* what is drawn: LIVE, or an imagined figure */
 let IMAGINE = 0;         /* 0 live · 1 two thousand · 2 twenty thousand */
-const LAYER = { grains:true, reaches:true, riders:true, labels:true };
+const LAYER = { grains:true, reaches:true, riders:true, labels:true, sea:true };
 let FOCUS = -1, HOVER = -1, HOP = null;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let TURN = !REDUCED; try { if (localStorage.getItem('social-brain:turn') === 'still') TURN = false; } catch(e){}
 let EVERYONE = false; try { EVERYONE = localStorage.getItem('social-brain:everyone') === 'everyone'; } catch(e){}
 
-function parseLive(idx, got, passportNames){
+function parseLive(idx, got, passportNames, threads){
   const nodes = [], byId = new Map();
   const node = id => { if (byId.has(id)) return byId.get(id); const n = { id, deg:0, x:0, y:0, z:0, phantom:false, passport:false, blocks:0 }; byId.set(id, nodes.push(n) - 1); return nodes.length - 1; };
   const blocks = idx.blocks || [];
@@ -352,9 +361,17 @@ function parseLive(idx, got, passportNames){
       pending.push({ a: ia, p: pi, g, since: g.since, reachSide: g.has1 ? '1' : '2' });
     }
   }
+  /* the sea's threads (function:sea 5.1): who came into the water through whose code, one line a pair */
+  const sea = [];
+  for (const t of threads || []){
+    if (MACHINE(t.from) || MACHINE(t.to)) continue;
+    const ia = node(t.from), ib = node(t.to);
+    if (ia === ib || sea.some(s => s.a === ia && s.b === ib)) continue;
+    sea.push({ a: ia, b: ib, at: t.at });
+  }
   for (const n of nodes) if (!n.phantom) n.blocks = blocksOf[n.id] || 0;
-  layoutLive(nodes, edges, pending);
-  return { nodes, edges, pending, byId, debris, synthetic:false, readAt: new Date(), blockCount: blocks.length, grainCount: Object.keys(got).length };
+  layoutLive(nodes, edges, pending, undefined, sea);
+  return { nodes, edges, pending, sea, byId, debris, synthetic:false, readAt: new Date(), blockCount: blocks.length, grainCount: Object.keys(got).length };
 }
 
 /* one grain block, read: who holds which side, the openings, the dialogue beneath — null when it is not a grain worth drawing */
@@ -391,7 +408,7 @@ function parseGrain(name, blk){
 
 /* seed each neuron on a sphere from its own name, then relax — no clock in it; a pinned neuron (the standing hand, in its own
    place) holds the centre while the rest settle around it */
-function layoutLive(nodes, edges, pending, pin){
+function layoutLive(nodes, edges, pending, pin, sea){
   for (const n of nodes){
     const r = rng(fnv(n.id)), th = r() * Math.PI * 2, ph = Math.acos(2 * r() - 1), R = n.phantom ? 1.05 : (n.deg ? 0.9 : 1.15);
     n.x = R * Math.sin(ph) * Math.cos(th); n.y = R * Math.cos(ph) * 0.8; n.z = R * Math.sin(ph) * Math.sin(th);
@@ -409,6 +426,7 @@ function layoutLive(nodes, edges, pending, pin){
     const spring = (A, B, L, s) => { const dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z; const d = Math.hypot(dx, dy, dz) || 1e-6; const f = (d - L) * s * k / d; A.x += dx * f; A.y += dy * f; A.z += dz * f; B.x -= dx * f; B.y -= dy * f; B.z -= dz * f; };
     for (const e of edges) spring(nodes[e.a], nodes[e.b], 0.6, 0.05);
     for (const p of pending) spring(nodes[p.a], nodes[p.p], 0.32, 0.08);
+    for (const s of sea || []) spring(nodes[s.a], nodes[s.b], 0.7, 0.025);   /* a thread pulls, lighter than a grain */
     for (const n of nodes){ const g = n.deg ? 0.012 : 0.004; n.x *= 1 - g * k; n.y *= 1 - g * k; n.z *= 1 - g * k; }
     hold();
   }
@@ -433,14 +451,18 @@ function scopeOf(L, h){
   /* a reach touches the place by the hand that reached, or by the name its prose reaches for — and brings its reacher along */
   const pending = L.pending.filter(p => near.has(p.a) || near.has(L.byId.get(L.nodes[p.p].hint)));
   for (const p of pending){ keep.add(p.a); keep.add(p.p); }
+  /* the sea's threads two steps out the same way: who brought this hand into the water and whom it brought, and theirs */
+  const seaAdj = i => (L.sea || []).filter(s => s.a === i || s.b === i).map(s => s.a === i ? s.b : s.a);
+  for (const j of seaAdj(at)){ keep.add(j); for (const k of seaAdj(j)) keep.add(k); }
   const met = new Set((L.room || []).map(id => L.byId.get(id)).filter(i => i !== undefined && !keep.has(i)));
   for (const i of met) keep.add(i);
   const order = [...keep].sort((x, y) => x - y), to = new Map(order.map((i, k) => [i, k])), byId = new Map();
   const nodes = order.map(i => ({ ...L.nodes[i], met: met.has(i) })); nodes.forEach((n, k) => { if (!n.phantom) byId.set(n.id, k); });
   const edges = L.edges.filter(e => near.has(e.a) && near.has(e.b)).map(e => ({ ...e, a: to.get(e.a), b: to.get(e.b) }));
   const pend = pending.map(p => ({ ...p, a: to.get(p.a), p: to.get(p.p) }));
-  layoutLive(nodes, edges, pend, to.get(at));
-  return { ...L, nodes, edges, pending: pend, byId, met: met.size, scoped: true };
+  const sea = (L.sea || []).filter(s => keep.has(s.a) && keep.has(s.b)).map(s => ({ ...s, a: to.get(s.a), b: to.get(s.b) }));
+  layoutLive(nodes, edges, pend, to.get(at), sea);
+  return { ...L, nodes, edges, pending: pend, sea, byId, met: met.size, scoped: true };
 }
 /* the hands met lately in a handle's own room: the pscale 0 disc gives each entry with its stamp but not its hand, which stands
    one level deeper at the entry's 1 — so the room is read at pscale −1, the hand at 1 and the clock at 3 of every entry and
@@ -451,6 +473,39 @@ async function readRoom(h, days){
   for (const e of (d && d.entries) || []){ const m = /^(\d+)\.([13])$/.exec(e.address || ''); if (m) (at[m[1]] = at[m[1]] || {})[m[2]] = e.content; }
   return [...new Set(Object.values(at).filter(e => typeof e['1'] === 'string' && typeof e['3'] === 'string' && e['3'] >= since).map(e => e['1']))];
 }
+
+/* the sea's threads (function:sea 5.1, 5.2): one cached read of the whole family, the same /sea makes, each coming-in
+   counted only where the shower's mirror holds the showing at the same address */
+const SEA_SHOW = /^code shown\b/, SEA_IN = /^came in with (\S+) — through \*:(https?:\/\/\S+?):sea:([^:\s]+):(\d{10}\.[1-9]{3})$/;
+async function readSea(){
+  const r = await fetch('/api/mirrors?family=sea', { headers:{Accept:'application/json'} }).catch(() => null);
+  const d = r && r.ok ? await r.json().catch(() => null) : null;
+  return seaThreads(d && d.mirrors);
+}
+function seaThreads(mirrors){
+  const shows = new Map(), comings = [];
+  for (const [h, b] of Object.entries(mirrors || {})){
+    (function walk(n, path){
+      if (path.length === 13){
+        let v = n; while (isObj(v)) v = v._;
+        v = typeof v === 'string' ? v.trim() : '';
+        const at = path.slice(0, 10) + '.' + path.slice(10);
+        if (SEA_SHOW.test(v)){ if (!shows.has(h)) shows.set(h, new Set()); shows.get(h).add(at); }
+        else { const m = SEA_IN.exec(v); if (m && m[1] === m[3] && m[2] === BEACH_ORIGIN && m[4] === at && m[1] !== h) comings.push({ from: m[1], to: h, at }); }
+        return;
+      }
+      if (!isObj(n)) return;
+      for (const k of Object.keys(n)){
+        if (k === '_' && !isObj(n._)) continue;
+        const d = k === '_' ? '0' : k;
+        if (/^[0-9]$/.test(d)) walk(n[k], path + d);
+      }
+    })(b, '');
+  }
+  return comings.filter(t => shows.has(t.from) && shows.get(t.from).has(t.at));
+}
+/* a clock address as its day: the year, the season, the month in it, the week band and the day in the band (sundial) */
+const seaDay = at => { const d = String(at); return d.slice(0, 4) + '-' + String((+d[4] - 1) * 3 + +d[5]).padStart(2, '0') + '-' + String((+d[6] - 1) * 7 + +d[7]).padStart(2, '0'); };
 
 /* after a message lands: re-read THAT grain only and patch it in place — the figure is untouched, nothing resets; the scope
    draws copies of the beach's edges, so the beach and the figure are patched both */
@@ -589,6 +644,19 @@ function draw(t){
     for (const p of G.pending){ if (PS[p.a] <= 0 || PS[p.p] <= 0) continue; ctx.moveTo(PX[p.a], PY[p.a]); ctx.lineTo(PX[p.p], PY[p.p]); }
     ctx.stroke(); ctx.setLineDash([]);
     for (const p of G.pending){ if (PS[p.p] <= 0) continue; ctx.strokeStyle = `rgba(${PAL.vapour},0.7)`; ctx.beginPath(); ctx.arc(PX[p.p], PY[p.p], Math.max(0.5, 3.5 * PS[p.p]), 0, Math.PI * 2); ctx.stroke(); }
+  }
+
+  /* the sea's threads: thin, in the water's own colour, beside the grains (function:sea 5.2) */
+  if (LAYER.sea && G.sea && G.sea.length){
+    for (const s of G.sea){
+      if (PS[s.a] <= 0 || PS[s.b] <= 0) continue;
+      const lit = !!HOP && (s.a === FOCUS || s.b === FOCUS);
+      let a = (L ? 0.62 : 0.5) * (depthA(s.a) + depthA(s.b)) / 2;
+      if (HOP && !lit) a *= 0.35;
+      if (lit) a = 0.92;
+      ctx.strokeStyle = `rgba(${PAL.liquid},${a.toFixed(3)})`; ctx.lineWidth = lit ? 1.4 : 0.9;
+      ctx.beginPath(); ctx.moveTo(PX[s.a], PY[s.a]); ctx.lineTo(PX[s.b], PY[s.b]); ctx.stroke();
+    }
   }
 
   ORDER.sort((i, j) => PZ[j] - PZ[i]);
@@ -831,6 +899,11 @@ function cardNode(i){
   const isYou = HANDLE && N.id === HANDLE;
   let html = `<p class="kind">${isYou ? 'you — a neuron' : N.met ? 'handle · met in your room lately' : 'handle · a neuron'}</p><h2>${esc(N.id)}</h2><p class="addr">${N.passport ? 'passport:' + esc(N.id) + ' · ' + N.blocks + ' block' + (N.blocks === 1 ? '' : 's') + ' at this beach' : 'named in grains only — no passport yet'}</p>`;
   html += `<div class="side">grains · ${mine.length}</div><ol class="list">` + (mine.length ? mine.map(({ e, k }) => { const other = e.a === i ? e.b : e.a; return `<li><button data-edge="${k}">${esc(G.nodes[other].id)}</button><span class="by">${e.g.entries.length} entr${e.g.entries.length === 1 ? 'y' : 'ies'}${e.riders ? ' · ' + e.riders + ' rider' + (e.riders > 1 ? 's' : '') : ''}${e.g.lastTs ? ' · ' + esc(when(e.g.lastTs)) : ''}</span></li>`; }).join('') : '<li><span class="by">no grains formed yet — signal without commitment</span></li>') + '</ol>';
+  /* the sea's threads touching this hand: who brought it into the water, and whom it brought (function:sea 5.1) */
+  const cameIn = (G.sea || []).filter(s => s.b === i), brought = (G.sea || []).filter(s => s.a === i);
+  if (cameIn.length || brought.length) html += `<div class="side">sea threads · ${cameIn.length + brought.length}</div><ol class="list">` +
+    cameIn.map(s => `<li><span>came into the water with ${esc(G.nodes[s.a].id)}</span><span class="by">${esc(seaDay(s.at))}</span></li>`).join('') +
+    brought.map(s => `<li><span>brought ${esc(G.nodes[s.b].id)} into the water</span><span class="by">${esc(seaDay(s.at))}</span></li>`).join('') + '</ol>';
   const beyond = G.scoped ? N.deg - mine.length : 0;   /* a hand two steps out may hold grains further still */
   if (beyond > 0) html += `<p class="note">${beyond} more grain${beyond > 1 ? 's' : ''} beyond your place — everyone, under options, draws ${beyond > 1 ? 'them' : 'it'}</p>`;
   if (pend.length) html += `<div class="side">reaches waiting</div><ol class="list">` + pend.map(p => `<li><button data-pend="${G.pending.indexOf(p)}">toward ${esc(G.nodes[p.p].id.slice(2))}</button><span class="by">${p.since ? 'since ' + esc(when(p.since)) : 'awaiting acceptance'}</span></li>`).join('') + '</ol>';
@@ -867,7 +940,7 @@ function cardPending(p){
 }
 
 /* ── the bar ── */
-const TG = { 'tg-grains':'grains', 'tg-reaches':'reaches', 'tg-riders':'riders', 'tg-labels':'labels' };
+const TG = { 'tg-grains':'grains', 'tg-reaches':'reaches', 'tg-riders':'riders', 'tg-sea':'sea', 'tg-labels':'labels' };
 for (const [id, k] of Object.entries(TG)) $(id).addEventListener('click', () => { LAYER[k] = !LAYER[k]; $(id).setAttribute('aria-pressed', String(LAYER[k])); });
 document.querySelectorAll('[data-scale]').forEach(b => b.addEventListener('click', () => { IMAGINE = { live:0, s2k:1, s20k:2 }[b.dataset.scale]; show(); }));
 $('tg-turn').addEventListener('click', () => { TURN = !TURN; $('tg-turn').setAttribute('aria-pressed', String(TURN)); try { localStorage.setItem('social-brain:turn', TURN ? 'turning' : 'still'); } catch(e){} });
@@ -904,7 +977,7 @@ function meta(){
   const formed = G.edges.length, waiting = G.pending.length, riders = G.edges.reduce((s, e) => s + e.riders, 0);
   const gray = G.edges.reduce((s, e) => s + e.g.entries.filter(x => x.gray).length + (e.g.gray1 ? 1 : 0) + (e.g.gray2 ? 1 : 0), 0);
   m.innerHTML = `drawn from live water — read ${esc(G.readAt.toISOString().slice(0, 16).replace('T', ' '))}Z · <b>${G.blockCount}</b> blocks on the index<br>` +
-    `${of(hands(G), hands(LIVE))} handles · ${of(formed, LIVE.edges.length)} grains formed · ${of(waiting, LIVE.pending.length)} reaches waiting · <b>${riders}</b> sand riders · <b>${gray}</b> gray entries kept private` +
+    `${of(hands(G), hands(LIVE))} handles · ${of(formed, LIVE.edges.length)} grains formed · ${of(waiting, LIVE.pending.length)} reaches waiting · <b>${riders}</b> sand riders · ${of((G.sea || []).length, (LIVE.sea || []).length)} sea threads · <b>${gray}</b> gray entries kept private` +
     (G.debris.length ? ` · ${G.debris.length} test grains not drawn` : '') +
     (!HANDLE ? '<br>every edge and every name is public substrate — a handle in the address draws that hand’s own place' :
       `<br><span class="you">standing as ${esc(HANDLE)}</span>` + (!G.byId.has(HANDLE) ? ' — no presence here yet; tap a neuron to reach out'
@@ -941,7 +1014,8 @@ async function load(announce, keep){
     const grainNames = blocks.filter(n => /^grain:[0-9a-f]{16}$/.test(n));
     const passportNames = blocks.filter(n => n.startsWith('passport:'));
     const got = await readMany(grainNames, (d, t) => { $('meta').textContent = 'reading the beach — ' + d + ' of ' + t + ' grains'; });
-    LIVE = parseLive(idx, got, passportNames);
+    $('meta').textContent = 'reading the beach — the sea';
+    LIVE = parseLive(idx, got, passportNames, await readSea());
     resolveSpelling();
     /* the room is read only where the index lists one — a hand without a room asks nothing more of the beach */
     if (HANDLE && LIVE.byId.has(HANDLE) && blocks.includes('pool:' + HANDLE)){ $('meta').textContent = 'reading the beach — ' + HANDLE + '’s room'; LIVE.room = await readRoom(HANDLE, 30); }
