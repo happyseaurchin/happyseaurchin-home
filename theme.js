@@ -1717,6 +1717,9 @@
     /* a talk among people written onto the beach as it is said, at the clock's own widths, for a mind invited to listen
      * and answer at once (function:convo; at David's word, 3 Dec 2026) */
     ['convo',       'convo'],
+    /* dive in where you are, at the depth you choose, and a code that brings whoever you meet into the same water, their
+     * own AI handed the way to grow their passport from the talk (function:sea; at David's word, 4 Dec 2026) */
+    ['sea',         'the sea'],
     /* an open model in the visitor's own browser (WebLLM), with the beach as its memory, its knowledge and its company
      * (lane web-llm.1, 6 Nov 2026, at David's GO) */
     ['webllm',      'a mind in your browser'],
