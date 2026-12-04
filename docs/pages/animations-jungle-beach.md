@@ -123,7 +123,8 @@ With the card waiting for its view (4 December), in headless Chromium at 1280 by
 With the card taking every tap (4 December), in headless Chromium:
 - **Every card.** At 390 by 844, 768 by 1024, 1280 by 800 and 1440 by 900, in all 28 views with a card (7 pieces, 21 suns), the card is what takes a tap at 99.6% or more of the points on a 14-pixel grid over it. The rest fall at its rounded corners. Before the fix, Power-with's card took none at 390 by 844 or at 1440 by 900.
 - **The look.** Before and after, in five views at three sizes, no pixel differs by more than 8 levels in 255.
-- **Real clicks.** At 390 by 844, a real click on each of the 102 names on its sun's card names it in the note and keeps the view on its sun. A real click on its "Open its page" opens a tab, for all 73.
+- **Real clicks.** At 390 by 844 and 1440 by 900, a real click on each of the 102 names on its sun's card names it in the note and keeps the view on its sun. A real click on its "Open its page" opens a tab at the page in the page's data, for all 73.
+- **Before.** The same clicks on the live page at 390 by 844 failed on 23 names, in five suns' cards: Power-with, Silo Buster, Flock World, Coil–Fotronic and Open KV beach. The tap fell through to the scene. There it opened nothing, opened another piece, or named another proposal.
 - **The pages.** All 73 pages answer 200, each titled as its name. Each proposal's own page is where its standard view's Snazzy button goes (read live on 4 December).
 
 David chose from the preview in the Claude app. weft has not seen it on a real phone or a real GPU.
