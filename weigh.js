@@ -226,6 +226,12 @@
     };
   }
   const xpAt = (prep, at) => columnsOf(prep, tallyTo(prep, at.getTime()), at);
+  /* a person's own beats in a thing at a moment, their place in its players' column, the name read in any case */
+  const beatsOf = (xp, who) => {
+    const t = String(who || '').toLowerCase(); let n = 0;
+    for (const [h, v] of Object.entries((xp && xp.columns && xp.columns.players) || {})) if (h.toLowerCase() === t) n += v;
+    return n;
+  };
 
   /* who holds a pot's part, by weight: the players' part to the holders the law names, when it names any; otherwise each
    * column by its beats, and the commons for what nobody can be named for. null: nobody at all, the whole part to the commons */
@@ -297,20 +303,28 @@
    * 'PAID — £<amount> · to <handle> · for <what>', a minus sum putting a mistake right; any other line is a note ── */
   function parseLine(text, stamp) {
     const t = String(text || '').trim().replace(/\s+·\s+\d{4}-\d\d-\d\dT[\d:.]+Z[\s\S]*$/, '');
-    const m = /^(IN|PAID)\s*[—–-]\s*([−-])?\s*£\s*([\d,]+(?:\.\d{1,2})?)\s*([\s\S]*)$/i.exec(t);
+    const m = /^(IN|PAID|COST)\s*[—–-]\s*([−-])?\s*£\s*([\d,]+(?:\.\d{1,2})?)\s*([\s\S]*)$/i.exec(t);
     if (!m) return { kind: 'note', amount: 0, text: t, when: stamp || '' };
-    const out = { kind: m[1].toUpperCase() === 'IN' ? 'in' : 'paid', amount: parseFloat(m[3].replace(/,/g, '')) * (m[2] ? -1 : 1),
-      to: '', from: '', what: '', family: '', layer: '', surface: false, text: t, when: stamp || '' };
+    const K = m[1].toUpperCase();
+    const out = { kind: K === 'IN' ? 'in' : K === 'PAID' ? 'paid' : 'cost', amount: parseFloat(m[3].replace(/,/g, '')) * (m[2] ? -1 : 1),
+      to: '', from: '', what: '', family: '', layer: '', surface: false, holder: '', until: '', text: t, when: stamp || '' };
     for (const p of m[4].replace(/^\s*·\s*/, '').split(/\s+·\s+/)) {
       let q;
       if ((q = /^to\s+(.+)$/i.exec(p))) out.to = q[1].trim();
       else if ((q = /^from\s+(.+)$/i.exec(p))) out.from = q[1].trim();
+      // A TICKET (financial-engine 1.12): the handle it is held by, a gifted ticket as much as a bought one, and the
+      // day its while ends; with no 'held by' the giver holds it, with no 'until' the engine's law gives its days
+      else if ((q = /^held\s+by\s+(.+)$/i.exec(p))) out.holder = q[1].trim();
+      // the till's own word for a ticket the keeper paid and a player chose (games/wrap.js, 'paid by'): the chooser holds it
+      else if ((q = /^chosen\s+by\s+(.+)$/i.exec(p)) && !out.holder) out.holder = q[1].trim();
+      else if ((q = /^until\s+(\d{4}-\d\d-\d\d(?:T[\d:.]+Z?)?)$/i.exec(p.trim()))) out.until = q[1];
       else if ((q = /^for\s+([\s\S]+)$/i.exec(p))) out.what = q[1].trim();
       // a POINT names its layer after the thing, 'for reef-run · makers' (spine:value-weightings 1.13)
       else if ((q = /^(?:the\s+)?(players|bringers|makers|beach)$/i.exec(p.trim()))) out.layer = q[1].toLowerCase();
     }
     // the family a sum is for is the first word after 'for', where it is a family's name; whether a law stands under
     // that name is the reader's to find, and a sum for anything, or for a word that names no family, is shared by nobody
+    if (out.kind === 'cost') out.what = m[4].replace(/^\s*·\s*/, '').trim();
     const f = out.kind === 'in' && /^([a-z0-9][a-z0-9-]{1,63})(?=$|[\s,;.:—–(])/i.exec(out.what);
     if (f && !/^anything$/i.test(f[1])) out.family = f[1].toLowerCase();
     // THE SURFACE: money for anything (1.13), shared among every thing by its time, then by each thing's own line
@@ -322,10 +336,10 @@
     const out = [];
     (function walk(n) {
       if (!n || typeof n !== 'object') return;
-      if (typeof n._ === 'string' && /^(IN|PAID|CORRECTION)\b/i.test(n._.trim())) out.push(parseLine(n._, typeof n['3'] === 'string' ? n['3'] : ''));
+      if (typeof n._ === 'string' && /^(IN|PAID|COST|CORRECTION)\b/i.test(n._.trim())) out.push(parseLine(n._, typeof n['3'] === 'string' ? n['3'] : ''));
       for (const k of Object.keys(n)) {
         const v = n[k];
-        if (typeof v === 'string' && /^[1-9]$/.test(k) && /^(IN|PAID)\b/i.test(v.trim())) out.push(parseLine(v, ''));
+        if (typeof v === 'string' && /^[1-9]$/.test(k) && /^(IN|PAID|COST)\b/i.test(v.trim())) out.push(parseLine(v, ''));
         else if (v && typeof v === 'object') walk(v);
       }
     })(b);
@@ -551,9 +565,15 @@
       const ms = read === 'landed' ? (Date.parse(l.when) || now.getTime()) : now.getTime();
       if (l.surface) {
         pots.surface += pence;
-        const xs = things.map((f) => xpWhen(f, ms)), all = xs.reduce((a, x) => a + x.beats, 0);
+        const xs = things.map((f) => xpWhen(f, ms));
+        /* THE HOLDER'S OWN ATTENTION (the block financial-engine 1.1, 5 Dec 2026, lane financial-engine): money for
+         * anything held by a handle, a ticket for the beach, follows the time that holder gave each thing, their own
+         * beats in it; where they gave none anywhere, or nobody holds it, everyone's time, as before */
+        const holder = handleOf(l.holder || l.from);
+        const own = holder ? xs.map((x) => beatsOf(x, holder)) : [];
+        const w = own.some((b) => b > 0) ? own : xs.map((x) => x.beats), all = w.reduce((a, b) => a + b, 0);
         if (!all) { pots.held += pence; continue; }
-        for (const x of xs) if (x.beats) share(x, (pence * x.beats) / all, '');
+        xs.forEach((x, i) => { if (w[i]) share(x, (pence * w[i]) / all, ''); });
         continue;
       }
       if (!l.family || !preps[l.family]) { pots.held += pence; continue; }
@@ -572,6 +592,72 @@
     return { unit: 'pence', read, at: now.toISOString(), things, given, paid: paidOut, held: given - paidOut, pots, by, commons, commonsFrom };
   }
 
+  /* ── THE ENGINE'S OWN READINGS (financial-engine, 5 Dec 2026, lane financial-engine): what a person's tickets open,
+   * what the month's bills come to, and what the beach gave free. Pure like the rest: the lines and the run are handed in.
+   * TICKETS (financial-engine 1.1 and 1.12): the IN lines a handle holds, 'held by <handle>' or else the giver's own,
+   * whose while has not run out: 'until <date>' where the line says it, else the days the engine's law gives from the
+   * moment the line landed. A line with neither a stamp nor an 'until' says nothing of its while, so it opens nothing. ── */
+  function ticketsOf(lines, handle, opts) {
+    opts = opts || {};
+    const now = (opts.now || new Date()).getTime(), days = opts.days > 0 ? opts.days : 30, h = String(handle || '').toLowerCase();
+    if (!h) return [];
+    return (lines || []).map((l) => {
+      if (l.kind !== 'in' || !(l.amount > 0)) return null;
+      const holder = handleOf(l.holder || l.from);
+      if (!holder || holder.toLowerCase() !== h) return null;
+      const landed = Date.parse(l.when) || 0;
+      const until = l.until ? Date.parse(l.until.length === 10 ? l.until + 'T23:59:59Z' : l.until) : (landed ? landed + days * 864e5 : 0);
+      if (!until || until < now) return null;
+      return { amount: l.amount, for: l.surface ? 'anything' : (l.family || 'anything'), layer: l.layer, holder,
+        from: handleOf(l.from), landed: l.when, until: new Date(until).toISOString() };
+    }).filter(Boolean);
+  }
+  /* THE BILLS (financial-engine 3; function:burn 2.1 and 3.1): a burn run's dollars at the parts the engine's law
+   * names, every line there that opens with an amount (a parent's line is the run's word, never a total), and the rate
+   * the run's own record at 9 used, so pounds are shown as the run shows them */
+  function billsOf(run, parts) {
+    if (!run || typeof run !== 'object') return null;
+    const want = (parts && parts.length ? parts : ['']).map((w) => String(w).replace(/\./g, ''));
+    let dollars = 0; const at = [];
+    (function walk(n, path) {
+      if (n == null) return;
+      const t = typeof n === 'string' ? n : (n && typeof n._ === 'string' ? n._ : '');
+      const m = /^\$\s*([\d,]+(?:\.\d+)?)/.exec(String(t).trim());
+      if (m && path && path[0] !== '9' && want.some((w) => path.startsWith(w))) {
+        const d = parseFloat(m[1].replace(/,/g, '')); dollars += d;
+        at.push({ at: path[0] + (path.length > 1 ? '.' + path.slice(1) : ''), dollars: d });
+      }
+      if (n && typeof n === 'object') for (const k of Object.keys(n)) if (/^[1-9]$/.test(k)) walk(n[k], path + k);
+    })(run, '');
+    const nine = typeof run['9'] === 'string' ? run['9'] : (run['9'] && typeof run['9']._ === 'string' ? run['9']._ : '');
+    const r = /\$\s*1\s*=\s*£\s*([\d.]+)/.exec(nine);
+    return { dollars: Math.round(dollars * 100) / 100, rate: r ? parseFloat(r[1]) : null, at };
+  }
+  /* THE MONTH (financial-engine 2.14, 1.11113 and 3.11), in pence: the money in that landed this month, the beach's
+   * share of it, the costs already paid from that share, the bills, and the gift, what the share did not cover */
+  function monthOf(lines, bills, opts) {
+    opts = opts || {};
+    const now = opts.now || new Date(), share = opts.share >= 0 ? opts.share : 5;
+    const y = now.getUTCFullYear(), mo = now.getUTCMonth();
+    const inMonth = (l) => { const d = new Date(l.when); return !isNaN(d.getTime()) && d.getUTCFullYear() === y && d.getUTCMonth() === mo; };
+    const pence = (x) => Math.round(x * 100);
+    const inP = (lines || []).filter((l) => l.kind === 'in' && inMonth(l)).reduce((a, l) => a + pence(l.amount), 0);
+    const costP = (lines || []).filter((l) => l.kind === 'cost' && inMonth(l)).reduce((a, l) => a + pence(l.amount), 0);
+    const billsP = bills && bills.rate ? Math.round(bills.dollars * bills.rate * 100) : null;
+    const shareP = Math.round(inP * share / 100);
+    return { in: inP, share: shareP, costsPaid: costP, bills: billsP, gift: billsP === null ? null : Math.max(0, billsP - shareP) };
+  }
+  /* COVER (financial-engine 1.1112): the beach's share of everything a handle has put in, the room it buys them; set
+   * against their burn once the tally counts it */
+  function coverOf(lines, handle, opts) {
+    opts = opts || {};
+    const share = opts.share >= 0 ? opts.share : 5, h = String(handle || '').toLowerCase();
+    if (!h) return 0;
+    return (lines || []).filter((l) => l.kind === 'in' && handleOf(l.from).toLowerCase() === h)
+      .reduce((a, l) => a + Math.round(l.amount * 100 * share / 100), 0);
+  }
+
   return { SITE, COMMONS, POTS, textOf, linesOf, nodeAt, entriesOf, handleOf, lawOf, agentsNamed, bringersOf, chainOf,
-    beatOfMoment, prepare, tallyTo, columnsOf, xpAt, shareOut, whole, partsOf, parseLine, ledgerLines, runLedger, exitValues };
+    beatOfMoment, prepare, tallyTo, columnsOf, xpAt, shareOut, whole, partsOf, parseLine, ledgerLines, runLedger, exitValues,
+    ticketsOf, billsOf, monthOf, coverOf };
 }));
