@@ -9,6 +9,7 @@ How it is used:
   - 8 open a proposal's standard view at `/proposal/<name>`. These proposals have no page of their own.
   - 3 open the site's other pages: `/minimal`, `/globe` and `/fotronic`.
 - All goes back to the whole. Words puts the names in the scene: the pieces in the whole, the suns of an open piece, and in an open sun its items and the suns beside it. With Words off the scene carries no names, and the card names what is open. The tour walks from piece to piece, and from sun to sun once a sun is open.
+- Ready shows what is ripe now. The ripe suns and their glow burn brighter, a sun with only some of it ripe burns at half, and the rest fall back. Each card, the colours in the bar and the names in the scene dim to match, and the tour stops only where something is ripe. `?ready` opens the page with it on. On a phone, Ready sits at the end of the colours' row (below).
 - The routes are hashes: `#all`, `#<piece>` and `#<group>`, by the ids in the page's `PIECES` and `G`.
 
 It is one WebGL2 page, drawn analytically in one pass per piece with a bound to skip it (no three.js, no video model). It loads Fraunces and Instrument Sans from Google Fonts and nothing else from outside. Where WebGL2 is missing, the same content stands as a plain list, which screen readers get either way.
@@ -90,6 +91,29 @@ As handed over, an open piece named its suns in the scene whether Words was on o
 
 Now a sun's title stands in the scene only with Words on, in an open piece as in an open sun. A piece's card still lists its suns, and a sun still opens from its light or its row on the card.
 
+## Ready shows what is ripe now (5 December 2026, at David's word)
+
+David, on 5 December: the map was "just another navigation method", and it should show the business gap: "what's the thing that we should be working on", what is ripe to invest in now. He asked how to show it: "Maybe we have to dim the rest and show the brightness … including the entire blob … So we toggle on the button and it shows what is ready. Is that beside words, for example?" Colour "might interfere".
+
+What is ripe, at his word, stands in the page's `RIPE`:
+- **The core, whole**: pscale blocks, coloured stigmergy and the open KV beach ("the three things combined … is investable").
+- **First contact and the health check**, with kin and threads ("upgrades and LLM's memory and so on").
+- **Verso and Convo**; **the globe and the string** in Small products; **the sea** in Power-with ("We have that as an app").
+- **All of Silo Buster and open business** ("The entire silo buster and open business constellation is ripe").
+- **The RC app and LERO**; **Flock World, Migration and Forage**; **Coil, Fotronic 3D and Fotronic**.
+- Not yet: the RPG ("not quite ready yet"), and everything he did not name. Pocket beach ("We haven't created the Pocket Beach yet, but that's the one that we'd like to invest in as timing"), mind meld ("I don't know if it's kind of a product, but it's useful") and the garden are dark until he says otherwise.
+
+A sun given `true` in `RIPE` is ripe whole; a sun given names is ripe in those alone. A sun burns full when all its main items (size 3) are ripe, and at half when some of what it holds is ripe (Small products, Power-with). A piece holding nothing ripe (the RPG) falls back whole.
+
+How it shows:
+- **In the scene.** With Ready on, a ripe sun's share of its piece's glow and its heart burn at 1.3 times the view's own level, a half-ripe sun at .5 and the rest at .07. A ripe item burns at 1.4 and the rest at .1, and a thread between two suns takes the lower of the two. So the core's whole blob burns and the RPG's falls back to a ghost. No colour changes. The view's own brightening and dimming (the whole, an open piece, an open sun) stand as they were; Ready scales them.
+- **On the cards and in the bar.** A ripe sun's row and a ripe item's chip take a border and a soft glow in their own colour. What holds nothing ripe falls to 40%, including the RPG's colour in the bar. The names in the scene, with Words on, fall to 30%.
+- **The header** says what Ready does while it is on. With `?stage` the header and bar are hidden, so `?stage&ready` would put the ripe view in a band.
+- **The tour** skips what holds nothing ripe: from the whole it walks the core, tech, relational, business, other industries and games, then back to all. Within Business, Silo Buster goes on to Power-with.
+- **The address** keeps it: pressing Ready writes `?ready`, so a link carries the ripe view.
+- **Screen readers.** The list marks each ripe item "Ripe now." while Ready is on.
+- **Where the button sits.** On a laptop it sits beside Words. On a phone the buttons' line is full (All, Words, back, Next), so Ready closes the colours' line above it, with the colours scrolling beside it. The bar stays as tall as before. On a tablet, and at 1280 when the Next label is long, the colours take one more line than before.
+
 ## The still
 
 `animations/jungle-beach.jpg` (1200 by 800) is the whole as it opens, with the title alone over it. It was retaken on 4 December with the suns lit and the depth. The script that took it hid the paragraph and the bar. It was taken in headless Chromium with WebGL2 on SwiftShader and `window.__SCALE__ = 1`, keel's hook that pins the render scale, so a slow GPU doesn't lower the resolution.
@@ -138,5 +162,15 @@ With Words governing every name (4 December), in headless Chromium at 390 by 844
 - With it on, the whole shows its 7 pieces, a piece its suns, and a sun its items and the suns beside it.
 - Turned off again, every name goes.
 - The card still takes a tap, in a piece (Business) and in a sun (Power-with). There are no script errors.
+
+With Ready (5 December), in headless Chromium:
+- **The data.** Every name in `RIPE` is an item of its sun. Nine suns are ripe, two are half-ripe (Small products, Power-with) and ten are dark. 38 items are ripe.
+- **The toggle.** At 390 by 844 and 1440 by 900, pressing it lights the ripe and dims the rest, writes `?ready` and changes the header. Pressing it again puts every glow back to where it was, and `?ready#core` opens with it on. There are no script errors.
+- **The tour**, with it on: the core, tech, relational, business, other industries, games, back to all. From Silo Buster, Next goes to Power-with and then to other industries. From the garden, back goes to Power-with, then Silo Buster, then Business.
+- **Off, unchanged.** With it off, in the whole, Business and Power-with at 390 by 844 and 1440 by 900, no pixel above the bar differs from main by more than 2 levels in 255.
+- **The bar.** At 360 to 600 wide the bar is as tall as main's, in the whole and in a piece.
+- **Every card**, with it on: at 390 by 844 and 1440 by 900, in all 28 views, the card takes a tap at 99.6% or more of its grid. A real click on each of the 102 names, and on each of the 73 pages, does as it did.
+- **Words with it on.** Names of what holds nothing ripe stand at 30%, the rest in full: the RPG in the whole; Passing it on, Making a meeting and the garden in Business; in Power-with, every item but the sea.
+- **The list.** It marks 38 items "Ripe now." with Ready on, and none with it off, with `?stage` as without.
 
 David chose from the preview in the Claude app. weft has not seen it on a real phone or a real GPU.

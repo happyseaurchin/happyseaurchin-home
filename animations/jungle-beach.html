@@ -61,6 +61,11 @@ button{font:inherit;color:inherit}
 #card .note b{display:block;margin-bottom:2px}
 #card .note a{color:#9ff0dd;white-space:nowrap;text-underline-offset:3px}
 #card .hint{color:var(--mute)}
+/* Ready (David, 5 December 2026): what is ripe now stays lit and the rest falls back, in the scene's names as on the card */
+body.ready .p3.on.un{opacity:.3}
+body.ready #card .un,body.ready #chips .un{opacity:.4}
+body.ready #card .row.rp,body.ready #card .chip.rp{border-color:var(--cc);box-shadow:0 0 14px -4px var(--cc)}
+body.ready #card .also button.rp{color:#fff;text-decoration-color:var(--cc)}
 </style>
 <canvas id="c" tabindex="0" aria-label="Seven glowing pieces nestled round one point, each wrapped round its own lights, one for each part of the beach. The same content is listed below for screen readers."></canvas>
 <div id="css"><div id="cam"></div></div>
@@ -91,10 +96,12 @@ body.deep #top .home a{pointer-events:none}
 .btn.gh[aria-pressed=true]{background:#dcf6ef;color:#03282d;border-color:transparent}
 .btn[hidden]{display:none}
 .btn:focus-visible,.chip:focus-visible,#card button:focus-visible{outline:2px solid #9ff0dd;outline-offset:2px}
-@media (max-width:760px){#chips{order:-1;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}#chips::-webkit-scrollbar{display:none}#bar .sp{flex:1}.btn{padding:0 15px}.btn span{max-width:30vw}}
+@media (max-width:760px){#chips{order:-1;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}#chips::-webkit-scrollbar{display:none}#bar .sp{flex:1}.btn{padding:0 15px}.btn span{max-width:30vw}
+  /* on a phone the buttons' line is full, so Ready closes the colours' line, the colours scrolling beside it */
+  #chips{flex-basis:calc(100% - 84px);margin-right:0;padding-right:8px}#ready{order:-1;height:36px;padding:0 13px}}
 </style>
 <header id="top"><h1>Jungle beach</h1><p>Seven pieces nestled round one point, each a glow wrapped round its own suns. Drag to turn it any way. Tap a piece, or a colour below, to open it out.</p><p class="home"><a href="/animations">All the animations</a></p></header>
-<div id="bar"><button class="btn gh" id="allb" type="button">All</button><div id="chips" aria-label="The seven pieces"></div><button class="btn gh" id="words" type="button" aria-pressed="false">Words</button><span class="sp"></span><button class="btn gh" id="prev" type="button" aria-label="Back one" hidden>&#8249;</button><button class="btn" id="go" type="button"><span>Start the tour</span></button></div>
+<div id="bar"><button class="btn gh" id="allb" type="button">All</button><div id="chips" aria-label="The seven pieces"></div><button class="btn gh" id="words" type="button" aria-pressed="false">Words</button><button class="btn gh" id="ready" type="button" aria-pressed="false">Ready</button><span class="sp"></span><button class="btn gh" id="prev" type="button" aria-label="Back one" hidden>&#8249;</button><button class="btn" id="go" type="button"><span>Start the tour</span></button></div>
 
 <style>
 #list{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -107,6 +114,7 @@ body.nogl #list{position:static;width:auto;height:auto;clip:auto;overflow:visibl
 #list h3{font-size:17px;margin:14px 0 4px}
 #list p{margin:0 0 8px}
 #list ul{margin:0;padding-left:1.1em;color:var(--mute)}
+body:not(.ready) #list .rpn{display:none}
 </style>
 <div id="list"></div>
 
@@ -277,6 +285,15 @@ const G = [
  ["character block",1,"One block per character, from the company they keep down to what the body first registers.",H+"character-block"],
  ["visual consistency",1,"Every picture of play kept by its maker and found by what it shows.",H+"visual-consistency"]]}
 ];
+// what is ripe now, ready to show and to back (David, 5 December 2026): the core as a whole; first contact and the health check;
+// Verso; the globe and the string; the sea; all of Silo Buster and open business; the RC app and LERO; Flock World with
+// Migration and Forage; Coil and Fotronic. The RPG is not yet. A sun given true is ripe whole, a sun given names in those alone
+const RIPE = {
+  "pscale-blocks": true, "coloured-stigmergy": true, "open-kv-beach": true, "first-contact": true,
+  "verso-convo": ["Verso", "Convo"], "small-products": ["the globe", "the string"],
+  "silo-buster": true, "power-with": ["the sea"], "recovery": true,
+  "flock-world": ["Flock World", "Migration", "Forage"], "coil-fotronic": ["Coil", "Fotronic 3D", "Fotronic"]
+};
 
 const $ = s => document.querySelector(s);
 const tx = s => document.createTextNode(s);
@@ -342,17 +359,25 @@ G.forEach((g, gi) => {
       b.rc = {3: .15, 2: .1, 1: .065}[sz]; }); });
   g.B.forEach(b => { b.ix = IT.length; IT.push(b); });
 });
+// ripeness: each item is ripe or not; a sun is ripe (1) when its main ones are all ripe, part ripe (.5) when anything in it is
+G.forEach(g => { const r = RIPE[g.id], main = g.B.filter(b => b.sz === 3);
+  g.B.forEach(b => { b.rp = r === true || (Array.isArray(r) && r.includes(b.name)); });
+  g.rp = !g.B.some(b => b.rp) ? 0 : main.every(b => b.rp) ? 1 : .5; });
+PIECES.forEach(p => { p.rp = p.gs.some(g => g.rp > 0); });
 
 // words for screen readers, and for devices without WebGL2
 const list = $("#list");
 PIECES.forEach(p => { const s = mk("section"); s.append(mk("h2", "", p.t), mk("p", "", p.b));
-  p.gs.forEach(g => { s.append(mk("h3", "", g.t), mk("p", "", g.b)); const u = mk("ul"); g.B.forEach(b => u.append(mk("li", "", b.name + (b.line ? ": " + b.line : "")))); s.append(u); });
+  p.gs.forEach(g => { s.append(mk("h3", "", g.t), mk("p", "", g.b)); const u = mk("ul");
+    g.B.forEach(b => { const li = mk("li", "", b.name + (b.line ? ": " + b.line : "")); if (b.rp) li.append(mk("span", "rpn", " Ripe now.")); u.append(li); }); s.append(u); });
   list.append(s); });
 
 let mode = "all", curP = -1, curG = -1, sel = -1, words = false, spreadP = -1;
+let ready = /[?&]ready(&|=|$)/.test(location.search);   // ?ready opens the page with Ready on
+document.body.classList.toggle("ready", ready); $("#ready").setAttribute("aria-pressed", String(ready));
 let showAll = () => {}, showPiece = () => {}, showGroup = () => {};
 const chipsBox = $("#chips");
-PIECES.forEach((p, pi) => { const c = mk("button", "chip"); c.type = "button"; c.style.setProperty("--cc", p.col); const i = mk("i"); i.style.background = p.col; c.append(i, tx(p.t)); c.onclick = () => showPiece(pi); p.chip = c; chipsBox.append(c); });
+PIECES.forEach((p, pi) => { const c = mk("button", "chip" + (p.rp ? "" : " un")); c.type = "button"; c.style.setProperty("--cc", p.col); const i = mk("i"); i.style.background = p.col; c.append(i, tx(p.t)); c.onclick = () => showPiece(pi); p.chip = c; chipsBox.append(c); });
 
 // ---------- WebGL2 ----------
 const cv = $("#c");
@@ -517,8 +542,8 @@ function run() {
     L.forEach((m, i) => { for (let j = 0; j < i; j++) { const n = L[j]; if (Math.abs(m.x - n.x) < (m.ww + n.ww) / 2 && Math.abs(m.y - n.y) < (m.hh + n.hh) / 2) m.y = n.y + dir * (m.hh + n.hh) / 2; } });
     L.forEach(m => place(m.m.el, add(m.m.w, scl(B.Y, -(m.y - m.y0) * k)), B, s));
   }
-  PIECES.forEach((p, pi) => { p.el = mk("div", "p3 ttl", p.t); p.el.style.setProperty("--tc", p.col); p.el.onclick = () => showPiece(pi); camEl.append(p.el); p.B = plane(p.u, [0, 0, 1]); });
-  G.forEach((g, gi) => { g.el = mk("div", "p3 ttl g", g.t); g.el.style.setProperty("--tc", g.col); g.el.onclick = () => showGroup(gi); camEl.append(g.el); });
+  PIECES.forEach((p, pi) => { p.el = mk("div", "p3 ttl" + (p.rp ? "" : " un"), p.t); p.el.style.setProperty("--tc", p.col); p.el.onclick = () => showPiece(pi); camEl.append(p.el); p.B = plane(p.u, [0, 0, 1]); });
+  G.forEach((g, gi) => { g.el = mk("div", "p3 ttl g" + (g.rp ? "" : " un"), g.t); g.el.style.setProperty("--tc", g.col); g.el.onclick = () => showGroup(gi); camEl.append(g.el); });
   // the card is a frame and the box inside it scrolls (David, 4 December 2026: the sea's name on Power-with's card went to Silo Buster):
   // a card that scrolls or clips itself, laid on its plane in the scene, is missed by the browser's hit test in some views
   // (all of Power-with's card, on a phone and a laptop alike), and a tap on it fell through to the sun behind
@@ -539,16 +564,16 @@ function run() {
     const p = PIECES[pi]; cin.textContent = "";
     const tg = mk("p", "tag"), i = mk("i"); i.style.background = p.col; tg.append(i, tx(p.where)); cin.append(tg, mk("h2", "", p.t), mk("p", "blurb", p.b));
     const rows = mk("div", "rows");
-    p.gs.forEach(g => { const r = mk("button", "row"); r.type = "button"; const b = mk("b"), d = mk("i"); d.style.background = g.col; b.append(d, tx(g.t)); r.append(b, mk("span", "", g.line)); r.onclick = () => showGroup(G.indexOf(g)); rows.append(r); });
+    p.gs.forEach(g => { const r = mk("button", "row" + (g.rp === 1 ? " rp" : g.rp ? "" : " un")); r.type = "button"; r.style.setProperty("--cc", g.col); const b = mk("b"), d = mk("i"); d.style.background = g.col; b.append(d, tx(g.t)); r.append(b, mk("span", "", g.line)); r.onclick = () => showGroup(G.indexOf(g)); rows.append(r); });
     cin.append(rows);
   }
   function fillGroup(gi) {
     const g = G[gi], p = PIECES[g.pc]; cin.textContent = "";
     const tg = mk("p", "tag"), i = mk("i"); i.style.background = g.col; tg.append(i, tx(p.t)); cin.append(tg, mk("h2", "", g.t), mk("p", "blurb", g.b));
     const chips = mk("div", "chips"), also = mk("p", "also");
-    g.B.forEach(b => { if (b.sz > 1) { const c = mk("button", "chip"); c.type = "button"; c.style.setProperty("--cc", g.col); const d = mk("i"); d.style.background = g.col; c.append(d, tx(b.name)); c.onclick = () => select(b.ix); b.btn = c; chips.append(c); } });
+    g.B.forEach(b => { if (b.sz > 1) { const c = mk("button", "chip " + (b.rp ? "rp" : "un")); c.type = "button"; c.style.setProperty("--cc", g.col); const d = mk("i"); d.style.background = g.col; c.append(d, tx(b.name)); c.onclick = () => select(b.ix); b.btn = c; chips.append(c); } });
     const small = g.B.filter(b => b.sz === 1);
-    if (small.length) { also.append(tx("Around it: ")); small.forEach((b, k) => { const c = mk("button", "", b.name); c.type = "button"; c.onclick = () => select(b.ix); b.btn = c; also.append(c); if (k < small.length - 1) also.append(tx(", ")); }); }
+    if (small.length) { also.append(tx("Around it: ")); small.forEach((b, k) => { const c = mk("button", b.rp ? "rp" : "un", b.name); c.type = "button"; c.style.setProperty("--cc", g.col); c.onclick = () => select(b.ix); b.btn = c; also.append(c); if (k < small.length - 1) also.append(tx(", ")); }); }
     cin.append(chips); if (small.length) cin.append(also);
     const nt = mk("div", "note"); nt.append(mk("span", "hint", "Tap a name, here or by its light, to read its line.")); cin.append(nt);
   }
@@ -565,7 +590,7 @@ function run() {
   function itemLabels() {
     ilabs.forEach(l => l.el.remove()); ilabs = [];
     if (mode !== "group" || !words) return;
-    G[curG].B.forEach(b => { const el = mk("div", "p3 ilab", b.name); el.onclick = () => select(b.ix); camEl.append(el); ilabs.push({el, b}); if (b.ix === sel) el.classList.add("sel"); });
+    G[curG].B.forEach(b => { const el = mk("div", "p3 ilab" + (b.rp ? "" : " un"), b.name); el.onclick = () => select(b.ix); camEl.append(el); ilabs.push({el, b}); if (b.ix === sel) el.classList.add("sel"); });
   }
 
   // ---------- views ----------
@@ -636,12 +661,15 @@ function run() {
     const go = $("#go span"), nx = nextStop();
     go.textContent = mode === "all" ? "Start the tour" : nx ? "Next: " + nx.name + " ›" : "Back to all";
   }
+  // with Ready on, the tour stops only where something is ripe
+  const litG = g => !ready || g.rp > 0, litP = pi => !ready || PIECES[pi].rp;
+  const nextP = from => { for (let i = from + 1; i < PIECES.length; i++) if (litP(i)) return {k: "p", i, name: PIECES[i].t}; return null; };
   function nextStop() {
-    if (mode === "all") return {k: "p", i: 0, name: PIECES[0].t};
-    if (mode === "piece") return curP < PIECES.length - 1 ? {k: "p", i: curP + 1, name: PIECES[curP + 1].t} : null;
+    if (mode === "all") return nextP(-1);
+    if (mode === "piece") return nextP(curP);
     const gs = PIECES[curP].gs, k = gs.indexOf(G[curG]);
-    if (k < gs.length - 1) return {k: "g", i: G.indexOf(gs[k + 1]), name: gs[k + 1].t};
-    return curP < PIECES.length - 1 ? {k: "p", i: curP + 1, name: PIECES[curP + 1].t} : null;
+    for (let j = k + 1; j < gs.length; j++) if (litG(gs[j])) return {k: "g", i: G.indexOf(gs[j]), name: gs[j].t};
+    return nextP(curP);
   }
   showAll = function () { mode = "all"; curP = -1; curG = -1; sel = -1; itemLabels(); ui(); goTo(allGoal(), 1500, false); setHash("all"); };
   showPiece = function (pi) {
@@ -655,11 +683,18 @@ function run() {
   };
   const next = () => { const n = nextStop(); if (!n) showAll(); else if (n.k === "p") showPiece(n.i); else showGroup(n.i); };
   const prev = () => {
-    if (mode === "piece") { if (curP > 0) showPiece(curP - 1); else showAll(); }
-    else if (mode === "group") { const gs = PIECES[curP].gs, k = gs.indexOf(G[curG]); if (k > 0) showGroup(G.indexOf(gs[k - 1])); else showPiece(curP); }
+    if (mode === "piece") { for (let i = curP - 1; i >= 0; i--) if (litP(i)) return showPiece(i); showAll(); }
+    else if (mode === "group") { const gs = PIECES[curP].gs, k = gs.indexOf(G[curG]); for (let j = k - 1; j >= 0; j--) if (litG(gs[j])) return showGroup(G.indexOf(gs[j])); showPiece(curP); }
   };
   $("#allb").onclick = () => showAll(); $("#go").onclick = next; $("#prev").onclick = prev;
   $("#words").onclick = () => { words = !words; $("#words").setAttribute("aria-pressed", String(words)); itemLabels(); };
+  // Ready (David, 5 December 2026): what is ripe now burns and the rest falls back; the header says so, and the address keeps it
+  const topP = $("#top p"), topWas = topP.textContent;
+  const readyUI = () => { document.body.classList.toggle("ready", ready); $("#ready").setAttribute("aria-pressed", String(ready));
+    topP.textContent = ready ? "Ready: what is ripe now burns bright, and what is still growing falls back. Drag to turn it any way. Tap a piece, or a colour below, to open it out." : topWas; ui(); };
+  $("#ready").onclick = () => { ready = !ready; readyUI();
+    try { const u = new URL(location.href); if (ready) u.searchParams.set("ready", ""); else u.searchParams.delete("ready"); history.replaceState(history.state, "", u.pathname + u.search.replace(/=(?=&|$)/g, "") + u.hash); } catch (e) {} };
+  readyUI();
   addEventListener("keydown", e => { if (e.key === "ArrowRight") next(); else if (e.key === "ArrowLeft") prev(); else if (e.key === "Escape") { if (mode === "group") showPiece(curP); else if (mode === "piece") showAll(); } });
   function fromHash() {
     const h = decodeURIComponent(location.hash.slice(1)), gi = G.findIndex(g => g.id === h), pi = PIECES.findIndex(p => p.id === h);
@@ -696,6 +731,8 @@ function run() {
   addEventListener("resize", () => { size(); if (mode === "all") goTo(allGoal(), 300, false); else if (mode === "piece") showPiece(curP); else showGroup(curG); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { document.querySelectorAll(".p3").forEach(e => { e._ww = e._hh = 0; }); if (mode === "piece") showPiece(curP); else if (mode === "group") showGroup(curG); });
 
+  // Ready: a ripe sun and its share of its piece's glow burn brighter, a part-ripe one at half, the rest fall back; items and threads alike
+  const fG = g => !ready ? 1 : g.rp === 1 ? 1.3 : g.rp ? .5 : .07, fB = b => !ready ? 1 : b.rp ? 1.4 : .1;
   const DEP = [1.8, 2.2, 0.35];   // the back fades, the back softens, the front lifts
   const VEIL = [0.65, 0.08];   // how much a piece veils what lies behind it, and how softly the order turns over
   let started = false, inView = true;
@@ -716,6 +753,7 @@ function run() {
       g.p = reduce ? at : add(at, [Math.sin(t * .21 + g.ph) * .07, Math.sin(t * .3 + g.ph * 1.3) * .07, Math.sin(t * .17 + g.ph * .7) * .07]);
       let te = .8, th = .95;   // its share of the piece's glow, and its heart
       if (mode === "piece") { te = inP ? 1 : .13; th = inP ? 1.1 : .18; } else if (mode === "group") { te = foc ? .18 : inP ? .32 : .1; th = foc ? .55 : inP ? .45 : .13; }
+      const fg = fG(g); te *= fg; th *= fg;
       g.E += (te - g.E) * k3; g.Hc += (th - g.Hc) * k3; g.O += ((foc ? 1 : 0) - g.O) * k3;
       const o = g.O * g.O * (3 - 2 * g.O), br = reduce ? 0 : Math.sin(t * .7 + g.ph * 2);
       put(g.si, 0, g.Re * (1 + .03 * br), 1 - o, g.E, g.Hc);   // opened, it leaves its piece's glow for a sun of its own
@@ -728,6 +766,7 @@ function run() {
         if (b.sz === 3) { bi = mode === "all" ? .42 : mode === "piece" ? (inP ? .85 : .08) : inP ? .25 : .05; bt = mode === "all" ? .1 : mode === "piece" && inP ? .2 : 0; }
         else if (b.sz === 2 && mode === "piece" && inP) { bi = .3; bt = .1; }
         if (foc) { bi = b.sz === 3 ? 1 : b.sz === 2 ? .8 : .55; bt = .3; }
+        const fb = fB(b); bi *= fb; bt *= fb;
         if (b.ix === sel) bi = 1.7 + (reduce ? 0 : .3 * Math.sin(t * 4));
         b.I += (bi - b.I) * k4; b.T += (bt - b.T) * k4;
         put(b.si, 0, b.re, b.re > 0 ? 1 - o : 0, g.E, b.I); put(b.si, 1, b.p[0], b.p[1], b.p[2], b.rc); put(b.si, 2, g.rgb[0], g.rgb[1], g.rgb[2], 1);
@@ -737,6 +776,7 @@ function run() {
     // the threads between sun points: each piece's network, and the glow drawn round it
     EDGES.forEach(e => {
       const inP = e.pc === curP; let tf = .3; if (mode === "piece") tf = inP ? .6 : .05; else if (mode === "group") tf = inP ? .28 : .04;
+      tf *= Math.min(fG(e.a), fG(e.b));
       e.I += (tf - e.I) * k3; const c = lerp3(e.a.rgb, e.b.rgb, .5);
       put(e.ti, 3, .6 * Math.min(e.a.Re, e.b.Re) * (1 - Math.max(e.a.O, e.b.O)), e.I, (e.a.E + e.b.E) / 2, c[2]); put(e.ti, 4, e.a.p[0], e.a.p[1], e.a.p[2], c[0]); put(e.ti, 5, e.b.p[0], e.b.p[1], e.b.p[2], c[1]);
     });
