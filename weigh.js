@@ -22,7 +22,8 @@
  * gives each beat to the makers the family's own law names, equally (1.1111, David's GO); the beach's pot gives each beat
  * to the beach, as the law names it. A beat nobody can be named for in a pot goes to the commons (1.1114). Agents count
  * nothing (1.15). The law's support line says how a sum is shared among the four: 'weights: a b c d' for the players,
- * the bringers, the makers and the beach (equal unless it says so); and 'the players: <holder>' sends the players' part
+ * the bringers, the makers and the beach (where it says nothing, the beach's own default, function:financial-engine 7,
+ * as the caller hands it in, else equal); and 'the players: <holder>' sends the players' part
  * to whom it names, a game's tournament pot, instead of to each player by beats (David at experience-points 1.8: 'money
  * distribution to players is through tournaments').
  */
@@ -69,7 +70,7 @@
   const handleOf = (who) => { const m = /^\s*([A-Za-z0-9_.-]{2,64})\b/.exec(String(who || '')); return m && !/^anon$/i.test(m[1]) ? m[1] : ''; };
 
   /* ── the law: where the room is, which threads are its own, and the support line's conditions ── */
-  function lawOf(law, family) {
+  function lawOf(law, family, beachWeights) {
     const lines = linesOf(law || {});
     const room = (lines.find((l) => l.path === '3' && /pool:([a-z0-9-]+)/i.test(l.text)) || {}).text;
     const threads = new Set();
@@ -97,7 +98,8 @@
       makers: listAfter(/^makers:\s*/i),
       beach: listAfter(/^the beach:\s*/i),
       players: listAfter(/^the players:\s*/i),
-      weights: w ? w.slice(1, 5).map(Number) : [1, 1, 1, 1],
+      // a law that names no weights takes the beach's default (financial-engine 1.13), where the caller read it
+      weights: w ? w.slice(1, 5).map(Number) : Array.isArray(beachWeights) && beachWeights.length === 4 ? beachWeights.map(Number) : [1, 1, 1, 1],
       supporter: Number.isFinite(supporter) ? supporter : 0,
     };
   }
@@ -163,7 +165,7 @@
    * (1.16), from the moment its mirror was born; a knot on the law's threads carries no time and counts at every moment. */
   function prepare(blocks, beatOf) {
     const family = blocks.family, law = blocks.law || null, beat = beatOf || beatOfMoment;
-    const L = lawOf(law, family);
+    const L = lawOf(law, family, blocks.weights);
     const acts = [];                                      // { h, ms, beat }: beat '' is an act with no stamp of its own
     const fam = blocks.fam || {};
     for (const [h, b] of Object.entries(fam.mirrors || {})) {
