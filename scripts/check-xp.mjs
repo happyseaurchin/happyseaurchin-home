@@ -166,6 +166,20 @@ const aq = att('IN — £10 · from quin · for anything'), ap = att('IN — £1
 check('money for anything follows its holder\'s own time: quin\'s £10 all to race (mo 800, cai 0); held by pia, two beats to one (mo 533.33, cai 250); a giver\'s, everyone\'s time (mo 600, cai 187.5)',
   near(aq('mo'), 800) && near(aq('cai'), 0) && near(ap('mo'), 1600 / 3) && near(ap('cai'), 250) && near(ag('mo'), 600) && near(ag('cai'), 187.5),
   { quin: [aq('mo'), aq('cai')], pia: [ap('mo'), ap('cai')], giver: [ag('mo'), ag('cai')] });
+// FOR THE BEACH AND ONE SYMBOL ACROSS EVERYTHING (the block financial-engine 1.1 and 1.12): £1 for the beach is held for
+// the beach and shared to no thing; £10 for anything · makers goes to the makers alone, among the things by time
+const beachLine = weigh.parseLine('IN — £1 · from pia · for the beach · held by pia · until 2026-12-31', '2026-11-25T12:00:00Z');
+const eb = weigh.exitValues([beachLine], both, { read: 'now', now: NOW, surface: ['race', 'kelp'] });
+const col = weigh.exitValues([weigh.parseLine('IN — £10 · from a giver · for anything · makers', '2026-11-25T12:00:00Z')], both, { read: 'now', now: NOW, surface: ['race', 'kelp'] });
+const colOf = (h) => (col.by.find((r) => r.handle === h) || { value: 0 }).value;
+check('£1 for the beach is held for the beach, no thing\'s; £10 for anything · makers reaches the makers alone, by time: mo 750, cai 250, nobody else',
+  beachLine.beach && !beachLine.family && eb.pots.beach === 100 && eb.by.length === 0 &&
+  near(colOf('mo'), 750) && near(colOf('cai'), 250) && col.by.every((r) => ['mo', 'cai'].includes(r.handle)),
+  { beach: eb.pots, col: col.by });
+const tk = weigh.ticketsOf([beachLine], 'pia', { now: new Date('2026-12-01T00:00:00Z') });
+const mb = weigh.monthOf([beachLine, weigh.parseLine('IN — £10 · from quin · for race', '2026-11-26T12:00:00Z')], { dollars: 10, rate: 1 }, { now: new Date('2026-11-30T00:00:00Z'), share: 5 });
+check('a contribution to the beach is a ticket for the beach, and the month counts it whole: the beach\'s share 100 + 50 of 1,100 in',
+  tk.length === 1 && tk[0].for === 'the beach' && mb.in === 1100 && mb.share === 150 && mb.gift === 850, { tk, mb });
 const q1 = await call({ quote: '100', for: 'race', layer: 'makers' }), q2 = await call({ quote: '100', for: 'anything', surface: 'race' });
 check('the door: a ledger read now, a quote for a point and a quote for anything, and a layer or a thing that is none refused',
   rn.code === 200 && rn.body.read === 'now' && near(rn.body.commons, 100) && q1.code === 200 && near(q1.body.by[0].value, 100) && q1.body.by[0].handle === 'mo' &&

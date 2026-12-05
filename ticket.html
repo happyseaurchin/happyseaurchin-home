@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>A ticket — the beach, for a while</title>
-<meta name="description" content="One ticket for the beach: one price, everything live while it lasts, and the money going where your time goes.">
+<title>A ticket — pay for a thing, or keep the beach live</title>
+<meta name="description" content="Your ticket to the beach is free. Pay for a thing you love, or keep the beach live for everyone, with one link from anywhere.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Space+Mono:wght@400;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
@@ -60,6 +60,7 @@
   .now{margin:0 0 16px;font-family:var(--mono);font-size:12px;letter-spacing:0.04em;color:var(--vapour-dim);text-align:center}
   .ask{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 0}
   .ask button{border:1px solid var(--line-strong);border-radius:8px;background:none;color:var(--foam);padding:9px 14px}
+  .sym{font-family:var(--mono);margin-right:6px}
   .words{font-size:15px;color:var(--vapour-dim);margin-top:22px}
   .words p{margin:8px 0}
 </style>
@@ -77,15 +78,12 @@
   <p class="now" id="now">reading…</p>
 
   <section class="card" id="card" aria-live="polite">
-    <div class="k">a ticket for</div>
-    <div class="what" id="what">the beach</div>
+    <div class="k" id="kind">a ticket for</div>
+    <div class="what" id="what">…</div>
     <div class="while" id="while">…</div>
 
-    <div class="seg" id="scope" role="group" aria-label="what the ticket is for">
-      <button type="button" data-for="anything" aria-pressed="true">the whole beach</button>
-      <button type="button" data-for="thing" class="hidden" id="scope-thing" aria-pressed="false">just this</button>
-    </div>
-    <div class="seg" id="prices" role="group" aria-label="the price"></div>
+    <div class="seg" id="doors" role="group" aria-label="what the money is for"></div>
+    <div class="seg" id="prices" role="group" aria-label="how much"></div>
 
     <div class="hr"></div>
 
@@ -108,9 +106,9 @@
   </section>
 
   <div class="words hidden" id="words">
-    <p>One ticket covers the whole beach while it lasts: your pages stay live longer and read the beach at their own pace, and live play opens. Without one, everything still works, more slowly.</p>
-    <p>Where the money goes follows where your time goes: the games you play, the proposals you answer, the rooms you join, shared among the people who made them and brought you there, and the beach's servers. Nothing is held for anyone; it is worked out when someone asks to be rewarded, and every sum is written in the open at the shore.</p>
-    <p>A ticket for just one thing backs that thing alone. The engine is laid out at <a href="/explain?block=financial-engine">financial-engine</a>; see yours running at <a href="/engine">/engine</a>.</p>
+    <p>Your ticket to the beach is free from the moment you have a handle: everything works, and the people who pay keep it running for everyone. Nothing you have now is ever taken away.</p>
+    <p>Paying adds. A ticket for one thing (a game, a proposal, a service) goes mostly to the people who made it, and opens its live play while it lasts. Keeping the beach live is a monthly sum to the beach itself, offered as you go deeper, and keeps every page live longer.</p>
+    <p>Deeper in, the money can be pointed: ◆ to a thing's makers, ★ to its prize, ♥ to whoever brings people to it, ≈ to the beach; and at last to everything, following where your own time goes. Nothing is held for anyone; every sum is written in the open at the shore. The engine is laid out at <a href="/explain?block=financial-engine">financial-engine</a>; see yours running at <a href="/engine">/engine</a>.</p>
   </div>
 </main>
 
@@ -125,37 +123,77 @@
   var signer = function(){ try { return clean(localStorage.getItem('render:who')); } catch(e){ return ''; } };
   var pounds = function(p){ return '£' + (p / 100).toLocaleString('en-GB', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
   var dayOf = function(d){ return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); };
+  var LAYERS = { makers: '◆', players: '★', bringers: '♥' }, NAMES = { makers: 'makers', players: 'prize', bringers: 'bringers' };
 
-  var THING = thingOf(Q.get('thing') || (Q.get('for') !== 'anything' ? Q.get('for') : ''));
+  /* THE LINK IS THE PROTOCOL (the block financial-engine 2.13): ?for=<thing> pays for a thing, ?for=beach keeps the
+   * beach live, ?for=anything is everything; ?as=makers|players|bringers points the money at one column of the thing */
+  var F = String(Q.get('for') || Q.get('thing') || '').toLowerCase();
+  var THING = F && F !== 'beach' && F !== 'anything' ? thingOf(F) : '';
   var ME = clean(Q.get('from')) || signer();
-  var state = { scope: Q.get('for') && Q.get('for') !== 'anything' ? 'thing' : 'anything', price: 0, gift: clean(Q.get('held_by')) && clean(Q.get('held_by')) !== ME ? clean(Q.get('held_by')) : '', r: null };
+  var AS = /^(makers|players|bringers)$/.test(Q.get('as') || '') ? Q.get('as') : '';
+  var state = { door: F === 'anything' ? 'everything' : THING ? (AS || 'this') : 'beach', price: 0, r: null,
+    gift: clean(Q.get('held_by')) && clean(Q.get('held_by')) !== ME ? clean(Q.get('held_by')) : '' };
 
   $('bar-handle').textContent = ME || 'visitor';
   if (window.siteDoors) window.siteDoors({ handle: ME, here: 'ticket' });
 
+  function plex(){ var r = state.r || {}; return r.plex || (ME ? 1 : 0); }
+  function holder(){ return state.gift || ME; }
+  function hasThing(){ var r = state.r || {}; return !!(THING && r.thing && r.thing.ticket); }
+  function doors(){
+    var d = [];
+    if (hasThing()) d.push(['this', 'pay for ' + THING]);
+    d.push(['beach', 'keep the beach live']);
+    if (hasThing() && plex() >= 2) ['makers', 'players', 'bringers'].forEach(function(l){ d.push([l, LAYERS[l] + ' its ' + NAMES[l]]); });
+    if (plex() >= 3 || state.door === 'everything') d.push(['everything', 'everything']);
+    return d;
+  }
+  /* the terms of the door chosen: a thing's own ticket line, else the beach's; keeping the beach live offers the
+   * contribution of each plex rung, the person's own first, and plex 0 and 1 the first rung's */
   function terms(){
     var r = state.r || {}, law = r.law || {};
     var beach = { ticketDays: law.ticketDays || 30, ticketPrices: law.ticketPrices || [500], machine: law.machine || 'test' };
-    if (state.scope === 'thing' && r.thing && r.thing.ticket) return r.thing.ticket;
+    if (state.door === 'beach'){
+      var c = law.contribution || { 2: 100, 3: 500, 4: 1000 }, rungs = [2, 3, 4].filter(function(k){ return c[k]; });
+      var own = Math.min(4, Math.max(2, plex())), list = [c[own]].concat(rungs.filter(function(k){ return k !== own; }).map(function(k){ return c[k]; }));
+      return { ticketDays: 30, ticketPrices: list.filter(Boolean), machine: beach.machine };
+    }
+    if (state.door !== 'everything' && hasThing()) return r.thing.ticket;
     return beach;
   }
-  function holder(){ return state.gift || ME; }
+  function scopeLine(){
+    if (state.door === 'beach') return 'for the beach';
+    if (state.door === 'everything') return 'for anything';
+    return 'for ' + THING + (LAYERS[state.door] ? ' · ' + state.door : '');
+  }
 
   function draw(){
     var r = state.r || {}, t = terms(), days = t.ticketDays, until = new Date(Date.now() + days * 864e5);
-    var hasThing = !!(r.thing && r.thing.ticket);
-    $('scope-thing').classList.toggle('hidden', !hasThing);
-    if (hasThing) $('scope-thing').textContent = 'just ' + THING;
-    if (!hasThing && state.scope === 'thing') state.scope = 'anything';
-    Array.prototype.forEach.call($('scope').children, function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-for') === state.scope)); });
-    $('what').textContent = state.scope === 'thing' ? THING : 'the beach';
-    $('while').textContent = 'for ' + days + ' days, until ' + dayOf(until);
+    var ds = doors();
+    /* the door the link asked for stands until the engine has said what this thing is; then one that is not offered
+     * falls to the first that is */
+    if (state.r && !ds.some(function(d){ return d[0] === state.door; })) state.door = ds[0][0];
+    var dz = $('doors'); dz.innerHTML = '';
+    if (ds.length > 1) ds.forEach(function(d){
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = d[1];
+      b.setAttribute('aria-pressed', String(d[0] === state.door));
+      b.addEventListener('click', function(){ state.door = d[0]; state.price = 0; draw(); });
+      dz.appendChild(b);
+    });
 
-    var prices = t.ticketPrices || [500];
+    var sym = plex() >= 2 ? (state.door === 'beach' ? '≈' : LAYERS[state.door] || '') : '';
+    $('kind').textContent = state.door === 'beach' ? 'keep' : (sym ? sym + ' ' : '') + 'a ticket for';
+    $('what').textContent = state.door === 'beach' ? 'the beach live' : state.door === 'everything' ? 'everything' :
+      LAYERS[state.door] ? THING + '’s ' + NAMES[state.door] : THING;
+    $('while').textContent = state.door === 'beach' ? 'for a month, until ' + dayOf(until)
+      : state.door === 'everything' ? 'for ' + days + ' days, until ' + dayOf(until) + ', shared where your time goes'
+      : 'for ' + days + ' days, until ' + dayOf(until);
+
+    var prices = t.ticketPrices && t.ticketPrices.length ? t.ticketPrices : [500];
     if (prices.indexOf(state.price) < 0) state.price = prices[0];
     var ps = $('prices'); ps.innerHTML = '';
     prices.forEach(function(p){
-      var b = document.createElement('button'); b.type = 'button'; b.textContent = pounds(p);
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = pounds(p) + (state.door === 'beach' ? ' a month' : '');
       b.setAttribute('aria-pressed', String(p === state.price));
       b.addEventListener('click', function(){ state.price = p; draw(); });
       ps.appendChild(b);
@@ -166,14 +204,14 @@
     $('who-row').classList.toggle('hidden', !ME || !$('gift-row').classList.contains('hidden'));
     var test = t.machine === 'test';
     $('take').disabled = !holder();
-    $('take').textContent = !holder() ? 'say who you are first' : test ? 'take it · ' + pounds(state.price) + ' · a test' : 'pay ' + pounds(state.price);
-    $('note').textContent = test ? 'A test: nothing is charged, and the ticket counts while the engine is being tried.'
-      : 'Paid through the ticket machine, by card; the ticket is written at the shore the moment it is paid.';
+    $('take').textContent = !holder() ? 'say who you are first' : (test ? 'take it · ' : 'pay ') + pounds(state.price) + (test ? ' · a test' : '');
+    $('note').textContent = (state.door === 'beach' && plex() <= 1 ? 'Your ticket to the beach is free either way; this keeps it live for everyone. ' : '') +
+      (test ? 'A test: nothing is charged, and it counts while the engine is being tried.' : 'Paid through the ticket machine, by card; written at the shore the moment it is paid.');
 
-    var runs = r.runs || {}, tk = (r.tickets || [])[0];
-    $('now').textContent = !r.at ? 'reading…' : !ME ? 'a visitor' :
-      runs.tier === 'covered' ? 'you are covered until ' + dayOf(new Date(tk ? tk.until : Date.now())) :
-      runs.tier === 'free' ? 'you are on the free tier' : 'the engine is not on for ' + ME + ' yet; a ticket is kept and counts once it is';
+    var runs = r.runs || {}, tk = (r.tickets || []).filter(function(x){ return x.for === 'the beach' || x.for === 'anything'; })[0] || (r.tickets || [])[0];
+    $('now').textContent = !r.at ? 'reading…' : !ME ? 'a visitor: say who you are, and your ticket to the beach is free' :
+      runs.tier === 'covered' ? 'your pages are kept live until ' + dayOf(new Date(tk ? tk.until : Date.now())) :
+      runs.tier === 'free' ? 'your ticket to the beach is free' : 'your ticket to the beach is free; the engine is not on for ' + ME + ' yet';
   }
 
   function read(){
@@ -184,19 +222,15 @@
             function(){ $('now').textContent = 'the engine did not answer'; });
   }
 
-  /* THE TICKET'S LINE (the block financial-engine 1.1 and 1.12): one IN line at the shore, its scope after 'for', its
-   * holder and its while; in test the till's open test ledger takes it and nothing is charged */
-  function lineFor(){
-    var t = terms(), until = new Date(Date.now() + t.ticketDays * 864e5).toISOString().slice(0, 10);
-    var scope = state.scope === 'thing' ? THING : 'anything';
-    return 'IN — ' + pounds(state.price) + ' · from ' + ME + ' · for ' + scope + ' · held by ' + holder() + ' · until ' + until;
-  }
+  /* THE TICKET'S LINE (the block financial-engine 1.1 and 1.12): one IN line at the shore, what it is for after 'for',
+   * its holder and its while; in test the till's open test ledger takes it and nothing is charged */
   function take(){
     var t = terms(), btn = $('take'), said = $('said');
     if (!holder() || !ME) return;
     if (t.machine !== 'test'){
       var u = new URL(t.machine);
-      u.searchParams.set('for', state.scope === 'thing' ? THING : 'anything');
+      u.searchParams.set('for', state.door === 'beach' ? 'beach' : state.door === 'everything' ? 'anything' : THING);
+      if (LAYERS[state.door]) u.searchParams.set('as', state.door);
       u.searchParams.set('held_by', holder()); u.searchParams.set('from', ME);
       u.searchParams.set('amount', String(state.price)); u.searchParams.set('days', String(t.ticketDays));
       u.searchParams.set('back', location.origin + '/engine');
@@ -204,27 +238,24 @@
       return;
     }
     btn.disabled = true; said.textContent = 'Writing it at the shore…';
-    var line = lineFor() + ' · a test, nothing charged';
-    var entry = { _: line, 1: ME, 2: '', 3: new Date().toISOString(), 4: state.scope === 'thing' ? THING : 'anything', 5: String(state.price / 100), 6: holder() };
+    var until = new Date(Date.now() + t.ticketDays * 864e5).toISOString().slice(0, 10);
+    var line = 'IN — ' + pounds(state.price) + ' · from ' + ME + ' · ' + scopeLine() + ' · held by ' + holder() + ' · until ' + until + ' · a test, nothing charged';
+    var entry = { _: line, 1: ME, 2: '', 3: new Date().toISOString(), 4: state.door === 'beach' ? 'the beach' : state.door === 'everything' ? 'anything' : THING, 5: String(state.price / 100), 6: holder() };
     fetch(BEACH, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ block: 'ledger:test-till', append: true, content: entry }) })
       .then(function(res){ return res.json().catch(function(){ return null; }).then(function(d){ if (!res.ok || (d && d.error)) throw new Error((d && (d.error || d.message)) || 'the beach answered ' + res.status); }); })
-      .then(function(){
-        if (window.siteEngineRead && holder() === signer()) window.siteEngineRead();
-        return read();
-      })
+      .then(function(){ if (window.siteEngineRead && holder() === signer()) window.siteEngineRead(); return read(); })
       .then(function(){
         var r = state.r || {};
         said.innerHTML = '';
         var b = document.createElement('b'); b.textContent = 'Done.';
         said.appendChild(b);
-        said.appendChild(document.createTextNode(' ' + pounds(state.price) + ' for ' + (state.scope === 'thing' ? THING : 'the beach') + ', held by ' + holder() + '. ' +
-          (r.runs && r.runs.tier === 'covered' ? 'Your pages are covered now.' : 'It is kept at the shore.')));
+        said.appendChild(document.createTextNode(' ' + pounds(state.price) + ' ' + (state.door === 'beach' ? 'keeping the beach live' : 'for ' + $('what').textContent) +
+          ', held by ' + holder() + '. ' + (r.runs && r.runs.tier === 'covered' ? 'Your pages are covered now.' : 'It is kept at the shore.')));
         btn.disabled = false;
       }, function(e){ said.textContent = 'It did not land: ' + (e && e.message ? e.message : e); btn.disabled = false; });
   }
 
-  $('scope').addEventListener('click', function(e){ var b = e.target.closest('button[data-for]'); if (!b) return; state.scope = b.getAttribute('data-for'); draw(); });
   $('btn-gift').addEventListener('click', function(){ $('gift-row').classList.remove('hidden'); $('who-row').classList.add('hidden'); $('gift-handle').focus(); });
   $('btn-mine').addEventListener('click', function(){ state.gift = ''; $('gift-handle').value = ''; $('gift-row').classList.add('hidden'); draw(); });
   $('gift-handle').addEventListener('input', function(){ state.gift = clean(this.value); draw(); });

@@ -4551,12 +4551,12 @@
     var t = document.getElementById('btn-ticket');
     if (!t){
       t = document.createElement('button'); t.type = 'button'; t.id = 'btn-ticket';
-      t.addEventListener('click', function(){ var th = engineThing(); location.href = '/ticket' + (th ? '?thing=' + th : ''); });
+      t.addEventListener('click', function(){ var th = engineThing(); location.href = '/ticket?for=' + (th || 'beach'); });
       menu.appendChild(t);
     }
     var tk = (r.tickets || [])[0], when = tk ? new Date(tk.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '';
-    t.textContent = r.runs.tier === 'covered' ? 'ticket · covered until ' + when : 'ticket · free now';
-    t.title = r.runs.tier === 'covered' ? 'your ticket keeps your pages live; tap for another, or to give one' : 'one ticket covers the whole beach for a while: pages stay live, live play opens';
+    t.textContent = r.runs.tier === 'covered' ? 'ticket · live until ' + when : 'ticket · yours is free';
+    t.title = r.runs.tier === 'covered' ? 'your pages are kept live; tap to pay for this, keep the beach live, or give a ticket' : 'your ticket to the beach is free; tap to pay for this, or to keep the beach live for everyone';
   }
   function engineApply(r){
     if (!r || !r.runs) return;
