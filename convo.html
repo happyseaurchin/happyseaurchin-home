@@ -234,6 +234,21 @@
   .del{min-height:48px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--vapour-dim);font-family:var(--display);font-weight:700;font-size:17px;padding:8px 14px}
   .del:not(:disabled){border-color:var(--solid);background:rgba(var(--solid-rgb),0.16);color:var(--solid)}
   .del:disabled{opacity:0.55;cursor:not-allowed}
+  /* THE TALK'S KEY (ways:key 6; David, 5 Dec 2026: 'whoever has that should be able to delete them'): three digits and
+     two words, shown once as the talk begins in a card at the foot, with copy and ✕, and in settings after; typed into
+     settings on any other device to delete the talk there */
+  .keycard{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,440px);z-index:30;
+    display:flex;flex-direction:column;gap:8px;padding:10px 10px 12px 16px;border-radius:14px;background:rgba(var(--well-rgb),0.97);border:1px solid rgba(var(--liquid-rgb),0.6);box-shadow:0 10px 32px rgba(0,0,0,0.35)}
+  .keycard:not(.hidden) ~ .hint{bottom:auto;top:calc(64px + env(safe-area-inset-top))}
+  .kc-top{display:flex;align-items:center;gap:8px}
+  .kc-top .cap{flex:1;min-width:0;text-transform:uppercase;letter-spacing:0.1em;color:var(--liquid)}
+  .kc-top button{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--vapour);font-size:15px;padding:0}
+  .kc-key{display:block;font-family:var(--mono);font-weight:700;font-size:clamp(20px,6vmin,27px);letter-spacing:0.02em;line-height:1.25;color:var(--foam);overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+  .kc-key.long{font-size:13px;font-weight:400;letter-spacing:0}
+  .kc-row{display:flex;align-items:center;gap:12px}
+  .kc-row .cap,.kc-row .kc-key{flex:1;min-width:0}
+  .kc-copy{flex:none;min-height:44px;min-width:76px;border-radius:12px;border:1px solid rgba(var(--liquid-rgb),0.7);background:rgba(var(--liquid-rgb),0.12);color:var(--foam);font-family:var(--display);font-weight:700;font-size:15px;padding:6px 14px}
+  .key-in{width:100%;min-height:46px;border-radius:10px;border:1px solid var(--line-strong);background:rgba(var(--well-rgb),0.6);color:var(--foam);font-family:var(--mono);font-size:16px;padding:8px 12px}
 </style>
 </head>
 <body data-beach-button="off">
@@ -245,7 +260,7 @@
     <span class="spacer"></span>
     <button type="button" id="c-words" aria-pressed="false" title="the words: what each button does, the talk as it lands, and the depth beneath">show the words</button>
     <button type="button" id="new" title="stop this talk, if it records, and start a new one">start a new talk</button>
-    <button type="button" id="c-set" title="settings: this talk, and deleting it">settings</button>
+    <button type="button" id="c-set" title="settings: this talk, its key, and deleting it">settings</button>
   </div>
 
   <main class="stage tall" id="stage">
@@ -332,8 +347,14 @@
         <label class="arm"><input type="checkbox" role="switch" id="sum-on"><span class="sw" aria-hidden="true"></span><span>sum each minute on this site’s key</span></label>
         <p class="cap" id="sum-says" aria-live="polite"></p>
       </section>
+      <section class="set-sec hidden" aria-labelledby="key-k" id="key-sec">
+        <h3 id="key-k">this talk’s key</h3>
+        <div class="kc-row"><b class="kc-key" id="set-key"></b><button type="button" class="kc-copy" id="set-key-copy">copy</button></div>
+        <p class="cap" id="key-says"></p>
+      </section>
       <section class="danger" aria-labelledby="del-k">
         <h3 id="del-k">delete this talk</h3>
+        <div class="hidden" id="del-give"><input class="key-in" id="key-in" placeholder="the talk’s key" aria-label="the talk’s key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80"></div>
         <div class="can" id="del-can">
           <label class="arm"><input type="checkbox" role="switch" id="del-arm"><span class="sw" aria-hidden="true"></span><span>enable delete</span></label>
           <button type="button" class="del" id="del-go" disabled>delete this talk</button>
@@ -342,6 +363,11 @@
       </section>
     </div>
   </div>
+</div>
+<div class="keycard hidden" id="keycard" role="region" aria-label="this talk’s key">
+  <div class="kc-top"><span class="cap">this talk’s key</span><button type="button" id="kc-x" aria-label="close: the key is kept">✕</button></div>
+  <b class="kc-key" id="kc-key"></b>
+  <div class="kc-row"><button type="button" class="kc-copy" id="kc-copy">copy</button><span class="cap">Whoever holds it can delete this talk, from any device. Take a screenshot or keep it in a note.</span></div>
 </div>
 <p class="hint" id="hint" role="status"></p>
 
@@ -359,7 +385,10 @@
  *   stack:convo-<name>             the newest words at the clock's own widths, rewritten whole, read in one call
  *
  * Every block of a talk is latched to the talk's own key, made here and kept wrapped on this device (siteKeys); no
- * handle and no passport is needed to record. A mind invited to listen keeps its own observations in its own mirror,
+ * handle and no passport is needed to record. The key is made as the beach makes a key a person needs (ways:key 6):
+ * three digits and two of the beach's 4,096 words, shown once as the talk begins and in settings after, with copy, so
+ * whoever holds it can delete the talk from any device (David, 5 Dec 2026: 'whoever has that should be able to delete
+ * them'). It is never the talk's two words, which are its public name. A mind invited to listen keeps its own observations in its own mirror,
  * convo-<name>:<its handle>, under its own key. Free: the browser's own speech recognition (ways:dictation, as
  * theme.js dictate hears). Better: ElevenLabs Scribe v3 Live over its realtime socket, the voices told apart, on the
  * recorder's own key. No model runs on the site's key: each listener keeps its own reading of the talk up the clock
@@ -438,13 +467,51 @@ function gone(fam){
   GONE.add(fam); return true;
 }
 async function post(body){
-  if (gone(famOf(body && body.block))) return { ok: false, status: 410, code: 'gone', error: 'this talk was deleted' };
+  const fam = famOf(body && body.block);
+  if (gone(fam)) return { ok: false, status: 410, code: 'gone', error: 'this talk was deleted' };
+  if (fam && T && T.founded && MODE === 'own' && T.fam === fam && !DELETING && await stillStands(fam) === false){
+    deletedElsewhere(fam).catch(() => {});
+    return { ok: false, status: 410, code: 'gone', error: 'this talk was deleted on another device' };
+  }
   let r;
   try { r = await fetch(WIRE, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) }); }
   catch(e){ return { ok: false, net: true, error: 'the beach could not be reached' }; }
   const d = await r.json().catch(() => null);
   return { ok: r.ok && !(d && d.error), status: r.status, code: d && d.code, error: d && (d.error || d.message) };
 }
+/* A TALK DELETED ON ANOTHER DEVICE IS NOT WRITTEN BACK (5 Dec 2026, once whoever holds a talk's key could delete it
+   from any device): a write carrying the key, to a block that key latched and another device has since wiped, founds
+   the block again, open, for anyone to change (tried on the beach that day with a throwaway block). So before this
+   device writes to the talk it holds, it makes sure the talk's spine still stands, once in five seconds at most (the
+   spine is wiped first); where it is gone, the talk was deleted with its key elsewhere, and this device lets it go,
+   taking off anything of its own that landed after the wipe. A read that fails says nothing either way. */
+let STANDS = null, STANDS_AT = 0, STANDS_FAM = '';
+function stillStands(fam){
+  if (STANDS && STANDS_FAM === fam && Date.now() - STANDS_AT < 5000) return STANDS;
+  STANDS_FAM = fam; STANDS_AT = Date.now();
+  return STANDS = read('spine:' + fam).then(t => !!t, () => null);
+}
+async function deletedElsewhere(fam){
+  if (!T || T.fam !== fam || gone(fam)) return;
+  GONE.add(fam); store.set(goneKey(fam), String(Date.now()));
+  const key = KEY, voices = Object.keys(T.voices || {});
+  if (REC) await pause(true);
+  clearTimeout(lawTimer); clearTimeout(saveTimer);
+  setTimeout(() => sweepTalk(fam, key, voices).catch(() => {}), 1500);
+  if (window.siteKeys) await siteKeys.del(keyName(fam)).catch(() => {});
+  store.del('convo:talk:' + fam);
+  if (store.get('convo:current') === fam) store.del('convo:current');
+  if (!$('set-back').classList.contains('hidden')) closeSettings();
+  freshTalk();
+  hint('That talk was deleted on another device, with its key.');
+}
+/* whatever of a deleted talk stands again (written after the wipe, so open) is taken off, with the key it was written
+   with; a part that stands under another key is left as it is */
+async function sweepTalk(fam, key, voices){
+  const { parts } = await partsOf(fam, voices);
+  for (const b of parts){ const st = await read(b).catch(() => null); if (st) await wipe(b, key); }
+}
+
 /* ONE WRITE AT A TIME TO ONE BLOCK: the beach keeps a block whole, so two writes at once to one mirror may keep only
    the later (bsp-mcp stream.ts, one hand's says to one mirror, one after another) */
 const LANES = {};
@@ -461,6 +528,35 @@ function newWords(){ let a = WORDS[rnd(WORDS.length)], b = a; while (b === a) b 
 const wordsOf = v => String(v || '').toLowerCase().trim().replace(/^convo-/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 function randomKey(){ const a = new Uint8Array(24); crypto.getRandomValues(a); return btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 const keyName = fam => 'next-latch:stack:' + fam;   // moved by siteKeys to the voice's own keeping, beach-key:stack:<fam>, wrapped
+/* THE TALK'S KEY, as the beach's button makes a key a person needs (voice.js makeKey; ways:key 6): the digits first, 100
+   to 999, so a phone's capital lands on a digit, then two of the 4,096 plain words of the beach's words.js, each as
+   likely as any other: 472-amber-otter, about 33.8 bits, enough for a key that only latches, since the beach refuses
+   repeated wrong tries. The words are fetched as the page opens, so the first press does not wait on them; where they
+   cannot be had, the key is long and random, as every talk's key was until 5 December 2026, and shown all the same. */
+const SHAPED = /^\d{3}-[a-z]+-[a-z]+$/;
+let LONGWORDS = null;
+function beachWords(){
+  if (window.beachWords && window.beachWords.length === 4096) return Promise.resolve(window.beachWords);
+  if (LONGWORDS) return LONGWORDS;
+  return LONGWORDS = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = BEACH + '/button/words.js'; s.async = true;
+    s.onload = () => { if (window.beachWords && window.beachWords.length === 4096) res(window.beachWords); else { LONGWORDS = null; rej(new Error('the words did not load')); } };
+    s.onerror = () => { LONGWORDS = null; rej(new Error('the words could not be reached')); };
+    (document.head || document.documentElement).appendChild(s);
+  });
+}
+async function makeKey(){
+  try {
+    const W = await Promise.race([beachWords(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 6000))]);
+    const a = new Uint32Array(3); crypto.getRandomValues(a);   // 4,096 divides 2^32: no word is likelier than another
+    return [String(100 + a[0] % 900), W[a[1] % 4096], W[a[2] % 4096]].join('-');
+  } catch(e){ return randomKey(); }
+}
+/* a key as a person types or pastes it: spaces or dashes between its parts, any capitals, the digits anywhere first */
+function keyOf(v){
+  const s = String(v || '').trim(), m = /^(\d{3})[\s\-‐-―_.]+([a-z]+)[\s\-‐-―_.]+([a-z]+)$/i.exec(s);
+  return m ? [m[1], m[2].toLowerCase(), m[3].toLowerCase()].join('-') : s;
+}
 
 let T = null;            // the talk: { fam, words, startMs, quality, voices: { id: { label, founded } }, order, people, founded, pausedAt, nextVoice }
 let S = null;            // the summaries: { talk, beats, minutes, people: { key: { talk, beats } }, cost, errors }
@@ -490,7 +586,7 @@ function restore(fam){
   try {
     const d = JSON.parse(store.get('convo:talk:' + fam) || 'null');
     if (!d || !d.T || d.T.fam !== fam) return false;
-    T = d.T; S = Object.assign(blankSums(), d.S || {}); LINES = (d.LINES || []).filter(l => l && l.text);
+    T = d.T; S = Object.assign(blankSums(), d.S || {}); LINES = (d.LINES || []).filter(l => l && l.text).map(l => Object.assign(l, { fam }));
     SEQ = LINES.reduce((m, l) => Math.max(m, l.id || 0), 0);
     return true;
   } catch(e){ return false; }
@@ -565,7 +661,7 @@ async function foundTalk(){
   }
   T.startMs = Date.now();
   GONE.delete(T.fam); store.del(goneKey(T.fam));     // the words free again after a talk under them was deleted
-  KEY = randomKey();
+  KEY = await makeKey();
   if (window.siteKeys){ await siteKeys.ready(); await siteKeys.set(keyName(T.fam), KEY); }
   const spine = await post({ block: 'spine:' + T.fam, content: { _: floored(spineText(), 10) }, new_lock: KEY });
   if (!spine.ok) throw new Error('the beach would not found the talk: ' + (spine.error || spine.status));
@@ -574,6 +670,7 @@ async function foundTalk(){
   const st = await post({ block: 'stack:' + T.fam, content: stackTree(Date.now()), new_lock: KEY });
   if (!st.ok) throw new Error('the beach would not take the stack: ' + (st.error || st.status));
   T.founded = true; MODE = 'own';
+  STANDS_FAM = T.fam; STANDS_AT = Date.now(); STANDS = Promise.resolve(true);
   try { history.replaceState(null, '', location.pathname + '?talk=' + T.words); } catch(e){}
   save(true);
 }
@@ -609,13 +706,17 @@ function nodeOf(l){
   return n;
 }
 function writeLine(l){
-  if (!T || !T.fam) return Promise.resolve();
+  /* a line belongs to the talk it was said in: one still waiting when that talk is let go is never written into the next */
+  const mine = () => T && T.fam && (!l.fam || l.fam === T.fam);
+  if (!mine()) return Promise.resolve();
   const block = () => T.fam + ':voice-' + l.voice;
   return inLine('voice-' + l.voice, async () => {
     try { await READY; }
     catch(e){ l.landed = false; l.err = 'the talk is not on the beach yet'; paintLine(l); return; }
+    if (!mine()) return;
     try { await ensureMirror(l.voice); }
     catch(e){ l.landed = false; l.err = e.message; paintLine(l); if (!l.retried){ l.retried = true; setTimeout(() => writeLine(l), 4000); } return; }
+    if (!mine()) return;
     if (!l.addr) l.addr = cellFor(l);
     const r = await post({ block: block(), spindle: l.addr, content: nodeOf(l), secret: KEY });
     l.landed = r.ok; l.err = r.ok ? '' : (r.error || 'the beach answered ' + r.status);
@@ -629,7 +730,7 @@ function addLine(voice, text, ms){
   if (!text || !T) return null;
   ensureVoice(voice);
   ms = Math.min(ms || Date.now(), Date.now());
-  const l = { id: ++SEQ, voice, text, ms, min: minuteOf(ms), beat: beatOf(ms), breath: breathOf(ms) };
+  const l = { id: ++SEQ, fam: T.fam, voice, text, ms, min: minuteOf(ms), beat: beatOf(ms), breath: breathOf(ms) };
   LINES.push(l);
   paintLine(l); touch(l); stackSoon(); save();
   return l;
@@ -1102,6 +1203,7 @@ async function record(){
     READY.then(() => {
       setStatus(''); paintAll();
       LINES.filter(l => !l.landed).forEach(touch);
+      showKeyCard();
     }, e => {
       hint(e.message, true); setStatus('The talk could not be founded: press again to try once more.');
       if (REC) pause(true);
@@ -1327,7 +1429,8 @@ async function watch(fam){
   const tick = async () => {
     try {
       const tree = await read('stack:' + fam);
-      if (!tree){ $('stack').innerHTML = '<p class="empty">No talk called ' + esc(fam.replace(/^convo-/, '').replace(/-/g, ' ')) + ' stands on the beach.</p>'; return; }
+      if (!tree){ if (T && T.fam === fam) T.missing = true; $('stack').innerHTML = '<p class="empty">No talk called ' + esc(fam.replace(/^convo-/, '').replace(/-/g, ' ')) + ' stands on the beach.</p>'; return; }
+      if (T && T.fam === fam) T.missing = false;
       paintStack(tree);
       const lines = [];
       const take = n => { if (!n || typeof n !== 'object') return; Object.keys(n).filter(k => /^[1-9]$/.test(k)).sort().reverse().forEach(k => { if (typeof n[k] === 'string') lines.push(n[k]); }); };
@@ -1386,6 +1489,7 @@ $('share').onclick = () => { if (navigator.share && T) navigator.share({ title: 
 /* a new talk in the old one's place: the old one left as it stands (start a new talk), or gone (delete) */
 function freshTalk(){
   clearInterval(watchTimer); clearTimeout(saveTimer); clearTimeout(lawTimer);
+  hideKeyCard(); beachWords().catch(() => {}); STANDS = null; STANDS_FAM = '';
   T = blankTalk(newWords()); S = blankSums(); LINES = []; KEY = ''; MODE = 'new'; CURRENT = 'room'; SESSIONMAP = {}; MERGED = {}; READY = Promise.resolve();
   $('core').classList.remove('hidden'); $('people-card').classList.remove('hidden');
   $('app').classList.remove('watching'); layout();
@@ -1407,8 +1511,28 @@ $('new').onclick = async () => {
    talk and its delete. The delete waits on a switch that starts off each time the sheet opens. It wipes every block
    of the talk with the talk's own key (the beach's DELETE with {confirm: true}, which keeps no copy of a latched
    block): each voice's mirror, then the stack, the law and the spine. A listener's own mirror of the talk is its
-   holder's, under its holder's key, and stays. Only a device holding the talk's key can delete it. ── */
+   holder's, under its holder's key, and stays. Whoever holds the talk's key can delete it from any device (David, 5 Dec
+   2026: 'whoever has that should be able to delete them'): the device that recorded it shows the key in the sheet, with
+   copy, and any other device takes it typed or pasted into the sheet, for that delete alone, kept nowhere. ── */
 let DELETING = false, SET_SAID = '';
+/* the key, shown once as the talk begins: a card at the foot, with copy and ✕ */
+function showKeyCard(){
+  if (!KEY || MODE !== 'own') return;
+  $('kc-key').textContent = KEY; $('kc-key').classList.toggle('long', !SHAPED.test(KEY));
+  $('keycard').classList.remove('hidden');
+}
+function hideKeyCard(){ $('keycard').classList.add('hidden'); $('kc-key').textContent = ''; }
+async function copyKey(el){
+  const k = el.textContent;
+  if (!k) return;
+  try { await navigator.clipboard.writeText(k); hint('Copied the key: keep it in a note.'); }
+  catch(e){
+    /* no clipboard here: the key selected, to copy by hand */
+    const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    hint('Selected: copy it, or take a screenshot.');
+  }
+}
+const typedKey = () => keyOf($('key-in').value);
 async function talkKey(){
   if (!T || !T.founded) return '';
   if (MODE === 'own' && KEY) return KEY;
@@ -1424,9 +1548,10 @@ async function wipe(block, key){
   return { ok: r.ok || r.status === 404, status: r.status, code: d && d.code, error: d && d.error };
 }
 /* every block of the talk: each voice the beach's index shows under its name, each this device knows, each its law
-   names; the listeners' own mirrors found beside them, to be told of and left */
-async function partsOf(fam){
-  const voices = new Set(), theirs = [];
+   names; the listeners' own mirrors found beside them, to be told of and left. The spine goes first (since 5 Dec
+   2026): a device still holding the talk checks its spine before it writes, and so lets the talk go at once. */
+async function partsOf(fam, known){
+  const voices = new Set((known || []).map(id => fam + ':voice-' + id)), theirs = [];
   try {
     const r = await fetch(WIRE, { cache: 'no-store', headers: { Accept: 'application/json' } });
     const ix = r.ok ? await r.json() : null;
@@ -1440,10 +1565,10 @@ async function partsOf(fam){
     const law = await read('function:' + fam), one = law && (typeof law[1] === 'string' ? law[1] : law[1] && law[1]._);
     String(one || '').replace(/voice-([a-z0-9-]+)/g, (m, id) => { voices.add(fam + ':voice-' + id); return m; });
   } catch(e){}
-  return { parts: [...voices, 'stack:' + fam, 'function:' + fam, 'spine:' + fam], theirs };
+  return { parts: ['spine:' + fam, 'stack:' + fam, 'function:' + fam, ...voices], theirs };
 }
 async function paintSettings(){
-  const t = T && T.founded ? T : null, key = await talkKey();
+  const t = T && T.founded && !T.missing ? T : null, key = await talkKey(), typed = key ? '' : typedKey();
   $('sum-on').checked = SUMS;
   $('sum-says').textContent = SUMS ?
     'On, for a test: as each minute closes, a model sums it on this site’s key, about a cent an hour on free and forty cents on better, and the stack carries the summaries. This device only.' :
@@ -1451,18 +1576,28 @@ async function paintSettings(){
   $('set-name').textContent = T ? T.words.replace(/-/g, ' ') : '';
   $('set-state').textContent = !t ? 'not on the beach yet' : REC ? 'recording now' : MODE === 'watch' ? 'watching it' :
     (LINES.length ? LINES.length + (LINES.length === 1 ? ' line' : ' lines') + ' · ' : '') + (T.pausedAt ? 'paused' : 'on the beach');
-  const can = !!(t && key);
-  $('del-can').classList.toggle('hidden', !can);
+  /* the key: shown, with copy, on a device that holds it; on any other, a box to type or paste it into */
+  $('key-sec').classList.toggle('hidden', !(t && key));
+  $('set-key').textContent = t && key ? key : '';
+  $('set-key').classList.toggle('long', !!key && !SHAPED.test(key));
+  $('key-says').textContent = !key ? '' : SHAPED.test(key) ?
+    'Whoever holds it can delete this talk from any device, typing it into settings there. Take a screenshot or keep it in a note.' :
+    'A long key, as every talk’s was before 5 December 2026: copy it and keep it in a note. Whoever holds it can delete this talk from any device, pasting it into settings there.';
+  $('del-give').classList.toggle('hidden', !(t && !key));
+  $('key-in').disabled = DELETING;
+  const use = key || typed, can = !!(t && use);
+  $('del-can').classList.toggle('hidden', !t);
   $('del-arm').disabled = DELETING;
   $('del-go').disabled = !can || DELETING || !$('del-arm').checked;
   $('del-go').textContent = DELETING ? 'deleting…' : 'delete this talk';
-  $('del-says').textContent = SET_SAID || (!t ? 'Nothing of this talk is on the beach yet.' :
-    !key ? 'Only the device that recorded this talk can delete it.' :
+  $('del-says').textContent = SET_SAID || (!t ? (T && T.missing ? 'No talk under this name stands on the beach.' : 'Nothing of this talk is on the beach yet.') :
+    !use ? 'Type or paste the talk’s key: whoever holds it can delete the talk from here.' :
+    !key ? 'Takes its words, its stack and its law off the beach, if the beach takes this key. Notes an invited AI kept stay in its own block.' :
     'Takes its words, its stack and its law off the beach, and forgets it on this device. Notes an invited AI kept stay in its own block.');
 }
 function openSettings(){
   if (DELETING) return;
-  $('del-arm').checked = false; SET_SAID = '';
+  $('del-arm').checked = false; $('key-in').value = ''; SET_SAID = '';
   $('set-back').classList.remove('hidden');
   paintSettings();
   $('set-x').focus();
@@ -1470,33 +1605,46 @@ function openSettings(){
 function closeSettings(){
   if (DELETING) return;
   $('set-back').classList.add('hidden');
-  $('del-arm').checked = false; SET_SAID = '';
+  $('del-arm').checked = false; $('key-in').value = ''; SET_SAID = '';
+  $('set-key').textContent = '';
 }
 async function deleteTalk(){
-  if (DELETING || !T || !T.founded || !$('del-arm').checked) return;
-  const fam = T.fam, words = T.words, key = await talkKey();
+  if (DELETING || !T || !T.founded || T.missing || !$('del-arm').checked) return;
+  const fam = T.fam, words = T.words, held = await talkKey(), key = held || typedKey();
   if (!key){ paintSettings(); return; }
   DELETING = true; SET_SAID = ''; paintSettings();
   /* nothing more is written to it, here or in any other tab on this device; the ear stops; what is on its way lands,
-     refused at the door of post() */
+     refused at the door of post(). A device watching the talk goes on reading it until it is gone. */
   GONE.add(fam); store.set(goneKey(fam), String(Date.now()));
   if (REC) await pause(true);
-  clearTimeout(lawTimer); clearTimeout(saveTimer); clearInterval(watchTimer);
+  clearTimeout(lawTimer); clearTimeout(saveTimer);
   try { await READY; } catch(e){}
   await Promise.all(Object.values(LANES)).catch(() => {});
   const { parts, theirs } = await partsOf(fam);
   const res = [];
-  for (const b of parts) res.push(await wipe(b, key));
+  /* a key the beach does not take is refused at the first part, and no other is tried with it: the beach answers
+     repeated wrong tries by refusing for a while (ways:key 6) */
+  const taken = r => r.ok && r.status !== 404, refusal = r => r.status === 401 || r.status === 403 || r.status === 429;
+  for (const b of parts){
+    const r = await wipe(b, key); res.push(r);
+    if (!r.ok && refusal(r) && !res.some(taken)) break;
+  }
   DELETING = false;
-  const left = res.filter(r => !r.ok);
+  const gone = res.filter(taken).length, left = res.filter(r => !r.ok);
   if (left.length){
-    /* nothing taken (this device's key does not open it): the talk stands as it was, and may be written again */
-    if (left.length === res.length){ GONE.delete(fam); store.del(goneKey(fam)); }
-    const why = left.some(r => r.status === 403) ? 'the beach did not take this device’s key' : left.some(r => r.net) ? 'the beach could not be reached' : 'the beach answered ' + left[0].status;
-    SET_SAID = (left.length === res.length ? 'Nothing was deleted: ' : (res.length - left.length) + ' of ' + res.length + ' parts are gone and the rest still stand: ') + why + '. Press again to try once more.';
+    /* nothing taken (the key does not open it): the talk stands as it was, and may be written again */
+    if (!gone){ GONE.delete(fam); store.del(goneKey(fam)); }
+    const refused = left.some(r => r.status === 401 || r.status === 403);
+    const why = left.some(r => r.status === 429) ? 'the beach is refusing tries for a while, so wait a few minutes' :
+      refused ? (held ? 'the beach did not take this device’s key' : 'the beach did not take that key') :
+      left.some(r => r.net) ? 'the beach could not be reached' : 'the beach answered ' + left[0].status;
+    SET_SAID = (!gone ? 'Nothing was deleted: ' : gone + ' of ' + parts.length + ' parts are gone and the rest still stand: ') + why + '.' +
+      (refused && !held ? ' Check the key and press again.' : ' Press again to try once more.');
     paintSettings(); return;
   }
-  /* off the beach: forgotten on this device, and a new talk in its place */
+  /* off the beach: forgotten on this device, and a new talk in its place; a few seconds on, whatever a device still
+     holding the talk wrote while it was wiped (open, so standing again) is taken off too */
+  setTimeout(() => sweepTalk(fam, key, []).catch(() => {}), 8000);
   if (window.siteKeys) await siteKeys.del(keyName(fam)).catch(() => {});
   store.del('convo:talk:' + fam);
   if (store.get('convo:current') === fam) store.del('convo:current');
@@ -1510,6 +1658,10 @@ $('set-x').onclick = closeSettings;
 $('set-back').addEventListener('click', e => { if (e.target === $('set-back')) closeSettings(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('set-back').classList.contains('hidden')) closeSettings(); });
 $('del-arm').addEventListener('change', () => { SET_SAID = ''; paintSettings(); });
+$('key-in').addEventListener('input', () => { SET_SAID = ''; paintSettings(); });
+$('kc-copy').onclick = () => copyKey($('kc-key'));
+$('kc-x').onclick = hideKeyCard;
+$('set-key-copy').onclick = () => copyKey($('set-key'));
 /* the summaries: off unless switched on here, for a test; the talk's law and its stack say which, from the next write */
 $('sum-on').addEventListener('change', () => {
   SUMS = $('sum-on').checked;
@@ -1593,6 +1745,7 @@ window.addEventListener('beforeunload', e => { if (REC){ save(true); e.preventDe
     if (asked){ await watch(fam); return; }
   }
   T = blankTalk(newWords());
+  beachWords().catch(() => {});      // the words a key is made of, ready before the first press
   setGo('off'); paintAll();
 })();
 })();
