@@ -48,7 +48,7 @@ function tierOf(value, fallback) {
 }
 export function lawOf(block) {
   const law = { switch: 'off', keeper: '', ledgers: ['shore'], free: { ...BEFORE }, covered: { idleMs: 3600000, everyMs: 0 },
-    ticketDays: 30, ticketPrices: [500], machine: 'test', share: 5, weights: [10, 10, 75, 5], billParts: ['1.21', '2'] };
+    ticketDays: 30, ticketPrices: [500], machine: 'test', contribution: { 2: 100, 3: 500, 4: 1000 }, share: 5, weights: [10, 10, 75, 5], billParts: ['1.21', '2'] };
   if (!block || typeof block !== 'object') return law;
   for (const k of '12345678') {
     const n = block[k], t = typeof n === 'string' ? n : n && typeof n._ === 'string' ? n._ : '';
@@ -61,7 +61,13 @@ export function lawOf(block) {
       if (who && HANDLE.test(who)) law.keeper = who;
     } else if (key === 'ledgers') law.ledgers = v.split(/\s*,\s*/).map((s) => s.toLowerCase()).filter((s) => THING.test(s));
     else if (key === 'free') law.free = tierOf(v, BEFORE);
-    else if (key === 'covered') law.covered = tierOf(v, law.covered);
+    else if (key === 'covered') {
+      law.covered = tierOf(v, law.covered);
+      // KEEPING THE BEACH LIVE (the block financial-engine 1.111 and 2): a monthly contribution to the beach offered at
+      // each plex rung, 'plex 2 £1 · plex 3 £5 · plex 4 £10'; never asked of plex 0 or 1, who hold the £0 ticket
+      const c = {}; for (const m of v.matchAll(/plex\s*([2-4])\s*£\s*(\d+(?:\.\d{1,2})?)/gi)) c[m[1]] = Math.round(parseFloat(m[2]) * 100);
+      if (Object.keys(c).length) law.contribution = c;
+    }
     else if (key === 'ticket') Object.assign(law, ticketTerms(v, law));
     else if (key === 'beach share') { const p = parseFloat(v); if (p >= 0 && p <= 100) law.share = p; }
     else if (key === 'weights') { const w = v.split(/\s+/).map(Number); if (w.length === 4 && w.every((x) => x >= 0)) law.weights = w; }
@@ -115,7 +121,7 @@ export async function engineOf({ handle = '', thing = '', now = new Date() } = {
   const out = {
     at: now.toISOString(), beat,
     law: { switch: law.switch, keeper: law.keeper, ledgers, share: law.share, weights: law.weights, ticketDays: law.ticketDays,
-      ticketPrices: law.ticketPrices, machine: law.machine },
+      ticketPrices: law.ticketPrices, machine: law.machine, contribution: law.contribution },
     month: { address: month, ...m, from: bills ? bills.from : null, billsDollars: bills ? bills.dollars : null, rate: bills ? bills.rate : null },
   };
   // the thing a page is about, where a law stands for it: its own ticket terms, else the beach's (financial-engine 1.13)
@@ -132,7 +138,8 @@ export async function engineOf({ handle = '', thing = '', now = new Date() } = {
   out.plex = passport && shell ? 2 : 1;
   out.tickets = weigh.ticketsOf(lines, handle, { now, days: law.ticketDays });
   out.cover = weigh.coverOf(lines, handle, { share: law.share });
-  const covering = out.tickets.filter((t) => t.for === 'anything' || (thing && t.for === thing));
+  // a contribution to the beach, or money for anything, covers every page; a ticket for a thing covers that thing's
+  const covering = out.tickets.filter((t) => t.for === 'the beach' || t.for === 'anything' || (thing && t.for === thing));
   if (!applies) out.runs = { tier: 'as before', applies: false, ...BEFORE, live: true };
   else if (covering.length) out.runs = { tier: 'covered', applies: true, ...law.covered, live: true, by: covering.map((t) => t.for) };
   else out.runs = { tier: 'free', applies: true, ...law.free, live: false };

@@ -325,11 +325,15 @@
     // the family a sum is for is the first word after 'for', where it is a family's name; whether a law stands under
     // that name is the reader's to find, and a sum for anything, or for a word that names no family, is shared by nobody
     if (out.kind === 'cost') out.what = m[4].replace(/^\s*·\s*/, '').trim();
-    const f = out.kind === 'in' && /^([a-z0-9][a-z0-9-]{1,63})(?=$|[\s,;.:—–(])/i.exec(out.what);
+    // FOR THE BEACH (the block financial-engine 1.1, ≈): money that keeps the beach live, held for its bills and its
+    // keepers and shared to no thing; it is what a contribution by plex writes
+    out.beach = out.kind === 'in' && /^the\s+beach\b/i.test(out.what);
+    const f = out.kind === 'in' && !out.beach && /^([a-z0-9][a-z0-9-]{1,63})(?=$|[\s,;.:—–(])/i.exec(out.what);
     if (f && !/^anything$/i.test(f[1])) out.family = f[1].toLowerCase();
-    // THE SURFACE: money for anything (1.13), shared among every thing by its time, then by each thing's own line
+    // THE SURFACE: money for anything (1.13), shared among every thing by its time, then by each thing's own line; with a
+    // layer after it ('for anything · makers'), one symbol across everything, that column alone in each thing
     out.surface = out.kind === 'in' && /^anything\b/i.test(out.what);
-    if (!out.family) out.layer = '';
+    if (!out.family && !out.surface) out.layer = '';
     return out;
   }
   function ledgerLines(b) {
@@ -543,7 +547,7 @@
     const things = (opts.surface && opts.surface.length ? opts.surface : Object.keys(preps)).filter((f) => preps[f]);
     const cache = {};
     const xpWhen = (f, ms) => cache[f + '@' + ms] || (cache[f + '@' + ms] = xpAt(preps[f], new Date(ms)));
-    const value = {}, from = {}, paidTo = {}, commonsFrom = zero(), pots = { line: {}, point: {}, surface: 0, held: 0 };
+    const value = {}, from = {}, paidTo = {}, commonsFrom = zero(), pots = { line: {}, point: {}, surface: 0, held: 0, beach: 0 };
     let given = 0, paidOut = 0;
     const add = (h, pot, x) => { if (h === COMMONS) { commonsFrom[pot] += x; return; } value[h] = (value[h] || 0) + x; (from[h] || (from[h] = zero()))[pot] += x; };
     const share = (xp, pence, layer) => {
@@ -562,6 +566,7 @@
       if (l.kind === 'paid') { paidOut += pence; const h = handleOf(l.to); if (h) paidTo[h.toLowerCase()] = (paidTo[h.toLowerCase()] || 0) + pence; continue; }
       if (l.kind !== 'in') continue;
       given += pence;
+      if (l.beach) { pots.beach += pence; continue; }      // held for the beach's bills and keepers, no thing's
       const ms = read === 'landed' ? (Date.parse(l.when) || now.getTime()) : now.getTime();
       if (l.surface) {
         pots.surface += pence;
@@ -573,7 +578,7 @@
         const own = holder ? xs.map((x) => beatsOf(x, holder)) : [];
         const w = own.some((b) => b > 0) ? own : xs.map((x) => x.beats), all = w.reduce((a, b) => a + b, 0);
         if (!all) { pots.held += pence; continue; }
-        xs.forEach((x, i) => { if (w[i]) share(x, (pence * w[i]) / all, ''); });
+        xs.forEach((x, i) => { if (w[i]) share(x, (pence * w[i]) / all, l.layer || ''); });
         continue;
       }
       if (!l.family || !preps[l.family]) { pots.held += pence; continue; }
@@ -608,7 +613,7 @@
       const landed = Date.parse(l.when) || 0;
       const until = l.until ? Date.parse(l.until.length === 10 ? l.until + 'T23:59:59Z' : l.until) : (landed ? landed + days * 864e5 : 0);
       if (!until || until < now) return null;
-      return { amount: l.amount, for: l.surface ? 'anything' : (l.family || 'anything'), layer: l.layer, holder,
+      return { amount: l.amount, for: l.beach ? 'the beach' : l.surface ? 'anything' : (l.family || 'anything'), layer: l.layer, holder,
         from: handleOf(l.from), landed: l.when, until: new Date(until).toISOString() };
     }).filter(Boolean);
   }
@@ -641,10 +646,11 @@
     const y = now.getUTCFullYear(), mo = now.getUTCMonth();
     const inMonth = (l) => { const d = new Date(l.when); return !isNaN(d.getTime()) && d.getUTCFullYear() === y && d.getUTCMonth() === mo; };
     const pence = (x) => Math.round(x * 100);
-    const inP = (lines || []).filter((l) => l.kind === 'in' && inMonth(l)).reduce((a, l) => a + pence(l.amount), 0);
+    const ins = (lines || []).filter((l) => l.kind === 'in' && inMonth(l));
+    const inP = ins.reduce((a, l) => a + pence(l.amount), 0), beachP = ins.filter((l) => l.beach).reduce((a, l) => a + pence(l.amount), 0);
     const costP = (lines || []).filter((l) => l.kind === 'cost' && inMonth(l)).reduce((a, l) => a + pence(l.amount), 0);
     const billsP = bills && bills.rate ? Math.round(bills.dollars * bills.rate * 100) : null;
-    const shareP = Math.round(inP * share / 100);
+    const shareP = beachP + Math.round((inP - beachP) * share / 100);
     return { in: inP, share: shareP, costsPaid: costP, bills: billsP, gift: billsP === null ? null : Math.max(0, billsP - shareP) };
   }
   /* COVER (financial-engine 1.1112): the beach's share of everything a handle has put in, the room it buys them; set
@@ -654,7 +660,7 @@
     const share = opts.share >= 0 ? opts.share : 5, h = String(handle || '').toLowerCase();
     if (!h) return 0;
     return (lines || []).filter((l) => l.kind === 'in' && handleOf(l.from).toLowerCase() === h)
-      .reduce((a, l) => a + Math.round(l.amount * 100 * share / 100), 0);
+      .reduce((a, l) => a + Math.round(l.amount * 100 * (l.beach ? 100 : share) / 100), 0);
   }
 
   return { SITE, COMMONS, POTS, textOf, linesOf, nodeAt, entriesOf, handleOf, lawOf, agentsNamed, bringersOf, chainOf,
