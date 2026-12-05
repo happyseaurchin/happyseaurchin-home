@@ -4298,16 +4298,18 @@
   var next = window.fetch;
   /* a read waiting under a second is the same moment's (two parts of a page asking at once), and waits on with the newest */
   var SAME = 1000, PER = 8, ALL = 120, ECHO_ONE = 1 << 20, ECHO_ALL = 8 << 20, SEEN_MAX = 4000;
-  var last = Date.now(), asleep = false, saved = 0, mx = NaN, my = NaN;
-  var SEEN = new Map(), ECHO = new Map(), HELD = new Map(), echoBytes = 0;
+  var last = Date.now(), asleep = false, saved = 0, mx = NaN, my = NaN, sent = 0, tapped = 0;
+  var SEEN = new Map(), ECHO = new Map(), HELD = new Map(), LAST = new Map(), echoBytes = 0;
 
   var live = {
     after: 10 * 60 * 1000,
+    every: 0,
     paused: function(){ return asleep; },
     wake: function(){ last = Date.now(); if (asleep) wake(); },
     quiet: function(){ return Date.now() - last; }
   };
   Object.defineProperty(live, 'saved', { enumerable: true, get: function(){ return saved; } });
+  Object.defineProperty(live, 'sent', { enumerable: true, get: function(){ return sent; } });
   window.siteLive = live;
 
   /* the address a read is kept under, a beach's or this site's own /api/'s, or '' for anything else; a cache-breaking
@@ -4340,6 +4342,7 @@
       }
     }
     last = Date.now();
+    if (e && (e.type === 'pointerdown' || e.type === 'keydown' || e.type === 'touchstart')) tapped = last;
     if (asleep) wake();
     share();
   }
@@ -4404,6 +4407,9 @@
   }
   function echo(e){ return new Response(e.buf, { status: e.status, statusText: e.statusText, headers: e.headers }); }
   function send(key, input, init){
+    sent++;
+    if (LAST.size > SEEN_MAX) LAST.clear();
+    LAST.set(key, Date.now());
     return next.call(window, input, init).then(function(r){
       if ((SEEN.get(key) || 0) > 1) remember(key, r);
       return r;
@@ -4477,17 +4483,85 @@
     try { window.dispatchEvent(new CustomEvent('site:awake')); } catch(e){}
   }
 
+  /* a write to a beach: whatever it changed is read fresh next time, wherever the page reads it */
+  function writes(input, init){
+    try {
+      var url = '', method = 'GET';
+      if (typeof input === 'string') url = input;
+      else if (typeof URL !== 'undefined' && input instanceof URL) url = input.href;
+      else if (typeof Request !== 'undefined' && input instanceof Request){ url = input.url; method = input.method; }
+      if (init && init.method) method = String(init.method);
+      if (!url || /^(get|head)$/i.test(method)) return false;
+      var u = new URL(url, location.href);
+      return /\/\.well-known\/pscale-beach$/.test(u.pathname) || /(^|\.)beach\./.test(u.hostname);
+    } catch(e){ return false; }
+  }
+
   window.fetch = function(input, init){
     var key = keyOf(input, init);
-    if (!key) return next.call(window, input, init);
+    if (!key){
+      if (writes(input, init)) LAST.clear();
+      return next.call(window, input, init);
+    }
     if (SEEN.size > SEEN_MAX) SEEN.clear();
     SEEN.set(key, (SEEN.get(key) || 0) + 1);
     if (asleep || away()){
       if (!asleep) sleep();
       return hold(key, input, init);
     }
+    /* THE REFRESH FLOOR (the financial engine's tier, financial-engine 1.111): between two reads of one address the page
+     * waits at least live.every, answered meanwhile with what the beach last said to it there, unless the person tapped
+     * a moment ago or a write has landed since. 0, as before the engine, never waits */
+    var every = Number(live.every), e = ECHO.get(key), now = Date.now();
+    if (every > 0 && e && now - tapped > 3000 && now - (LAST.get(key) || 0) < every){ saved++; return Promise.resolve(echo(e)); }
     return send(key, input, init);
   };
+
+  /* THE ENGINE (the block financial-engine; its numbers at function:financial-engine; its reading at /api/engine; 5 Dec
+   * 2026, lane financial-engine): once a tab and again every five minutes while someone is here, the page asks what runs
+   * for the person this device signs with (render:who), and the answer sets this wrapper's two numbers, how long a page
+   * stays live with nobody there (after) and how long it waits between two reads of one address (every). Where the
+   * engine's switch does not reach the person it answers 'as before', and nothing here changes. A page about one thing
+   * names it (window.siteThing, <meta name="beach-thing">, or data-thing on <body>), so a ticket for that thing covers it.
+   * The reading stands at window.siteEngine and is told as 'site:engine' on window; siteEngineRead() asks again now. */
+  var ENGINE_KEEP = 'site:engine', ENGINE_EVERY = 5 * 60 * 1000;
+  function engineWho(){
+    try { var v = localStorage.getItem('render:who') || ''; return (window.cleanHandle ? window.cleanHandle(v) : String(v).replace(/[^A-Za-z0-9_-]/g, '')) || ''; }
+    catch(e){ return ''; }
+  }
+  function engineThing(){
+    var m = document.querySelector('meta[name="beach-thing"]'), b = document.body;
+    return String(window.siteThing || (m && m.content) || (b && b.getAttribute('data-thing')) || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  }
+  function engineApply(r){
+    if (!r || !r.runs) return;
+    window.siteEngine = r;
+    if (r.runs.applies){
+      if (r.runs.idleMs > 0) live.after = r.runs.idleMs;
+      live.every = r.runs.everyMs > 0 ? r.runs.everyMs : 0;
+    }
+    try { window.dispatchEvent(new CustomEvent('site:engine', { detail: r })); } catch(e){}
+  }
+  function engineRead(){
+    var who = engineWho(), thing = engineThing();
+    var q = '/api/engine' + (who ? '?handle=' + encodeURIComponent(who) + (thing ? '&thing=' + thing : '') : '');
+    try {
+      var kept = JSON.parse(sessionStorage.getItem(ENGINE_KEEP) || 'null');
+      if (kept && kept.q === q && Date.now() - kept.at < ENGINE_EVERY){ engineApply(kept.r); return; }
+    } catch(e){}
+    next.call(window, q, { headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(function(res){ return res.ok ? res.json() : null; })
+      .then(function(r){
+        if (!r) return;
+        try { sessionStorage.setItem(ENGINE_KEEP, JSON.stringify({ q: q, at: Date.now(), r: r })); } catch(e){}
+        engineApply(r);
+      }, function(){});
+  }
+  window.siteEngineRead = function(){ try { sessionStorage.removeItem(ENGINE_KEEP); } catch(e){} engineRead(); };
+  if (/^https:$/.test(location.protocol) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)){
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', engineRead); else engineRead();
+    setInterval(function(){ if (!asleep) engineRead(); }, ENGINE_EVERY);
+  }
 
   /* the button: dark in both registers, at the foot, above the page and below the beach's own button */
   var CSS =
