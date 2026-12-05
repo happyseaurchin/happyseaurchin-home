@@ -4531,11 +4531,37 @@
   }
   function engineThing(){
     var m = document.querySelector('meta[name="beach-thing"]'), b = document.body;
-    return String(window.siteThing || (m && m.content) || (b && b.getAttribute('data-thing')) || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+    var named = window.siteThing || (m && m.content) || (b && b.getAttribute('data-thing')) || '';
+    /* else the page's own address names it: /proposal/<name>, /walk/<name>, /text/<name>, /schematic/<name>, /games/<name>,
+     * or a crafted page at /<name>; a name no law stands under matches no ticket and changes nothing */
+    if (!named){
+      var seg = location.pathname.replace(/\.html$/, '').split('/').filter(Boolean);
+      named = /^(proposal|walk|text|schematic|games)$/.test(seg[0] || '') ? (seg[1] || '') : seg.length === 1 ? seg[0] : '';
+      if (/^(engine|ticket|index|welcome|proposal|walk|text)$/.test(named)) named = '';
+    }
+    return String(named).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 64);
+  }
+  /* THE TICKET, under options on every page the engine reaches (the block financial-engine 2.1): what runs for the
+   * person now, and one tap to the one ticket, /ticket, for the beach or for the thing this page is about */
+  function ticketItem(r){
+    r = r || window.siteEngine;
+    if (!r || !r.runs || !(r.runs.applies || (r.law && r.law.switch === 'on'))) return;
+    var menu = document.querySelector('#dd-acts .dd__menu');
+    if (!menu){ setTimeout(function(){ if (document.querySelector('#dd-acts .dd__menu')) ticketItem(); }, 1500); return; }
+    var t = document.getElementById('btn-ticket');
+    if (!t){
+      t = document.createElement('button'); t.type = 'button'; t.id = 'btn-ticket';
+      t.addEventListener('click', function(){ var th = engineThing(); location.href = '/ticket' + (th ? '?thing=' + th : ''); });
+      menu.appendChild(t);
+    }
+    var tk = (r.tickets || [])[0], when = tk ? new Date(tk.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '';
+    t.textContent = r.runs.tier === 'covered' ? 'ticket · covered until ' + when : 'ticket · free now';
+    t.title = r.runs.tier === 'covered' ? 'your ticket keeps your pages live; tap for another, or to give one' : 'one ticket covers the whole beach for a while: pages stay live, live play opens';
   }
   function engineApply(r){
     if (!r || !r.runs) return;
     window.siteEngine = r;
+    ticketItem(r);
     if (r.runs.applies){
       if (r.runs.idleMs > 0) live.after = r.runs.idleMs;
       live.every = r.runs.everyMs > 0 ? r.runs.everyMs : 0;

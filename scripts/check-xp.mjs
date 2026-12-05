@@ -152,6 +152,20 @@ check('a point is one pot alone: £1 for race\'s makers is mo\'s 100; £1 for it
   pts[0].layer === 'makers' && pts[1].layer === 'bringers' && near(ep.by.find((r) => r.handle === 'mo').value, 100) &&
   near(ep.by.find((r) => r.handle === 'ann').value, 200 / 3) && near(ep.commons, 100 / 3) && ep.pots.point['race · makers'] === 100, ep);
 const rn = await call({ ledger: 'shore', read: 'now', surface: 'race' });
+// MONEY FOR ANYTHING FOLLOWS ITS HOLDER'S ATTENTION (the block financial-engine 1.1, 5 Dec 2026): a second thing, kelp, where
+// only pia gives time; £10 for anything from quin goes all to race, where quin's time went; held by pia, by pia's own beats,
+// two in race and one in kelp; from a giver with no handle, by everyone's time, three in race and one in kelp, as before
+BLOCKS['function:kelp'] = { _: 'THE LAW of kelp — a garden.', 1: 'mode: game', 3: 'room: pool:kelp',
+  7: { _: 'SUPPORT — shared by the four columns.', 1: 'makers: cai — who planted it', 2: 'the beach: tide — who keeps the server', 4: 'weights: 10 10 75 5 — the players, the bringers, the makers, the beach' } };
+BLOCKS['pool:kelp'] = { _: 'The room.', 1: { _: 'WATERED', 1: 'pia', 3: '2026-11-21T15:00:00Z' } };
+const both = { race: preps.race, kelp: weigh.prepare({ family: 'kelp', law: BLOCKS['function:kelp'], economy: BLOCKS['function:experience-points'],
+  fam: { mirrors: {}, born: {} }, room: BLOCKS['pool:kelp'], strings: { mirrors: {} }, threads: { mirrors: {} } }) };
+const att = (line) => { const v = weigh.exitValues([weigh.parseLine(line, '2026-11-25T12:00:00Z')], both, { read: 'now', now: NOW, surface: ['race', 'kelp'] });
+  return (h) => (v.by.find((r) => r.handle === h) || { value: 0 }).value; };
+const aq = att('IN — £10 · from quin · for anything'), ap = att('IN — £10 · from pia · for anything · held by pia'), ag = att('IN — £10 · from a giver · for anything');
+check('money for anything follows its holder\'s own time: quin\'s £10 all to race (mo 800, cai 0); held by pia, two beats to one (mo 533.33, cai 250); a giver\'s, everyone\'s time (mo 600, cai 187.5)',
+  near(aq('mo'), 800) && near(aq('cai'), 0) && near(ap('mo'), 1600 / 3) && near(ap('cai'), 250) && near(ag('mo'), 600) && near(ag('cai'), 187.5),
+  { quin: [aq('mo'), aq('cai')], pia: [ap('mo'), ap('cai')], giver: [ag('mo'), ag('cai')] });
 const q1 = await call({ quote: '100', for: 'race', layer: 'makers' }), q2 = await call({ quote: '100', for: 'anything', surface: 'race' });
 check('the door: a ledger read now, a quote for a point and a quote for anything, and a layer or a thing that is none refused',
   rn.code === 200 && rn.body.read === 'now' && near(rn.body.commons, 100) && q1.code === 200 && near(q1.body.by[0].value, 100) && q1.body.by[0].handle === 'mo' &&

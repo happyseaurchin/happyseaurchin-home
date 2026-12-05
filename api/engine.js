@@ -48,7 +48,7 @@ function tierOf(value, fallback) {
 }
 export function lawOf(block) {
   const law = { switch: 'off', keeper: '', ledgers: ['shore'], free: { ...BEFORE }, covered: { idleMs: 3600000, everyMs: 0 },
-    ticketDays: 30, share: 5, weights: [10, 10, 75, 5], billParts: ['1.21', '2'] };
+    ticketDays: 30, ticketPrices: [500], machine: 'test', share: 5, weights: [10, 10, 75, 5], billParts: ['1.21', '2'] };
   if (!block || typeof block !== 'object') return law;
   for (const k of '12345678') {
     const n = block[k], t = typeof n === 'string' ? n : n && typeof n._ === 'string' ? n._ : '';
@@ -62,12 +62,36 @@ export function lawOf(block) {
     } else if (key === 'ledgers') law.ledgers = v.split(/\s*,\s*/).map((s) => s.toLowerCase()).filter((s) => THING.test(s));
     else if (key === 'free') law.free = tierOf(v, BEFORE);
     else if (key === 'covered') law.covered = tierOf(v, law.covered);
-    else if (key === 'ticket') { const d = parseFloat(v); if (d > 0) law.ticketDays = d; }
+    else if (key === 'ticket') Object.assign(law, ticketTerms(v, law));
     else if (key === 'beach share') { const p = parseFloat(v); if (p >= 0 && p <= 100) law.share = p; }
     else if (key === 'weights') { const w = v.split(/\s+/).map(Number); if (w.length === 4 && w.every((x) => x >= 0)) law.weights = w; }
     else if (key === 'bills') { const p = /parts\s+([\d.,\s]+)/i.exec(v); if (p) law.billParts = p[1].split(/[\s,]+/).filter(Boolean); }
   }
   return law;
+}
+
+/* ── a ticket's terms, the beach's at function:financial-engine 5 or a thing's own 'ticket:' line: its while in days, the
+ * prices offered (pence, the first the default) and how it is paid (test, or the ticket machine's https:// address) ── */
+export function ticketTerms(v, fallback = {}) {
+  const out = { ticketDays: fallback.ticketDays || 30, ticketPrices: fallback.ticketPrices || [500], machine: fallback.machine || 'test' };
+  const d = /(\d+(?:\.\d+)?)\s*days?\b/i.exec(v); if (d && parseFloat(d[1]) > 0) out.ticketDays = parseFloat(d[1]);
+  const prices = [...String(v).matchAll(/£\s*(\d+(?:\.\d{1,2})?)/g)].map((m) => Math.round(parseFloat(m[1]) * 100)).filter((p) => p > 0 && p <= 100000);
+  if (prices.length) out.ticketPrices = prices;
+  const url = /https:\/\/[^\s·—]+/.exec(v);
+  if (url) out.machine = url[0]; else if (/(^|·)\s*test\s*($|·)/i.test(v)) out.machine = 'test';
+  return out;
+}
+/* a thing's own ticket terms, a line in its law opening 'ticket:', anywhere in it; null where it names none */
+export function thingTerms(lawBlock, fallback) {
+  let found = null;
+  (function walk(n) {
+    if (found || n == null) return;
+    const t = typeof n === 'string' ? n : typeof n._ === 'string' ? n._ : '';
+    const m = /^ticket:\s*([^—]*)/i.exec(String(t).trim());
+    if (m) { found = ticketTerms(m[1], fallback); return; }
+    if (n && typeof n === 'object') for (const k of Object.keys(n)) if (/^[1-9]$/.test(k)) walk(n[k]);
+  })(lawBlock);
+  return found;
 }
 
 /* ── the month's bills: weft's newest run for this month, else its projection for it (function:burn 1.2, 1.3) ── */
@@ -81,7 +105,8 @@ async function billsFor(month, parts) {
 
 /* ── the reading ── */
 export async function engineOf({ handle = '', thing = '', now = new Date() } = {}) {
-  const law = lawOf(await readBlock(LAW));
+  const [lawBlock, thingLaw] = await Promise.all([readBlock(LAW), thing ? readBlock('function:' + thing) : Promise.resolve(null)]);
+  const law = lawOf(lawBlock);
   const ledgers = law.switch === 'on' ? law.ledgers.filter((l) => l !== 'test-till') : law.ledgers;
   const beat = weigh.beatOfMoment(now), month = beat.slice(0, 6) + '0000';
   const [blocks, bills] = await Promise.all([Promise.all(ledgers.map((l) => readBlock('ledger:' + l))), billsFor(month, law.billParts)]);
@@ -89,9 +114,12 @@ export async function engineOf({ handle = '', thing = '', now = new Date() } = {
   const m = weigh.monthOf(lines, bills, { now, share: law.share });
   const out = {
     at: now.toISOString(), beat,
-    law: { switch: law.switch, keeper: law.keeper, ledgers, share: law.share, weights: law.weights, ticketDays: law.ticketDays },
+    law: { switch: law.switch, keeper: law.keeper, ledgers, share: law.share, weights: law.weights, ticketDays: law.ticketDays,
+      ticketPrices: law.ticketPrices, machine: law.machine },
     month: { address: month, ...m, from: bills ? bills.from : null, billsDollars: bills ? bills.dollars : null, rate: bills ? bills.rate : null },
   };
+  // the thing a page is about, where a law stands for it: its own ticket terms, else the beach's (financial-engine 1.13)
+  if (thing) out.thing = thingLaw ? { name: thing, ticket: thingTerms(thingLaw, law) || { ticketDays: law.ticketDays, ticketPrices: law.ticketPrices, machine: law.machine } } : { name: thing, ticket: null };
   const applies = !!handle && (law.switch === 'on' || (law.switch === 'keeper' && handle.toLowerCase() === law.keeper.toLowerCase()));
   if (!handle) {
     // plex 0: nobody to pin anything to; the tiers apply to a visitor only once the switch is on

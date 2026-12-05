@@ -226,6 +226,12 @@
     };
   }
   const xpAt = (prep, at) => columnsOf(prep, tallyTo(prep, at.getTime()), at);
+  /* a person's own beats in a thing at a moment, their place in its players' column, the name read in any case */
+  const beatsOf = (xp, who) => {
+    const t = String(who || '').toLowerCase(); let n = 0;
+    for (const [h, v] of Object.entries((xp && xp.columns && xp.columns.players) || {})) if (h.toLowerCase() === t) n += v;
+    return n;
+  };
 
   /* who holds a pot's part, by weight: the players' part to the holders the law names, when it names any; otherwise each
    * column by its beats, and the commons for what nobody can be named for. null: nobody at all, the whole part to the commons */
@@ -559,9 +565,15 @@
       const ms = read === 'landed' ? (Date.parse(l.when) || now.getTime()) : now.getTime();
       if (l.surface) {
         pots.surface += pence;
-        const xs = things.map((f) => xpWhen(f, ms)), all = xs.reduce((a, x) => a + x.beats, 0);
+        const xs = things.map((f) => xpWhen(f, ms));
+        /* THE HOLDER'S OWN ATTENTION (the block financial-engine 1.1, 5 Dec 2026, lane financial-engine): money for
+         * anything held by a handle, a ticket for the beach, follows the time that holder gave each thing, their own
+         * beats in it; where they gave none anywhere, or nobody holds it, everyone's time, as before */
+        const holder = handleOf(l.holder || l.from);
+        const own = holder ? xs.map((x) => beatsOf(x, holder)) : [];
+        const w = own.some((b) => b > 0) ? own : xs.map((x) => x.beats), all = w.reduce((a, b) => a + b, 0);
         if (!all) { pots.held += pence; continue; }
-        for (const x of xs) if (x.beats) share(x, (pence * x.beats) / all, '');
+        xs.forEach((x, i) => { if (w[i]) share(x, (pence * w[i]) / all, ''); });
         continue;
       }
       if (!l.family || !preps[l.family]) { pots.held += pence; continue; }
