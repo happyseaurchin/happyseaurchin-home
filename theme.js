@@ -1636,11 +1636,15 @@
     ['relational field', 'field',        'handle'],
     ['globe',            'globe',        'optional'],
     ['social brain',     'social-brain', 'optional'],
+    /* who is in the water now, and where, each as exactly as they chose: the sea finds whoever this device signs as,
+     * so it takes no handle in its path, and is off until chosen, as the corkboard is (David, 2026-12-05, the-sea.3:
+     * "where is this sea app listed in go dropdown?") */
+    ['the sea',          'sea',          'bare'],
     ['across',           'across',       'handle'],
     ['earth',            'earth',        'optional']
   ];
   /* off until chosen — every other door is what a newcomer meets */
-  var DOORS_OFF = { next:1, morning:1, ledger:1, across:1, earth:1, connect:1, lanes:1, corkboard:1, 'factory/keel':1, colours:1, 'https://mirror.onen.ai/':1 };
+  var DOORS_OFF = { next:1, morning:1, ledger:1, across:1, earth:1, connect:1, lanes:1, corkboard:1, 'factory/keel':1, colours:1, sea:1, 'https://mirror.onen.ai/':1 };
   /* a page renamed keeps the lists that named it */
   var DOOR_ALIAS = { shell:'passport', self:'passport', factory:'factory/keel' };
   /* who you do it with: the door in, and the live surface where people actually
