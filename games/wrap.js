@@ -153,7 +153,7 @@
       '<div class="gw-row"><input type="text" maxlength="32" placeholder="your name" aria-label="your name" autocomplete="nickname"><button type="submit" class="gw-btn gw-main">Leave a line</button></div>' +
       '<p class="gw-status gw-sent" aria-live="polite"></p></form>' +
       '<p class="gw-note">A line left here goes into the game\'s room on the beach, open to everyone, beside the runs kept there.</p></section>' +
-    '<section class="gw-points"><h3>Experience Points</h3><p>What play here will earn is the beach\'s proposal: money put into a game, shared out each month by the time people give it, in four equal pots, to its players, the people who brought them, its makers and the beach. <a href="/experience-points" target="_blank" rel="noopener">Read it, and say yours →</a></p></section>' +
+    '<section class="gw-points"><h3>Experience Points</h3><p>What play here will earn is the beach\'s proposal: money put into a game, shared out each month by the time people give it, in four pots, to its players, the people who brought them, its makers and the beach, as its law weighs them, else 10, 10, 75 and 5, the beach\'s default. <a href="/experience-points" target="_blank" rel="noopener">Read it, and say yours →</a></p></section>' +
     '<p class="gw-more"><a href="/games">All the games</a> · <a href="/arcade">The arcade</a></p>' +
     '</div>';
   document.body.appendChild(dlg);
