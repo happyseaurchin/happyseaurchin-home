@@ -363,6 +363,11 @@
         <div class="kc-row"><b class="kc-key" id="set-key"></b><button type="button" class="kc-copy" id="set-key-copy">copy</button></div>
         <p class="cap" id="key-says"></p>
       </section>
+      <section class="set-sec" aria-labelledby="shell-k">
+        <h3 id="shell-k">keys in your shell</h3>
+        <label class="arm"><input type="checkbox" role="switch" id="shell-on"><span class="sw" aria-hidden="true"></span><span>keep each talk’s key in my shell</span></label>
+        <p class="cap" id="shell-says" aria-live="polite"></p>
+      </section>
       <section class="danger" aria-labelledby="del-k">
         <h3 id="del-k">delete this talk</h3>
         <div class="hidden" id="del-give"><input class="key-in" id="key-in" placeholder="the talk’s key" aria-label="the talk’s key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80"></div>
@@ -378,7 +383,7 @@
 <div class="keycard hidden" id="keycard" role="region" aria-label="this talk’s key">
   <div class="kc-top"><span class="cap">this talk’s key</span><button type="button" id="kc-x" aria-label="close: the key is kept">✕</button></div>
   <b class="kc-key" id="kc-key"></b>
-  <div class="kc-row"><button type="button" class="kc-copy" id="kc-copy">copy</button><span class="cap">Whoever holds it can delete this talk, from any device. Take a screenshot or keep it in a note.</span></div>
+  <div class="kc-row"><button type="button" class="kc-copy" id="kc-copy">copy</button><span class="cap">Whoever holds it can delete this talk, from any device. Take a screenshot, or keep keys in your shell: settings.</span></div>
 </div>
 <p class="hint" id="hint" role="status"></p>
 
@@ -390,17 +395,21 @@
  * and build it', from keel's notes on the middle point). The law any mind reads is function:convo on the beach; each
  * talk is a family of its own:
  *
- *   spine:convo-<name>             content-free, floor 10, on the clock
- *   function:convo-<name>          the talk's law: its voices, how it is heard, its state; it mounts function:convo
- *   convo-<name>:voice-<id>        each voice's words, a stamped turn at the instant it was said, to the second
- *   stack:convo-<name>             the newest words at the clock's own widths, rewritten whole, read in one call
+ *   spine:convo:<name>             content-free, floor 10, on the clock
+ *   function:convo:<name>          the talk's law: its voices, how it is heard, its state; it mounts function:convo
+ *   convo:<name>:voice-<id>        each voice's words, a stamped turn at the instant it was said, to the second
+ *   stack:convo:<name>             the newest words at the clock's own widths, rewritten whole, read in one call
+ *
+ * (David, 5 Dec 2026: 'proceding all such blocks with convo:<name>'.) A talk begun before that evening keeps the names
+ * it was begun with, convo-<name>, and opens as it did: famOf, wordsOf and arrival take both.
  *
  * Every block of a talk is latched to the talk's own key, made here and kept wrapped on this device (siteKeys); no
  * handle and no passport is needed to record. The key is made as the beach makes a key a person needs (ways:key 6):
  * three digits and two of the beach's 4,096 words, shown once as the talk begins and in settings after, with copy, so
  * whoever holds it can delete the talk from any device (David, 5 Dec 2026: 'whoever has that should be able to delete
- * them'). It is never the talk's two words, which are its public name. A mind invited to listen keeps its own observations in its own mirror,
- * convo-<name>:<its handle>, under its own key. Free: the browser's own speech recognition (ways:dictation, as
+ * them'). It is never the talk's two words, which are its public name. The recorder may keep every talk's key in their
+ * own shell instead, behind one switch in settings (THE KEYS IN THE RECORDER'S SHELL, below). A mind invited to listen keeps its own observations in its own mirror,
+ * convo:<name>:<its handle>, under its own key. Free: the browser's own speech recognition (ways:dictation, as
  * theme.js dictate hears). Better: ElevenLabs Scribe v3 Live over its realtime socket, the voices told apart, on the
  * recorder's own key. No model runs on the site's key: each listener keeps its own reading of the talk up the clock
  * (function:convo 2; David, 5 Dec 2026: 'there should be 1, a transcriber, 2, potentially the optional conversational
@@ -467,8 +476,12 @@ async function read(block, spindle){
    other tab on this device (the sea's frame among them), is refused here, so no late line, stack or law can found
    it again, open, after the wipe. The mark lasts a day, and founding a talk under the same words clears it. */
 const GONE = new Set();
+/* the shell that keeps this device's talk keys, where the switch is on (THE KEYS IN THE RECORDER'S SHELL, below) */
+const SHELL_K = 'convo:shell';
+const SHELL = { name: store.get(SHELL_K) || '', talks: [], read: false, sealed: 0, opened: 0 };
+let SHELL_SAID = '', SHELL_BUSY = false;
 const goneKey = fam => 'convo:gone:' + fam;
-const famOf = b => { const m = /^(?:spine:|function:|stack:)?(convo-[a-z0-9-]+)(?::|$)/.exec(String(b || '')); return m ? m[1] : ''; };
+const famOf = b => { const m = /^(?:spine:|function:|stack:)?(convo[-:][a-z0-9-]+)(?::|$)/.exec(String(b || '')); return m ? m[1] : ''; };
 function gone(fam){
   if (!fam) return false;
   if (GONE.has(fam)) return true;
@@ -536,7 +549,7 @@ const WORDS = ('amber anchor aspen badger beacon birch bluff bramble breeze broo
   'sorrel spruce swallow tern thistle tide timber topaz tulip valley willow wren yarrow').split(' ');
 function rnd(n){ const a = new Uint32Array(1); try { crypto.getRandomValues(a); } catch(e){ a[0] = Math.floor(Math.random() * 4294967296); } return a[0] % n; }
 function newWords(){ let a = WORDS[rnd(WORDS.length)], b = a; while (b === a) b = WORDS[rnd(WORDS.length)]; return a + '-' + b; }
-const wordsOf = v => String(v || '').toLowerCase().trim().replace(/^convo-/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+const wordsOf = v => String(v || '').toLowerCase().trim().replace(/^convo[-:]/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 function randomKey(){ const a = new Uint8Array(24); crypto.getRandomValues(a); return btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 const keyName = fam => 'next-latch:stack:' + fam;   // moved by siteKeys to the voice's own keeping, beach-key:stack:<fam>, wrapped
 /* THE TALK'S KEY, as the beach's button makes a key a person needs (voice.js makeKey; ways:key 6): the digits first, 100
@@ -580,7 +593,7 @@ let REC = false, EAR = null, SEQ = 0, MERGED = {}, SESSIONMAP = {}, AUDIO_SINCE 
 let READY = Promise.resolve();   // the talk standing on the beach: founded alongside the ear's first words, never before them
 
 function blankTalk(words){
-  return { fam: 'convo-' + words, words, startMs: 0, quality: QUALITY, voices: {}, order: [], founded: false, pausedAt: null, nextVoice: 0, audioMs: 0 };
+  return { fam: 'convo:' + words, words, startMs: 0, quality: QUALITY, voices: {}, order: [], founded: false, pausedAt: null, nextVoice: 0, audioMs: 0 };
 }
 function blankSums(){ return { talk: '', beats: {}, minutes: {}, people: {}, cost: 0, err: '' }; }
 const own = () => MODE === 'own' && T && T.founded;
@@ -662,12 +675,13 @@ function lawTree(){
   };
 }
 async function foundTalk(){
-  T.words = wordsOf(T.words) || newWords(); T.fam = 'convo-' + T.words;
+  T.words = wordsOf(T.words) || newWords(); T.fam = 'convo:' + T.words;
+  /* the words are free where no talk stands under them, by either name (convo-<words> before the evening of 5 Dec 2026) */
   for (let i = 0; i < 6; i++){
-    const stands = await read('spine:' + T.fam).catch(() => null);
-    if (!stands) break;
+    const stands = await Promise.all([read('spine:' + T.fam), read('spine:convo-' + T.words)].map(p => p.catch(() => null)));
+    if (!stands[0] && !stands[1]) break;
     if (i === 5) throw new Error('every name tried stands already');
-    T.words = newWords(); T.fam = 'convo-' + T.words;
+    T.words = newWords(); T.fam = 'convo:' + T.words;
   }
   T.startMs = Date.now();
   GONE.delete(T.fam); store.del(goneKey(T.fam));     // the words free again after a talk under them was deleted
@@ -1213,7 +1227,7 @@ async function record(){
     READY.then(() => {
       setStatus(''); paintAll();
       LINES.filter(l => !l.landed).forEach(touch);
-      showKeyCard();
+      keepOrShow();
     }, e => {
       hint(e.message, true); setStatus('The talk could not be founded: press again to try once more.');
       if (REC) pause(true);
@@ -1421,7 +1435,7 @@ function paintAll(){ paintName(); paintQuality(); paintVoices(); paintLines(); p
 let watchTimer = 0;
 async function watch(fam){
   MODE = 'watch';
-  T = blankTalk(fam.replace(/^convo-/, '')); T.founded = true;
+  T = blankTalk(fam.replace(/^convo[-:]/, '')); T.fam = fam; T.founded = true;
   $('core').classList.add('hidden');
   $('app').classList.add('watching'); paintVoices(); layout();
   $('lede').textContent = 'Watching the talk as it is written onto the beach. The words below are the stack’s newest minutes; the recorder’s device holds the button.';
@@ -1429,7 +1443,7 @@ async function watch(fam){
   const tick = async () => {
     try {
       const tree = await read('stack:' + fam);
-      if (!tree){ if (T && T.fam === fam) T.missing = true; $('stack').innerHTML = '<p class="empty">No talk called ' + esc(fam.replace(/^convo-/, '').replace(/-/g, ' ')) + ' stands on the beach.</p>'; return; }
+      if (!tree){ if (T && T.fam === fam) T.missing = true; $('stack').innerHTML = '<p class="empty">No talk called ' + esc(fam.replace(/^convo[-:]/, '').replace(/-/g, ' ')) + ' stands on the beach.</p>'; return; }
       if (T && T.fam === fam) T.missing = false;
       paintStack(tree);
       const lines = [];
@@ -1470,7 +1484,7 @@ $('e-key').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventD
 $('t-input').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('t-input').blur(); } });
 $('t-input').addEventListener('input', () => { const el = $('t-input'); if (/[\r\n]/.test(el.value)) el.value = el.value.replace(/[\r\n]+/g, ' '); fitName(); });
 document.querySelector('.tn-name').addEventListener('click', e => { if (e.target === e.currentTarget && !$('t-input').classList.contains('hidden')) $('t-input').focus(); });
-$('t-input').addEventListener('change', () => { if (T && !T.founded){ const w = wordsOf($('t-input').value) || newWords(); T.words = w; T.fam = 'convo-' + w; paintName(); } });
+$('t-input').addEventListener('change', () => { if (T && !T.founded){ const w = wordsOf($('t-input').value) || newWords(); T.words = w; T.fam = 'convo:' + w; paintName(); } });
 $('copy').onclick = async () => {
   if (!T || !T.founded){ hint('The invitation stands once the talk does: press record first.'); return; }
   try { await navigator.clipboard.writeText($('prompt').textContent); hint('Copied: paste it into the AI you invite.'); }
@@ -1551,25 +1565,134 @@ function whenWords(ms){
   const hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   return day(d) === day(now) ? 'today ' + hm : day(d) === day(y) ? 'yesterday ' + hm : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 }
+/* ── THE KEYS IN THE RECORDER'S SHELL (David, 5 Dec 2026: 'the private-key which pops up can be saved in my (the
+   recording users) shell'; 'simplest and most scalable and easily used system'): one switch in settings, once on a
+   device, asks the handle and the passport's key (the beach's voice.js wear, which proves it against passport:<handle> 9
+   and keeps it wrapped on this device). With it on, each talk's key is sealed into the recorder's own block,
+   convo:<handle> (spine:convo, on the clock), as the talk is founded: one line per talk at the second it began,
+   {talk: its family, key}, which only their key opens; the talks this device already holds go in as the switch goes
+   on. talks ▾ lists every talk in the shell on any device where the switch is on; one this device did not record is
+   watched there, its key at hand for settings to delete it; a delete strikes its line ({talk, gone: true}). ── */
+/* (its state stands with the beach's, above, read before any paint) */
+const shellAt = ms => momentToAddress(new Date(ms), 3);
+const shellIntro = name => 'MIRROR — ' + name + '’s talks, recorded at happyseaurchin.com/convo: one line per talk at the second it began, sealed so that only ' +
+  name + '’s key opens it, holding the talk’s family and its key (spine:convo, function:convo 8).';
+/* a sealed line, as the beach's seal.js knows one (isEnvelope) */
+const isSealed = n => !!(n && typeof n === 'object' && typeof n['1'] === 'string' && typeof n['2'] === 'string' && n['9'] && typeof n['9'] === 'object' && n['9']._ === 'gray');
+function beachVoiceP(){
+  if (window.siteVoice) return siteVoice();
+  return window.beachVoice ? Promise.resolve(window.beachVoice) : Promise.reject(new Error('the beach’s voice did not load'));
+}
+async function shellSay(at, line){
+  const V = await beachVoiceP();
+  return V.say({ field: 'convo', at, text: JSON.stringify(line), name: SHELL.name, gray: true, intro: shellIntro(SHELL.name) });
+}
+async function keepInShell(t){
+  if (!SHELL.name || !t || !t.key || !t.startMs) return false;
+  const at = shellAt(t.startMs);
+  const r = await shellSay(at, { talk: t.fam, key: t.key }).catch(e => ({ ok: false, error: e && e.message }));
+  if (!r || !r.ok) return false;
+  SHELL.talks = SHELL.talks.filter(s => s.fam !== t.fam).concat([{ fam: t.fam, key: t.key, at, ms: t.startMs }]);
+  return true;
+}
+async function strikeFromShell(fam, at){
+  if (!SHELL.name || !at) return;
+  SHELL.talks = SHELL.talks.filter(s => s.fam !== fam);
+  await shellSay(at, { talk: fam, gone: true });
+}
+/* the shell read and opened: every sealed line, its address read off the walk (a zero is an underscore) */
+async function readShell(){
+  if (!SHELL.name) return;
+  const name = SHELL.name, tree = await read('convo:' + name), found = [];
+  (function walk(n, path){
+    if (!n || typeof n !== 'object') return;
+    if (isSealed(n) || isSealed(n._)){ found.push([path, n]); return; }
+    Object.keys(n).forEach(k => { if (k === '_') walk(n._, path + '0'); else if (/^[1-9]$/.test(k)) walk(n[k], path + k); });
+  })(tree, '');
+  const V = found.length ? await beachVoiceP() : null, last = new Map();
+  const lines = await Promise.all(found.map(async ([p, n]) => {
+    let d = null;
+    try { d = JSON.parse(await V.open(n, { name }) || 'null'); } catch(e){}
+    const at = p.slice(0, 10) + (p.length > 10 ? '.' + p.slice(10) : '');
+    return d && d.talk && famOf(d.talk) === d.talk ? { fam: d.talk, key: d.gone ? '' : String(d.key || ''), at, ms: startOf(at) } : null;
+  }));
+  lines.filter(Boolean).sort((a, b) => a.ms - b.ms).forEach(s => last.set(s.fam, s));
+  if (name !== SHELL.name) return;
+  SHELL.talks = [...last.values()].filter(s => s.key);
+  SHELL.sealed = found.length; SHELL.opened = lines.filter(Boolean).length; SHELL.read = true;
+}
+/* the talks this device holds, each with its key and the second it began, put in the shell as the switch goes on */
+async function claimDevice(){
+  const list = keptTalks().map(k => k.fam);
+  if (T && T.founded && MODE === 'own' && list.indexOf(T.fam) < 0) list.unshift(T.fam);
+  let n = 0;
+  for (const fam of list){
+    if (SHELL.talks.some(s => s.fam === fam)) continue;
+    let startMs = T && T.fam === fam ? T.startMs : 0;
+    if (!startMs) try { const d = JSON.parse(store.get('convo:talk:' + fam) || 'null'); startMs = (d && d.T && d.T.startMs) || 0; } catch(e){}
+    const key = T && T.fam === fam && MODE === 'own' && KEY ? KEY : window.siteKeys ? siteKeys.get(keyName(fam)) : '';
+    if (key && startMs && await keepInShell({ fam, startMs, key })) n++;
+  }
+  return n;
+}
+/* founded: the key kept in the shell where the switch is on, and no card to photograph; else, or where the shell
+   would not take it, the card */
+function keepOrShow(){
+  if (!SHELL.name){ showKeyCard(); return; }
+  keepInShell({ fam: T.fam, startMs: T.startMs, key: KEY }).then(ok => ok, () => false).then(ok => {
+    if (ok){ hint('Its key is kept in ' + SHELL.name + '’s shell.'); paintTalks(); return; }
+    showKeyCard(); hint(SHELL.name + '’s shell did not take the key: keep it from the card.', true);
+  });
+}
+$('shell-on').addEventListener('change', async () => {
+  SHELL_SAID = '';
+  if (!$('shell-on').checked){
+    store.del(SHELL_K); SHELL.name = ''; SHELL.talks = []; SHELL.read = false; SHELL.sealed = SHELL.opened = 0;
+    paintSettings(); paintTalks(); return;
+  }
+  SHELL_BUSY = true;
+  const done = said => { SHELL_BUSY = false; SHELL_SAID = said || ''; paintSettings(); paintTalks(); };
+  const V = await beachVoiceP().catch(() => null);
+  if (!V){ $('shell-on').checked = false; done('The beach could not be reached.'); return; }
+  const name = String(prompt('Your handle on the beach: whose shell keeps the keys?', (V.name && V.name()) || '') || '').trim().replace(/^@/, '');
+  if (!name){ $('shell-on').checked = false; done(); return; }
+  SHELL_SAID = 'Checking ' + name + '’s key…'; paintSettings();
+  const r = await V.wear({ name, ask: true }).catch(e => ({ ok: false, error: e && e.message }));
+  if (!r || !r.ok){ $('shell-on').checked = false; done(r && r.quiet ? '' : (r && r.error) || 'That key does not open ' + name + '’s passport.'); return; }
+  SHELL.name = r.name || name; store.set(SHELL_K, SHELL.name);
+  SHELL_SAID = 'Reading ' + SHELL.name + '’s shell…'; paintSettings();
+  await readShell().catch(() => { SHELL.read = true; });
+  const n = await claimDevice().catch(() => 0);
+  done();
+  hint(n ? n + (n === 1 ? ' talk’s key' : ' talks’ keys') + ' from this device put in ' + SHELL.name + '’s shell.' : 'Each talk’s key goes into ' + SHELL.name + '’s shell from now on.');
+});
 function paintTalks(){
   const sel = $('t-pick');
   const here = T ? T.fam : '', kept = keptTalks().slice(0, 60), opts = [];
-  if (T && !kept.some(k => k.fam === here)) opts.push([here, T.words.replace(/-/g, ' ') + ' · ' + (MODE === 'watch' ? 'watching' : T.founded ? 'this talk' : 'new, not begun')]);
-  kept.forEach(k => opts.push([k.fam, k.words.replace(/-/g, ' ') + ' · ' + whenWords(k.at) + (k.lines ? ' · ' + k.lines + (k.lines === 1 ? ' line' : ' lines') : '')]));
+  /* the shell's talks this device does not keep, beside the device's own, newest first */
+  const theirs = SHELL.talks.filter(s => !kept.some(k => k.fam === s.fam) && !gone(s.fam))
+    .map(s => ({ fam: s.fam, words: s.fam.replace(/^convo[-:]/, ''), at: s.ms, shell: true }));
+  const all = kept.concat(theirs).sort((a, b) => b.at - a.at);
+  if (T && !all.some(k => k.fam === here)) opts.push([here, T.words.replace(/-/g, ' ') + ' · ' + (MODE === 'watch' ? 'watching' : T.founded ? 'this talk' : 'new, not begun')]);
+  all.forEach(k => opts.push([k.fam, k.words.replace(/-/g, ' ') + ' · ' + whenWords(k.at) +
+    (k.shell ? ' · in your shell' : k.lines ? ' · ' + k.lines + (k.lines === 1 ? ' line' : ' lines') : '')]));
   sel.innerHTML = opts.map(o => '<option value="' + esc(o[0]) + '"' + (o[0] === here ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') +
-    (kept.some(k => k.fam !== here) ? '' : '<option value="" disabled>no other talks kept on this device yet</option>');
+    (all.some(k => k.fam !== here) ? '' : '<option value="" disabled>' + (SHELL.name ? 'no other talks in your shell yet' : 'no other talks kept on this device yet') + '</option>');
   sel.value = here;
 }
 $('t-pick').addEventListener('change', async () => {
   const fam = $('t-pick').value;
   if (!fam || !T || fam === T.fam){ paintTalks(); return; }
-  if (REC && !confirm('Stop this talk and take up “' + fam.replace(/^convo-/, '').replace(/-/g, ' ') + '”?')){ paintTalks(); return; }
+  if (REC && !confirm('Stop this talk and take up “' + fam.replace(/^convo[-:]/, '').replace(/-/g, ' ') + '”?')){ paintTalks(); return; }
   if (REC) await pause(true);
   if (own()) save(true);
   leave();
   if (!takeUp(fam)){
     await watch(fam);
-    try { history.replaceState(null, '', location.pathname + '?talk=' + fam.replace(/^convo-/, '')); } catch(e){}
+    try { history.replaceState(null, '', location.pathname + '?talk=' + fam.replace(/^convo[-:]/, '')); } catch(e){}
+    /* a talk in the shell that no longer stands (deleted where the shell was not switched on) leaves the list */
+    const s = SHELL.talks.find(x => x.fam === fam);
+    if (s && T && T.fam === fam && T.missing) strikeFromShell(fam, s.at).catch(() => {});
   }
   paintTalks();
 });
@@ -1604,6 +1727,8 @@ const typedKey = () => keyOf($('key-in').value);
 async function talkKey(){
   if (!T || !T.founded) return '';
   if (MODE === 'own' && KEY) return KEY;
+  const s = SHELL.talks.find(x => x.fam === T.fam);
+  if (s && s.key) return s.key;
   if (!window.siteKeys) return '';
   await siteKeys.ready().catch(() => {});
   return siteKeys.get(keyName(T.fam)) || '';
@@ -1648,10 +1773,18 @@ async function paintSettings(){
   $('key-sec').classList.toggle('hidden', !(t && key));
   $('set-key').textContent = t && key ? key : '';
   $('set-key').classList.toggle('long', !!key && !SHAPED.test(key));
-  $('key-says').textContent = !key ? '' : SHAPED.test(key) ?
+  const inShell = !!(t && SHELL.name && SHELL.talks.some(s => s.fam === t.fam && s.key === key));
+  $('key-says').textContent = !key ? '' : inShell ?
+    'Kept, sealed, in ' + SHELL.name + '’s shell: every device where you keep keys in your shell lists this talk and can delete it.' : SHAPED.test(key) ?
     'Whoever holds it can delete this talk from any device, typing it into settings there. Take a screenshot or keep it in a note.' :
     'A long key, as every talk’s was before 5 December 2026: copy it and keep it in a note. Whoever holds it can delete this talk from any device, pasting it into settings there.';
   $('del-give').classList.toggle('hidden', !(t && !key));
+  $('shell-on').checked = !!SHELL.name; $('shell-on').disabled = SHELL_BUSY;
+  $('shell-says').textContent = SHELL_SAID || (!SHELL.name ?
+    'Off: each talk’s key stays on this device and on the card it shows. On, it is sealed into your own shell on the beach, so every device where you switch this on lists your talks and can delete them. It asks your handle and your passport’s key, once on each device.' :
+    'On: each talk’s key is sealed into ' + SHELL.name + '’s shell as the talk begins, and only ' + SHELL.name + '’s key opens it. ' +
+    (!SHELL.read ? 'Reading it…' : SHELL.talks.length ? SHELL.talks.length + (SHELL.talks.length === 1 ? ' talk is' : ' talks are') + ' in it, under talks ▾.' :
+      SHELL.sealed && !SHELL.opened ? 'Its lines do not open here: switch this off and on to give the key again.' : 'No talks in it yet.'));
   $('key-in').disabled = DELETING;
   const use = key || typed, can = !!(t && use);
   $('del-can').classList.toggle('hidden', !t);
@@ -1678,7 +1811,7 @@ function closeSettings(){
 }
 async function deleteTalk(){
   if (DELETING || !T || !T.founded || T.missing || !$('del-arm').checked) return;
-  const fam = T.fam, words = T.words, held = await talkKey(), key = held || typedKey();
+  const fam = T.fam, words = T.words, startMs = T.startMs, held = await talkKey(), key = held || typedKey();
   if (!key){ paintSettings(); return; }
   DELETING = true; SET_SAID = ''; paintSettings();
   /* nothing more is written to it, here or in any other tab on this device; the ear stops; what is on its way lands,
@@ -1713,6 +1846,8 @@ async function deleteTalk(){
   /* off the beach: forgotten on this device, and a new talk in its place; a few seconds on, whatever a device still
      holding the talk wrote while it was wiped (open, so standing again) is taken off too */
   setTimeout(() => sweepTalk(fam, key, []).catch(() => {}), 8000);
+  const inShell = SHELL.talks.find(x => x.fam === fam), at = inShell ? inShell.at : startMs ? shellAt(startMs) : '';
+  if (SHELL.name && at) strikeFromShell(fam, at).catch(() => {});
   if (window.siteKeys) await siteKeys.del(keyName(fam)).catch(() => {});
   store.del('convo:talk:' + fam);
   if (store.get('convo:current') === fam) store.del('convo:current');
@@ -1789,12 +1924,18 @@ window.addEventListener('beforeunload', e => { if (REC){ save(true); e.preventDe
 (async function arrive(){
   if (window.siteDoors) siteDoors({ here: 'convo', site: true });
   const asked = wordsOf(new URLSearchParams(location.search).get('talk') || '');
-  const fam = asked ? 'convo-' + asked : store.get('convo:current');
+  const fam = asked ? 'convo:' + asked : store.get('convo:current');
   S = blankSums();
   if (window.siteKeys) await siteKeys.ready().catch(() => {});
+  if (SHELL.name) readShell().then(() => { paintTalks(); if (!$('set-back').classList.contains('hidden')) paintSettings(); }, () => {});
   if (fam){
     if (takeUp(fam)) return;
-    if (asked){ await watch(fam); paintTalks(); return; }
+    if (asked && takeUp('convo-' + asked)) return;
+    if (asked){
+      /* a talk begun before the evening of 5 Dec 2026 stands under its first name, convo-<words> */
+      const old = !(await read('spine:' + fam).catch(() => true)) && await read('spine:convo-' + asked).catch(() => null);
+      await watch(old ? 'convo-' + asked : fam); paintTalks(); return;
+    }
   }
   T = blankTalk(newWords());
   beachWords().catch(() => {});      // the words a key is made of, ready before the first press
