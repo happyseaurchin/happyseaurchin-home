@@ -146,6 +146,24 @@
      move, so the inline rule held only until the map next moved — which is always */
   .folk-m.off, .crowd-m.off{opacity:0 !important;pointer-events:none !important}
 
+  /* in the water now — the sea's swimmers (/sea), each at the place it shows, as finely as it stands now: a visit,
+     which moves nobody's standing place (function:earth 6), drawn in the water's colour beside the residents' amber.
+     The mark stands at the place itself, sized to it as a resident's is, and the name beside its centre to the lower
+     right, so the name stays in sight however wide the place's disc grows, and writes over neither a resident's name
+     (over their dot) nor their dot. Only the name and a pin take a click: a disc wider than the screen takes none */
+  .sea-m{display:flex;pointer-events:none;transition:opacity 200ms linear}
+  .sea-m .sl{position:absolute;left:50%;top:50%;transform:translate(12px,0);font-family:var(--mono);font-size:11px;color:var(--liquid);
+    white-space:nowrap;text-shadow:0 1px 4px rgba(var(--well-rgb),0.95);cursor:pointer;pointer-events:auto}
+  .sea-m.pin .sd{width:11px;height:11px;border-radius:50%;background:rgba(var(--liquid-rgb),0.35);cursor:pointer;pointer-events:auto;
+    border:1.6px solid var(--liquid);box-shadow:0 0 0 4px rgba(var(--liquid-rgb),0.16), 0 0 12px rgba(var(--liquid-rgb),0.7)}
+  .sea-m.disc .sd{border-radius:50%;background:rgba(var(--liquid-rgb),0.10);border:1.4px dashed rgba(var(--liquid-rgb),0.7)}
+  .sea-m.off{opacity:0 !important}
+  .sea-m.off .sl, .sea-m.off .sd{pointer-events:none !important}
+  .sea-m.arrived .sd{animation:arrive 1.6s ease-out 4}
+  @media (prefers-reduced-motion: reduce){ .sea-m.arrived .sd{animation:none} }
+  .searow .h{color:var(--liquid);border-bottom-color:rgba(var(--liquid-rgb),0.4)}
+  .searow .w{font-style:italic;color:var(--foam)}
+
   /* a layer's entries in the card — the name, then the line as its register keeps it */
   .entry{margin:0 0 12px;color:var(--vapour);font-size:14.5px;line-height:1.45}
   .entry b{font-weight:600;color:var(--solid)}
@@ -292,6 +310,7 @@
   <p id="here-prose"></p>
   <div id="sec-kids"><h2>finer ground <span class="work">spatial:earth</span></h2><div class="kid-row" id="kids"></div></div>
   <div id="sec-holds"><h2>how this place is held <span class="work">identity:earth</span></h2><div id="holds"></div></div>
+  <div id="sec-sea" class="hidden"><h2>in the water now <span class="work">sea:* · /api/mirrors?family=sea</span></h2><div id="sea"></div></div>
   <div id="sec-folk"><h2>who has placed themselves <span class="work">passport:* · Location star-ref</span></h2><div id="folk"></div></div>
   <div id="sec-prop" class="hidden"><h2>proposed for the map <span class="work">pool:earth</span></h2><div id="props"></div></div>
   <p id="status"></p>
@@ -719,6 +738,100 @@ function entryRow(e){
   return div;
 }
 
+/* ── the sea — who is in the water now (happyseaurchin.com/sea; function:sea on the beach) ──────────────
+   David, 5 Dec 2026, having dived at home: 'there doesn't seem to be any integration on the globe side … it
+   definitely isn't showing anything to do with the sea'. One read for the whole crowd, /api/mirrors?family=sea on the
+   page's own origin, as /sea makes it: in each sea:<handle> mirror the finest line standing at the read's own now
+   (its beat's, else its gathering's, else its day's: function:sea 4), drawn at the place it names, as finely as it
+   shows now, so a dive fades back up the map here as it does there. A dive is a visit: it moves nobody's standing
+   place (function:earth 6: 'a visit and moves nothing, though it may show at the place as someone here today'), so a
+   swimmer's passport keeps its own marker and the water's is drawn beside it. Only on this world's own map, and not
+   in a frame: a lens on another beach, or a layer drawn instead of the people, reads no sea. */
+const SEA_ON = !LAYER && !EMBED && !new URLSearchParams(location.search).get('beach');
+const EARTH_ORIGIN = BEACH.replace(/\/\.well-known\/pscale-beach$/, '');
+const SEA_STAR = /\*:(https?:\/\/\S+?):spatial:earth:(\d{11})(?!\d)/;
+const SEA_WHEN = { beat: 'just now', gathering: 'this part of the day', day: 'today' };
+let SEA = [], SEA_TEXT = null, SEA_BUSY = false, SEAMS = [];
+function seaVoice(n){
+  while (n && typeof n === 'object'){ if (!('_' in n)) return null; n = n._; }
+  return typeof n === 'string' && n.trim() ? n.trim() : null;
+}
+/* the finest line standing at a beat of the clock in one swimmer's mirror, its place a path on this map */
+function seaStanding(mirror, beat){
+  let day = mirror;
+  for (const d of beat.slice(0, 8)) day = day && typeof day === 'object' ? day[d === '0' ? '_' : d] : undefined;
+  if (day == null) return null;
+  const g = typeof day === 'object' ? day[beat.charAt(8)] : null;
+  const b = g && typeof g === 'object' ? g[beat.charAt(9)] : null;
+  for (const [n, rung] of [[b, 'beat'], [g, 'gathering'], [day, 'day']]){
+    const v = seaVoice(n); if (!v) continue;
+    const m = SEA_STAR.exec(v); if (!m) continue;
+    if (m[1].replace(/\/+$/, '') !== EARTH_ORIGIN) return null;
+    const bits = v.slice(0, m.index).replace(/\s*—\s*at\s*$/, '').trim().split(' · ');
+    const place = bits.shift() || '';
+    let withH = ''; const words = [];
+    for (const x of bits){ const w = /^with (.+)$/.exec(x); if (w && !withH) withH = w[1].trim(); else words.push(x); }
+    return { path: m[2].replace(/0+$/, '').split('').map(Number), place, with: withH, words: words.join(' · '), rung };
+  }
+  return null;
+}
+async function readSea(){
+  const r = await fetch('/api/mirrors?family=sea', { headers: { Accept: 'application/json' } });
+  if (!r.ok) throw new Error('the sea → ' + r.status);
+  const d = await r.json(), beat = d && d.now && /^\d{10}$/.test(String(d.now.address)) ? String(d.now.address) : null;
+  if (!beat) return [];
+  const out = [];
+  for (const [h, mirror] of Object.entries((d && d.mirrors) || {})){
+    const s = seaStanding(mirror, beat);
+    if (!s || !s.path.length || nodeAt(SPATIAL, s.path) == null) continue;
+    const near = geoNearest(s.path);
+    out.push(Object.assign(s, { h, near, pin: !!near && (near.inherited || !near.geo.bbox) && s.path.length >= FLOOR - 2 }));
+  }
+  return out.sort((x, y) => x.h.localeCompare(y.h));
+}
+const seaKey = list => JSON.stringify(list.map(s => [s.h, s.path.join(''), s.words, s.with, s.rung]));
+/* one marker an address, as the residents are drawn, and nobody at the planet itself */
+function buildSeaMarkers(){
+  for (const {m} of SEAMS) m.remove();
+  SEAMS = [];
+  const byPlace = new Map();
+  for (const s of SEA.filter(s => s.near && s.near.at.length > 1)){
+    const k = s.path.join(',');
+    (byPlace.get(k) || byPlace.set(k, []).get(k)).push(s);
+  }
+  for (const group of byPlace.values()){
+    const s = group[0], names = group.map(g => g.h);
+    const el = document.createElement('div');
+    el.className = 'sea-m ' + (s.pin ? 'pin' : 'disc');
+    const sl = document.createElement('span'); sl.className = 'sl';
+    sl.textContent = '≈ ' + (names.length <= 3 ? names.join(', ') : names.slice(0, 2).join(', ') + ' +' + (names.length - 2));
+    el.title = group.map(g => g.h + ', in the water ' + SEA_WHEN[g.rung] + (g.words ? ': ' + g.words : '')).join('\n');
+    const sd = document.createElement('span'); sd.className = 'sd';
+    el.appendChild(sl); el.appendChild(sd);
+    el.addEventListener('click', ev => { ev.stopPropagation(); setAddress(s.path); });
+    const m = new maplibregl.Marker({ element: el, anchor: 'center' })
+      .setLngLat([s.near.geo.lon, s.near.geo.lat]).addTo(map);
+    SEAMS.push({ s, el, m });
+  }
+}
+/* read on arrival and every thirty seconds while seen; a swimmer newly in the water arrives as a resident does */
+async function liveSea(){
+  if (!SEA_ON || document.hidden || SEA_BUSY || !SPATIAL) return;
+  SEA_BUSY = true;
+  try {
+    let fresh;
+    try { fresh = await readSea(); } catch(e){ return; }
+    const text = seaKey(fresh);
+    if (text === SEA_TEXT) return;
+    const first = SEA_TEXT === null, was = new Set(SEA.map(s => s.h));
+    SEA = fresh; SEA_TEXT = text;
+    buildSeaMarkers(); renderPanel(); updateOverlays();
+    if (first) return;
+    SEA.filter(s => !was.has(s.h)).slice(0, 4)
+      .forEach(s => arrive({ who: s.h, what: 'is in the water at ' + placeName(s.path), path: s.path, sea: true }));
+  } finally { SEA_BUSY = false; }
+}
+
 /* ── markers — DOM riders on the sphere ─────────────────────────────────── */
 let PLACEMS = [], FOLKMS = [], CROWDMS = [], LAYERMS = [], PROPMS = [];
 function buildMarkers(){
@@ -826,6 +939,7 @@ function buildMarkers(){
       .setLngLat([P.g.lon, P.g.lat]).addTo(map);
     PROPMS.push({ P, el, m });
   }
+  buildSeaMarkers();
   refreshRungCaches();
 }
 /* a disc at exactly the size of the ground it stands for, fading as it grows */
@@ -880,6 +994,12 @@ function updateOverlays(){
     const underHere = L.path.length >= ADDR.length && ADDR.every((d, i) => L.path[i] === d);
     el.classList.toggle('off', !underHere);
     if (!L.pin && L.near.geo.bbox) sizeDisc(el.lastChild, L.near.geo.bbox);
+  }
+  /* a swimmer shows under the rung the reader stands at, by the residents' own rule */
+  for (const {s, el} of SEAMS){
+    const underHere = s.path.length >= ADDR.length && ADDR.every((d, i) => s.path[i] === d);
+    el.classList.toggle('off', !underHere);
+    if (!s.pin && s.near.geo.bbox) sizeDisc(el.lastChild, s.near.geo.bbox);
   }
   /* a proposal shows under the rung the reader stands at, by the residents' own rule */
   for (const {P, el} of PROPMS){
@@ -1046,6 +1166,26 @@ function renderPanel(){
     }
   }
   $('sec-holds').classList.toggle('hidden', !holdRows.length && !idSem);
+  /* in the water now, at or under this address: each swimmer's note, where finer than here, and since when */
+  const seaBox = $('sea'); seaBox.innerHTML = '';
+  for (const sw of SEA.filter(sw => sw.path.length >= ADDR.length && ADDR.every((d, i) => sw.path[i] === d))){
+    const row = document.createElement('div'); row.className = 'folkrow searow';
+    const on = !!HANDLE && sw.h.toLowerCase() === HANDLE.toLowerCase();
+    const h = document.createElement('span'); h.className = 'h' + (on ? ' on' : ''); h.textContent = sw.h;
+    h.title = 'fly to where ' + sw.h + ' is in the water';
+    h.addEventListener('click', () => setAddress(sw.path));
+    const at = document.createElement('span'); at.className = 'at';
+    if (sw.words){ const w = document.createElement('span'); w.className = 'w'; w.textContent = '“' + sw.words + '” '; at.appendChild(w); }
+    at.appendChild(document.createTextNode((sw.path.length > ADDR.length ? 'at ' + placeName(sw.path) + ' · ' : '') + SEA_WHEN[sw.rung] +
+      (sw.with ? ' · came in with ' + sw.with : '')));
+    row.appendChild(h); row.appendChild(at); seaBox.appendChild(row);
+  }
+  if (seaBox.children.length){
+    const p = document.createElement('p'); p.className = 'hold-note';
+    const a = document.createElement('a'); a.href = '/sea'; a.textContent = 'dive in where you are →';
+    p.appendChild(a); seaBox.appendChild(p);
+  }
+  $('sec-sea').classList.toggle('hidden', !seaBox.children.length);
   const folk = $('folk'); folk.innerHTML = '';
   const cen = ADDR.length ? censusAt(ADDR) : null;
   /* Names are shown only where THIS rung names them. A deep rung may hold few
@@ -1314,7 +1454,7 @@ function arrive(n){
   setTimeout(() => { b.classList.remove('in'); setTimeout(() => b.remove(), 400); }, 9000);
   /* and the marker where they now stand — or the pin of a place just proposed — pulses a few times */
   const k = n.path.join(',');
-  const marks = n.prop ? PROPMS.filter(m => m.P.name === n.prop)
+  const marks = n.sea ? SEAMS.filter(m => m.s.path.join(',') === k) : n.prop ? PROPMS.filter(m => m.P.name === n.prop)
     : FOLKMS.filter(m => m.f.path.join(',') === k).concat(CROWDMS.filter(m => m.c.path.join(',') === k));
   for (const m of marks){ m.el.classList.add('arrived'); setTimeout(() => m.el.classList.remove('arrived'), 7000); }
 }
@@ -1776,6 +1916,12 @@ async function placeYourself(ev){
     spinStep();
   };
   if (map.loaded()) settle(); else map.once('load', settle);
+  /* the sea, read without holding anything up, then every thirty seconds while seen */
+  if (SEA_ON){
+    liveSea();
+    setInterval(liveSea, 30000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) liveSea(); });
+  }
   /* live: re-read while seen, and at once on being seen again */
   if (!LAYER){
     setInterval(() => { liveCensus(); liveRoom(); }, LIVE_MS);
