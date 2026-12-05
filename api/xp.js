@@ -36,8 +36,8 @@
  * With credits=N it also says how N credits made at that moment are shared (the support ticket at the
  * moment of payment, credits.proposals.1): a supporter who takes part (supporter=<handle>) keeps the share
  * the law's support line names ('the supporter: 50%'; none sends every credit on), to take part and gift
- * with; the rest goes by the four columns, the law's weights (equal unless its support line says
- * otherwise) giving each pot its part, each part split by beats, whole credits by largest remainder,
+ * with; the rest goes by the four columns, the law's weights (the beach's default at function:financial-engine 7
+ * unless its support line says otherwise, financial-engine 1.13) giving each pot its part, each part split by beats, whole credits by largest remainder,
  * and whatever cannot be named goes to the commons. Nothing is written or kept: anyone can run the same
  * numbers for any moment and get the same answer, which is the point (pool:experience-points 1).
  *
@@ -51,10 +51,12 @@
 import weigh from '../weigh.js';
 import { mirrorsOf } from './mirrors.js';
 import { momentToAddress } from './news.js';
+import { lawOf as engineLaw } from './engine.js';
 
 const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
 const ECONOMY = 'function:experience-points';   // its 'agents:' line (2.11): the handles that count nothing
 const MOST_FAMILIES = 24;                        // families one ledger read prepares at most
+const ENGINE = 'function:financial-engine';      // its 'weights:' line (7): the split where a thing's law names none
 
 async function getJSON(url) {
   const r = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
@@ -63,22 +65,24 @@ async function getJSON(url) {
   return r.json();
 }
 const readBlock = (name) => getJSON(`${BEACH}?block=${encodeURIComponent(name)}`).catch(() => null);
+/* the beach's default split, read from the engine's law (its own default where the beach cannot be read) */
+const beachWeights = async () => engineLaw(await readBlock(ENGINE)).weights;
 
 /* ── a family's blocks, read as weigh.js prepares them: its mirrors, its room, the String and its threads, the String
  * and the threads read once for every family a ledger names ── */
-async function prepared(family, law, economy, once = {}) {
-  const L = weigh.lawOf(law, family);
+async function prepared(family, law, economy, once = {}, weights = null) {
+  const L = weigh.lawOf(law, family, weights);
   const [fam, room, strings, threads] = await Promise.all([
     mirrorsOf(family), readBlock('pool:' + L.room), once.strings || (once.strings = mirrorsOf('string')),
     L.threads.length ? (once.threads || (once.threads = mirrorsOf('thread'))) : Promise.resolve({ mirrors: {} }),
   ]);
-  return weigh.prepare({ family, law, economy, fam, room, strings, threads }, momentToAddress);
+  return weigh.prepare({ family, law, economy, fam, room, strings, threads, weights }, momentToAddress);
 }
 
 /* ── the four columns at a moment ── */
 export async function xpOf(family, at = new Date()) {
-  const [law, economy] = await Promise.all([readBlock('function:' + family), readBlock(ECONOMY)]);
-  return weigh.xpAt(await prepared(family, law, economy), at);
+  const [law, economy, weights] = await Promise.all([readBlock('function:' + family), readBlock(ECONOMY), beachWeights()]);
+  return weigh.xpAt(await prepared(family, law, economy, {}, weights), at);
 }
 
 /* ── N credits shared in whole numbers, as a ticket machine writes them (weigh.js) ── */
@@ -90,11 +94,11 @@ export async function ledgerRun(name, now = new Date()) {
   if (!block) return null;
   const lines = weigh.ledgerLines(block);
   const named = [...new Set(lines.filter((l) => l.kind === 'in' && l.family).map((l) => l.family))].slice(0, MOST_FAMILIES);
-  const economy = named.length ? await readBlock(ECONOMY) : null;
+  const [economy, weights] = named.length ? await Promise.all([readBlock(ECONOMY), beachWeights()]) : [null, null];
   const once = {}, preps = {};
   await Promise.all(named.map(async (f) => {
     const law = await readBlock('function:' + f);
-    if (law) preps[f] = await prepared(f, law, economy, once);    // a word that names no family's law: a sum for anything
+    if (law) preps[f] = await prepared(f, law, economy, once, weights);    // a word that names no family's law: a sum for anything
   }));
   const run = weigh.runLedger(lines, preps, { now });
   delete run.trace;
@@ -106,11 +110,11 @@ export async function ledgerRun(name, now = new Date()) {
 const THING = /^[a-z0-9][a-z0-9-]{0,63}$/;
 function thingsOf(q) { return String(q || '').split(',').map((t) => t.trim().toLowerCase()).filter((t) => THING.test(t)).slice(0, MOST_FAMILIES); }
 async function preparedAll(names) {
-  const economy = names.length ? await readBlock(ECONOMY) : null;
+  const [economy, weights] = names.length ? await Promise.all([readBlock(ECONOMY), beachWeights()]) : [null, null];
   const once = {}, preps = {};
   await Promise.all(names.map(async (f) => {
     const law = await readBlock('function:' + f);
-    if (law) preps[f] = await prepared(f, law, economy, once);    // a word that names no thing's law: held, shared by nobody
+    if (law) preps[f] = await prepared(f, law, economy, once, weights);    // a word that names no thing's law: held, shared by nobody
   }));
   return preps;
 }

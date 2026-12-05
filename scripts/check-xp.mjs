@@ -34,6 +34,9 @@ const put = (b, path, text) => { let n = b; for (const c of path.slice(0, -1)) {
 BLOCKS['function:race'] = { _: 'THE LAW of race — a game.', 1: 'mode: game', 3: 'room: pool:race', 6: 'page: https://happyseaurchin.com/games/race',
   7: { _: 'SUPPORT — a ticket is £5, shared by the four columns as they stand when it lands.', 1: 'makers: mo — who made it', 2: 'the beach: tide — who keeps the server',
     3: 'the players: race-cup — held for its tournaments', 4: 'weights: 5 10 80 5 — the players, the bringers, the makers, the beach' } };
+// a thing whose law names its makers and no weights, as coil's does: the beach's default stands, read from the engine's law
+BLOCKS['function:financial-engine'] = { _: 'THE ENGINE, its numbers.', 7: 'weights: 10 10 75 5 — the beach\'s default: the players, the bringers, the makers, the beach' };
+BLOCKS['function:race2'] = { ...BLOCKS['function:race'], 7: { _: 'SUPPORT — shared by the four columns.', 1: 'makers: mo — who made it', 2: 'the beach: tide', 3: 'the players: race-cup' } };
 // pia races twice in one beat on the 20th and once on the 22nd; quin once on the 21st
 BLOCKS['pool:race'] = { _: 'The room.', 1: { _: 'FINISHED 1:20', 1: 'pia', 3: '2026-11-20T10:00:00Z' }, 2: { _: 'FINISHED 1:18', 1: 'pia', 3: '2026-11-20T10:02:00Z' },
   3: { _: 'FINISHED 1:30', 1: 'quin', 3: '2026-11-21T10:00:00Z' }, 4: { _: 'FINISHED 1:25', 1: 'pia', 3: '2026-11-22T10:00:00Z' } };
@@ -185,6 +188,10 @@ check('the door: a ledger read now, a quote for a point and a quote for anything
   rn.code === 200 && rn.body.read === 'now' && near(rn.body.commons, 100) && q1.code === 200 && near(q1.body.by[0].value, 100) && q1.body.by[0].handle === 'mo' &&
   q2.code === 200 && near(q2.body.by.find((r) => r.handle === 'mo').value, 80) && (await call({ quote: '100', for: 'race', layer: 'cooks' })).code === 400 &&
   (await call({ quote: '100', for: 'No Thing' })).code === 400 && (await call({ quote: '1.5', for: 'race' })).code === 400, { rn: rn.body.by, q1: q1.body, q2: q2.body.by });
+const q3 = await call({ quote: '100', for: 'race2' }), x3 = await xpOf('race2', new Date('2026-11-23T12:00:00Z'));
+check('a law that names no weights is split by the beach\'s default, read from the engine\'s law: 75 of 100 to its maker (financial-engine 1.13)',
+  q3.code === 200 && near(q3.body.by.find((r) => r.handle === 'mo').value, 75) && x3.law.weights.join() === '10,10,75,5' && g1.law.weights.join() === '5,10,80,5',
+  { q3: q3.code === 200 && q3.body.by, w: x3.law.weights });
 
 console.log('\nthe lab\'s invented month (weightings-world.js): the index agrees with the run sum by sum');
 const world = (await import('../weightings-world.js')).default;
