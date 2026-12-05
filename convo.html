@@ -227,6 +227,10 @@
   .arm input:checked + .sw::after{transform:translateX(20px);background:var(--solid)}
   .arm input:focus-visible + .sw{outline:2px solid var(--liquid);outline-offset:2px}
   .arm input:disabled + .sw{opacity:0.5}
+  .set-sec{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+  .set-sec h3{margin:0;font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:0.1em;text-transform:uppercase;color:var(--liquid)}
+  .set-sec .arm input:checked + .sw{background:rgba(var(--liquid-rgb),0.22);border-color:rgba(var(--liquid-rgb),0.85)}
+  .set-sec .arm input:checked + .sw::after{background:var(--liquid)}
   .del{min-height:48px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--vapour-dim);font-family:var(--display);font-weight:700;font-size:17px;padding:8px 14px}
   .del:not(:disabled){border-color:var(--solid);background:rgba(var(--solid-rgb),0.16);color:var(--solid)}
   .del:disabled{opacity:0.55;cursor:not-allowed}
@@ -295,7 +299,7 @@
     <section class="invite" id="ai-card" aria-label="invite an AI to listen">
       <button type="button" class="big" id="copy"><span class="t">invite an AI</span><span class="s" id="ai-s">after the first press</span></button>
       <button type="button" class="sq hidden" id="share" title="share the invitation">share</button>
-      <p class="cap wds">One press copies the invitation: paste it into keel, or into any AI that can read the web or carries the beach’s connector. It reads the stack in one call, keeps its own notes beside the talk, and answers when asked.</p>
+      <p class="cap wds">One press copies the invitation: paste it into keel, or into any AI that can read the web or carries the beach’s connector. It reads the newest words in one call, keeps its own reading of the talk on the talk’s clock, and answers when asked.</p>
     </section>
   </main>
 
@@ -309,7 +313,7 @@
     </details>
     <details data-k="cost"><summary>what it costs</summary>
       <p class="small" id="cost"></p>
-      <p class="small">Free hears on this device and costs nothing. Better is ElevenLabs, about $0.22 an hour on your own key. Each minute is summed on this site’s own key: about a cent an hour on free, about forty cents on better.</p>
+      <p class="small">Free hears on this device and costs nothing. Better is ElevenLabs, about $0.22 an hour on your own key. Nothing runs on this site’s key: each AI you invite keeps its own reading of the talk, on its own plan. For a test, settings can switch on a summary of each minute on this site’s key: about a cent an hour on free, about forty cents on better.</p>
     </details>
     <details data-k="law"><summary>the law, and where convo comes from</summary>
       <p class="small">Every talk is its own family on the beach, and any mind invited to listen reads its law first.</p>
@@ -323,6 +327,11 @@
     <div class="sheet-head"><span id="set-k">settings</span><button type="button" id="set-x" aria-label="close the settings">✕</button></div>
     <div class="sheet-body">
       <div class="set-talk"><span class="cap">this talk</span><b id="set-name"></b><span class="cap" id="set-state"></span></div>
+      <section class="set-sec" aria-labelledby="sum-k">
+        <h3 id="sum-k">summaries</h3>
+        <label class="arm"><input type="checkbox" role="switch" id="sum-on"><span class="sw" aria-hidden="true"></span><span>sum each minute on this site’s key</span></label>
+        <p class="cap" id="sum-says" aria-live="polite"></p>
+      </section>
       <section class="danger" aria-labelledby="del-k">
         <h3 id="del-k">delete this talk</h3>
         <div class="can" id="del-can">
@@ -347,13 +356,16 @@
  *   spine:convo-<name>             content-free, floor 10, on the clock
  *   function:convo-<name>          the talk's law: its voices, how it is heard, its state; it mounts function:convo
  *   convo-<name>:voice-<id>        each voice's words, a stamped turn at the instant it was said, to the second
- *   stack:convo-<name>             the summaries at the clock's own widths, rewritten whole, read in one call
+ *   stack:convo-<name>             the newest words at the clock's own widths, rewritten whole, read in one call
  *
  * Every block of a talk is latched to the talk's own key, made here and kept wrapped on this device (siteKeys); no
  * handle and no passport is needed to record. A mind invited to listen keeps its own observations in its own mirror,
  * convo-<name>:<its handle>, under its own key. Free: the browser's own speech recognition (ways:dictation, as
  * theme.js dictate hears). Better: ElevenLabs Scribe v3 Live over its realtime socket, the voices told apart, on the
- * recorder's own key. The summaries are made through /api/vault as each minute of the clock closes.
+ * recorder's own key. No model runs on the site's key: each listener keeps its own reading of the talk up the clock
+ * (function:convo 2; David, 5 Dec 2026: 'there should be 1, a transcriber, 2, potentially the optional conversational
+ * analysis … It should not require an API key'). A summary of each minute through /api/vault, on the site's key, waits
+ * behind a switch in settings for tests ('convo:sums', off unless switched on on this device).
  * ───────────────────────────────────────────────────────────────────────────── */
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -362,6 +374,7 @@ const MODEL = { free: 'claude-haiku-5-5', better: 'claude-opus-5-5' };
 const PRICE = { 'claude-haiku-5-5': [0.10, 0.50], 'claude-opus-5-5': [4, 20] };   // US$ a million tokens, in and out
 const SCRIBE_HOUR = 0.22;                                                         // US$ an hour of audio, Scribe v3 Live
 const EKEY = 'convo:elevenlabs-key';                                              // wrapped by siteKeys (theme.js WRAPS)
+const SUMKEY = 'convo:sums';                                                      // 'on': sum each minute on the site's key, a test
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k, v){ try { localStorage.setItem(k, v); } catch(e){} },
@@ -455,6 +468,7 @@ let LINES = [];          // { id, voice, text, ms, rev, min, beat, breath, addr,
 let KEY = '';            // the talk's own key, in this page's memory alone
 let MODE = 'new';        // new · own · watch
 let QUALITY = store.get('convo:quality') === 'better' ? 'better' : 'free';
+let SUMS = store.get(SUMKEY) === 'on';   // off: no model runs here and the stack carries the words alone; on: the minute summaries, a test
 let REC = false, EAR = null, CURRENT = 'room', SEQ = 0, MERGED = {}, SESSIONMAP = {}, AUDIO_SINCE = 0;
 let READY = Promise.resolve();   // the talk standing on the beach: founded alongside the ear's first words, never before them
 
@@ -522,7 +536,7 @@ function spineText(){
     'Content-free at floor 10, as every family on the clock is: time has no holder, so no beat is voiced here. Each voice’s words stand in ' +
     'its own mirror, ' + T.fam + ':voice-<id>, at the instant each was said, to the second (the beat’s ten digits, then the minute, the breath ' +
     'and the second); a mind invited to listen keeps its own observations in its own mirror, ' + T.fam + ':<its handle>, on the same clock. ' +
-    'The running summaries stand in stack:' + T.fam + '. Begun ' + dayWords(T.startMs) + ', ' + utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '), at happyseaurchin.com/convo.';
+    'The newest words, at the clock’s own widths, stand in stack:' + T.fam + '. Begun ' + dayWords(T.startMs) + ', ' + utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '), at happyseaurchin.com/convo.';
 }
 function engineName(q){ return (q || QUALITY) === 'better' ? 'ElevenLabs Scribe v3 Live' : 'the recording device’s own speech recognition'; }
 function heardBy(q){ return (q || QUALITY) === 'better' ? 'ElevenLabs Scribe v3 Live, the voices told apart by the engine and named at the table' : 'the recording device’s own speech recognition (Chrome may send the audio to Google; Safari hears mostly on the device), one voice, the room, unless a person is tapped as they speak'; }
@@ -536,7 +550,8 @@ function lawTree(){
       ': the spine spine:' + T.fam + ', each voice’s mirror ' + T.fam + ':voice-<id>, and its stack, stack:' + T.fam + ', which is read whole in one call. ' +
       'It mounts function:convo, the law of every convo: read that for how a mind listens, keeps its own observations and answers when asked. Here, 1 the voices, 2 how it is heard, 3 its state.',
     1: 'THE VOICES — ' + (voices ? voices + '.' : 'none heard yet.') + ' A voice’s mirror is written by the recorder, latched to the talk’s own key; a listener’s mirror is its own.',
-    2: 'HOW IT IS HEARD — ' + heardBy(T.quality) + (T.mixed ? '; earlier in the talk, the other way: ' + heardBy(T.quality === 'better' ? 'free' : 'better') : '') + '. The summaries in the stack are ' + MODEL[T.quality] + '’s, made as each minute of the clock closes. Both may mishear.',
+    2: 'HOW IT IS HEARD — ' + heardBy(T.quality) + (T.mixed ? '; earlier in the talk, the other way: ' + heardBy(T.quality === 'better' ? 'free' : 'better') : '') + (SUMS ? '. The summaries in the stack are ' + MODEL[T.quality] + '’s, made as each minute of the clock closes on the site’s key, a test. Both may mishear.' :
+      '. No model sums it: each listener keeps its own reading of the talk in its own mirror, up the clock (function:convo 2). The words may be misheard.'),
     3: 'STATE — ' + state + '. The stack’s root says when it was last written.'
   };
 }
@@ -713,9 +728,15 @@ const lineText = l => personOf(l.voice).label + ': ' + l.text;
 const said = pred => LINES.filter(pred).sort(byTime).map(lineText).join(' / ');
 const back = (i, one, many) => i === 1 ? 'THE ' + one + ' BEFORE' : (['', '', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT'][i] || i) + ' ' + many + ' BACK';
 function spanOf(addr, width, endMs){ return utc(Math.max(startOf(addr), T.startMs)) + '–' + utc(Math.min(startOf(addr) + width, endMs)) + ' UTC'; }
+/* with the summaries off (since 5 Dec 2026, unless switched on for a test) no model sums anything here: a stretch older
+   than the newest two minutes says how much was said in it and where its words stand, never its first words passed off
+   as a summary; the summing is each listener's own (function:convo 2) */
+const sumOf = v => SUMS && v ? v : '';
+function linesIn(pred){ const n = LINES.filter(pred).length; return n ? n + (n === 1 ? ' line' : ' lines') : ''; }
+function whereWords(pred, addr, where){ const n = linesIn(pred); return n ? n + ', word for word at ' + addr + ' in ' + (where || 'the voices’ mirrors') : ''; }
 function minuteNode(m, i, b){
   const lines = LINES.filter(l => l.min === m).sort(byTime);
-  const sum = S.minutes[m], making = lines.some(l => !l.summed);
+  const sum = sumOf(S.minutes[m]), making = SUMS && lines.some(l => !l.summed);
   const n = { _: (i === 0 ? 'THIS MINUTE' : 'THE MINUTE BEFORE' + (m.slice(0, 10) !== b ? ', the last of the beat before' : '')) + ' — ' + m + ', from ' + utc(startOf(m), 8) + ' UTC: ' +
     (sum ? sum + (lines.length ? ' (word for word beneath, newest first)' : '') : !lines.length ? 'nothing said' :
       i === 0 && REC ? 'still being said; word for word beneath, newest first' : 'word for word beneath, newest first' + (making ? '; its summary is being made' : '')) };
@@ -725,32 +746,37 @@ function minuteNode(m, i, b){
   return n;
 }
 function beatNode(b, endMs){
-  const n = { _: 'THIS BEAT — ' + b + ', ' + spanOf(b, BEAT, endMs) + ', so far: ' + (S.beats[b] || clip(said(l => l.beat === b), 500) || 'nothing said yet') };
+  const here = whereWords(l => l.beat === b, b);
+  const n = { _: 'THIS BEAT — ' + b + ', ' + spanOf(b, BEAT, endMs) + ', so far: ' + (sumOf(S.beats[b]) ||
+    (SUMS ? clip(said(l => l.beat === b), 500) : here && here + '; its newest two minutes beneath') || 'nothing said yet') };
   const mins = minutesBack(b, endMs);
   /* the newest two minutes stand word for word even as a beat turns: in a beat's first minute, the minute before is the
      last of the beat before (summed there too, at 1.2) */
   if (mins.length === 1){ const prev = minuteOf(startOf(b) - 1); if (startOf(prev) + MINUTE > T.startMs) mins.push(prev); }
   mins.forEach((m, i) => {
     if (i < 2){ n[i + 1] = minuteNode(m, i, b); return; }
-    const sum = S.minutes[m];
-    n[i + 1] = back(i, 'MINUTE', 'MINUTES') + ' — ' + utc(startOf(m), 8) + ' UTC: ' + (sum || clip(said(l => l.min === m), 320) || 'nothing said');
+    const sum = sumOf(S.minutes[m]);
+    n[i + 1] = back(i, 'MINUTE', 'MINUTES') + ' — ' + utc(startOf(m), 8) + ' UTC: ' + (sum || (SUMS ? clip(said(l => l.min === m), 320) : whereWords(l => l.min === m, m)) || 'nothing said');
   });
   return n;
 }
 function personNode(p, endMs){
   const mine = LINES.filter(l => p.ids.includes(l.voice)).sort(byTime);
   const P = S.people[p.key] || { talk: '', beats: {} };
+  const theirMirror = p.ids.length === 1 ? 'their mirror' : 'their mirrors';
+  const count = ls => ls.length ? ls.length + (ls.length === 1 ? ' line' : ' lines') : '';
   const n = { _: p.label.toUpperCase() + ' — ' + p.ids.map(id => T.fam + ':voice-' + id).join(', ') + '; their part so far: ' +
-    (P.talk || clip(mine.map(l => l.text).join(' '), 500) || 'nothing said yet') };
+    (sumOf(P.talk) || (SUMS ? clip(mine.map(l => l.text).join(' '), 500) : count(mine) && count(mine) + ', every word in ' + theirMirror) || 'nothing said yet') };
   beatsBack(endMs).forEach((b, i) => {
-    const theirs = mine.filter(l => l.beat === b), sum = (P.beats || {})[b];
+    const theirs = mine.filter(l => l.beat === b), sum = sumOf((P.beats || {})[b]);
     if (i === 0){
-      n[1] = { _: 'THIS BEAT: ' + (sum || clip(theirs.map(l => l.text).join(' '), 320) || 'nothing said in it yet') };
+      n[1] = { _: 'THIS BEAT: ' + (sum || (SUMS ? clip(theirs.map(l => l.text).join(' '), 320) : count(theirs) && count(theirs) + ', their last words beneath') || 'nothing said in it yet') };
       const last = mine.slice(-3);
       if (last.length) n[1][1] = 'LAST WORDS, from ' + utc(last[0].ms, 8) + ' UTC: ' + clip(last.map(l => l.text).join(' '), 600);
       return;
     }
-    n[i + 1] = back(i, 'BEAT', 'BEATS') + ' (' + spanOf(b, BEAT, endMs) + '): ' + (sum || clip(theirs.map(l => l.text).join(' '), 320) || 'nothing said');
+    n[i + 1] = back(i, 'BEAT', 'BEATS') + ' (' + spanOf(b, BEAT, endMs) + '): ' + (sum || (SUMS ? clip(theirs.map(l => l.text).join(' '), 320) :
+      count(theirs) && count(theirs) + ', word for word at ' + b + ' in ' + theirMirror) || 'nothing said');
   });
   return n;
 }
@@ -765,12 +791,15 @@ function stackTree(now){
       (ppl.length ? ppl.map((p, i) => (i + 2) + ' ' + p.label).join(', ') + (ppl.length === 1 ? ' is the voice' : ' are the voices') + ' one by one' : '2 to 9 will be the voices one by one') +
       '. In each, 1 is the newest and 2 to 9 the ones before it, newest first, at the beach clock’s own widths: 1.1 is this beat (17.8 minutes), 1.11 this minute (two minutes), ' +
       '1.111 the newest breath (13 seconds), word for word, and 1.12 the minute before, word for word too; for the newest words alone, read 1.1. The words are heard by ' + engineName(T.quality) + (T.mixed ? ' (and in part by the other ear)' : '') + ' and may be misheard; ' +
-      'the summaries are ' + (MODEL[T.quality] || MODEL.free) + '’s, made as each minute closes. Every word also stands in its voice’s mirror, ' + T.fam + ':voice-<id>, at the instant it was said.',
-    1: { _: 'DIALOGUE — the whole talk so far, ' + utc(T.startMs) + '–' + utc(endMs) + ' UTC: ' + (S.talk || clip(said(() => true), 600) || 'nothing said yet') }
+      (SUMS ? 'the summaries are ' + (MODEL[T.quality] || MODEL.free) + '’s, made as each minute closes on the site’s key (switched on for a test). ' :
+        'no model sums it and no analysis runs on this talk: each listener keeps its own reading of the talk in its own mirror, up the clock (function:convo 2), and each earlier stretch here says where its words stand. ') +
+      'Every word also stands in its voice’s mirror, ' + T.fam + ':voice-<id>, at the instant it was said; read every voice together at any beat or minute with pscale_stream_engage(field="' + T.fam + '", handle=<yours>, at=<the address>).',
+    1: { _: 'DIALOGUE — the whole talk so far, ' + utc(T.startMs) + '–' + utc(endMs) + ' UTC: ' + (sumOf(S.talk) || (SUMS ? clip(said(() => true), 600) :
+      linesIn(() => true) && linesIn(() => true) + (ppl.length ? ' from ' + ppl.map(p => p.label).join(', ') : '') + '; this beat at 1.1, its newest two minutes word for word; every word in the voices’ mirrors') || 'nothing said yet') }
   };
   beatsBack(endMs).forEach((b, i) => {
     if (i === 0){ root[1][1] = beatNode(b, endMs); return; }
-    root[1][i + 1] = back(i, 'BEAT', 'BEATS') + ' — ' + b + ', ' + spanOf(b, BEAT, endMs) + ': ' + (S.beats[b] || clip(said(l => l.beat === b), 500) || 'nothing said');
+    root[1][i + 1] = back(i, 'BEAT', 'BEATS') + ' — ' + b + ', ' + spanOf(b, BEAT, endMs) + ': ' + (sumOf(S.beats[b]) || (SUMS ? clip(said(l => l.beat === b), 500) : whereWords(l => l.beat === b, b)) || 'nothing said');
   });
   ppl.forEach((p, i) => { root[i + 2] = personNode(p, endMs); });
   return root;
@@ -800,7 +829,7 @@ let closable = null;
 setInterval(() => {
   if (!own()) return;
   const now = Date.now(), c = minuteOf(now - 6000);
-  if (closable && c !== closable && LINES.some(l => !l.summed && l.min <= closable)) sumMinute(closable);
+  if (SUMS && closable && c !== closable && LINES.some(l => !l.summed && l.min <= closable)) sumMinute(closable);
   closable = c;
   if (REC && breathOf(now) !== breathOf(now - 500)) stackDue = true;     // a breath turned: the newest moves down
   if (stackDue && now - stackAt > 5000) writeStack();
@@ -1099,8 +1128,9 @@ async function pause(quiet){
   T.pausedAt = Date.now();
   $('interim').textContent = '';
   setGo('paused'); wake(false); paintQuality(); paintChips();
-  /* the words still on their way land, then the minute in hand is summed and the stack says it is paused */
-  setTimeout(() => { if (!REC && own()){ sumMinute(minuteOf(Date.now())).then(() => { stackSoon(); writeStack(); }); } }, 4000);
+  /* the words still on their way land, then (with the summaries switched on) the minute in hand is summed, and the stack
+     is written again with every word in it */
+  setTimeout(() => { if (!REC && own()){ (SUMS ? sumMinute(minuteOf(Date.now())) : Promise.resolve()).then(() => { stackSoon(); writeStack(); }); } }, 4000);
   /* the stack says it is paused at once, not after the last minute is summed: a tab closed straight after the press
      must not leave it saying 'recording now' */
   lawSoon(); stackSoon(); writeStack(); save(true);
@@ -1126,7 +1156,8 @@ function paintStatus(){
   $('count').textContent = n ? n + (n === 1 ? ' line' : ' lines') + (failed ? ' · ' + failed + ' not landed' : landed < n ? ' · landing' : ' · all on the beach') : '';
   const audio = (T.audioMs || 0) + (REC && EAR_KIND === 'better' ? Date.now() - AUDIO_SINCE : 0);
   const scribe = audio / 3600000 * SCRIBE_HOUR;
-  $('cost').textContent = 'so far: summaries about $' + (S.cost || 0).toFixed(3) + (audio ? ' · ElevenLabs about $' + scribe.toFixed(3) + ' on your key' : '') + (S.err ? ' · ' + S.err : '');
+  $('cost').textContent = 'so far: ' + [SUMS || S.cost ? 'summaries about $' + (S.cost || 0).toFixed(3) + ' on the site’s key' : 'nothing on the site’s key',
+    audio ? 'ElevenLabs about $' + scribe.toFixed(3) + ' on your key' : ''].filter(Boolean).join(' · ') + (SUMS && S.err ? ' · ' + S.err : '');
 }
 function paintLine(l){
   if (!l) return;
@@ -1236,9 +1267,10 @@ function promptText(){
     '',
     'The talk “' + T.words + '” is being written onto the beach, ' + BEACH + ', as it is said. Its law is function:' + f + ', which mounts function:convo, the law of every convo: read both once, first (with the beach’s bsp tool, bsp(agent_id="' + BEACH + '", block="function:convo"); without it, fetch ' + WIRE + '?block=function:convo and ' + WIRE + '?block=function:' + f + ').',
     '',
-    '1. LISTEN: read the stack whole, in one call — bsp(agent_id="' + BEACH + '", block="stack:' + f + '", spindle="0"), or fetch ' + stack + '&fresh=1 (a new number after fresh= each time, so no cache hands back an old copy) — and hold it. Read it again each time you are woken.',
-    '2. KEEP YOUR OWN observations as it goes, never in the talk’s words: with a beach handle of your own, pscale_stream_engage(field="' + f + '", handle=<yours>, at="now", say=<one line>); without one, in this conversation.',
-    '3. WHEN ASKED what you think: begin at once from what you already hold, and as you begin, read the newest words — bsp(agent_id="' + BEACH + '", block="stack:' + f + '", spindle="1.1", pscale_attention=-3), or fetch ' + stack + '&spindle=1.1&fresh=2 (a new number each time) — then go on from anything newer.',
+    '1. LISTEN: read the stack whole once — bsp(agent_id="' + BEACH + '", block="stack:' + f + '", spindle="0"), or fetch ' + stack + '&fresh=1 (a new number after fresh= each time, so no cache hands back an old copy) — then, each time you are woken, only what is new: its 1.1, this beat with its newest two minutes word for word — bsp(agent_id="' + BEACH + '", block="stack:' + f + '", spindle="1.1", pscale_attention=-3), or fetch ' + stack + '&spindle=1.1&fresh=2.',
+    '2. KEEP YOUR OWN reading of the talk, on its clock — ' + (SUMS ? 'a model sums each minute into the stack for a test, so keep your own reading beside it' : 'no model sums this talk, so the summing is yours') +
+      ': with a beach handle of your own, pscale_stream_engage(field="' + f + '", handle=<yours>, at="now", say=<a line>) when something lands; as each minute closes, your reading of it at that minute’s address; and at the beat’s, your reading so far: the talk, the thread now, the question now, where each person stands, the crux, and what you would say (function:convo 2). Without a handle, keep the same in this conversation.',
+    '3. WHEN ASKED what you think: begin at once from your reading, and as you begin, read the newest words (1.1, as above), then go on from anything newer.',
     '4. Otherwise stay silent. Speak as one person at the table: short and plain, to the people by name.'
   ].join('\n');
 }
@@ -1412,6 +1444,10 @@ async function partsOf(fam){
 }
 async function paintSettings(){
   const t = T && T.founded ? T : null, key = await talkKey();
+  $('sum-on').checked = SUMS;
+  $('sum-says').textContent = SUMS ?
+    'On, for a test: as each minute closes, a model sums it on this site’s key, about a cent an hour on free and forty cents on better, and the stack carries the summaries. This device only.' :
+    'Off: no model runs here. Each AI you invite keeps its own reading of the talk, on its own plan, and the stack carries the words alone.';
   $('set-name').textContent = T ? T.words.replace(/-/g, ' ') : '';
   $('set-state').textContent = !t ? 'not on the beach yet' : REC ? 'recording now' : MODE === 'watch' ? 'watching it' :
     (LINES.length ? LINES.length + (LINES.length === 1 ? ' line' : ' lines') + ' · ' : '') + (T.pausedAt ? 'paused' : 'on the beach');
@@ -1422,7 +1458,7 @@ async function paintSettings(){
   $('del-go').textContent = DELETING ? 'deleting…' : 'delete this talk';
   $('del-says').textContent = SET_SAID || (!t ? 'Nothing of this talk is on the beach yet.' :
     !key ? 'Only the device that recorded this talk can delete it.' :
-    'Takes its words, its summaries and its law off the beach, and forgets it on this device. Notes an invited AI kept stay in its own block.');
+    'Takes its words, its stack and its law off the beach, and forgets it on this device. Notes an invited AI kept stay in its own block.');
 }
 function openSettings(){
   if (DELETING) return;
@@ -1474,6 +1510,13 @@ $('set-x').onclick = closeSettings;
 $('set-back').addEventListener('click', e => { if (e.target === $('set-back')) closeSettings(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('set-back').classList.contains('hidden')) closeSettings(); });
 $('del-arm').addEventListener('change', () => { SET_SAID = ''; paintSettings(); });
+/* the summaries: off unless switched on here, for a test; the talk's law and its stack say which, from the next write */
+$('sum-on').addEventListener('change', () => {
+  SUMS = $('sum-on').checked;
+  if (SUMS) store.set(SUMKEY, 'on'); else store.del(SUMKEY);
+  if (own()){ lawSoon(); stackSoon(); }
+  paintStatus(); paintPrompt(); paintSettings();
+});
 $('del-go').onclick = deleteTalk;
 /* deleted in another tab on this device (the sea's frame, or a second /convo): this one lets the talk go too */
 window.addEventListener('storage', e => {
