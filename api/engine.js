@@ -5,6 +5,9 @@
  *   GET /api/engine?handle=<h>[&thing=<t>]  the same, and for that handle: their plex, their live tickets, what runs for
  *                                           them (the tier, how long a page stays live, how often it reads), and the room
  *                                           their own money buys them
+ *   GET /api/engine?thing=<t>               a thing's ticket as its law offers it: { name, makers, support, ticket:
+ *                                           { ticketDays, ticketPrices, machine, opens, at? } | null, why? }, and for a
+ *                                           ticket that opens a colour, who holds one and waits for its key
  *
  * { at, beat, law: { switch, keeper, ledgers }, month: { address, in, share, costsPaid, bills, gift, from },
  *   handle?, plex?, tickets?, cover?, runs: { tier, applies, idleMs, everyMs, live } }   (sums in pence)
@@ -56,9 +59,15 @@ export function lawOf(block) {
     if (!m) continue;
     const key = m[1].toLowerCase().trim(), v = m[2].trim();
     if (key === 'switch') {
-      const [w, who] = v.split(/\s*·\s*/);
-      law.switch = /^(off|keeper|on)$/i.test(w) ? w.toLowerCase() : 'off';
-      if (who && HANDLE.test(who)) law.keeper = who;
+      // ONE SWITCH (the game drawer's till and every page alike): 'switch: till:<keeper>' names the keeper's own block,
+      // whose dials the engine reads (switchOf); else the word itself, 'switch: keeper · <keeper>'
+      const block = /\btill:([A-Za-z0-9_-]{1,32})\b/.exec(v);
+      if (block) { law.switchBlock = 'till:' + block[1]; law.keeper = block[1]; law.switch = 'off'; }
+      else {
+        const [w, who] = v.split(/\s*·\s*/);
+        law.switch = /^(off|keeper|on)$/i.test(w) ? w.toLowerCase() : 'off';
+        if (who && HANDLE.test(who)) law.keeper = who;
+      }
     } else if (key === 'ledgers') law.ledgers = v.split(/\s*,\s*/).map((s) => s.toLowerCase()).filter((s) => THING.test(s));
     else if (key === 'free') law.free = tierOf(v, BEFORE);
     else if (key === 'covered') {
@@ -76,6 +85,19 @@ export function lawOf(block) {
   return law;
 }
 
+/* ── THE KEEPER'S DIALS (till:<keeper>, under the keeper's own key, flipped in any game's drawer): 1 'till: off | keeper
+ * | on', who sees money; 2 'paid by: player | <handle>', whose money a test sum is; 3 'money: test | real', where real
+ * takes the machine function:financial-engine 5 names and test takes no money anywhere. A block that cannot be read
+ * keeps money off. ── */
+export function switchOf(block, law) {
+  const voice = (n) => { while (n && typeof n === 'object') n = n._; return typeof n === 'string' ? n : ''; };
+  const t = /^\s*till:\s*(off|keeper|on)\b/i.exec(voice(block && block['1']));
+  const p = /^\s*paid by:\s*([A-Za-z0-9_-]{2,64})\b/i.exec(voice(block && block['2']));
+  const m = /^\s*money:\s*(test|real)\b/i.exec(voice(block && block['3']));
+  const real = !!m && m[1].toLowerCase() === 'real';
+  return { ...law, switch: t ? t[1].toLowerCase() : 'off', paidBy: p && p[1].toLowerCase() !== 'player' ? p[1] : '', machine: real ? law.machine : 'test', money: real ? 'real' : 'test' };
+}
+
 /* ── a ticket's terms, the beach's at function:financial-engine 5 or a thing's own 'ticket:' line: its while in days, the
  * prices offered (pence, the first the default) and how it is paid (test, or the ticket machine's https:// address) ── */
 export function ticketTerms(v, fallback = {}) {
@@ -85,19 +107,70 @@ export function ticketTerms(v, fallback = {}) {
   if (prices.length) out.ticketPrices = prices;
   const url = /https:\/\/[^\s·—]+/.exec(v);
   if (url) out.machine = url[0]; else if (/(^|·)\s*test\s*($|·)/i.test(v)) out.machine = 'test';
+  // WHAT IT OPENS (financial-engine 1.1113): 'opens a seat', 'opens colour:<name>', else its pages and live play
+  const o = /\bopens\s+([^·—]+)/i.exec(v);
+  out.opens = opensOf(o ? o[1] : '');
   return out;
 }
-/* a thing's own ticket terms, a line in its law opening 'ticket:', anywhere in it; null where it names none */
+export function opensOf(words) {
+  const w = String(words || '').trim(), c = /\bcolour:([a-z0-9][a-z0-9-]{0,63})\b/i.exec(w);
+  if (c) return { kind: 'colour', colour: c[1].toLowerCase(), words: w };
+  if (/\bseats?\b/i.test(w)) return { kind: 'seat', words: w };
+  return { kind: 'live', words: w || 'its pages and live play' };
+}
+/* a law's path of digits as an address at its floor: '912' is 9.12 */
+const addressOf = (path) => (path.length > 1 ? path[0] + '.' + path.slice(1) : path);
+/* a thing's own ticket terms, a line in its law opening 'ticket:', anywhere in it, with the address it stands at;
+ * null where it names none */
 export function thingTerms(lawBlock, fallback) {
   let found = null;
-  (function walk(n) {
+  (function walk(n, path) {
     if (found || n == null) return;
     const t = typeof n === 'string' ? n : typeof n._ === 'string' ? n._ : '';
     const m = /^ticket:\s*([^—]*)/i.exec(String(t).trim());
-    if (m) { found = ticketTerms(m[1], fallback); return; }
-    if (n && typeof n === 'object') for (const k of Object.keys(n)) if (/^[1-9]$/.test(k)) walk(n[k]);
-  })(lawBlock);
+    // a line with lines beneath it is rewritten at its underscore, so nothing beneath it is lost
+    if (m && path) { found = { ...ticketTerms(m[1], fallback), at: addressOf(path) + (typeof n === 'string' ? '' : '0') }; return; }
+    if (n && typeof n === 'object') for (const k of Object.keys(n)) if (/^[1-9]$/.test(k)) walk(n[k], path + k);
+  })(lawBlock, '');
   return found;
+}
+
+/* ── A THING TAKES MONEY ONCE ITS LAW NAMES ITS MAKERS (financial-engine 1.1113): the money line (SUPPORT, weigh.js)
+ * names who made it, the one column nothing on the beach can detect; then its own ticket line, else the beach's
+ * terms. Whoever holds the law writes both (the maker's side of /ticket, or their own AI). ── */
+export function thingOf(name, lawBlock, law) {
+  if (!lawBlock) return { name, makers: [], support: null, ticket: null, why: 'no law stands for ' + name + ' yet' };
+  const L = weigh.lawOf(lawBlock, name), own = thingTerms(lawBlock, law);
+  // WHERE A MAKER WRITES (the maker's side of /ticket): the ticket line where it stands, else the next free place
+  // beneath the money line; and where no money line stands, the place one would take (a free first digit, else the
+  // next beneath the last)
+  const out = { name, makers: L.makers, support: L.support ? addressOf(L.support) : null, own: !!own,
+    place: own ? own.at : L.support ? freeBeneath(lawBlock, L.support) : null, supportPlace: L.support ? null : freeBeneath(lawBlock, '') };
+  if (!L.makers.length) return { ...out, ticket: null, why: name + '\'s law names no makers yet: a thing takes money once it names who made it' };
+  return { ...out, ticket: own || { ticketDays: law.ticketDays, ticketPrices: law.ticketPrices, machine: law.machine, opens: opensOf('') } };
+}
+function freeBeneath(block, path) {
+  let n = block;
+  for (const d of path) n = n && typeof n === 'object' ? n[d] : null;
+  if (n == null) return null;
+  if (typeof n === 'string') return addressOf(path + '1');
+  for (const k of '123456789') if (!(k in n)) return addressOf(path + k);
+  return path ? null : freeBeneath(block, '9');
+}
+
+/* ── A COLOUR'S KEY: the handles its current turn holds (the last turn's copies, colour:<name> <turn>.1.<k>), and of
+ * those holding a live ticket for the thing, the ones still waiting for its key, which its keeper lets in ── */
+export function colourHolders(block) {
+  if (!block || typeof block !== 'object') return [];
+  const turns = Object.keys(block).filter((k) => /^[1-9]$/.test(k) && block[k] && typeof block[k] === 'object').sort();
+  const turn = turns.length ? block[turns[turns.length - 1]] : null, copies = turn && turn['1'];
+  if (!copies || typeof copies !== 'object') return [];
+  return Object.keys(copies).filter((k) => /^[1-9]$/.test(k)).map((k) => copies[k] && copies[k]._).filter((h) => typeof h === 'string' && HANDLE.test(h));
+}
+function holdersFor(lines, thing, now, days) {
+  const hs = new Set();
+  for (const l of lines) if (l.kind === 'in') { const h = /^\s*([A-Za-z0-9_-]{1,32})/.exec(l.holder || l.from || ''); if (h) hs.add(h[1]); }
+  return [...hs].filter((h) => weigh.ticketsOf(lines, h, { now, days }).some((t) => t.for === thing)).sort();
 }
 
 /* ── the month's bills: weft's newest run for this month, else its projection for it (function:burn 1.2, 1.3) ── */
@@ -112,8 +185,10 @@ async function billsFor(month, parts) {
 /* ── the reading ── */
 export async function engineOf({ handle = '', thing = '', now = new Date() } = {}) {
   const [lawBlock, thingLaw] = await Promise.all([readBlock(LAW), thing ? readBlock('function:' + thing) : Promise.resolve(null)]);
-  const law = lawOf(lawBlock);
-  const ledgers = law.switch === 'on' ? law.ledgers.filter((l) => l !== 'test-till') : law.ledgers;
+  let law = lawOf(lawBlock);
+  if (law.switchBlock) law = switchOf(await readBlock(law.switchBlock), law);
+  // real money counts no test line; a test counts them all
+  const ledgers = law.machine !== 'test' ? law.ledgers.filter((l) => l !== 'test-till') : law.ledgers;
   const beat = weigh.beatOfMoment(now), month = beat.slice(0, 6) + '0000';
   const [blocks, bills] = await Promise.all([Promise.all(ledgers.map((l) => readBlock('ledger:' + l))), billsFor(month, law.billParts)]);
   const lines = blocks.filter(Boolean).flatMap((b) => weigh.ledgerLines(b));
@@ -121,11 +196,20 @@ export async function engineOf({ handle = '', thing = '', now = new Date() } = {
   const out = {
     at: now.toISOString(), beat,
     law: { switch: law.switch, keeper: law.keeper, ledgers, share: law.share, weights: law.weights, ticketDays: law.ticketDays,
-      ticketPrices: law.ticketPrices, machine: law.machine, contribution: law.contribution },
+      ticketPrices: law.ticketPrices, machine: law.machine, contribution: law.contribution, money: law.money || (law.machine === 'test' ? 'test' : 'real'),
+      paidBy: law.paidBy || '', ...(law.switchBlock ? { switchBlock: law.switchBlock } : {}) },
     month: { address: month, ...m, from: bills ? bills.from : null, billsDollars: bills ? bills.dollars : null, rate: bills ? bills.rate : null },
   };
-  // the thing a page is about, where a law stands for it: its own ticket terms, else the beach's (financial-engine 1.13)
-  if (thing) out.thing = thingLaw ? { name: thing, ticket: thingTerms(thingLaw, law) || { ticketDays: law.ticketDays, ticketPrices: law.ticketPrices, machine: law.machine } } : { name: thing, ticket: null };
+  // the thing a page is about: its makers, and its ticket once they are named, its own terms else the beach's
+  if (thing) {
+    out.thing = thingOf(thing, thingLaw, law);
+    if (out.thing.ticket && law.money === 'test') out.thing.ticket = { ...out.thing.ticket, machine: 'test' };
+    const o = out.thing.ticket && out.thing.ticket.opens;
+    if (o && o.kind === 'colour') {
+      const holders = colourHolders(await readBlock('colour:' + o.colour));
+      out.thing.colour = { name: o.colour, holders, waiting: holdersFor(lines, thing, now, out.thing.ticket.ticketDays).filter((h) => !holders.includes(h)) };
+    }
+  }
   const applies = !!handle && (law.switch === 'on' || (law.switch === 'keeper' && handle.toLowerCase() === law.keeper.toLowerCase()));
   if (!handle) {
     // plex 0: nobody to pin anything to; the tiers apply to a visitor only once the switch is on
