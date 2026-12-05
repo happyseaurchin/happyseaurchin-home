@@ -9,7 +9,7 @@ How it is used:
   - 8 open a proposal's standard view at `/proposal/<name>`. These proposals have no page of their own.
   - 3 open the site's other pages: `/minimal`, `/globe` and `/fotronic`.
 - All goes back to the whole. Words puts the names in the scene: the pieces in the whole, the suns of an open piece, and in an open sun its items and the suns beside it. With Words off the scene carries no names, and the card names what is open. The tour walks from piece to piece, and from sun to sun once a sun is open.
-- Ready shows what is ripe now. The ripe suns and their glow burn brighter, a sun with only some of it ripe burns at half, and the rest fall back. Each card, the colours in the bar and the names in the scene dim to match, and the tour stops only where something is ripe. `?ready` opens the page with it on. On a phone, Ready sits at the end of the colours' row (below).
+- Ready shows what is ripe now. The ripe suns and their glow burn brighter, a sun with only some of it ripe burns at half, and the rest fall back. Each card, the colours in the bar and the names in the scene dim to match, and the tour stops only where something is ripe. `?ready` opens the page with it on. Ready is a toggle like Words, right of it on the buttons' line.
 - The routes are hashes: `#all`, `#<piece>` and `#<group>`, by the ids in the page's `PIECES` and `G`.
 
 It is one WebGL2 page, drawn analytically in one pass per piece with a bound to skip it (no three.js, no video model). It loads Fraunces and Instrument Sans from Google Fonts and nothing else from outside. Where WebGL2 is missing, the same content stands as a plain list, which screen readers get either way.
@@ -112,7 +112,7 @@ How it shows:
 - **The tour** skips what holds nothing ripe: from the whole it walks the core, tech, relational, business, other industries and games, then back to all. Within Business, Silo Buster goes on to Power-with.
 - **The address** keeps it: pressing Ready writes `?ready`, so a link carries the ripe view.
 - **Screen readers.** The list marks each ripe item "Ripe now." while Ready is on.
-- **Where the button sits.** On a laptop it sits beside Words. On a phone the buttons' line is full (All, Words, back, Next), so Ready closes the colours' line above it, with the colours scrolling beside it. The bar stays as tall as before. On a tablet, and at 1280 when the Next label is long, the colours take one more line than before.
+- **Where the button sits**, at David's word (5 December: "You have to put it to the right of words … it's just another toggle"): right of Words on the buttons' line, at every width, and the colours' line is left whole. A first cut put it at the end of the colours' line on a phone, and he set that aside: it interfered with the row of section buttons. On a phone the buttons' line was already full (All, Words, back, Next), so the tour's button gives way. Its name is cut short with an ellipsis rather than the line breaking. At 480 wide or less the buttons' padding goes from 15 to 12 and the gap between them from 8 to 6. The tour's button drops its "Next:" there, reading "Business ›", and screen readers still hear "Next: Business ›". On a tablet, and at 1280 when the Next label is long, the colours take one more line than before.
 
 ## The still
 
@@ -168,7 +168,7 @@ With Ready (5 December), in headless Chromium:
 - **The toggle.** At 390 by 844 and 1440 by 900, pressing it lights the ripe and dims the rest, writes `?ready` and changes the header. Pressing it again puts every glow back to where it was, and `?ready#core` opens with it on. There are no script errors.
 - **The tour**, with it on: the core, tech, relational, business, other industries, games, back to all. From Silo Buster, Next goes to Power-with and then to other industries. From the garden, back goes to Power-with, then Silo Buster, then Business.
 - **Off, unchanged.** With it off, in the whole, Business and Power-with at 390 by 844 and 1440 by 900, no pixel above the bar differs from main by more than 2 levels in 255.
-- **The bar.** At 360 to 600 wide the bar is as tall as main's, in the whole and in a piece.
+- **The bar.** In all 29 views at 320, 360, 375, 390, 412, 430, 480, 481, 600 and 760 wide, the colours' line stands whole and every button stands on the one line below it, Ready right of Words, with no sideways scroll. The bar is 88 high in every view, as main's is from 375 up; at 320 and 360 main's breaks onto a third line in 22 to 28 views. The tour's name is cut short in no more views than main's at 375 to 480, 600 and 760 wide, and in one more at 481 (11 to 10). At 360 it is cut in 24 views to main's 22, and at 320 in all 29. On a tablet and a laptop the bar is as it was with Ready beside Words.
 - **Every card**, with it on: at 390 by 844 and 1440 by 900, in all 28 views, the card takes a tap at 99.6% or more of its grid. A real click on each of the 102 names, and on each of the 73 pages, does as it did.
 - **Words with it on.** Names of what holds nothing ripe stand at 30%, the rest in full: the RPG in the whole; Passing it on, Making a meeting and the garden in Business; in Power-with, every item but the sea.
 - **The list.** It marks 38 items "Ripe now." with Ready on, and none with it off, with `?stage` as without.
