@@ -2,11 +2,11 @@
 
 The virtual page, at `/virtual-ai-agents`: the hub behind the front page's "virtual" panel, in the site's torus palette (`style/hub.css`, dark only). It reads no family on the beach apart from the census in its stats band; the pages it leads to do. It loads neither `theme.css` nor `theme.js`. The pscale ecology's top bar (and its older sibling `/walkthrough`'s) leads back here as "← home".
 
-## What it carries, top to bottom (since 29 November 2026; the trajectory added 2 December, the jungle beach 4 December)
+## What it carries, top to bottom (since 29 November 2026; the trajectory added 2 December, the jungle beach 4 December and moved below the fork 5 December)
 
 1. The masthead: the torus, happyseaurchin, the wisdom of not knowing, and "organic →". It is short (34vh on a laptop, fitted to its content on a phone).
-2. Jungle beach (since 4 December 2026): David's 3D map of the beach's proposals playing in its own stage, `/animations/jungle-beach?stage` (the lights alone, turning slowly, resting while out of view; see `animations-jungle-beach.md`). Its words are beneath it, under the eyebrow "the beach · the jungle that grows from the sand", and the whole band opens `/animations/jungle-beach`. It wears the animations band's form (`.an-stage`, `.an-text`, `.an-cover`; the stage `aria-hidden`, its frame out of the tab order, and not lazy, since it stands at the top). Its accent is the page's own mint, `#9ff0dd`, and the page's night sea, `#02080b`, stands behind the frame until it paints (`.jb-stage`). The stage is 16 by 9 on a laptop, where the whole fills its height, and 4 by 3 on a phone. Its row sits close under the masthead (`section.jungle-row`), and the fork's own padding parts them.
-3. The fork: **the experiences** (`/experiences`) on the left, **the pscale ecology** (`/pscale-ecology/`) on the right. On a phone the experiences come first.
+2. The fork: **the experiences** (`/experiences`) on the left, **the pscale ecology** (`/pscale-ecology/`) on the right. On a phone the experiences come first.
+3. Jungle beach (since 4 December 2026, here since 5 December): David's 3D map of the beach's proposals playing in its own stage, `/animations/jungle-beach?stage` (the lights alone, turning slowly, resting while out of view; see `animations-jungle-beach.md`). Its words are beneath it, under the eyebrow "the beach · the jungle that grows from the sand". The whole band opens `/animations/jungle-beach?ready&words`, the page with Ready and Words on: what is ripe now lit and the pieces named. It wears the animations band's form (`.an-stage`, `.an-text`, `.an-cover`; the stage `aria-hidden`, its frame out of the tab order and lazy, now that it no longer stands at the top). Its accent is the page's own mint, `#9ff0dd`, and the page's night sea, `#02080b`, stands behind the frame until it paints (`.jb-stage`). The stage is 16 by 9 on a laptop, where the whole fills its height, and 4 by 3 on a phone. Its row (`section.jungle-row`, .5rem above and .75rem below) takes the fork's own padding above it, and the three pages stand under it at the grids' gap of 1.25rem, so the band and the three read as one: the big thing, and the three below it.
 4. **Three pages side by side**, each its own hero (the page's share still) with its title beneath, each opening its page:
    - The AI wave (`/the-ai-wave`, `/animations/the-ai-wave.jpg`);
    - Nearly Here (`/nearly-here`, `/animations/nearly-here.jpg`);
@@ -41,6 +41,12 @@ The bands' markup and styles are the page's own from before 29 November, moved a
 - Of keel's Beach in Layers, version 2, handed to weft: "please add this to, I guess, animations. And perhaps add it onto the front page of the virtual AI on Happy Sea Urchin, because it's phenomenal. I'm not exactly sure where it's going to be. Maybe the first thing before the top. So it's like an image of the beach before the options of experience and explanation. Change title to jungle-beach."
 - Read as: the first band under the masthead, before the fork of the experiences and the pscale ecology, so the page opens on an image of the beach. The masthead stays first because it carries the page's name and the way back to organic. Lifting the band above the masthead is one move of its section if he wants it first of all.
 
+## David's word (5 December 2026, in chat to weft, lane jungle-beach.1)
+
+- "On my happyseaurchin.com, the virtual AI page, the card, I think, that is there, can you make sure that it is the animation of the jungle beach? I'm just wondering if it's in the right place, because it's I think it's quite prominent, but I don't know how useful it is. Actually, could you move it below the experiences and p-scale ecology section and above the 3? So basically it's a big thing, and then we have the wave nearly here and the garden below it. That makes a bit more sense."
+- "And then when I click on it and I go to the animation, can you please enable it with ready being switched on? That would be useful. And maybe with words switched on automatically. Is that possible?"
+- Read as: the band moved whole from under the masthead to between the fork and the three pages, and its link carries `?ready&words`. The jungle page gained `?words` to match its `?ready`. The band's own stage stays `?stage`, the lights alone, with neither on.
+
 ## The three pages side by side
 
 - `.looks` is a three-column grid at every width. Each `a.look` is an image and an `h3`.
@@ -69,3 +75,12 @@ Headless from the branch, through a static server with Vercel's clean URLs, at 1
 - The frame in stage mode: `framed stage` on its root, its header and bar hidden. It is 904 by 509 on a laptop, its top at 467px, and 334 by 251 on a phone.
 - The frame drawing while in view, making no draws while scrolled to the foot, and drawing again on return. Draws were counted on `drawArrays` inside the frame.
 - No script error, no failed request, and no sideways scroll.
+
+## Checked (5 December 2026, the band moved)
+
+Headless from the branch, through a static server with Vercel's clean URLs, at 1440 by 900 and 390 by 844:
+- The order: the masthead, the experiences, the pscale ecology, Jungle beach, then the AI wave, Nearly Here and the garden.
+- The gaps: 63px from the fork to the band, and 23px from the band to the three.
+- The band's top at 1026px on a laptop and 1477px on a phone, its stage 904 by 509 and 334 by 251 as before. The frame is lazy and in stage mode (`framed stage`, its header and bar hidden). It draws while in view, makes no draws while scrolled to the foot, and draws again on return.
+- A real click on the band opens `/animations/jungle-beach?ready&words`, with Ready and Words pressed, the header saying what Ready shows, and the seven pieces named in the scene.
+- No script error, no failed request from the site, and no sideways scroll.

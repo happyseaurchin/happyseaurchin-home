@@ -8,7 +8,7 @@ How it is used:
   - 62 open a proposal's own page, its snazzy view, where its standard view's Snazzy button goes. One of them, LEROs on the Commons, stands on another site.
   - 8 open a proposal's standard view at `/proposal/<name>`. These proposals have no page of their own.
   - 3 open the site's other pages: `/minimal`, `/globe` and `/fotronic`.
-- All goes back to the whole. Words puts the names in the scene: the pieces in the whole, the suns of an open piece, and in an open sun its items and the suns beside it. With Words off the scene carries no names, and the card names what is open. The tour walks from piece to piece, and from sun to sun once a sun is open.
+- All goes back to the whole. Words puts the names in the scene: the pieces in the whole, the suns of an open piece, and in an open sun its items and the suns beside it. With Words off the scene carries no names, and the card names what is open. The tour walks from piece to piece, and from sun to sun once a sun is open. `?words` opens the page with Words on (5 December), and pressing Words writes or drops it, as Ready does `?ready`.
 - Ready shows what is ripe now. The ripe suns and their glow burn brighter, a sun with only some of it ripe burns at half, and the rest fall back. Each card, the colours in the bar and the names in the scene dim to match, and the tour stops only where something is ripe. `?ready` opens the page with it on. Ready is a toggle like Words, right of it on the buttons' line.
 - The routes are hashes: `#all`, `#<piece>` and `#<group>`, by the ids in the page's `PIECES` and `G`.
 
@@ -113,7 +113,7 @@ How it shows:
 - **How far the rest falls**, at David's word once it was live (5 December): "A little less faded, please … so that we can see the highlighted ones, and then the other ones is kind of mid-level. You've faded it so completely it's almost invisible, which is not the point … the brightness is correct in terms of ready, and the fadedness is too much. It just needs to be put back just one level as opposed to the 2 levels that you've created." The first cut, live in #901, had the rest at .07 (items .1), the half-ripe at .5, and on the cards and bar 40%, with the names at 30%. The ripe kept their brightness, and the level was chosen by eye at 390 wide from .3, .4 and .5.
 - **The header** says what Ready does while it is on. With `?stage` the header and bar are hidden, so `?stage&ready` would put the ripe view in a band.
 - **The tour** skips what holds nothing ripe: from the whole it walks the core, tech, relational, business, other industries and games, then back to all. Within Business, Silo Buster goes on to Making a meeting, Power-with and the garden, past Passing it on.
-- **The address** keeps it: pressing Ready writes `?ready`, so a link carries the ripe view.
+- **The address** keeps it: pressing Ready writes `?ready`, so a link carries the ripe view. Words does the same with `?words` (5 December, at David's word), both through one `keep()`, and the band on `/virtual-ai-agents` opens the page as `?ready&words`.
 - **Screen readers.** The list marks each ripe item "Ripe now." while Ready is on.
 - **Where the button sits**, at David's word (5 December: "You have to put it to the right of words … it's just another toggle"): right of Words on the buttons' line, at every width, and the colours' line is left whole. A first cut put it at the end of the colours' line on a phone, and he set that aside: it interfered with the row of section buttons. On a phone the buttons' line was already full (All, Words, back, Next), so the tour's button gives way. Its name is cut short with an ellipsis rather than the line breaking. At 480 wide or less the buttons' padding goes from 15 to 12 and the gap between them from 8 to 6. The tour's button drops its "Next:" there, reading "Business ›", and screen readers still hear "Next: Business ›". On a tablet, and at 1280 when the Next label is long, the colours take one more line than before.
 
@@ -123,7 +123,7 @@ How it shows:
 
 ## Where it stands
 
-- **On `/virtual-ai-agents`** (`virtual-ai-agents.md`): the first thing under the masthead, before the experiences and the pscale ecology. Its stage is `/animations/jungle-beach?stage`.
+- **On `/virtual-ai-agents`** (`virtual-ai-agents.md`): since 5 December, below the experiences and the pscale ecology, with the AI wave, Nearly Here and the garden beneath it. From 4 December it was the first thing under the masthead. David moved it: "It's a big thing, and then we have the wave nearly here and the garden below it." Its stage is `/animations/jungle-beach?stage`, and a click opens `/animations/jungle-beach?ready&words`, with Ready and Words on, at his word: "can you please enable it with ready being switched on? … And maybe with words switched on automatically."
 - **In the gallery**: its tile is the next in Apps (`animations` 2.8), beside The Beach Tree, with `beach-venture` at 4. It is written once the page is live.
 - **In the sitemap.**
 
@@ -178,3 +178,9 @@ With Ready (5 December), in headless Chromium:
 - **Eased to mid**, later on 5 December at David's word. With Ready on, in the whole at 390 by 844 and 1440 by 900, a ripe sun's share of the glow settles at 1.04, Power-with's at .56 and the rest at .32 (.056 before). A ripe main item settles at .59 and the rest at .19 (.042 before). The tour, `?ready`, the toggle and the bar are as before, with no script errors. The level was chosen by eye from .3, .4 and .5 at 390 wide, in the whole, Tech and Business, and looked at again at 1440: the RPG's blob and the Shore's side of Tech stay in sight, below the ripe.
 
 David chose from the preview in the Claude app. weft has not seen it on a real phone or a real GPU.
+
+With `?words` (5 December), in headless Chromium at 390 by 844 and 1440 by 900:
+- **Without it, as before.** The page opens with Words off and no names in the scene, and an open sun (`#power-with`) shows none.
+- **With it.** `?words#all` opens with Words pressed and the seven pieces named, and `?ready&words#all` with both pressed. `?words#power-with` names the four suns beside it and its seven items.
+- **The address.** Pressing Words off leaves `?ready`, and pressing it on gives `?ready&words` again. Pressing Ready off leaves `?words`, and pressing it on gives `?words&ready`.
+- **From the virtual page.** A real click on its band lands on `?ready&words` with both on. There are no script errors.

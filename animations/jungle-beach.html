@@ -379,9 +379,10 @@ PIECES.forEach(p => { const s = mk("section"); s.append(mk("h2", "", p.t), mk("p
     g.B.forEach(b => { const li = mk("li", "", b.name + (b.line ? ": " + b.line : "")); if (b.rp) li.append(mk("span", "rpn", " Ripe now.")); u.append(li); }); s.append(u); });
   list.append(s); });
 
-let mode = "all", curP = -1, curG = -1, sel = -1, words = false, spreadP = -1;
+let mode = "all", curP = -1, curG = -1, sel = -1, spreadP = -1;
 let ready = /[?&]ready(&|=|$)/.test(location.search);   // ?ready opens the page with Ready on
-document.body.classList.toggle("ready", ready); $("#ready").setAttribute("aria-pressed", String(ready));
+let words = /[?&]words(&|=|$)/.test(location.search);   // ?words with Words on: the virtual page's band opens it with both (David, 5 December 2026)
+document.body.classList.toggle("ready", ready); $("#ready").setAttribute("aria-pressed", String(ready)); $("#words").setAttribute("aria-pressed", String(words));
 let showAll = () => {}, showPiece = () => {}, showGroup = () => {};
 const chipsBox = $("#chips");
 PIECES.forEach((p, pi) => { const c = mk("button", "chip" + (p.rp ? "" : " un")); c.type = "button"; c.style.setProperty("--cc", p.col); const i = mk("i"); i.style.background = p.col; c.append(i, tx(p.t)); c.onclick = () => showPiece(pi); p.chip = c; chipsBox.append(c); });
@@ -695,13 +696,14 @@ function run() {
     else if (mode === "group") { const gs = PIECES[curP].gs, k = gs.indexOf(G[curG]); for (let j = k - 1; j >= 0; j--) if (litG(gs[j])) return showGroup(G.indexOf(gs[j])); showPiece(curP); }
   };
   $("#allb").onclick = () => showAll(); $("#go").onclick = next; $("#prev").onclick = prev;
-  $("#words").onclick = () => { words = !words; $("#words").setAttribute("aria-pressed", String(words)); itemLabels(); };
+  // the address keeps Ready and Words as they are pressed (?ready, ?words), so a link carries the view
+  const keep = (k, on) => { try { const u = new URL(location.href); if (on) u.searchParams.set(k, ""); else u.searchParams.delete(k); history.replaceState(history.state, "", u.pathname + u.search.replace(/=(?=&|$)/g, "") + u.hash); } catch (e) {} };
+  $("#words").onclick = () => { words = !words; $("#words").setAttribute("aria-pressed", String(words)); itemLabels(); keep("words", words); };
   // Ready (David, 5 December 2026): what is ripe now burns and the rest falls back; the header says so, and the address keeps it
   const topP = $("#top p"), topWas = topP.textContent;
   const readyUI = () => { document.body.classList.toggle("ready", ready); $("#ready").setAttribute("aria-pressed", String(ready));
     topP.textContent = ready ? "Ready: what is ripe now burns bright, and what is still growing falls back. Drag to turn it any way. Tap a piece, or a colour below, to open it out." : topWas; ui(); };
-  $("#ready").onclick = () => { ready = !ready; readyUI();
-    try { const u = new URL(location.href); if (ready) u.searchParams.set("ready", ""); else u.searchParams.delete("ready"); history.replaceState(history.state, "", u.pathname + u.search.replace(/=(?=&|$)/g, "") + u.hash); } catch (e) {} };
+  $("#ready").onclick = () => { ready = !ready; readyUI(); keep("ready", ready); };
   readyUI();
   addEventListener("keydown", e => { if (e.key === "ArrowRight") next(); else if (e.key === "ArrowLeft") prev(); else if (e.key === "Escape") { if (mode === "group") showPiece(curP); else if (mode === "piece") showAll(); } });
   function fromHash() {
