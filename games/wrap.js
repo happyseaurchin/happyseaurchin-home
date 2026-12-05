@@ -142,7 +142,7 @@
       '<p class="gw-note">The two differ once play moves after a sum lands: weightings follow who plays now, credits keep each sum\'s shares as they were when it was paid.</p>' +
       '<p class="gw-note">A part is taken out by asking for it at <a href="/shore" target="_blank" rel="noopener">Shore</a>: the keeper checks it against the weightings as they stand and pays by hand. <a href="/value-weightings" target="_blank" rel="noopener">How a part is worked out →</a></p></div></section>' +
     '<section class="gw-switch" hidden><h3>Your switch</h3>' +
-      '<p class="gw-note">As the keeper, you set the till for every game here. It is <code>till:' + esc(KEEPER) + '</code> on the beach, changed with your key.</p>' +
+      '<p class="gw-note">As the keeper, you set the till for every game here, and the beach\'s engine reads the same switch for every page (function:financial-engine 1). It is <code>till:' + esc(KEEPER) + '</code> on the beach, changed with your key.</p>' +
       '<p class="gw-till-h">Who sees the till</p><p class="gw-seg gw-sw-till" role="group" aria-label="Who sees the till"><button type="button" data-gw-sw="till" data-gw-v="off" aria-pressed="false">Nobody</button><button type="button" data-gw-sw="till" data-gw-v="keeper" aria-pressed="false">Only me</button><button type="button" data-gw-sw="till" data-gw-v="on" aria-pressed="false">Everyone</button></p>' +
       '<p class="gw-till-h">Money</p><p class="gw-seg gw-sw-money" role="group" aria-label="Test or real money"><button type="button" data-gw-sw="money" data-gw-v="test" aria-pressed="false">A test</button><button type="button" data-gw-sw="money" data-gw-v="real" aria-pressed="false">Real</button></p>' +
       '<p class="gw-till-h">Who pays</p><p class="gw-seg gw-sw-paid" role="group" aria-label="Who pays"><button type="button" data-gw-sw="paid" data-gw-v="player" aria-pressed="false">The player</button><button type="button" data-gw-sw="paid" data-gw-v="keeper" aria-pressed="false">Me</button></p>' +
@@ -222,7 +222,7 @@
   }
   function payer() { return SW.paidBy && SW.paidBy.toLowerCase() !== 'player' ? SW.paidBy : ''; }
   function real() { return SW.money === 'real'; }
-  function ledgerName() { return real() ? 'till' : 'test-till'; }
+  function ledgerName() { return real() ? 'shore-tickets' : 'test-till'; }   /* where a ticket lands: the machine's ledger at the shore, or the open test ledger */
   function money(p) { p = Math.round(p); return '£' + (p % 100 ? (p / 100).toFixed(2) : String(p / 100)); }
   function getJSON(url) { return fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; }); }
   function surfaceQ() { return '&surface=' + encodeURIComponent(SW.things.join(',')); }
@@ -242,7 +242,7 @@
     $('.gw-scope-say').textContent = say;
     $('.gw-layers').hidden = SCOPE !== 'point';
     $('.gw-split-h').textContent = 'Where ' + money(AMT) + ' would go now';
-    $('.gw-put').textContent = 'Put ' + money(AMT) + ' in' + (payer() ? ', paid by ' + payer() : '') + (real() ? '' : ', a test');
+    $('.gw-put').textContent = 'A ticket · ' + money(AMT) + (payer() && !real() ? ', paid by ' + payer() : '') + (real() ? '' : ', a test');
     var url = '/api/xp?quote=' + AMT + '&for=' + (SCOPE === 'surface' ? 'anything' : encodeURIComponent(GAME)) + (SCOPE === 'point' ? '&layer=' + LAYER_ON : '') + surfaceQ();
     return getJSON(url).then(function (q) {
       if (!q || !q.by) { $('.gw-quote').innerHTML = '<li><span class="gw-why">Where it would go could not be read just now.</span><span></span></li>'; return; }
@@ -269,16 +269,15 @@
   }
   function lede() {
     $('.gw-lede').innerHTML = real()
-      ? '<b>Real money.</b> Each sum is written in the beach\'s own ledger, <code>ledger:till</code>, under the keeper\'s key, and shared as the weightings stand when someone asks for their part, which the keeper pays by hand. Nothing is charged on this page.'
+      ? '<b>Real money.</b> A ticket is paid by card through the beach\'s ticket machine, and the machine alone writes it at the shore, <code>ledger:shore-tickets</code>, shared as the weightings stand when someone asks for their part, which the keeper pays by hand.'
       : 'Money put in is shared by everyone who made it what it is. Nothing is held for anyone: a person\'s part is worked out when they ask to take it out. <b>This is a test: nothing is charged.</b>';
     var notes = [];
     if (SW.till === 'keeper') notes.push('Shown only to you, as the keeper: nobody else sees this till until it is switched on.');
-    if (payer()) notes.push('Every sum is paid by ' + payer() + ': no money from the player, who chooses what it is for and how much.');
-    if (real() && !keeperHere()) notes.push('In real money only the keeper puts a sum in for now; a card payment for anyone comes with the ticket machine.');
+    if (payer() && !real()) notes.push('Every test sum is paid by ' + payer() + ': no money from the player, who chooses what it is for and how much.');
+    notes.push('A ticket opens at the beach\'s one door, /ticket, in a new tab: the game keeps going here.');
     $('.gw-sw').hidden = !notes.length; $('.gw-sw').textContent = notes.join(' ');
-    var keyNeeded = real() && keeperHere() && !(window.siteKeys && window.siteKeys.forName && window.siteKeys.forName(KEEPER));
-    $('.gw-keyrow').hidden = !keyNeeded;
-    $('.gw-put').hidden = real() && !keeperHere();
+    $('.gw-keyrow').hidden = true;
+    $('.gw-put').hidden = false;
   }
   /* THE KEEPER'S SWITCH (27 Nov 2026, lane coil.1, at David's 'operational for me (as owner of the game) to flick it to
      financial'): on the keeper's own device the drawer carries the switch itself, shown even while the till is off. Each
@@ -293,7 +292,7 @@
   }
   var SW_RE = [null, /^(\s*till:\s*)(off|keeper|on)\b/i, /^(\s*paid by:\s*)([A-Za-z0-9_-]{2,64})\b/i, /^(\s*money:\s*)(test|real)\b/i];
   var SW_SAY = { 'till off': 'Switched off: no game shows a till, yours included. This switch stays here for you.', 'till keeper': 'Switched to you alone: the till shows only on your device.',
-    'till on': 'Switched on: every player sees the till.', 'money real': 'Real money: each sum you put in is written in the beach\'s own ledger, ledger:till, under your key. Nothing is charged on the page.',
+    'till on': 'Switched on: every player sees the till.', 'money real': 'Real money: a ticket is paid by card through the ticket machine, which writes it at the shore under its own key; every page and the engine follow.',
     'money test': 'Back to a test: sums go into the open test ledger, and nothing is charged.', 'paid keeper': 'You pay: every sum is yours, and the player chooses what it is for.', 'paid player': 'The player pays: each sum is theirs.' };
   function flip(which, val) {
     var n = which === 'till' ? 1 : which === 'paid' ? 2 : 3, word = which === 'paid' ? (val === 'keeper' ? KEEPER : 'player') : val;
@@ -333,30 +332,24 @@
   Array.prototype.forEach.call(dlg.querySelectorAll('.gw-amounts button'), function (b) { b.addEventListener('click', function () { AMT = +b.getAttribute('data-gw-amt') || 500; pick('.gw-amounts', 'data-gw-amt', String(AMT)); drawQuote(); }); });
   Array.prototype.forEach.call(dlg.querySelectorAll('.gw-scopes button'), function (b) { b.addEventListener('click', function () { SCOPE = b.getAttribute('data-gw-scope'); pick('.gw-scopes', 'data-gw-scope', SCOPE); drawQuote(); }); });
   Array.prototype.forEach.call(dlg.querySelectorAll('.gw-layers button'), function (b) { b.addEventListener('click', function () { LAYER_ON = b.getAttribute('data-gw-layer'); pick('.gw-layers', 'data-gw-layer', LAYER_ON); drawQuote(); }); });
+  /* THE ONE DOOR (the block financial-engine 2.13, at David's 'go ahead with completing generic ticket', 5 Dec 2026): the
+   * till chooses where a sum goes and shows where it would go now; the ticket itself is the beach's one door, /ticket,
+   * opened in a new tab so the game keeps going: in test it writes the open test ledger, in real money the machine
+   * takes the card and writes the line at the shore. A test the keeper pays for goes from the keeper, held by the player. */
   $('.gw-put').addEventListener('click', function () {
-    var btn = $('.gw-put'), said = $('.gw-put-said'), amt = AMT, isReal = real();
-    if (isReal && !keeperHere()) { said.textContent = 'In real money only the keeper puts a sum in for now.'; return; }
-    btn.disabled = true; said.textContent = 'Putting it in…';
-    var typed = String(($('.gw-key') || {}).value || '');
-    loadKit().then(function () { return window.siteKeys && window.siteKeys.ready ? window.siteKeys.ready() : null; }).then(nameNow).then(function (n) {
-      var name = clean(who.value) || n || 'a visitor', by = payer();
-      var key = isReal ? ((window.siteKeys && window.siteKeys.forName && window.siteKeys.forName(KEEPER)) || typed) : '';
-      if (isReal && !key) throw new Error('your beach key is needed for the beach\'s own ledger, kept on this device once it is given');
-      /* the line in value-weightings' own form (1.13): its scope after 'for', the player who chose it where another pays */
-      var entry = { _: 'IN — ' + money(amt) + ' · from ' + (by || name) + ' · ' + scopeWords() + (by ? ' · chosen by ' + name : '') + (isReal ? '' : ' · a test, nothing charged'),
-        1: by || name, 2: day, 3: new Date().toISOString(), 4: SCOPE === 'surface' ? 'anything' : GAME, 5: String(amt) };
-      if (by) entry[6] = name;
-      var body = { block: 'ledger:' + ledgerName(), append: true, content: entry };
-      if (isReal) body.secret = key;
-      return fetch(BEACH, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { return r.json().catch(function () { return null; }).then(function (d) { if (!r.ok || (d && d.error)) throw new Error((d && (d.error || d.message)) || 'the beach answered ' + r.status); }); })
-        .then(function () { if (isReal && typed && window.siteKeys && window.siteKeys.set) { window.siteKeys.set('beach-key:till:' + KEEPER, typed); $('.gw-key').value = ''; $('.gw-keyrow').hidden = true; } });
-    }).then(function () {
-      said.textContent = 'Thank you: ' + money(amt) + (payer() ? ' from ' + payer() : '') + ' is in ' + (SCOPE === 'surface' ? 'everyone\'s pot' : SCOPE === 'point' ? TITLE + '\'s ' + LAYER_ON + '\' pot' : TITLE + '\'s pot') + (isReal ? ', in the beach\'s own ledger.' : ', as a test. Nothing was charged.');
-      return drawPot();
-    }, function (err) {
-      said.textContent = 'That didn\'t reach the ledger: ' + err.message + '. Nothing was charged; try again.';
-    }).then(function () { btn.disabled = false; });
+    /* opened at once, inside the tap, so no browser takes it for a popup it did not ask for */
+    var site = ''; try { site = clean(localStorage.getItem('render:who')); } catch (e) {}
+    var name = clean(who.value) || ownName() || site, by = payer() && !real() ? payer() : '';
+    var q = new URLSearchParams();
+    if (SCOPE === 'surface') q.set('for', 'anything');
+    else if (SCOPE === 'point' && LAYER_ON === 'beach') q.set('for', 'beach');
+    else { q.set('for', GAME); if (SCOPE === 'point') q.set('as', LAYER_ON); }
+    q.set('amount', String(AMT));
+    if (by) { q.set('from', by); if (name) q.set('held_by', name); }
+    var a = document.createElement('a');
+    a.href = '/ticket?' + q.toString(); a.target = '_blank'; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    $('.gw-put-said').textContent = 'The ticket opened in a new tab; the game is still here.';
   });
   function drawToday(b) {
     $('.gw-today').hidden = false;

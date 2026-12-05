@@ -59,9 +59,15 @@ export function lawOf(block) {
     if (!m) continue;
     const key = m[1].toLowerCase().trim(), v = m[2].trim();
     if (key === 'switch') {
-      const [w, who] = v.split(/\s*·\s*/);
-      law.switch = /^(off|keeper|on)$/i.test(w) ? w.toLowerCase() : 'off';
-      if (who && HANDLE.test(who)) law.keeper = who;
+      // ONE SWITCH (the game drawer's till and every page alike): 'switch: till:<keeper>' names the keeper's own block,
+      // whose dials the engine reads (switchOf); else the word itself, 'switch: keeper · <keeper>'
+      const block = /\btill:([A-Za-z0-9_-]{1,32})\b/.exec(v);
+      if (block) { law.switchBlock = 'till:' + block[1]; law.keeper = block[1]; law.switch = 'off'; }
+      else {
+        const [w, who] = v.split(/\s*·\s*/);
+        law.switch = /^(off|keeper|on)$/i.test(w) ? w.toLowerCase() : 'off';
+        if (who && HANDLE.test(who)) law.keeper = who;
+      }
     } else if (key === 'ledgers') law.ledgers = v.split(/\s*,\s*/).map((s) => s.toLowerCase()).filter((s) => THING.test(s));
     else if (key === 'free') law.free = tierOf(v, BEFORE);
     else if (key === 'covered') {
@@ -77,6 +83,19 @@ export function lawOf(block) {
     else if (key === 'bills') { const p = /parts\s+([\d.,\s]+)/i.exec(v); if (p) law.billParts = p[1].split(/[\s,]+/).filter(Boolean); }
   }
   return law;
+}
+
+/* ── THE KEEPER'S DIALS (till:<keeper>, under the keeper's own key, flipped in any game's drawer): 1 'till: off | keeper
+ * | on', who sees money; 2 'paid by: player | <handle>', whose money a test sum is; 3 'money: test | real', where real
+ * takes the machine function:financial-engine 5 names and test takes no money anywhere. A block that cannot be read
+ * keeps money off. ── */
+export function switchOf(block, law) {
+  const voice = (n) => { while (n && typeof n === 'object') n = n._; return typeof n === 'string' ? n : ''; };
+  const t = /^\s*till:\s*(off|keeper|on)\b/i.exec(voice(block && block['1']));
+  const p = /^\s*paid by:\s*([A-Za-z0-9_-]{2,64})\b/i.exec(voice(block && block['2']));
+  const m = /^\s*money:\s*(test|real)\b/i.exec(voice(block && block['3']));
+  const real = !!m && m[1].toLowerCase() === 'real';
+  return { ...law, switch: t ? t[1].toLowerCase() : 'off', paidBy: p && p[1].toLowerCase() !== 'player' ? p[1] : '', machine: real ? law.machine : 'test', money: real ? 'real' : 'test' };
 }
 
 /* ── a ticket's terms, the beach's at function:financial-engine 5 or a thing's own 'ticket:' line: its while in days, the
@@ -166,8 +185,10 @@ async function billsFor(month, parts) {
 /* ── the reading ── */
 export async function engineOf({ handle = '', thing = '', now = new Date() } = {}) {
   const [lawBlock, thingLaw] = await Promise.all([readBlock(LAW), thing ? readBlock('function:' + thing) : Promise.resolve(null)]);
-  const law = lawOf(lawBlock);
-  const ledgers = law.switch === 'on' ? law.ledgers.filter((l) => l !== 'test-till') : law.ledgers;
+  let law = lawOf(lawBlock);
+  if (law.switchBlock) law = switchOf(await readBlock(law.switchBlock), law);
+  // real money counts no test line; a test counts them all
+  const ledgers = law.machine !== 'test' ? law.ledgers.filter((l) => l !== 'test-till') : law.ledgers;
   const beat = weigh.beatOfMoment(now), month = beat.slice(0, 6) + '0000';
   const [blocks, bills] = await Promise.all([Promise.all(ledgers.map((l) => readBlock('ledger:' + l))), billsFor(month, law.billParts)]);
   const lines = blocks.filter(Boolean).flatMap((b) => weigh.ledgerLines(b));
@@ -175,12 +196,14 @@ export async function engineOf({ handle = '', thing = '', now = new Date() } = {
   const out = {
     at: now.toISOString(), beat,
     law: { switch: law.switch, keeper: law.keeper, ledgers, share: law.share, weights: law.weights, ticketDays: law.ticketDays,
-      ticketPrices: law.ticketPrices, machine: law.machine, contribution: law.contribution },
+      ticketPrices: law.ticketPrices, machine: law.machine, contribution: law.contribution, money: law.money || (law.machine === 'test' ? 'test' : 'real'),
+      paidBy: law.paidBy || '', ...(law.switchBlock ? { switchBlock: law.switchBlock } : {}) },
     month: { address: month, ...m, from: bills ? bills.from : null, billsDollars: bills ? bills.dollars : null, rate: bills ? bills.rate : null },
   };
   // the thing a page is about: its makers, and its ticket once they are named, its own terms else the beach's
   if (thing) {
     out.thing = thingOf(thing, thingLaw, law);
+    if (out.thing.ticket && law.money === 'test') out.thing.ticket = { ...out.thing.ticket, machine: 'test' };
     const o = out.thing.ticket && out.thing.ticket.opens;
     if (o && o.kind === 'colour') {
       const holders = colourHolders(await readBlock('colour:' + o.colour));

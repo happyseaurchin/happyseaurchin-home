@@ -19,7 +19,8 @@
  * no Math.random, in whole numbers; the same day always draws the same level, for every day of 2026 and 2027; a good
  * player finishes every third day inside thirty seconds; doing nothing never finishes, nor does making the move on
  * every step, or only far slower than playing; a kept run re-runs to its step and a changed one does not; and on the
- * beach the family stands as the recipe says (spine:<game> at its floor, the law's lines, the room, the page at this
+ * beach the family stands as the recipe says (spine:<game> at its floor, the law's lines, its money line naming its makers,
+ * the maker plugging it among them, the room, the page at this
  * site's address). Nothing is written unless every check passes.
  *
  * PLUGGING writes games/<game>/game.html (the page as handed in, with one line added at the top of its head, the
@@ -40,6 +41,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { hostedPage, framePage, SITE } from './plug-host.mjs';
 import { FEE, ticketFor, feeOf, boundTo } from './plug-ticket.mjs';
+import weigh from '../weigh.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
@@ -324,6 +326,15 @@ if (ON_BEACH) {
     } else if (E) assert(!named.length, 'its law names stops but its engine draws a level a day: a game of stops names them in ENGINE.STOPS');
     if (PREMIERES) assert(find('premiere'), 'its engine keeps premieres but its law has no line \'premiere: …\' saying how');
     return 'board: ' + find('board') + (named.length ? ' · stops: ' + named.map((s) => s.at + ' ' + s.name).join(' · ') : '') + ' · page: ' + pg;
+  });
+  /* THE MONEY LINE (the block financial-engine 1.1113, ways:plug 4): a game takes money once its law names who made it,
+     the one column nothing on the beach can detect, so every game plugged arrives with its makers named, the maker
+     plugging it among them; read as the weightings read it (weigh.js lawOf) */
+  check('the law names its makers', () => {
+    const L = weigh.lawOf(law, GAME);
+    assert(L.makers.length, 'its law names no makers: a money line, \'SUPPORT — …\', with \'makers: <handle>, …\' beneath it');
+    if (BY) assert(L.makers.some((m) => m.toLowerCase() === String(BY).trim().toLowerCase()), 'its makers are ' + L.makers.join(', ') + ', and the maker plugging it is ' + BY);
+    return 'makers: ' + L.makers.join(', ') + (L.support ? '' : ' (no SUPPORT line above them: the beach\'s default split)');
   });
   check('the page line names where it plays', () => {
     const pg = find('page');
