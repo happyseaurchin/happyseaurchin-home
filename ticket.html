@@ -63,6 +63,19 @@
   .sym{font-family:var(--mono);margin-right:6px}
   .words{font-size:15px;color:var(--vapour-dim);margin-top:22px}
   .words p{margin:8px 0}
+  .opens{color:var(--vapour-dim);font-size:14px;margin-top:2px}
+
+  /* THE MAKER'S SIDE: one door, two faces — a thing's makers set its ticket here, in its own law */
+  .panel{border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;margin-top:18px;background:rgba(var(--well-rgb),0.4)}
+  .panel h2{font-family:var(--display);font-size:20px;margin:4px 0 6px}
+  .panel p{margin:6px 0;font-size:15px;color:var(--vapour-dim)}
+  .mrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:10px 0 0;font-size:15px}
+  .mrow input{flex:1 1 140px;min-width:0;font:inherit;font-size:15px;color:var(--foam);background:rgba(var(--well-rgb),0.55);
+    border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+  .mrow input.short{flex:0 0 90px}
+  .panel .take{margin-top:14px}
+  .code{font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--foam);background:rgba(var(--well-rgb),0.7);border:1px solid var(--line);
+    border-radius:8px;padding:10px 12px;margin:8px 0 0;overflow-wrap:anywhere;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -81,6 +94,7 @@
     <div class="k" id="kind">a ticket for</div>
     <div class="what" id="what">…</div>
     <div class="while" id="while">…</div>
+    <div class="opens hidden" id="opens"></div>
 
     <div class="seg" id="doors" role="group" aria-label="what the money is for"></div>
     <div class="seg" id="prices" role="group" aria-label="how much"></div>
@@ -103,6 +117,34 @@
     <button type="button" class="take" id="take" disabled>…</button>
     <div class="note" id="note"></div>
     <div class="said" id="said"></div>
+  </section>
+
+  <section class="panel hidden" id="maker" aria-live="polite">
+    <div class="k">you made it</div>
+    <h2>your ticket for <span id="m-thing">…</span></h2>
+    <p id="m-now"></p>
+    <div class="mrow"><span>price</span><input id="m-prices" placeholder="£3, £5" autocomplete="off" aria-label="the prices it offers, in pounds"></div>
+    <div class="mrow"><span>for</span><input id="m-days" class="short" type="number" min="1" max="365" aria-label="how many days a ticket lasts"><span>days</span></div>
+    <div class="seg" id="m-opens" role="group" aria-label="what a ticket opens">
+      <button type="button" data-opens="live">its pages and live play</button>
+      <button type="button" data-opens="seat">a seat</button>
+      <button type="button" data-opens="colour">a colour's key</button>
+    </div>
+    <div class="mrow hidden" id="m-colour-row"><span>colour:</span><input id="m-colour" placeholder="its name" autocomplete="off" spellcheck="false" autocapitalize="none" aria-label="the colour a ticket opens"></div>
+    <div class="mrow hidden" id="m-key-row"><input id="m-key" type="password" placeholder="your beach key, kept on this device once given" autocomplete="off" aria-label="your beach key"></div>
+    <button type="button" class="take" id="m-save">set it in its law</button>
+    <div class="said" id="m-said"></div>
+    <div id="m-after"></div>
+  </section>
+
+  <section class="panel hidden" id="namer" aria-live="polite">
+    <div class="k">no makers named</div>
+    <h2><span id="n-thing">…</span> takes no money yet</h2>
+    <p>A thing takes money once its law names who made it. If its law is yours, name them here: the line goes into its law, and its ticket follows.</p>
+    <div class="mrow"><span>makers</span><input id="n-makers" autocomplete="off" spellcheck="false" autocapitalize="none" aria-label="the handles of its makers"></div>
+    <div class="mrow hidden" id="n-key-row"><input id="n-key" type="password" placeholder="your beach key, kept on this device once given" autocomplete="off" aria-label="your beach key"></div>
+    <button type="button" class="take" id="n-save">name them in its law</button>
+    <div class="said" id="n-said"></div>
   </section>
 
   <div class="words hidden" id="words">
@@ -188,6 +230,9 @@
     $('while').textContent = state.door === 'beach' ? 'for a month, until ' + dayOf(until)
       : state.door === 'everything' ? 'for ' + days + ' days, until ' + dayOf(until) + ', shared where your time goes'
       : 'for ' + days + ' days, until ' + dayOf(until);
+    var opensHere = state.door === 'this' && t.opens && t.opens.kind !== 'live';
+    $('opens').classList.toggle('hidden', !opensHere);
+    if (opensHere) $('opens').textContent = opensLine(t.opens);
 
     var prices = t.ticketPrices && t.ticketPrices.length ? t.ticketPrices : [500];
     if (prices.indexOf(state.price) < 0) state.price = prices[0];
@@ -208,6 +253,7 @@
     $('note').textContent = (state.door === 'beach' && plex() <= 1 ? 'Your ticket to the beach is free either way; this keeps it live for everyone. ' : '') +
       (test ? 'A test: nothing is charged, and it counts while the engine is being tried.' : 'Paid through the ticket machine, by card; written at the shore the moment it is paid.');
 
+    drawMaker();
     var runs = r.runs || {}, tk = (r.tickets || []).filter(function(x){ return x.for === 'the beach' || x.for === 'anything'; })[0] || (r.tickets || [])[0];
     $('now').textContent = !r.at ? 'reading…' : !ME ? 'a visitor: say who you are, and your ticket to the beach is free' :
       runs.tier === 'covered' ? 'your pages are kept live until ' + dayOf(new Date(tk ? tk.until : Date.now())) :
@@ -233,7 +279,7 @@
       if (LAYERS[state.door]) u.searchParams.set('as', state.door);
       u.searchParams.set('held_by', holder()); u.searchParams.set('from', ME);
       u.searchParams.set('amount', String(state.price)); u.searchParams.set('days', String(t.ticketDays));
-      u.searchParams.set('back', location.origin + '/engine');
+      u.searchParams.set('back', location.origin + '/ticket?for=' + encodeURIComponent(u.searchParams.get('for')) + (LAYERS[state.door] ? '&as=' + state.door : '') + '&paid=1');
       location.href = u.toString();
       return;
     }
@@ -256,6 +302,138 @@
       }, function(e){ said.textContent = 'It did not land: ' + (e && e.message ? e.message : e); btn.disabled = false; });
   }
 
+  /* ── THE MAKER'S SIDE (the block financial-engine 1.1113): one door, two faces. A thing's makers, named in its law's
+   * money line, set its ticket here: one line in its law, 'ticket: 30 days · £3 · opens a seat', written at the place
+   * the engine names with the key that holds the law (the one this device keeps for it, else the maker's own). The
+   * beach takes it from that key alone, so a maker whose law another hand keeps is given the line to hand on. Where no
+   * maker is named, whoever holds the law names them first: a thing takes money once it says who made it. ── */
+  var mk = { opens: 'live', drawn: '', seats: null };
+  function opensLine(o){
+    return !o || o.kind === 'live' ? 'opens its pages and live play' : o.kind === 'seat' ? 'opens a seat on its list of seats'
+      : 'opens colour:' + o.colour + '’s key, once its keeper lets you in';
+  }
+  function pricesOf(text){
+    var out = [];
+    String(text || '').replace(/(\d+(?:\.\d{1,2})?)/g, function(all, n){ var p = Math.round(parseFloat(n) * 100); if (p > 0 && p <= 100000 && out.indexOf(p) < 0) out.push(p); return all; });
+    return out;
+  }
+  function lawKey(){ var S = window.siteKeys; return (S && S.get && S.get('beach-key:law:' + THING)) || (S && S.forName && S.forName(signer())) || ''; }
+  function keepLawKey(typed){ var S = window.siteKeys; if (typed && S && S.set) S.set('beach-key:law:' + THING, typed); }
+  function write(spindle, content, key){
+    return fetch(BEACH, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ block: 'function:' + THING, spindle: spindle, content: content, secret: key }) })
+      .then(function(res){ return res.json().catch(function(){ return null; }).then(function(d){ if (!res.ok || (d && d.error)) throw new Error((d && (d.error || d.message)) || 'the beach answered ' + res.status); }); });
+  }
+  function today(){ return new Date().toISOString().slice(0, 10); }
+  function code(text){ var p = document.createElement('div'); p.className = 'code'; p.textContent = text; return p; }
+  function isMaker(th, me){ return !!(th && me && (th.makers || []).some(function(m){ return m.toLowerCase() === me.toLowerCase(); })); }
+
+  function drawMaker(){
+    var r = state.r || {}, th = r.thing, me = signer();
+    var maker = isMaker(th, me) && !!th.ticket;
+    var naming = !!(th && me && !(th.makers || []).length && (th.supportPlace || th.place));
+    $('maker').classList.toggle('hidden', !maker);
+    $('namer').classList.toggle('hidden', !naming);
+    if (naming){ $('n-thing').textContent = THING; if (!$('n-makers').value) $('n-makers').value = me; }
+    if (!maker) return;
+    var t = th.ticket;
+    $('m-thing').textContent = THING;
+    $('m-now').textContent = th.own
+      ? 'It sells at ' + t.ticketPrices.map(pounds).join(', ') + ' for ' + t.ticketDays + ' days, and ' + opensLine(t.opens) + '.'
+      : 'It sells at the beach’s own terms until you set its own: ' + t.ticketPrices.map(pounds).join(', ') + ' for ' + t.ticketDays + ' days, opening its pages and live play.';
+    if (mk.drawn !== THING){
+      mk.drawn = THING;
+      $('m-prices').value = t.ticketPrices.map(pounds).join(', ');
+      $('m-days').value = t.ticketDays;
+      mk.opens = (t.opens && t.opens.kind) || 'live';
+      if (t.opens && t.opens.colour) $('m-colour').value = t.opens.colour;
+    }
+    Array.prototype.forEach.call($('m-opens').querySelectorAll('button'), function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-opens') === mk.opens)); });
+    $('m-colour-row').classList.toggle('hidden', mk.opens !== 'colour');
+    $('m-key-row').classList.toggle('hidden', !!lawKey());
+    drawAfter(th);
+  }
+  /* what its ticket opens, as it stands: who waits for its colour's key, and the one call that lets them in; its seats */
+  function drawAfter(th){
+    var box = $('m-after'), o = th.ticket.opens || {};
+    box.innerHTML = '';
+    if (o.kind === 'colour' && th.colour){
+      var c = th.colour, p = document.createElement('p');
+      p.textContent = c.waiting.length
+        ? 'Holding a ticket and waiting for colour:' + c.name + '’s key: ' + c.waiting.join(', ') + '. As its keeper, let them in with your own AI (the beach connected as you); each needs their keys published at the beach:'
+        : 'Nobody holding a ticket is waiting for colour:' + c.name + '’s key' + (c.holders.length ? '; it is held by ' + c.holders.join(', ') + '.' : '.');
+      box.appendChild(p);
+      if (c.waiting.length) box.appendChild(code('bsp(agent_id="https://beach.happyseaurchin.com", block="colour:' + c.name + '", members=' +
+        JSON.stringify(c.holders.concat(c.waiting)) + ', enc_secret="vault")'));
+    }
+    if (o.kind === 'seat'){
+      if (mk.seats === null){
+        mk.seats = [];
+        fetch(BEACH + '?block=' + encodeURIComponent('seats:' + THING), { headers: { Accept: 'application/json' }, cache: 'no-store' })
+          .then(function(res){ return res.ok ? res.json() : null; })
+          .then(function(b){
+            mk.seats = [];
+            (function walk(n){ if (!n || typeof n !== 'object') return; Object.keys(n).forEach(function(k){ if (/^[1-9]$/.test(k)){ var x = n[k]; var s = typeof x === 'string' ? x : x && typeof x._ === 'string' ? x._ : ''; if (/ · until /.test(s)) mk.seats.push(s); walk(x); } }); })(b);
+            drawAfter(th);
+          }, function(){});
+        return;
+      }
+      var q = document.createElement('p');
+      q.textContent = mk.seats.length ? 'Its seats, written by the ticket machine alone at seats:' + THING + ': ' + mk.seats.join('; ') + '.'
+        : 'Its seats are written at seats:' + THING + ' by the ticket machine alone, one for each ticket paid; none yet.';
+      box.appendChild(q);
+    }
+  }
+  Array.prototype.forEach.call($('m-opens').querySelectorAll('button'), function(b){
+    b.addEventListener('click', function(){ mk.opens = b.getAttribute('data-opens'); drawMaker(); });
+  });
+  $('m-save').addEventListener('click', function(){
+    var th = (state.r || {}).thing, me = signer(), said = $('m-said'), btn = $('m-save');
+    if (!th || !th.ticket || !isMaker(th, me)) return;
+    var ps = pricesOf($('m-prices').value), days = Math.round(+$('m-days').value), colour = String($('m-colour').value || '').trim().toLowerCase().replace(/^colour:/, '');
+    if (!ps.length){ said.textContent = 'Name a price, in pounds: £3, or £3, £5.'; return; }
+    if (!(days >= 1 && days <= 365)){ said.textContent = 'A ticket lasts from 1 to 365 days.'; return; }
+    if (mk.opens === 'colour' && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(colour)){ said.textContent = 'Name the colour its ticket opens.'; return; }
+    if (!th.place){ said.textContent = 'Its money line has no free place beneath it: whoever keeps its law makes one.'; return; }
+    var law = (state.r || {}).law || {}, own = th.own && th.ticket.machine && th.ticket.machine !== law.machine ? ' · ' + th.ticket.machine : '';
+    var line = 'ticket: ' + days + ' days · ' + ps.map(pounds).join(', ') + ' · opens ' +
+      (mk.opens === 'colour' ? 'colour:' + colour : mk.opens === 'seat' ? 'a seat' : 'its pages and live play') + own + ' — set by ' + me + ', ' + today();
+    var typed = String($('m-key').value || '').trim(), key = lawKey() || typed;
+    if (!key){ $('m-key-row').classList.remove('hidden'); said.textContent = 'Your beach key is needed to write in its law; this device keeps it once it works.'; $('m-key').focus(); return; }
+    btn.disabled = true; said.textContent = 'Writing it in ' + THING + '’s law…';
+    write(th.place, line, key).then(function(){
+      if (typed) keepLawKey(typed);
+      $('m-key').value = ''; mk.seats = null;
+      said.innerHTML = '<b>Set.</b> ';
+      said.appendChild(document.createTextNode(THING + '’s ticket is ' + ps.map(pounds).join(', ') + ' for ' + days + ' days, at ' + th.place + ' in its law.'));
+      return read();
+    }, function(e){
+      said.textContent = 'The beach did not take it (' + (e && e.message ? e.message : e) + '). If ' + THING + '’s law is kept under another key, whoever keeps it can write this line at ' + th.place + ' in function:' + THING + ':';
+      said.appendChild(code(line));
+    }).then(function(){ btn.disabled = false; });
+  });
+  $('n-save').addEventListener('click', function(){
+    var th = (state.r || {}).thing, me = signer(), said = $('n-said'), btn = $('n-save');
+    if (!th || !me) return;
+    var makers = String($('n-makers').value || '').split(/[,\s]+/).map(clean).filter(Boolean);
+    if (!makers.length){ said.textContent = 'Name at least one maker, by handle.'; return; }
+    var made = 'makers: ' + makers.join(', ') + ' — named by ' + me + ', ' + today();
+    var at = th.supportPlace || th.place, content = th.supportPlace
+      ? { _: 'SUPPORT — share what is paid for ' + THING + ' among the four columns as they stand when it lands: its makers, its bringers, its players and the beach, by the weights beneath, else the beach’s default (financial-engine 1.13); its ticket stands beneath this line.', 1: made }
+      : made;
+    var typed = String($('n-key').value || '').trim(), key = lawKey() || typed;
+    if (!key){ $('n-key-row').classList.remove('hidden'); said.textContent = 'Your beach key is needed to write in its law; this device keeps it once it works.'; $('n-key').focus(); return; }
+    btn.disabled = true; said.textContent = 'Writing it in ' + THING + '’s law…';
+    write(at, content, key).then(function(){
+      if (typed) keepLawKey(typed);
+      $('n-key').value = ''; said.innerHTML = '<b>Named.</b> ';
+      said.appendChild(document.createTextNode(makers.join(', ') + ' in ' + THING + '’s law, at ' + at + '. Its ticket can be set now.'));
+      return read();
+    }, function(e){
+      said.textContent = 'The beach did not take it (' + (e && e.message ? e.message : e) + '). Only the key that holds ' + THING + '’s law can name its makers.';
+    }).then(function(){ btn.disabled = false; });
+  });
+
   $('btn-gift').addEventListener('click', function(){ $('gift-row').classList.remove('hidden'); $('who-row').classList.add('hidden'); $('gift-handle').focus(); });
   $('btn-mine').addEventListener('click', function(){ state.gift = ''; $('gift-handle').value = ''; $('gift-row').classList.add('hidden'); draw(); });
   $('gift-handle').addEventListener('input', function(){ state.gift = clean(this.value); draw(); });
@@ -272,6 +450,12 @@
   });
   if (state.gift){ $('gift-row').classList.remove('hidden'); $('gift-handle').value = state.gift; }
   draw(); read();
+  /* back from the ticket machine, paid: the machine writes the line at the shore once the card clears, a moment later */
+  if (Q.get('paid')){
+    $('said').innerHTML = '<b>Paid.</b> ';
+    $('said').appendChild(document.createTextNode('Your ticket is written at the shore a moment after the card clears.'));
+    [6000, 20000].forEach(function(ms){ setTimeout(function(){ if (window.siteEngineRead) window.siteEngineRead(); read(); }, ms); });
+  }
 })();
 </script>
 </body>
