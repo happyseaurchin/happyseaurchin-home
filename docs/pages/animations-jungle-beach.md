@@ -98,18 +98,20 @@ David, on 5 December: the map was "just another navigation method", and it shoul
 What is ripe, at his word, stands in the page's `RIPE`:
 - **The core, whole**: pscale blocks, coloured stigmergy and the open KV beach ("the three things combined … is investable").
 - **First contact and the health check**, with kin and threads ("upgrades and LLM's memory and so on").
-- **Verso and Convo**; **the globe and the string** in Small products; **the sea** in Power-with ("We have that as an app").
-- **All of Silo Buster and open business** ("The entire silo buster and open business constellation is ripe").
-- **The RC app and LERO**; **Flock World, Migration and Forage**; **Coil, Fotronic 3D and Fotronic**.
-- Not yet: the RPG ("not quite ready yet"), and everything he did not name. Pocket beach ("We haven't created the Pocket Beach yet, but that's the one that we'd like to invest in as timing"), mind meld ("I don't know if it's kind of a product, but it's useful") and the garden are dark until he says otherwise.
+- **Verso and Convo**; **the magic mirror, the globe and the string** in Small products; **the sea** ("We have that as an app") and **the mind meld** in Power-with.
+- **All of Silo Buster and open business** ("The entire silo buster and open business constellation is ripe"), and **Making a meeting** and **the garden**, each whole.
+- **The RC app and LERO**; **Flock World, Migration and Forage**; **Coil, Fotronic 3D, Fotronic and Tronic Glass**.
+- Not yet: pocket beach ("We haven't created the Pocket Beach yet, but that's the one that we'd like to invest in as timing"), the RPG ("not quite ready yet"), and everything he did not name.
 
-A sun given `true` in `RIPE` is ripe whole; a sun given names is ripe in those alone. A sun burns full when all its main items (size 3) are ripe, and at half when some of what it holds is ripe (Small products, Power-with). A piece holding nothing ripe (the RPG) falls back whole.
+The mind meld, the garden, the magic mirror, Making a meeting and Tronic Glass came with his answers later that day, when asked: "Pocket Beach is not ready. Mind Meld is ready. The garden is ready. The magic mirror is ready. Making a meeting is ready. Tronic glass is ready." He named the garden and Making a meeting by their suns' titles, so each is ripe whole.
+
+A sun given `true` in `RIPE` is ripe whole; a sun given names is ripe in those alone. A sun burns full when all its main items (size 3) are ripe, and at half when some of what it holds is ripe (Power-with, for the sea and the mind meld). A piece holding nothing ripe (the RPG) falls back whole.
 
 How it shows:
 - **In the scene.** With Ready on, a ripe sun's share of its piece's glow and its heart burn at 1.3 times the view's own level, a half-ripe sun at .5 and the rest at .07. A ripe item burns at 1.4 and the rest at .1, and a thread between two suns takes the lower of the two. So the core's whole blob burns and the RPG's falls back to a ghost. No colour changes. The view's own brightening and dimming (the whole, an open piece, an open sun) stand as they were; Ready scales them.
 - **On the cards and in the bar.** A ripe sun's row and a ripe item's chip take a border and a soft glow in their own colour. What holds nothing ripe falls to 40%, including the RPG's colour in the bar. The names in the scene, with Words on, fall to 30%.
 - **The header** says what Ready does while it is on. With `?stage` the header and bar are hidden, so `?stage&ready` would put the ripe view in a band.
-- **The tour** skips what holds nothing ripe: from the whole it walks the core, tech, relational, business, other industries and games, then back to all. Within Business, Silo Buster goes on to Power-with.
+- **The tour** skips what holds nothing ripe: from the whole it walks the core, tech, relational, business, other industries and games, then back to all. Within Business, Silo Buster goes on to Making a meeting, Power-with and the garden, past Passing it on.
 - **The address** keeps it: pressing Ready writes `?ready`, so a link carries the ripe view.
 - **Screen readers.** The list marks each ripe item "Ripe now." while Ready is on.
 - **Where the button sits**, at David's word (5 December: "You have to put it to the right of words … it's just another toggle"): right of Words on the buttons' line, at every width, and the colours' line is left whole. A first cut put it at the end of the colours' line on a phone, and he set that aside: it interfered with the row of section buttons. On a phone the buttons' line was already full (All, Words, back, Next), so the tour's button gives way. Its name is cut short with an ellipsis rather than the line breaking. At 480 wide or less the buttons' padding goes from 15 to 12 and the gap between them from 8 to 6. The tour's button drops its "Next:" there, reading "Business ›", and screen readers still hear "Next: Business ›". On a tablet, and at 1280 when the Next label is long, the colours take one more line than before.
@@ -164,13 +166,13 @@ With Words governing every name (4 December), in headless Chromium at 390 by 844
 - The card still takes a tap, in a piece (Business) and in a sun (Power-with). There are no script errors.
 
 With Ready (5 December), in headless Chromium:
-- **The data.** Every name in `RIPE` is an item of its sun. Nine suns are ripe, two are half-ripe (Small products, Power-with) and ten are dark. 38 items are ripe.
+- **The data**, with his answers in. Every name in `RIPE` is an item of its sun. Twelve suns are ripe, one is half-ripe (Power-with) and eight are dark. 51 items are ripe.
 - **The toggle.** At 390 by 844 and 1440 by 900, pressing it lights the ripe and dims the rest, writes `?ready` and changes the header. Pressing it again puts every glow back to where it was, and `?ready#core` opens with it on. There are no script errors.
-- **The tour**, with it on: the core, tech, relational, business, other industries, games, back to all. From Silo Buster, Next goes to Power-with and then to other industries. From the garden, back goes to Power-with, then Silo Buster, then Business.
+- **The tour**, with it on: the core, tech, relational, business, other industries, games, back to all. From Silo Buster, Next goes to Making a meeting, Power-with and the garden. From the garden, back goes to Power-with, Making a meeting and Silo Buster.
 - **Off, unchanged.** With it off, in the whole, Business and Power-with at 390 by 844 and 1440 by 900, no pixel above the bar differs from main by more than 2 levels in 255.
 - **The bar.** In all 29 views at 320, 360, 375, 390, 412, 430, 480, 481, 600 and 760 wide, the colours' line stands whole and every button stands on the one line below it, Ready right of Words, with no sideways scroll. The bar is 88 high in every view, as main's is from 375 up; at 320 and 360 main's breaks onto a third line in 22 to 28 views. The tour's name is cut short in no more views than main's at 375 to 480, 600 and 760 wide, and in one more at 481 (11 to 10). At 360 it is cut in 24 views to main's 22, and at 320 in all 29. On a tablet and a laptop the bar is as it was with Ready beside Words.
 - **Every card**, with it on: at 390 by 844 and 1440 by 900, in all 28 views, the card takes a tap at 99.6% or more of its grid. A real click on each of the 102 names, and on each of the 73 pages, does as it did.
-- **Words with it on.** Names of what holds nothing ripe stand at 30%, the rest in full: the RPG in the whole; Passing it on, Making a meeting and the garden in Business; in Power-with, every item but the sea.
-- **The list.** It marks 38 items "Ripe now." with Ready on, and none with it off, with `?stage` as without.
+- **Words with it on.** Names of what holds nothing ripe stand at 30%, the rest in full: the RPG in the whole; Passing it on in Business; in Power-with, every item but the sea and the mind meld; in Small products, Iris and earth beach; in Coil and Fotronic, the game arcade and what-if.
+- **The list.** It marks 51 items "Ripe now." with Ready on, and none with it off, with `?stage` as without.
 
 David chose from the preview in the Claude app. weft has not seen it on a real phone or a real GPU.
