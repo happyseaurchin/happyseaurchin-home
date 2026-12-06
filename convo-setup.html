@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>set up your AI for a talk — three pastes, once</title>
+<meta name="description" content="Connect your AI to the beach once, tell it once what two words mean, and at the table say the talk's two words: it listens in, and answers when asked. Best with two devices: one records, your AI listens in voice on the other.">
+<meta property="og:title" content="set up your AI for a talk">
+<meta property="og:description" content="Three pastes, once. Then the talk's two words are all your AI needs.">
+<link rel="icon" href="/assets/torus.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Space+Mono:wght@400;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
+<script src="/theme.js"></script>
+<script>try { if (localStorage.getItem('convo-setup:words') === '1') document.documentElement.classList.add('wo'); } catch(e){}</script>
+<style>
+  *{box-sizing:border-box}
+  /* THE BUTTON SCREEN NEVER SCROLLS, THE EXPLANATION MAY (ways:low-word 1 and 3): with the words closed the page is
+     one screen; shown ('show the words', under options, html.wo), it grows and scrolls */
+  html{background:var(--abyss)}
+  html,body{margin:0;height:100%;overflow:hidden}
+  html.wo{height:auto;overflow-x:hidden;overflow-y:auto}
+  html.wo body{height:auto;overflow:visible}
+  body{
+    font-family:var(--body); color:var(--foam); font-size:17px; line-height:1.45;
+    background:radial-gradient(1100px 560px at 70% -10%, rgba(var(--liquid-rgb),0.10), transparent 60%),
+      linear-gradient(180deg,var(--ground-top) 0px, var(--deep) 280px, var(--abyss) 900px);
+    -webkit-font-smoothing:antialiased; -webkit-tap-highlight-color:transparent;
+  }
+  .hidden{display:none !important}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  /* the words: present always, shown only while the switch is on */
+  html:not(.wo) .wds{display:none}
+  button{font-family:var(--mono);cursor:pointer}
+  button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--liquid);outline-offset:2px}
+  a{color:var(--liquid);text-decoration:none}
+  .cap{margin:0;font-family:var(--mono);font-size:11.5px;letter-spacing:0.02em;color:var(--vapour-dim);line-height:1.5}
+  code{font-family:var(--mono);font-size:0.86em;color:var(--foam)}
+
+  .app{height:100dvh;display:flex;flex-direction:column}
+  html.wo .app{height:auto;min-height:100dvh}
+
+  /* the bar — the site's own; theme.js gathers its buttons behind 'options' (ways:low-word 2) */
+  .bar{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px 6px;font-family:var(--mono);font-size:12px;letter-spacing:0.06em;color:var(--vapour-dim)}
+  .bar .dot{width:7px;height:7px;border-radius:50%;background:var(--liquid);box-shadow:0 0 10px var(--liquid);flex:none}
+  .bar b{color:var(--foam)}
+  .bar .where{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar .spacer{flex:1}
+  .bar button{background:none;border:1px solid var(--line);border-radius:4px;color:var(--vapour-dim);font-family:var(--mono);font-size:12px;padding:6px 10px}
+  .bar button.on{color:var(--liquid);border-color:rgba(var(--liquid-rgb),0.5)}
+
+  /* THE STAGE — two devices across the top, then the three steps, one beneath another when taller than wide and side
+     by side when wider (layout(), by the stage's own aspect) */
+  .stage{flex:1;min-height:0;width:100%;max-width:1180px;margin:0 auto;display:grid;gap:10px;padding:4px 12px calc(12px + env(safe-area-inset-bottom))}
+  .stage.tall{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr);grid-template-areas:"two" "s1" "s2" "s3"}
+  .stage.wide{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr);grid-template-areas:"two two two" "s1 s2 s3"}
+  html.wo .stage{flex:none}
+  html.wo .stage.tall{max-width:760px;grid-template-rows:none;grid-template-areas:"lede" "two" "s1" "s2" "s3"}
+  html.wo .stage.wide{grid-template-rows:auto auto auto;grid-template-areas:"lede lede lede" "two two two" "s1 s2 s3"}
+  #lede{grid-area:lede} #two{grid-area:two} #s1{grid-area:s1} #s2{grid-area:s2} #s3{grid-area:s3}
+  .lede{margin:2px auto 0;max-width:600px;text-align:center;font-size:16px;color:var(--vapour)}
+
+  .plate{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:rgba(var(--card-rgb),0.30);overflow:hidden}
+  :root[data-theme="light"] .plate{background:rgba(var(--card-rgb),0.78);box-shadow:0 1px 3px rgba(var(--wash-rgb),0.07)}
+  html.wo .plate{overflow:visible}
+  .plate > .cap{padding:0 14px 12px;text-align:center}
+
+  /* TWO DEVICES (David, 6 Dec 2026: 'the recommendation in Convo setup for two devices, one for transcription the
+     other for LLM-app voice to listen') */
+  .two{flex-direction:row;align-items:stretch;flex-wrap:wrap;padding:8px 10px;gap:6px 8px}
+  .dev{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:10px;padding:4px 6px;border-radius:10px;color:var(--foam);text-decoration:none}
+  a.dev:hover{background:rgba(var(--liquid-rgb),0.08)}
+  .dev svg{flex:none;width:clamp(26px,6vmin,40px);height:clamp(26px,6vmin,40px)}
+  .dev.rec svg{color:var(--solid)}
+  .dev.ear svg{color:var(--liquid)}
+  .dev .w{min-width:0;display:flex;flex-direction:column}
+  .dev b{font-family:var(--display);font-weight:800;font-size:clamp(1rem,3.8vmin,1.45rem);line-height:1.05}
+  .dev span{font-family:var(--mono);font-size:clamp(10.5px,1.9vmin,12.5px);line-height:1.3;letter-spacing:0.03em;color:var(--vapour-dim)}
+  .two .plus{flex:none;align-self:center;font-family:var(--display);font-weight:700;font-size:20px;color:var(--vapour-dim)}
+  .two > .cap{flex:1 1 100%;padding:0 4px 4px;text-align:center}
+  /* the talk's words beside the bar's name where there is room; on a phone step 3 says them */
+  @media (max-width:560px){ #bar-talk{display:none} }
+
+  /* A STEP: its number and name, and one press that copies what it needs; the line under says what to do with it */
+  .step{padding:0}
+  .step .big{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(4px,1.2vmin,10px);padding:10px 14px;border:none;background:none;color:var(--foam);text-align:center}
+  html.wo .step .big{flex:none;min-height:clamp(120px,18vmin,180px)}
+  .step .k{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-size:clamp(1.15rem,4.6vmin,2rem);line-height:1.05}
+  .step .n{flex:none;display:inline-grid;place-items:center;width:clamp(26px,5.4vmin,38px);height:clamp(26px,5.4vmin,38px);border-radius:50%;
+    border:1.5px solid var(--liquid);color:var(--liquid);font-family:var(--mono);font-weight:700;font-size:clamp(12px,2.6vmin,17px)}
+  .step .v{max-width:100%;font-family:var(--mono);font-size:clamp(11px,2.1vmin,14px);letter-spacing:0.02em;color:var(--vapour);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .step .say{max-width:100%;font-family:var(--body);font-style:italic;font-size:clamp(1.15rem,5.4vmin,2.2rem);line-height:1.15;color:var(--foam);overflow-wrap:anywhere}
+  .step .say i{color:var(--vapour-dim)}
+  .step .c{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 18px;border-radius:20px;background:var(--liquid);color:var(--abyss);font-family:var(--mono);font-weight:700;font-size:13px;letter-spacing:0.03em}
+  .step .c svg{width:15px;height:15px}
+  .step .s{font-family:var(--mono);font-size:clamp(10.5px,1.9vmin,12.5px);letter-spacing:0.04em;color:var(--vapour-dim);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html.wo .step .s{white-space:normal}
+  .step.done{border-color:rgba(var(--liquid-rgb),0.6)}
+  .step.done .n{background:var(--liquid);color:var(--abyss)}
+  .step pre{margin:0 14px 12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(var(--well-rgb),0.5);white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--vapour)}
+
+  /* ── the depth: drop-downs beneath the stage, shown with the words (ways:low-word 4) ── */
+  .deep{width:100%;max-width:760px;margin:6px auto 28px;padding:0 12px;display:flex;flex-direction:column;gap:8px}
+  .deep > details{border:1px solid var(--line);border-radius:12px;background:rgba(var(--card-rgb),0.30)}
+  :root[data-theme="light"] .deep > details{background:rgba(var(--card-rgb),0.78)}
+  .deep > details > summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline;padding:13px 14px;font-family:var(--mono);font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--liquid)}
+  .deep > details > summary::-webkit-details-marker{display:none}
+  .deep > details > summary::after{content:'▾';margin-left:auto;color:var(--vapour-dim)}
+  .deep > details[open] > summary::after{content:'▴'}
+  .deep > details > :not(summary){margin:0 14px 12px}
+  .deep p,.deep li{font-size:15.5px;color:var(--vapour)}
+  .deep ol{padding-left:22px}
+  .deep b{color:var(--foam)}
+  .deep .links{font-family:var(--mono);font-size:12px}
+  .deep pre{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(var(--well-rgb),0.5);white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--vapour)}
+
+  /* words in passing float over the stage, never a row of it (ways:low-word 5) */
+  .hint{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translate(-50%,8px);max-width:min(92vw,520px);margin:0;padding:10px 16px;border-radius:12px;
+    background:rgba(var(--card-hi-rgb),0.96);border:1px solid var(--line-strong);color:var(--foam);font-family:var(--mono);font-size:12.5px;line-height:1.45;text-align:center;
+    box-shadow:0 8px 30px rgba(0,0,0,0.3);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60}
+  .hint.show{opacity:1;transform:translate(-50%,0)}
+  .hint.err{border-color:var(--solid)}
+  @media (prefers-reduced-motion: reduce){ .hint{transition:none} }
+</style>
+</head>
+<body data-beach-button="off">
+<script>document.documentElement.classList.remove('no-js');</script>
+<div class="app" id="app">
+  <div class="bar">
+    <span class="dot" aria-hidden="true"></span>
+    <span class="where">set up your AI<span id="bar-talk"></span></span>
+    <span class="spacer"></span>
+    <button type="button" id="c-words" aria-pressed="false" title="the words: what each step does, and the depth beneath">show the words</button>
+    <button type="button" id="c-sea" title="the sea: the talk button, beside the dive">the talk button</button>
+    <button type="button" id="c-convo" title="convo itself: the recorder, its stack and its settings">open convo</button>
+  </div>
+
+  <main class="stage tall" id="stage">
+    <h1 class="sr">Set up your AI for a talk</h1>
+    <p class="lede wds" id="lede">Three pastes, once. After that, the talk’s two words are all your AI needs: it reads the talk as it is written onto the beach, keeps quiet, and answers when you ask it.</p>
+
+    <section class="plate two" id="two" aria-label="two devices: one records the talk, your AI listens on the other">
+      <a class="dev rec" href="/sea" title="the talk button on the sea, or convo itself">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="currentColor" d="M12 13.2a2 2 0 0 0 2-2V8.6a2 2 0 1 0-4 0v2.6a2 2 0 0 0 2 2z"/><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M9 11.2a3 3 0 0 0 6 0M12 14.3v1.6"/></svg>
+        <span class="w"><b>one records</b><span>the talk button</span></span>
+      </a>
+      <span class="plus" aria-hidden="true">+</span>
+      <div class="dev ear">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M9.4 12h.01M12 9.4v5.2M14.6 10.6v2.8"/></svg>
+        <span class="w"><b>one listens</b><span>your AI, in voice</span></span>
+      </div>
+      <p class="cap wds">Best with two devices. One on the table records the talk: the talk button on <a href="/sea">the sea</a>, or <a href="/convo">convo</a> itself. Your AI listens on the other, in its voice mode, so neither takes the other’s microphone, and a phone does not put the recording to sleep while its AI talks. One device works too: record on it, and ask your AI in a text chat now and then.</p>
+    </section>
+
+    <section class="plate step" id="s1" aria-labelledby="s1-k">
+      <button type="button" class="big" id="b1" data-copy="t1">
+        <span class="k" id="s1-k"><span class="n">1</span>connect, once</span>
+        <span class="v" id="t1">https://bsp.hermitcrab.me/mcp/v1</span>
+        <span class="c"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 3h9a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v11h9V9z"/></svg>copy</span>
+        <span class="s" id="b1-s">add it to your AI as a connector</span>
+      </button>
+      <p class="cap wds">The beach’s address, for your AI to read the talk with. In Claude: Customize → Connectors, press + Add, then Add custom connector; name it beach, paste the address, press Add, and if it asks how to connect, choose No sign in. Other apps take the same address: <a href="/connect">/connect</a> walks each one.</p>
+    </section>
+
+    <section class="plate step" id="s2" aria-labelledby="s2-k">
+      <button type="button" class="big" id="b2" data-copy="t2">
+        <span class="k" id="s2-k"><span class="n">2</span>tell it, once</span>
+        <span class="v">what two words mean</span>
+        <span class="c"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 3h9a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v11h9V9z"/></svg>copy</span>
+        <span class="s" id="b2-s">paste it into its instructions</span>
+      </button>
+      <pre class="wds" id="t2"></pre>
+      <p class="cap wds">Paste it where your AI keeps what it should always know: in Claude, Settings → Profile, the preferences it considers in every chat, or a project’s instructions; in ChatGPT, Personalization, its custom instructions.</p>
+    </section>
+
+    <section class="plate step" id="s3" aria-labelledby="s3-k">
+      <button type="button" class="big" id="b3" data-copy="t3">
+        <span class="k" id="s3-k"><span class="n">3</span>at the table</span>
+        <span class="say" id="t3-show">“orientate yourself: <i>the two words</i>”</span>
+        <span class="c"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 3h9a2 2 0 0 1 2 2v11h-2V5H8zM5 7h9a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v11h9V9z"/></svg>copy</span>
+        <span class="s" id="b3-s">say it to your AI, in voice</span>
+      </button>
+      <span class="sr" id="t3"></span>
+      <p class="cap wds" id="s3-cap">Press talk on the sea, or record in convo: the talk’s two words appear under the button. Say them to your AI with “orientate yourself”, and it reads the talk once, then keeps up as it is written. Ask it “what do you think?” whenever you want it in; if it talks too much in voice, mute it between questions.</p>
+    </section>
+  </main>
+
+  <section class="deep wds" id="deep" aria-label="more">
+    <details data-k="apps"><summary>connecting, app by app</summary>
+      <p><b>Claude</b> (the app or claude.ai): Customize → Connectors, press <b>+ Add</b>, then <b>Add custom connector</b>. Name it <b>beach</b>, paste <code>https://bsp.hermitcrab.me/mcp/v1</code>, press <b>Add</b>, and choose <b>No sign in</b> if it asks. A connector added on the web is there in the phone app too.</p>
+      <p><b>ChatGPT</b> takes the same address as a connector with developer mode on, and the other apps take it in their settings: <a href="/connect">/connect</a> walks each one.</p>
+      <p>With your own handle on the beach, connect it as you (<a href="/connect">/connect</a>, Medium) and your AI also keeps its own reading of the talk in its own mirror, as the law of every convo says; without one it keeps that reading in its own chat.</p>
+    </details>
+    <details data-k="say"><summary>the instruction, in full</summary>
+      <pre id="t2-full"></pre>
+      <p class="cap">The same text step 2 copies. It names the beach, the talk’s blocks and the law of every convo, <a href="/eye/function:convo">function:convo</a>, which says the rest.</p>
+    </details>
+    <details data-k="two"><summary>why two devices</summary>
+      <p>A phone gives its microphone to one thing at a time, and puts a page in the background to sleep. So the device that records keeps the talk page open on the table, and your AI listens on another, in voice mode: when you ask it something, it reads the newest words of the talk and answers out loud, as one person at the table.</p>
+      <p>Voice mode with a connector is new: if your AI cannot reach the beach in voice, say “orientate yourself” and the two words in a text chat first, then switch that chat to voice.</p>
+    </details>
+    <details data-k="plain"><summary>without the connector</summary>
+      <p>An AI that can read the web reads the same blocks at a plain address: <code>https://beach.happyseaurchin.com/.well-known/pscale-beach?block=stack:convo:&lt;the-two-words&gt;</code>, adding <code>&amp;spindle=1.1</code> for the newest words. Some cache what they read: add <code>&amp;fresh=</code> and a new number each time.</p>
+    </details>
+    <details data-k="law"><summary>the law, and where convo comes from</summary>
+      <p class="links"><a href="/eye/function:convo">the law of every convo</a> · <a href="/convo">convo</a> · <a href="/sea">the sea</a> · <a href="/convo-app">the proposal</a> · <a href="/connect">connect your AI</a></p>
+    </details>
+  </section>
+  <noscript><p style="text-align:center;font-family:var(--mono);color:var(--vapour-dim)">This page copies with JavaScript: the address to connect is https://bsp.hermitcrab.me/mcp/v1.</p></noscript>
+</div>
+<p class="hint" id="hint" role="status"></p>
+<script>
+(function(){
+'use strict';
+/* ─────────────────────────────────────────────────────────────────────────────
+ * /convo-setup — an AI set up once for any talk (David, 6 Dec 2026: 'a page
+ * which explains how to set it up … it shouldn't be excessive … if it's just
+ * got a couple of sections that you just put this in, copy and paste this in.
+ * So that the LLM can orientate itself in voice mode to follow a convo';
+ * then 'the recommendation in Convo setup for two devices, one for
+ * transcription the other for LLM-app voice to listen').
+ *
+ * Three steps, each one press that copies: the beach's connector address; a
+ * standing instruction saying what two words mean (the law of every convo,
+ * function:convo on the beach, says the rest, and the AI reads it once); and
+ * the line to say at the table, with the talk's own two words where the page
+ * is opened with ?talk=<words> (the sea's 'set up your AI' passes them).
+ * Writes nothing anywhere and reads nothing from the beach.
+ *
+ * Cut the low-word way (ways:low-word on the beach; /group its reference):
+ * one screen of plates, the words behind 'show the words' under options,
+ * kept on the device as convo-setup:words, the depth in drop-downs, an
+ * opened one remembered as convo-setup:open.
+ * ───────────────────────────────────────────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch(e){} },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+const BEACH = 'https://beach.happyseaurchin.com';
+/* a talk's name, as /convo makes it: two words joined by a hyphen */
+const wordsOf = v => String(v || '').toLowerCase().trim().replace(/^convo[-:]/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+const TALK = wordsOf(new URLSearchParams(location.search).get('talk') || '');
+const spoken = w => w.replace(/-/g, ' ');
+
+/* the standing instruction (function:convo 1 and 3, in the fewest words an AI's instructions hold) */
+const INSTRUCTION = [
+  'Talks on the beach: when I say "orientate yourself" and two words, the two words name a talk being written onto the beach as it is said, at ' + BEACH + '.',
+  '1. Read the law of every talk, once: with the beach connector, bsp(agent_id="' + BEACH + '", block="function:convo", spindle="0").',
+  '2. Read the talk whole, once: block "stack:convo:<the two words joined by a hyphen>", spindle "0". An older talk may stand as "stack:convo-<the two words>".',
+  '3. After that, each time I speak to you, read only what is new: the same block at spindle "1.1", pscale_attention -3.',
+  '4. Listen in silence. Until I ask what you think, or ask you by name, say nothing about the talk (in voice, one word: "listening").',
+  '5. When I ask, read the newest words first, then answer short and plain, as one person at the table, to people by name, never reading the record aloud.',
+  'Without the connector, read the same blocks at ' + BEACH + '/.well-known/pscale-beach?block=<the block>&spindle=<the address>, adding &fresh=<a new number> so nothing is cached.'
+].join('\n');
+$('t2').textContent = INSTRUCTION;
+$('t2-full').textContent = INSTRUCTION;
+/* the line at the table: the talk's own words where they came with the address */
+const LINE = 'Orientate yourself: ' + (TALK ? spoken(TALK) : 'the two words') + '.';
+$('t3').textContent = LINE;
+if (!TALK) $('b3').querySelector('.c').classList.add('hidden');
+if (TALK){
+  $('t3-show').textContent = '“orientate yourself: ' + spoken(TALK) + '”';
+  $('bar-talk').innerHTML = ' · <b></b>'; $('bar-talk').firstElementChild.textContent = spoken(TALK);
+  $('s3-cap').textContent = 'The talk “' + spoken(TALK) + '” is recording. Say it to your AI with “orientate yourself”, and it reads the talk once, then keeps up as it is written. Ask it “what do you think?” whenever you want it in; if it talks too much in voice, mute it between questions.';
+  $('c-convo').title = 'convo itself, at the talk “' + spoken(TALK) + '”';
+}
+
+/* ── words in passing float (ways:low-word 5) ── */
+let hintTimer = 0;
+function hint(t, err){
+  const h = $('hint'); h.textContent = t; h.className = 'hint show' + (err ? ' err' : '');
+  clearTimeout(hintTimer); hintTimer = setTimeout(() => { h.className = 'hint'; }, err ? 7000 : 3800);
+}
+
+/* ── one press copies; where the browser will not, the words open with the text selected, to copy by hand ── */
+async function copy(text){
+  try { if (navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(text); return true; } } catch(e){}
+  try {
+    const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0'; document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch(e){ return false; }
+}
+const SAID = {
+  b1: ['copied: add it to your AI as a custom connector, named beach', 'copied: now add it as a connector'],
+  b2: ['copied: paste it into your AI’s instructions', 'copied: now paste it into its instructions'],
+  b3: ['copied: say it to your AI, or paste it into a chat', 'copied: say it to your AI']
+};
+document.querySelectorAll('.step .big').forEach(b => b.addEventListener('click', async () => {
+  const id = b.id, text = $(b.dataset.copy).textContent;
+  /* no talk named: its two words are where the talk is recorded */
+  if (id === 'b3' && !TALK){ hint('the two words appear under the talk button on the sea, and on convo, once a talk is recording'); return; }
+  if (await copy(text)){
+    b.closest('.step').classList.add('done');
+    $(id + '-s').textContent = SAID[id][1];
+    hint(SAID[id][0]);
+  } else {
+    if (!WORDS_ON){ WORDS_ON = true; store.set('convo-setup:words', '1'); paintWords(); }
+    const el = id === 'b2' ? $('t2') : $(b.dataset.copy);
+    const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    hint('selected: copy it from here', true);
+  }
+}));
+$('c-sea').addEventListener('click', () => { location.href = '/sea'; });
+$('c-convo').addEventListener('click', () => { location.href = '/convo' + (TALK ? '?talk=' + encodeURIComponent(TALK) : ''); });
+
+/* ── the low-word screen (ways:low-word): the words behind 'show the words' under options, kept on the device; the
+   depth in drop-downs, an opened one remembered; the stage re-laid by its own aspect, never by a breakpoint ── */
+let WORDS_ON = store.get('convo-setup:words') === '1';
+function layout(){
+  const st = $('stage');
+  let wide;
+  if (!WORDS_ON){ const r = st.getBoundingClientRect(); wide = r.width >= r.height; }
+  else { const bar = document.querySelector('.bar'); wide = innerWidth >= innerHeight - (bar ? bar.offsetHeight : 0); }
+  st.classList.toggle('wide', wide); st.classList.toggle('tall', !wide);
+}
+function paintWords(){
+  document.documentElement.classList.toggle('wo', WORDS_ON);
+  const b = $('c-words');
+  b.textContent = WORDS_ON ? 'hide the words' : 'show the words';
+  b.setAttribute('aria-pressed', WORDS_ON ? 'true' : 'false'); b.classList.toggle('on', WORDS_ON);
+  layout();
+}
+$('c-words').addEventListener('click', () => { WORDS_ON = !WORDS_ON; if (WORDS_ON) store.set('convo-setup:words', '1'); else store.del('convo-setup:words'); paintWords(); });
+const OPENED = new Set((store.get('convo-setup:open') || '').split(',').filter(Boolean));
+document.querySelectorAll('#deep details[data-k]').forEach(d => {
+  if (OPENED.has(d.dataset.k)) d.open = true;
+  d.addEventListener('toggle', () => {
+    if (d.open) OPENED.add(d.dataset.k); else OPENED.delete(d.dataset.k);
+    if (OPENED.size) store.set('convo-setup:open', Array.from(OPENED).join(',')); else store.del('convo-setup:open');
+  });
+});
+window.addEventListener('resize', layout);
+paintWords();
+if (window.siteDoors) try { siteDoors({ here: 'convo-setup', site: true }); } catch(e){}
+})();
+</script>
+</body>
+</html>
