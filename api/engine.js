@@ -129,7 +129,7 @@ export function thingTerms(lawBlock, fallback) {
     const t = typeof n === 'string' ? n : typeof n._ === 'string' ? n._ : '';
     const m = /^ticket:\s*([^—]*)/i.exec(String(t).trim());
     // a line with lines beneath it is rewritten at its underscore, so nothing beneath it is lost
-    if (m && path) { found = { ...ticketTerms(m[1], fallback), at: addressOf(path) + (typeof n === 'string' ? '' : '0') }; return; }
+    if (m && path) { found = { ...ticketTerms(m[1], fallback), at: addressOf(path) + (typeof n === 'string' ? '' : '0'), line: String(t).trim() }; return; }
     if (n && typeof n === 'object') for (const k of Object.keys(n)) if (/^[1-9]$/.test(k)) walk(n[k], path + k);
   })(lawBlock, '');
   return found;
