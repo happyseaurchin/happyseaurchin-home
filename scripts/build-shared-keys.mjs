@@ -36,17 +36,18 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
 const VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
 const PLUG = 'https://beach.happyseaurchin.com/button/game.js';
+const ROOM = 'https://beach.happyseaurchin.com/button/room.js';   // the room plug: own phones, played live (ways:plug 2)
 const LANE = 'arcade-games.1';
 const WORD = 'upload these games, integrate into beach arcade and game on happyseaurchin';
 
 const GAMES = {
   tank: {
     title: 'Tank', sha: '68facc98b4da043e360ae4a35168bd16582c68a3480e1afd1f5254c399e2131c', bytes: 65860,
-    what: 'Tank: one tank, its keys shared out among everyone at one screen: the tracks, the turret and cannon, the machine gun. Hold off six waves of soldiers, tanks and bunkers, one to ten of you round a phone or tablet. happyseaurchin\'s game, built by keel.'
+    what: 'Tank: one tank\'s keys shared out among a team: the tracks, the turret and cannon, the machine gun. Each of you on your own phone, several tanks in one field (Battle, or together against six waves), or all round one screen. happyseaurchin\'s game, built by keel.'
   },
   warlock: {
     title: 'Warlock', sha: '10da5d9aad97698b855a6b97fd29bb5d25db04cdbbc4ea7911d081827f3db5a7', bytes: 61329,
-    what: 'Warlock: one warlock in rooms full of monsters, its keys shared out among everyone at one screen: moving, facing, the sword and the bow. Break the glowing nests and clear room after room, one to twelve of you round a phone or tablet. happyseaurchin\'s game, built by keel.'
+    what: 'Warlock: one warlock\'s keys shared out among a team: moving, facing, the sword and the bow. Each of you on your own phone, several warlocks in the same rooms breaking the nests together, or all round one screen. happyseaurchin\'s game, built by keel.'
   }
 };
 const FONTS = {   // the decoded woff2 files, as Follower's page (games/follower/game.html) carries them
@@ -92,7 +93,9 @@ const faces = Object.entries(FONTS).map(([family, want]) => {
 
 /* ── the changes, each applied once ── */
 const BEACH_SIDE = readFileSync(join(ROOT, 'scripts', 'shared-keys-beach.js'), 'utf8').trim();
-if (/<\/script/i.test(BEACH_SIDE)) fail('scripts/shared-keys-beach.js says </script, which would end its own tag');
+const MANY = readFileSync(join(ROOT, 'scripts', 'shared-keys-' + GAME + '-many.js'), 'utf8').trim();
+const PHONES = readFileSync(join(ROOT, 'scripts', 'shared-keys-phones.js'), 'utf8').trim();
+for (const [f, t] of [['shared-keys-beach.js', BEACH_SIDE], ['shared-keys-' + GAME + '-many.js', MANY], ['shared-keys-phones.js', PHONES]]) if (/<\/script/i.test(t)) fail('scripts/' + f + ' says </script, which would end its own tag');
 const STYLE = `<style>
 /* the beach's side (lane ${LANE}, scripts/build-shared-keys.mjs): the keep, the name, the board */
 .keepB{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
@@ -122,6 +125,7 @@ const SHEET = `<div id="boardSheet" class="panel off" role="dialog" aria-label="
 
 <script src="${VOICE}"></script>
 <script src="${PLUG}" data-game="${GAME}"></script>
+<script src="${ROOM}" data-game="${GAME}"></script>
 `;
 const CHANGES = [
   ['the Google Fonts lines, as the two faces inline',
@@ -132,9 +136,9 @@ const CHANGES = [
     '<div class="row"><button id="start" class="btn main wide">Deal the keys</button><button id="boardBtn" class="btn">Board</button></div>'],
   ['a place for the keep, above the results\' buttons', '  <div class="row"><button id="again" class="btn main">Again, same keys</button>',
     '  <div id="keepBox"></div>\n  <div class="row"><button id="again" class="btn main">Again, same keys</button>'],
-  ['the Board sheet and the beach\'s two tags, before the page\'s own scripts', '<script>/* Shared keys: a game\'s controls as a tree of bundles',
+  ['the Board sheet and the beach\'s three tags, before the page\'s own scripts', '<script>/* Shared keys: a game\'s controls as a tree of bundles',
     SHEET + '<script>/* Shared keys: a game\'s controls as a tree of bundles'],
-  ['the beach\'s side, the last script on the page', '</script>\n</body>\n</html>', '</script>\n<script>\n' + BEACH_SIDE + '\n</script>\n</body>\n</html>']
+  ['own phones and the beach\'s side, the last scripts on the page', '</script>\n</body>\n</html>', '</script>\n<script>\n' + MANY + '\n</script>\n<script>\n' + PHONES + '\n</script>\n<script>\n' + BEACH_SIDE + '\n</script>\n</body>\n</html>']
 ];
 let html = page;
 for (const [name, from, to] of CHANGES) {
@@ -153,7 +157,7 @@ writeFileSync(join(dir, 'index.html'), framePage({ game: GAME, title: META.title
 const listPath = join(ROOT, 'games', 'list.json'), list = JSON.parse(readFileSync(listPath, 'utf8'));
 const entry = { game: GAME, title: META.title, what: META.what, by: 'happyseaurchin', page: SITE + '/games/' + GAME, law: 'function:' + GAME, room: 'pool:' + GAME,
   files: 'files:' + GAME, sha256: META.sha, bytes: META.bytes, hosted: sha256(hosted), thread: 'spine:' + GAME + '-plug', plugged: '2026-12-06',
-  fee: 'free — happyseaurchin\'s own game, built by keel, on his own site; no ticket asked (lane ' + LANE + ', 6 Dec 2026, at his word in chat to weft: \'' + WORD + '\'). Hosted with its fonts inline and a board a stop of claims (games-' + GAME + '.md); its family\'s checks passed, the Arcade\'s engine checks not being its shape (many hands at one screen, not a finish)' };
+  fee: 'free — happyseaurchin\'s own game, built by keel, on his own site; no ticket asked (lane ' + LANE + ', 6 Dec 2026, at his word in chat to weft: \'' + WORD + '\'). Hosted with its fonts inline, a board a stop of claims, and own phones over the room plug, several ' + GAME + 's with a team on each (games-' + GAME + '.md); its family\'s checks passed, the Arcade\'s engine checks not being its shape (many hands on one body, not a finish)' };
 const at = list.findIndex((g) => g.game === GAME);
 if (at >= 0) list[at] = entry; else list.push(entry);
 writeFileSync(listPath, JSON.stringify(list, null, 2) + '\n');

@@ -160,6 +160,7 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
 
 <script src="https://beach.happyseaurchin.com/button/voice.js"></script>
 <script src="https://beach.happyseaurchin.com/button/game.js" data-game="tank"></script>
+<script src="https://beach.happyseaurchin.com/button/room.js" data-game="tank"></script>
 <script>/* Shared keys: a game's controls as a tree of bundles, cut for however many people are
    playing, and shared among them, dealt at random or chosen. Pure, no DOM. */
 (function (root) {
@@ -1033,6 +1034,1104 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
   layout(); renderHome(); show('home');
   requestAnimationFrame(frame);
   window.__keys = { get R() { return R; }, get D() { return D; }, set, G, K };
+})();
+</script>
+<script>
+/* TANK, MANY TANKS — the world for play across phones (lane arcade-games.1, 6 Dec 2026, at David's word: 'Multiple
+ * players across different devices is the main idea. And with both, different warlocks, different tanks with different
+ * teams of players'). keel's Tank (games:keel 9.96) holds one tank; this is the same world with one to four, each the
+ * body of a team whose players hold its keys on their own phones. Its rules, physics, waves, drawing and numbers are
+ * keel's, forked here so keel's one-screen game stands as built; what is new is the many: every body steered by the
+ * keys its team holds, the enemy aiming at the nearest tank, tanks that shoulder each other, and two modes. BATTLE: the
+ * tanks against each other on keel's field, a shell 2 armour and the machine gun 0.15 a round, repair crates now and
+ * then, the last tank standing (five minutes, then the most armour). WAVES: every tank together against keel's six
+ * waves, grown with the number of tanks, no tank hurting another. It runs on the host's phone alone (whoever pressed
+ * Start); every other phone draws it from snap(), through view() and setView(). Pure world and drawing, no page. */
+(function (root) {
+  'use strict';
+  const K = root.Keys;
+  const TAU = Math.PI * 2, W = 100, H = 100;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const wrap = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
+  const r2 = (v) => Math.round(v * 100) / 100;
+
+  const TEAMS = [
+    { name: 'Green', hull: '#5d6b34', top: '#7d8c46', ink: '#9fd36a' },
+    { name: 'Sand', hull: '#8b7443', top: '#b59a5f', ink: '#ffcf7a' },
+    { name: 'Blue', hull: '#3d5878', top: '#5b7fa8', ink: '#7ab8ff' },
+    { name: 'Violet', hull: '#5b4a7a', top: '#7d68a6', ink: '#c3a8ff' }
+  ];
+  const MODES = [['battle', 'Battle', 'Your tanks against each other: the last tank standing wins.'], ['waves', 'Waves', 'Every tank together against six waves of soldiers, tanks and bunkers.']];
+  const WAVES = [
+    { inf: 8, tanks: 0, bunkers: 0 }, { inf: 10, tanks: 0, bunkers: 1 }, { inf: 12, tanks: 1, bunkers: 0 },
+    { inf: 16, tanks: 1, bunkers: 1 }, { inf: 18, tanks: 2, bunkers: 0 }, { inf: 22, tanks: 3, bunkers: 0 }
+  ];
+  const POINTS = { inf: 1, tank: 5, bunker: 3 };
+  const SHELL = 2, BULLET = 0.15, KO = 5, BATTLE_SECS = 300;
+  const KINDS = ['inf', 'tank', 'bunker'], SHOTS = ['shell', 'mg', 'bullet', 'eshell'], FX = ['boom', 'spark', 'dust', 'mend', 'wreck'];
+
+  /* where the tanks start: in battle round the field facing its middle, in waves side by side at the foot facing up */
+  function spawns(n, mode) {
+    if (mode === 'waves') return Array.from({ length: n }, (_, i) => ({ x: 50 + (i - (n - 1) / 2) * 13, y: 84, th: -Math.PI / 2 }));
+    const at = n === 2 ? [[18, 82], [82, 18]] : n === 3 ? [[50, 86], [14, 22], [86, 22]] : [[16, 84], [84, 16], [84, 84], [16, 16]];
+    return at.slice(0, n).map(([x, y]) => ({ x, y, th: Math.atan2(50 - y, 50 - x) }));
+  }
+
+  function World(opt, seed, teams, mode) {
+    const rng = this.rng = K.mulberry32((seed >>> 0) || 1);
+    this.opt = Object.assign({ turret: 'free', mg: 'free' }, opt || {});
+    this.teams = (teams && teams.length ? teams : [0]).slice(0, 4);
+    this.mode = this.teams.length > 1 && mode === 'battle' ? 'battle' : 'waves';
+    this.t = 0; this.over = false; this.won = false; this.winner = -1; this.nid = 0;
+    const n = this.teams.length, st = spawns(n, this.mode);
+    this.ps = st.map((s, i) => ({ i, team: this.teams[i], x: s.x, y: s.y, th: s.th, tur: 0, mg: 0, v: 0, w: 0, hp: 12, max: 12, reload: 0, mgCool: 0, flash: 0, mflash: 0, hurt: 0, trL: 0, trR: 0, dead: false, at: 0, score: 0, lastMark: null }));
+    this.rocks = []; this.walls = [];
+    const clear = (x, y, d) => st.some((s) => Math.hypot(x - s.x, y - s.y) < d);
+    for (let tries = 0; this.rocks.length < 6 && tries < 500; tries++) {
+      const r = 2.5 + rng() * 3, x = 10 + rng() * 80, y = 10 + rng() * 80;
+      if (clear(x, y, 18)) continue;
+      if (this.rocks.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + r + 9)) continue;
+      this.rocks.push({ x, y, r, seed: Math.floor(rng() * 1e6) });
+    }
+    for (let tries = 0; this.walls.length < 3 && tries < 500; tries++) {
+      const horiz = rng() < 0.55, len = 9 + rng() * 7, x = 14 + rng() * 72, y = 14 + rng() * 72;
+      const r = horiz ? [x - len / 2, y - 1.3, x + len / 2, y + 1.3] : [x - 1.3, y - len / 2, x + 1.3, y + len / 2];
+      if (clear(x, y, 22)) continue;
+      if (this.rocks.some((q) => q.x > r[0] - q.r - 6 && q.x < r[2] + q.r + 6 && q.y > r[1] - q.r - 6 && q.y < r[3] + q.r + 6)) continue;
+      if (this.walls.some((w) => !(r[2] + 6 < w[0] || r[0] - 6 > w[2] || r[3] + 6 < w[1] || r[1] - 6 > w[3]))) continue;
+      this.walls.push(r);
+    }
+    this.enemies = []; this.shots = []; this.fx = []; this.marks = []; this.pickups = [];
+    this.wave = 0; this.waveOn = false; this.next = 2.5; this.queue = []; this.waves = WAVES.length; this.crate = 12;
+    this.kills = { inf: 0, tank: 0, bunker: 0 }; this.credits = []; this.events = [];
+  }
+  World.prototype.alive = function () { return this.ps.filter((p) => !p.dead); };
+  World.prototype.blocked = function (x, y, pad) {
+    pad = pad || 0;
+    for (const q of this.rocks) if (Math.hypot(x - q.x, y - q.y) < q.r + pad) return true;
+    for (const w of this.walls) if (x > w[0] - pad && x < w[2] + pad && y > w[1] - pad && y < w[3] + pad) return true;
+    return false;
+  };
+  World.prototype.collide = function (b, r) {
+    let hit = false;
+    for (const q of this.rocks) {
+      const dx = b.x - q.x, dy = b.y - q.y, d = Math.hypot(dx, dy), m = q.r + r;
+      if (d < m && d > 1e-6) { b.x = q.x + dx / d * m; b.y = q.y + dy / d * m; hit = true; }
+    }
+    for (const w of this.walls) {
+      const cx = clamp(b.x, w[0], w[2]), cy = clamp(b.y, w[1], w[3]), dx = b.x - cx, dy = b.y - cy, d = Math.hypot(dx, dy);
+      if (d < r) {
+        if (d > 1e-6) { b.x = cx + dx / d * r; b.y = cy + dy / d * r; }
+        else { const l = b.x - w[0], rr = w[2] - b.x, u = b.y - w[1], dn = w[3] - b.y, m = Math.min(l, rr, u, dn); if (m === l) b.x = w[0] - r; else if (m === rr) b.x = w[2] + r; else if (m === u) b.y = w[1] - r; else b.y = w[3] + r; }
+        hit = true;
+      }
+    }
+    if (b.x < r) { b.x = r; hit = true; } if (b.x > W - r) { b.x = W - r; hit = true; }
+    if (b.y < r) { b.y = r; hit = true; } if (b.y > H - r) { b.y = H - r; hit = true; }
+    return hit;
+  };
+  World.prototype.nearest = function (x, y) {
+    let best = null, bd = Infinity;
+    for (const p of this.ps) { if (p.dead) continue; const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }
+    return best;
+  };
+  World.prototype.edgeSpot = function () {
+    const rng = this.rng;
+    for (let k = 0; k < 40; k++) {
+      const e = Math.floor(rng() * 4), u = 6 + rng() * 88;
+      const s = e === 0 ? [u, 2] : e === 1 ? [98, u] : e === 2 ? [u, 98] : [2, u];
+      if (this.ps.some((p) => !p.dead && Math.hypot(s[0] - p.x, s[1] - p.y) < 40) || this.blocked(s[0], s[1], 5)) continue;
+      return s;
+    }
+    return [50, 3];
+  };
+  /* keel's waves, grown with the tanks: half as many soldiers again for each tank past the first, and more tanks */
+  World.prototype.startWave = function () {
+    const n = this.ps.length, base = WAVES[this.wave], rng = this.rng; this.wave++; this.waveOn = true;
+    const wv = { inf: Math.round(base.inf * (1 + 0.5 * (n - 1))), tanks: Math.round(base.tanks * (1 + 0.6 * (n - 1))), bunkers: Math.min(4, base.bunkers * n) };
+    this.events.push({ t: this.t, kind: 'wave', n: this.wave });
+    for (let b = 0; b < wv.bunkers; b++) {
+      for (let k = 0; k < 80; k++) {
+        const x = 12 + rng() * 76, y = 10 + rng() * 40;
+        if (this.ps.some((p) => Math.hypot(x - p.x, y - p.y) < 30) || this.blocked(x, y, 7) || this.enemies.some((e) => !e.dead && Math.hypot(e.x - x, e.y - y) < 12)) continue;
+        this.enemies.push({ id: ++this.nid, kind: 'bunker', x, y, hp: 2, max: 2, tur: Math.PI / 2, cool: 2 + rng() * 2, flash: 0, hit: 0 });
+        break;
+      }
+    }
+    for (let k = 0; k < wv.tanks; k++) this.queue.push({ t: this.t + 1.5 + k * 6 / Math.max(1, n * 0.75), kind: 'tank' });
+    let left = wv.inf, tt = this.t + 0.6;
+    while (left > 0) { const m = Math.min(left, 3 + Math.floor(rng() * 2)); this.queue.push({ t: tt, kind: 'squad', n: m }); left -= m; tt += (2.2 + rng() * 1.6) / Math.sqrt(n); }
+    this.queue.sort((a, b) => a.t - b.t);
+  };
+  World.prototype.spawn = function (q) {
+    const rng = this.rng, s = this.edgeSpot(), aim = this.nearest(s[0], s[1]) || { x: 50, y: 50 }, a = Math.atan2(aim.y - s[1], aim.x - s[0]);
+    if (q.kind === 'tank') { this.enemies.push({ id: ++this.nid, kind: 'tank', x: s[0], y: s[1], th: a, tur: a, hp: 3, max: 3, cool: 3 + rng() * 2, side: rng() < 0.5 ? -1 : 1, flash: 0, hit: 0 }); return; }
+    for (let i = 0; i < q.n; i++) this.enemies.push({ id: ++this.nid, kind: 'inf', x: clamp(s[0] + (rng() - 0.5) * 6, 2, 98), y: clamp(s[1] + (rng() - 0.5) * 6, 2, 98), hp: 1, speed: 5 + rng() * 2.5, range: 18 + rng() * 10, cool: 2 + rng() * 2, face: 0, flash: 0, step: rng() * 10 });
+  };
+  World.prototype.credit = function (by, keys, pts, kind, how) {
+    const p = this.ps[by]; if (!p) return;
+    p.score += pts;
+    this.credits.push({ t: this.t, body: by, keys: keys.slice(), pts, kind, how });
+  };
+  World.prototype.kill = function (e, by, keys, how) {
+    e.dead = true; e.at = this.t;
+    this.kills[e.kind]++;
+    this.credit(by, keys, POINTS[e.kind], e.kind, how);
+    if (e.kind === 'inf') this.fx.push({ kind: 'dust', x: e.x, y: e.y, t: this.t, life: 0.7 });
+    else {
+      this.boom(e.x, e.y, e.kind === 'tank' ? 7 : 6);
+      this.fx.push({ kind: 'wreck', x: e.x, y: e.y, th: e.th || 0, big: e.kind === 'tank', t: this.t, life: 18 });
+      this.pickups.push({ x: e.x, y: e.y + 0.1, t: this.t });
+    }
+  };
+  World.prototype.boom = function (x, y, r) { this.fx.push({ kind: 'boom', x, y, r, t: this.t, life: 0.55 }); };
+  World.prototype.spark = function (x, y) { this.fx.push({ kind: 'spark', x, y, t: this.t, life: 0.18 }); };
+  World.prototype.explode = function (s) {
+    this.boom(s.x, s.y, s.own ? 5 : 4);
+    if (!s.own) return;
+    for (const e of this.enemies) if (!e.dead && e.kind === 'inf' && Math.hypot(e.x - s.x, e.y - s.y) < 5) this.kill(e, s.by, [s.key], 'shell');
+  };
+  /* a tank hurt: by an enemy (by < 0), or in battle by another tank, which is credited the armour it took and five for
+     the tank it knocks out */
+  World.prototype.hurtTank = function (p, dmg, by, key) {
+    if (p.dead) return;
+    const took = Math.min(p.hp, dmg);
+    p.hp -= dmg; p.hurt = 0.3;
+    if (by >= 0 && by !== p.i) this.credit(by, [key], took, 'armour', key === 'mf' ? 'mg' : 'shell');
+    if (p.hp <= 0) {
+      p.hp = 0; p.dead = true; p.at = this.t; this.boom(p.x, p.y, 9);
+      this.fx.push({ kind: 'wreck', x: p.x, y: p.y, th: p.th, big: true, t: this.t, life: 60 });
+      this.events.push({ t: this.t, kind: 'out', body: p.i, by });
+      if (by >= 0 && by !== p.i) this.credit(by, [key], KO, 'knock-out', 'shell');
+    }
+  };
+  World.prototype.step = function (dt, keysOf) {
+    this.t += dt;
+    const rng = this.rng, battle = this.mode === 'battle';
+    if (!this.over) {
+      for (const p of this.ps) {
+        if (p.dead) continue;
+        const keys = (keysOf && keysOf[p.i]) || {}, on = (k) => !!keys[k];
+        const L = (on('lt+') ? 1 : 0) - (on('lt-') ? 1 : 0), R = (on('rt+') ? 1 : 0) - (on('rt-') ? 1 : 0);
+        const tv = (L + R) / 2 * 15, tw = (L - R) / 2 * 1.8;
+        p.v += (tv - p.v) * Math.min(1, dt * 5); p.w += (tw - p.w) * Math.min(1, dt * 7);
+        p.trL += (p.v + p.w * 2.6) * dt; p.trR += (p.v - p.w * 2.6) * dt;
+        p.th = wrap(p.th + p.w * dt);
+        p.x += Math.cos(p.th) * p.v * dt; p.y += Math.sin(p.th) * p.v * dt;
+        if (this.collide(p, 4)) p.v *= 0.6;
+        if (Math.abs(p.v) > 1 || Math.abs(p.w) > 0.3) {
+          if (!p.lastMark || Math.hypot(p.x - p.lastMark[0], p.y - p.lastMark[1]) > 1.3) { this.marks.push([p.x, p.y, p.th, this.t]); p.lastMark = [p.x, p.y]; if (this.marks.length > 400) this.marks.shift(); }
+        }
+        if (this.opt.turret === 'free') p.tur = wrap(p.tur + ((on('tr') ? 1 : 0) - (on('tl') ? 1 : 0)) * 1.5 * dt); else p.tur = 0;
+        if (this.opt.mg === 'free') p.mg = clamp(p.mg + ((on('mr') ? 1 : 0) - (on('ml') ? 1 : 0)) * 1.6 * dt, -0.61, 0.61); else p.mg = 0;
+        p.reload -= dt; p.flash -= dt; p.mflash -= dt; p.hurt -= dt;
+        if (on('fire') && p.reload <= 0) {
+          const a = p.th + p.tur, mx = p.x + Math.cos(a) * 6.6, my = p.y + Math.sin(a) * 6.6;
+          this.shots.push({ kind: 'shell', x: mx, y: my, vx: Math.cos(a) * 62, vy: Math.sin(a) * 62, life: 1.25, key: 'fire', own: true, by: p.i });
+          p.reload = 1.15; p.flash = 0.12; p.x -= Math.cos(a) * 0.35; p.y -= Math.sin(a) * 0.35;
+        }
+        if (this.opt.mg !== 'off' && on('mf')) {
+          p.mgCool -= dt;
+          if (p.mgCool <= 0) {
+            const a = p.th + p.mg + (rng() - 0.5) * 0.06, fx = p.x + Math.cos(p.th) * 4.4, fy = p.y + Math.sin(p.th) * 4.4;
+            this.shots.push({ kind: 'mg', x: fx, y: fy, vx: Math.cos(a) * 85, vy: Math.sin(a) * 85, life: 0.6, key: 'mf', own: true, by: p.i });
+            p.mgCool = 0.11; p.mflash = 0.05;
+          }
+        } else p.mgCool = Math.max(0, p.mgCool - dt);
+      }
+      // tanks shoulder each other apart
+      for (let i = 0; i < this.ps.length; i++) for (let j = i + 1; j < this.ps.length; j++) {
+        const a = this.ps[i], b = this.ps[j]; if (a.dead || b.dead) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+        if (d < 8 && d > 1e-6) { const push = (8 - d) / 2; a.x -= dx / d * push; a.y -= dy / d * push; b.x += dx / d * push; b.y += dy / d * push; a.v *= 0.8; b.v *= 0.8; this.collide(a, 4); this.collide(b, 4); }
+      }
+      if (battle) {
+        this.crate -= dt;
+        if (this.crate <= 0) {
+          this.crate = 14 + rng() * 8;
+          if (this.pickups.length < 2) for (let k = 0; k < 40; k++) {
+            const x = 10 + rng() * 80, y = 10 + rng() * 80;
+            if (this.blocked(x, y, 5) || this.ps.some((p) => !p.dead && Math.hypot(p.x - x, p.y - y) < 14)) continue;
+            this.pickups.push({ x, y, t: this.t }); break;
+          }
+        }
+        const live = this.alive();
+        if (live.length <= 1 || this.t >= BATTLE_SECS) {
+          this.over = true;
+          const best = live.length === 1 ? live[0] : live.slice().sort((a, b) => b.hp - a.hp || b.score - a.score)[0];
+          this.winner = best ? best.i : -1; this.won = !!best;
+          this.events.push({ t: this.t, kind: 'end', winner: this.winner });
+        }
+      } else {
+        if (!this.waveOn) { this.next -= dt; if (this.next <= 0 && this.wave < WAVES.length) this.startWave(); }
+        else {
+          while (this.queue.length && this.queue[0].t <= this.t) this.spawn(this.queue.shift());
+          if (!this.queue.length && !this.enemies.some((e) => !e.dead)) {
+            this.waveOn = false; this.events.push({ t: this.t, kind: 'clear', n: this.wave });
+            if (this.wave >= WAVES.length) { this.over = true; this.won = true; } else this.next = 3.5;
+          }
+        }
+        this.enemiesStep(dt, keysOf);
+        if (!this.over && !this.alive().length) { this.over = true; this.won = false; this.events.push({ t: this.t, kind: 'lost' }); }
+      }
+    }
+    // shots
+    for (const s of this.shots) {
+      if (s.dead) continue;
+      s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+      if (s.life <= 0) { if (s.kind === 'shell' || s.kind === 'eshell') this.explode(s); s.dead = true; continue; }
+      if (s.x < 0 || s.x > W || s.y < 0 || s.y > H || this.blocked(s.x, s.y)) { if (s.kind === 'shell' || s.kind === 'eshell') this.explode(s); else this.spark(s.x, s.y); s.dead = true; continue; }
+      if (s.own) {
+        if (battle) {   // another tank in its way
+          const p = this.ps.find((q) => !q.dead && q.i !== s.by && Math.hypot(q.x - s.x, q.y - s.y) < 4);
+          if (p) { if (s.kind === 'mg') { this.hurtTank(p, BULLET, s.by, 'mf'); this.spark(s.x, s.y); } else { this.hurtTank(p, SHELL, s.by, 'fire'); this.explode(s); } s.dead = true; continue; }
+        }
+        for (const e of this.enemies) {
+          if (e.dead) continue;
+          const r = e.kind === 'inf' ? 1.5 : e.kind === 'tank' ? 4 : 3.4;
+          if (Math.hypot(e.x - s.x, e.y - s.y) >= r) continue;
+          if (s.kind === 'mg') { if (e.kind === 'inf') this.kill(e, s.by, [s.key], 'mg'); else this.spark(s.x, s.y); }
+          else {
+            if (e.kind === 'inf') this.kill(e, s.by, [s.key], 'shell');
+            else { e.hp -= 1; e.hit = 0.25; if (e.hp <= 0) this.kill(e, s.by, [s.key], 'shell'); }
+            this.explode(s);
+          }
+          s.dead = true; break;
+        }
+      } else if (!this.over) {
+        const p = this.ps.find((q) => !q.dead && Math.hypot(q.x - s.x, q.y - s.y) < 4);
+        if (p) { this.hurtTank(p, s.dmg, -1, ''); if (s.kind === 'eshell') this.boom(s.x, s.y, 4); else this.spark(s.x, s.y); s.dead = true; }
+      }
+    }
+    this.shots = this.shots.filter((s) => !s.dead);
+    for (const k of this.pickups) {
+      if (k.taken || this.over) continue;
+      const p = this.ps.find((q) => !q.dead && Math.hypot(k.x - q.x, k.y - q.y) < 4.6);
+      if (p) { k.taken = true; p.hp = Math.min(p.max, p.hp + 3); this.fx.push({ kind: 'mend', x: p.x, y: p.y, t: this.t, life: 0.8 }); }
+    }
+    this.pickups = this.pickups.filter((k) => !k.taken && this.t - k.t < (battle ? 40 : 25));
+    this.fx = this.fx.filter((f) => this.t - f.t < f.life);
+    this.enemies = this.enemies.filter((e) => !e.dead || this.t - e.at < 0.1);
+  };
+  World.prototype.enemiesStep = function (dt, keysOf) {
+    const rng = this.rng, drive = (q) => { const ks = (keysOf && keysOf[q.i]) || {}; const d = ['lt+', 'lt-', 'rt+', 'rt-'].filter((k) => ks[k]); return d.length ? d : ['lt+', 'rt+']; };
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const p = this.nearest(e.x, e.y); if (!p) break;
+      const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
+      e.flash -= dt; e.hit -= dt;
+      if (e.kind === 'inf') {
+        let mx = 0, my = 0;
+        if (d > e.range) { mx = dx / d; my = dy / d; } else if (d < 10) { mx = -dx / d; my = -dy / d; }
+        for (const o of this.enemies) {
+          if (o === e || o.dead || o.kind !== 'inf') continue;
+          const ox = e.x - o.x, oy = e.y - o.y, od = Math.hypot(ox, oy);
+          if (od < 3 && od > 1e-6) { mx += ox / od * (3 - od) * 0.7; my += oy / od * (3 - od) * 0.7; }
+        }
+        const m = Math.hypot(mx, my);
+        if (m > 1) { mx /= m; my /= m; }
+        e.x += mx * e.speed * dt; e.y += my * e.speed * dt; e.step += m * dt * 9;
+        this.collide(e, 1.2);
+        e.face = Math.atan2(dy, dx);
+        e.cool -= dt;
+        if (d < e.range + 8 && e.cool <= 0) {
+          const a = e.face + (rng() - 0.5) * 0.4;
+          this.shots.push({ kind: 'bullet', x: e.x + Math.cos(a) * 1.6, y: e.y + Math.sin(a) * 1.6, vx: Math.cos(a) * 32, vy: Math.sin(a) * 32, life: 1.7, dmg: 0.2 });
+          e.cool = 2.2 + rng() * 2; e.flash = 0.07;
+        }
+        for (const q of this.ps) {   // a tank driving over a soldier, credited to the tracks that drove it
+          if (q.dead || Math.hypot(q.x - e.x, q.y - e.y) >= 4.8 || Math.abs(q.v) <= 2.5) continue;
+          this.kill(e, q.i, drive(q), 'crush'); break;
+        }
+      } else if (e.kind === 'tank') {
+        const want = Math.atan2(dy, dx) + (d < 34 ? Math.PI * 0.55 * e.side : 0), dth = wrap(want - e.th);
+        e.th = wrap(e.th + clamp(dth, -1, 1) * 1.1 * dt);
+        const sp = Math.abs(dth) < 0.8 ? (d > 30 ? 5 : 2.5) : 1.2;
+        e.x += Math.cos(e.th) * sp * dt; e.y += Math.sin(e.th) * sp * dt;
+        if (this.collide(e, 4)) e.side = -e.side;
+        const da = wrap(Math.atan2(dy, dx) - e.tur);
+        e.tur = wrap(e.tur + clamp(da, -1, 1) * 0.9 * dt);
+        e.cool -= dt;
+        if (Math.abs(da) < 0.07 && e.cool <= 0 && d < 60) {
+          this.shots.push({ kind: 'eshell', x: e.x + Math.cos(e.tur) * 6, y: e.y + Math.sin(e.tur) * 6, vx: Math.cos(e.tur) * 40, vy: Math.sin(e.tur) * 40, life: 1.6, dmg: 1 });
+          e.cool = 3.2 + rng() * 1.4; e.flash = 0.12;
+        }
+      } else {
+        const da = wrap(Math.atan2(dy, dx) - e.tur);
+        e.tur = wrap(e.tur + clamp(da, -1, 1) * 0.7 * dt);
+        e.cool -= dt;
+        if (Math.abs(da) < 0.07 && e.cool <= 0 && d < 55) {
+          this.shots.push({ kind: 'eshell', x: e.x + Math.cos(e.tur) * 4.5, y: e.y + Math.sin(e.tur) * 4.5, vx: Math.cos(e.tur) * 38, vy: Math.sin(e.tur) * 38, life: 1.6, dmg: 0.8 });
+          e.cool = 3.4 + rng() * 1.2; e.flash = 0.12;
+        }
+      }
+    }
+  };
+  /* the words at the top of one phone, for the tank its player drives (i), or for one who watches (-1) */
+  World.prototype.hud = function (i) {
+    const p = this.ps[i], live = this.enemies.filter((e) => !e.dead).length, alive = this.alive().length;
+    const left2 = Math.max(0, Math.ceil(BATTLE_SECS - this.t)), clock = Math.floor(left2 / 60) + ':' + String(left2 % 60).padStart(2, '0');
+    const left = this.mode === 'battle' ? (alive === 1 ? 'Last tank standing' : alive + ' tanks') + ' · ' + clock
+      : this.waveOn ? 'Wave ' + this.wave + '/' + this.waves + ' · ' + live + ' left' : this.wave ? (this.over ? '' : 'Wave ' + (this.wave + 1) + ' coming') : 'Get ready';
+    return { left, right: p ? (p.dead ? 'Knocked out' : 'Score ' + Math.round(p.score)) : 'Watching', bar: p ? p.hp / p.max : 0 };
+  };
+  World.prototype.outcome = function () {
+    const name = (p) => TEAMS[p.team].name;
+    const teams = this.ps.map((p) => ({ body: p.i, team: p.team, name: name(p), score: Math.round(p.score * 10) / 10, hp: Math.round(p.hp), alive: !p.dead, at: p.dead ? Math.round(p.at) : null }));
+    if (this.mode === 'battle') {
+      const w = this.ps[this.winner];
+      return { head: w ? name(w) + ' tank wins' : 'Every tank knocked out', line: (w ? 'The last tank standing, with ' + Math.round(w.hp) + ' of ' + w.max + ' armour left' : 'Nobody left standing') + ', after ' + Math.round(this.t) + ' s.', teams, winner: this.winner };
+    }
+    const k = this.kills, tally = k.inf + ' soldiers, ' + k.tank + ' tanks, ' + k.bunker + ' bunkers';
+    if (this.won) return { head: 'All ' + this.waves + ' waves held', line: 'Together: ' + tally + ', in ' + Math.round(this.t) + ' s.', teams, winner: -1 };
+    return { head: 'Knocked out in wave ' + this.wave, line: 'Together: ' + tally + ', in ' + Math.round(this.t) + ' s.', teams, winner: -1 };
+  };
+
+  /* ---------- across phones: what the host sends, and the world every other phone draws from it ---------- */
+  World.prototype.init = function () { return { rocks: this.rocks.map((q) => [r2(q.x), r2(q.y), r2(q.r), q.seed]), walls: this.walls.map((w) => w.map(r2)), teams: this.teams, mode: this.mode, opt: this.opt }; };
+  World.prototype.snap = function () {
+    return {
+      t: r2(this.t), o: this.over ? 1 : 0, wv: [this.wave, this.waveOn ? 1 : 0, this.queue.length, this.crate > 0 ? 1 : 0],
+      b: this.ps.map((p) => [r2(p.x), r2(p.y), r2(p.th), r2(p.tur), r2(p.mg), r2(p.hp), (p.flash > 0 ? 1 : 0) | (p.mflash > 0 ? 2 : 0) | (p.hurt > 0 ? 4 : 0) | (p.dead ? 8 : 0), r2(Math.max(0, p.reload)), r2(p.trL), r2(p.trR), r2(p.score), r2(p.v)]),
+      e: this.enemies.filter((e) => !e.dead).map((e) => [e.id, KINDS.indexOf(e.kind), r2(e.x), r2(e.y), r2(e.kind === 'inf' ? e.face : e.th || 0), r2(e.tur || 0), e.hp, (e.flash > 0 ? 1 : 0) | (e.hit > 0 ? 2 : 0)]),
+      s: this.shots.map((s) => [SHOTS.indexOf(s.kind), r2(s.x), r2(s.y), r2(s.vx), r2(s.vy), s.own ? 1 : 0]),
+      p: this.pickups.map((k) => [r2(k.x), r2(k.y), r2(k.t)]),
+      f: this.fx.map((f) => [FX.indexOf(f.kind), r2(f.x), r2(f.y), r2(f.r || 0), r2(f.t), r2(f.life), r2(f.th || 0), f.big ? 1 : 0])
+    };
+  };
+  function view(init) {
+    const v = Object.create(World.prototype);
+    Object.assign(v, { opt: init.opt, teams: init.teams, mode: init.mode, rocks: init.rocks.map((q) => ({ x: q[0], y: q[1], r: q[2], seed: q[3] })), walls: init.walls, t: 0, over: false,
+      ps: init.teams.map((team, i) => ({ i, team, x: 50, y: 50, th: 0, tur: 0, mg: 0, hp: 12, max: 12, dead: false, flash: 0, mflash: 0, hurt: 0, reload: 0, trL: 0, trR: 0, score: 0, v: 0, lastMark: null })),
+      enemies: [], shots: [], fx: [], marks: [], pickups: [], wave: 0, waveOn: false, waves: WAVES.length, queue: [], crate: 1, kills: { inf: 0, tank: 0, bunker: 0 } });
+    return v;
+  }
+  const lerp = (a, b, u) => a + (b - a) * u, lerpA = (a, b, u) => a + wrap(b - a) * u;
+  /* the view at the host's moment rt, between two snapshots a and b (b may be a itself) */
+  function setView(v, a, b, rt) {
+    const u = b === a || b.t <= a.t ? 0 : clamp((rt - a.t) / (b.t - a.t), 0, 1);
+    v.t = rt; v.over = !!b.o; v.wave = b.wv[0]; v.waveOn = !!b.wv[1]; v.queue.length = b.wv[2];
+    v.ps.forEach((p, i) => {
+      const x = a.b[i], y = b.b[i] || x; if (!x) return;
+      p.x = lerp(x[0], y[0], u); p.y = lerp(x[1], y[1], u); p.th = lerpA(x[2], y[2], u); p.tur = lerpA(x[3], y[3], u); p.mg = lerp(x[4], y[4], u);
+      p.hp = y[5]; p.flash = y[6] & 1 ? 1 : 0; p.mflash = y[6] & 2 ? 1 : 0; p.hurt = y[6] & 4 ? 1 : 0; p.dead = !!(y[6] & 8);
+      p.reload = y[7]; p.trL = lerp(x[8], y[8], u); p.trR = lerp(x[9], y[9], u); p.score = y[10]; p.v = y[11];
+      if (!p.dead && Math.abs(p.v) > 1 && (!p.lastMark || Math.hypot(p.x - p.lastMark[0], p.y - p.lastMark[1]) > 1.3)) { v.marks.push([p.x, p.y, p.th, rt]); p.lastMark = [p.x, p.y]; if (v.marks.length > 400) v.marks.shift(); }
+    });
+    const was = new Map(a.e.map((e) => [e[0], e]));
+    v.enemies = b.e.map((e) => {
+      const o = was.get(e[0]) || e;
+      return { id: e[0], kind: KINDS[e[1]], x: lerp(o[2], e[2], u), y: lerp(o[3], e[3], u), face: lerpA(o[4], e[4], u), th: lerpA(o[4], e[4], u), tur: lerpA(o[5], e[5], u), hp: e[6], max: e[1] === 1 ? 3 : e[1] === 2 ? 2 : 1, flash: e[7] & 1 ? 1 : 0, hit: e[7] & 2 ? 1 : 0 };
+    });
+    const ds = Math.max(0, rt - b.t);
+    v.shots = b.s.map((s) => ({ kind: SHOTS[s[0]], x: s[1] + s[3] * ds, y: s[2] + s[4] * ds, vx: s[3], vy: s[4], own: !!s[5] }));
+    v.pickups = b.p.map((k) => ({ x: k[0], y: k[1], t: k[2] }));
+    v.fx = b.f.map((f) => ({ kind: FX[f[0]], x: f[1], y: f[2], r: f[3], t: f[4], life: f[5], th: f[6], big: !!f[7] })).filter((f) => rt - f.t < f.life && rt >= f.t);
+  }
+
+  /* ---------- drawing: keel's, with the tanks in their teams' colours and the one this phone drives ringed ---------- */
+  function blobPath(ctx, cx, cy, r, seed, n) {
+    const rng = K.mulberry32(seed), pts = [];
+    for (let i = 0; i < n; i++) { const a = i * TAU / n; pts.push([cx + Math.cos(a) * r * (0.82 + rng() * 0.32), cy + Math.sin(a) * r * (0.82 + rng() * 0.32)]); }
+    ctx.beginPath();
+    for (let i = 0; i <= n; i++) { const p = pts[i % n], q = pts[(i + 1) % n], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2; if (!i) ctx.moveTo(mx, my); else ctx.quadraticCurveTo(p[0], p[1], mx, my); }
+    ctx.closePath();
+  }
+  function ground(k) {
+    const c = document.createElement('canvas'); c.width = Math.ceil(100 * k); c.height = Math.ceil(100 * k);
+    const g = c.getContext('2d'), rng = K.mulberry32(77);
+    const gr = g.createLinearGradient(0, 0, c.width, c.height); gr.addColorStop(0, '#6b6a3e'); gr.addColorStop(1, '#5a5a34');
+    g.fillStyle = gr; g.fillRect(0, 0, c.width, c.height);
+    for (let i = 0; i < 1400; i++) {
+      const x = rng() * c.width, y = rng() * c.height, r = 0.5 + rng() * 2.2;
+      g.fillStyle = `hsla(${55 + rng() * 25},${18 + rng() * 22}%,${26 + rng() * 22}%,${0.18 + rng() * 0.3})`;
+      g.beginPath(); g.ellipse(x, y, r * 1.6, r, rng() * 3, 0, TAU); g.fill();
+    }
+    return c;
+  }
+  function tankShape(ctx, x, y, th, tur, k, hull, top, trackOff, mg, flash, mflash) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(th);
+    const L = 8 * k, Wd = 6 * k;
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = '#2b2b22'; ctx.fillRect(-L / 2, side * Wd / 2 - (side > 0 ? 1.6 * k : 0), L, 1.6 * k);
+      ctx.fillStyle = 'rgba(255,255,255,.12)';
+      const off = ((side < 0 ? trackOff[0] : trackOff[1]) * k) % (1.6 * k);
+      for (let s = -L / 2 + ((off % (1.6 * k)) + 1.6 * k) % (1.6 * k); s < L / 2; s += 1.6 * k) ctx.fillRect(s, side * Wd / 2 - (side > 0 ? 1.6 * k : 0), 0.4 * k, 1.6 * k);
+    }
+    ctx.fillStyle = hull; ctx.fillRect(-L / 2 + 0.6 * k, -Wd / 2 + 1.4 * k, L - 1.2 * k, Wd - 2.8 * k);
+    if (mg) {
+      ctx.save(); ctx.rotate(mg.a);
+      ctx.strokeStyle = '#1c1c16'; ctx.lineWidth = Math.max(1.4, 0.55 * k); ctx.beginPath(); ctx.moveTo(L / 2 - 1.2 * k, 0); ctx.lineTo(L / 2 + 1.8 * k, 0); ctx.stroke();
+      if (mflash > 0) { ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.arc(L / 2 + 2.2 * k, 0, 0.8 * k, 0, TAU); ctx.fill(); }
+      ctx.restore();
+      if (mg.arc) { ctx.strokeStyle = 'rgba(255,240,180,.22)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, L * 0.9, -0.61, 0.61); ctx.stroke(); }
+    }
+    ctx.rotate(tur);
+    ctx.strokeStyle = '#1c1c16'; ctx.lineWidth = Math.max(2.4, 1.05 * k); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(6.6 * k, 0); ctx.stroke();
+    if (flash > 0) { ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(7.2 * k, 0, 1.4 * k, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = top; ctx.beginPath(); ctx.arc(0, 0, 2.2 * k, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.restore();
+  }
+  World.prototype.draw = function (ctx, ox, oy, k, mine) {
+    const X = (x) => ox + x * k, Y = (y) => oy + y * k, t = this.t;
+    if (!this._g || this._gk !== k) { this._g = ground(k); this._gk = k; }
+    ctx.drawImage(this._g, ox, oy, 100 * k, 100 * k);
+    for (const m of this.marks) {
+      const age = t - m[3]; if (age > 14) continue;
+      ctx.fillStyle = `rgba(40,36,20,${0.28 * (1 - age / 14)})`;
+      for (const side of [-1, 1]) { const px = m[0] - Math.sin(m[2]) * side * 2.3, py = m[1] + Math.cos(m[2]) * side * 2.3; ctx.fillRect(X(px) - 0.6 * k, Y(py) - 0.6 * k, 1.2 * k, 1.2 * k); }
+    }
+    for (const f of this.fx) if (f.kind === 'wreck') {
+      ctx.globalAlpha = Math.max(0, Math.min(1, (f.life - (t - f.t)) / 3));
+      ctx.fillStyle = '#2a2622'; ctx.beginPath(); ctx.arc(X(f.x), Y(f.y), (f.big ? 4 : 3.4) * k, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(255,140,60,.5)'; ctx.beginPath(); ctx.arc(X(f.x) + Math.sin(t * 9) * k * 0.4, Y(f.y), (0.8 + 0.3 * Math.sin(t * 13)) * k, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    for (const q of this.rocks) { blobPath(ctx, X(q.x), Y(q.y), q.r * k, q.seed, 9); ctx.fillStyle = '#7c7768'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 1.5; ctx.stroke(); }
+    for (const w of this.walls) {
+      ctx.fillStyle = '#b39b6a'; ctx.fillRect(X(w[0]), Y(w[1]), (w[2] - w[0]) * k, (w[3] - w[1]) * k);
+      ctx.strokeStyle = 'rgba(70,55,30,.6)'; ctx.lineWidth = 1;
+      const horiz = w[2] - w[0] > w[3] - w[1];
+      if (horiz) for (let x = w[0]; x < w[2]; x += 2) ctx.strokeRect(X(x), Y(w[1]), 2 * k, (w[3] - w[1]) * k);
+      else for (let y = w[1]; y < w[3]; y += 2) ctx.strokeRect(X(w[0]), Y(y), (w[2] - w[0]) * k, 2 * k);
+    }
+    for (const q of this.pickups) {
+      const x = X(q.x), y = Y(q.y), s = 2.4 * k, pulse = 1 + 0.08 * Math.sin(t * 6);
+      ctx.fillStyle = '#2f7d4f'; ctx.fillRect(x - s * pulse, y - s * pulse, 2 * s * pulse, 2 * s * pulse);
+      ctx.fillStyle = '#f2f6ee'; ctx.fillRect(x - s * 0.22, y - s * 0.7, s * 0.44, s * 1.4); ctx.fillRect(x - s * 0.7, y - s * 0.22, s * 1.4, s * 0.44);
+    }
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      if (e.kind === 'inf') {
+        const x = X(e.x), y = Y(e.y), s = 1.2 * k;
+        ctx.fillStyle = '#3c4048'; ctx.beginPath(); ctx.ellipse(x, y, s * 1.05, s * 0.8, e.face, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#5d6470'; ctx.beginPath(); ctx.arc(x, y, s * 0.55, 0, TAU); ctx.fill();
+        ctx.strokeStyle = '#15171a'; ctx.lineWidth = Math.max(1, 0.35 * k); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(e.face) * s * 1.7, y + Math.sin(e.face) * s * 1.7); ctx.stroke();
+        if (e.flash > 0) { ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.arc(x + Math.cos(e.face) * s * 2, y + Math.sin(e.face) * s * 2, s * 0.5, 0, TAU); ctx.fill(); }
+      } else if (e.kind === 'tank') {
+        tankShape(ctx, X(e.x), Y(e.y), e.th, wrap(e.tur - e.th), k, e.hit > 0 ? '#c9b8a8' : '#4b4743', e.hit > 0 ? '#e8d8c8' : '#7a3b2e', [t * 3, t * 3], null, e.flash, 0);
+        for (let h = 0; h < e.max; h++) { ctx.fillStyle = h < e.hp ? '#ff8a7a' : 'rgba(255,255,255,.2)'; ctx.fillRect(X(e.x) - 3 * k + h * 2.1 * k, Y(e.y) - 6 * k, 1.7 * k, 0.6 * k); }
+      } else {
+        const x = X(e.x), y = Y(e.y);
+        ctx.fillStyle = e.hit > 0 ? '#d9d4cc' : '#8f8a80';
+        ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + TAU / 16, r = 3.4 * k; if (!i) ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); else ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#1c1c16'; ctx.lineWidth = Math.max(2, 0.9 * k); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(e.tur) * 4.6 * k, y + Math.sin(e.tur) * 4.6 * k); ctx.stroke();
+        ctx.fillStyle = '#5a564f'; ctx.beginPath(); ctx.arc(x, y, 1.6 * k, 0, TAU); ctx.fill();
+        if (e.flash > 0) { ctx.fillStyle = '#ffd27a'; ctx.beginPath(); ctx.arc(x + Math.cos(e.tur) * 5.2 * k, y + Math.sin(e.tur) * 5.2 * k, 1.2 * k, 0, TAU); ctx.fill(); }
+        for (let h = 0; h < e.max; h++) { ctx.fillStyle = h < e.hp ? '#ff8a7a' : 'rgba(255,255,255,.2)'; ctx.fillRect(x - 2.2 * k + h * 2.4 * k, y - 5 * k, 2 * k, 0.6 * k); }
+      }
+    }
+    for (const p of this.ps) {
+      if (p.dead) continue;
+      const T = TEAMS[p.team] || TEAMS[0], x = X(p.x), y = Y(p.y);
+      if (p.i === mine) { ctx.strokeStyle = T.ink; ctx.globalAlpha = 0.55; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 6.4 * k, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
+      tankShape(ctx, x, y, p.th, p.tur, k, p.hurt > 0 ? '#d8d0a0' : T.hull, p.hurt > 0 ? '#efe6b8' : T.top, [p.trL, p.trR], this.opt.mg !== 'off' ? { a: p.mg, arc: this.opt.mg === 'free' && p.i === mine } : null, p.flash, p.mflash);
+      if (p.reload > 0 && p.i === mine) { ctx.strokeStyle = 'rgba(255,214,150,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 5.4 * k, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - p.reload / 1.15)); ctx.stroke(); }
+      if (this.ps.length > 1) {   // each tank's armour above it, in its team's colour
+        ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(x - 4 * k, y - 7.2 * k, 8 * k, 0.9 * k);
+        ctx.fillStyle = T.ink; ctx.fillRect(x - 4 * k, y - 7.2 * k, 8 * k * Math.max(0, p.hp / p.max), 0.9 * k);
+      }
+    }
+    for (const s of this.shots) {
+      const x = X(s.x), y = Y(s.y);
+      if (s.kind === 'mg') { ctx.strokeStyle = '#ffe9a0'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - s.vx * 0.012 * k, y - s.vy * 0.012 * k); ctx.stroke(); }
+      else if (s.kind === 'bullet') { ctx.fillStyle = '#ff9a8a'; ctx.beginPath(); ctx.arc(x, y, Math.max(1.4, 0.45 * k), 0, TAU); ctx.fill(); }
+      else { ctx.fillStyle = s.own ? '#ffcf7a' : '#ff6a4a'; ctx.beginPath(); ctx.arc(x, y, Math.max(2, 0.8 * k), 0, TAU); ctx.fill(); ctx.strokeStyle = s.own ? 'rgba(255,207,122,.4)' : 'rgba(255,106,74,.4)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - s.vx * 0.03 * k, y - s.vy * 0.03 * k); ctx.stroke(); }
+    }
+    for (const f of this.fx) {
+      const a = (t - f.t) / f.life, x = X(f.x), y = Y(f.y);
+      if (a < 0 || a > 1) continue;
+      if (f.kind === 'boom') {
+        ctx.fillStyle = `rgba(255,${Math.round(200 - 120 * a)},80,${0.85 * (1 - a)})`; ctx.beginPath(); ctx.arc(x, y, f.r * k * (0.4 + a), 0, TAU); ctx.fill();
+        ctx.fillStyle = `rgba(60,55,45,${0.5 * (1 - a)})`; ctx.beginPath(); ctx.arc(x, y, f.r * k * (0.7 + a * 0.8), 0, TAU); ctx.fill();
+      } else if (f.kind === 'spark') { ctx.fillStyle = `rgba(255,240,180,${1 - a})`; ctx.beginPath(); ctx.arc(x, y, 1.1 * k, 0, TAU); ctx.fill(); }
+      else if (f.kind === 'dust') { ctx.fillStyle = `rgba(150,140,110,${0.6 * (1 - a)})`; ctx.beginPath(); ctx.arc(x, y, (1.2 + a * 2.2) * k, 0, TAU); ctx.fill(); }
+      else if (f.kind === 'mend') { ctx.strokeStyle = `rgba(120,230,150,${1 - a})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, (5 + a * 4) * k, 0, TAU); ctx.stroke(); }
+    }
+  };
+  const api = { id: 'tank', body: 'tank', TEAMS, MODES, World, view, setView, snapEvery: 3, maxTeams: 4 };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.MANY = api;
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script>
+/* OWN PHONES — Tank and Warlock played across phones, several bodies with a team on each (lane arcade-games.1,
+ * 6 Dec 2026, at David's word: 'Party game on one phone is not ideal. Multiple players across different devices is the
+ * main idea. And with both, different warlocks, different tanks with different teams of players'). Inlined by
+ * scripts/build-shared-keys.mjs after keel's scripts and the many-body world (window.MANY, shared-keys-<game>-many.js);
+ * keel's one-screen game stands as built, and this reads only what it already offers (window.__keys: G the game, K the
+ * keys, set the settings).
+ *
+ * THE ROOM is the beach's room plug (button/room.js): the sheet joins pool:<game> (twelve a room, then :2 and on), or a
+ * room for friends by its link (?with=<word>), and each phone says which team it is on, its pick. THE START: whoever
+ * presses it hosts, as in Follower's Who leads?; the players joined directly are seated by their picks, each team one
+ * body, and the body's keys are cut and dealt among its players by keel's own Keys.cut and Keys.share; starts that cross
+ * go, on every page alike, to the lower id's. THE ROUND: the host's phone runs the one world (MANY.World) sixty steps a
+ * second, each body steered by the keys its players hold; every other phone sends only its presses (the EVENTS channel,
+ * ordered, so no press or release is lost) and draws the world from the host's snapshots (the STATE channel, unordered,
+ * a lost one carried by the next), a tenth of a second behind on the host's clock. Each phone shows the field and its own
+ * keys alone. Afterwards every phone shows what each team and each hand did, from the host's count. */
+(function () {
+  'use strict';
+  const KX = window.__keys, M = window.MANY;
+  if (!KX || !KX.G || !M || M.id !== KX.G.id) return;
+  const G = KX.G, Keys = KX.K, GAME = G.id, set = KX.set, BODY = M.body;
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const QS = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
+  const nameOk = (v) => String(v || '').replace(/[^a-z0-9_\s-]/gi, '').replace(/\s+/g, ' ').trim().slice(0, 32);
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* private mode */ } return null; };
+  const room = () => window.beachRoom || null;
+  const TAU = Math.PI * 2, STEP = 1 / 60, DELAY = 0.1, MAX_ROOM = 12;
+  const COLORS = ['#ffcf7a', '#79e3d6', '#ff8a7a', '#b9a3ff', '#b6e36b', '#7ab8ff', '#ff9ed2', '#ffa45c', '#9cf0b0', '#d7b8ff', '#e8d29a', '#6fe0f0'];
+  const keyCount = () => Keys.keysOf(G.tree(set.opt)).length;
+
+  /* ---------- the page's own pieces: styles and sheets, made here so keel's markup stands as built ---------- */
+  const css = document.createElement('style');
+  css.textContent = [
+    '.teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
+    '.tcard{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;text-align:left;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--chip);min-height:64px}',
+    '.tcard i{grid-row:1/3;width:22px;height:22px;border-radius:50%;display:block}',
+    '.tcard b{font-weight:600;font-size:15px;line-height:1.2}',
+    '.tcard span{color:var(--mute);font-size:12.5px;line-height:1.3;overflow-wrap:anywhere}',
+    '.tcard[aria-pressed=true]{border-color:var(--gold);background:rgba(255,207,122,.12)}',
+    '#phHere{display:block;margin-top:6px;font-size:14px}',
+    '#phHere .bh-who,#phHere .bh-go,#phHere .bh-count{display:none}',
+    '#phHere button{min-height:44px}',
+    '#phCv{position:fixed;inset:0;width:100%;height:100%;display:none;z-index:6;background:#0b1220}',
+    '#phHud{position:fixed;top:0;left:0;right:0;height:50px;display:none;align-items:center;gap:10px;padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));z-index:10;pointer-events:none}',
+    '#phHud.on{display:flex}',
+    '#phHudL,#phHudR{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}',
+    '#phHudL{flex:1 1 auto}#phHudR{flex:none;font-weight:600}',
+    '#phBar{flex:0 1 110px;height:8px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}',
+    '#phDock .zone>small{left:auto;right:12px}',
+    '#phBar i{display:block;height:100%;width:100%;background:#7fd88f;transition:width .2s}',
+    '#phDock{position:fixed;inset:0;pointer-events:none;z-index:8}',
+    '#phToast{position:fixed;left:50%;top:36%;transform:translate(-50%,-50%);font-family:"Josefin Sans",Inter,sans-serif;font-weight:600;font-size:36px;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s;z-index:12;text-shadow:0 2px 10px rgba(0,0,0,.7);max-width:92vw}',
+    '#phToast.on{opacity:1}',
+    '#phToast small{display:block;font-family:Inter,system-ui,sans-serif;font-weight:500;font-size:16px;margin-top:8px}',
+    '.tb td.me,.tb tr.me td{color:var(--gold)}'
+  ].join('\n');
+  document.head.appendChild(css);
+  const home = $('#home');
+  if (!home) return;
+  const T = (i) => M.TEAMS[i] || M.TEAMS[0];
+  const bodyName = (i) => T(i).name + ' ' + BODY;
+  const entry = document.createElement('div');
+  entry.className = 'grp'; entry.id = 'phGrp';
+  entry.innerHTML = '<div class="row" style="margin-top:0"><button class="btn main wide" id="phGo">Own phones</button></div>'
+    + '<p class="note">Each of you on your own phone, holding only your own keys: several ' + BODY + 's, a team on each. Or all round one screen, below.</p>';
+  home.insertBefore(entry, home.firstChild);
+  const sheet = document.createElement('div');
+  sheet.id = 'phRoom'; sheet.className = 'panel off'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Own phones');
+  sheet.innerHTML = '<div class="sheetHead"><h2>Own phones</h2><button class="x" id="phX" aria-label="Back">×</button></div>'
+    + '<div class="grp"><h3>The game</h3><div class="seg" id="phModes"></div><p class="note" id="phModeNote"></p></div>'
+    + '<div class="grp"><h3>Your team</h3><div class="teams" id="phTeams"></div><p class="note" id="phTeamNote"></p></div>'
+    + '<div class="grp"><h3>The room</h3><p class="note" id="phWho" aria-live="polite" style="margin-top:0"></p><beach-here id="phHere"></beach-here></div>'
+    + '<div class="row"><button class="btn main wide" id="phStart" disabled>Start</button></div>'
+    + '<p class="note" id="phSaid" aria-live="polite"></p>';
+  const res = document.createElement('div');
+  res.id = 'phRes'; res.className = 'panel off'; res.setAttribute('role', 'dialog'); res.setAttribute('aria-label', 'How it went');
+  res.innerHTML = '<div class="sheetHead"><h2 id="phResHead">How it went</h2><button class="x" id="phResX" aria-label="Back to the room">×</button></div>'
+    + '<p class="lede" id="phResLine"></p><table class="tb" id="phResTeams"></table>'
+    + '<h3 class="disp" style="font-size:20px;margin:14px 0 0">Who did what</h3><table class="tb" id="phResHands"></table>'
+    + '<p class="note">Scored: what each hand’s keys brought down. Against: pressing a key while a teammate held its opposite.</p>'
+    + '<div class="row"><button class="btn main" id="phAgain">Again</button><button class="btn" id="phToRoom">The room</button><button class="btn" id="phHome">Set up</button></div>';
+  const cv = document.createElement('canvas'); cv.id = 'phCv'; cv.setAttribute('aria-label', 'The field, as the host’s phone holds it');
+  const hud = document.createElement('div'); hud.id = 'phHud';
+  hud.innerHTML = '<span id="phHudL"></span><div id="phBar" aria-hidden="true"><i></i></div><span id="phHudR"></span><button id="phStop" class="hb" aria-label="Leave the round">×</button>';
+  const dock = document.createElement('div'); dock.id = 'phDock';
+  const toast = document.createElement('div'); toast.id = 'phToast'; toast.setAttribute('aria-live', 'polite');
+  [sheet, res, cv, hud, dock, toast].forEach((el) => document.body.appendChild(el));
+  const ctx = cv.getContext('2d');
+
+  /* ---------- panels ---------- */
+  const KEEL = ['home', 'dealP', 'results'], MINE = ['phRoom', 'phRes'];
+  function showPanel(id) {
+    if (id && id !== 'phRes') cv.style.display = 'none';
+    KEEL.concat(MINE).forEach((p) => { const el = $('#' + p); if (el) el.classList.toggle('off', p !== id); });
+    $('#title').style.display = id === 'home' ? '' : 'none';
+  }
+  function say(t) { $('#phSaid').textContent = t || ''; }
+  function flash(html, ms) { toast.innerHTML = html || ''; toast.classList.toggle('on', !!html); if (ms) { clearTimeout(flash.t); flash.t = setTimeout(() => flash(''), ms); } }
+
+  /* ---------- the room ---------- */
+  const NET = { joined: false, joining: false, wired: false, me: null, room: '', picks: {}, team: null, mode: store(GAME + '.phones.mode') || M.MODES[0][0], n: 0, pending: null };
+  if (!M.MODES.some((m) => m[0] === NET.mode)) NET.mode = M.MODES[0][0];
+  { const t = store(GAME + '.phones.team'); if (t != null && /^[0-3]$/.test(t)) NET.team = +t; }
+  function myName() {
+    let n = '';
+    try { n = (window.beachGame && window.beachGame.name && window.beachGame.name()) || (window.beachVoice && window.beachVoice.name && window.beachVoice.name()) || ''; } catch (e) { n = ''; }
+    return nameOk(n) || nameOk(store(GAME + '.name'));
+  }
+  function present() {   // everyone here, me first: { id, name, direct, team }
+    const h = room(), out = [];
+    if (NET.me) out.push({ id: NET.me.id, name: NET.me.name, direct: true, me: true, team: NET.team });
+    if (h && NET.joined) h.peers().forEach((p) => { const pk = NET.picks[p.id]; out.push({ id: p.id, name: nameOk(p.name) || 'someone', direct: !!p.direct, team: pk ? pk.team : null, playing: pk && pk.playing }); });
+    return out;
+  }
+  function fewest() {
+    const c = [0, 0, 0, 0];
+    present().forEach((x) => { if (!x.me && x.team != null) c[x.team]++; });
+    let best = 0; for (let i = 1; i < M.maxTeams; i++) if (c[i] < c[best]) best = i;
+    return best;
+  }
+  function announce(to) {
+    const h = room(); if (!h || !NET.joined || NET.team == null) return;
+    h.send('pick', { team: NET.team, playing: !!(RD && !RD.done && RD.mine >= 0) }, to ? { to } : {});
+  }
+  function wire() {
+    const h = room(); if (!h || NET.wired) return;
+    NET.wired = true;
+    h.on('peer', (p) => { announce(p.id); drawRoom(); });
+    h.on('direct', (p) => { if (p && p.direct) announce(p.id); drawRoom(); });
+    h.on('ping', () => drawWho());
+    h.on('host', () => drawRoom());
+    h.on('gone', (p) => { delete NET.picks[p.id]; heardGone(p); drawRoom(); });
+    h.on('message', heard);
+    h.on('start', onStart);
+  }
+  function join() {
+    const h = room();
+    if (!h) { say('The room can’t be reached from here: the beach’s room plug did not load. One screen still plays.'); return; }
+    if (NET.joined || NET.joining) return;
+    wire();
+    NET.joining = true; say('Joining the room…'); drawRoom();
+    const name = myName();
+    h.join(Object.assign({ max: MAX_ROOM }, name ? { name } : {})).then((r) => {
+      NET.joining = false;
+      if (!r || !r.ok) { say('Not in the room: ' + ((r && r.error) || 'the beach did not answer') + '.'); drawRoom(); return; }
+      NET.joined = true; NET.me = { id: r.id, name: nameOk(r.name) || 'you' }; NET.room = r.room;
+      if (NET.team == null) NET.team = fewest();
+      announce(); say(''); drawRoom();
+    }, () => { NET.joining = false; say('Not in the room: the beach did not answer.'); drawRoom(); });
+  }
+  function leave() {
+    const h = room();
+    if (h && NET.joined) { try { h.leave(); } catch (e) { /* gone already */ } }
+    NET.joined = false; NET.joining = false; NET.me = null; NET.picks = {};
+  }
+  function heard(m) {
+    if (!m || !m.kind) return;
+    if (m.kind === 'pick') { if (m.body && /^[0-3]$/.test(String(m.body.team))) { NET.picks[m.from] = { team: +m.body.team, playing: !!m.body.playing }; drawRoom(); } return; }
+    if (m.kind === 'kd') { hostKey(m.from, m.body); return; }
+    if (m.kind === 'ws') { clientSnap(m.body); return; }
+    if (m.kind === 'end') { clientEnd(m.from, m.body); return; }
+    if (m.kind === 'bye') { hostBye(m.from, m.body); return; }
+  }
+
+  /* ---------- the room sheet ---------- */
+  function openRoom() { showPanel('phRoom'); drawRoom(); join(); }
+  function closeRoom() { leave(); showPanel('home'); }
+  function drawRoom() {
+    if (sheet.classList.contains('off') && !NET.joining) return;
+    const modes = $('#phModes'); modes.innerHTML = '';
+    for (const [id, label] of M.MODES) {
+      const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-pressed', String(id === NET.mode));
+      b.addEventListener('click', () => { NET.mode = id; store(GAME + '.phones.mode', id); drawRoom(); });
+      modes.appendChild(b);
+    }
+    const md = M.MODES.find((m) => m[0] === NET.mode) || M.MODES[0];
+    $('#phModeNote').textContent = md[2] + ' Whoever presses Start sets the game.';
+    const here = present(), keys = keyCount(), box = $('#phTeams'); box.innerHTML = '';
+    for (let i = 0; i < M.maxTeams; i++) {
+      const on = here.filter((x) => x.team === i), b = document.createElement('button');
+      b.className = 'tcard'; b.setAttribute('aria-pressed', String(NET.team === i));
+      b.innerHTML = '<i style="background:' + T(i).ink + '"></i><b>' + esc(bodyName(i)) + '</b><span>' + (on.length ? on.map((x) => esc(x.me ? x.name + ' (you)' : x.name)).join(', ') : 'nobody yet') + '</span>';
+      b.addEventListener('click', () => { NET.team = i; store(GAME + '.phones.team', String(i)); announce(); drawRoom(); });
+      box.appendChild(b);
+    }
+    $('#phTeamNote').textContent = 'Tap a team. Each team drives one ' + BODY + ', its ' + keys + ' keys dealt out among its players, one bundle each; a team of one holds them all.';
+    drawWho();
+    const st = $('#phStart'), seated = seats();
+    const bodies = new Set(seated.map((x) => x.team)).size;
+    st.disabled = !NET.joined || !!(RD && !RD.done && RD.phase !== 'over');
+    const plays = NET.mode === 'battle' && bodies < 2 ? 'waves' : NET.mode;
+    st.textContent = NET.joined ? 'Start: ' + bodies + ' ' + BODY + (bodies === 1 ? '' : 's') + ', ' + seated.length + ' of you' + (plays !== NET.mode ? ', the waves' : '') : 'Start';
+  }
+  function drawWho() {
+    const el = $('#phWho'); if (!el) return;
+    if (!NET.joined) { el.textContent = NET.joining ? 'Joining the room…' : ''; return; }
+    const h = room(), host = h && h.host && h.host();
+    const list = present().map((x) => (x.me || x.direct ? '●' : '○') + ' ' + x.name + (x.me ? ' (you)' : '') + (x.playing ? ', playing' : x.direct || x.me ? '' : ', joining'));
+    el.textContent = list.join(' · ') + '. In ' + String(NET.room).replace(/^pool:/, '') + (list.length === 1 ? ': others who open Own phones here join you.' : '.') + (host && host.me ? '' : '');
+  }
+  /* who a start seats: me and everyone joined directly, by their picks, not playing elsewhere */
+  function seats() {
+    if (!NET.joined || !NET.me) return [];
+    return present().filter((x) => (x.me || x.direct) && x.team != null && !x.playing).map((x) => ({ id: x.id, name: x.name, team: x.team }));
+  }
+
+  /* ---------- a start: whoever presses it hosts, and deals each team's keys among its players ---------- */
+  function startRound() {
+    const h = room(); if (!h || !NET.joined) return;
+    const players = seats(); if (!players.length) return;
+    const teams = [...new Set(players.map((x) => x.team))].sort((a, b) => a - b);
+    const mode = NET.mode === 'battle' && teams.length < 2 ? 'waves' : NET.mode;
+    const seed = (Math.random() * 2 ** 31) >>> 0, rng = Keys.mulberry32((seed ^ 0x5eed5) >>> 0), opt = Object.assign({}, set.opt);
+    const bodies = teams.map((team) => {
+      const members = players.filter((x) => x.team === team), bundles = Keys.cut(G.tree(opt), members.length), owner = Keys.share(bundles, members.length, rng), keys = {};
+      members.forEach((m) => { keys[m.id] = []; });
+      bundles.forEach((b, i) => { keys[members[owner[i]].id].push(...Keys.keysOf(b)); });
+      return { team, members: members.map((m) => ({ id: m.id, name: m.name })), keys };
+    });
+    const n = Date.now() * 10 + Math.floor(Math.random() * 10), world = new M.World(opt, seed, teams, mode);
+    NET.pending = { n, world };
+    h.start({ in: 3000, body: { sk: 1, game: GAME, n, mode: world.mode, opt, seed, bodies, init: world.init() } });
+  }
+
+  /* ---------- the round ---------- */
+  let RD = null;
+  const VW = () => innerWidth, VH = () => innerHeight;
+  let DPR = 1;
+  const A = { x: 0, y: 0, s: 100 };
+  let dockRect = [];
+  function onStart(x) {
+    const b = x && x.body;
+    if (!b || !b.sk || b.game !== GAME || !NET.me) return;
+    if (RD && !RD.done) {   // a start crossing one in its countdown goes to the lower id's; a round under way stands
+      if (RD.phase === 'count' && String(x.from) < String(RD.host)) endLocal(true); else return;
+    }
+    const mine = b.bodies.findIndex((bd) => bd.members.some((m) => m.id === NET.me.id));
+    RD = { n: b.n, host: x.from, isHost: x.from === NET.me.id, b, mine, keys: mine >= 0 ? (b.bodies[mine].keys[NET.me.id] || []) : [], at: x.at, phase: 'count', done: false, snaps: [], offs: [], offset: null, view: null, world: null, acc: 0, steps: 0, press: {}, stats: {}, owner: {}, last: 0, down: new Map() };
+    if (RD.isHost) {
+      RD.world = NET.pending && NET.pending.n === b.n ? NET.pending.world : new M.World(b.opt, b.seed, b.bodies.map((bd) => bd.team), b.mode);
+      b.bodies.forEach((bd, i) => {
+        RD.owner[i] = {};
+        bd.members.forEach((m) => { RD.stats[m.id] = { id: m.id, name: m.name, body: i, keys: (bd.keys[m.id] || []).slice(), presses: 0, held: 0, against: 0, pts: 0, iv: [], open: null }; (bd.keys[m.id] || []).forEach((k) => { RD.owner[i][k] = m.id; }); RD.press[m.id] = new Set(); });
+      });
+    } else RD.view = M.view(b.init);
+    announce();
+    enterPlay();
+    const tick = () => {
+      if (!RD || RD.done || RD.n !== b.n) return;
+      const left = RD.at - Date.now();
+      if (left > 0) { flash(String(Math.ceil(left / 1000)) + '<small>' + esc(heldWords()) + '</small>'); setTimeout(tick, Math.min(250, left)); return; }
+      flash('Go', 600); RD.phase = 'play'; RD.last = performance.now() / 1000;
+    };
+    tick();
+  }
+  function heldWords() {
+    if (!RD) return '';
+    if (RD.mine < 0) return 'You watch this one.';
+    const bd = RD.b.bodies[RD.mine], keys = RD.keys;
+    const names = [...new Set(keys.map((k) => (G.PADS.find((p) => p[0] === G.KEYS[k].pad) || [0, k])[1]))];
+    return bodyName(bd.team) + ' · ' + (keys.length ? 'you hold ' + names.join(', ') : 'more of you than keys: you watch');
+  }
+  function enterPlay() {
+    showPanel(null);
+    cv.style.display = 'block'; hud.classList.add('on');
+    layout();
+  }
+  function leavePlay(keepField) {   // at a round's end its last field stays behind the results, as keel's does
+    if (!keepField) cv.style.display = 'none';
+    hud.classList.remove('on'); dock.innerHTML = ''; flash('');
+  }
+  function layout() {
+    DPR = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(VW() * DPR); cv.height = Math.round(VH() * DPR);
+    const top = 50, bottom = 6, vw = VW(), vh = VH();
+    if (vh >= vw * 1.05) {
+      const S = Math.floor(Math.min(vw - 8, (vh - top) * 0.58));
+      A.x = (vw - S) / 2; A.y = top; A.s = S;
+      dockRect = [{ x: 4, y: top + S + 6, w: vw - 8, h: vh - top - S - 6 - bottom }];
+    } else {
+      const S = Math.floor(Math.min(vh - top - 6, vw * 0.5));
+      A.x = (vw - S) / 2; A.y = top + Math.max(0, (vh - top - 6 - S) / 2); A.s = S;
+      dockRect = [{ x: 4, y: top, w: A.x - 8, h: vh - top - bottom }, { x: A.x + S + 4, y: top, w: vw - A.x - S - 8, h: vh - top - bottom }];
+    }
+    buildDock();
+  }
+  addEventListener('resize', () => { if (RD && !RD.done) layout(); });
+
+  /* my keys, in a box of my team's colour: keel's own layout for a box of keys, one box, or two either side when sideways */
+  function buildDock() {
+    dock.innerHTML = '';
+    if (!RD || RD.mine < 0 || !RD.keys.length) return;
+    const col = T(RD.b.bodies[RD.mine].team).ink, ks = RD.keys;
+    if (dockRect.length === 2) {
+      const padsIn = G.PADS.map((p) => p[0]).filter((pid) => ks.some((k) => G.KEYS[k].pad === pid));
+      const half = Math.ceil(padsIn.length / 2), left = new Set(padsIn.slice(0, half));
+      const parts = [ks.filter((k) => left.has(G.KEYS[k].pad)), ks.filter((k) => !left.has(G.KEYS[k].pad))];
+      if (!parts[1].length) parts.reverse();
+      parts.forEach((part, j) => { if (part.length) zone(part, col, dockRect[j]); });
+    } else zone(ks, col, dockRect[0]);
+  }
+  function zone(ks, col, box) {
+    const z = document.createElement('div'); z.className = 'zone'; z.style.setProperty('--c', col);
+    z.style.left = box.x + 3 + 'px'; z.style.top = box.y + 3 + 'px'; z.style.width = box.w - 6 + 'px'; z.style.height = box.h - 6 + 'px';
+    z.innerHTML = '<small>' + esc(NET.me ? NET.me.name : 'You') + '</small>';
+    fillBox(z, ks, { w: box.w - 6, h: box.h - 6 });
+    dock.appendChild(z);
+  }
+  function fillBox(el, keys, box) {
+    const pads = [];
+    for (const [pid, pname] of G.PADS) {
+      const ks = keys.filter((k) => G.KEYS[k].pad === pid); if (!ks.length) continue;
+      const rows = [...new Set(ks.map((k) => G.KEYS[k].at[0]))].sort((a, b) => a - b), cols = [...new Set(ks.map((k) => G.KEYS[k].at[1]))].sort((a, b) => a - b);
+      pads.push({ pid, pname, ks, rows, cols });
+    }
+    const W0 = box.w - 10, H0 = box.h - 20, cands = [];
+    for (let lines = 1; lines <= Math.min(3, pads.length); lines++) {
+      const per = Math.ceil(pads.length / lines), groups = [];
+      for (let i = 0; i < pads.length; i += per) groups.push(pads.slice(i, i + per));
+      cands.push({ groups, bonus: 1 });
+    }
+    if (G.LINES) {
+      const groups = G.LINES.map((l) => pads.filter((p) => l.includes(p.pid))).filter((g) => g.length);
+      const rest = pads.filter((p) => !G.LINES.some((l) => l.includes(p.pid)));
+      if (rest.length) groups.push(rest);
+      if (groups.length) cands.push({ groups, bonus: 1.6, hint: true });
+    }
+    let best = null;
+    for (const cand of cands) {
+      let sW = Infinity, rowsSum = 0, capSum = 0;
+      for (const g of cand.groups) {
+        const cols = g.reduce((x, p) => x + p.cols.length, 0), gaps = g.length - 1;
+        sW = Math.min(sW, (W0 - gaps * 10) / (cols * 1.06));
+        rowsSum += Math.max(...g.map((p) => p.rows.length)); capSum += 15;
+      }
+      const s = Math.min(sW, (H0 - capSum - (cand.groups.length - 1) * 6) / (rowsSum * 1.06), 110);
+      if (!best || s * cand.bonus > best.score) best = { s, groups: cand.groups, score: s * cand.bonus, hint: cand.hint };
+    }
+    if (!best) return;
+    const s = Math.max(34, Math.floor(best.s));
+    el.style.setProperty('--s', s + 'px'); el.style.setProperty('--gap', Math.max(6, Math.round(s * 0.18)) + 'px');
+    for (const g of best.groups) {
+      const line = document.createElement('div'); line.className = 'line';
+      if (best.hint && g.length >= 2 && G.SPREAD && G.SPREAD.includes(g[0].pid) && G.SPREAD.includes(g[g.length - 1].pid)) { line.style.justifyContent = 'space-between'; line.style.alignSelf = 'stretch'; line.style.padding = '0 6px'; }
+      for (const p of g) {
+        const pad = document.createElement('div'); pad.className = 'pad';
+        pad.innerHTML = '<span>' + esc(p.pname) + '</span>';
+        const grid = document.createElement('div'); grid.className = 'grid';
+        grid.style.gridTemplateColumns = 'repeat(' + p.cols.length + ', var(--s))'; grid.style.gridTemplateRows = 'repeat(' + p.rows.length + ', var(--s))';
+        for (const k of p.ks) {
+          const m = G.KEYS[k], b = document.createElement('button');
+          b.className = 'key' + (m.icon === 'text' ? ' txt' : ''); b.dataset.key = k;
+          b.style.gridRow = String(p.rows.indexOf(m.at[0]) + 1); b.style.gridColumn = String(p.cols.indexOf(m.at[1]) + 1);
+          b.setAttribute('aria-label', m.name);
+          b.innerHTML = m.icon === 'text' ? m.label : icon(k, '#eef2fb');
+          wireKey(b, k); grid.appendChild(b);
+        }
+        pad.appendChild(grid); line.appendChild(pad);
+      }
+      el.appendChild(line);
+    }
+  }
+  /* keel's key faces, drawn the same */
+  function arrowPath(a, len, head) {
+    const c = Math.cos(a), s = Math.sin(a), x2 = 12 + c * len, y2 = 12 + s * len, x1 = 12 - c * len, y1 = 12 - s * len, hx = x2 - c * head, hy = y2 - s * head, px = -s * head * 0.8, py = c * head * 0.8;
+    return `M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}M${(hx + px).toFixed(1)} ${(hy + py).toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}L${(hx - px).toFixed(1)} ${(hy - py).toFixed(1)}`;
+  }
+  function icon(key, col) {
+    const m = G.KEYS[key], st = `stroke="${col}" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"`;
+    const A0 = { up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 };
+    if (m.icon in A0) return `<svg viewBox="0 0 24 24"><path d="${arrowPath(A0[m.icon], 7.5, 5)}" ${st}/></svg>`;
+    if (m.icon === 'arrow') return `<svg viewBox="0 0 24 24"><path d="${arrowPath(m.a, 8, 5.5)}" ${st}/></svg>`;
+    if (m.icon === 'ccw' || m.icon === 'cw') { const f = m.icon === 'cw' ? 1 : -1; return `<svg viewBox="0 0 24 24"><path d="M${12 - f * 7} 15a7.5 7.5 0 1 ${f > 0 ? 1 : 0} ${f * 14} 0" ${st}/><path d="M${12 + f * 7} 15l${f * 1.5} -4.5M${12 + f * 7} 15l${-f * 4} -1.5" ${st}/></svg>`; }
+    if (m.icon === 'eye') { const c = Math.cos(m.a), s = Math.sin(m.a); return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" ${st}/><path d="M${(12 + c * 7).toFixed(1)} ${(12 + s * 7).toFixed(1)}L${(12 + c * 11).toFixed(1)} ${(12 + s * 11).toFixed(1)}" ${st}/><circle class="f" cx="${(12 + c * 2).toFixed(1)}" cy="${(12 + s * 2).toFixed(1)}" r="1.8" fill="${col}"/></svg>`; }
+    if (m.icon === 'sword') { const c = Math.cos(m.a), s = Math.sin(m.a), px = -s, py = c, tip = [12 + c * 9.5, 12 + s * 9.5], hilt = [12 - c * 5, 12 - s * 5], pom = [12 - c * 9, 12 - s * 9]; return `<svg viewBox="0 0 24 24"><path d="M${hilt[0].toFixed(1)} ${hilt[1].toFixed(1)}L${tip[0].toFixed(1)} ${tip[1].toFixed(1)}M${(hilt[0] + px * 4).toFixed(1)} ${(hilt[1] + py * 4).toFixed(1)}L${(hilt[0] - px * 4).toFixed(1)} ${(hilt[1] - py * 4).toFixed(1)}M${hilt[0].toFixed(1)} ${hilt[1].toFixed(1)}L${pom[0].toFixed(1)} ${pom[1].toFixed(1)}" ${st}/></svg>`; }
+    if (m.icon === 'bow') { const c = Math.cos(m.a), s = Math.sin(m.a), px = -s, py = c, P = (x, y) => `${x.toFixed(1)} ${y.toFixed(1)}`, tip = [12 + c * 10, 12 + s * 10], back = [12 - c * 5, 12 - s * 5], b1 = [12 - c * 1.5 + px * 8.5, 12 - s * 1.5 + py * 8.5], b2 = [12 - c * 1.5 - px * 8.5, 12 - s * 1.5 - py * 8.5], bm = [12 - c * 8.5, 12 - s * 8.5]; return `<svg viewBox="0 0 24 24"><path d="M${P(...b1)}Q${P(...bm)} ${P(...b2)}" ${st} stroke-width="2.2"/><path d="M${P(...b1)}L${P(...b2)}" ${st} stroke-width="1.1"/><path d="M${P(...back)}L${P(...tip)}M${P(tip[0] - c * 3.8 + px * 2.8, tip[1] - s * 3.8 + py * 2.8)}L${P(...tip)}L${P(tip[0] - c * 3.8 - px * 2.8, tip[1] - s * 3.8 - py * 2.8)}" ${st} stroke-width="2.2"/></svg>`; }
+    return '';
+  }
+
+  /* ---------- presses: mine to the host (or, hosting, straight in) ---------- */
+  function press(k, id) {
+    if (!RD || RD.done || RD.mine < 0 || !RD.keys.includes(k)) return;
+    let s = RD.down.get(k); if (!s) RD.down.set(k, s = new Set());
+    const was = s.size; s.add(id); if (!was) keyTo(k, 1);
+    refresh(k);
+  }
+  function release(k, id) {
+    if (!RD) return;
+    const s = RD.down.get(k); if (!s) return;
+    const was = s.size; s.delete(id); if (was && !s.size) keyTo(k, 0);
+    refresh(k);
+  }
+  function releaseAll() { if (!RD) return; for (const [k, s] of RD.down) { if (s.size) { s.clear(); keyTo(k, 0); refresh(k); } } }
+  function keyTo(k, d) {
+    if (!RD) return;
+    if (RD.isHost) { hostKey(NET.me.id, { k, d }); return; }
+    const h = room(), p = h && h.peers().find((x) => x.id === RD.host);
+    if (p && p.direct) h.send('kd', { k, d, n: RD.n }, { to: RD.host });   // a press goes direct or not at all: over the wire it would land seconds late
+  }
+  function refresh(k) { const on = !!(RD && RD.down.get(k) && RD.down.get(k).size); dock.querySelectorAll('.key[data-key="' + CSS.escape(k) + '"]').forEach((b) => b.classList.toggle('on', on)); }
+  function wireKey(b, k) {
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) { /* fine */ } press(k, e.pointerId); });
+    const up = (e) => release(k, e.pointerId);
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  addEventListener('keydown', (e) => { if (!RD || RD.done || e.repeat) return; const k = G.KEYBOARD[String(e.key).toLowerCase()]; if (!k || !RD.keys.includes(k)) return; e.preventDefault(); press(k, 'kb'); });
+  addEventListener('keyup', (e) => { if (!RD) return; const k = G.KEYBOARD[String(e.key).toLowerCase()]; if (k) release(k, 'kb'); });
+
+  /* ---------- the host: the one world, its presses, its count ---------- */
+  function hostKey(pid, body) {
+    if (!RD || !RD.isHost || RD.done || !body || (body.n && body.n !== RD.n)) return;
+    const st = RD.stats[pid], held = RD.press[pid];
+    if (!st || !held || !st.keys.includes(body.k)) return;
+    if (body.d) held.add(body.k); else held.delete(body.k);
+  }
+  function hostBye(pid) { if (RD && RD.isHost && RD.press[pid]) RD.press[pid].clear(); }
+  function hostTick(now) {
+    RD.acc += Math.min(0.1, Math.max(0, now - RD.last)); RD.last = now;
+    let n = 0;
+    while (RD.acc >= STEP && n < 8) { RD.acc -= STEP; n++; hostStep(); if (!RD || RD.done) return; }
+    if (RD.acc > 0.1) RD.acc = 0.1;
+  }
+  function hostStep() {
+    const w = RD.world, kb = w.ps.map(() => ({})), holding = new Set();
+    for (const pid in RD.press) {
+      const st = RD.stats[pid], s = RD.press[pid];
+      for (const k of s) {
+        kb[st.body][k] = true; holding.add(pid);
+        if (!st.prev || !st.prev.has(k)) {
+          st.presses++;
+          const o = G.OPPOSITE[k];
+          if (o) for (const qid in RD.press) if (qid !== pid && RD.stats[qid].body === st.body && RD.press[qid].has(o)) { st.against++; break; }
+        }
+      }
+      st.prev = new Set(s);
+    }
+    for (const pid in RD.stats) {
+      const st = RD.stats[pid];
+      if (holding.has(pid)) { st.held += STEP; if (!st.open) st.open = { t0: w.t }; }
+      else if (st.open) { st.iv.push([Math.round(st.open.t0 * 10) / 10, Math.round(w.t * 10) / 10]); st.open = null; }
+    }
+    const before = w.credits.length;
+    w.step(STEP, kb);
+    for (let i = before; i < w.credits.length; i++) {
+      const c = w.credits[i], who = new Set(c.keys.map((k) => RD.owner[c.body] && RD.owner[c.body][k]).filter(Boolean));
+      c.who = [...who];
+      for (const pid of who) RD.stats[pid].pts += c.pts;
+    }
+    RD.steps++;
+    if (RD.steps % M.snapEvery === 0) {   // to the phones joined directly, never over the beach's wire, which a field twenty times a second would flood
+      const h = room();
+      if (h) { const snap = Object.assign({ n: RD.n }, w.snap()); h.peers().forEach((p) => { if (p.direct) h.send('ws', snap, { to: p.id, reliable: false }); }); }
+    }
+    if (w.over && !RD.ending) { RD.ending = true; setTimeout(() => hostFinish(''), 1300); }
+  }
+  function hostFinish(why) {
+    if (!RD || !RD.isHost || RD.done) return;
+    const w = RD.world;
+    for (const pid in RD.stats) { const st = RD.stats[pid]; if (st.open) { st.iv.push([Math.round(st.open.t0 * 10) / 10, Math.round(w.t * 10) / 10]); st.open = null; } }
+    const out = { n: RD.n, why, mode: w.mode, t: Math.round(w.t), outcome: w.outcome(), hands: Object.values(RD.stats).map((st) => ({ id: st.id, name: st.name, body: st.body, keys: st.keys, pts: Math.round(st.pts * 10) / 10, presses: st.presses, held: Math.round(st.held), against: st.against, iv: st.iv.slice(-120) })), bodies: RD.b.bodies.map((bd) => bd.team) };
+    const h = room(); if (h) h.send('end', out);
+    showEnd(out);
+  }
+
+  /* ---------- every other phone: the snapshots, drawn a tenth of a second behind the host's clock ---------- */
+  function clientSnap(s) {
+    if (!RD || RD.isHost || RD.done || !s || s.n !== RD.n || !RD.view) return;
+    const arrive = performance.now() / 1000, off = arrive - s.t;
+    RD.offs.push(off); if (RD.offs.length > 90) RD.offs.shift();
+    RD.offset = Math.min.apply(null, RD.offs);
+    const at = RD.snaps.findIndex((x) => x.t >= s.t);
+    if (at >= 0 && RD.snaps[at].t === s.t) return;
+    if (at < 0) RD.snaps.push(s); else RD.snaps.splice(at, 0, s);
+    while (RD.snaps.length > 2 && RD.snaps[1].t < s.t - 2) RD.snaps.shift();
+    RD.lastHeard = arrive;
+    if (RD.phase === 'count') RD.phase = 'play';
+  }
+  function clientView(now) {
+    if (!RD.snaps.length || RD.offset == null) return false;
+    const rt = now - RD.offset - DELAY;
+    let a = RD.snaps[0], b = a;
+    for (let i = 0; i < RD.snaps.length; i++) { if (RD.snaps[i].t <= rt) { a = RD.snaps[i]; b = RD.snaps[i + 1] || a; } }
+    if (rt < RD.snaps[0].t) { a = b = RD.snaps[0]; }
+    M.setView(RD.view, a, b, Math.max(a.t, Math.min(rt, b.t + 0.25)));
+    return true;
+  }
+  function clientEnd(from, out) {
+    if (!RD || RD.isHost || RD.done || from !== RD.host || !out || out.n !== RD.n) return;
+    showEnd(out);
+  }
+  function heardGone(p) {
+    if (!RD || RD.done) return;
+    if (RD.isHost) { hostBye(p.id); return; }
+    if (p.id === RD.host) { endLocal(false); showPanel('phRoom'); drawRoom(); say('The host’s phone left, so that round ended.'); }
+  }
+
+  /* ---------- the loop ---------- */
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    if (!RD || RD.done) return;
+    const now = performance.now() / 1000;
+    if (RD.isHost && RD.phase === 'play') hostTick(now);
+    if (!RD || RD.done) return;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, VW(), VH());
+    const w = RD.isHost ? RD.world : (clientView(now) ? RD.view : null);
+    if (w) {
+      ctx.save(); ctx.beginPath(); ctx.rect(A.x, A.y, A.s, A.s); ctx.clip();
+      w.draw(ctx, A.x, A.y, A.s / 100, RD.mine);
+      ctx.restore();
+      const hd = w.hud(RD.mine);
+      $('#phHudL').textContent = hd.left; $('#phHudR').textContent = hd.right;
+      const bar = $('#phBar i'); bar.style.width = (100 * Math.max(0, Math.min(1, hd.bar))) + '%';
+      bar.style.background = hd.bar > 0.5 ? '#7fd88f' : hd.bar > 0.25 ? '#ffcf7a' : '#ff6a5a';
+    } else {
+      $('#phHudL').textContent = RD.phase === 'count' ? 'Get ready' : 'Waiting for the host’s field…';
+      if (!RD.isHost && RD.phase === 'play' && RD.lastHeard == null && Date.now() - RD.at > 8000) { endLocal(false); showPanel('phRoom'); drawRoom(); say('No field reached this phone from the host’s: the two may not be joined directly. Try again, or both on one network.'); }
+    }
+  }
+  requestAnimationFrame(frame);
+  function endLocal(quietly) {
+    if (!RD) return;
+    releaseAll();
+    if (!RD.isHost && !quietly) { const h = room(); if (h && RD.host) h.send('bye', { n: RD.n }, { to: RD.host }); }
+    RD.done = true; RD.phase = 'over';
+    leavePlay(); announce();
+  }
+  $('#phStop').addEventListener('click', () => {
+    if (!RD || RD.done) return;
+    if (RD.isHost) { if (RD.phase === 'count' || RD.world.t < 2) { const h = room(); if (h) h.send('end', { n: RD.n, why: 'stopped', short: true }); endLocal(true); showPanel('phRoom'); drawRoom(); return; } hostFinish('stopped'); return; }
+    endLocal(false); showPanel('phRoom'); drawRoom(); say('You left the round; the others play on.');
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !RD || RD.done) return;
+    if (RD.isHost) hostFinish('hidden'); else releaseAll();
+  });
+
+  /* ---------- afterwards: every team and every hand, from the host's count ---------- */
+  function showEnd(out) {
+    if (!RD || RD.done && RD.shown) return;
+    const wasMine = RD.mine;
+    releaseAll(); RD.done = true; RD.phase = 'over'; RD.shown = true;
+    leavePlay(!out.short); announce();
+    if (out.short) { showPanel('phRoom'); drawRoom(); say('The host stopped that round at its start.'); return; }
+    const o = out.outcome || {};
+    $('#phResHead').textContent = out.why === 'stopped' ? 'Stopped' : out.why === 'hidden' ? 'The host’s phone went to sleep' : o.head || 'How it went';
+    $('#phResLine').textContent = o.line || '';
+    const mineTeam = wasMine >= 0 ? out.bodies[wasMine] : -1;
+    let th = '<tr><th>' + (BODY === 'tank' ? 'Tank' : 'Warlock') + '</th><th>Score</th><th>' + (BODY === 'tank' ? 'Armour' : 'Health') + '</th><th>At the end</th></tr>';
+    (o.teams || []).forEach((t) => {
+      th += '<tr' + (t.team === mineTeam ? ' class="me"' : '') + '><td><i style="background:' + T(t.team).ink + '"></i>' + esc(t.name) + (o.winner === t.body ? ' ★' : '') + '</td><td>' + esc(t.score) + '</td><td>' + esc(t.hp) + '</td><td>' + (t.alive ? 'standing' : (BODY === 'tank' ? 'out at ' : 'fell at ') + esc(t.at) + ' s') + '</td></tr>';
+    });
+    $('#phResTeams').innerHTML = th;
+    let hh = '<tr><th>Who</th><th>Scored</th><th>Presses</th><th>Holding</th><th>Against</th></tr>';
+    (out.hands || []).slice().sort((a, b) => a.body - b.body || b.pts - a.pts).forEach((x) => {
+      const team = out.bodies[x.body], names = [...new Set((x.keys || []).map((k) => (G.PADS.find((p) => p[0] === (G.KEYS[k] || {}).pad) || [0, k])[1]))].join(', ');
+      hh += '<tr' + (NET.me && x.id === NET.me.id ? ' class="me"' : '') + '><td><i style="background:' + T(team).ink + '"></i>' + esc(x.name) + '<small>' + esc(T(team).name + (names ? ' · ' + names : ' · watching')) + '</small></td><td>' + esc(x.pts) + '</td><td>' + esc(x.presses) + '</td><td>' + esc(x.held) + ' s</td><td>' + esc(x.against) + '</td></tr>';
+    });
+    $('#phResHands').innerHTML = hh;
+    showPanel('phRes');
+  }
+  $('#phAgain').addEventListener('click', () => { showPanel('phRoom'); drawRoom(); startRound(); });
+  $('#phToRoom').addEventListener('click', () => { showPanel('phRoom'); drawRoom(); });
+  $('#phResX').addEventListener('click', () => { showPanel('phRoom'); drawRoom(); });
+  $('#phHome').addEventListener('click', () => { closeRoom(); });
+
+  /* ---------- the way in ---------- */
+  $('#phGo').addEventListener('click', openRoom);
+  $('#phX').addEventListener('click', closeRoom);
+  $('#phStart').addEventListener('click', startRound);
+  if (QS.get('with') || QS.get('play') === 'phones') openRoom();
+
+  /* hooks a test reads */
+  window.__phones = { get NET() { return NET; }, get RD() { return RD; }, openRoom, startRound, seats, press, release };
 })();
 </script>
 <script>
