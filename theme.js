@@ -3907,7 +3907,7 @@
     '.aid-passed .more{margin:8px 0 0;font-size:12.5px;opacity:.7}' +
     '.aid-passed a{color:inherit;text-decoration:underline;text-underline-offset:3px}' +
     'html[data-theme="dark"] .aid-passed{border-color:rgba(171,152,255,.35)}' +
-    /* the plex bubble, last in the corner row: a small circle holding the person's rung, empty at plex 0 */
+    /* the plex bubble, last in the corner row: a small circle holding the person's rung, 0 to 4 */
     '.aid-plex{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:45;' +
       'box-sizing:border-box;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;margin:0;padding:0;' +
       'border-radius:50%;border:1.5px solid rgba(91,63,207,.55);background:#fbfaf7;color:#3d2a96;text-decoration:none;' +
@@ -3997,8 +3997,9 @@
   /* THE PLEX BUBBLE, last in the corner row (plex-framework 8.11; David, 6 December 2026: 'the plex bubble at every
    * page's foot … looks as if it is the right thing to build'; lane field-equations.2). It holds the rung the person has
    * accepted, from the same reading the options menu shows (window.siteEngine and its 'site:engine' event, read from
-   * plex:<handle>), and is an empty circle at plex 0, as spine:plex 1.2 draws it; a tap opens /plex, the rung they are on
-   * and the next. It only shows the rung and changes nothing a page shows: what each rung shows and how an AI speaks
+   * plex:<handle>): its digit, 0 included (David: 'it needs to show Plex 0 otherwise it is just weird'; an icon of rings,
+   * a dot for 0 and a circle more for each rung, and one beach-button for the whole corner row, are for later, at
+   * thread:172.1). A tap opens /plex, the rung they are on and the next. It only shows the rung and changes nothing a page shows: what each rung shows and how an AI speaks
    * stand at function:plex 8, not yet applied to any page. Never on /plex itself, at a members' door (data-door on
    * <html>), or where the html or the body says data-plex="off". */
   function plexPill(){
@@ -4012,9 +4013,8 @@
     a.href = '/plex';
     function show(r){
       var n = r && typeof r.plex === 'number' && r.plex > 0 ? Math.min(4, Math.floor(r.plex)) : 0;
-      var say = n ? 'Your plex: rung ' + n + ' of how far into the beach you go. The rung you are on, and the next'
-                  : 'The plex: how far into the beach you go. The first rung, and the next';
-      a.textContent = n ? String(n) : '';
+      var say = 'Your plex: rung ' + n + ' of how far into the beach you go. The rung you are on, and the next';
+      a.textContent = String(n);
       a.setAttribute('data-rung', String(n));
       a.setAttribute('aria-label', say);
       a.title = say;
