@@ -78,6 +78,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--you);outline-of
       <svg viewBox="0 0 52 52" aria-hidden="true"><path d="M4 26h44" stroke="#a9b6d6" stroke-width="1.5" stroke-dasharray="3 4"/><circle cx="20" cy="14" r="8" fill="none" stroke="#79e3d6" stroke-width="3"/><circle cx="20" cy="38" r="8" fill="none" stroke="#79e3d6" stroke-width="3"/><circle cx="22" cy="14" r="3.5" fill="#ffcf7a"/><circle cx="22" cy="38" r="3.5" fill="#ffcf7a"/></svg>
       <div><b>Mirror</b><span>Two people, one phone or two, each the other's ring: move as one, chase, or follow a person.</span></div>
     </button>
+    <button class="mode" data-open-who>
+      <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="21" r="13" fill="none" stroke="#79e3d6" stroke-width="3.2"/><path d="M22.4 17.6c0-2.2 1.6-3.8 3.7-3.8s3.7 1.5 3.7 3.4c0 2.9-3.7 3-3.7 5.7" fill="none" stroke="#eef2fb" stroke-width="2.2" stroke-linecap="round"/><circle cx="26.1" cy="27.4" r="1.5" fill="#eef2fb"/><circle cx="11" cy="43" r="4" fill="#ffcf7a"/><circle cx="26" cy="46" r="4" fill="#ffcf7a"/><circle cx="41" cy="43" r="4" fill="#ffcf7a"/></svg>
+      <div><b>Who leads?</b><span>Three or more, a phone each, one ring. In secret it starts following one of you. Let go when you think it’s you.</span></div>
+    </button>
   </div>
   <div class="chips" id="chips"></div>
   <details class="about">
@@ -103,6 +107,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--you);outline-of
 <div id="hud" class="off"><span id="hudMode">Listen</span><div id="hudMeter" aria-hidden="true"><i></i></div><span id="hudTime"></span><button id="spk" class="hb" aria-label="Sound"></button><button id="stop" class="hb" aria-label="Stop this round">×</button></div>
 <div id="hint" class="off"></div>
 <div id="toast" aria-live="polite"></div>
+<div id="whoBar" class="off"></div>
 <label id="hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <style>
@@ -197,7 +202,20 @@ beach-claim{display:block;margin-top:8px;font-size:14px;line-height:1.45}
 #netHere button{min-height:44px}
 #netPick{margin-top:8px}
 @media (max-height:700px){#senseNote{display:none}#home .seg.sense{margin-bottom:10px}}
+#whoBar{position:fixed;left:50%;top:calc(62px + env(safe-area-inset-top));transform:translateX(-50%);max-width:94vw;padding:4px 12px;border-radius:12px;background:rgba(8,14,38,.62);border:1px solid var(--line);font-size:13px;line-height:1.4;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:4}
+#whoBar.off{display:none}
+#whoBar span.me{color:var(--you);font-weight:600}
+#whoLink b{color:var(--ink);overflow-wrap:anywhere;font-weight:500}
 </style>
+<div id="whoSheet" class="panel off" role="dialog" aria-label="Who leads?">
+  <div class="sheetHead"><h2>Who leads?</h2><button class="x" data-close aria-label="Close">×</button></div>
+  <p class="small" style="margin:0 0 10px">Three or more, each on your own phone, and one ring for all of you. The page leads it first. Then, at a moment nobody is told, it starts following one of you, a moment behind, and that one isn’t told either. Let go when you think it’s you: right, a point for every other player; wrong, you lose one and the phone buzzes. Drift too far from the ring, or stay apart too long, and you lose one too; a finger off the glass is apart.</p>
+  <div class="grp"><h3>Game</h3><div class="seg" data-set="whoV"><button data-v="score">Six leads</button><button data-v="last">Last standing</button></div>
+    <p class="note" id="whoNote"></p></div>
+  <div class="grp"><h3>The room</h3><p class="note" id="whoWho" aria-live="polite"></p>
+    <button class="chip" id="whoFriends" style="margin-top:8px">A room for friends</button><div class="note" id="whoLink" hidden style="margin-top:8px"></div></div>
+  <div class="row"><button class="btn main wide" id="whoGo" disabled>Start</button></div>
+</div>
 <div id="boardSheet" class="panel off" role="dialog" aria-label="The boards">
   <div class="sheetHead"><h2>The boards</h2><button class="x" data-close aria-label="Close">×</button></div>
   <div class="seg" id="boardSense"><button data-bsense="look">Look</button><button data-bsense="listen">Listen</button></div>
@@ -802,7 +820,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 /* ---------- settings and rounds ---------- */
-const DEF = { sight: 'ring', sound: 'off', lastSound: 'px', touch: 'off', axis: 'xy', contact: 'soft', layout: 'table', pair: 'union', level: 'medium', where: 'one', net: 'union', lookSight: 'ring' };
+const DEF = { sight: 'ring', sound: 'off', lastSound: 'px', touch: 'off', axis: 'xy', contact: 'soft', layout: 'table', pair: 'union', level: 'medium', where: 'one', net: 'union', lookSight: 'ring', whoV: 'score' };
 const LV = {
   easy: { name: 'Easy', style: 'lively', wn: 6, tp: 0, t0: 8, t1: 22 },
   medium: { name: 'Medium', style: 'breathe', wn: 11, tp: 0.06, t0: 10, t1: 26 },
@@ -1020,7 +1038,7 @@ function drawDemo(now) {
 }
 
 /* ---------- panels ---------- */
-const panels = ['#home', '#senses', '#pairSheet', '#levelSheet', '#answer', '#results', '#boardSheet'];
+const panels = ['#home', '#senses', '#pairSheet', '#levelSheet', '#answer', '#results', '#boardSheet', '#whoSheet'];
 function showPanel(id) {
   panels.forEach((p) => $(p).classList.toggle('off', p !== id));
   $('#title').style.display = id === '#home' ? '' : 'none';
@@ -1085,6 +1103,7 @@ function renderSettings() {
     ? 'No leader named. Make something together and stay in contact while you move. Afterwards, say who led, then see the page’s answer.'
     : 'One chases, one escapes, twenty seconds each, then swap. Caught when the ring lands on the chaser’s finger.';
   netRender();
+  whoRender();
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -1110,7 +1129,7 @@ $('#testSound').addEventListener('click', () => {
   showToast('Left, right, above, below, home', 3500);
 });
 $('#testTouch').addEventListener('click', () => { Hap.pulse(30); setTimeout(() => Hap.pulse(30), 300); setTimeout(() => Hap.twice(15), 700); });
-$('#stop').addEventListener('click', () => { if (app.state === 'net' && NR && !NR.done) { netEnd('stopped'); return; } stopAll(); goHome(); });
+$('#stop').addEventListener('click', () => { if (app.state === 'net' && NR && !NR.done) { netEnd('stopped'); return; } if (app.state === 'who' && WG && !WG.done) { whoQuit('stopped'); return; } stopAll(); goHome(); });
 $('#spk').addEventListener('click', () => {
   if (set.sound === 'off') set.sound = set.lastSound || 'px'; else { set.lastSound = set.sound; set.sound = 'off'; }
   saveAll(); renderSpk(); renderChips();
@@ -2012,8 +2031,8 @@ const pack = (q) => [Math.round(q[0] * 10) / 10, Math.round(q[1] * 1e4) / 1e4, M
 function netWire() {
   const h = beachRoomOf(); if (!h || NET.wired) return;
   NET.wired = true;
-  ['peer', 'direct', 'ping', 'host'].forEach((ev) => h.on(ev, netDraw));
-  h.on('gone', (p) => { if (NET.floors[p.id]) delete NET.floors[p.id]; delete NET.clock[p.id]; netDraw(); });
+  ['peer', 'direct', 'ping', 'host'].forEach((ev) => h.on(ev, () => { netDraw(); whoDraw(); }));
+  h.on('gone', (p) => { if (NET.floors[p.id]) delete NET.floors[p.id]; delete NET.clock[p.id]; netDraw(); whoDraw(); whoGone(p); });
   h.on('message', netHeard);
   h.on('start', netOnStart);
 }
@@ -2024,17 +2043,28 @@ function netJoin() {
   netWire();
   NET.joining = true; NET.said = '';
   const gen = ++NET.gen;
-  h.join({ max: 2, name: myName() || undefined }).then((r) => {
+  h.join(Object.assign({ name: myName() || undefined }, NET.want || { max: 2 })).then((r) => {
     if (gen !== NET.gen) { if (r && r.ok && !NET.joined) h.leave(); return; }
     NET.joining = false;
-    if (!r || !r.ok) { NET.said = 'The room can’t be reached just now' + (r && r.error ? ' (' + r.error + ')' : '') + '. One phone still plays.'; netDraw(); return; }
+    if (!r || !r.ok) { NET.said = 'The room can’t be reached just now' + (r && r.error ? ' (' + r.error + ')' : '') + '. One phone still plays.'; netDraw(); whoDraw(); return; }
     NET.joined = true; NET.me = { id: r.id, name: r.name }; NET.room = r.room;
-    netDraw();
-  }, () => { if (gen === NET.gen) { NET.joining = false; NET.said = 'The room can’t be reached just now. One phone still plays.'; netDraw(); } });
+    netDraw(); whoDraw();
+  }, () => { if (gen === NET.gen) { NET.joining = false; NET.said = 'The room can’t be reached just now. One phone still plays.'; netDraw(); whoDraw(); } });
+}
+/* the room a sheet wants: Mirror's pairs (max 2, or the link's word) or Who leads?'s group (its word); joining another
+   leaves the one held first */
+function withWord() { const w = String(QS.get('with') || '').trim().toLowerCase(); return /^[a-z0-9][a-z0-9-]{0,31}$/.test(w) ? w : ''; }
+function pairWant() { const w = withWord(); return w ? { key: 'with:' + w, op: { with: w } } : { key: 'max:2', op: { max: 2 } }; }
+function whoWant() { const w = withWord() || 'many'; return { key: 'with:' + w, op: { with: w } }; }
+function netEnsure(want) {
+  if ((NET.joined || NET.joining) && NET.key === want.key) return;
+  if (NET.joined || NET.joining) netLeave();
+  NET.key = want.key; NET.want = want.op;
+  netJoin();
 }
 function netLeave() {
   const h = beachRoomOf();
-  NET.gen++; NET.joined = false; NET.joining = false; NET.me = null; NET.room = ''; NET.clock = {}; NET.floors = {};
+  NET.gen++; NET.joined = false; NET.joining = false; NET.me = null; NET.room = ''; NET.clock = {}; NET.floors = {}; NET.key = '';
   if (h && h.joined && h.joined()) h.leave();
 }
 function netOpen() { return set.where === 'two' && !$('#pairSheet').classList.contains('off'); }
@@ -2042,8 +2072,8 @@ function netOpen() { return set.where === 'two' && !$('#pairSheet').classList.co
 function netRender() {
   const two = set.where === 'two';
   $('#pairOne').hidden = two; $('#pairTwo').hidden = !two;
-  if (!two) { if ((NET.joined || NET.joining) && !(NR && !NR.done)) netLeave(); return; }
-  if (!$('#pairSheet').classList.contains('off')) netJoin();
+  if (!two) { if ((NET.joined || NET.joining) && !(NR && !NR.done) && !(WG && !WG.done) && !whoOpen()) netLeave(); return; }
+  if (!$('#pairSheet').classList.contains('off')) netEnsure(pairWant());
   netDraw();
 }
 function netDraw() {
@@ -2084,7 +2114,7 @@ function clockTook(from, b) {
   const had = c.theta == null;
   c.theta = th[Math.floor(th.length / 2)]; c.rtt = best[0].rtt;
   if (b.w && b.h) NET.floors[from] = [+b.w, +b.h];
-  if (had) netDraw();
+  if (had) { netDraw(); whoDraw(); }
 }
 function netHeard(m) {
   if (!m || !NET.joined) return;
@@ -2093,6 +2123,7 @@ function netHeard(m) {
   if (m.kind === 'tr') { if (m.via === 'direct') clockTook(m.from, b); return; }
   if (m.kind === 'pp') { if (NR && m.from === NR.partner) takeSamples(b); return; }
   if (m.kind === 'ev') netEvent(m.from, b);
+  else if (m.kind === 'wf' || m.kind === 'wr' || m.kind === 'we') whoHeard(m);
 }
 function netEv(b) { const h = beachRoomOf(); if (h && NR && NET.joined) h.send('ev', b, { to: NR.partner }); }
 
@@ -2108,10 +2139,11 @@ function netStart(mode, other, lead) {
 function netOnStart(x) {
   const b = x && x.body;
   if (!b || b.game !== 'follower' || b.v !== 1 || !NET.me || !Array.isArray(b.seats)) return;
+  if (b.mode === 'who') { whoOnStart(x, b); return; }
   const me = NET.me.id;
   if (b.seats.indexOf(me) < 0) { if (netOpen()) showToast('A round has begun between two others here', 1800); return; }
   // free on the sheet, or at a round's end; a start crossing another in its countdown goes to the lower id's
-  const free = NR && !NR.done ? (NR.phase === 'count' && String(x.from) < String(NR.starter)) : (netOpen() || (app.state === 'results' && !!NR));
+  const free = WG && !WG.done ? false : NR && !NR.done ? (NR.phase === 'count' && String(x.from) < String(NR.starter)) : (netOpen() || (app.state === 'results' && !!NR));
   if (!free) { if (!x.me) beachRoomOf().send('ev', { k: 'busy', seed: b.seed }, { to: x.from }); return; }
   netBegin(x, b);
 }
@@ -2578,7 +2610,7 @@ function switchResults() {
 function whoLedNet(v, when, nm) { return v > 0.12 ? `you led ${when}` : v < -0.12 ? `${nm} led ${when}` : `${when}, neither clearly`; }
 
 /* leaving: home leaves the room, and a round in hand says so to the partner first */
-function netHome() { if (NR && !NR.done) netEnd('stopped'); NR = null; if (NET.joined || NET.joining) netLeave(); }
+function netHome() { if (NR && !NR.done) netEnd('stopped'); NR = null; whoHome(); if (NET.joined || NET.joining) netLeave(); }
 
 /* the page's own controls for the beach's side */
 document.addEventListener('click', (e) => {
@@ -2588,18 +2620,24 @@ document.addEventListener('click', (e) => {
   if (b.dataset.stop && b.closest('#boardStops')) { const cur = $('#boardSheet').dataset.stop || '1'; boardShow(String(+b.dataset.stop + (+cur > 4 ? 4 : 0))); return; }
   if (b.dataset.bsense && b.closest('#boardSense')) { const cur = $('#boardSheet').dataset.stop || '1'; boardShow(String(baseOf(cur) + (b.dataset.bsense === 'listen' ? 4 : 0))); return; }
   if (b.id === 'boardPlay') { boardPlay(); return; }
+  if (b.hasAttribute('data-open-who')) { Snd.wake(); whoOpenSheet(); return; }
+  if (b.id === 'whoGo') { Snd.wake(); whoStart(); return; }
+  if (b.id === 'whoFriends') { whoFriends(); return; }
+  if (b.id === 'whoCopy') { whoCopy(b); return; }
+  if (b.id === 'whoTop') { whoTop(); return; }
   if (b.dataset.pick && b.closest('#netPick')) { NET.pick = b.dataset.pick; netDraw(); return; }
   if (b.id === 'netGo') { const p = peerNow(NET.pick); if (p && p.direct) { Snd.wake(); netStart(set.net, p.id, null); } else netDraw(); }
 });
-$('#spk').addEventListener('click', () => { if (NR && !NR.done) { NR.sound = set.sound; if (NR.phase === 'play') { if (NR.sound !== 'off') Snd.start(); else Snd.stop(); } } });
+$('#spk').addEventListener('click', () => { if (WG && !WG.done) { WG.sound = set.sound; if (WG.phase === 'play') { if (WG.sound !== 'off') Snd.start(); else Snd.stop(); } } if (NR && !NR.done) { NR.sound = set.sound; if (NR.phase === 'play') { if (NR.sound !== 'off') Snd.start(); else Snd.stop(); } } });
 function beachStart() {
   netWire();
   setInterval(syncTick, 250);
   window.addEventListener('resize', () => { if (app.state === 'net' && NR && !NR.done && (Math.abs(W - NR.W0) > 2 || Math.abs(H - NR.H0) > 140)) netEnd('turned'); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && app.state === 'net' && NR && !NR.done) netEnd('hidden'); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && app.state === 'net' && NR && !NR.done) netEnd('hidden'); if (document.hidden && app.state === 'who' && WG && !WG.done) whoQuit('hidden'); });
   renderSense();
   /* the arcade's links (ways:plug 3.7): ?track=<stop> opens that stop (5 to 8 by ear), ?with=<word> a room of friends on two phones */
   const tr = QS.get('track'), w = QS.get('with');
+  if (QS.get('play') === 'who') { whoOpenSheet(); return; }
   if (w) { set.where = 'two'; showPanel('#pairSheet'); renderSettings(); return; }
   if (/^[1-8]$/.test(tr || '')) {
     setSense(+tr > 4 ? 'listen' : 'look');
@@ -2607,6 +2645,574 @@ function beachStart() {
     else { set.level = ['easy', 'medium', 'hard'][baseOf(tr) - 1]; showPanel('#levelSheet'); renderLevels(); }
   }
 }
+
+/* ---------- Who leads? (David, 6 December 2026, evening) ----------
+   'one AI lead and then it is handed over. And there's a secret lead that not even the user knows. And if the user
+   thinks they are leading and they are right, they get eg five points, if not lose a point and vibration. Start with eg
+   3. Zero, out … If they are outwith the leader they get vibration and lose points. Maybe letting go is a guess you are
+   the leader. So last person standing. Or another game … no death, just very low score to top score.' Then 'go ahead'.
+   Three or more on their own phones, computer players in the empty seats up to four. ONE RING for everyone, run by the
+   phone that started the game (the host): the page leads it first; at a moment nobody is told it hands the lead to one
+   seat, the leader included in not knowing, and the ring follows that seat's finger a moment behind (0.15 s, and the
+   tenth more every phone draws it late by, so the newest samples have arrived); every
+   phone draws the same ring at the same moment of the host's time. Only the host's page knows who leads, and its word
+   is the game's: every claim, point and lead is decided there and told to all. LETTING GO for 0.4 s is the claim 'it's
+   me' (a slip shorter is forgiven, and a leader's lift moves the ring on its last motion, so a lift tells nothing):
+   right, a point for every other seat still playing, and the lead is shown and goes back to the page; wrong, a point
+   and a long buzz, and no more claims that lead. A break (too far apart, or apart too long) costs a point, and then a
+   point each time you stay apart as long again; a leader nobody finds in 25 s loses one when the page takes the lead
+   back. With a point for each other seat against one, a claim made blind breaks even at any size, so only feeling it
+   pays. SIX LEADS, everyone ranked at the end, nobody out; or LAST STANDING, at zero you are out and watch with
+   everything shown, and the contact narrows each lead so it ends. */
+const WHO_D = 150, WHO_RING_DELAY = 120, WHO_CLAIM_MS = 400, WHO_SEATS_MIN = 4, WHO_MAX = 6;
+const WHO_LEAD_S = FAST ? 8 : 25, WHO_LEADS = FAST ? 3 : 6, WHO_AI_MIN = FAST ? 2 : 6, WHO_AI_SPAN = FAST ? 1.5 : 8, WHO_REVEAL_S = FAST ? 1.5 : 3;
+const WHO_BOTS = ['wren', 'tern', 'kite', 'rook', 'lark'], WHO_BUSY_MS = 15 * 60 * 1000;
+let WG = null;
+NET.busy = {};   // the room's players seen seated in a game this page is not in, until its host says it is over
+function whoBusy(id) { const t = NET.busy[id]; return t != null && performance.now() - t < WHO_BUSY_MS; }
+const r4 = (x) => Math.round(x * 1e4) / 1e4;
+function whoOpen() { const s = $('#whoSheet'); return !!s && !s.classList.contains('off'); }
+function whoName(id) { const s = WG && WG.seats.find((q) => q.id === id); return s ? s.name : 'someone'; }
+function whoIn() { return WG ? WG.seats.filter((s) => !WG.out[s.id]) : []; }
+/* [t, u, v, d] in time order: where it was at tt, between two samples, and how old the newest is */
+function pathAt(T, tt) {
+  const n = T.length; if (!n) return null;
+  if (tt >= T[n - 1][0]) return { u: T[n - 1][1], v: T[n - 1][2], d: T[n - 1][3], age: tt - T[n - 1][0] };
+  let i = n - 1; while (i > 0 && T[i - 1][0] > tt) i--;
+  if (i === 0) return { u: T[0][1], v: T[0][2], d: T[0][3], age: 0 };
+  const a = T[i - 1], z = T[i], k = (tt - a[0]) / Math.max(1e-6, z[0] - a[0]);
+  return { u: a[1] + (z[1] - a[1]) * k, v: a[2] + (z[2] - a[2]) * k, d: a[3] && z[3] ? 1 : z[3], age: 0 };
+}
+function insertSample(T, q, cap) {
+  let i = T.length; while (i > 0 && T[i - 1][0] > q[0]) i--;
+  if (i > 0 && T[i - 1][0] === q[0]) return;
+  T.splice(i, 0, q);
+  if (T.length > cap) T.splice(0, T.length - cap);
+}
+function springTo(s, target, dt, w) {
+  let left = dt;
+  while (left > 1e-9) {
+    const h = Math.min(1 / 240, left);
+    s.v[0] += (w * w * (target[0] - s.p[0]) - 2 * w * s.v[0]) * h; s.v[1] += (w * w * (target[1] - s.p[1]) - 2 * w * s.v[1]) * h;
+    s.p[0] += s.v[0] * h; s.p[1] += s.v[1] * h; left -= h;
+  }
+}
+
+/* ---------- the sheet: the group's room, joined while it shows ---------- */
+function whoOpenSheet() { app.state = 'home'; showPanel('#whoSheet'); renderSettings(); }
+function whoRender() {   // with the settings: the sheet's words, and its room while it shows
+  if (!$('#whoSheet')) return;
+  if (whoOpen()) netEnsure(whoWant());
+  whoDraw();
+}
+function whoReadyPeers() {
+  const h = beachRoomOf();
+  return h && NET.joined ? h.peers().filter((p) => p.direct && clockOf(p.id).theta != null && NET.floors[p.id] && !whoBusy(p.id)).slice(0, WHO_MAX - 1) : [];
+}
+function whoDraw() {
+  if (!whoOpen()) return;
+  const h = beachRoomOf(), who = $('#whoWho'), go = $('#whoGo');
+  $('#whoNote').textContent = set.whoV === 'last'
+    ? 'Last standing: everyone starts on 3 points. At zero you are out, and watch with everything shown. The contact narrows each lead, so it ends.'
+    : 'Six leads, then everyone ranked by their points, from top to bottom. Nobody is out.';
+  go.disabled = true; go.textContent = 'Start';
+  if (!h) { who.textContent = 'The room can’t be reached from here: the beach’s room plug did not load.'; return; }
+  if (!NET.joined) { who.textContent = NET.joining ? 'Joining the room…' : (NET.said || 'Not in the room.'); return; }
+  const all = h.peers(), ready = whoReadyPeers(), bots = Math.max(0, WHO_SEATS_MIN - 1 - ready.length);
+  const room = withWord() && withWord() !== 'many' ? 'a room for friends, ' + withWord() : 'the open room';
+  who.textContent = 'In ' + room + ': ' + [NET.me.name + ' (you)'].concat(all.map((p) => (p.direct && clockOf(p.id).theta != null ? '● ' : '○ ') + (p.name || 'someone') + (whoBusy(p.id) ? ' (playing)' : ''))).join(' · ') + '. '
+    + (ready.length ? '' : all.length ? 'Nobody here is free to play yet. ' : 'Nobody else is here yet: friends open Follower, then Who leads?, or come by a room for friends. ')
+    + (bots ? bots + ' computer player' + (bots > 1 ? 's' : '') + ' will fill the seats to four.' : '');
+  go.disabled = false;
+  go.textContent = ready.length ? 'Start with ' + ready.length + ' other' + (ready.length > 1 ? 's' : '') + (bots ? ' and ' + bots + ' computer' : '') : 'Start with ' + bots + ' computer players';
+}
+const W1 = ['amber', 'brisk', 'calm', 'dusk', 'early', 'fern', 'gold', 'high', 'iron', 'jade', 'kind', 'late', 'misty', 'north', 'oak', 'quiet'];
+const W2 = ['heron', 'wren', 'finch', 'kite', 'rook', 'swift', 'tern', 'owl', 'crane', 'lark', 'plover', 'curlew', 'dunlin', 'merlin', 'raven', 'swallow'];
+function whoFriends() {
+  const cur = withWord() && withWord() !== 'many' ? withWord() : '';
+  const w = cur || W1[Math.floor(Math.random() * 16)] + '-' + W2[Math.floor(Math.random() * 16)] + '-' + (10 + Math.floor(Math.random() * 90));
+  const link = 'https://happyseaurchin.com/games/follower?with=' + w + '&play=who', box = $('#whoLink');
+  box.hidden = false; box.dataset.link = link;
+  box.innerHTML = (cur ? 'This room’s link: ' : 'Friends join by this link: ') + '<b>' + esc(link) + '</b><br>' + (cur ? '' : '<button class="chip" id="whoTop" style="margin-top:8px">Go to that room</button> ') + '<button class="chip" id="whoCopy" style="margin-top:8px">' + (navigator.share ? 'Share it' : 'Copy it') + '</button>';
+}
+function whoCopy(btn) {
+  const link = $('#whoLink').dataset.link || '';
+  if (navigator.share) { navigator.share({ url: link, title: 'Who leads? · Follower' }).catch(() => {}); return; }
+  copyText(link, btn);
+}
+function whoTop() { const link = $('#whoLink').dataset.link || ''; try { window.top.location.href = link; } catch (e) { window.open(link, '_top'); } }
+
+/* ---------- a start: whoever presses it hosts, and names the seats ---------- */
+function whoStart() {
+  const h = beachRoomOf(); if (!h || !NET.me) return;
+  const ready = whoReadyPeers();
+  const seats = [{ id: NET.me.id, name: NET.me.name }].concat(ready.map((p) => ({ id: p.id, name: nameOk(p.name) || 'someone' })));
+  for (let i = 0, nb = Math.max(0, WHO_SEATS_MIN - seats.length); i < nb; i++) seats.push({ id: 'bot-' + WHO_BOTS[i], name: WHO_BOTS[i], bot: true });
+  const own = floorHalf(W, H); let F = [own[0] * 0.94, own[1] * 0.94];
+  ready.forEach((p) => { const o = NET.floors[p.id]; if (o) { const b = floorHalf(o[0], o[1]); F = [Math.min(F[0], b[0] * 0.94), Math.min(F[1], b[1] * 0.94)]; } });
+  h.start({ in: 4000, body: { game: 'follower', v: 1, mode: 'who', g: (Math.random() * 1e9) >>> 0, host: NET.me.id, seats, variant: set.whoV === 'last' ? 'last' : 'score', F } });
+}
+function whoOnStart(x, b) {
+  if (!NET.me || !Array.isArray(b.seats)) return;
+  const me = NET.me.id;
+  if (!b.seats.some((s) => s.id === me)) {
+    b.seats.forEach((s) => { if (!s.bot) NET.busy[String(s.id)] = performance.now(); });
+    if (whoOpen()) { showToast('A game has begun among the others here; the next is yours', 2000); whoDraw(); }
+    return;
+  }
+  // two starts crossing (everyone pressing Again at once): on every page alike, the one hosted by the lower id wins its countdown
+  const crossing = !!(WG && !WG.done && WG.phase === 'count' && (b.g >>> 0) !== WG.g && String(b.host) < String(WG.host));
+  const free = crossing || (!(NR && !NR.done) && !(WG && !WG.done) && (whoOpen() || (app.state === 'results' && WG && WG.done)));
+  if (!free) { if (!x.me) beachRoomOf().send('we', { k: 'busy', g: b.g >>> 0 }, { to: x.from }); return; }
+  if (crossing) WG.done = true;   // given up, before it began, for the lower id's
+  whoBegin(x, b);
+}
+function whoBegin(x, b) {
+  const me = NET.me.id, amHost = String(b.host) === me;
+  const own = floorHalf(W, H), Fb = Array.isArray(b.F) ? b.F : own;
+  Snd.wake();
+  WG = { g: b.g >>> 0, host: String(b.host), amHost, me, variant: b.variant === 'last' ? 'last' : 'score',
+    seats: b.seats.map((s) => ({ id: String(s.id), name: nameOk(s.name) || 'someone', bot: !!s.bot })),
+    F: [Math.min(+Fb[0] || own[0], own[0] * 0.94), Math.min(+Fb[1] || own[1], own[1] * 0.94)],
+    go: performance.now() + Math.max(0, +x.in || 0), phase: 'count', done: false, t: -9,
+    scores: {}, out: {}, stats: {}, lead: 0, leadPhase: 'ai', leadsOf: b.variant === 'last' ? 0 : WHO_LEADS,
+    ring: [], f: null, down: false, ever: false, pid: null, liftAt: null, mine: [], sentAt: 0, sentN: 0, lastRing: performance.now(),
+    claimed: false, apartFor: 0, lostFar: false, farK: FAR_K, apartS: APART_S, wasIn: null, inNow: false, dNow: Infinity, C: [],
+    sight: set.sight, sound: set.sound, touch: set.touch, msg: '', msgAt: 0, watch: null, revealed: '', H: null };
+  WG.seats.forEach((s) => { WG.scores[s.id] = 3; WG.stats[s.id] = { right: 0, wrong: 0, breaks: 0, led: 0, unnoticed: 0 }; });
+  if (amHost) whoHostInit();
+  app.state = 'who'; R = null; P2 = null; hideAll(); showHint('');
+  $('#hudMode').textContent = 'Who leads?'; $('#hudTime').textContent = ''; $('#hudMeter i').style.width = '0%';
+  renderSpk(); $('#hud').classList.remove('off'); whoBar();
+}
+
+/* ---------- the host: the ring, the secret, the bots, the score ---------- */
+function whoHostInit() {
+  const H = WG.H = { fingers: {}, p: [0, 0], v: [0, 0], leader: null, last: null, leadT0: 0, handAt: 0, handT: 0, revealUntil: 0,
+    path: null, from: [0, 0], claimed: {}, bots: {}, botLead: null, botClaimAt: null, sentAt: 0, seen: {}, outAt: {} };
+  WG.seats.forEach((s) => { if (!s.bot && s.id !== WG.me) H.seen[s.id] = WG.go; });   // a seat never heard from is gone five seconds after Go
+  WG.seats.forEach((s, i) => {
+    if (!s.bot) return;
+    H.bots[s.id] = { p: [Math.cos(i * 2) * 0.12, Math.sin(i * 2) * 0.12], v: [0, 0], lag: 0.16 + Math.random() * 0.14, wn: 5 + Math.random() * 3,
+      nx: E.smoothNoise(Math.random, 1.7, 3600), ny: E.smoothNoise(Math.random, 1.9, 3600) };
+  });
+}
+function whoTell(msg) {   // the host's word, to every seat at a phone, and to itself
+  const h = beachRoomOf();
+  if (h) WG.seats.forEach((s) => { if (!s.bot && s.id !== WG.me && !WG.out[s.id + ':gone']) h.send('we', msg, { to: s.id }); });
+  whoEvent(WG.me, msg);
+}
+function whoStartLead(now, n) {
+  const H = WG.H;
+  WG.lead = n; WG.leadPhase = 'ai'; H.leader = null; H.claimed = {}; H.leadT0 = now; H.from = H.p.slice(); H.botLead = null; H.botClaimAt = null;
+  H.path = new E.LeaderPath({ seed: (WG.g + n * 7919) >>> 0, box: { l: -WG.F[0] * S_REF, t: -WG.F[1] * S_REF, r: WG.F[0] * S_REF, b: WG.F[1] * S_REF }, margin: RR_REF + 12, duration: 120, style: 'breathe' });
+  H.path.advance(0);
+  H.handAt = now + (WHO_AI_MIN + Math.random() * WHO_AI_SPAN) * 1000;
+  const k = WG.variant === 'last' ? n - 1 : 0;   // last standing: the contact narrows each lead
+  whoTell({ k: 'lead', g: WG.g, n, of: WG.leadsOf, farK: Math.max(1.8, FAR_K - 0.25 * k), apartS: Math.max(1.5, APART_S - 0.2 * k) });
+}
+function whoHandover(now) {   // told to nobody
+  const H = WG.H, all = whoIn(), pool = all.filter((s) => s.id !== H.last && !H.claimed[s.id]);   // nor to one whose claim is spent: it could not be found
+  const from = pool.length ? pool : all.filter((s) => !H.claimed[s.id]).length ? all.filter((s) => !H.claimed[s.id]) : all;
+  if (!from.length) return;
+  const L = from[Math.floor(Math.random() * from.length)].id;
+  H.leader = L; H.handT = now; WG.leadPhase = 'human'; WG.stats[L].led++;
+  if (H.bots[L]) {   // a computer player leads with an intention of its own, and notices it is leading some of the time
+    const b = H.bots[L], r = 0.1 + Math.random() * 0.08, phi = Math.random() * Math.PI * 2;
+    H.botLead = { c: [b.p[0] - r * Math.cos(phi), b.p[1] - r * Math.sin(phi)], r, phi, w: (0.9 + Math.random() * 0.7) * (Math.random() < 0.5 ? -1 : 1), t0: now };
+    if (Math.random() < 0.6) H.botClaimAt = now + (7 + Math.random() * 11) * (FAST ? 300 : 1000);
+  }
+}
+function whoLeaderAt(tt) {
+  const H = WG.H, L = H.leader; if (!L) return null;
+  if (H.bots[L]) return H.bots[L].p.slice();
+  const T = H.fingers[L]; if (!T || !T.length) return null;
+  const at = pathAt(T, tt);
+  if (at && at.d && at.age < 150) return [at.u, at.v];
+  // a lift, or nothing newer: the ring goes on along the finger's last motion, fading over 0.4 s, so a lift shows nothing
+  let j = T.length - 1; while (j > 0 && !T[j][3]) j--;
+  const z = T[j], a = T[Math.max(0, j - 3)], span = Math.max(0.016, (z[0] - a[0]) / 1000);
+  const s = Math.min(0.4, Math.max(0, (tt - z[0]) / 1000)), along = s - s * s / 0.8;
+  return [z[1] + (z[1] - a[1]) / span * along, z[2] + (z[2] - a[2]) / span * along];
+}
+function whoJudge(now, id, lead) {
+  const H = WG.H;
+  if (lead !== WG.lead || WG.leadPhase === 'reveal' || WG.out[id] || H.claimed[id]) return;
+  H.claimed[id] = true;
+  if (WG.leadPhase === 'human' && id === H.leader) {
+    const d = whoIn().length - 1;
+    WG.scores[id] += d; WG.stats[id].right++;
+    whoReveal(now, true, id, 'found', d);
+  } else {
+    WG.scores[id] -= 1; WG.stats[id].wrong++;
+    whoTell({ k: 'judged', g: WG.g, id, d: -1, scores: WG.scores, out: WG.out });
+    whoCheckOut(now);
+  }
+}
+function whoReveal(now, found, by, why, d) {
+  const H = WG.H, L = H.leader;
+  if (why === 'unnoticed' && L) { WG.scores[L] -= 1; WG.stats[L].unnoticed++; }
+  WG.leadPhase = 'reveal'; H.revealUntil = now + WHO_REVEAL_S * 1000; H.last = L; H.leader = null; H.botLead = null; H.botClaimAt = null;
+  whoTell({ k: 'reveal', g: WG.g, lead: WG.lead, leader: L || '', found, by: by || '', d: d || 0, why, scores: WG.scores, out: WG.out });
+  whoCheckOut(now);
+}
+function whoCheckOut(now) {   // last standing: at zero, out; the game goes on until one is left
+  if (WG.variant !== 'last' || WG.done) return;
+  let moved = false;
+  WG.seats.forEach((s) => { if (!WG.out[s.id] && WG.scores[s.id] <= 0) { WG.out[s.id] = true; WG.H.outAt[s.id] = now; moved = true; } });
+  if (!moved) return;
+  if (WG.H.leader && WG.out[WG.H.leader]) whoReveal(now, false, null, 'out');
+  else whoTell({ k: 'scores', g: WG.g, scores: WG.scores, out: WG.out });
+  if (whoIn().length <= 1 || !whoIn().some((s) => !s.bot)) whoOver('last standing');   // one left, or only computers
+}
+function whoNextLead(now) {
+  if ((WG.variant === 'score' && WG.lead >= WG.leadsOf) || whoIn().length <= 1 || WG.lead >= 40) { whoOver(WG.variant === 'last' ? 'last standing' : 'done'); return true; }
+  whoStartLead(now, WG.lead + 1);
+  return false;
+}
+function whoOver(why) {
+  if (WG.done) return;
+  const H = WG.H, order = {};   // last standing: the later out, the higher
+  Object.keys(H.outAt).forEach((id) => { order[id] = Math.round(H.outAt[id] - WG.go); });
+  whoTell({ k: 'over', g: WG.g, why, scores: WG.scores, stats: WG.stats, out: WG.out, leads: WG.lead, outAt: order });
+  const h = beachRoomOf(), ids = WG.seats.filter((s) => !s.bot).map((s) => s.id);   // and the room's others: these are free again
+  if (h && NET.joined) h.peers().forEach((p) => { if (ids.indexOf(p.id) < 0) h.send('we', { k: 'free', ids }, { to: p.id }); });
+}
+function whoHostStep(now, dt) {   // the ring runs from the countdown, so everyone can find it before Go; the leads from Go
+  const H = WG.H;
+  if (WG.done) return;
+  const live = WG.phase === 'play' && WG.lead > 0;
+  if (live) {
+    // a seat silent five seconds has left; a leader who leaves hands the lead back
+    WG.seats.forEach((s) => { if (!s.bot && s.id !== WG.me && !WG.out[s.id] && H.seen[s.id] && now - H.seen[s.id] > 5000) whoLeft(s.id, now); });
+    if (WG.done) return;
+    if (WG.leadPhase === 'ai' && now >= H.handAt) whoHandover(now);
+    else if (WG.leadPhase === 'human') {
+      if (now - H.handT > WHO_LEAD_S * 1000) whoReveal(now, false, null, 'unnoticed');
+      else if (H.botClaimAt && now >= H.botClaimAt) whoJudge(now, H.leader, WG.lead);
+    } else if (WG.leadPhase === 'reveal' && now >= H.revealUntil) { if (whoNextLead(now)) return; }
+    if (WG.done) return;
+  }
+  const tau = (now - H.leadT0) / 1000;
+  let target, wn = 12;
+  if (!live) target = H.p.slice();
+  else if (WG.leadPhase === 'ai') {
+    const P = H.path.advance(tau), k = E.smoothstep(0, 1.2, tau);
+    target = [H.from[0] + (P[0] / S_REF - H.from[0]) * k, H.from[1] + (P[1] / S_REF - H.from[1]) * k];
+  } else if (WG.leadPhase === 'human') {
+    const P = H.path.advance(tau), lt = whoLeaderAt(now - WHO_D) || H.p, k = E.smoothstep(0, 0.8, (now - H.handT) / 1000);
+    target = [P[0] / S_REF + (lt[0] - P[0] / S_REF) * k, P[1] / S_REF + (lt[1] - P[1] / S_REF) * k];
+    wn = 11;
+  } else target = H.p.slice();
+  springTo(H, target, dt, wn);
+  H.p = [clamp(H.p[0], -WG.F[0], WG.F[0]), clamp(H.p[1], -WG.F[1], WG.F[1])];
+  WG.ring.push([now, H.p[0], H.p[1], 1]);
+  if (WG.ring.length > 900) WG.ring.splice(0, WG.ring.length - 900);
+  for (const id of Object.keys(H.bots)) {   // the computer players: following the ring as it was a moment ago, or leading
+    if (WG.out[id]) continue;
+    const b = H.bots[id];
+    let to;
+    if (H.leader === id && H.botLead && WG.leadPhase === 'human') { const L = H.botLead, s = (now - L.t0) / 1000; to = [L.c[0] + L.r * Math.cos(L.phi + L.w * s), L.c[1] + L.r * Math.sin(L.phi + L.w * s)]; }
+    else { const r = pathAt(WG.ring, now - b.lag * 1000); to = r ? [r.u + b.nx(now / 1000) * 0.02, r.v + b.ny(now / 1000) * 0.02] : b.p.slice(); }
+    springTo(b, to, dt, b.wn);
+  }
+  if (now - H.sentAt >= 15) {   // the ring to every seat, the last four samples each time, so a lost packet is carried by the next
+    H.sentAt = now;
+    const h = beachRoomOf(), s = WG.ring.slice(-4).map((q) => [Math.round(q[0] * 10) / 10, r4(q[1]), r4(q[2])]);
+    let watch = null;
+    if (h) WG.seats.forEach((seat) => {
+      if (seat.bot || seat.id === WG.me) return;
+      const p = peerNow(seat.id); if (!p || !p.direct) return;
+      const body = { g: WG.g, s };
+      if (WG.out[seat.id]) body.w = watch || (watch = whoWatchFrame());
+      h.send('wr', body, { to: seat.id, reliable: false });
+    });
+  }
+}
+function whoWatchFrame() {   // for the out: every finger, and who leads
+  const H = WG.H, f = {};
+  WG.seats.forEach((s) => {
+    if (H.bots[s.id]) { f[s.id] = [r4(H.bots[s.id].p[0]), r4(H.bots[s.id].p[1]), 1]; return; }
+    const T = H.fingers[s.id], q = T && T.length ? T[T.length - 1] : null;
+    if (q) f[s.id] = [r4(q[1]), r4(q[2]), q[3]];
+  });
+  return { f, L: H.leader || '' };
+}
+function whoLeft(id, now) {
+  if (!WG || !WG.amHost || WG.out[id]) return;
+  WG.out[id] = true; WG.out[id + ':gone'] = true; WG.H.outAt[id] = now;
+  if (WG.H.leader === id) whoReveal(now, false, null, 'left');
+  else whoTell({ k: 'scores', g: WG.g, scores: WG.scores, out: WG.out, left: id });
+  if (whoIn().filter((s) => !s.bot).length === 0 || whoIn().length <= 1) whoOver('everyone else left');
+}
+function whoHostEvent(from, b) {
+  const now = performance.now();
+  if (b.k === 'claim') { whoJudge(now, from, +b.lead); return; }
+  if (b.k === 'drain') {
+    if (WG.out[from] || WG.phase !== 'play' || +b.lead !== WG.lead || WG.leadPhase === 'reveal') return;
+    WG.scores[from] -= 1; WG.stats[from].breaks++;
+    whoTell({ k: 'scores', g: WG.g, scores: WG.scores, out: WG.out, drift: from });
+    whoCheckOut(now); return;
+  }
+  if (b.k === 'busy' || b.k === 'bye') whoLeft(from, now);
+}
+
+/* ---------- every seat: its finger to the host, the ring from it, claims, drifting ---------- */
+function whoHeard(m) {
+  const n = WG, b = m.body || {};
+  if (m.kind === 'we' && b.k === 'free' && Array.isArray(b.ids)) { b.ids.forEach((id) => { delete NET.busy[String(id)]; }); whoDraw(); return; }
+  if (!n || (b.g >>> 0) !== n.g) return;
+  if (m.kind === 'wf') {   // a finger, at the host: brought onto the host's time by the host's own measure
+    if (!n.amHost) return;
+    const c = clockOf(m.from); if (c.theta == null || !Array.isArray(b.s)) return;
+    const T = n.H.fingers[m.from] || (n.H.fingers[m.from] = []);
+    for (const q of b.s) if (Array.isArray(q) && isFinite(+q[0])) insertSample(T, [+q[0] - c.theta, clamp(+q[1], -n.F[0], n.F[0]), clamp(+q[2], -n.F[1], n.F[1]), q[3] ? 1 : 0], 900);
+    n.H.seen[m.from] = performance.now(); return;
+  }
+  if (m.kind === 'wr') {   // the ring, from the host, on the host's time
+    if (m.from !== n.host || !Array.isArray(b.s)) return;
+    for (const q of b.s) if (Array.isArray(q) && isFinite(+q[0])) insertSample(n.ring, [+q[0], +q[1], +q[2], 1], 900);
+    if (b.w) n.watch = b.w;
+    n.lastRing = performance.now(); return;
+  }
+  if (m.kind === 'we') { if (n.amHost) whoHostEvent(m.from, b); else if (m.from === n.host) whoEvent(m.from, b); }
+}
+function whoToHost(msg) { if (WG.amHost) whoHostEvent(WG.me, msg); else { const h = beachRoomOf(); if (h) h.send('we', msg, { to: WG.host }); } }
+function whoEvent(from, b) {   // the host's word, as each seat hears it
+  const n = WG; if (!n || (b.g >>> 0) !== n.g) return;
+  const now = performance.now(), me = n.me;
+  if (b.k === 'lead') {
+    n.lead = b.n; n.leadPhase = 'ai'; n.claimed = false; n.liftAt = null; n.ever = n.down; n.revealed = '';
+    n.farK = +b.farK || FAR_K; n.apartS = +b.apartS || APART_S; n.apartFor = 0; n.lostFar = false;
+    n.msg = (b.of ? 'Lead ' + b.n + ' of ' + b.of : 'Lead ' + b.n) + ': the page leads'; n.msgAt = now; whoBar(); return;
+  }
+  if (b.k === 'judged') {
+    n.scores = b.scores; n.out = b.out || n.out;
+    if (b.id === me) { n.msg = 'Not you: −1'; Snd.blip('snap'); if (n.touch === 'on') Hap.pulse(260); }
+    else n.msg = whoName(b.id) + ' let go: wrong, −1';
+    n.msgAt = now; whoBar(); return;
+  }
+  if (b.k === 'reveal') {
+    n.scores = b.scores; n.out = b.out || n.out; n.leadPhase = 'reveal'; n.revealed = b.leader;
+    const nm = whoName(b.leader);
+    n.msg = b.found ? (b.by === me ? 'It was you! +' + b.d : 'It was ' + nm + ': found, +' + b.d)
+      : b.why === 'unnoticed' ? (b.leader === me ? 'It was you, unnoticed: −1' : 'It was ' + nm + ', unnoticed: −1')
+        : b.why === 'left' ? 'It was ' + nm + ', who left' : 'It was ' + nm + ', now out';
+    if (b.found && b.by === me) { Snd.blip('bell'); if (n.touch === 'on') Hap.twice(30); } else Snd.blip('mark');
+    n.msgAt = now; whoBar(); return;
+  }
+  if (b.k === 'scores') {
+    const was = !!n.out[me];
+    n.scores = b.scores; n.out = b.out || n.out;
+    if (b.drift && b.drift !== me) { n.msg = whoName(b.drift) + ' lost it: −1'; n.msgAt = now; }
+    if (b.left) { n.msg = whoName(b.left) + ' left the game'; n.msgAt = now; }
+    if (!was && n.out[me]) { n.msg = 'You’re out: watching'; n.msgAt = now; Snd.stop(); }
+    whoBar(); return;
+  }
+  if (b.k === 'over') { n.scores = b.scores; n.stats = b.stats || n.stats; n.out = b.out || n.out; n.leads = b.leads; n.outAt = b.outAt || {}; whoEnd(b.why); }
+}
+function whoBar() {
+  const el = $('#whoBar'); if (!el) return;
+  if (!WG || app.state !== 'who') { el.classList.add('off'); return; }
+  el.classList.remove('off');
+  el.innerHTML = WG.seats.map((s) => '<span' + (s.id === WG.me ? ' class="me"' : '') + (WG.out[s.id] ? ' style="text-decoration:line-through;opacity:.5"' : '') + '>' + esc(s.id === WG.me ? 'you' : s.name) + ' ' + WG.scores[s.id] + '</span>').join(' · ');
+  $('#hudTime').textContent = '◆ ' + (WG.scores[WG.me] == null ? '–' : WG.scores[WG.me]);
+}
+function whoRingAt(now) {
+  const n = WG, th = n.amHost ? 0 : clockOf(n.host).theta;
+  if (th == null) return null;
+  const r = pathAt(n.ring, now + th - WHO_RING_DELAY);
+  return r ? [r.u, r.v] : null;
+}
+function whoPush(e) {
+  const n = WG, list = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
+  for (const ev of (list && list.length ? list : [e])) {
+    const t = ev.timeStamp || performance.now();
+    if (n.mine.length && t <= n.mine[n.mine.length - 1][0]) continue;
+    const u = toU(ev.clientX, ev.clientY, n.F);
+    n.mine.push([t, u[0], u[1], 1]);
+    if (n.amHost) insertSample(n.H.fingers[n.me] || (n.H.fingers[n.me] = []), [t, u[0], u[1], 1], 900);
+  }
+  if (n.mine.length > 900) n.mine.splice(0, n.mine.length - 900);
+  n.f = toU(e.clientX, e.clientY, n.F);
+}
+function whoDown(e) {
+  const n = WG; if (!n || n.done) return;
+  if (n.pid != null && n.pid !== e.pointerId) return;
+  n.pid = e.pointerId; n.down = true; n.ever = true; n.liftAt = null;
+  whoPush(e);
+}
+function whoMove(e) { const n = WG; if (n && !n.done && e.pointerId === n.pid) whoPush(e); }
+function whoUp(e) {
+  const n = WG; if (!n || e.pointerId !== n.pid) return;
+  n.pid = null; n.down = false; n.liftAt = performance.now();
+  if (n.f) { const q = [n.liftAt, n.f[0], n.f[1], 0]; n.mine.push(q); if (n.amHost) insertSample(n.H.fingers[n.me] || (n.H.fingers[n.me] = []), q, 900); }
+}
+function whoSend(now) {   // the finger to the host, as Mirror sends it to a partner
+  const n = WG; if (n.amHost) return;
+  const p = peerNow(n.host), h = beachRoomOf();
+  if (!p || !p.direct || !h) return;
+  const fresh = n.mine.length > n.sentN;
+  if (!fresh && now - n.sentAt < 100) return;
+  const s = [];
+  if (fresh) for (let i = Math.max(0, n.mine.length - 8); i < n.mine.length; i++) { if (now - n.mine[i][0] < 150 || i === n.mine.length - 1) s.push(pack(n.mine[i])); }
+  else s.push(pack([now, n.f ? n.f[0] : 0, n.f ? n.f[1] : 0, n.down ? 1 : 0]));
+  h.send('wf', { g: n.g, s }, { to: n.host, reliable: false });
+  n.sentAt = now; n.sentN = n.mine.length;
+}
+function whoApart(now, dt, dd, together) {   // the apart rule as this game keeps it: a break costs a point, and staying apart costs one again
+  const n = WG, lim = RR + 10, far = RR * n.farK;
+  if (together) { n.apartFor = 0; n.lostFar = false; return null; }
+  n.apartFor += dt;
+  if (n.touch === 'on') Hap.apart(now, clamp((dd - lim) / (far - lim), 0, 1));
+  if (!n.lostFar && dd > far && n.apartFor > 0.15) { n.lostFar = true; n.apartFor = 0; return 'too far apart'; }
+  if (n.apartFor > n.apartS) { n.apartFor = 0; return 'apart too long'; }
+  return null;
+}
+function stepWho(now) {
+  const n = WG; if (!n || n.done) return;
+  const t = (now - n.go) / 1000, dt = clamp(t - n.t, 0, 0.05);
+  whoSend(now);
+  if (t >= 0 && n.phase === 'count') {
+    n.phase = 'play'; n.t = 0; n.lastRing = now;
+    if (n.sound !== 'off') { Snd.start(); Snd.blip('start'); }
+    if (n.touch === 'on') Hap.pulse(20);
+    showHint('Keep with the ring. At a moment nobody is told, it starts following one of you. Let go when you think it’s you.');
+    setTimeout(() => { if (WG === n && !n.done) showHint(''); }, 4000);
+    if (n.amHost) whoStartLead(now, 1);
+  }
+  n.t = t;
+  if (n.amHost) { whoHostStep(now, dt); if (n.done) return; }
+  else if (n.phase === 'play' && now - n.lastRing > 4500) { whoEnd('the host’s line dropped'); return; }
+  const me = n.me, out = !!n.out[me], ring = whoRingAt(now), play = n.phase === 'play';
+  const live = play && !out && n.lead > 0 && n.leadPhase !== 'reveal';
+  let inC = false, why = null;
+  if (ring && n.f && n.down && !out) {
+    const a = fromU(n.f[0], n.f[1]), z = fromU(ring[0], ring[1]), d = dist(a, z);
+    n.dNow = d; inC = d <= RR + 10;
+    if (play && n.sound !== 'off') Snd.update(z[0] - a[0], z[1] - a[1], n.sound, 'xy');
+    if (play && n.wasIn != null && inC !== n.wasIn) { if (!inC) Snd.blip('break'); else { Snd.blip('regain'); if (n.touch === 'on') Hap.twice(12); } }
+    if (live) why = whoApart(now, dt, d, inC);
+  } else {
+    n.dNow = Infinity;
+    // a finger kept off the glass is apart too, or nobody need ever lose a point: a lift to claim has the same seconds
+    if (live && !n.down) { n.apartFor += dt; if (n.apartFor > n.apartS) { n.apartFor = 0; why = 'finger up'; } }
+  }
+  if (why) { Snd.blip('snap'); if (n.touch === 'on') Hap.pulse(260); n.msg = (why === 'finger up' ? 'Your finger was up too long' : 'You lost the ring, ' + why) + ': −1'; n.msgAt = now; whoToHost({ k: 'drain', g: n.g, lead: n.lead, why }); }
+  n.wasIn = inC; n.inNow = inC;
+  if (!play) return;
+  n.C.push([t, inC ? 1 : 0]);
+  let k = 0, sIn = 0;
+  for (let i = n.C.length - 1; i >= 0 && n.C[i][0] > t - 3; i--) { sIn += n.C[i][1]; k++; }
+  $('#hudMeter i').style.width = (k ? (100 * sIn / k) : 0).toFixed(0) + '%';
+  $('#hudMode').textContent = 'Lead ' + Math.max(1, n.lead) + (n.leadsOf ? ' of ' + n.leadsOf : '');
+  // a lift held 0.4 s is the claim 'it's me': one a lead, once touched in it, never while a lead is shown
+  if (!out && !n.down && n.ever && n.liftAt != null && !n.claimed && n.lead > 0 && n.leadPhase !== 'reveal' && now - n.liftAt >= WHO_CLAIM_MS) {
+    n.claimed = true; n.ever = false;
+    n.msg = 'You let go: is it you?'; n.msgAt = now; Snd.blip('mark');
+    whoToHost({ k: 'claim', g: n.g, lead: n.lead });   // after the words: the host's own claim is judged at once, and its verdict stays
+  }
+}
+function drawWho(now) {
+  const n = WG;
+  ctx.drawImage(bg, 0, 0, W, H);
+  if (!n) return;
+  const s = Math.min(W, H), own = floorHalf(W, H), fx = n.F[0] * s, fy = n.F[1] * s;
+  if ((own[0] * 0.94 - n.F[0]) * s > 16 || (own[1] * 0.94 - n.F[1]) * s > 16) {
+    ctx.save(); ctx.strokeStyle = 'rgba(121,227,214,0.16)'; ctx.setLineDash([3, 7]); ctx.lineWidth = 1.5;
+    ctx.strokeRect(W / 2 - fx - RR * 0.5, H / 2 - fy - RR * 0.5, 2 * fx + RR, 2 * fy + RR); ctx.restore();
+  }
+  const out = !!n.out[n.me], ring = whoRingAt(now), mp = n.f ? fromU(n.f[0], n.f[1]) : null;
+  if (out && n.amHost) n.watch = whoWatchFrame();
+  if (out && n.watch && n.watch.f) {   // watching: every finger, and who leads
+    const cols = ['#ffcf7a', '#f4a3c0', '#9bd3ff', '#b5f2a0', '#ffb38a', '#d6b8ff'];
+    n.seats.forEach((st, i) => {
+      const q = n.watch.f[st.id]; if (!q || st.id === n.me) return;
+      const p = fromU(q[0], q[1]);
+      ctx.save(); ctx.globalAlpha = q[2] ? 0.95 : 0.4; ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.arc(p[0], p[1], 7, 0, Math.PI * 2); ctx.fill();
+      if (n.watch.L === st.id) { ctx.strokeStyle = COL.warm; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p[0], p[1], 14, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.font = '500 12px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(st.name + (n.watch.L === st.id ? ' leads' : ''), p[0], p[1] + (i % 2 ? 26 : -18)); ctx.restore();
+    });
+  }
+  let alpha = 1;
+  if (n.sight === 'hidden' && n.phase === 'play' && !out && n.leadPhase !== 'reveal') alpha = clamp(1 - n.t / 1.2, 0, 1);
+  if (ring) {
+    const rp = fromU(ring[0], ring[1]);
+    if (!n.inNow && n.down && mp && alpha > 0.05 && n.phase === 'play' && !out) {
+      ctx.save(); ctx.globalAlpha = 0.7 * alpha; ctx.strokeStyle = COL.brk; ctx.setLineDash([4, 6]); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(mp[0], mp[1]); ctx.lineTo(rp[0], rp[1]); ctx.stroke(); ctx.restore();
+    }
+    drawRing(rp[0], rp[1], { contact: n.inNow ? 1 : 0, lost: !n.inNow && !out, alpha });
+  }
+  if (!out) {
+    if (mp && n.down) { if (n.sight === 'hidden') drawDot(mp[0], mp[1]); else drawFinger(mp[0], mp[1], 1); }
+    else {
+      const q = mp || [W / 2, H * 0.62];
+      ctx.save(); ctx.globalAlpha = 0.5 + 0.3 * Math.sin(now / 280); ctx.strokeStyle = COL.you; ctx.lineWidth = 2; ctx.setLineDash([4, 5]);
+      ctx.beginPath(); ctx.arc(q[0], q[1], 26, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+  }
+  const say = (text, y, size, color, a) => {
+    ctx.save(); ctx.globalAlpha = a == null ? 1 : a; ctx.fillStyle = color || COL.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `600 ${size}px "Josefin Sans", Inter, system-ui, sans-serif`;
+    const w = ctx.measureText(text).width;
+    if (w > W - 28) ctx.font = `600 ${Math.max(11, Math.floor(size * (W - 28) / w))}px "Josefin Sans", Inter, system-ui, sans-serif`;
+    ctx.fillText(text, W / 2, y); ctx.restore();
+  };
+  if (n.phase === 'count') {
+    say(String(Math.max(1, Math.ceil(-n.t))), H * 0.36, 64, COL.ink, 0.9);
+    say('Who leads? · ' + n.seats.length + ' seats' + (n.variant === 'last' ? ', last standing' : ', ' + n.leadsOf + ' leads'), H * 0.36 + 56, 17, COL.mute);
+    if (!n.down) say('Put a finger on the ring', H - 70, 18, COL.you, 0.9);
+    return;
+  }
+  const age = (now - n.msgAt) / 1000;
+  if (n.msg && age < 2.8) say(n.msg, 104, 19, /^It was you!/.test(n.msg) ? COL.warm : /^(Not you|You lost|Your finger|It was you,)/.test(n.msg) ? COL.brk : COL.ink, clamp(1.6 - age / 2, 0, 1));
+  if (out) say('Out: watching. The ring, every finger, and who leads.', H - 40, 14, COL.mute, 0.85);
+  else if (n.claimed && n.leadPhase !== 'reveal' && !(n.msg && age < 2.8)) say('You’ve had your claim this lead', H - 40, 13, COL.mute, 0.7);
+  else if (n.sight === 'hidden' && n.t > 1.2) say(n.sound !== 'off' ? 'Listening' : 'Feeling for it', H - 40, 14, 'rgba(169,182,214,0.6)');
+}
+
+/* ---------- the end ---------- */
+function whoEnd(why) {
+  const n = WG; if (!n || n.done) return;
+  n.done = true; n.why = why;
+  n.seats.forEach((s) => { delete NET.busy[s.id]; });
+  Snd.stop(); if (n.sound !== 'off') setTimeout(() => Snd.blip('bell'), 60);
+  app.state = 'results';
+  $('#hud').classList.add('off'); showHint(''); whoBar();
+  const oa = n.outAt || {}, last = n.variant === 'last', rank = (r) => (n.out[r.s.id] ? (oa[r.s.id] == null ? 0 : oa[r.s.id]) : 1e12);
+  const rows = n.seats.map((s) => ({ s, p: n.scores[s.id], st: n.stats[s.id] || {} })).sort((a, b) => (last ? rank(b) - rank(a) : 0) || b.p - a.p);
+  const top = rows.length ? rows[0].p : 0, tied = rows.filter((r) => r.p === top);
+  const nameOf = (r) => (r.s.id === n.me ? 'you' : r.s.name);
+  let head;
+  if (why === 'last standing') { const left = rows.filter((r) => !n.out[r.s.id]); head = !left.length ? 'Nobody left standing' : 'Last standing: ' + left.map(nameOf).join(' and ') + (left.every((r) => r.s.bot) && left.length > 1 ? ', the computers' : ''); }
+  else if (why === 'done') head = tied.length > 1 ? 'A tie at ' + top + ': ' + tied.map(nameOf).join(' and ') : (tied[0].s.id === n.me ? 'You win, with ' + top : tied[0].s.name + ' wins, with ' + top);
+  else head = 'The game stopped: ' + why;
+  const words = (st) => [st.right ? 'found it ×' + st.right : '', st.wrong ? 'wrong ×' + st.wrong : '', st.breaks ? 'lost the ring ×' + st.breaks : '', st.led ? 'led ×' + st.led : '', st.unnoticed ? 'unnoticed ×' + st.unnoticed : ''].filter(Boolean).join(' · ') || 'kept with it';
+  let html = `<div class="sheetHead"><h2>${esc(head)}</h2><button class="x" id="resHome" aria-label="Home">×</button></div>`;
+  html += `<p id="resSub">${esc((n.leads || n.lead) + (n.lead === 1 ? ' lead' : ' leads') + ', ' + n.seats.length + ' seats' + (n.variant === 'last' ? ', last standing' : '') + '. A right claim was worth a point for every other seat still playing; a wrong one, or losing the ring, one point; a leader nobody noticed, one point.')}</p>`;
+  html += '<ol class="bd">' + rows.map((r, i) => `<li${r.s.id === n.me ? ' class="me"' : ''}><span>${i + 1}</span><b>${esc(nameOf(r))}</b><em>${esc(r.p + (r.s.bot ? ' · a computer' : '') + ' · ' + words(r.st))}${n.out[r.s.id] ? ' · out' : ''}</em></li>`).join('') + '</ol>';
+  html += `<div class="row"><button class="btn main wide" id="whoAgain">Again</button><button class="btn" id="whoBack">Back to the room</button><button class="btn" id="whoHome2">Home</button></div>`;
+  $('#resBody').innerHTML = html; showPanel('#results');
+  $('#resHome').onclick = goHome; $('#whoHome2').onclick = goHome;
+  $('#whoBack').onclick = () => { app.state = 'home'; demoReset(); whoOpenSheet(); };
+  $('#whoAgain').onclick = () => { Snd.wake(); if (NET.joined) whoStart(); else whoOpenSheet(); };
+  const mine = rows.findIndex((r) => r.s.id === n.me);
+  rounds.push({ at: Date.now(), what: 'Who leads?, ' + n.seats.length + ' seats' + (n.variant === 'last' ? ', last standing' : ''), res: (mine >= 0 ? (mine + 1) + ' of ' + rows.length + ', ' + rows[mine].p + ' points' : why) });
+  saveAll();
+}
+function whoQuit(why) {
+  const n = WG; if (!n || n.done) return;
+  if (n.amHost) { whoOver('the host ' + (why === 'hidden' ? 'left the floor' : 'stopped it')); return; }
+  whoToHost({ k: 'bye', g: n.g });
+  whoEnd(why === 'hidden' ? 'you left the floor' : 'you left the game');
+}
+function whoGone(p) {   // the room plug says a player has gone
+  const n = WG; if (!n || n.done) return;
+  if (p.id === n.host) { whoEnd('the host left'); return; }
+  if (n.amHost) whoLeft(p.id, performance.now());
+}
+function whoHome() { if (WG && !WG.done) whoQuit('stopped'); WG = null; whoBar(); }
 
 /* ---------- touch ---------- */
 cv.addEventListener('pointerdown', (e) => {
@@ -2626,19 +3232,22 @@ cv.addEventListener('pointerdown', (e) => {
   }
   if (app.state === 'pair' && P2) pairDown(e);
   else if (app.state === 'net' && NR) netDown(e);
+  else if (app.state === 'who' && WG) whoDown(e);
 }, { passive: false });
 cv.addEventListener('pointermove', (e) => {
   if (app.state === 'play' && R && e.pointerId === R.pid) pushF(e);
   else if (app.state === 'pair' && P2) { for (const who of ['A', 'B']) if (P2[who].pid === e.pointerId) { if (P2.phase === 'play') pushPair(P2[who], e); else P2[who].pos = [e.clientX, e.clientY]; } }
   else if (app.state === 'net' && NR) netMove(e);
+  else if (app.state === 'who' && WG) whoMove(e);
 }, { passive: true });
 function up(e) {
   if (app.state === 'play' && R && e.pointerId === R.pid) { R.pid = null; R.liftAt = R.t; }
   else if (app.state === 'pair' && P2) { for (const who of ['A', 'B']) if (P2[who].pid === e.pointerId) { P2[who].pid = null; if (P2.phase === 'play') P2.liftAt = P2.t; } }
   else if (app.state === 'net' && NR) netUp(e);
+  else if (app.state === 'who' && WG) whoUp(e);
 }
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-document.addEventListener('touchmove', (e) => { if (app.state === 'play' || app.state === 'ready' || app.state === 'pair' || app.state === 'net') e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', (e) => { if (app.state === 'play' || app.state === 'ready' || app.state === 'pair' || app.state === 'net' || app.state === 'who') e.preventDefault(); }, { passive: false });
 document.addEventListener('touchend', () => { if (Snd.ac && (Snd.ac.state !== 'running' || !Snd.unlocked)) Snd.wake(); }, { passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden && (app.state === 'play' || app.state === 'pair')) { stopAll(); goHome(); } });
 
@@ -2649,6 +3258,7 @@ function frame(now) {
   else if ((app.state === 'ready' || app.state === 'play') && R) { if (app.state === 'play' && !R.done) stepRound(now); if (app.state === 'play' || app.state === 'ready') drawRound(now); }
   else if (app.state === 'pair' && P2) { stepPair(now); if (app.state === 'pair') drawPair(now); }
   else if (app.state === 'net' && NR) { stepNet(now); if (app.state === 'net') drawNet(now); }
+  else if (app.state === 'who' && WG) { stepWho(now); if (app.state === 'who') drawWho(now); }
   else if (bg) { ctx.drawImage(bg, 0, 0, W, H); }
 }
 function start(data) {
@@ -2663,7 +3273,7 @@ function start(data) {
   trySample();
 }
 try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ set, rounds })); } catch (e) { /* none */ }
-window.__partner = { app, get R() { return R; }, get P2() { return P2; }, get set() { return set; }, get NR() { return NR; }, NET, rerun, proofOf, feltLine, switchAt, stopOf };
+window.__partner = { app, get R() { return R; }, get P2() { return P2; }, get set() { return set; }, get NR() { return NR; }, get WG() { return WG; }, NET, rerun, proofOf, feltLine, switchAt, stopOf, whoRingAt };
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start); else start((window.claude && window.claude.hot && window.claude.hot.data) || {});
 }
 </script>
