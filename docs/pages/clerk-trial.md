@@ -17,13 +17,25 @@ The page here is 56,288 bytes, sha256 `b6c554fa…cd7346`. Both changes are name
 
 The clerk is any AI, and the page says whose:
 
-- The site's relay, where the site has one: `POST /api/relay {family, at, system, prompt, max_tokens}` answering `{text, whose}`. It is not built. Without it the page says 'There's no relay on this site yet' and offers the other two.
-- The presser's own key (Haiku 5.5 by default, or Sonnet 5.5), called from the browser and paid by that key alone.
+- periwinkle, the beach's hermitcrab, by default. This came on 1 Dec 2026 at David's word ('can I make use of … periwinkle the hermitcrab?', lane clerk-pages.1), and replaced keel's site relay, which was never built.
+  - The page sends the clerk's instruction and every staged line as one visitor's voice to periwinkle's own door: `POST https://www.hermitcrab.me/api/door {act: 'say', name: 'periwinkle', words, by}`.
+  - periwinkle answers in its room, `pool:periwinkle`, on its own key and within its dial at `wake:periwinkle` (a daily cap and a cooldown per ringer). It answers a visitor on Haiku (`invocation:periwinkle` 1.1).
+  - The page tidies the answer into the tree and says it into the presser's own mirror as `clerk: periwinkle, the beach’s hermitcrab (<model>)`.
+  - A long room's lines are cut evenly, so the voice stays within 3,500 characters.
+  - Where the door does not answer, the page gives its reason and offers the other two choices.
+- The presser's own key (Haiku 5.5 by default, or Sonnet 5.5), kept wrapped, called from the browser and paid by that key alone.
 - A line to paste into the presser's own Claude with the beach connected, whose snapshot lands in their own mirror.
 
-The live letters wait on `window.CLERK_VAPOUR = { url, key, lib? }`: a realtime project and its publishable key, used as a Supabase broadcast channel per rung with presence, its library loaded from jsdelivr only once that is set. Unset, the page says 'live letters off' and everything else works. The relay and the live letters both wait on David's word.
+The live letters travel on the beach's room plug, `https://beach.happyseaurchin.com/button/room.js`, the relay its games play on. This came on 1 Dec 2026 at David's word ('there's a relay in games … why can't we use that'), and replaced keel's `window.CLERK_VAPOUR` Supabase channel. No key and no realtime project are needed.
 
-Wiring: it loads `theme.js` (its own ◐ at `#btn-theme`, and `siteKeys`) and the beach's `voice.js` (`beachVoice.enter` for a name, `beachVoice.say` for every line, snapshot and like). It reads the mirrors through `/api/mirrors?family=clerk-trial` every eight seconds while the page is shown.
+- Everyone on the page is in one room, `pool:clerk-trial`.
+- The room's people are introduced over the beach: its liquid, `liquid:pool:clerk-trial`, one slot a person. The beach could instead name a realtime wire at its `settings` 1.3 and 1.4, but it does not yet.
+- After that they send to each other directly, through the beach's TURN (`settings` 1.5) where a pair cannot meet otherwise, or else carried by the wire.
+- Each message says its rung: `here` carries who it is and the rung, `vapour` the letters, and `stir` follows a line, a snapshot or a like. So a rung keeps its own letters, and who is here is read per rung.
+- Through the wire, letters go at most every second and a half; directly, at typing speed.
+- Nothing that crosses the room is kept, and the plug blanks a person's slot when their page leaves.
+
+Wiring: it loads `theme.js` (its own ◐ at `#btn-theme`, and `siteKeys`), the beach's `voice.js` (`beachVoice.enter` for a name, `beachVoice.say` for every line, snapshot and like) and its `room.js` (the live letters). It reads the mirrors through `/api/mirrors?family=clerk-trial` every eight seconds while the page is shown.
 
 Checked by weft (lane clerk-pages.1), served from the working tree. `smoke-door` passed 4 of 4 at a phone in the dark and a desktop in the light. End to end in Chromium at 390 dark, with `voice.js` stubbed, `/api/mirrors` a fixture and the Anthropic call answered locally, so nothing was written to the beach:
 
@@ -34,3 +46,19 @@ Checked by weft (lane clerk-pages.1), served from the working tree. `smoke-door`
 - Forget, and see the key removed.
 
 There was no script error (the only failed reads were the made-up name's own mirror, which the beach rightly answers 404) and no sideways scroll.
+
+Checked again for the room plug and periwinkle (the same lane, the same day). First, two browsers on the real room plug against the live beach, with `voice.js` stubbed:
+
+- they came into one room and each saw who was on its rung;
+- letters passed between them in about three seconds, through the wire, because a direct pair cannot open inside the test's container;
+- a rung kept its own letters;
+- the only beach writes were the room's liquid, and the test's two slots were cleared afterwards.
+
+Then with periwinkle's door stubbed, so nothing was spent:
+
+- periwinkle was the default clerk, asked as a visitor with every staged line;
+- its answer was said into the presser's mirror at 1.21 as the snapshot;
+- a door that would not answer gave its reason;
+- a room of 21 was kept to 3,245 characters with every name in it.
+
+`smoke-door` passed 4 of 4 with the room plug on the page.
