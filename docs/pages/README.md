@@ -156,6 +156,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [theme-js-builder](theme-js-builder.md) | `theme.js` Builder | the switch for a page's meta layer (25 Nov 2026, lane tidy.2; |
 | [theme-js-colour-tabs](theme-js-colour-tabs.md) | `theme.js` colour tabs | removed on 27 Nov 2026, for `/colours`: a colour's own places in the go menu (23 Nov 2026, lane colour-key.1, the coloured dashboards' step 3; |
 | [theme-js-members-doors](theme-js-members-doors.md) | `theme.js` members' doors | a page served at a door of a members' beach (19 Nov 2026, lane salt.app.2; |
+| [theme-js-plex](theme-js-plex.md) | `theme.js` plex bubble | the plex bubble, last in the corner row (6 Dec 2026, lane field-equations.2, at David's word): the person's rung, empty at plex 0, a tap to /plex; it shows the rung only and moves no page's defaults (function:plex 8, not yet applied) |
 | [theme-js-share](theme-js-share.md) | `theme.js` Share | Share, beside the door (23 Nov 2026, lane share-string.1; |
 | [theme-js-site-pages](theme-js-site-pages.md) | `theme.js` site pages | the site's own pages on the beach (19 Nov 2026, lane eye.15, at David's 'Yes, go ahead' to weft's reading of his 'the go menu for the site and the per… |
 | [theme-js-sitehand](theme-js-sitehand.md) | `theme.js` siteHand | the code card, handing a page on in person (17 Nov 2026, lane kernel-tidy.1, thread 49; |
