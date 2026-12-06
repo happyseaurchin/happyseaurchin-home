@@ -3677,6 +3677,46 @@
  * connect-voice.1, at David's word: 'Perhaps when build button on. If we can't enable the build button to be on by
  * default, then perhaps we just add normal decision-points/comments as normal').
  * ───────────────────────────────────────────────────────────────────────────── */
+/* ─────────────────────────────────────────────────────────────────────────────
+ * THE WORDS, a person's first setting (function:plex 8.1 and 8.2; David, 6 December 2026: 'perhaps the show/hide words
+ * option, since that's the most pressing if we implement settings: view might be low-word toggle'; lane plex-pages.1).
+ * Two views of any page that marks its parts: 'few', buttons first with the words a tap away (ways:low-word), the
+ * default at plex 0 and 1; and 'all', every word, the default from plex 2. A person's own choice, kept on this device
+ * at 'site:words', always wins. <html data-words> is set here, in the head, before the page draws: from that choice,
+ * else from the last plex this device read (site:plex, kept from the engine's reading), else plex 0. A page marks what
+ * the few-words view hides with data-words-part, and what only it shows with data-few-only; a page that marks nothing
+ * is untouched. window.siteWords: mode(), chosen(), set('few' | 'all' | null), toggle(); a 'site:words' event on
+ * window carries { mode } each time it changes.
+ * ───────────────────────────────────────────────────────────────────────────── */
+(function(){
+  'use strict';
+  var KEY = 'site:words', PLEX = 'site:plex', h = document.documentElement;
+  function rd(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+  function wr(k, v){ try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){} }
+  function chosen(){ var v = rd(KEY); return v === 'few' || v === 'all' ? v : null; }
+  function plex(){ var n = parseInt(rd(PLEX), 10); return isNaN(n) ? 0 : n; }
+  function mode(){ return chosen() || (plex() >= 2 ? 'all' : 'few'); }
+  function apply(){
+    var m = mode();
+    if (h.getAttribute('data-words') === m) return;
+    h.setAttribute('data-words', m);
+    try { window.dispatchEvent(new CustomEvent('site:words', { detail: { mode: m } })); } catch(e){}
+  }
+  apply();
+  var st = document.createElement('style');
+  st.textContent = 'html[data-words="few"] [data-words-part]{display:none!important}html[data-words="all"] [data-few-only]{display:none!important}';
+  (document.head || h).appendChild(st);
+  window.siteWords = {
+    mode: mode, chosen: chosen,
+    set: function(v){ wr(KEY, v === 'few' || v === 'all' ? v : null); apply(); },
+    toggle: function(){ wr(KEY, mode() === 'few' ? 'all' : 'few'); apply(); }
+  };
+  window.addEventListener('site:engine', function(e){
+    var r = e && e.detail;
+    if (r && typeof r.plex === 'number'){ wr(PLEX, String(r.plex)); apply(); }
+  });
+})();
+
 (function(){
   'use strict';
   var KEY = 'site:builder', TOLD = 'site:builder:told', h = document.documentElement;
@@ -3907,21 +3947,41 @@
     '.aid-passed .more{margin:8px 0 0;font-size:12.5px;opacity:.7}' +
     '.aid-passed a{color:inherit;text-decoration:underline;text-underline-offset:3px}' +
     'html[data-theme="dark"] .aid-passed{border-color:rgba(171,152,255,.35)}' +
-    /* the plex bubble, last in the corner row: a small circle holding the person's rung, 0 to 4 */
+    /* the plex bubble, last in the corner row: 'Plex <n>', opening a small pop-up over the corner */
     '.aid-plex{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:45;' +
-      'box-sizing:border-box;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;margin:0;padding:0;' +
-      'border-radius:50%;border:1.5px solid rgba(91,63,207,.55);background:#fbfaf7;color:#3d2a96;text-decoration:none;' +
-      'font:700 14px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;' +
+      'display:inline-flex;align-items:center;margin:0;padding:8px 13px;border-radius:999px;white-space:nowrap;' +
+      'border:1px solid rgba(91,63,207,.42);background:#fbfaf7;color:#3d2a96;' +
+      'font:600 13px/1.1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;' +
       'box-shadow:0 4px 18px rgba(20,10,60,.18);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .2s ease,transform .2s ease}' +
-    '.aid-plex:visited{color:#3d2a96}' +
-    '.aid-plex:hover{border-color:#5b3fcf}' +
+    '.aid-plex:hover,.aid-plex[aria-expanded="true"]{border-color:#5b3fcf}' +
     '.aid-plex:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
-    'html[data-theme="dark"] .aid-plex,html[data-theme="dark"] .aid-plex:visited{background:#201d29;color:#cdbfff;border-color:rgba(171,152,255,.55);box-shadow:0 4px 18px rgba(0,0,0,.45)}' +
-    'html[data-theme="dark"] .aid-plex:hover{border-color:#ab98ff}' +
+    'html[data-theme="dark"] .aid-plex{background:#201d29;color:#cdbfff;border-color:rgba(171,152,255,.5);box-shadow:0 4px 18px rgba(0,0,0,.45)}' +
+    'html[data-theme="dark"] .aid-plex:hover,html[data-theme="dark"] .aid-plex[aria-expanded="true"]{border-color:#ab98ff}' +
     '.aid-plex.aid-away{opacity:0;pointer-events:none;transform:translateY(10px)}' +
     'html.aid-open .aid-plex,body:has(dialog[open]) .aid-plex,body:has(.pop-back:not([hidden]):not(.hidden)) .aid-plex,' +
       'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-plex{display:none}' +
-    '@media print{.aid-pill,.aid-share,.aid-passed,.aid-plex{display:none}}';
+    '.aid-plexpop{position:fixed;z-index:46;box-sizing:border-box;margin:0;padding:14px 16px 12px;border-radius:14px;' +
+      'border:1px solid rgba(91,63,207,.32);background:#fbfaf7;color:#1d1a24;box-shadow:0 10px 34px rgba(20,10,60,.22);' +
+      'font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:left}' +
+    '.aid-plexpop[hidden]{display:none}' +
+    '.aid-plexpop .pp-h{margin:0 0 4px;font-weight:700;color:#3d2a96}' +
+    '.aid-plexpop .pp-say{margin:0 0 12px}' +
+    '.aid-plexpop .pp-go{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}' +
+    '.aid-plexpop .pp-go a{display:inline-flex;align-items:center;min-height:38px;padding:0 15px;border-radius:999px;border:1px solid #5b3fcf;background:#5b3fcf;color:#fff;text-decoration:none;font-weight:600}' +
+    '.aid-plexpop .pp-go a+a{background:transparent;color:#3d2a96;border-color:rgba(91,63,207,.42)}' +
+    '.aid-plexpop .pp-go a:focus-visible,.aid-plexpop .pp-view button:focus-visible{outline:2px solid #5b3fcf;outline-offset:2px}' +
+    '.aid-plexpop .pp-view{display:flex;align-items:center;gap:6px;flex-wrap:wrap}' +
+    '.aid-plexpop .pp-view span{margin-right:4px;font-weight:600;font-size:13px;opacity:.8}' +
+    '.aid-plexpop .pp-view button{min-height:34px;padding:0 13px;border-radius:999px;border:1px solid rgba(91,63,207,.42);background:transparent;color:#3d2a96;font:inherit;font-size:13px;font-weight:600;cursor:pointer}' +
+    '.aid-plexpop .pp-view button[aria-pressed="true"]{background:#3d2a96;color:#fff;border-color:#3d2a96}' +
+    '.aid-plexpop .pp-note{margin:8px 0 0;font-size:12px;opacity:.72}' +
+    'html[data-theme="dark"] .aid-plexpop{background:#201d29;color:#ece8f6;border-color:rgba(171,152,255,.35);box-shadow:0 10px 34px rgba(0,0,0,.5)}' +
+    'html[data-theme="dark"] .aid-plexpop .pp-h{color:#cdbfff}' +
+    'html[data-theme="dark"] .aid-plexpop .pp-go a{background:#ab98ff;border-color:#ab98ff;color:#17121f}' +
+    'html[data-theme="dark"] .aid-plexpop .pp-go a+a{background:transparent;color:#cdbfff;border-color:rgba(171,152,255,.5)}' +
+    'html[data-theme="dark"] .aid-plexpop .pp-view button{color:#cdbfff;border-color:rgba(171,152,255,.5)}' +
+    'html[data-theme="dark"] .aid-plexpop .pp-view button[aria-pressed="true"]{background:#cdbfff;color:#17121f;border-color:#cdbfff}' +
+    '@media print{.aid-pill,.aid-share,.aid-passed,.aid-plex,.aid-plexpop{display:none}}';
   var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M3.5 21h17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="14.6" cy="12.4" r="1.3" fill="currentColor"/></svg>';
 
   var styled = false;
@@ -3995,32 +4055,81 @@
     return a;
   }
   /* THE PLEX BUBBLE, last in the corner row (plex-framework 8.11; David, 6 December 2026: 'the plex bubble at every
-   * page's foot … looks as if it is the right thing to build'; lane field-equations.2). It holds the rung the person has
-   * accepted, from the same reading the options menu shows (window.siteEngine and its 'site:engine' event, read from
-   * plex:<handle>): its digit, 0 included (David: 'it needs to show Plex 0 otherwise it is just weird'; an icon of rings,
-   * a dot for 0 and a circle more for each rung, and one beach-button for the whole corner row, are for later, at
-   * thread:172.1). A tap opens /plex, the rung they are on and the next. It only shows the rung and changes nothing a page shows: what each rung shows and how an AI speaks
-   * stand at function:plex 8, not yet applied to any page. Never on /plex itself, at a members' door (data-door on
-   * <html>), or where the html or the body says data-plex="off". */
+   * page's foot … looks as if it is the right thing to build', then 'the button should say Plex 0, not just a zero/digit.
+   * And it should produce a pop-up and brief explanation and options to move to eg Plex proposal or ticket or settings,
+   * or perhaps the show/hide words option'; lane plex-pages.1). It says 'Plex <n>', the rung the person has accepted, from
+   * the reading the options menu shows (window.siteEngine and its 'site:engine' event, read from plex:<handle>). A tap
+   * opens a small pop-up over the corner: the rung in a line of plain words, in the register function:plex 8 gives it;
+   * the plex, at /plex; the ticket, at /ticket for the thing this page is about (or the beach); and the first setting, the
+   * words on pages (window.siteWords). One beach-button for the whole corner row, and the bubble as an icon of rings,
+   * are for later (thread:172.1). Never on /plex itself, at a members' door (data-door on <html>), or where the html or
+   * the body says data-plex="off". */
+  var PLEX_SAY = [
+    ['visiting', 'You are visiting: read, look around and play. Nothing is asked of you. The plex is how far into the beach you go, one step at a time.'],
+    ['your own', 'You have a name here, and what you make is yours, open like a beach. The next step is making things with others.'],
+    ['with others', 'You make things with others, and can choose how much you see, on this page and the others.'],
+    ['the system', 'You work with the system whole, and can see how it works when that helps.'],
+    ['the ecosystem', 'Everything is open to you, a beach of your own among it.']
+  ];
   function plexPill(){
     var h = document.documentElement, body = document.body;
     if (!body || document.querySelector('.aid-plex') || h.hasAttribute('data-door')) return null;
     if (h.getAttribute('data-plex') === 'off' || body.getAttribute('data-plex') === 'off') return null;
     if (/^\/plex(\.html)?\/?$/.test(location.pathname)) return null;
     style();
-    var a = document.createElement('a');
+    var a = document.createElement('button'), n = 0, pop = null;
+    a.type = 'button';
     a.className = 'aid-plex';
-    a.href = '/plex';
+    a.setAttribute('aria-haspopup', 'dialog');
+    a.setAttribute('aria-expanded', 'false');
     function show(r){
-      var n = r && typeof r.plex === 'number' && r.plex > 0 ? Math.min(4, Math.floor(r.plex)) : 0;
-      var say = 'Your plex: rung ' + n + ' of how far into the beach you go. The rung you are on, and the next';
-      a.textContent = String(n);
+      n = r && typeof r.plex === 'number' && r.plex > 0 ? Math.min(4, Math.floor(r.plex)) : 0;
+      a.textContent = 'Plex ' + n;
       a.setAttribute('data-rung', String(n));
-      a.setAttribute('aria-label', say);
-      a.title = say;
+      a.setAttribute('aria-label', 'Plex ' + n + ', ' + PLEX_SAY[n][0] + ': how far into the beach you go. Open for what it means and where to go');
+      a.title = 'Plex ' + n + ', ' + PLEX_SAY[n][0] + ': how far into the beach you go';
+      if (pop && !pop.hidden) fill();
     }
+    function fill(){
+      var thing = window.siteEngineThing ? window.siteEngineThing() : '', W = window.siteWords, m = W ? W.mode() : '';
+      pop.innerHTML = '<p class="pp-h">Plex ' + n + ' · ' + PLEX_SAY[n][0] + '</p>' +
+        '<p class="pp-say">' + PLEX_SAY[n][1] + '</p>' +
+        '<div class="pp-go"><a href="/plex">The plex</a><a href="/tickets' + (thing ? '?for=' + encodeURIComponent(thing) : '') + '">Your tickets</a></div>' +
+        (W ? '<div class="pp-view" role="group" aria-label="Words on pages"><span>Words</span>' +
+          '<button type="button" data-v="few" aria-pressed="' + (m === 'few') + '">Fewer</button>' +
+          '<button type="button" data-v="all" aria-pressed="' + (m === 'all') + '">All</button></div>' +
+          '<p class="pp-note">Fewer keeps the buttons first and puts the words a tap away, on the pages made for it.</p>' : '');
+      [].forEach.call(pop.querySelectorAll('.pp-view button'), function(b){
+        b.addEventListener('click', function(){ W.set(b.getAttribute('data-v')); fill(); var p = pop.querySelector('.pp-view button[data-v="' + b.getAttribute('data-v') + '"]'); if (p) p.focus(); });
+      });
+    }
+    function place(){
+      var r = a.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, w = Math.min(300, W - 24);
+      pop.style.width = w + 'px';
+      pop.style.left = Math.round(Math.max(12, Math.min(r.left, W - w - 12))) + 'px';
+      pop.style.bottom = Math.round(H - r.top + 10) + 'px';
+    }
+    function close(back){
+      if (!pop || pop.hidden) return;
+      pop.hidden = true; a.setAttribute('aria-expanded', 'false');
+      if (back) a.focus();
+    }
+    function open(){
+      if (!pop){
+        pop = document.createElement('div');
+        pop.className = 'aid-plexpop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Your plex'); pop.hidden = true;
+        body.appendChild(pop);
+        document.addEventListener('click', function(e){ if (pop && !pop.hidden && !pop.contains(e.target) && e.target !== a) close(false); }, true);
+        document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(true); });
+        window.addEventListener('resize', function(){ if (pop && !pop.hidden) place(); });
+      }
+      fill(); pop.hidden = false; a.setAttribute('aria-expanded', 'true'); place();
+      var first = pop.querySelector('a, button'); if (first) first.focus();
+    }
+    a.addEventListener('click', function(){ if (pop && !pop.hidden) close(true); else open(); });
     show(window.siteEngine);
     window.addEventListener('site:engine', function(e){ show(e && e.detail); });
+    window.addEventListener('site:words', function(){ if (pop && !pop.hidden) fill(); });
     body.appendChild(a);
     return a;
   }
@@ -4585,6 +4694,7 @@
     try { var v = localStorage.getItem('render:who') || ''; return (window.cleanHandle ? window.cleanHandle(v) : String(v).replace(/[^A-Za-z0-9_-]/g, '')) || ''; }
     catch(e){ return ''; }
   }
+  window.siteEngineThing = function(){ return engineThing(); };   /* the thing this page is about, for the plex bubble's ticket */
   function engineThing(){
     var m = document.querySelector('meta[name="beach-thing"]'), b = document.body;
     var named = window.siteThing || (m && m.content) || (b && b.getAttribute('data-thing')) || '';

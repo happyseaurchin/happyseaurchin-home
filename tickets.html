@@ -86,6 +86,16 @@
   .code{font-family:var(--mono);font-size:12px;line-height:1.55;color:var(--foam);background:rgba(var(--well-rgb),0.7);border:1px solid var(--line);
     border-radius:8px;padding:10px 12px;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
   .said{font-size:13px;color:var(--vapour-dim);min-height:1.3em;margin-top:6px}
+  /* THE TWO SIDES (David, 6 December 2026: 'the tickets you've got and the tickets that you've created … like income and
+     outgoing … the same one, but on a toggle'): what you have, open first, and what you made */
+  .sides{display:flex;gap:0;margin:0 0 18px;border:1px solid var(--line-strong);border-radius:999px;padding:4px;background:rgba(var(--well-rgb),0.4)}
+  .sides button{flex:1 1 0;border:none;border-radius:999px;background:none;color:var(--vapour-dim);font-size:13px;letter-spacing:0.03em;padding:11px 10px;min-height:44px}
+  .sides button[aria-selected="true"]{background:var(--liquid);color:var(--abyss);font-weight:700}
+  .held{display:grid;gap:10px}
+  .held .thing .terms{color:var(--foam)}
+  .held .free{border-color:rgba(var(--liquid-rgb),0.55)}
+  .held .free .terms{color:var(--liquid)}
+  .get{margin-top:14px}
   .words{font-size:15px;color:var(--vapour-dim);margin-top:22px}
   .words p{margin:8px 0}
   /* THE MONEY PAGES, one row on each (ways:money 2): the ladder, the door, the dashboard, the engine, the reference */
@@ -109,11 +119,24 @@
 <main class="wrap">
   <p class="now" id="now">reading…</p>
 
+  <div class="sides" role="tablist" aria-label="your tickets">
+    <button type="button" role="tab" id="tab-have" aria-controls="have" aria-selected="true">Tickets you have</button>
+    <button type="button" role="tab" id="tab-made" aria-controls="made" aria-selected="false">Tickets you made</button>
+  </div>
+
   <div class="row hidden" id="ask">
     <input id="ask-handle" placeholder="your handle" autocomplete="off" spellcheck="false" autocapitalize="none" aria-label="your handle">
     <button type="button" class="btn" id="ask-go">that's me</button>
   </div>
 
+  <section id="have" role="tabpanel" aria-labelledby="tab-have">
+    <div class="k">what you are paying for, and what you hold</div>
+    <p class="empty" data-words-part>Your ticket to the beach is free once you take up plex 1. A ticket you pay for, or are given, adds to it: a thing's pages and live play, or the beach kept live for everyone. Each stands here until it ends.</p>
+    <div class="held" id="held" aria-live="polite"></div>
+    <div class="get"><a class="btn main" id="get" href="/ticket?for=beach">get a ticket</a></div>
+  </section>
+
+  <section id="made" role="tabpanel" aria-labelledby="tab-made" hidden>
   <section class="hands" id="hands" aria-label="whose tickets">
     <div class="k">whose tickets</div>
     <div class="chips" id="chips"></div>
@@ -129,7 +152,8 @@
   <section class="panel" id="make">
     <div class="k">make a ticket</div>
     <h2>for something you made</h2>
-    <ol class="steps" id="steps"></ol>
+    <ol class="steps" id="steps" data-words-part></ol>
+    <p class="empty" data-few-only>Six steps, from what you made to its door; 'show the words' lays them out, or your AI walks you through them below.</p>
     <div class="row">
       <select id="make-thing" aria-label="the thing to make a ticket for"></select>
       <input id="make-other" class="hidden" placeholder="its name, as the beach knows it" autocomplete="off" spellcheck="false" autocapitalize="none" aria-label="the thing's name">
@@ -143,7 +167,9 @@
     </details>
   </section>
 
-  <div class="words hidden" id="words">
+  </section>
+
+  <div class="words" id="words" data-words-part>
     <p>Every ticket here is one line in the law of the thing it is for, set by whoever holds that law. A thing takes money only once its law names its makers; until its makers set its own, it sells at the beach's own terms.</p>
     <p>Your own things come first: the ones on your lists, your games and the proposals made in your name. Add any other hand to see the tickets on theirs as well: an AI such as weft or keel, or a person. The hands you add are kept on this device only.</p>
     <p>'Make its ticket' and 'edit its ticket' open the maker's side of the thing's door, <a href="/ticket">/ticket</a>, where the line is written with your key. The walk your own AI takes you through stands on the beach at <a href="/explain?block=ways:tickets">ways:tickets</a> 2.1; how money works is laid out at <a href="/explain?block=financial-engine">financial-engine</a>.</p>
@@ -160,7 +186,8 @@
   var pounds = function(p){ return '£' + (p / 100).toLocaleString('en-GB', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
   var signer = function(){ try { return clean(localStorage.getItem('render:who')); } catch(e){ return ''; } };
   var KEEP = 'tickets:hands', SUGGEST = ['weft', 'keel'], MOST = 6;
-  var ME = signer(), state = { r: null, way: null };
+  var ME = signer(), state = { r: null, way: null, held: null };
+  var Q = new URLSearchParams(location.search), FOR = thingOf(Q.get('for'));
 
   function hands(){
     var list = [];
@@ -330,19 +357,80 @@
             function(){ drawSteps(); });
   }
 
+  /* ── THE TWO SIDES: 'Tickets you have', open first, and 'Tickets you made', the side kept in the address ── */
+  function side(which, push){
+    var made = which === 'made';
+    $('tab-have').setAttribute('aria-selected', String(!made)); $('tab-made').setAttribute('aria-selected', String(made));
+    $('have').hidden = made; $('made').hidden = !made;
+    if (push && location.hash !== '#' + which) history.replaceState(null, '', location.pathname + location.search + '#' + which);
+  }
+  $('tab-have').addEventListener('click', function(){ side('have', true); });
+  $('tab-made').addEventListener('click', function(){ side('made', true); });
+  window.addEventListener('hashchange', function(){ side(location.hash === '#made' ? 'made' : 'have', false); });
+
+  /* ── what they have: the free ticket to the beach from plex 1, which is no line in any ledger (financial-engine 1.12),
+   * then every live ticket the engine reads for them, each saying what it is for, until when and from whom ── */
+  function dayOf(iso){ var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }); }
+  function forWords(t){
+    var sym = { makers: '◆ ', players: '★ ', bringers: '♥ ' }[t.layer] || '';
+    return t.for === 'the beach' ? 'keeping the beach live' : t.for === 'anything' ? 'everything, following where your time goes' : sym + t.for + (t.layer ? '’s ' + (t.layer === 'players' ? 'prize' : t.layer) : '');
+  }
+  function drawHeld(){
+    var box = $('held'), r = state.held; box.innerHTML = '';
+    if (!ME){ box.appendChild(el('p', 'empty', 'Say who you are above, and the tickets you hold stand here.')); return; }
+    if (!r){ box.appendChild(el('p', 'empty', 'reading…')); return; }
+    var plex = typeof r.plex === 'number' ? r.plex : 0, test = r.law && r.law.money !== 'real';
+    var free = el('article', 'thing free');
+    var top = el('div', 'top'); top.appendChild(el('span', 'name', 'your ticket to the beach')); top.appendChild(el('span', 'tag', 'free'));
+    free.appendChild(top);
+    free.appendChild(el('div', 'terms', plex >= 1 ? 'yours since you took up plex 1: everything works, kept running by those who pay' : 'yours once you take up plex 1, on the ladder'));
+    if (plex < 1){ var fa = el('div', 'acts'); fa.appendChild(link('/plex', 'btn', 'the plex')); free.appendChild(fa); }
+    box.appendChild(free);
+    (r.tickets || []).forEach(function(t){
+      var a = el('article', 'thing own');
+      var tp = el('div', 'top'); tp.appendChild(el('span', 'name', forWords(t))); tp.appendChild(el('span', 'tag', '£' + (Math.round(t.amount * 100) / 100)));
+      a.appendChild(tp);
+      a.appendChild(el('div', 'terms', 'until ' + dayOf(t.until)));
+      var meta = [];
+      if (t.from && t.from.toLowerCase() !== ME.toLowerCase()) meta.push('given by ' + t.from);
+      if (t.landed) meta.push('from ' + dayOf(t.landed));
+      if (test) meta.push('a test, nothing charged');
+      if (meta.length) a.appendChild(el('div', 'meta', meta.join(' · ')));
+      if (t.for !== 'the beach' && t.for !== 'anything'){ var ac = el('div', 'acts'); ac.appendChild(link('/ticket?for=' + encodeURIComponent(t.for), 'btn', 'its door')); a.appendChild(ac); }
+      box.appendChild(a);
+    });
+    if (!(r.tickets || []).length) box.appendChild(el('p', 'empty', 'No ticket paid for or given yet: everything you use runs on the free one.'));
+  }
+  function readHeld(){
+    $('get').href = '/ticket?for=' + encodeURIComponent(FOR || 'beach');
+    $('get').textContent = FOR ? 'get a ticket for ' + FOR : 'get a ticket';
+    if (!ME){ drawHeld(); return; }
+    fetch('/api/engine?handle=' + encodeURIComponent(ME) + (FOR ? '&thing=' + encodeURIComponent(FOR) : ''), { headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(function(res){ return res.ok ? res.json() : null; })
+      .then(function(r){ state.held = r || { tickets: [], plex: 0, law: {} }; drawHeld(); }, function(){ state.held = { tickets: [], plex: 0, law: {} }; drawHeld(); });
+  }
+
   $('add-go').addEventListener('click', function(){ add($('add-handle').value); });
   $('add-handle').addEventListener('keydown', function(e){ if (e.key === 'Enter') add(this.value); });
   $('ask-go').addEventListener('click', function(){
     var h = clean($('ask-handle').value); if (!h) return;
     try { localStorage.setItem('render:who', h); } catch(e){}
-    ME = h; drawHands(); read();
+    ME = h; drawHands(); read(); readHeld();
   });
   $('ask-handle').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('ask-go').click(); });
+  /* the words: the person's one setting for every page (window.siteWords, theme-js-words.md), fewer at plex 0 and 1 */
+  function wordsLabel(){
+    var W = window.siteWords, all = W ? W.mode() === 'all' : !$('words').hidden;
+    $('btn-words').setAttribute('aria-pressed', String(all)); $('btn-words').textContent = all ? 'hide the words' : 'show the words';
+  }
   $('btn-words').addEventListener('click', function(){
-    var on = $('words').classList.toggle('hidden') === false;
-    this.setAttribute('aria-pressed', String(on)); this.textContent = on ? 'hide the words' : 'show the words';
+    if (window.siteWords) window.siteWords.toggle(); else $('words').hidden = !$('words').hidden;
+    wordsLabel();
   });
-  drawHands(); drawSteps(); drawMake(); read(); readWay();
+  window.addEventListener('site:words', wordsLabel);
+  side(location.hash === '#made' ? 'made' : 'have', false);
+  wordsLabel();
+  drawHands(); drawSteps(); drawMake(); read(); readWay(); readHeld();
 })();
 </script>
 </body>
