@@ -3907,7 +3907,21 @@
     '.aid-passed .more{margin:8px 0 0;font-size:12.5px;opacity:.7}' +
     '.aid-passed a{color:inherit;text-decoration:underline;text-underline-offset:3px}' +
     'html[data-theme="dark"] .aid-passed{border-color:rgba(171,152,255,.35)}' +
-    '@media print{.aid-pill,.aid-share,.aid-passed{display:none}}';
+    /* the plex bubble, last in the corner row: a small circle holding the person's rung, 0 to 4 */
+    '.aid-plex{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:45;' +
+      'box-sizing:border-box;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;margin:0;padding:0;' +
+      'border-radius:50%;border:1.5px solid rgba(91,63,207,.55);background:#fbfaf7;color:#3d2a96;text-decoration:none;' +
+      'font:700 14px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;' +
+      'box-shadow:0 4px 18px rgba(20,10,60,.18);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .2s ease,transform .2s ease}' +
+    '.aid-plex:visited{color:#3d2a96}' +
+    '.aid-plex:hover{border-color:#5b3fcf}' +
+    '.aid-plex:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
+    'html[data-theme="dark"] .aid-plex,html[data-theme="dark"] .aid-plex:visited{background:#201d29;color:#cdbfff;border-color:rgba(171,152,255,.55);box-shadow:0 4px 18px rgba(0,0,0,.45)}' +
+    'html[data-theme="dark"] .aid-plex:hover{border-color:#ab98ff}' +
+    '.aid-plex.aid-away{opacity:0;pointer-events:none;transform:translateY(10px)}' +
+    'html.aid-open .aid-plex,body:has(dialog[open]) .aid-plex,body:has(.pop-back:not([hidden]):not(.hidden)) .aid-plex,' +
+      'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-plex{display:none}' +
+    '@media print{.aid-pill,.aid-share,.aid-passed,.aid-plex{display:none}}';
   var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M3.5 21h17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="14.6" cy="12.4" r="1.3" fill="currentColor"/></svg>';
 
   var styled = false;
@@ -3936,8 +3950,9 @@
     b.addEventListener('click', function(){ window.siteDoorOpen(b); });
     document.body.appendChild(b);
     var s = sharePill(), g = window.siteBuilderPill ? window.siteBuilderPill() : null;   /* Builder, beside Share */
-    keepClear(b, s, g);
-    stepAway([b, s, g].filter(Boolean));
+    var pl = plexPill();                                                                 /* the plex bubble, last */
+    keepClear(b, s, g, pl);
+    stepAway([b, s, g, pl].filter(Boolean));
     if (s) passedOn();
   }
 
@@ -3979,6 +3994,37 @@
     body.appendChild(a);
     return a;
   }
+  /* THE PLEX BUBBLE, last in the corner row (plex-framework 8.11; David, 6 December 2026: 'the plex bubble at every
+   * page's foot … looks as if it is the right thing to build'; lane field-equations.2). It holds the rung the person has
+   * accepted, from the same reading the options menu shows (window.siteEngine and its 'site:engine' event, read from
+   * plex:<handle>): its digit, 0 included (David: 'it needs to show Plex 0 otherwise it is just weird'; an icon of rings,
+   * a dot for 0 and a circle more for each rung, and one beach-button for the whole corner row, are for later, at
+   * thread:172.1). A tap opens /plex, the rung they are on and the next. It only shows the rung and changes nothing a page shows: what each rung shows and how an AI speaks
+   * stand at function:plex 8, not yet applied to any page. Never on /plex itself, at a members' door (data-door on
+   * <html>), or where the html or the body says data-plex="off". */
+  function plexPill(){
+    var h = document.documentElement, body = document.body;
+    if (!body || document.querySelector('.aid-plex') || h.hasAttribute('data-door')) return null;
+    if (h.getAttribute('data-plex') === 'off' || body.getAttribute('data-plex') === 'off') return null;
+    if (/^\/plex(\.html)?\/?$/.test(location.pathname)) return null;
+    style();
+    var a = document.createElement('a');
+    a.className = 'aid-plex';
+    a.href = '/plex';
+    function show(r){
+      var n = r && typeof r.plex === 'number' && r.plex > 0 ? Math.min(4, Math.floor(r.plex)) : 0;
+      var say = 'Your plex: rung ' + n + ' of how far into the beach you go. The rung you are on, and the next';
+      a.textContent = String(n);
+      a.setAttribute('data-rung', String(n));
+      a.setAttribute('aria-label', say);
+      a.title = say;
+    }
+    show(window.siteEngine);
+    window.addEventListener('site:engine', function(e){ show(e && e.detail); });
+    body.appendChild(a);
+    return a;
+  }
+
   /* Share alone in the corner; on a family page whose door stands in its own header, Builder beside it */
 
   /* WHO CAME IN, the share wall's other half (spine:o-page-unit 1.11111111113; David's GO at 1.11111111118, with keel's
@@ -4052,8 +4098,9 @@
   function shareAlone(build){
     var s = sharePill(), g = build && familyOf() && window.siteBuilderPill ? window.siteBuilderPill() : null;
     if (!s && !g) return;
-    keepClear(s || g, s ? g : null);
-    stepAway([s, g].filter(Boolean));
+    var pl = plexPill();
+    keepClear(s || g, s ? g : null, null, pl);
+    stepAway([s, g, pl].filter(Boolean));
     if (build) passedOn();
   }
 
@@ -4070,9 +4117,9 @@
   }
   /* b keeps clear; f, where there is one (Share beside the door), stands just right of b wherever b goes, so the two
    * read as one pair and neither ever counts the other as a neighbour to step away from */
-  function keepClear(b, f, g){
+  function keepClear(b, f, g, p){
     var held = [], ticking = false;
-    function ours(el){ return el === b || b.contains(el) || (f && (el === f || f.contains(el))) || (g && (el === g || g.contains(el))) || (el.closest && el.closest('.aid-back')); }
+    function ours(el){ return el === b || b.contains(el) || (f && (el === f || f.contains(el))) || (g && (el === g || g.contains(el))) || (p && (el === p || p.contains(el))) || (el.closest && el.closest('.aid-back')); }
     function scan(){
       held = [];
       var all = document.body.getElementsByTagName('*');
@@ -4085,12 +4132,17 @@
       place();
     }
     function follow(){
-      if (!f && !g) return;
+      if (!f && !g && !p) return;
       var r = b.getBoundingClientRect();
-      if (!r.width) return;                                   /* b hidden (a sheet open): f and g are hidden with it */
+      if (!r.width) return;                                   /* b hidden (a sheet open): f, g and p are hidden with it */
       var x = r.right, y = Math.round(window.innerHeight - r.bottom) + 'px';
       if (f){ f.style.left = Math.round(x + 8) + 'px'; f.style.bottom = y; x = f.getBoundingClientRect().right || x + 8; }
-      if (g){ g.style.left = Math.round(x + 8) + 'px'; g.style.bottom = y; }   /* Builder, last in the row */
+      if (g){ g.style.left = Math.round(x + 8) + 'px'; g.style.bottom = y; x = g.getBoundingClientRect().right || x + 8; }   /* Builder */
+      if (p){   /* the plex bubble, last in the row, its middle on the row's; above the first button where the row has no room */
+        var pw = p.offsetWidth || 32, ph = p.offsetHeight || 32;
+        if (x + 8 + pw <= window.innerWidth - 10){ p.style.left = Math.round(x + 8) + 'px'; p.style.bottom = Math.round(window.innerHeight - r.bottom + (r.height - ph) / 2) + 'px'; }
+        else { p.style.left = Math.round(r.left) + 'px'; p.style.bottom = Math.round(window.innerHeight - r.top + 8) + 'px'; }
+      }
     }
     function place(){
       ticking = false;
@@ -4115,7 +4167,7 @@
     window.addEventListener('scroll', soon, { passive: true });
     window.addEventListener('resize', function(){ setTimeout(scan, 150); });
     /* a sheet closing shows b again where it stood: f takes its place beside it as soon as it does */
-    if (f || g) document.addEventListener('click', function(){ setTimeout(soon, 50); }, true);
+    if (f || g || p) document.addEventListener('click', function(){ setTimeout(soon, 50); }, true);
     place();
     setTimeout(scan, 300); setTimeout(scan, 1500); setTimeout(scan, 4000);
   }
