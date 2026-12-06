@@ -4094,7 +4094,7 @@
       var thing = window.siteEngineThing ? window.siteEngineThing() : '', W = window.siteWords, m = W ? W.mode() : '';
       pop.innerHTML = '<p class="pp-h">Plex ' + n + ' · ' + PLEX_SAY[n][0] + '</p>' +
         '<p class="pp-say">' + PLEX_SAY[n][1] + '</p>' +
-        '<div class="pp-go"><a href="/plex">The plex</a><a href="/ticket?for=' + encodeURIComponent(thing || 'beach') + '">Your ticket</a></div>' +
+        '<div class="pp-go"><a href="/plex">The plex</a><a href="/tickets' + (thing ? '?for=' + encodeURIComponent(thing) : '') + '">Your tickets</a></div>' +
         (W ? '<div class="pp-view" role="group" aria-label="Words on pages"><span>Words</span>' +
           '<button type="button" data-v="few" aria-pressed="' + (m === 'few') + '">Fewer</button>' +
           '<button type="button" data-v="all" aria-pressed="' + (m === 'all') + '">All</button></div>' +
