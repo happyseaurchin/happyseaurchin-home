@@ -2,7 +2,8 @@
  * /api/engine — the financial engine's one reading (the block financial-engine; its numbers at function:financial-engine).
  *
  *   GET /api/engine                         the month: the bills, the money in, the beach's share of it and the gift
- *   GET /api/engine?handle=<h>[&thing=<t>]  the same, and for that handle: their plex, their live tickets, what runs for
+ *   GET /api/engine?handle=<h>[&thing=<t>]  the same, and for that handle: their plex (the deepest rung accepted in
+ *                                           plex:<handle>, function:plex), their live tickets, what runs for
  *                                           them (the tier, how long a page stays live, how often it reads), and the room
  *                                           their own money buys them
  *   GET /api/engine?thing=<t>               a thing's ticket as its law offers it: { name, makers, support, ticket:
@@ -34,8 +35,16 @@ async function getJSON(url) {
   return r.json();
 }
 const readBlock = (name) => getJSON(`${BEACH}?block=${encodeURIComponent(name)}`).catch(() => null);
-/* whether a block stands, read as its disc at pscale 0, never whole */
-const stands = (name) => getJSON(`${BEACH}?block=${encodeURIComponent(name)}&pscale=0`).then((b) => !!b, () => false);
+/* ── A PERSON'S PLEX (function:plex; financial-engine 2.12): the deepest rung they have accepted, ACCEPT in their own
+ * mirror plex:<handle> at the rung's 8 (1.18, 1.118, 1.1118, 1.11118), every rung before it accepted too; a handle that
+ * has accepted none is at plex 0, as a visitor is. Read as the ladder's own page reads it (/plex, plexOf). ── */
+const DECIDE = [null, ['1', '8'], ['1', '1', '8'], ['1', '1', '1', '8'], ['1', '1', '1', '1', '8']];
+export function plexOf(mirror) {
+  const textAt = (path) => { let n = mirror; for (const d of path) n = n && typeof n === 'object' ? n[d] : null; return typeof n === 'string' ? n : n && typeof n._ === 'string' ? n._ : ''; };
+  let p = 0;
+  for (let n = 1; n <= 4; n++) { if (/^ACCEPT\b/i.test(textAt(DECIDE[n]).trim())) p = n; else break; }
+  return p;
+}
 
 /* ── the law's numbers: each line opens with its name, a colon and its value; ' — ' and what follows say what it does ── */
 function ms(text, unitDefault) {
@@ -217,9 +226,8 @@ export async function engineOf({ handle = '', thing = '', now = new Date() } = {
     out.runs = law.switch === 'on' ? { tier: 'free', applies: true, ...law.free, live: false } : { tier: 'as before', applies: false, ...BEFORE, live: true };
     return out;
   }
-  const [passport, shell] = await Promise.all([stands('passport:' + handle), stands('shell:' + handle)]);
   out.handle = handle;
-  out.plex = passport && shell ? 2 : 1;
+  out.plex = plexOf(await readBlock('plex:' + handle));
   out.tickets = weigh.ticketsOf(lines, handle, { now, days: law.ticketDays });
   out.cover = weigh.coverOf(lines, handle, { share: law.share });
   // a contribution to the beach, or money for anything, covers every page; a ticket for a thing covers that thing's
