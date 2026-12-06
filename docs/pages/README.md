@@ -86,6 +86,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [host-proof](host-proof.md) | `host-proof.html` | the host-proof proposal (16 Nov 2026), at `/host-proof`, its snazzy view once its law names it at 6 (`/proposal/host-proof` is its standard view, draw… |
 | [index](index.md) | `index.html`, `assets/`, `style/` | personal site shell |
 | [initial-mapping](initial-mapping.md) | `initial-mapping.html` | the Initial mapping proposal (6 Dec 2026, lane field-equations.2), at `/initial-mapping`, its snazzy view (`/proposal/initial-mapping` its standard view): keel's tracing sheets on a light table, five thought experiments on the first mapping of a mathematics of meaning, each answer before what it is; it leads off step six of field-equations, linked both ways |
+| [invite](invite.md) | `invite.html` | the invitation of a meeting drawn as one ring, at `/invite/<name>`; retired for new meetings since 6 Dec 2026 (lane meetings.1): a notice at the top links `/proposed-meetings` |
 | [iris-proposal](iris-proposal.md) | `iris-proposal.html` | the iris proposal (17 Nov 2026), at `/iris-proposal`, its snazzy view, which its law names at 6 and the spine's root 2 (`/proposal/iris` is its standa… |
 | [kin](kin.md) | `kin.html` | the kin proposal (12 Nov 2026), at `/kin`, its snazzy view, which its law names at 6, live from the same afternoon at David's word ('Pr and merge'; |
 | [lanes](lanes.md) | `lanes.html` | `/lanes/<hand>[+<hand>…]` (20 Oct 2026): |
@@ -129,6 +130,7 @@ Each note is what a session needs before it touches that file: what the page is,
 | [read](read.md) | `read/` | the longer pieces to read, each a public copy anyone can open without a Claude sign-in, listed at `/read` and linked from the animations they go with … |
 | [reflexive-charts](reflexive-charts.md) | `reflexive-charts.html` | the reflexive charts (18 Oct 2026): |
 | [render](render.md) | `render.html` | a live window onto any beach block (read-only), at `/render`, in a palette of its own with no `theme.js`, so no drafts or dictation until it is brought onto the site's kit |
+| [ring](ring.md) | `ring.html` | a meeting drawn as one ring, the reader of `function:meeting`, at `/ring/<name>`; retired for new meetings since 6 Dec 2026 (lane meetings.1, at David's word): a notice at the top links `/proposed-meetings`, Duplicate is gone, and a meeting titled '(closed)' offers no Invite or Join |
 | [run-up](run-up.md) | `run-up.html` | the run-up proposal (10 Nov 2026), at `/run-up`, its snazzy view once its law names it at 6 (`/proposal/run-up` is its standard view, drawn from its b… |
 | [runs-js](runs-js.md) | `runs.js` | a family's runs, drawn where a page asks (20 Nov 2026, lane pscale.lab; |
 | [salt-app](salt-app.md) | `salt-app.html` | the SALT app proposal (4 Nov 2026), at `/salt-app`, its snazzy view, which its law names at 6 (since 19 Nov 2026, lane salt.app.2, at David's word: |

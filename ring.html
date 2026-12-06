@@ -46,6 +46,11 @@
   .wrap{max-width:1180px;margin:0 auto;padding:24px 20px 56px}
 
   .top{display:flex;flex-direction:column;align-items:stretch;gap:14px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  /* the ring way, retired for new meetings (function:meeting's root, 6 Dec 2026): said once, above everything, in HUD and words alike */
+  .retired{margin:14px 0 0;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--liquid);border-radius:10px;
+    background:rgba(var(--liquid-rgb),0.07);font-size:15px;line-height:1.5}
+  .retired b{font-family:var(--mono);font-size:11px;letter-spacing:0.12em;text-transform:uppercase;margin-right:6px}
+  .retired.flash{background:rgba(var(--liquid-rgb),0.22)}
   .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:var(--vapour-dim);margin:0 0 6px}
   h1{font-family:var(--display);font-weight:800;font-size:clamp(30px,4.4vw,44px);line-height:1.04;margin:0;text-wrap:balance}
   .lede{margin:8px 0 0;color:var(--vapour)}
@@ -274,7 +279,7 @@ try { if (localStorage.getItem('ring:words') !== '1') document.documentElement.c
   <span><b id="bar-name">ring</b> · a meeting drawn as one ring</span>
   <span class="spacer"></span>
   <button id="btn-words" title="Every word of the meeting: what each part is for, when it is done, the synthesis, the runs and how it lives on the beach. This device remembers the choice">show words</button>
-  <button id="make" title="Make a meeting of your own from this one, or a design of your own">duplicate meeting</button>
+  <button id="make" hidden title="Make a meeting of your own from this one, or a design of your own">duplicate meeting</button>
   <button id="btn-layers" title="The ring's two layers, the phases and their parts, or the phases alone. This device remembers the choice for every meeting">show 1 layer</button>
   <button id="btn-pool" hidden title="Open a room for this meeting, to talk in before it, during it and after it, in the magic mirror">create a pool</button>
   <button id="btn-mirror" title="Show links into the magic mirror, where each part of the meeting is live, with everyone's readings there">show mirror links</button>
@@ -282,6 +287,7 @@ try { if (localStorage.getItem('ring:words') !== '1') document.documentElement.c
   <button id="btn-theme" title="light or dark">◐</button>
 </div>
 <div class="wrap">
+  <p class="retired" id="retired"><b>Retired</b> for new meetings since 6 December 2026: a new meeting is a proposal meeting, its set-up, its hour and its close on one page. <a href="/proposed-meetings">The meetings</a>. This page still draws the meetings already made as a ring.</p>
   <header class="top">
     <div>
       <p class="eyebrow" id="eyebrow">A meeting, drawn as one ring</p>
@@ -372,6 +378,9 @@ const mirrorUrl = a => MIRROR + '?block=' + encodeURIComponent('spine:' + FAMILY
 const poolUrl = () => MIRROR + '?pool=' + encodeURIComponent(FAMILY);
 const hasPool = () => !!IX && IX.blocks.indexOf('pool:' + FAMILY) >= 0;
 const $ = id => document.getElementById(id);
+/* RETIRED for new meetings (6 Dec 2026, function:meeting's root, at David's word): nothing on the ring makes a meeting any more,
+   so every way into Duplicate (the bar's button, a part's own, a design's Invite) points at the notice at the top instead */
+const RETIRED = true;
 const Q = new URLSearchParams(location.search);
 const PATH = location.pathname.match(/^\/ring\/([^\/?#]+)(?:\/([^\/?#]+))?/) || [];
 const fromPath = PATH[1] || '';
@@ -929,7 +938,7 @@ function runBox(){
   if (!r){
     return h + '<div class="runline"><span class="clock">' + clock(len() * 60000) + '</span><span class="runsub">ready, ' + M.ring.length + ' phases, ' + M.steps.length + ' parts</span></div>' +
       '<p class="note">Start when the meeting starts. Mark each change of part as it happens, and the outer ring records how long each one actually took against the plan.' + (SHARED() ? ' Starting shares this clock with everyone who has the meeting open: their pages follow it, and you move it on.' : '') + '</p>' +
-      (M.source ? '' : '<p class="note">A run kept here stands beside this meeting. For a meeting of your own, with its own link, its own people and its own record, <button type="button" class="btn ghost" style="padding:3px 8px" data-make="1">duplicate it</button> first, under your own key.</p>') +
+      (M.source || RETIRED ? '' : '<p class="note">A run kept here stands beside this meeting. For a meeting of your own, with its own link, its own people and its own record, <button type="button" class="btn ghost" style="padding:3px 8px" data-make="1">duplicate it</button> first, under your own key.</p>') +
       '<p class="note" style="margin-top:8px"><a href="' + stackLink(null) + '" target="_blank" rel="noopener">The State Stack ↗</a>, one room for everyone at the meeting — <a href="/animations/the-state-stack" target="_blank" rel="noopener">explained ↗</a></p>' +
       '<div class="runbtns"><button type="button" class="btn" data-run="start">Start the meeting</button></div></section>';
   }
@@ -1317,6 +1326,7 @@ const inSentence = t => /^(The|A|An)\s/.test(t) ? t.charAt(0).toLowerCase() + t.
 /* what the maker came for: Duplicate itself, or a design's Invite, which goes on to the copy's invitation once it is made */
 let MAKE_THEN = '';
 function openMake(then){
+  if (RETIRED){ const r = $('retired'); if (r){ r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1600); } return; }
   if (!M) return;
   MAKE_THEN = then === 'invite' ? then : '';
   const meetingKind = document.querySelector('input[name="mk-kind"][value="meeting"]'); if (meetingKind) meetingKind.checked = true;
@@ -1613,6 +1623,11 @@ function start(){
   /* a design is copied, never held, so only a meeting to hold has an invitation: a design's Invite opens Duplicate,
      and the invitation of the copy opens once it is made */
   IS_DESIGN = isDesign;
+  /* a design is never held, and since the ring way retired it is never copied either, so it has no invitation to offer;
+     a meeting closed in its own words, '<name> (closed)', as a design says '(design)', has no invitation and no call to join */
+  const isClosed = /\(closed\)/i.test(M.root.title);
+  $('invitelink').hidden = (isDesign && RETIRED) || isClosed;
+  $('joinbtn').hidden = isClosed;
   $('invitelink').href = '/invite/' + encodeURIComponent(FAMILY);
   $('invitelink').title = isDesign ? 'A design is never held: duplicate it as a meeting of your own, and its invitation opens, with you on its list'
     : 'The invitation: who is invited, and how each one’s AI finds a time with everyone else’s';
