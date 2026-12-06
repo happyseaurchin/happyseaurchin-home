@@ -1580,12 +1580,8 @@
      * engine's own page, which must stand at its own address (David, 2026-09-26) */
     ['notifications','push',     'handle'],
     ['projects',     'walk',     'family'],
-    /* every meeting drawn as one ring, the copies hung under the meeting each came
-     * from — a meeting's address is its own name, never a handle, so the handle is
-     * carried in the query and the ring moves it to /ring/<name>/<handle>, where it
-     * fills the reader's name, so the browser can fill their key (David, 2026-10-10: "Are
-     * meetings included in the drop-down go menu"; "can we do a /ring/<name>/<handle>") */
-    ['ring-meetings','ring',     'carry'],
+    /* ring-meetings left this list on 6 Dec 2026 (meetings.1, David: 'we get rid of ring meetings'): a meeting is a
+     * proposal meeting now, reached at proposed-meetings below; a ring meeting already made still reads at /ring/<name> */
     /* every meeting held, after the hour — /met lists them all and /met?who=<handle> this
      * hand's own, each opening its page after the hour (David, 2026-11-12, meetings.personal:
      * "rename meetings to ring-meetings and met-reviews so that I can find the /met page") */
@@ -1701,7 +1697,8 @@
     ['mindflow/reflection', 'the reflection, live'],
     ['path',        'part by part', '/path/beach-venture'],
     ['tracks',      'the tracks',   '/tracks/beach-venture'],
-    ['ring',        'ring-meetings'],
+    /* proposed-meetings in ring-meetings' place, 6 Dec 2026, and in site:happyseaurchin.com at the same rank (meetings.1) */
+    ['proposed-meetings', 'proposed-meetings'],
     /* every meeting held, after the hour, each opening its own page (meetings.personal, 2026-11-12) */
     ['met',         'met-reviews'],
     /* a meeting's State Stack, live: phones set their stacks, one screen draws the room (task:weft 33, 2026-10-14) */
