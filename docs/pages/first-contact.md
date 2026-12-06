@@ -18,8 +18,8 @@ The family is a standing review of what an AI meets the first time a person conn
 
 **The words.** The page carries its own copy of the spine's words and repaints them live:
 - the six steps through `data-sp` (`1` to `1.11111`, title and body);
-- the lede from the root's first sentence;
-- the request to paste from the quoted text at `spine:first-contact` 4 (`#askLine`).
+- the lede from the root's first sentence (since 6 December 2026, what a person new to the beach meets, with a static line beneath it pointing to `/connect-your-ai` for the walk and `/make-your-shell` for a shell, and saying this page sets nothing up);
+- the request to paste from the quoted text at `spine:first-contact` 4 (`#askLine`), which since 6 December 2026 carries its own stop: run nothing else, change nothing but its own run, not the builder's rig, then stop and show it (lane first-contact-drift).
 
 There is an 'In short' line above each step and a five-term glossary ('In plain words'). Addresses hide behind a switch (`#btn-addr`).
 
