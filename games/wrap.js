@@ -353,7 +353,11 @@
   });
   function drawToday(b) {
     $('.gw-today').hidden = false;
-    $('.gw-count').textContent = b.runs ? b.runs + (b.runs === 1 ? ' run' : ' runs') + ' by ' + b.players + (b.players === 1 ? ' player' : ' players') + ' today' : 'No runs today yet: the first is yours to make.';
+    /* a game of stops (its law's 'stops:' line; /api/board answers its first stop's board, stop: { at, name }) keeps no day's
+     * board: the section names that stop, as /arcade's door does (6 Dec 2026, lane partner-game.1) */
+    var stop = b.stop && b.stop.name ? 'on ' + String(b.stop.name).replace(/^(The|A|An|Her|His|Its|Their|Our|My|Your)\b/, function (w) { return w.toLowerCase(); }) : '';
+    $('.gw-today h3').textContent = stop ? 'The board' : 'Today';
+    $('.gw-count').textContent = b.runs ? b.runs + (b.runs === 1 ? ' run' : ' runs') + ' by ' + b.players + (b.players === 1 ? ' player' : ' players') + ' ' + (stop || 'today') : stop ? 'No runs ' + stop + ' yet: the first is yours to make.' : 'No runs today yet: the first is yours to make.';
     $('.gw-top').innerHTML = (b.top || []).slice(0, 3).map(function (r, i) {
       return '<li><span class="gw-rank">' + (i + 1) + '</span><span>' + esc(r.name) + '</span><span class="gw-score">' + esc(scoreWords(r)) + '</span></li>';
     }).join('');
