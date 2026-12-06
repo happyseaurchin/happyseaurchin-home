@@ -37,8 +37,9 @@ async function getJSON(url) {
 const readBlock = (name) => getJSON(`${BEACH}?block=${encodeURIComponent(name)}`).catch(() => null);
 /* ── A PERSON'S PLEX (function:plex; financial-engine 2.12): the deepest rung they have accepted, ACCEPT in their own
  * mirror plex:<handle> at the rung's 8 (1.18, 1.118, 1.1118, 1.11118), every rung before it accepted too; a handle that
- * has accepted none is at plex 0, as a visitor is. Read as the ladder's own page reads it (/plex, plexOf). ── */
-const DECIDE = [null, ['1', '8'], ['1', '1', '8'], ['1', '1', '1', '8'], ['1', '1', '1', '1', '8']];
+ * has accepted none is at plex 0, as a visitor is. Read as the ladder's own page reads it (/plex, plexOf): 1.18 is the
+ * floor's 1, then 1, then 8, three steps down, as the spine writes it. ── */
+const DECIDE = [null, '1.18', '1.118', '1.1118', '1.11118'].map((a) => a && a.replace('.', '').split(''));
 export function plexOf(mirror) {
   const textAt = (path) => { let n = mirror; for (const d of path) n = n && typeof n === 'object' ? n[d] : null; return typeof n === 'string' ? n : n && typeof n._ === 'string' ? n._ : ''; };
   let p = 0;
