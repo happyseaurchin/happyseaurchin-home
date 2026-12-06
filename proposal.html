@@ -892,6 +892,21 @@
       readBlock('arrangement:' + who).then(function (a) { if (a) location.replace('/proposals/' + encodeURIComponent(who)); else nothing(true); }, function () { nothing(true); });
     }
 
+    /* a proposal that leads off another opens its root's 3 by naming where it was set out, spine:<core> <address>
+       ('set out at spine:field-equations 1.111113', 'seeded from spine:time-nesting 1.11'), and the band names that core
+       and links its standard view, so a reader can go back up (weft, 6 December 2026, at David's 'ensure links are enabled
+       to navigate easily'). Only the opening sentence counts: a spine named later in passing is not where it came from. */
+    function ledOff() {
+      var t = textOf(SPINE && SPINE['3']).replace(/^[A-Z][A-Z ,'’-]+ — /, ''), cut = t.length;
+      for (var i = 0; i < t.length; i++) {
+        var c = t.charAt(i), nx = t.charAt(i + 1);
+        if ((c === ';' || c === '.') && (nx === '' || /\s/.test(nx)) && !(c === '.' && /\d/.test(t.charAt(i - 1)))) { cut = i; break; }
+      }
+      var re = /\bspine:([a-z0-9][a-z0-9-]*)\s+\d+(?:\.\d+)?\b/g, first = t.slice(0, cut), r;
+      while ((r = re.exec(first))) if (r[1] !== FAM) return r[1];
+      return '';
+    }
+
     function paint() {
       var root = split(textOf(SPINE));
       TITLE = titleCase(root.title || FAM);
@@ -900,7 +915,9 @@
       var when = (/(\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December) 20\d\d)/.exec(L.provenance || textOf(SPINE['9'])) || [])[1] || '';
       var label = PHASE === 'project' ? 'A project' : PHASE === 'complete' ? 'Complete' : PHASE === 'set aside' ? 'Set aside' : PHASE === 'inquiry' ? 'An inquiry' : phaseKind(PHASE) ? cap(aKind(PHASE)) : 'A proposal';
       var asks = DECS.length ? (DECS.length === 1 ? 'the ' + asked(1) : 'the ' + count(DECS.length) + ' ' + asked(2)) : '';
-      $('bandText').innerHTML = '<div class="eyebrow">' + label + (when ? ' · ' + esc(when) : '') + '</div>' +
+      var off = ledOff();
+      $('bandText').innerHTML = '<div class="eyebrow">' + label + (when ? ' · ' + esc(when) : '') +
+        (off ? ' · leads off <a href="/proposal/' + esc(off) + '">' + esc(off.replace(/-/g, ' ')) + '</a>' : '') + '</div>' +
         '<h1><a href="/proposal/' + esc(FAM) + '">' + esc(TITLE) + '</a></h1>' +
         '<p class="lede">' + rich(lede) + '</p>' +
         (asks ? '<p class="sub">Read it, then answer ' + asks + '. Anyone can: each answer goes in your own mirror on the beach, under your own key, beside everyone else’s.</p>' : '') +
