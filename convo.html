@@ -325,7 +325,7 @@
     <section class="invite" id="ai-card" aria-label="invite an AI to listen">
       <button type="button" class="big" id="copy"><span class="t">invite an AI</span><span class="s" id="ai-s">after the first press</span></button>
       <button type="button" class="sq hidden" id="share" title="share the invitation">share</button>
-      <p class="cap wds">One press copies the invitation: paste it into keel, or into any AI that can read the web or carries the beach’s connector. It reads the newest words in one call, keeps its own reading of the talk on the talk’s clock, and answers when asked.</p>
+      <p class="cap wds">One press copies the invitation: paste it into keel, or into any AI that can read the web or carries the beach’s connector. It reads the newest words in one call, keeps its own reading of the talk on the talk’s clock, and answers when asked. Or <a href="/convo-setup" data-setup>set your AI up once</a>, and the talk’s two words are all it needs: best on a second device, listening in voice mode.</p>
     </section>
   </main>
 
@@ -343,7 +343,7 @@
     </details>
     <details data-k="law"><summary>the law, and where convo comes from</summary>
       <p class="small">Every talk is its own family on the beach, and any mind invited to listen reads its law first.</p>
-      <p class="links"><a id="law-link" href="/eye/function:convo">the law of every convo</a> · <a href="/convo-app">the proposal</a> · <a href="/verso">verso</a></p>
+      <p class="links"><a id="law-link" href="/eye/function:convo">the law of every convo</a> · <a href="/convo-setup" data-setup>set up your AI</a> · <a href="/convo-app">the proposal</a> · <a href="/verso">verso</a></p>
     </details>
   </section>
   <noscript><p style="text-align:center;font-family:var(--mono);color:var(--vapour-dim)">convo needs JavaScript.</p></noscript>
@@ -424,6 +424,11 @@ const PRICE = { 'claude-haiku-5-5': [0.10, 0.50], 'claude-opus-5-5': [4, 20] }; 
 const SCRIBE_HOUR = 0.22;                                                         // US$ an hour of audio, Scribe v3 Live
 const EKEY = 'convo:elevenlabs-key';                                              // wrapped by siteKeys (theme.js WRAPS)
 const SUMKEY = 'convo:sums';                                                      // 'on': sum each minute on the site's key, a test
+/* FRAMED: opened out of sight inside another page of this site, which holds the button (/sea's talk, David, 6 Dec 2026:
+   'just add a button to have a conversation … it provides the 2 words'). Framed, the page arrives quietly: a talk this
+   device keeps is taken up without being written again until the press, and no go menu is drawn; the press, the
+   state and the words pass through convoHand (at the foot of this script) */
+const FRAMED = (() => { try { return window.parent !== window && new URLSearchParams(location.search).has('framed'); } catch(e){ return false; } })();
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k, v){ try { localStorage.setItem(k, v); } catch(e){} },
@@ -695,7 +700,7 @@ async function foundTalk(){
   if (!st.ok) throw new Error('the beach would not take the stack: ' + (st.error || st.status));
   T.founded = true; MODE = 'own';
   STANDS_FAM = T.fam; STANDS_AT = Date.now(); STANDS = Promise.resolve(true);
-  try { history.replaceState(null, '', location.pathname + '?talk=' + T.words); } catch(e){}
+  try { history.replaceState(null, '', location.pathname + '?talk=' + T.words + (FRAMED ? '&framed' : '')); } catch(e){}
   save(true);
 }
 
@@ -1275,7 +1280,11 @@ function setGo(state){
 }
 function setStatus(html){ $('status').innerHTML = html || ''; }
 let hintTimer = 0;
-function hint(t, err){ const h = $('hint'); h.textContent = t; h.className = 'hint show' + (err ? ' err' : ''); clearTimeout(hintTimer); hintTimer = setTimeout(() => { h.className = 'hint'; }, err ? 7000 : 3500); }
+function hint(t, err){
+  const h = $('hint'); h.textContent = t; h.className = 'hint show' + (err ? ' err' : ''); clearTimeout(hintTimer); hintTimer = setTimeout(() => { h.className = 'hint'; }, err ? 7000 : 3500);
+  /* framed, the page that holds the button says it where it can be seen */
+  if (FRAMED && window.convoHand && typeof convoHand.onHint === 'function') try { convoHand.onHint(t, !!err); } catch(e){}
+}
 function paintStatus(){
   if (!T || !T.founded || MODE === 'watch'){ $('cost').textContent = ''; $('count').textContent = ''; return; }
   const n = LINES.length, landed = LINES.filter(l => l.landed).length, failed = LINES.filter(l => l.landed === false).length;
@@ -1368,6 +1377,8 @@ function promptText(){
 }
 function paintPrompt(){
   const card = $('ai-card');
+  /* the setup page, handed the talk's own words once it stands */
+  document.querySelectorAll('a[data-setup]').forEach(a => { a.href = '/convo-setup' + (T && T.founded ? '?talk=' + encodeURIComponent(T.words) : ''); });
   $('ai-s').textContent = T && T.founded ? 'tap to copy' : 'after the first press';
   if (!T || !T.founded){ $('prompt').textContent = 'The invitation stands once the talk does: press record first.'; $('watch').classList.add('hidden'); $('share').classList.add('hidden'); return; }
   $('prompt').textContent = promptText();
@@ -1511,7 +1522,7 @@ function leave(){
 function freshTalk(){
   leave(); beachWords().catch(() => {});
   T = blankTalk(newWords());
-  try { history.replaceState(null, '', location.pathname); } catch(e){}
+  try { history.replaceState(null, '', location.pathname + (FRAMED ? '?framed' : '')); } catch(e){}
   paintAll(); layout();
 }
 /* a talk this device keeps, taken up again where it was left, paused: the key it holds, its lines, its voices */
@@ -1522,9 +1533,10 @@ function takeUp(fam){
   LINES.filter(l => !l.landed).forEach(touch);
   if (!T.pausedAt) T.pausedAt = LINES.length ? LINES[LINES.length - 1].ms : T.startMs;
   store.set('convo:current', fam);
-  try { history.replaceState(null, '', location.pathname + '?talk=' + T.words); } catch(e){}
+  try { history.replaceState(null, '', location.pathname + '?talk=' + T.words + (FRAMED ? '&framed' : '')); } catch(e){}
   setGo('paused'); setStatus('This device was recording “' + esc(T.words.replace(/-/g, ' ')) + '”: press to go on with it, or ＋ new for another talk.');
-  paintAll(); layout(); writeStack();
+  paintAll(); layout();
+  if (!FRAMED) writeStack();        // framed, nothing is written until the press (record writes the stack whole)
   return true;
 }
 async function newTalk(){
@@ -1689,7 +1701,7 @@ $('t-pick').addEventListener('change', async () => {
   leave();
   if (!takeUp(fam)){
     await watch(fam);
-    try { history.replaceState(null, '', location.pathname + '?talk=' + fam.replace(/^convo[-:]/, '')); } catch(e){}
+    try { history.replaceState(null, '', location.pathname + '?talk=' + fam.replace(/^convo[-:]/, '') + (FRAMED ? '&framed' : '')); } catch(e){}
     /* a talk in the shell that no longer stands (deleted where the shell was not switched on) leaves the list */
     const s = SHELL.talks.find(x => x.fam === fam);
     if (s && T && T.fam === fam && T.missing) strikeFromShell(fam, s.at).catch(() => {});
@@ -1919,10 +1931,32 @@ paintWords();
 
 window.addEventListener('beforeunload', e => { if (REC){ save(true); e.preventDefault(); e.returnValue = ''; } });
 
+/* ── THE HAND a page of this site holds when it frames this one out of sight (FRAMED; /sea's talk ring, 6 Dec 2026):
+   the press, as the button's own (record, or pause; called inside that page's own tap, so a phone's microphone wakes);
+   the state the bar says (ready, waking, listening, paused, watching); the talk's words and blocks, and the last
+   moment it was heard; the pause, awaited; a new talk in place of this one, which stays as it stands under talks ▾;
+   and onHint, set by that page, to say what this page says in passing. Until the talk is in hand on arrival, talk()
+   says null and the press is refused. Nothing else of this page is reached from outside ── */
+window.convoHand = {
+  state: () => $('bar-state').textContent.trim(),
+  talk: () => T ? { words: T.words, fam: T.fam, founded: !!T.founded, startMs: T.startMs || 0, mode: MODE,
+    last: REC ? Date.now() : Math.max(T.pausedAt || 0, LINES.length ? LINES[LINES.length - 1].ms || 0 : 0, T.startMs || 0) } : null,
+  press(){ if (!T || $('go').disabled || MODE === 'watch') return false; $('go').onclick(); return true; },
+  pause: () => REC ? pause() : Promise.resolve(),
+  /* the new talk's own words in passing are not said: the page that holds the button says its own */
+  fresh(){
+    if (!T || REC || MODE === 'watch') return false;
+    const said = window.convoHand.onHint; window.convoHand.onHint = null;
+    try { newTalk(); } finally { window.convoHand.onHint = said; }
+    return true;
+  },
+  onHint: null
+};
+
 /* ── on arrival: a talk named in the address (this device's own, taken up again; anyone else's, watched), else the
    talk this device was last recording, else a new one ── */
 (async function arrive(){
-  if (window.siteDoors) siteDoors({ here: 'convo', site: true });
+  if (window.siteDoors && !FRAMED) siteDoors({ here: 'convo', site: true });
   const asked = wordsOf(new URLSearchParams(location.search).get('talk') || '');
   const fam = asked ? 'convo:' + asked : store.get('convo:current');
   S = blankSums();
