@@ -4541,12 +4541,30 @@
     if (!named){
       var seg = location.pathname.replace(/\.html$/, '').split('/').filter(Boolean);
       named = /^(proposal|walk|text|schematic|games)$/.test(seg[0] || '') ? (seg[1] || '') : seg.length === 1 ? seg[0] : '';
-      if (/^(engine|ticket|index|welcome|proposal|walk|text)$/.test(named)) named = '';
+      if (/^(engine|ticket|tickets|index|welcome|proposal|walk|text)$/.test(named)) named = '';
     }
     return String(named).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 64);
   }
   /* THE TICKET, under options on every page the engine reaches (the block financial-engine 2.1): what runs for the
    * person now, and one tap to the one ticket, /ticket, for the beach or for the thing this page is about */
+  /* THE PLEX, under options on every page and for everyone (spine:plex, function:plex; ways:money 2.1): the rung the
+   * person has accepted, one tap to the ladder; then, where money reaches them, the ticket and the dashboard */
+  function moneyItems(r){
+    r = r || window.siteEngine;
+    if (!r) return;
+    var menu = document.querySelector('#dd-acts .dd__menu');
+    if (!menu){ setTimeout(function(){ if (document.querySelector('#dd-acts .dd__menu')) moneyItems(); }, 1500); return; }
+    var p = document.getElementById('btn-plex');
+    if (!p){
+      p = document.createElement('button'); p.type = 'button'; p.id = 'btn-plex';
+      p.addEventListener('click', function(){ location.href = '/plex'; });
+      menu.appendChild(p);
+    }
+    var n = typeof r.plex === 'number' ? r.plex : 0;
+    p.textContent = n > 0 ? 'your plex · ' + n : 'the plex · how far in you go';
+    p.title = 'the ladder of how far into the beach you go: the rung you are on, and the next';
+    ticketItem(r);
+  }
   function ticketItem(r){
     r = r || window.siteEngine;
     if (!r || !r.runs || !(r.runs.applies || (r.law && r.law.switch === 'on'))) return;
@@ -4557,6 +4575,11 @@
       t = document.createElement('button'); t.type = 'button'; t.id = 'btn-ticket';
       t.addEventListener('click', function(){ var th = engineThing(); location.href = '/ticket?for=' + (th || 'beach'); });
       menu.appendChild(t);
+      /* the dashboard beside it: every ticket on the person's things (ways:money 2.3) */
+      var d = document.createElement('button'); d.type = 'button'; d.id = 'btn-tickets'; d.textContent = 'your tickets';
+      d.title = 'every ticket on the things you made, and on the hands you follow';
+      d.addEventListener('click', function(){ location.href = '/tickets'; });
+      menu.appendChild(d);
     }
     var tk = (r.tickets || [])[0], when = tk ? new Date(tk.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '';
     t.textContent = r.runs.tier === 'covered' ? 'ticket · live until ' + when : 'ticket · yours is free';
@@ -4565,7 +4588,7 @@
   function engineApply(r){
     if (!r || !r.runs) return;
     window.siteEngine = r;
-    ticketItem(r);
+    moneyItems(r);
     if (r.runs.applies){
       if (r.runs.idleMs > 0) live.after = r.runs.idleMs;
       live.every = r.runs.everyMs > 0 ? r.runs.everyMs : 0;
