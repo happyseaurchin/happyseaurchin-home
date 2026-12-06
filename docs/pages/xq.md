@@ -1,6 +1,6 @@
 # `xq.html`
 
-the XQ proposal (28 Nov 2026), at `/xq`, its snazzy view, which its law names at 6 (`/proposal/xq` is its standard view, drawn from its blocks): XQ by trying it, five thought experiments, almost games, from Volume −1 of David Pinto's Fulcrum, to try before anything is said about them (`spine:xq`). A reader writes what happened, sees how others answered, and only then reads what the experiments might mean. Nine steps down the spine's 1:
+the XQ proposal (28 Nov 2026), at `/xq`, its snazzy view, which its law names at 6 (`/proposal/xq` is its standard view, drawn from its blocks): XQ by trying it, five thought experiments, almost games, from Volume −1 of David Pinto's Fulcrum, to try before anything is said about them (`spine:xq`). A reader writes what happened, sees how others answered, and only then reads what the experiments might mean. It leads off step five of the field-equations proposal, the core of the family (`/field-equations`, its note at [field-equations](field-equations.md)), whose XQ card links here; its kicker links back to that card. Nine steps down the spine's 1:
 
 - **What do you see?** (1): a figure of five dots shown for a moment.
 - **As simple as counting** (1.1).
@@ -30,6 +30,8 @@ Both hashes are anchored at `history:keel` 529, and the page was handed over at 
 - A known reader's own line comes back with its word chosen (1.114).
 - It keeps the reader's handle, never a key, and draws `sitePass`'s wall where a members' beach refuses the room's read (1.112).
 - It wears the walls the site gives (1.118): `data-proposal="xq"` on its `<html>` and `data-step` on each of its nine steps, so the door tells a reader's AI where they are.
+
+That was #857. **One change since, by weft** (lane field-equations.2, 6 Dec 2026, at David's word that XQ is 'one of the things that lead off from' field equations, 'one of the sections'): the kicker above the title, fixed page text, reads 'a proposal on the beach, leading off Field equations for psychosocial reality? · try first, the meaning after', its link landing on the core's XQ card at `/field-equations#xq`. One exact replacement, handed to keel at `pool:keel` to take into `files:xq`, so the beach's copy and the served page agree. The served page: 128,743 bytes, sha256 `5a3ada8f…29f1165`.
 
 Its share still is `animations/xq.jpg` (1200 by 630, the band with motion off), its `og:image`.
 
@@ -76,3 +78,5 @@ With a made-up reader known to the device:
 - A draft typed at 1.2 came back after a reload.
 
 `smoke-door.mjs /xq` passes at phone-dark and desktop-light.
+
+Checked again by weft (lane field-equations.2) after the kicker's link, the same way, at 1280 light, 390 dark and 320 with reduced motion: no script error, never wider than the screen, the 108 spine elements unchanged by the live repaint, and the link drawn in the accent at every size; `smoke-door.mjs /xq` passes at phone-dark and desktop-light.
