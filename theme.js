@@ -3673,6 +3673,17 @@
  * has chosen, on or off, its choice holds on that page too (/connect-your-ai the first, 2 December 2026, lane
  * connect-voice.1, at David's word: 'Perhaps when build button on. If we can't enable the build button to be on by
  * default, then perhaps we just add normal decision-points/comments as normal').
+ *
+ * FROM PLEX 3 (David, 7 December 2026, lane the-sea.3: 'I suspect builder button should only be visible with higher
+ * plex 2 or even 3 actually', and, offered the two, 'merge, plex 3'): the switch stands only where this device's last
+ * reading of its plex is 3 or more, the system, the rung where a person tends how things work and the workings may be
+ * shown (function:plex 8.1111); at plex 2, with others, a person makes things with others without the layer beneath
+ * the page (8.111). The rung is read as THE WORDS below read it, from site:plex, kept from the engine's
+ * reading of plex:<handle>, plex 0 for a device with no handle; it is checked again each time the engine answers, so
+ * the switch comes and goes without a reload. Below the rung the layer stays off whatever the device chose, and the
+ * choice is kept for when the rung is reached (function:plex 8.2: what a page reveals stays with its rung). A page that
+ * opens the layer for every reader (data-builder-default="on") keeps its switch at every rung. RUNG is the one number
+ * to change. window.siteBuilder.offered() says whether the switch stands here.
  * ───────────────────────────────────────────────────────────────────────────── */
 /* ─────────────────────────────────────────────────────────────────────────────
  * THE WORDS, a person's first setting (function:plex 8.1 and 8.2; David, 6 December 2026: 'perhaps the show/hide words
@@ -3716,11 +3727,19 @@
 
 (function(){
   'use strict';
-  var KEY = 'site:builder', TOLD = 'site:builder:told', h = document.documentElement;
+  var KEY = 'site:builder', TOLD = 'site:builder:told', PLEX = 'site:plex', RUNG = 3, h = document.documentElement;
   /* the device's own choice, 'on' or 'off', or null while it has made none */
   function picked(){ try { var v = localStorage.getItem(KEY); return v === 'on' || v === 'off' ? v : null; } catch(e){ return null; } }
-  function byPage(){ return !picked() && h.getAttribute('data-builder-default') === 'on'; }
-  function on(){ var v = picked(); return v ? v === 'on' : h.getAttribute('data-builder-default') === 'on'; }
+  /* a page that opens the layer for every reader */
+  function forAll(){ return h.getAttribute('data-builder-default') === 'on'; }
+  /* the rung this device last read, plex 0 before it has read one */
+  function rungOf(v){ var n = parseInt(v, 10); return isNaN(n) ? 0 : n; }
+  var rung = 0;
+  try { rung = rungOf(localStorage.getItem(PLEX)); } catch(e){}
+  /* the switch stands from plex 3, or wherever the page opens the layer for everyone */
+  function offered(){ return forAll() || rung >= RUNG; }
+  function byPage(){ return !picked() && forAll(); }
+  function on(){ if (!offered()) return false; var v = picked(); return v ? v === 'on' : forAll(); }
   function told(){ try { return localStorage.getItem(TOLD) === '1'; } catch(e){ return true; } }
   h.setAttribute('data-builder', on() ? 'on' : 'off');
   var CSS =
@@ -3739,6 +3758,7 @@
     '.aid-build:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
     '.aid-build svg{width:16px;height:16px;flex:none}' +
     '.aid-build.aid-away{opacity:0;pointer-events:none;transform:translateY(10px)}' +
+    '.aid-build[hidden]{display:none!important}' +
     'html.aid-open .aid-build,body:has(dialog[open]) .aid-build,body:has(.pop-back:not([hidden]):not(.hidden)) .aid-build,' +
       'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-build{display:none}' +
     '@media (max-width:520px){.aid-build span{display:none}.aid-build{padding:8px 10px}}' +
@@ -3772,15 +3792,17 @@
     'Builder: show what people have said about each part of this page, and add your own'; }
   function paint(){
     if (!btn) return;
+    btn.hidden = !offered();
     btn.setAttribute('aria-pressed', String(on()));
     btn.title = tip();
     btn.setAttribute('aria-label', tip());
   }
+  function tell(){ try { window.dispatchEvent(new CustomEvent('site:builder', { detail: { on: on(), offered: offered() } })); } catch(e){} }
   function set(v){
     try { localStorage.setItem(KEY, v ? 'on' : 'off'); } catch(e){}
-    h.setAttribute('data-builder', v ? 'on' : 'off');
+    h.setAttribute('data-builder', on() ? 'on' : 'off');
     paint();
-    try { window.dispatchEvent(new CustomEvent('site:builder', { detail: { on: !!v } })); } catch(e){}
+    tell();
   }
   /* what this page carries for builder: its own meta parts, else (a proposal's crafted page) its plain page's */
   function here(){
@@ -3825,7 +3847,7 @@
     set(v);
     if (v && !document.querySelector('.step-readings,[data-meta]')) explain();   /* nothing here to show: say where it is */
   }
-  window.siteBuilder = { on: on, set: set, toggle: function(){ set(!on()); } };
+  window.siteBuilder = { on: on, set: set, toggle: function(){ set(!on()); }, offered: offered };
   /* the switch, made once for the corner; the door's pill() places it beside Share */
   window.siteBuilderPill = function(){
     if (btn || h.getAttribute('data-builder-switch') === 'off' || (document.body && document.body.getAttribute('data-builder-switch') === 'off')) return btn;
@@ -3839,12 +3861,24 @@
     document.body.appendChild(btn);
     return btn;
   };
-  /* another tab turned it: follow */
+  /* another tab turned it, or read a new rung: follow */
   window.addEventListener('storage', function(e){
-    if (e.key !== KEY) return;
+    if (e.key === PLEX) rung = rungOf(e.newValue);
+    else if (e.key !== KEY) return;
     h.setAttribute('data-builder', on() ? 'on' : 'off');
     paint();
-    try { window.dispatchEvent(new CustomEvent('site:builder', { detail: { on: on() } })); } catch(err){}
+    tell();
+  });
+  /* the engine has read this person's rung: the switch comes or goes with it, and the layer with the switch */
+  window.addEventListener('site:engine', function(e){
+    var r = e && e.detail;
+    if (!r || typeof r.plex !== 'number') return;
+    var had = offered(), was = on();
+    rung = Math.floor(r.plex);
+    if (had === offered() && was === on()) return;
+    h.setAttribute('data-builder', on() ? 'on' : 'off');
+    paint();
+    tell();
   });
 })();
 
@@ -4255,8 +4289,8 @@
       var r = b.getBoundingClientRect();
       if (!r.width) return;                                   /* b hidden (a sheet open): f, g and p are hidden with it */
       var x = r.right, y = Math.round(window.innerHeight - r.bottom) + 'px';
-      if (f){ f.style.left = Math.round(x + 8) + 'px'; f.style.bottom = y; x = f.getBoundingClientRect().right || x + 8; }
-      if (g){ g.style.left = Math.round(x + 8) + 'px'; g.style.bottom = y; x = g.getBoundingClientRect().right || x + 8; }   /* Builder */
+      if (f && !f.hidden){ f.style.left = Math.round(x + 8) + 'px'; f.style.bottom = y; x = f.getBoundingClientRect().right || x + 8; }   /* Share, or Builder beside a page's own door */
+      if (g && !g.hidden){ g.style.left = Math.round(x + 8) + 'px'; g.style.bottom = y; x = g.getBoundingClientRect().right || x + 8; }   /* Builder, where it stands at this rung */
       if (p){   /* the plex bubble, last in the row, its middle on the row's; above the first button where the row has no room */
         var pw = p.offsetWidth || 32, ph = p.offsetHeight || 32;
         if (x + 8 + pw <= window.innerWidth - 10){ p.style.left = Math.round(x + 8) + 'px'; p.style.bottom = Math.round(window.innerHeight - r.bottom + (r.height - ph) / 2) + 'px'; }
@@ -4285,6 +4319,7 @@
     function soon(){ if (!ticking){ ticking = true; window.requestAnimationFrame(place); } }
     window.addEventListener('scroll', soon, { passive: true });
     window.addEventListener('resize', function(){ setTimeout(scan, 150); });
+    if (f || g) window.addEventListener('site:builder', soon);   /* Builder comes and goes with the rung: the row closes up */
     /* a sheet closing shows b again where it stood: f takes its place beside it as soon as it does */
     if (f || g || p) document.addEventListener('click', function(){ setTimeout(soon, 50); }, true);
     place();
