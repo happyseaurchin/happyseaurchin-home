@@ -81,6 +81,9 @@
     '.lb-steps li.lb-now{background:var(--lb-accent);color:var(--lb-on);border-color:transparent;font-weight:600}',
     '.lb-row{display:grid;gap:8px;margin-top:8px}',
     '.lb-row.lb-two{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}',
+    '.lb-row.lb-three{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}',
+    '.lb-world{margin-top:8px}',
+    '.lb-wline{font-size:12.5px;line-height:1.35;color:var(--lb-mute);margin:0 2px 5px}',
     '.lb-plate{min-height:58px;border-radius:16px;border:1px solid var(--lb-line);background:var(--lb-chip);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 10px;text-align:center;width:100%}',
     '.lb-plate b{font:600 19px/1.1 var(--lb-disp);letter-spacing:-.01em}',
     '.lb-plate small{font-size:12.5px;line-height:1.25;color:var(--lb-mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -161,7 +164,8 @@
     var S = {
       phase: 'front', kind: '', code: '', room: '', me: null, joined: false, joining: false, failed: '',
       name: nameOk(store(K + 'name')) || '', names: {}, picks: {}, pick: null,
-      sets: {}, v: 0, words: store(K + 'words') === '1', more: false, codeOpen: false, waiting: null, arrived: false, lastCount: 0
+      sets: {}, v: 0, words: store(K + 'words') === '1', more: false, codeOpen: false, waiting: null, arrived: false, lastCount: 0,
+      world: { n: 0, w: 1, h: 1, groups: [], tile: -1, read: false }, waitTile: 0
     };
     if (!S.name) {
       var voiced = '';
@@ -171,7 +175,7 @@
     }
     var saved = {}; try { saved = JSON.parse(store(K + 'sets') || '{}') || {}; } catch (e) { saved = {}; }
     DEFS.forEach(function (d) { var ok = d.choices.some(function (c) { return c[0] === saved[d.id]; }); S.sets[d.id] = ok ? saved[d.id] : d.def; });
-    S.sets.names = {};
+    S.sets.names = {}; S.sets.place = 'own';
 
     /* ---------- the sheet ---------- */
     if (!document.getElementById('lb-style')) { var st = document.createElement('style'); st.id = 'lb-style'; st.textContent = CSS; document.head.appendChild(st); }
@@ -183,9 +187,11 @@
       + '<div class="lb-row lb-two"><button type="button" class="lb-plate lb-hi" data-a="invite"><b>Invite</b><small></small></button><button type="button" class="lb-plate" data-a="code" aria-expanded="false"><b>Code</b><small></small></button></div>'
       + '<p class="lb-w" data-w="invite"></p>'
       + '<div class="lb-box lb-codebox" hidden><p class="lb-code"></p><div class="lb-form"><button type="button" class="lb-btn" data-a="copy">Copy the link</button></div><div class="lb-form"><input class="lb-in" data-in="code" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="a friend’s code" aria-label="A friend’s code"><button type="button" class="lb-btn lb-main" data-a="go">Go</button></div></div>'
-      + '<div class="lb-here"><p class="lb-count" aria-live="polite"></p><div class="lb-groups"></div><p class="lb-w" data-w="here"></p></div>'
+      + '<div class="lb-here"><p class="lb-count" aria-live="polite"></p><div class="lb-groups"></div><p class="lb-w" data-w="here"></p>'
+      + '<div class="lb-world" hidden><p class="lb-wline" aria-live="polite"></p><div class="lb-map"></div></div></div>'
       + '<div class="lb-sets"></div><p class="lb-w" data-w="sets"></p>'
-      + '<div class="lb-row lb-two"><button type="button" class="lb-plate lb-main" data-a="play"><b></b><small></small></button><button type="button" class="lb-plate" data-a="join"><b></b><small></small></button></div>'
+      + '<div class="lb-row ' + (cfg.world ? 'lb-three' : 'lb-two') + '"><button type="button" class="lb-plate lb-main" data-a="play"><b></b><small></small></button><button type="button" class="lb-plate" data-a="join"><b></b><small></small></button>'
+      + (cfg.world ? '<button type="button" class="lb-plate" data-a="world"><b></b><small></small></button>' : '') + '</div>'
       + '<p class="lb-w" data-w="play"></p>';
     document.body.appendChild(el);
     var fl = document.createElement('div'); fl.className = 'lb-float'; fl.setAttribute('aria-live', 'polite'); document.body.appendChild(fl);
@@ -231,7 +237,9 @@
     /* ---------- what each phone tells the others: its name, its pick, and the game's settings ---------- */
     function hello(to) {
       var h = R(); if (!h || !S.joined) return;
-      try { h.send('lb', { nm: S.name, pk: S.pick, v: S.v, s: settings() }, to ? { to: to } : {}); } catch (e) { /* gone */ }
+      var body = { nm: S.name, pk: S.pick, v: S.v, s: settings() };
+      if (cfg.world && keep && keep.tile() >= 0) body.tl = keep.tile();
+      try { h.send('lb', body, to ? { to: to } : {}); } catch (e) { /* gone */ }
     }
     function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
     function heard(m) {
@@ -244,12 +252,14 @@
         var newer = b.v > S.v || (b.v === S.v && String(m.from) < String(S.me) && !same(b.s, settings()));
         if (newer) adopt(b.s, b.v);
       }
+      if (cfg.world && typeof b.tl === 'number' && b.tl >= 0 && b.tl < 400 && !keep) S.world.tile = Math.floor(b.tl);   // the tile the group's host keeps
       if (players().length !== was) S.lastCount = 0;
       draw();
     }
     function adopt(s, v) {
       DEFS.forEach(function (d) { if (s[d.id] != null && d.choices.some(function (c) { return c[0] === s[d.id]; })) S.sets[d.id] = s[d.id]; });
       S.sets.names = {}; if (s.names && typeof s.names === 'object') Object.keys(s.names).slice(0, 12).forEach(function (k) { var n = groupNameOk(s.names[k]); if (n) S.sets.names[k] = n; });
+      if (s.place === 'world' || s.place === 'own') S.sets.place = s.place;
       S.v = v; changed();
     }
     function setSetting(id, value) {
@@ -258,6 +268,70 @@
       hello(); changed(); draw();
     }
     function changed() { if (cfg.onChange) { try { cfg.onChange(); } catch (e) { /* the game's */ } } }
+
+    /* ---------- THE WORLD, where the game has one (games/patchwork.js): one shared world, a tile for each group in it,
+       growing 1×1, 2×1, 2×2 … as groups come. Whether this group plays there is a setting like the others, shared by
+       everyone here (place: own or world); its host (the room's lowest id) keeps its tile in the world's register while it
+       is there, and everyone reads the register to draw the map. A group that leaves the world leaves its tile. ---------- */
+    var WG = cfg.world ? String(cfg.world.game || GAME) : '', keep = null, lastRead = 0;
+    var PW = function () { return window.Patchwork || null; };
+    function inWorld() { return !!cfg.world && S.sets.place === 'world'; }
+    function amHost() { var h = R(), x = null; try { x = h && h.host && h.host(); } catch (e) { x = null; } return !!(x && x.me) || (S.joined && !players().some(function (p) { return !p.me; })); }
+    function worldInfo() {
+      var ps = players(), st = '';
+      try { st = (cfg.world.state && cfg.world.state()) || ''; } catch (e) { st = ''; }
+      if (!st) st = S.phase === 'play' ? 'playing' : 'waiting';
+      var names = ps.slice(0, 5).map(function (p) { return p.name; }).join(', ');
+      return { room: S.room, players: ps.length, names: names, state: st, words: names + ' · ' + st };
+    }
+    function readWorld(force) {
+      if (!cfg.world || !PW() || (!force && Date.now() - lastRead < 8000)) return;
+      lastRead = Date.now();
+      PW().read(WG).then(function (w) {
+        S.world.n = w.groups.length; S.world.w = w.w; S.world.h = w.h; S.world.groups = w.groups; S.world.read = !w.failed;
+        var own = S.room ? w.groups.filter(function (g) { return g.room === S.room; })[0] : null;
+        if (own && !keep) S.world.tile = own.tile;
+        draw();
+      });
+    }
+    function tend() {
+      if (!cfg.world || !PW()) return;
+      var on = inWorld() && S.joined;
+      if (on && amHost()) {
+        if (!keep) { keep = PW().keeper(WG); keep.first = true; }
+        if (keep.first) {
+          keep.first = false;
+          keep.claim(worldInfo()).then(function (t) {
+            if (t >= 0) { S.world.tile = t; hello(); } readWorld(true);
+            setTimeout(function () { if (keep) keep.claim(worldInfo()).then(function (t2) { if (t2 >= 0 && t2 !== S.world.tile) { S.world.tile = t2; hello(); } readWorld(true); }); }, 3000);   // two groups claiming one tile in the same moments settle at the second look
+          });
+        } else {
+          keep.put(worldInfo());   // every fifteen seconds, the register read again as it is written
+          if (keep.tile() >= 0 && keep.tile() !== S.world.tile) { S.world.tile = keep.tile(); hello(); draw(); }
+        }
+      } else if (keep && !on) { leaveWorld(); }
+      else if (keep && !amHost()) { keep = null; }   // another phone of this group keeps the tile now
+    }
+    function leaveWorld() {   // the tile given up where this phone keeps it alone; with others here, the next host takes it up
+      if (!keep) return;
+      var alone = !players().some(function (p) { return !p.me; });
+      if (!inWorld() || alone || !S.joined) keep.leave();
+      keep = null;
+    }
+    function worldNow() { return { on: inWorld(), tile: S.world.tile, n: S.world.n, w: S.world.w, h: S.world.h, groups: S.world.groups.slice(), game: WG }; }
+    function drawWorld() {
+      if (!cfg.world) return;
+      var wb = q('[data-a=world]'), on = inWorld(), n = S.world.n;
+      var others = S.world.groups.filter(function (g) { return g.room !== S.room; }).length;
+      setText(wb.querySelector('b'), on ? 'In the world' : n ? 'Join world' : 'Create world');
+      setText(wb.querySelector('small'), on ? 'leave it' : n ? n + (n === 1 ? ' group' : ' groups') : 'be the first');
+      wb.setAttribute('aria-pressed', String(on)); wb.disabled = !S.joined;
+      var box = q('.lb-world'); box.hidden = !on;
+      if (!on) return;
+      var t = S.world.tile, d = PW() ? PW().dims(Math.max(1, (S.world.groups.reduce(function (m, g) { return Math.max(m, g.tile); }, -1) + 1), t + 1)) : { w: 1, h: 1 };
+      setText(q('.lb-wline'), t < 0 ? 'Finding your tile in the world…' : 'The world, ' + d.w + '×' + d.h + ': you play tile ' + (t + 1) + (others ? ', ' + others + (others === 1 ? ' other group' : ' other groups') + ' beside you' : ', the first here: groups who join take the tiles beside yours') + '.');
+      if (PW()) { var world = { w: d.w, h: d.h, groups: S.world.groups.filter(function (g) { return g.room !== S.room; }).concat(t >= 0 ? [{ room: S.room, tile: t, players: players().length, names: players().map(function (p) { return p.name; }).join(', '), state: worldInfo().state, claimed: 0 }] : []) }; PW().style(); PW().drawMap(q('.lb-map'), world, t); }
+    }
 
     var wired = false;
     function wire() {
@@ -288,6 +362,7 @@
       });
     }
     function joinRoom(h, op, kind, code) {
+      leaveWorld(); S.sets.place = 'own'; S.world.tile = -1;
       S.joining = true; S.joined = false; S.me = null; S.failed = ''; S.kind = kind; S.code = code || ''; S.names = {}; S.picks = {}; S.pick = null; S.waiting = null;
       /* the settings of a game one makes are one's own (version 0); arriving in a game others hold, theirs are taken
          (version -1 yields to any), until one is changed here; two arrivals meeting keep the lower id's */
@@ -323,6 +398,7 @@
     function leave() {
       var h = R();
       if (h && h.joined && h.joined()) { try { h.leave(); } catch (e) { /* gone already */ } }
+      leaveWorld(); S.sets.place = 'own'; S.world.tile = -1;
       S.joined = false; S.joining = false; S.me = null; S.kind = ''; S.code = ''; S.names = {}; S.picks = {}; S.waiting = null; S.codeOpen = false; S.more = false;
       tellFrame(); phase('front'); draw(); changed();
       if (cfg.onLeave) { try { cfg.onLeave(); } catch (e) { /* the game's */ } }
@@ -344,6 +420,12 @@
       if (S.waiting) return;
       var st = cfg.status ? cfg.status() || {} : {};
       if (st.busy) { float(st.busy); return; }
+      if (inWorld() && S.world.tile < 0) {   // in the world, a game plays on its tile: wait a few seconds for the host to hold one
+        if (!S.waitTile) { S.waitTile = Date.now(); float('Finding your tile in the world…'); tend(); }
+        if (Date.now() - S.waitTile < 7000) { setTimeout(play, 300); return; }
+        S.waitTile = 0; float('The world can’t be reached just now: try again, or play your own game.', 5000); return;
+      }
+      S.waitTile = 0;
       var ps = players(), slow = ps.filter(function (p) { return !p.ready; });
       if (cfg.needReady === false || !slow.length) { go(ps); return; }
       S.waiting = { until: Date.now() + 8000 }; draw();
@@ -361,7 +443,7 @@
     }
     function go(ps) {
       draw();
-      if (cfg.onPlay) { try { cfg.onPlay({ players: ps, settings: settings(), groups: groups(ps) }); } catch (e) { float('That didn’t start: ' + ((e && e.message) || e)); } }
+      if (cfg.onPlay) { try { cfg.onPlay({ players: ps, settings: settings(), groups: groups(ps), world: worldNow() }); } catch (e) { float('That didn’t start: ' + ((e && e.message) || e)); } }
     }
 
     /* ---------- drawing ---------- */
@@ -394,18 +476,20 @@
       var pb = q('[data-a=play]');
       setText(pb.querySelector('b'), S.waiting ? 'Waiting…' : st.play || PLAY);
       var slow = ps.filter(function (p) { return !p.ready; }).map(function (p) { return p.name; });
-      setText(pb.querySelector('small'), S.waiting ? 'for ' + slow.join(', ') : !S.joined ? '' : st.playLine || (n === 1 ? 'on your own, for now' : 'all ' + n + ' of you'));
+      setText(pb.querySelector('small'), S.waiting ? 'for ' + slow.join(', ') : !S.joined ? '' : st.playLine || (n === 1 ? (cfg.world ? 'just you' : 'on your own, for now') : 'all ' + n + ' of you'));
       pb.disabled = !S.joined || !!S.waiting;
+      drawWorld();
       var jb = q('[data-a=join]');
       setText(jb.querySelector('b'), S.kind === 'drop' ? 'Own game' : 'Join');
-      setText(jb.querySelector('small'), S.kind === 'drop' ? 'friends only' : 'an open game');
+      setText(jb.querySelector('small'), S.kind === 'drop' ? 'friends only' : cfg.world ? 'open game' : 'an open game');
       jb.disabled = S.joining;
       // the words, shown
       setText(q('[data-w=invite]'), S.kind === 'drop' ? 'Invite sends a link to this open game. Code: this is an open game, so there is none to give; a friend’s code takes you to their game.' : 'Invite sends this game’s link: whoever opens it comes straight here, online. Code shows the same game as a few words to copy or say, and takes a friend’s code to go to their game.');
       setText(q('[data-w=here]'), 'Everyone in this game now, by name. ● ready; ◌ still connecting. Your own name is yours to change' + (cfg.groups ? '; so is the name of your ' + THING + (canPick() ? ', and a tap on another ' + THING + ' moves you into it.' : '.') : '.') + ' How many play is whoever is here.');
       var shown = DEFS.filter(function (d) { return !d.hidden && visible(d, ps); });
       setText(q('[data-w=sets]'), shown.map(function (d) { var c = (d.choices.filter(function (x) { return x[0] === S.sets[d.id]; })[0] || [])[1]; return c + ': ' + (typeof d.note === 'function' ? d.note(S.sets[d.id]) : d.note || ''); }).join(' ') + (shown.length ? ' Tap to change it, for everyone here.' : ''));
-      setText(q('[data-w=play]'), (st.play || PLAY) + ' starts the round on every phone here at once. Join leaves this game for an open one, with whoever drops in' + (S.kind === 'drop' ? '; Own game makes you a game of your own again.' : '.'));
+      setText(q('[data-w=play]'), (st.play || PLAY) + ' starts the round on every phone here at once. Join leaves this game for an open one, with whoever drops in' + (S.kind === 'drop' ? '; Own game makes you a game of your own again.' : '.')
+        + (cfg.world ? ' World takes all of you into the shared world: one world for everyone who plays ' + TITLE + ' there, a tile for each group, growing as groups come (1×1, 2×1, 2×2, 3×2 …); you play your own tile and see the others on its map. Created by the first group in it, joined by the rest.' : ''));
       drawMore(ps);
       if (n !== S.lastCount) { S.lastCount = n; changed(); }
     }
@@ -570,10 +654,11 @@
       else if (a === 'go') goCode();
       else if (a === 'play') play();
       else if (a === 'join') { if (S.kind === 'drop') online(); else dropIn(); }
+      else if (a === 'world') { setSetting('place', inWorld() ? 'own' : 'world'); readWorld(true); tend(); }
     });
     q('[data-in=code]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); goCode(); } });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) draw(); });
-    setInterval(function () { if (S.phase === 'invite' && !el.classList.contains('lb-off')) draw(); }, 1000);
+    setInterval(function () { if (S.phase === 'invite' && !el.classList.contains('lb-off')) draw(); if (cfg.world && S.joined) { tend(); if (S.phase === 'invite') readWorld(); } }, 1000);
 
     mountFront();
     var lobby = {
@@ -581,7 +666,7 @@
       phase: function (p) { if (p === 'invite') el.__hidden = false; return phase(p); },
       players: players, settings: settings, groups: groups, nameOf: nameOf, drawFront: drawFront, draw: draw,
       name: function () { return S.name; }, me: function () { return S.me; }, joined: function () { return S.joined; },
-      kind: function () { return S.kind; }, code: function () { return S.code; }, link: linkNow,
+      kind: function () { return S.kind; }, code: function () { return S.code; }, link: linkNow, world: worldNow, readWorld: readWorld,
       state: S
     };
     /* A LINK LANDS IN THE GAME: ?with=<code> goes online into that game at once, ?join=1 into an open one */

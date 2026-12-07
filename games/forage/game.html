@@ -4,6 +4,8 @@
 <script src="/games/bridge.js"></script>
 <script src="/games/world.js"></script>
 <script src="/games/census.js"></script>
+<script src="/games/patchwork.js"></script>
+<script src="/games/lobby.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Forage</title>
@@ -107,6 +109,11 @@
 <script defer src="https://beach.happyseaurchin.com/button/voice.js" data-game="forage"></script>
 <script defer src="https://beach.happyseaurchin.com/button/game.js" data-game="forage"></script>
 <script defer src="https://beach.happyseaurchin.com/button/room.js" data-game="forage"></script>
+<style>
+/* the lobby on the title (games/lobby.js, lane multiplayer-flow.1): its first phase where the title's own buttons stood */
+#lbFront .lb-front{margin:6px 0 10px}
+#title.lb-has .go{display:none}
+</style>
 </head>
 <body>
 <canvas id="sky" role="img" aria-label="Fields seen from above, a flock of starlings crossing them, food glinting beyond the flock's edge"></canvas>
@@ -123,7 +130,7 @@
 <section id="title" class="panel">
   <h1>Forage</h1>
   <p class="lede">Stay in the flock and starve, or dart out to feed and race back before the hawk finds you.</p>
-  <div class="go"><button id="fly" class="primary">Fly</button><button id="together" class="secondary" hidden>Fly together</button><button id="invite" class="secondary" hidden>Invite a friend</button><button id="openSky" class="secondary" hidden>The open sky</button></div>
+  <div id="lbFront"></div><div class="go"><button id="fly" class="primary">Fly</button><button id="together" class="secondary" hidden>Fly together</button><button id="invite" class="secondary" hidden>Invite a friend</button><button id="openSky" class="secondary" hidden>The open sky</button></div>
   <p id="tElse" class="elsewhere" hidden></p>
   <div class="opts"><button id="optView"></button><button id="optSound"></button><button id="optTheme"></button></div>
   <div id="today" class="board"></div>
@@ -1096,6 +1103,62 @@ var ENGINE = (function () {
   function worldNow() { if (WORLD) return WORLD; try { if (typeof FlockWorld !== 'undefined') WORLD = FlockWorld.make({}); } catch (e) {} return WORLD; }
   try { if (typeof FlockWorld !== 'undefined') FlockWorld.load().then(function (c) { if (c && c.source === 'beach') WORLD = FlockWorld.make(c); }, function () {}); } catch (e) {}
   function onWorld(room) { var Wd = worldNow(); return Wd ? { W: Wd, room: room == null ? 1 : room } : null; }
+  /* THE THREE PHASES AND THE PATCHWORK WORLD (7 Dec 2026, lane multiplayer-flow.1; games/lobby.js, games/patchwork.js, at
+   * David's 'Forage will scale in this patchwork way … Go ahead and implement'): Fly online on the title, the lobby (who is
+   * here on each side, Invite, Code, Join an open sky, World, Fly), then the flight. In the world a group flies its own
+   * tile of the flock world's ground, its crossing laid on the tile (world.js, room t<n>), the groups on the tiles beside
+   * it flying the same ground beside it, and every group on the world's map. */
+  var LOBBY = null, lobbyMe = null;
+  function flightRoom() { var wd = LOBBY && LOBBY.world(); return wd && wd.on && wd.tile >= 0 ? 't' + wd.tile : R.room; }
+  function flightWords() {
+    if (mode === 'live' && w && w.flocks) { var lead = 0; for (var i = 0; i < w.flocks.length; i++) if (!w.flocks[i].end) lead = Math.max(lead, w.flocks[i].dist); return 'flying, ' + (Math.floor(lead * E.M_PER_U / 100) / 10).toFixed(1) + ' km'; }
+    return mode === 'end-live' ? 'landed' : 'waiting to fly';
+  }
+  function sidesOf(ps) {
+    var names = ['In the flock', 'The other flock', 'The hawk'], inks = ['#e3a91f', '#5aa9d6', '#d9481a'];
+    return [0, 1, 2].map(function (k) { return { key: String(k), team: k, name: names[k], color: inks[k], ids: ps.filter(function (p) { return (p.pick == null ? 0 : +p.pick) === k; }).map(function (p) { return p.id; }) }; });
+  }
+  function makeLobby() {
+    if (!window.GameLobby || LOBBY || !$('lbFront')) return;
+    try { if (!localStorage.getItem('lobby.name') && S.name) localStorage.setItem('lobby.name', clean(S.name)); } catch (e) {}
+    LOBBY = window.GameLobby.make({
+      game: GAME, title: 'Forage', thing: 'bird', play: 'Fly', max: 12, needReady: false,
+      groups: sidesOf, pick: true, nameGroups: false,
+      world: { game: GAME, state: flightWords },
+      inviteText: 'Fly with me in Forage: one flock, out to feed and back before the hawk finds us.',
+      theme: { '--lb-bg': 'var(--sheet)', '--lb-ink': 'var(--ink)', '--lb-mute': 'var(--dim)', '--lb-line': 'var(--line)', '--lb-chip': 'var(--press)', '--lb-accent': 'var(--accent)', '--lb-on': 'var(--paper)', '--lb-disp': 'var(--serif)', '--lb-font': 'var(--sans)' },
+      front: { into: $('lbFront'), label: 'Fly online', small: 'with friends, in one flock', extras: [{ label: 'Fly alone', small: 'among the computer’s birds', act: function () { startSolo(); } }] },
+      status: function () {
+        if (mode === 'live' || !R.joined || !flyingElsewhere()) return null;
+        var fl = Object.keys(R.peers).filter(function (id) { return R.peers[id].st === 'run' && now() - R.peers[id].seen < 9000; }).map(function (id) { return R.peers[id].name; });
+        return { line: (fl.length < 2 ? fl[0] : fl.slice(0, -1).join(', ') + ' and ' + fl[fl.length - 1]) + (fl.length === 1 ? ' is' : ' are') + ' flying', play: 'Join them', playLine: 'in their flock' };
+      },
+      onPlay: function () { lobbyFly(); },
+      onPhase: function (p) {
+        if (p === 'invite') { lobbyOn = true; if (mode !== 'live') mode = 'lobby'; $('title').classList.add('lb-has'); screen(null); return; }
+        if (p === 'front') { lobbyOff(); mode = 'title'; pauseIcon(); attract(); screen('title'); titleBoard(); }
+      },
+      onChange: function () {
+        if (!LOBBY) return;
+        var id = LOBBY.joined() ? LOBBY.me() : null;
+        if (id && id !== lobbyMe) { lobbyMe = id; lobbyOff(); joinRoom(); }   // Forage's own room is the lobby's, taken up again
+        if (!id) lobbyMe = null;
+        var nm = LOBBY.name(); if (nm && nm !== S.name) { S.name = nm; put('name', nm); }
+        $('lobbyName').value = S.name || '';
+        var mine = LOBBY.players().filter(function (x) { return x.me; })[0], sd = mine && mine.pick != null ? +mine.pick : 0;
+        if (sd !== S.side) { S.side = sd; put('side', String(sd)); }
+        if (R.joined) hello();
+      }
+    });
+    $('title').classList.add('lb-has');
+  }
+  function lobbyOff() { clearInterval(helloTimer); Census.leave(); R.joined = false; R.peers = {}; R.host = false; R.live = false; }   // the lobby holds the room: nothing here leaves it
+  function lobbyFly() {
+    audioInit(); S.name = (LOBBY && LOBBY.name()) || S.name; put('name', S.name); $('lobbyName').value = S.name;
+    var Rm = hub(); if (!Rm) return;
+    if (!R.joined) { joinRoom(); setTimeout(function () { if (R.joined) lobbyFly(); }, 700); return; }
+    if (isLowest() && !flyingElsewhere()) startLive(); else Rm.send('go', { s: S.side, n: S.name });
+  }
   /* the room the plug seated this page in: the open room 1, pool:forage:2 room 2, a friends' room its word */
   function roomNo(r) { var m = /^pool:forage(?::([0-9a-z][0-9a-z-]*))?$/.exec(String(r || '')); return m ? (m[1] ? (/^\d+$/.test(m[1]) ? +m[1] : m[1]) : 1) : 1; }
 
@@ -2120,6 +2183,7 @@ var ENGINE = (function () {
   function sides() { Array.prototype.forEach.call(document.querySelectorAll('.sides button'), function (b) { b.setAttribute('aria-checked', String(+b.getAttribute('data-side') === S.side)); }); }
   function openLobby(auto) {
     var Rm = hub(); if (!Rm) return;
+    if (LOBBY) { if (!auto) audioInit(); lobbyOn = true; mode = 'lobby'; LOBBY.show(); return; }   // the lobby's own sheet, three phases
     if (!auto) audioInit(); lobbyOn = true; mode = 'lobby'; screen('lobby'); lobbyFace();   // opened by a friend's link: the sound waits for a tap
     $('lobbyName').value = S.name || (plug() && plug().name && clean(plug().name())) || '';
     sides(); roster();
@@ -2207,7 +2271,7 @@ var ENGINE = (function () {
     var two = list.some(function (x) { return x.side === 1; });
     var run = R.id + '-' + Date.now().toString(36), day = today();
     var players = list.map(function (x) { return { pid: x.pid, name: x.name, kind: x.side === 2 ? 'h' : 'b', fl: x.side === 1 ? 1 : 0 }; });
-    var w0 = E.create({ day: day, flocks: two ? 2 : 1, players: players, world: onWorld(R.room) });
+    var w0 = E.create({ day: day, flocks: two ? 2 : 1, players: players, world: onWorld(flightRoom()) });
     var body = { run: run, snap: E.snap(w0) };
     Rm.send('start', body);
     beginLive(body, R.id, w0);
@@ -2219,6 +2283,7 @@ var ENGINE = (function () {
     me = -1; for (var i = 0; i < w.pl.length; i++) if (w.pl[i].pid === R.id) me = i;
     R.myPi = me;
     mode = 'live'; endShown = false; endAt = 0; paused = false; pending = []; fxs = []; cam.ready = false;
+    if (LOBBY) LOBBY.phase('play');
     screen('run'); hud(true); $('livebar').hidden = false; livebar();
     $('pause').setAttribute('aria-label', 'Leave the flight'); $('pause').innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>';
     bannerShow(E.kindAt(w.c, 0).name);
@@ -2350,7 +2415,7 @@ var ENGINE = (function () {
       $('keep').hidden = true;
       var hp = null; for (i = 0; i < w.pl.length; i++) if (w.pl[i].pid === R.id && w.pl[i].kind === 'h') hp = w.pl[i];
       if (hp) $('endBrought').textContent = 'As the hawk you took ' + hp.caught + '.';
-      $('again').textContent = 'Back to the room';
+      $('again').textContent = LOBBY ? 'Back' : 'Back to the room';
     }
     $('asHawk').hidden = true;
     R.live = false; mode = 'end-live'; screen('end'); hello();
@@ -2382,7 +2447,10 @@ var ENGINE = (function () {
     if (mode !== 'run' && mode !== 'hawk') return;
     paused = true; screen('paused');
   });
-  function leaveLive() { leaveRoom(); $('livebar').hidden = true; mode = 'title'; pauseIcon(); attract(); screen('title'); titleBoard(); }
+  function leaveLive() {
+    if (LOBBY && LOBBY.joined()) { Census.leave(); R.live = false; R.host = false; $('livebar').hidden = true; mode = 'lobby'; pauseIcon(); attract(); hello(); LOBBY.show(); return; }   // out of the flight, still in the game
+    leaveRoom(); $('livebar').hidden = true; mode = 'title'; pauseIcon(); attract(); screen('title'); titleBoard();
+  }
   function pauseIcon() { $('pause').setAttribute('aria-label', 'Pause'); $('pause').innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>'; }
   $('resume').addEventListener('click', function () { paused = false; screen('run'); last = now(); });
   $('quit').addEventListener('click', function () {
@@ -2401,6 +2469,7 @@ var ENGINE = (function () {
 
   function titleBoard() {
     boardInto($('today'), 0);
+    if (LOBBY) { $('together').hidden = $('invite').hidden = $('openSky').hidden = true; if (LOBBY.drawFront) LOBBY.drawFront(); return; }   // the lobby takes a link itself
     $('together').hidden = !hub();
     $('together').textContent = FRIENDS ? 'Fly with friends' : 'Fly together';
     $('invite').hidden = !hub() || !!FRIENDS; $('openSky').hidden = !hub() || !FRIENDS;
@@ -2440,12 +2509,12 @@ var ENGINE = (function () {
     routeX: function (y) { return E.routeX(w.c, y); },
     prof: function (on) { var r = PROF; PROF = on ? { ground: 0, things: 0, rest: 0, n: 0 } : null; return r; },
     setView: function (v) { S.view = v; opts(); }, engine: E,
-    friends: function () { return FRIENDS; }, openLobby: openLobby, room: function () { return R; },
+    friends: function () { return FRIENDS; }, openLobby: openLobby, room: function () { return R; }, lobby: function () { return LOBBY; }, flightRoom: flightRoom,
     census: Census, elsewhere: elsewhere, asLiveHost: function (on) { mode = on ? 'live' : 'title'; R.host = !!on; }   // a check's way to stand as a live room's host
   };
 
   try { var td = today(); for (var ki = localStorage.length - 1; ki >= 0; ki--) { var key = localStorage.key(ki); if (key && key.indexOf(GAME + ':best:') === 0 && key !== GAME + ':best:' + td) localStorage.removeItem(key); } } catch (e) {}
-  layout(); applyTheme(); opts(); attract(); screen('title');
+  layout(); applyTheme(); opts(); attract(); makeLobby(); screen('title');
   setTimeout(titleBoard, 50);
   window.addEventListener('load', function () { setTimeout(titleBoard, 300); });
   requestAnimationFrame(frame);

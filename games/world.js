@@ -19,7 +19,9 @@
  *
  *   var W = FlockWorld.make({ rung: 1 });              // or FlockWorld.load().then(FlockWorld.make)
  *   W.ground(x, y)          the ground at (x, y) km: { kind 1-9, key, name, elev, wet, river, wood, cover }
- *   W.crossing(day, game, room)  a room's crossing: { start, dir, len, roost, at(s) }, all in km on the torus
+ *   W.crossing(day, game, room)  a room's crossing: { start, dir, len, roost, at(s) }, all in km on the torus; a room
+ *                           written t<n> is tile n of the game's patchwork world (games/patchwork.js), its crossing laid
+ *                           on that tile (THE PATCHWORK, below)
  *   W.addrAt(x, y)          the patch's pscale address there; W.place(px, py) its name; W.towns(px, py) its towns
  *   W.storm(day, x, y, u)   the weather's strength there at u, the fraction of the day flown (0 dawn, 1 dusk)
  *
@@ -200,7 +202,34 @@
      * room its word), a start anywhere on the torus and a heading north in spring and summer, south in autumn and
      * winter, spread either side; the roost a fixed length on, so every crossing is a day's flight however big the
      * world grows (keel at 1.118). The heading is a drawn pair made unit by sqrt, never an angle. */
+    /* THE PATCHWORK (7 Dec 2026, lane multiplayer-flow.1; games/patchwork.js): a game's shared world, a tile for each group
+     * in it, laid on this world's ground. The day places the patchwork's corner somewhere on the torus; tile n stands at
+     * its column and row from that corner (the tiles' fixed places, 1×1, 2×1, 2×2, 3×2 … as patchwork.js grows them),
+     * TILE km a side, north up; its crossing starts in the middle half of the tile, a kilometre in from the edge it
+     * leaves by, and heads north in spring and summer, south in autumn and winter, so the groups on tiles side by side
+     * fly side by side over ground that runs on unbroken from one tile to the next. */
+    var TILE = 24;
+    var tilePlaced = [{ col: 0, row: 0 }], tileStage = { w: 1, h: 1 };
+    function tileAt(i) {   // the same fixed places as patchwork.js: a column added, then a row, the world kept near square
+      while (tilePlaced.length <= i) {
+        var w = tileStage.w, h = tileStage.h, k;
+        if (w === h) { for (k = 0; k < h; k++) tilePlaced.push({ col: w, row: k }); tileStage.w = w + 1; }
+        else { for (k = 0; k < w; k++) tilePlaced.push({ col: k, row: h }); tileStage.h = h + 1; }
+      }
+      return tilePlaced[i];
+    }
+    function tileCrossing(day, game, n) {
+      var key = String(day) + '|' + String(game || '') + '|t' + n, p = tileAt(n);
+      var ho = strHash('patchwork|' + String(day) + '|' + String(game || '')), hc = strHash('tile|' + key);
+      var ox = (h01(ho, 1, 0) - 0.5) * E, oy = (h01(ho, 2, 0) - 0.5) * E, south = southOf(day);
+      var dir = { x: 0, y: south ? -1 : 1 };
+      var start = { x: wrap(ox + p.col * TILE + TILE / 4 + h01(hc, 3, 0) * TILE / 2), y: wrap(oy + p.row * TILE + (south ? TILE - 1 : 1)) };
+      function at(s) { return { x: wrap(start.x + dir.x * s), y: wrap(start.y + dir.y * s) }; }
+      return { key: key, day: String(day), game: String(game || ''), room: 't' + n, tile: n, start: start, dir: dir, len: CROSS, roost: at(CROSS), at: at };
+    }
     function crossing(day, game, room) {
+      var tm = /^t(\d{1,3})$/.exec(String(room == null ? '' : room));
+      if (tm) return tileCrossing(day, game, +tm[1]);
       var key = String(day) + '|' + String(game || '') + '|' + String(room == null ? 1 : room);
       var h = strHash('crossing|' + key), ax = 0, ay = 0, q = 0;
       for (var t = 0; t < 32; t++) { ax = hs(h, t, 1); ay = hs(h, t, 2); q = ax * ax + ay * ay; if (q > 0.04 && q <= 1) break; }
@@ -245,7 +274,7 @@
       version: VERSION, rung: rung, patch: P, cross: CROSS, seam: SEAM, side: side, extent: E, kinds: KINDS,
       wrap: wrap, dx: dx, dist: dist, fields: fields, ground: ground,
       patchOf: patchOf, addrOf: addrOf, addrAt: addrAt, patchAt: patchAt, place: place, towns: towns,
-      crossing: crossing, storm: storm, fronts: frontsOf, monthOf: monthOf, southOf: southOf,
+      crossing: crossing, tileAt: tileAt, TILE: TILE, storm: storm, fronts: frontsOf, monthOf: monthOf, southOf: southOf,
       /* what a proof names: the world it was flown in, every measure that draws its ground and its crossings */
       mark: VERSION + 'r' + rung + 'p' + P + 'c' + CROSS + 's' + SEAM
     };
