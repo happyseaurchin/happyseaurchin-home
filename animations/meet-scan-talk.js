@@ -294,7 +294,7 @@
     pill(ctx, 'next steps', nx, H * 0.2 + f * 2.3, C.ink, seg(t, 2.5, 3.1), f * 0.8);
     pill(ctx, 'next meeting', nx, H * 0.2 + f * 4.6, C.gold, seg(t, 2.8, 3.4), f * 0.8);
   };
-  /* 6 · FOUR HOURS — their AI carries it on: follow-ups go out, an answer comes back */
+  /* 6 · FOUR HOURS — their AI carries it on: follow-ups go out, an answer comes back; and they explore, play games and share for themselves */
   S[5] = function (ctx, W, H, t, o) {
     var u = unit(W, H); sea(ctx, W, H, t, 0.16);
     var f = fs(u, 0.48), cx = W * 0.5, cy = H * 0.55, R = Math.min(W * 0.36, H * 0.4), r = clamp(u * 0.75, 8, 34);
@@ -313,7 +313,8 @@
     });
     var ans = seg(t, 6, 6.5);
     light(ctx, cx, cy, r * 5, C.gold, 0.5 * ans);
-    say(ctx, 'follow-ups go out while you get on with your day', cx, H * 0.08, { size: f * 0.9, col: C.ink, align: 'center', a: seg(t, 0.4, 1.2) });
+    say(ctx, 'your AI follows up', cx, H * 0.075, { size: f * 0.9, col: C.ink, align: 'center', a: seg(t, 0.4, 1.2) });
+    say(ctx, 'and you explore, play games, share', cx, H * 0.075 + f * 1.45, { size: f * 0.9, col: C.you, align: 'center', a: seg(t, 1.4, 2.2) });
     say(ctx, 'an answer comes back', cx, cy + r * 5.6, { size: f * 0.86, col: C.gold, align: 'center', a: ans });
   };
   /* 7 · A DAY — the network answers: a need passed along lines of trust, and what was needed coming back */
@@ -333,26 +334,74 @@
     NET = { W: W, H: H, pts: pts, edges: edges, far: far, path: path, maxd: pts[far].d };
     return NET;
   }
+  /* the need spreads along the lines; the one who can help is found; then the rest fades and only the chain that carried it stays lit,
+   * the 'social neuron', from you out to them, and what was needed comes back along it */
   S[6] = function (ctx, W, H, t, o) {
     var u = unit(W, H); sea(ctx, W, H, t, 0.12);
-    var N = network(W, H), f = fs(u, 0.48), r = clamp(u * 0.32, 3.5, 12), hop = 0.55;
+    var N = network(W, H), f = fs(u, 0.48), r = clamp(u * 0.32, 3.5, 12), hop = Math.min(0.55, 2.8 / Math.max(1, N.maxd));
+    var tb = 0.9 + N.maxd * hop, fade = seg(t, tb + 0.1, tb + 0.9), run = clamp((t - tb) / 0.8, 0, 1);
+    var chain = N.path.slice().reverse(), L = chain.length - 1, at = {};
+    chain.forEach(function (i, k) { at[i] = k; });
+    function onChain(a, b) { return at[a] != null && at[b] != null && Math.abs(at[a] - at[b]) === 1; }
     N.edges.forEach(function (e) {
-      var a = N.pts[e[0]], b = N.pts[e[1]], lit = t > 0.4 + Math.max(a.d, b.d) * hop;
-      ctx.strokeStyle = rgba(lit ? C.glow : '#5b7f92', lit ? 0.32 : 0.12); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      var a = N.pts[e[0]], b = N.pts[e[1]], lit = t > 0.4 + Math.max(a.d, b.d) * hop, dim = onChain(e[0], e[1]) ? 1 : 1 - 0.8 * fade;
+      ctx.strokeStyle = rgba(lit ? C.glow : '#5b7f92', (lit ? 0.32 : 0.12) * dim); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     });
+    /* the chain, lit from you out to the one who can help */
+    if (run > 0) {
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = clamp(r * 0.34, 1.6, 3.2); ctx.strokeStyle = rgba(C.gold, 0.9); ctx.shadowColor = C.gold; ctx.shadowBlur = 10;
+      ctx.beginPath();
+      for (var s = 0; s < L; s++) {
+        var q = clamp(run * L - s, 0, 1); if (q <= 0) break;
+        var A = N.pts[chain[s]], B = N.pts[chain[s + 1]];
+        ctx.moveTo(A.x, A.y); ctx.lineTo(lerp(A.x, B.x, q), lerp(A.y, B.y, q));
+      }
+      ctx.stroke(); ctx.restore();
+    }
     N.pts.forEach(function (p, i) {
       if (i === 0) return;
-      var k = seg(t, 0.4 + p.d * hop, 0.8 + p.d * hop), col = i === N.far && t > 0.8 + N.maxd * hop ? C.gold : [C.blue, C.glow, C.ai, C.host][i % 4];
-      light(ctx, p.x, p.y, r * 4, col, 0.12 + 0.5 * k); dot(ctx, p.x, p.y, r * 0.6, col, 0.35 + 0.65 * k);
+      var k = seg(t, 0.4 + p.d * hop, 0.8 + p.d * hop), col = i === N.far && t > tb ? C.gold : [C.blue, C.glow, C.ai, C.host][i % 4];
+      var c = at[i] != null, dim = c ? 1 : 1 - 0.82 * fade, lit = c ? clamp(run * L - at[i] + 1, 0, 1) : 0;
+      light(ctx, p.x, p.y, r * 4, col, (0.12 + 0.5 * k) * dim); dot(ctx, p.x, p.y, r * 0.6, col, (0.35 + 0.65 * k) * dim);
+      if (lit > 0) { light(ctx, p.x, p.y, r * 5.5, C.gold, 0.35 * lit); dot(ctx, p.x, p.y, r * 0.75, col, lit); }
     });
-    var tb = 0.9 + N.maxd * hop, back = clamp((t - tb) / 1.6, 0, 1), L = N.path.length - 1;
-    if (back > 0 && back < 1 && L > 0) { var pos = back * L, i0 = Math.floor(pos), kk = pos - i0, A = N.pts[N.path[i0]], B = N.pts[N.path[Math.min(L, i0 + 1)]]; spark(ctx, A.x, A.y, B.x, B.y, kk || 0.001, C.gold, r * 0.7); }
-    var got = seg(t, tb + 1.6, tb + 2.2), c0 = N.pts[0];
+    var back = clamp((t - tb - 0.8) / 1.4, 0, 1);
+    if (back > 0 && back < 1 && L > 0) { var pos = back * L, i0 = Math.floor(pos), kk = pos - i0, P0 = N.pts[N.path[i0]], P1 = N.pts[N.path[Math.min(L, i0 + 1)]]; spark(ctx, P0.x, P0.y, P1.x, P1.y, kk || 0.001, C.gold, r * 0.7); }
+    var got = seg(t, tb + 2.2, tb + 2.7), c0 = N.pts[0];
     light(ctx, c0.x, c0.y, r * 9, C.gold, 0.55 * got);
     orb(ctx, c0.x, c0.y, r * 1.6, t, 1, C.you);
-    say(ctx, 'you', c0.x, c0.y + r * 4.4, { size: f, col: C.you, align: 'center', w: 600 });
-    var fp = N.pts[N.far];
-    say(ctx, 'someone who can help', fp.x, fp.y - r * 3.4, { size: f * 0.86, col: C.gold, align: fp.x > W * 0.75 ? 'right' : fp.x < W * 0.25 ? 'left' : 'center', a: seg(t, tb - 0.2, tb + 0.4) });
+    /* the labels keep off the chain: 'you' on the far side of the first link, the helper's above unless the last link comes from above */
+    function measure(txt, size, font, w) { ctx.save(); ctx.font = (w || 500) + ' ' + Math.round(size) + 'px ' + (font || F.mono); var m = ctx.measureText(txt).width; ctx.restore(); return m; }
+    function box(x, y, w, h) { return { l: x - w / 2, r: x + w / 2, t: y - h / 2, b: y + h / 2 }; }
+    function ptBox(px, py, b) { return Math.hypot(Math.max(b.l - px, 0, px - b.r), Math.max(b.t - py, 0, py - b.b)); }
+    function boxBox(a, b) { return Math.hypot(Math.max(a.l - b.r, 0, b.l - a.r), Math.max(a.t - b.b, 0, b.t - a.b)); }
+    function segBox(A, B, b) { var m = Infinity; for (var i = 0; i <= 16; i++) { var k = i / 16; m = Math.min(m, ptBox(lerp(A.x, B.x, k), lerp(A.y, B.y, k), b)); } return m; }
+    var c1 = N.pts[chain[Math.min(1, L)]], d1 = Math.hypot(c1.x - c0.x, c1.y - c0.y) || 1;
+    var yx = c0.x - (c1.x - c0.x) / d1 * r * 4.4, yy = c0.y - (c1.y - c0.y) / d1 * r * 3.6, yw = measure('you', f, F.mono, 600);
+    var youBox = box(yx, yy, yw, f * 1.2);
+    say(ctx, 'you', yx, yy, { size: f, col: C.you, align: 'center', w: 600 });
+    var fp = N.pts[N.far], pl = N.pts[chain[Math.max(0, L - 1)]], fromAbove = pl.y < fp.y - Math.abs(pl.x - fp.x) * 0.6;
+    var hs = f * 0.86, hw = measure('someone who can help', hs), halign = fp.x > W * 0.75 ? 'right' : fp.x < W * 0.25 ? 'left' : 'center';
+    var hy = fromAbove ? fp.y + r * 3.4 : fp.y - r * 3.4, hcx = halign === 'right' ? fp.x - hw / 2 : halign === 'left' ? fp.x + hw / 2 : fp.x;
+    var helpBox = box(hcx, hy, hw, hs * 1.2);
+    say(ctx, 'someone who can help', fp.x, hy, { size: hs, col: C.gold, align: halign, a: seg(t, tb - 0.2, tb + 0.4) });
+    /* the words by the chain: beside one of its links, the one with the most room, nearest the middle */
+    if (L > 0) {
+      var sz = f * 1.05, tw = measure('‘social neuron’', sz, F.display, 700), th = sz * 1.25, gap = f * 0.7, best = null;
+      for (var s2 = 0; s2 < L; s2++) {
+        var A2 = N.pts[chain[s2]], B2 = N.pts[chain[s2 + 1]], dl = Math.hypot(B2.x - A2.x, B2.y - A2.y) || 1, nx = -(B2.y - A2.y) / dl, ny = (B2.x - A2.x) / dl;
+        var reach = tw / 2 * Math.abs(nx) + th / 2 * Math.abs(ny) + gap;
+        [1, -1].forEach(function (sg) {
+          var x = clamp((A2.x + B2.x) / 2 + nx * reach * sg, 6 + tw / 2, W - 6 - tw / 2), y = clamp((A2.y + B2.y) / 2 + ny * reach * sg, H * 0.13 + th / 2, H - 6 - th / 2), b = box(x, y, tw, th);
+          var room = Math.min(boxBox(b, youBox), boxBox(b, helpBox), ptBox(c0.x, c0.y, b) - r * 2);
+          for (var k = 0; k < L; k++) room = Math.min(room, segBox(N.pts[chain[k]], N.pts[chain[k + 1]], b));
+          chain.forEach(function (i) { room = Math.min(room, ptBox(N.pts[i].x, N.pts[i].y, b) - r); });
+          var score = Math.min(room, f * 1.2) - Math.abs(s2 - (L - 1) / 2) * f * 0.15;
+          if (!best || score > best.score) best = { x: x, y: y, score: score };
+        });
+      }
+      say(ctx, '‘social neuron’', best.x, best.y, { size: sz, col: C.gold, align: 'center', font: F.display, w: 700, a: seg(t, tb + 0.6, tb + 1.2) });
+    }
     say(ctx, 'what you need comes to you', W * 0.5, H * 0.06, { size: f * 0.95, col: C.ink, align: 'center', a: got });
   };
   /* 8 · THIRTY DAYS — meetings start meetings, a game goes viral, beaches open and federate */
@@ -375,9 +424,9 @@
   };
 
   /* ── the opening: the sea's swimmers, and one meeting's light spreading on the clock's log scale ──
-   * rings at 10 and 20 minutes, 45, four hours, a day and thirty days, each at ln(1 + minutes) / ln(1 + 43200) of
+   * rings at 10 and 20 minutes, 50, four hours, a day and thirty days, each at ln(1 + minutes) / ln(1 + 43200) of
    * the widest, so the gaps are the clock's own; a swimmer brightens as a ring reaches them */
-  var RINGS = [[10, '10 min'], [20, '20 min'], [45, '45 min'], [240, '4 hours'], [1440, '1 day'], [43200, '30 days']];
+  var RINGS = [[10, '10 min'], [20, '20 min'], [50, '50 min'], [240, '4 hours'], [1440, '1 day'], [43200, '30 days']];
   function band(ctx, W, H, t, o) {
     o = o || {};
     var portrait = H > W * 0.95, hz = sea(ctx, W, H, t, portrait ? 0.46 : 0.34), flat = portrait ? 0.46 : 0.36;
