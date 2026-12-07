@@ -4072,7 +4072,6 @@
     var h = document.documentElement, body = document.body;
     if (!body || document.querySelector('.aid-plex') || h.hasAttribute('data-door')) return null;
     if (h.getAttribute('data-plex') === 'off' || body.getAttribute('data-plex') === 'off') return null;
-    if (/^\/plex(\.html)?\/?$/.test(location.pathname)) return null;
     style();
     var a = document.createElement('button'), n = 0, pop = null;
     a.type = 'button';
@@ -4089,9 +4088,13 @@
     }
     function fill(){
       var thing = window.siteEngineThing ? window.siteEngineThing() : '', W = window.siteWords, m = W ? W.mode() : '';
+      var here = location.pathname.replace(/\.html$/, '').replace(/(.)\/+$/, '$1');   /* never a link to the page it stands on */
+      var go = [['/plex', 'The plex'], ['/tickets', 'Your tickets', thing ? '?for=' + encodeURIComponent(thing) : '']]
+        .filter(function(l){ return l[0] !== here; })
+        .map(function(l){ return '<a href="' + l[0] + (l[2] || '') + '">' + l[1] + '</a>'; }).join('');
       pop.innerHTML = '<p class="pp-h">Plex ' + n + ' · ' + PLEX_SAY[n][0] + '</p>' +
         '<p class="pp-say">' + PLEX_SAY[n][1] + '</p>' +
-        '<div class="pp-go"><a href="/plex">The plex</a><a href="/tickets' + (thing ? '?for=' + encodeURIComponent(thing) : '') + '">Your tickets</a></div>' +
+        (go ? '<div class="pp-go">' + go + '</div>' : '') +
         (W ? '<div class="pp-view" role="group" aria-label="Words on pages"><span>Words</span>' +
           '<button type="button" data-v="few" aria-pressed="' + (m === 'few') + '">Fewer</button>' +
           '<button type="button" data-v="all" aria-pressed="' + (m === 'all') + '">All</button></div>' +
@@ -4129,6 +4132,16 @@
     window.addEventListener('site:words', function(){ if (pop && !pop.hidden) fill(); });
     body.appendChild(a);
     return a;
+  }
+
+  /* THE PLEX ALONE: a page that is no family's face has no corner row, yet a page about where a person stands asks
+   * for their rung in its corner (data-plex="on": /ticket, /tickets, /engine). The bubble stands by itself in its own
+   * corner place and keeps clear of the page's fixed bars as the row does. */
+  function plexAlone(){
+    var pl = plexPill();
+    if (!pl) return;
+    keepClear(pl, null, null, null);
+    stepAway([pl]);
   }
 
   /* Share alone in the corner; on a family page whose door stands in its own header, Builder beside it */
@@ -4292,7 +4305,10 @@
     if (document.querySelector('[data-ai-door]:not([data-ai-door="off"])')) return shareAlone(true);   /* the door set in the page's own header: Share takes the corner */
     /* a page that is no family's face has no door; one that asks for Share (data-share="on", as /arcade and /games do)
        has Share alone in the corner */
-    if (!familyOf()) return (h.getAttribute('data-share') === 'on' || body.getAttribute('data-share') === 'on') ? shareAlone() : undefined;
+    if (!familyOf()) {
+      if (h.getAttribute('data-share') === 'on' || body.getAttribute('data-share') === 'on') return shareAlone();
+      return (h.getAttribute('data-plex') === 'on' || body.getAttribute('data-plex') === 'on') ? plexAlone() : undefined;
+    }
     pill();
   }
   /* after the page's own scripts, which is where a page defines a door of its own */
@@ -4700,7 +4716,7 @@
     if (!named){
       var seg = location.pathname.replace(/\.html$/, '').split('/').filter(Boolean);
       named = /^(proposal|walk|text|schematic|games)$/.test(seg[0] || '') ? (seg[1] || '') : seg.length === 1 ? seg[0] : '';
-      if (/^(engine|ticket|tickets|index|welcome|proposal|walk|text)$/.test(named)) named = '';
+      if (/^(engine|ticket|tickets|plex|index|welcome|proposal|walk|text)$/.test(named)) named = '';   /* the plex is no thing sold: the beach's own ticket */
     }
     return String(named).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 64);
   }
