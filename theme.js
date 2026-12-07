@@ -3688,10 +3688,13 @@
 /* ─────────────────────────────────────────────────────────────────────────────
  * THE WORDS, a person's first setting (function:plex 8.1 and 8.2; David, 6 December 2026: 'perhaps the show/hide words
  * option, since that's the most pressing if we implement settings: view might be low-word toggle'; lane plex-pages.1).
- * Two views of any page that marks its parts: 'few', buttons first with the words a tap away (ways:low-word), the
- * default at plex 0 and 1; and 'all', every word, the default from plex 2. A person's own choice, kept on this device
- * at 'site:words', always wins. <html data-words> is set here, in the head, before the page draws: from that choice,
- * else from the last plex this device read (site:plex, kept from the engine's reading), else plex 0. A page marks what
+ * Two views of any page that marks its parts: 'few', buttons first with the words a tap away (ways:low-word; a
+ * crafted page's one short paragraph, its key words and its first step, 9.1), the default at every rung; and 'all',
+ * every word, switched on by the person (David, 6 December 2026: 'show wording, could be an option to switch on at
+ * Plex 2 and beyond'; 7 December: 'so that a human really is facing LOW word page'). Until 7 December the default
+ * was 'all' from plex 2. A person's own choice, kept on this device at 'site:words', always wins. <html data-words>
+ * is set here, in the head, before the page draws. The last plex this device read is still kept here (site:plex,
+ * from the engine's reading of plex:<handle>), for the settings that go by the rung (the builder, below). A page marks what
  * the few-words view hides with data-words-part, and what only it shows with data-few-only; a page that marks nothing
  * is untouched. window.siteWords: mode(), chosen(), set('few' | 'all' | null), toggle(); a 'site:words' event on
  * window carries { mode } each time it changes.
@@ -3702,8 +3705,7 @@
   function rd(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function wr(k, v){ try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){} }
   function chosen(){ var v = rd(KEY); return v === 'few' || v === 'all' ? v : null; }
-  function plex(){ var n = parseInt(rd(PLEX), 10); return isNaN(n) ? 0 : n; }
-  function mode(){ return chosen() || (plex() >= 2 ? 'all' : 'few'); }
+  function mode(){ return chosen() || 'few'; }
   function apply(){
     var m = mode();
     if (h.getAttribute('data-words') === m) return;
