@@ -161,6 +161,7 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
 <script src="https://beach.happyseaurchin.com/button/voice.js"></script>
 <script src="https://beach.happyseaurchin.com/button/game.js" data-game="warlock"></script>
 <script src="https://beach.happyseaurchin.com/button/room.js" data-game="warlock"></script>
+<script src="/games/lobby.js"></script>
 <script>/* Shared keys: a game's controls as a tree of bundles, cut for however many people are
    playing, and shared among them, dealt at random or chosen. Pure, no DOM. */
 (function (root) {
@@ -1404,49 +1405,44 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script>
-/* OWN PHONES — Tank and Warlock played across phones, several bodies with a team on each (lane arcade-games.1,
+/* OWN PHONES — Tank and Warlock played across phones, several bodies with a crew on each (lane arcade-games.1,
  * 6 Dec 2026, at David's word: 'Party game on one phone is not ideal. Multiple players across different devices is the
  * main idea. And with both, different warlocks, different tanks with different teams of players'). Inlined by
  * scripts/build-shared-keys.mjs after keel's scripts and the many-body world (window.MANY, shared-keys-<game>-many.js);
  * keel's one-screen game stands as built, and this reads only what it already offers (window.__keys: G the game, K the
  * keys, set the settings).
  *
- * THE ROOM is the beach's room plug (button/room.js): the sheet joins pool:<game> (twelve a room, then :2 and on), or a
- * room for friends by its link (?with=<word>), and each phone says which team it is on, its pick. THE START: whoever
- * presses it hosts, as in Follower's Who leads?; the players joined directly are seated by their picks, each team one
- * body, and the body's keys are cut and dealt among its players by keel's own Keys.cut and Keys.share; starts that cross
- * go, on every page alike, to the lower id's. THE ROUND: the host's phone runs the one world (MANY.World) sixty steps a
- * second, each body steered by the keys its players hold; every other phone sends only its presses (the EVENTS channel,
- * ordered, so no press or release is lost) and draws the world from the host's snapshots (the STATE channel, unordered,
- * a lost one carried by the next), a tenth of a second behind on the host's clock. Each phone shows the field and its own
- * keys alone. Afterwards every phone shows what each team and each hand did, from the host's count. */
+ * THE WAY IN is the site's lobby, three phases (games/lobby.js; lane multiplayer-flow.1, 7 Dec 2026, at David's word:
+ * 'Phase should be: online, invite, play … Settings of separate/same tanks etc are buttons which cycle, number of players
+ * … is not a configuration. Entity name is text editable'). The front screen's one big button is Play online, keel's
+ * one-screen set-up folded behind One screen beside it; online, the lobby shows who is here, grouped by the body they
+ * share, its crew as a button that cycles (one body for everyone, two sides, a body each up to four), the game (Battle or
+ * Waves) where there are sides, keel's own options under 'more'; each player's name and their body's name are edited in
+ * place; Invite, Code, Join and Play are the lobby's. A link opened lands in the game, online, at once.
+ *
+ * THE START: whoever presses Play hosts; everyone here is seated by the lobby's groups, each group one body, and the
+ * body's keys are cut and dealt among its crew by keel's own Keys.cut and Keys.share; starts that cross go, on every page
+ * alike, to the lower id's. THE ROUND: the host's phone runs the one world (MANY.World) sixty steps a second, each body
+ * steered by the keys its crew holds; every other phone sends only its presses (the EVENTS channel, ordered, so no press
+ * or release is lost) and draws the world from the host's snapshots (the STATE channel, unordered, a lost one carried by
+ * the next), a tenth of a second behind on the host's clock. A phone that arrives while a round is on is handed it and
+ * watches, and is in the next round. Afterwards every phone shows what each body and each hand did, from the host's
+ * count, and Again plays the next round with everyone here. */
 (function () {
   'use strict';
-  const KX = window.__keys, M = window.MANY;
-  if (!KX || !KX.G || !M || M.id !== KX.G.id) return;
-  const G = KX.G, Keys = KX.K, GAME = G.id, set = KX.set, BODY = M.body;
+  const KX = window.__keys, M = window.MANY, L = window.GameLobby;
+  if (!KX || !KX.G || !M || M.id !== KX.G.id || !L) return;
+  const G = KX.G, Keys = KX.K, GAME = G.id, BODY = M.body;
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const QS = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
-  const nameOk = (v) => String(v || '').replace(/[^a-z0-9_\s-]/gi, '').replace(/\s+/g, ' ').trim().slice(0, 32);
-  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* private mode */ } return null; };
   const room = () => window.beachRoom || null;
-  const TAU = Math.PI * 2, STEP = 1 / 60, DELAY = 0.1, MAX_ROOM = 12;
-  const COLORS = ['#ffcf7a', '#79e3d6', '#ff8a7a', '#b9a3ff', '#b6e36b', '#7ab8ff', '#ff9ed2', '#ffa45c', '#9cf0b0', '#d7b8ff', '#e8d29a', '#6fe0f0'];
-  const keyCount = () => Keys.keysOf(G.tree(set.opt)).length;
+  const STEP = 1 / 60, DELAY = 0.1, MAX_ROOM = 12;
+  const BODIES = BODY + 's', Body = BODY.charAt(0).toUpperCase() + BODY.slice(1);
 
   /* ---------- the page's own pieces: styles and sheets, made here so keel's markup stands as built ---------- */
   const css = document.createElement('style');
   css.textContent = [
-    '.teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
-    '.tcard{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;text-align:left;padding:10px 12px;border-radius:14px;border:2px solid var(--line);background:var(--chip);min-height:64px}',
-    '.tcard i{grid-row:1/3;width:22px;height:22px;border-radius:50%;display:block}',
-    '.tcard b{font-weight:600;font-size:15px;line-height:1.2}',
-    '.tcard span{color:var(--mute);font-size:12.5px;line-height:1.3;overflow-wrap:anywhere}',
-    '.tcard[aria-pressed=true]{border-color:var(--gold);background:rgba(255,207,122,.12)}',
-    '#phHere{display:block;margin-top:6px;font-size:14px}',
-    '#phHere .bh-who,#phHere .bh-go,#phHere .bh-count{display:none}',
-    '#phHere button{min-height:44px}',
     '#phCv{position:fixed;inset:0;width:100%;height:100%;display:none;z-index:6;background:#0b1220}',
     '#phHud{position:fixed;top:0;left:0;right:0;height:50px;display:none;align-items:center;gap:10px;padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));z-index:10;pointer-events:none}',
     '#phHud.on{display:flex}',
@@ -1459,170 +1455,105 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
     '#phToast{position:fixed;left:50%;top:36%;transform:translate(-50%,-50%);font-family:"Josefin Sans",Inter,sans-serif;font-weight:600;font-size:36px;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s;z-index:12;text-shadow:0 2px 10px rgba(0,0,0,.7);max-width:92vw}',
     '#phToast.on{opacity:1}',
     '#phToast small{display:block;font-family:Inter,system-ui,sans-serif;font-weight:500;font-size:16px;margin-top:8px}',
-    '.tb td.me,.tb tr.me td{color:var(--gold)}'
+    '.tb td.me,.tb tr.me td{color:var(--gold)}',
+    '#phOne[hidden]{display:none}'
   ].join('\n');
   document.head.appendChild(css);
   const home = $('#home');
   if (!home) return;
   const T = (i) => M.TEAMS[i] || M.TEAMS[0];
-  const bodyName = (i) => T(i).name + ' ' + BODY;
-  const entry = document.createElement('div');
-  entry.className = 'grp'; entry.id = 'phGrp';
-  entry.innerHTML = '<div class="row" style="margin-top:0"><button class="btn main wide" id="phGo">Own phones</button></div>'
-    + '<p class="note">Each of you on your own phone, holding only your own keys: several ' + BODY + 's, a team on each. Or all round one screen, below.</p>';
-  home.insertBefore(entry, home.firstChild);
-  const sheet = document.createElement('div');
-  sheet.id = 'phRoom'; sheet.className = 'panel off'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Own phones');
-  sheet.innerHTML = '<div class="sheetHead"><h2>Own phones</h2><button class="x" id="phX" aria-label="Back">×</button></div>'
-    + '<div class="grp"><h3>The game</h3><div class="seg" id="phModes"></div><p class="note" id="phModeNote"></p></div>'
-    + '<div class="grp"><h3>Your team</h3><div class="teams" id="phTeams"></div><p class="note" id="phTeamNote"></p></div>'
-    + '<div class="grp"><h3>The room</h3><p class="note" id="phWho" aria-live="polite" style="margin-top:0"></p><beach-here id="phHere"></beach-here></div>'
-    + '<div class="row"><button class="btn main wide" id="phStart" disabled>Start</button></div>'
-    + '<p class="note" id="phSaid" aria-live="polite"></p>';
+  const defName = (team) => T(team).name + ' ' + BODY;
+
+  /* keel's one-screen set-up, folded behind One screen on the front: his groups, his Deal the keys and Board, untouched */
+  const one = document.createElement('div'); one.id = 'phOne';
+  while (home.firstChild) one.appendChild(home.firstChild);
+  home.appendChild(one);
+  let oneOpen = !!(QS.get('track') || QS.get('people'));
+  one.hidden = !oneOpen;
+
   const res = document.createElement('div');
   res.id = 'phRes'; res.className = 'panel off'; res.setAttribute('role', 'dialog'); res.setAttribute('aria-label', 'How it went');
-  res.innerHTML = '<div class="sheetHead"><h2 id="phResHead">How it went</h2><button class="x" id="phResX" aria-label="Back to the room">×</button></div>'
+  res.innerHTML = '<div class="sheetHead"><h2 id="phResHead">How it went</h2><button class="x" id="phResX" aria-label="Back to the game’s players">×</button></div>'
     + '<p class="lede" id="phResLine"></p><table class="tb" id="phResTeams"></table>'
     + '<h3 class="disp" style="font-size:20px;margin:14px 0 0">Who did what</h3><table class="tb" id="phResHands"></table>'
-    + '<p class="note">Scored: what each hand’s keys brought down. Against: pressing a key while a teammate held its opposite.</p>'
-    + '<div class="row"><button class="btn main" id="phAgain">Again</button><button class="btn" id="phToRoom">The room</button><button class="btn" id="phHome">Set up</button></div>';
+    + '<p class="note">Scored: what each hand’s keys brought down. Against: pressing a key while a crewmate held its opposite.</p>'
+    + '<div class="row"><button class="btn main wide" id="phAgain">Again</button><button class="btn" id="phBack">Players</button></div>';
   const cv = document.createElement('canvas'); cv.id = 'phCv'; cv.setAttribute('aria-label', 'The field, as the host’s phone holds it');
   const hud = document.createElement('div'); hud.id = 'phHud';
   hud.innerHTML = '<span id="phHudL"></span><div id="phBar" aria-hidden="true"><i></i></div><span id="phHudR"></span><button id="phStop" class="hb" aria-label="Leave the round">×</button>';
   const dock = document.createElement('div'); dock.id = 'phDock';
   const toast = document.createElement('div'); toast.id = 'phToast'; toast.setAttribute('aria-live', 'polite');
-  [sheet, res, cv, hud, dock, toast].forEach((el) => document.body.appendChild(el));
+  [res, cv, hud, dock, toast].forEach((el) => document.body.appendChild(el));
   const ctx = cv.getContext('2d');
 
-  /* ---------- panels ---------- */
-  const KEEL = ['home', 'dealP', 'results'], MINE = ['phRoom', 'phRes'];
+  /* ---------- panels: keel's, the results, and the lobby ---------- */
+  const KEEL = ['home', 'dealP', 'results'], MINE = ['phRes'];
   function showPanel(id) {
     if (id && id !== 'phRes') cv.style.display = 'none';
     KEEL.concat(MINE).forEach((p) => { const el = $('#' + p); if (el) el.classList.toggle('off', p !== id); });
     $('#title').style.display = id === 'home' ? '' : 'none';
   }
-  function say(t) { $('#phSaid').textContent = t || ''; }
+  function toLobby(word) { showPanel(null); cv.style.display = 'none'; lobby.show(); if (word) lobby.float(word, 4500); }
   function flash(html, ms) { toast.innerHTML = html || ''; toast.classList.toggle('on', !!html); if (ms) { clearTimeout(flash.t); flash.t = setTimeout(() => flash(''), ms); } }
 
-  /* ---------- the room ---------- */
-  const NET = { joined: false, joining: false, wired: false, me: null, room: '', picks: {}, team: null, mode: store(GAME + '.phones.mode') || M.MODES[0][0], n: 0, pending: null };
-  if (!M.MODES.some((m) => m[0] === NET.mode)) NET.mode = M.MODES[0][0];
-  { const t = store(GAME + '.phones.team'); if (t != null && /^[0-3]$/.test(t)) NET.team = +t; }
-  function myName() {
-    let n = '';
-    try { n = (window.beachGame && window.beachGame.name && window.beachGame.name()) || (window.beachVoice && window.beachVoice.name && window.beachVoice.name()) || ''; } catch (e) { n = ''; }
-    return nameOk(n) || nameOk(store(GAME + '.name'));
+  /* ---------- who plays with whom: the lobby's groups, each one body ---------- */
+  /* everyone seated in turn, the same on every phone (by id), round the bodies; then a player who tapped another body
+     moves into it, and nobody else moves (with two sides, a tap on the other side's body puts you beside them) */
+  function groupsOf(players, s) {
+    const ps = players.slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const n = Math.max(1, Math.min(M.maxTeams, s.crew === 'one' ? 1 : s.crew === 'two' ? Math.min(2, ps.length) : ps.length));
+    const at = {};
+    ps.forEach((p, i) => { at[p.id] = i % n; });
+    if (s.crew === 'two') ps.forEach((p) => { const k = p.pick == null ? -1 : +p.pick; if (k >= 0 && k < n) at[p.id] = k; });
+    const g = Array.from({ length: n }, (_, i) => ({ key: String(i), team: i, ids: ps.filter((p) => at[p.id] === i).map((p) => p.id) }));
+    const names = s.names || {};
+    return g.map((x) => ({ key: x.key, team: x.team, ids: x.ids, color: T(x.team).ink, name: names[x.key] || defName(x.team) }));
   }
-  function present() {   // everyone here, me first: { id, name, direct, team }
-    const h = room(), out = [];
-    if (NET.me) out.push({ id: NET.me.id, name: NET.me.name, direct: true, me: true, team: NET.team });
-    if (h && NET.joined) h.peers().forEach((p) => { const pk = NET.picks[p.id]; out.push({ id: p.id, name: nameOk(p.name) || 'someone', direct: !!p.direct, team: pk ? pk.team : null, playing: pk && pk.playing }); });
-    return out;
-  }
-  function fewest() {
-    const c = [0, 0, 0, 0];
-    present().forEach((x) => { if (!x.me && x.team != null) c[x.team]++; });
-    let best = 0; for (let i = 1; i < M.maxTeams; i++) if (c[i] < c[best]) best = i;
-    return best;
-  }
-  function announce(to) {
-    const h = room(); if (!h || !NET.joined || NET.team == null) return;
-    h.send('pick', { team: NET.team, playing: !!(RD && !RD.done && RD.mine >= 0) }, to ? { to } : {});
-  }
-  function wire() {
-    const h = room(); if (!h || NET.wired) return;
-    NET.wired = true;
-    h.on('peer', (p) => { announce(p.id); drawRoom(); });
-    h.on('direct', (p) => { if (p && p.direct) announce(p.id); drawRoom(); });
-    h.on('ping', () => drawWho());
-    h.on('host', () => drawRoom());
-    h.on('gone', (p) => { delete NET.picks[p.id]; heardGone(p); drawRoom(); });
-    h.on('message', heard);
-    h.on('start', onStart);
-  }
-  function join() {
-    const h = room();
-    if (!h) { say('The room can’t be reached from here: the beach’s room plug did not load. One screen still plays.'); return; }
-    if (NET.joined || NET.joining) return;
-    wire();
-    NET.joining = true; say('Joining the room…'); drawRoom();
-    const name = myName();
-    h.join(Object.assign({ max: MAX_ROOM }, name ? { name } : {})).then((r) => {
-      NET.joining = false;
-      if (!r || !r.ok) { say('Not in the room: ' + ((r && r.error) || 'the beach did not answer') + '.'); drawRoom(); return; }
-      NET.joined = true; NET.me = { id: r.id, name: nameOk(r.name) || 'you' }; NET.room = r.room;
-      if (NET.team == null) NET.team = fewest();
-      announce(); say(''); drawRoom();
-    }, () => { NET.joining = false; say('Not in the room: the beach did not answer.'); drawRoom(); });
-  }
-  function leave() {
-    const h = room();
-    if (h && NET.joined) { try { h.leave(); } catch (e) { /* gone already */ } }
-    NET.joined = false; NET.joining = false; NET.me = null; NET.picks = {};
-  }
-  function heard(m) {
-    if (!m || !m.kind) return;
-    if (m.kind === 'pick') { if (m.body && /^[0-3]$/.test(String(m.body.team))) { NET.picks[m.from] = { team: +m.body.team, playing: !!m.body.playing }; drawRoom(); } return; }
-    if (m.kind === 'kd') { hostKey(m.from, m.body); return; }
-    if (m.kind === 'ws') { clientSnap(m.body); return; }
-    if (m.kind === 'end') { clientEnd(m.from, m.body); return; }
-    if (m.kind === 'bye') { hostBye(m.from, m.body); return; }
-  }
+  const crewNote = (v) => v === 'one' ? 'all of you share one ' + BODY + ', its keys dealt out among you.' : v === 'two' ? 'two ' + BODIES + ', side against side, each side’s keys dealt out among it.' : 'each of you a ' + BODY + ' of your own, up to four; past four, you share.';
+  const SETTINGS = [
+    { id: 'crew', label: Body + 's', choices: [['one', 'One ' + BODY], ['two', 'Two ' + BODIES], ['each', 'A ' + BODY + ' each']], def: 'one', note: crewNote },
+    M.MODES.length > 1 ? { id: 'mode', label: 'The game', choices: M.MODES.map((m) => [m[0], m[1]]), def: M.MODES[0][0], note: (v) => (M.MODES.find((m) => m[0] === v) || [])[2] || '', show: (s, ps) => s.crew !== 'one' && ps.length > 1 } : null
+  ].concat(G.OPTIONS.map((o) => ({ id: o.id, label: o.label, choices: o.choices, def: o.def, note: o.note, hidden: true })));
 
-  /* ---------- the room sheet ---------- */
-  function openRoom() { showPanel('phRoom'); drawRoom(); join(); }
-  function closeRoom() { leave(); showPanel('home'); }
-  function drawRoom() {
-    if (sheet.classList.contains('off') && !NET.joining) return;
-    const modes = $('#phModes'); modes.innerHTML = '';
-    for (const [id, label] of M.MODES) {
-      const b = document.createElement('button'); b.textContent = label; b.setAttribute('aria-pressed', String(id === NET.mode));
-      b.addEventListener('click', () => { NET.mode = id; store(GAME + '.phones.mode', id); drawRoom(); });
-      modes.appendChild(b);
-    }
-    const md = M.MODES.find((m) => m[0] === NET.mode) || M.MODES[0];
-    $('#phModeNote').textContent = md[2] + ' Whoever presses Start sets the game.';
-    const here = present(), keys = keyCount(), box = $('#phTeams'); box.innerHTML = '';
-    for (let i = 0; i < M.maxTeams; i++) {
-      const on = here.filter((x) => x.team === i), b = document.createElement('button');
-      b.className = 'tcard'; b.setAttribute('aria-pressed', String(NET.team === i));
-      b.innerHTML = '<i style="background:' + T(i).ink + '"></i><b>' + esc(bodyName(i)) + '</b><span>' + (on.length ? on.map((x) => esc(x.me ? x.name + ' (you)' : x.name)).join(', ') : 'nobody yet') + '</span>';
-      b.addEventListener('click', () => { NET.team = i; store(GAME + '.phones.team', String(i)); announce(); drawRoom(); });
-      box.appendChild(b);
-    }
-    $('#phTeamNote').textContent = 'Tap a team. Each team drives one ' + BODY + ', its ' + keys + ' keys dealt out among its players, one bundle each; a team of one holds them all.';
-    drawWho();
-    const st = $('#phStart'), seated = seats();
-    const bodies = new Set(seated.map((x) => x.team)).size;
-    st.disabled = !NET.joined || !!(RD && !RD.done && RD.phase !== 'over');
-    const plays = NET.mode === 'battle' && bodies < 2 ? 'waves' : NET.mode;
-    st.textContent = NET.joined ? 'Start: ' + bodies + ' ' + BODY + (bodies === 1 ? '' : 's') + ', ' + seated.length + ' of you' + (plays !== NET.mode ? ', the waves' : '') : 'Start';
-  }
-  function drawWho() {
-    const el = $('#phWho'); if (!el) return;
-    if (!NET.joined) { el.textContent = NET.joining ? 'Joining the room…' : ''; return; }
-    const h = room(), host = h && h.host && h.host();
-    const list = present().map((x) => (x.me || x.direct ? '●' : '○') + ' ' + x.name + (x.me ? ' (you)' : '') + (x.playing ? ', playing' : x.direct || x.me ? '' : ', joining'));
-    el.textContent = list.join(' · ') + '. In ' + String(NET.room).replace(/^pool:/, '') + (list.length === 1 ? ': others who open Own phones here join you.' : '.') + (host && host.me ? '' : '');
-  }
-  /* who a start seats: me and everyone joined directly, by their picks, not playing elsewhere */
-  function seats() {
-    if (!NET.joined || !NET.me) return [];
-    return present().filter((x) => (x.me || x.direct) && x.team != null && !x.playing).map((x) => ({ id: x.id, name: x.name, team: x.team }));
-  }
+  /* ---------- the round's state, and what the lobby is told of it ---------- */
+  const NET = { pending: null, seen: null };
+  let RD = null;
+  const roundOn = () => !!(RD && !RD.done);
+  const seenOn = () => !!(NET.seen && Date.now() - NET.seen.at < 2500);
+  const lobby = L.make({
+    game: GAME, title: G.name || Body, thing: BODY, play: 'Play', max: MAX_ROOM,
+    settings: SETTINGS, groups: groupsOf, pick: (s) => s.crew === 'two', nameGroups: true, needReady: true,
+    inviteText: 'Play ' + (G.name || Body) + ' with me: each of us on our own phone, one ' + BODY + ' between us.',
+    front: { into: home, label: 'Play online', small: 'with friends, each on your own phone', extras: [{ label: 'One screen', small: 'pass this phone round', act: () => { oneOpen = !oneOpen; one.hidden = !oneOpen; }, pressed: () => oneOpen }] },
+    status: () => {
+      if (seenOn() && !roundOn()) return { line: 'a round is on', play: 'Watch', playLine: 'and play the next round' };
+      return null;
+    },
+    onPlay: (ctx) => {
+      if (seenOn() && !roundOn()) { const h = room(); if (h) h.send('watch', { n: NET.seen.n }, { to: NET.seen.from }); lobby.float('Joining the round, to watch'); return; }
+      startRound(ctx);
+    },
+    onPhase: (p) => { if (p === 'invite') showPanel(null); if (p === 'front') { endLocal(true); leavePlay(); showPanel('home'); } }
+  });
+  const meId = () => lobby.me();
+  const meName = () => lobby.name();
 
-  /* ---------- a start: whoever presses it hosts, and deals each team's keys among its players ---------- */
-  function startRound() {
-    const h = room(); if (!h || !NET.joined) return;
-    const players = seats(); if (!players.length) return;
-    const teams = [...new Set(players.map((x) => x.team))].sort((a, b) => a - b);
-    const mode = NET.mode === 'battle' && teams.length < 2 ? 'waves' : NET.mode;
-    const seed = (Math.random() * 2 ** 31) >>> 0, rng = Keys.mulberry32((seed ^ 0x5eed5) >>> 0), opt = Object.assign({}, set.opt);
-    const bodies = teams.map((team) => {
-      const members = players.filter((x) => x.team === team), bundles = Keys.cut(G.tree(opt), members.length), owner = Keys.share(bundles, members.length, rng), keys = {};
+  /* ---------- a start: whoever presses Play hosts, and deals each body's keys among its crew ---------- */
+  function startRound(ctx) {
+    const h = room(); if (!h || !lobby.joined()) return;
+    const groups = (ctx && ctx.groups ? ctx.groups : lobby.groups()).filter((g) => g.ids.length);
+    if (!groups.length) return;
+    const s = (ctx && ctx.settings) || lobby.settings(), names = {};
+    ((ctx && ctx.players) || lobby.players()).forEach((p) => { names[p.id] = p.name; });
+    const teams = groups.map((g) => g.team);
+    const mode = s.mode === 'battle' && teams.length > 1 ? 'battle' : (M.MODES.find((m) => m[0] === 'waves') || M.MODES[0])[0];
+    const opt = {}; G.OPTIONS.forEach((o) => { opt[o.id] = s[o.id] != null ? s[o.id] : o.def; });
+    const seed = (Math.random() * 2 ** 31) >>> 0, rng = Keys.mulberry32((seed ^ 0x5eed5) >>> 0);
+    const bodies = groups.map((g) => {
+      const members = g.ids.map((id) => ({ id, name: names[id] || lobby.nameOf(id) })), bundles = Keys.cut(G.tree(opt), members.length), owner = Keys.share(bundles, members.length, rng), keys = {};
       members.forEach((m) => { keys[m.id] = []; });
       bundles.forEach((b, i) => { keys[members[owner[i]].id].push(...Keys.keysOf(b)); });
-      return { team, members: members.map((m) => ({ id: m.id, name: m.name })), keys };
+      return { team: g.team, name: g.name, members, keys };
     });
     const n = Date.now() * 10 + Math.floor(Math.random() * 10), world = new M.World(opt, seed, teams, mode);
     NET.pending = { n, world };
@@ -1630,19 +1561,22 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
   }
 
   /* ---------- the round ---------- */
-  let RD = null;
   const VW = () => innerWidth, VH = () => innerHeight;
   let DPR = 1;
   const A = { x: 0, y: 0, s: 100 };
   let dockRect = [];
+  const bodyName = (i) => { const bd = RD && RD.b && RD.b.bodies[i]; return bd ? (bd.name || defName(bd.team)) : defName(i); };
   function onStart(x) {
     const b = x && x.body;
-    if (!b || !b.sk || b.game !== GAME || !NET.me) return;
+    if (!b || !b.sk || b.game !== GAME || !meId()) return;
     if (RD && !RD.done) {   // a start crossing one in its countdown goes to the lower id's; a round under way stands
       if (RD.phase === 'count' && String(x.from) < String(RD.host)) endLocal(true); else return;
     }
-    const mine = b.bodies.findIndex((bd) => bd.members.some((m) => m.id === NET.me.id));
-    RD = { n: b.n, host: x.from, isHost: x.from === NET.me.id, b, mine, keys: mine >= 0 ? (b.bodies[mine].keys[NET.me.id] || []) : [], at: x.at, phase: 'count', done: false, snaps: [], offs: [], offset: null, view: null, world: null, acc: 0, steps: 0, press: {}, stats: {}, owner: {}, last: 0, down: new Map() };
+    begin(b, x.from, x.at, 'count');
+  }
+  function begin(b, from, at, ph) {
+    const me = meId(), mine = b.bodies.findIndex((bd) => bd.members.some((m) => m.id === me));
+    RD = { n: b.n, host: from, isHost: from === me, b, mine, keys: mine >= 0 ? (b.bodies[mine].keys[me] || []) : [], at, phase: ph, done: false, snaps: [], offs: [], offset: null, view: null, world: null, acc: 0, steps: 0, press: {}, stats: {}, owner: {}, last: 0, down: new Map() };
     if (RD.isHost) {
       RD.world = NET.pending && NET.pending.n === b.n ? NET.pending.world : new M.World(b.opt, b.seed, b.bodies.map((bd) => bd.team), b.mode);
       b.bodies.forEach((bd, i) => {
@@ -1650,8 +1584,10 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
         bd.members.forEach((m) => { RD.stats[m.id] = { id: m.id, name: m.name, body: i, keys: (bd.keys[m.id] || []).slice(), presses: 0, held: 0, against: 0, pts: 0, iv: [], open: null }; (bd.keys[m.id] || []).forEach((k) => { RD.owner[i][k] = m.id; }); RD.press[m.id] = new Set(); });
       });
     } else RD.view = M.view(b.init);
-    announce();
+    NET.seen = null;
+    lobby.phase('play');
     enterPlay();
+    if (ph === 'watch') { flash('Watching<small>A round was on as you arrived: you’re in the next one</small>', 4000); return; }
     const tick = () => {
       if (!RD || RD.done || RD.n !== b.n) return;
       const left = RD.at - Date.now();
@@ -1662,10 +1598,10 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
   }
   function heldWords() {
     if (!RD) return '';
-    if (RD.mine < 0) return 'You watch this one.';
-    const bd = RD.b.bodies[RD.mine], keys = RD.keys;
+    if (RD.mine < 0) return RD.phase === 'watch' ? 'You’re watching this round, and in the next one' : 'You watch this one.';
+    const keys = RD.keys;
     const names = [...new Set(keys.map((k) => (G.PADS.find((p) => p[0] === G.KEYS[k].pad) || [0, k])[1]))];
-    return bodyName(bd.team) + ' · ' + (keys.length ? 'you hold ' + names.join(', ') : 'more of you than keys: you watch');
+    return bodyName(RD.mine) + ' · ' + (keys.length ? 'you hold ' + names.join(', ') : 'more of you than keys: you watch');
   }
   function enterPlay() {
     showPanel(null);
@@ -1693,7 +1629,7 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
   }
   addEventListener('resize', () => { if (RD && !RD.done) layout(); });
 
-  /* my keys, in a box of my team's colour: keel's own layout for a box of keys, one box, or two either side when sideways */
+  /* my keys, in a box of my body's colour: keel's own layout for a box of keys, one box, or two either side when sideways */
   function buildDock() {
     dock.innerHTML = '';
     if (!RD || RD.mine < 0 || !RD.keys.length) return;
@@ -1709,7 +1645,7 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
   function zone(ks, col, box) {
     const z = document.createElement('div'); z.className = 'zone'; z.style.setProperty('--c', col);
     z.style.left = box.x + 3 + 'px'; z.style.top = box.y + 3 + 'px'; z.style.width = box.w - 6 + 'px'; z.style.height = box.h - 6 + 'px';
-    z.innerHTML = '<small>' + esc(NET.me ? NET.me.name : 'You') + '</small>';
+    z.innerHTML = '<small>' + esc(meName() || 'You') + '</small>';
     fillBox(z, ks, { w: box.w - 6, h: box.h - 6 });
     dock.appendChild(z);
   }
@@ -1800,7 +1736,7 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
   function releaseAll() { if (!RD) return; for (const [k, s] of RD.down) { if (s.size) { s.clear(); keyTo(k, 0); refresh(k); } } }
   function keyTo(k, d) {
     if (!RD) return;
-    if (RD.isHost) { hostKey(NET.me.id, { k, d }); return; }
+    if (RD.isHost) { hostKey(meId(), { k, d }); return; }
     const h = room(), p = h && h.peers().find((x) => x.id === RD.host);
     if (p && p.direct) h.send('kd', { k, d, n: RD.n }, { to: RD.host });   // a press goes direct or not at all: over the wire it would land seconds late
   }
@@ -1822,6 +1758,11 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
     if (body.d) held.add(body.k); else held.delete(body.k);
   }
   function hostBye(pid) { if (RD && RD.isHost && RD.press[pid]) RD.press[pid].clear(); }
+  /* a phone that arrives, or asks, while a round is on is handed the round to watch: it is in the next one */
+  function hostLate(pid) {
+    if (!RD || !RD.isHost || RD.done || !pid || RD.stats[pid]) return;
+    const h = room(); if (h) h.send('late', { b: RD.b }, { to: pid });
+  }
   function hostTick(now) {
     RD.acc += Math.min(0.1, Math.max(0, now - RD.last)); RD.last = now;
     let n = 0;
@@ -1865,14 +1806,16 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
     if (!RD || !RD.isHost || RD.done) return;
     const w = RD.world;
     for (const pid in RD.stats) { const st = RD.stats[pid]; if (st.open) { st.iv.push([Math.round(st.open.t0 * 10) / 10, Math.round(w.t * 10) / 10]); st.open = null; } }
-    const out = { n: RD.n, why, mode: w.mode, t: Math.round(w.t), outcome: w.outcome(), hands: Object.values(RD.stats).map((st) => ({ id: st.id, name: st.name, body: st.body, keys: st.keys, pts: Math.round(st.pts * 10) / 10, presses: st.presses, held: Math.round(st.held), against: st.against, iv: st.iv.slice(-120) })), bodies: RD.b.bodies.map((bd) => bd.team) };
+    const out = { n: RD.n, why, mode: w.mode, t: Math.round(w.t), outcome: w.outcome(), hands: Object.values(RD.stats).map((st) => ({ id: st.id, name: st.name, body: st.body, keys: st.keys, pts: Math.round(st.pts * 10) / 10, presses: st.presses, held: Math.round(st.held), against: st.against, iv: st.iv.slice(-120) })), bodies: RD.b.bodies.map((bd) => bd.team), names: RD.b.bodies.map((bd) => bd.name || defName(bd.team)) };
     const h = room(); if (h) h.send('end', out);
     showEnd(out);
   }
 
   /* ---------- every other phone: the snapshots, drawn a tenth of a second behind the host's clock ---------- */
-  function clientSnap(s) {
-    if (!RD || RD.isHost || RD.done || !s || s.n !== RD.n || !RD.view) return;
+  function clientSnap(s, from) {
+    if (!s) return;
+    if (!RD || RD.done) { NET.seen = { from, n: s.n, at: Date.now() }; return; }   // a round on in this game, not this phone's
+    if (RD.isHost || s.n !== RD.n || !RD.view) return;
     const arrive = performance.now() / 1000, off = arrive - s.t;
     RD.offs.push(off); if (RD.offs.length > 90) RD.offs.shift();
     RD.offset = Math.min.apply(null, RD.offs);
@@ -1896,14 +1839,37 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
     if (!RD || RD.isHost || RD.done || from !== RD.host || !out || out.n !== RD.n) return;
     showEnd(out);
   }
+  function clientLate(from, body) {   // handed a round under way: watch it
+    if (!body || !body.b || body.b.game !== GAME || (RD && !RD.done)) return;
+    begin(body.b, from, Date.now(), 'watch');
+  }
+  function heard(m) {
+    if (!m || !m.kind) return;
+    if (m.kind === 'kd') { hostKey(m.from, m.body); return; }
+    if (m.kind === 'ws') { clientSnap(m.body, m.from); return; }
+    if (m.kind === 'end') { if (NET.seen && m.body && m.body.n === NET.seen.n) NET.seen = null; clientEnd(m.from, m.body); return; }
+    if (m.kind === 'bye') { hostBye(m.from, m.body); return; }
+    if (m.kind === 'late') { clientLate(m.from, m.body); return; }
+    if (m.kind === 'watch') { hostLate(m.from); return; }
+  }
   function heardGone(p) {
     if (!RD || RD.done) return;
     if (RD.isHost) { hostBye(p.id); return; }
-    if (p.id === RD.host) { endLocal(false); showPanel('phRoom'); drawRoom(); say('The host’s phone left, so that round ended.'); }
+    if (p.id === RD.host) { endLocal(false); toLobby('The host’s phone left, so that round ended.'); }
   }
+  let wired = false;
+  function wire() {
+    const h = room(); if (!h || wired) return;
+    wired = true;
+    h.on('message', heard);
+    h.on('start', onStart);
+    h.on('gone', heardGone);
+    h.on('direct', (p) => { if (p && p.direct) hostLate(p.id); });
+  }
+  wire();
 
   /* ---------- the loop ---------- */
-  function frame(ts) {
+  function frame() {
     requestAnimationFrame(frame);
     if (!RD || RD.done) return;
     const now = performance.now() / 1000;
@@ -1917,69 +1883,65 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
       w.draw(ctx, A.x, A.y, A.s / 100, RD.mine);
       ctx.restore();
       const hd = w.hud(RD.mine);
-      $('#phHudL').textContent = hd.left; $('#phHudR').textContent = hd.right;
+      $('#phHudL').textContent = hd.left; $('#phHudR').textContent = RD.mine < 0 ? 'Watching' : hd.right;
       const bar = $('#phBar i'); bar.style.width = (100 * Math.max(0, Math.min(1, hd.bar))) + '%';
       bar.style.background = hd.bar > 0.5 ? '#7fd88f' : hd.bar > 0.25 ? '#ffcf7a' : '#ff6a5a';
     } else {
       $('#phHudL').textContent = RD.phase === 'count' ? 'Get ready' : 'Waiting for the host’s field…';
-      if (!RD.isHost && RD.phase === 'play' && RD.lastHeard == null && Date.now() - RD.at > 8000) { endLocal(false); showPanel('phRoom'); drawRoom(); say('No field reached this phone from the host’s: the two may not be joined directly. Try again, or both on one network.'); }
+      if (!RD.isHost && RD.phase !== 'count' && RD.lastHeard == null && Date.now() - RD.at > 8000) { endLocal(false); toLobby('No field reached this phone from the host’s: the two may not be joined directly. Try again, or both on one network.'); }
     }
   }
   requestAnimationFrame(frame);
   function endLocal(quietly) {
     if (!RD) return;
     releaseAll();
-    if (!RD.isHost && !quietly) { const h = room(); if (h && RD.host) h.send('bye', { n: RD.n }, { to: RD.host }); }
+    if (!RD.done && !RD.isHost && !quietly) { const h = room(); if (h && RD.host) h.send('bye', { n: RD.n }, { to: RD.host }); }
     RD.done = true; RD.phase = 'over';
-    leavePlay(); announce();
+    leavePlay();
   }
   $('#phStop').addEventListener('click', () => {
     if (!RD || RD.done) return;
-    if (RD.isHost) { if (RD.phase === 'count' || RD.world.t < 2) { const h = room(); if (h) h.send('end', { n: RD.n, why: 'stopped', short: true }); endLocal(true); showPanel('phRoom'); drawRoom(); return; } hostFinish('stopped'); return; }
-    endLocal(false); showPanel('phRoom'); drawRoom(); say('You left the round; the others play on.');
+    if (RD.isHost) { if (RD.phase === 'count' || RD.world.t < 2) { const h = room(); if (h) h.send('end', { n: RD.n, why: 'stopped', short: true }); endLocal(true); toLobby(); return; } hostFinish('stopped'); return; }
+    endLocal(false); toLobby(RD.mine < 0 ? '' : 'You left the round; the others play on.');
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden || !RD || RD.done) return;
     if (RD.isHost) hostFinish('hidden'); else releaseAll();
   });
 
-  /* ---------- afterwards: every team and every hand, from the host's count ---------- */
+  /* ---------- afterwards: every body and every hand, from the host's count ---------- */
   function showEnd(out) {
     if (!RD || RD.done && RD.shown) return;
     const wasMine = RD.mine;
     releaseAll(); RD.done = true; RD.phase = 'over'; RD.shown = true;
-    leavePlay(!out.short); announce();
-    if (out.short) { showPanel('phRoom'); drawRoom(); say('The host stopped that round at its start.'); return; }
-    const o = out.outcome || {};
-    $('#phResHead').textContent = out.why === 'stopped' ? 'Stopped' : out.why === 'hidden' ? 'The host’s phone went to sleep' : o.head || 'How it went';
+    leavePlay(!out.short);
+    if (out.short) { toLobby('The host stopped that round at its start.'); return; }
+    const o = out.outcome || {}, nm = (i) => (out.names && out.names[i]) || defName(out.bodies[i]);
+    $('#phResHead').textContent = out.why === 'stopped' ? 'Stopped' : out.why === 'hidden' ? 'The host’s phone went to sleep' : (o.winner >= 0 && out.mode === 'battle' ? nm(o.winner) + ' wins' : o.head || 'How it went');
     $('#phResLine').textContent = o.line || '';
     const mineTeam = wasMine >= 0 ? out.bodies[wasMine] : -1;
-    let th = '<tr><th>' + (BODY === 'tank' ? 'Tank' : 'Warlock') + '</th><th>Score</th><th>' + (BODY === 'tank' ? 'Armour' : 'Health') + '</th><th>At the end</th></tr>';
+    let th = '<tr><th>' + Body + '</th><th>Score</th><th>' + (BODY === 'tank' ? 'Armour' : 'Health') + '</th><th>At the end</th></tr>';
     (o.teams || []).forEach((t) => {
-      th += '<tr' + (t.team === mineTeam ? ' class="me"' : '') + '><td><i style="background:' + T(t.team).ink + '"></i>' + esc(t.name) + (o.winner === t.body ? ' ★' : '') + '</td><td>' + esc(t.score) + '</td><td>' + esc(t.hp) + '</td><td>' + (t.alive ? 'standing' : (BODY === 'tank' ? 'out at ' : 'fell at ') + esc(t.at) + ' s') + '</td></tr>';
+      th += '<tr' + (t.team === mineTeam ? ' class="me"' : '') + '><td><i style="background:' + T(t.team).ink + '"></i>' + esc(nm(t.body)) + (o.winner === t.body ? ' ★' : '') + '</td><td>' + esc(t.score) + '</td><td>' + esc(t.hp) + '</td><td>' + (t.alive ? 'standing' : (BODY === 'tank' ? 'out at ' : 'fell at ') + esc(t.at) + ' s') + '</td></tr>';
     });
     $('#phResTeams').innerHTML = th;
     let hh = '<tr><th>Who</th><th>Scored</th><th>Presses</th><th>Holding</th><th>Against</th></tr>';
     (out.hands || []).slice().sort((a, b) => a.body - b.body || b.pts - a.pts).forEach((x) => {
       const team = out.bodies[x.body], names = [...new Set((x.keys || []).map((k) => (G.PADS.find((p) => p[0] === (G.KEYS[k] || {}).pad) || [0, k])[1]))].join(', ');
-      hh += '<tr' + (NET.me && x.id === NET.me.id ? ' class="me"' : '') + '><td><i style="background:' + T(team).ink + '"></i>' + esc(x.name) + '<small>' + esc(T(team).name + (names ? ' · ' + names : ' · watching')) + '</small></td><td>' + esc(x.pts) + '</td><td>' + esc(x.presses) + '</td><td>' + esc(x.held) + ' s</td><td>' + esc(x.against) + '</td></tr>';
+      hh += '<tr' + (x.id === meId() ? ' class="me"' : '') + '><td><i style="background:' + T(team).ink + '"></i>' + esc(x.name) + '<small>' + esc(nm(x.body) + (names ? ' · ' + names : ' · watching')) + '</small></td><td>' + esc(x.pts) + '</td><td>' + esc(x.presses) + '</td><td>' + esc(x.held) + ' s</td><td>' + esc(x.against) + '</td></tr>';
     });
     $('#phResHands').innerHTML = hh;
     showPanel('phRes');
   }
-  $('#phAgain').addEventListener('click', () => { showPanel('phRoom'); drawRoom(); startRound(); });
-  $('#phToRoom').addEventListener('click', () => { showPanel('phRoom'); drawRoom(); });
-  $('#phResX').addEventListener('click', () => { showPanel('phRoom'); drawRoom(); });
-  $('#phHome').addEventListener('click', () => { closeRoom(); });
+  $('#phAgain').addEventListener('click', () => { toLobby(); lobby.play(); });
+  $('#phBack').addEventListener('click', () => { toLobby(); });
+  $('#phResX').addEventListener('click', () => { toLobby(); });
 
-  /* ---------- the way in ---------- */
-  $('#phGo').addEventListener('click', openRoom);
-  $('#phX').addEventListener('click', closeRoom);
-  $('#phStart').addEventListener('click', startRound);
-  if (QS.get('with') || QS.get('play') === 'phones') openRoom();
+  /* ---------- the way in: a link to the game (?with=, ?join=1) is the lobby's; ?play=phones goes online ---------- */
+  if (QS.get('play') === 'phones' && !QS.get('with') && QS.get('join') !== '1') lobby.online();
 
   /* hooks a test reads */
-  window.__phones = { get NET() { return NET; }, get RD() { return RD; }, openRoom, startRound, seats, press, release };
+  window.__phones = { get RD() { return RD; }, get NET() { return NET; }, lobby, startRound, press, release, groupsOf };
 })();
 </script>
 <script>

@@ -4,6 +4,7 @@
 <script src="/games/bridge.js"></script>
 <script src="/games/world.js"></script>
 <script src="/games/census.js"></script>
+<script src="/games/lobby.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#161c2b">
@@ -123,6 +124,8 @@ body.night .pace button[aria-pressed="true"]{background:#eef0f6;color:#14161b}
 .wlink{font-size:12.5px;font-weight:600;line-height:1.3;margin:-6px 0 0;opacity:.78;word-break:break-all;-webkit-user-select:text;user-select:text;max-width:100%}
 .wlink[hidden]{display:none}
 .alt.small{font-size:15px;opacity:.85}
+.title.lb-on .go{opacity:0;pointer-events:none}
+.title .lb-front{width:min(340px,100%)}
 
 /* ---------- end sheet and menu ---------- */
 .sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;width:min(560px,100%);max-height:82%;overflow:auto;background:var(--paper);color:var(--ink);
@@ -265,6 +268,13 @@ const SKY_HOLDS = 12;   // a sky holds a dozen players: the room plug seats the 
 const FRIENDS = (() => { try { const w = String(new URL(location.href).searchParams.get('with') || '').trim().toLowerCase(); return /^[a-z0-9][a-z0-9-]{0,31}$/.test(w) ? w : ''; } catch (e) { return ''; } })();
 const WORD_A = ['amber', 'brisk', 'calm', 'dusk', 'early', 'fern', 'gold', 'high', 'iron', 'jade', 'kind', 'late', 'misty', 'north', 'oak', 'quiet'];
 const WORD_B = ['heron', 'wren', 'finch', 'kite', 'rook', 'swift', 'tern', 'owl', 'crane', 'lark', 'plover', 'curlew', 'dunlin', 'merlin', 'raven', 'swallow'];
+/* THE THREE PHASES (7 Dec 2026, lane multiplayer-flow.1; games/lobby.js): Fly online, then the lobby (Invite, Code, who is
+ * here, Join an open sky, Fly), then the sky. A game of friends is the lobby's code (?with=<code>, the room plug's
+ * pool:migration:<code>), an open sky its Join (pool:migration, a dozen to a sky); while the lobby is up this page waits
+ * in that game as the friends' sky did (S.wait), and its Fly is the waiting room's. Where the lobby cannot load, the
+ * title's own invite a friend stands as it was. */
+let LOBBY = null, lobbyMe = null;
+const inLobby = () => !!(LOBBY && LOBBY.joined());
 function friendsWord() { const p = (a) => a[Math.floor(Math.random() * a.length)]; return p(WORD_A) + '-' + p(WORD_B) + '-' + (10 + Math.floor(Math.random() * 90)); }   // an easy word, as the room plug offers one
 const SLOT_B = 23, SLOT_L = 15;
 const ROUTE = 15200;      // start to roost, map units
@@ -1779,7 +1789,8 @@ const Net = {
     try { let ps = R.peers ? R.peers() : []; if (ps && typeof ps.then === 'function') ps = await ps; if (ps && !Array.isArray(ps) && typeof ps === 'object') ps = Object.values(ps); for (const p of ps || []) this.addPeer(p); } catch (e) {}
     return true;
   },
-  leave() { if (!this.on) return; this.on = false; Census.leave(); try { this.R && this.R.leave && this.R.leave(); } catch (e) {} this.peers.clear(); this.id = 'me'; },
+  leave() { if (!this.on) { if (inLobby()) LOBBY.leave(); return; } this.on = false; Census.leave(); if (inLobby()) LOBBY.leave(); else { try { this.R && this.R.leave && this.R.leave(); } catch (e) {} } this.peers.clear(); this.id = 'me'; },
+  reset() { if (this.on) Census.leave(); this.on = false; this.peers.clear(); this.silent.clear(); this.id = 'me'; },   // out of the sky, still in the lobby's game
   addPeer(p) { const id = this.pid(p); if (!id || id === this.id) return; if (!this.peers.has(id)) { this.peers.set(id, { id, name: (p && p.name) || '', wait: false }); this.ev({ e: 'hi', nm: readName(), w: S.wait ? 1 : 0 }, id); drawWait(); } this.silent.delete(id); },
   dropPeer(p) { const id = this.pid(p); if (!id || !this.peers.has(id)) return; this.peers.delete(id); this.silent.delete(id); onPeerGone(id); drawWait(); },
   host() { let h = this.id; for (const [id, p] of this.peers) { if (this.silent.has(id) || p.wait) continue; if (this.cmp(id, h) < 0) h = id; } return h; },   // a friend still waiting never carries the sky
@@ -2914,11 +2925,12 @@ function fillTitle() {
 function showTitle() {
   S.mode = 'title'; showHud(false); hideEnd(); closeMenu();
   $('title').classList.remove('off');
-  if (!S.wait) { Net.leave(); Net.id = 'me'; } W.live = false; W.host = true;   // a friends' waiting room stays in its room
+  if (!S.wait) { if (inLobby()) Net.reset(); else Net.leave(); Net.id = 'me'; } W.live = false; W.host = true;   // a friends' waiting room stays in its room
   setCountry(dayKey(), 1); spawnFlock(FILL); W.me = -1; W.t = 12; W.phase = 'fly'; W.run++; W.pend = []; W.args.clear(); W.argGate = 0; W.peelGate = 0; W.ghosts = []; W.rec = [];
   const sv = store.d.view; cam.mode = 'sky'; store.d.view = sv; fillTitle();
   if (Board.ok()) Board.top(10).then((l) => { W.board = l; updateTitleBest(); });
-  if (FRIENDS) enterWait();
+  if (inLobby()) { LOBBY.show(); enterWait(); }
+  else if (FRIENDS && !LOBBY) enterWait();
 }
 function hideTitle() { $('title').classList.add('off'); }
 function readName() { const v = ($('tName').value || '').trim().replace(/\s+/g, ' ').slice(0, 16); return v || S.name; }
@@ -2942,7 +2954,7 @@ function listNames(a) { return a.length < 2 ? (a[0] || '') : a.slice(0, -1).join
 function skyFlying() { return S.skyAt > 0 && performance.now() - S.skyAt < 4000; }
 function friendsLink(word) { try { return window.beachRoom && beachRoom.link ? beachRoom.link(word || FRIENDS) : ''; } catch (e) { return ''; } }
 async function enterWait() {   // into the friends' room, the title's sky flying behind; no sky is raised until a start
-  if (!FRIENDS || !Net.available()) return;
+  if (!(LOBBY ? inLobby() : FRIENDS) || !Net.available()) return;
   if (S.wait && (Net.on || S.joining)) { drawWait(); return; }
   S.wait = true; S.waitGo = 0; S.skyAt = 0; S.joinFail = false; S.joining = true;
   drawWait();
@@ -2953,6 +2965,7 @@ async function enterWait() {   // into the friends' room, the title's sky flying
   drawWait();
 }
 function drawWait() {
+  if (LOBBY) { for (const id of ['wait', 'wSend', 'wOpen', 'wLink', 'invite', 'fly', 'alone']) { const el = $(id); if (el) el.hidden = true; } LOBBY.draw(); return; }
   const on = !!(S.wait && FRIENDS), av = Net.available();
   const set = (id, t) => { const el = $(id); if (el && el.textContent !== t) el.textContent = t; };
   $('wait').hidden = !on; $('wSend').hidden = !on; $('wOpen').hidden = !on; $('wLink').hidden = !on;
@@ -2993,6 +3006,7 @@ function waitTick() {
 }
 function waitFly(fresh) {   // out of the waiting room into the sky: the room's host raises it at dawn, the rest are handed it
   S.wait = false; S.waitGo = 0;
+  if (LOBBY) { LOBBY.phase('play'); $('title').classList.remove('lb-on'); }
   Sound.init(); S.name = readName(); store.d.name = S.name; store.save();
   drawWait(); hideTitle(); S.actions = 0; $('hint').classList.remove('gone'); S.hintT = 16;
   setView(store.d.view === 'bird' ? 'bird' : 'sky');
@@ -3187,8 +3201,8 @@ function bindInput() {
     flyOn();
   });
   $('eAlone').addEventListener('click', () => { hideEnd(); Net.leave(); newTrainingRun(); });
-  $('tName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (S.wait) { $('tName').blur(); return; } startFly(false); } });
-  $('tName').addEventListener('change', () => { if (!S.wait) return; S.name = readName(); store.d.name = S.name; store.save(); Net.ev({ e: 'hi', nm: S.name, w: 1 }); });   // a name said to the room
+  $('tName').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (S.wait || LOBBY) { $('tName').blur(); return; } startFly(false); } });
+  $('tName').addEventListener('change', () => { if (LOBBY) { S.name = readName(); store.d.name = S.name; store.save(); LOBBY.rename(S.name); } if (!S.wait) return; S.name = readName(); store.d.name = S.name; store.save(); Net.ev({ e: 'hi', nm: S.name, w: 1 }); });   // a name said to the room
   $('invite').addEventListener('click', () => inviteFriend());
   $('wSend').addEventListener('click', () => sendLink());
   $('wOpen').addEventListener('click', () => openSky());
@@ -3254,13 +3268,45 @@ function start(data) {
     bt.addEventListener('click', () => { FILL = n; store.d.fill = n; store.save(); for (const o of tb.querySelectorAll('button')) o.setAttribute('aria-pressed', String(+o.textContent === n)); showTitle(); });
     tb.appendChild(bt);
   }
+  makeLobby();
   showTitle();
   try { if (document.fonts && document.fonts.load) { document.fonts.load('16px "IM Fell English SC"'); document.fonts.load('italic 16px "IM Fell English"'); } } catch (e) {}
-  window.addEventListener('load', () => { if (S.mode === 'title') { const k = dayKey(); if (!W.P || W.P.key !== k) showTitle(); else fillTitle(); } if (FRIENDS && S.mode === 'title') enterWait(); });
+  window.addEventListener('load', () => { if (S.mode === 'title') { const k = dayKey(); if (!W.P || W.P.key !== k) showTitle(); else fillTitle(); } if (FRIENDS && !LOBBY && S.mode === 'title') enterWait(); });
   requestAnimationFrame((t) => { lastT = t; frame(t); });
   const hot = window.claude && window.claude.hot;
   if (hot && typeof hot.snapshot === 'function') { try { hot.snapshot(() => ({ view: cam.mode, muted: Sound.muted, rm: S.rmUser })); } catch (e) {} }
-  window.__migration = { W, cam, S, Net, enterWait, drawWait, waitGo, hostAssign, playersFront, seatTogether, flockNow, playersWith, friends: () => FRIENDS, sim: simFor, tick, newTrainingRun, spawnFlock, setCountry, makeParams, encodeProof, decodeProof, skyToWorld, Census, Elsewhere, startFly, myBird, setView, myFollow, myTakeFront, myUp, myPeel, setPace, cyclePace, spareOf, yoursWith, yoursHome, drawNow: () => draw(performance.now()) };
+  window.__migration = { W, cam, S, Net, enterWait, drawWait, waitGo, hostAssign, playersFront, seatTogether, flockNow, playersWith, friends: () => FRIENDS, lobby: () => LOBBY, sim: simFor, tick, newTrainingRun, spawnFlock, setCountry, makeParams, encodeProof, decodeProof, skyToWorld, Census, Elsewhere, startFly, myBird, setView, myFollow, myTakeFront, myUp, myPeel, setPace, cyclePace, spareOf, yoursWith, yoursHome, drawNow: () => draw(performance.now()) };
+}
+function makeLobby() {
+  if (!window.GameLobby || LOBBY) return;
+  try { if (!localStorage.getItem('lobby.name') && S.name) localStorage.setItem('lobby.name', String(S.name).replace(/[^a-z0-9_\s-]/gi, '').slice(0, 24)); } catch (e) {}
+  const go = document.querySelector('#title .go');
+  LOBBY = window.GameLobby.make({
+    game: ROOM, title: 'Migration', thing: 'bird', play: 'Fly', max: SKY_HOLDS, needReady: false,
+    inviteText: 'Fly with me in Migration: one flock, crossing the country before nightfall.',
+    theme: { '--lb-bg': 'rgba(241,239,232,.98)', '--lb-ink': '#14161b', '--lb-mute': 'rgba(20,22,27,.62)', '--lb-line': 'rgba(20,22,27,.2)', '--lb-chip': 'rgba(20,22,27,.05)', '--lb-accent': '#e3173f', '--lb-on': '#ffffff', '--lb-disp': '"IM Fell English SC","Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif', '--lb-font': 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif' },
+    front: go ? { into: go, label: 'Fly online', small: 'with friends, in one flock', theme: { '--lb-ink': '#f1efe8', '--lb-mute': 'rgba(241,239,232,.78)', '--lb-line': 'rgba(241,239,232,.42)', '--lb-chip': 'rgba(14,17,26,.35)' }, extras: [{ label: 'Practise alone', small: 'the computer’s birds', act: () => startFly(true) }] } : null,
+    status: () => {
+      if (S.waitGo) { const left = Math.max(0, Math.ceil((S.waitGo - performance.now()) / 1000)); return { line: (S.waitBy || 'Someone') + ' started the sky' + (left ? ' · ' + left : ''), play: 'Starting', playLine: 'at dawn, together', busy: 'Starting…' }; }
+      if (S.wait && skyFlying()) { const fl = [...Net.peers.values()].filter((p) => !p.wait && !Net.silent.has(p.id)).map((p) => p.name).filter(Boolean); return { line: (fl.length ? listNames(fl) + (fl.length === 1 ? ' is' : ' are') : 'a sky is') + ' flying', play: 'Join them', playLine: 'fly in their flock' }; }
+      return null;
+    },
+    onPlay: () => { if (S.wait && Net.on) { waitGo(); return; } S.wait = false; enterWait().then(() => { if (S.wait && Net.on) waitGo(); }); },
+    onPhase: (p) => {
+      const t = $('title');
+      if (p === 'invite') { if (t) t.classList.add('lb-on'); return; }
+      if (t) t.classList.remove('lb-on');
+      if (p === 'front') { S.wait = false; S.waitGo = 0; Net.reset(); lobbyMe = null; drawWait(); }
+    },
+    onChange: () => {
+      if (!LOBBY) return;
+      const me = LOBBY.joined() ? LOBBY.me() : null;
+      if (me && me !== lobbyMe) { lobbyMe = me; Net.reset(); if (S.mode === 'title') { S.wait = false; enterWait(); } }
+      if (!me) lobbyMe = null;
+      const nm = LOBBY.name();
+      if (nm && nm !== S.name) { S.name = nm; $('tName').value = nm; store.d.name = nm; store.save(); if (Net.on) Net.ev({ e: 'hi', nm, w: S.wait ? 1 : 0 }); }
+    }
+  });
 }
 function simFor(seconds) { // headless check of a whole day with computer birds only
   const n = Math.round(seconds / STEP); for (let k = 0; k < n; k++) tick(STEP);
