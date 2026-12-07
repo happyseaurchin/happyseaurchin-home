@@ -108,6 +108,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--you);outline-of
 <div id="hint" class="off"></div>
 <div id="toast" aria-live="polite"></div>
 <div id="whoBar" class="off"></div>
+<div id="clock" class="off" aria-hidden="true"></div>
 <label id="hap" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
 <style>
@@ -206,6 +207,13 @@ beach-claim{display:block;margin-top:8px;font-size:14px;line-height:1.45}
 #whoBar.off{display:none}
 #whoBar span.me{color:var(--you);font-weight:600}
 #whoLink b{color:var(--ink);overflow-wrap:anywhere;font-weight:500}
+#clock{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top));transform:translateX(-50%);font:600 36px/1.1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.01em;color:var(--ink);opacity:.94;text-shadow:0 2px 12px rgba(0,0,0,.6);pointer-events:none;z-index:4}
+#clock.off{display:none}
+#mini[hidden]{display:none}
+.peek{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px}
+.peek .note{margin:0;flex:1 1 12em}
+.nudges{display:inline-flex;align-items:center;gap:6px}
+.nudge{min-width:40px;min-height:40px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);font-size:22px;line-height:1}
 </style>
 <div id="whoSheet" class="panel off" role="dialog" aria-label="Who leads?">
   <div class="sheetHead"><h2>Who leads?</h2><button class="x" data-close aria-label="Close">×</button></div>
@@ -246,9 +254,10 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;bac
 </style>
 <div id="answer" class="panel off" role="dialog" aria-label="Your answer">
   <h2 id="askQ">When did I start following you?</h2>
-  <p class="small" id="askSub" style="margin:0 0 10px">Your path, as you drew it. Place the moment yourself: nothing on the line is a hint.</p>
-  <canvas id="mini" aria-label="Your path"></canvas>
-  <div class="slide"><div class="tlHead"><span id="whenLab">Touch the line where you felt it change</span><output id="whenOut"></output></div>
+  <p class="small" id="askSub" style="margin:0 0 10px">Place the moment as you felt it, by the clock if you watched it. Nothing on the line is a hint.</p>
+  <div class="peek"><button class="chip" id="peek">Show my path</button><p class="note" id="peekNote"></p></div>
+  <canvas id="mini" aria-label="Your path" hidden></canvas>
+  <div class="slide"><div class="tlHead"><span id="whenLab">Touch the line where you felt it change</span><span class="nudges"><button class="nudge" data-nudge="-1" aria-label="A tenth of a second earlier">‹</button><output id="whenOut"></output><button class="nudge" data-nudge="1" aria-label="A tenth of a second later">›</button></span></div>
     <div id="when" class="tl" role="slider" tabindex="0" aria-label="The moment it started following you" aria-valuemin="0" aria-valuemax="45"><div class="tlTrack"></div><div class="tlKnob" id="whenKnob" hidden></div></div>
     <div class="tlTicks" id="whenTicks"></div></div>
   <div class="row"><button class="btn main wide" id="answerGo" disabled>Shifted moment</button><button class="btn" id="answerNone">I couldn't tell</button></div>
@@ -1153,12 +1162,12 @@ function contactOf(f, ring, contact, ax) {
   const lim = RR + 10;
   return { in: dd <= lim, edge: dd <= lim ? clamp((dd - lim * 0.55) / (lim * 0.45), 0, 1) : 1, why: dd > lim ? 'drift' : '' };
 }
-function proj(p, f, axis) { return axis === 'x' ? [p[0], f[1]] : axis === 'y' ? [f[0], p[1]] : p; }
+function proj(p, f, axis) { return axis === 'x' ? [p[0], H / 2] : axis === 'y' ? [W / 2, p[1]] : p; }   // beach (David, 7 Dec 2026): one axis plays on the middle line, wherever the finger rests
 
 function newRound(mode) {
   hideAll();
   const seed = (Math.random() * 1e9) | 0;
-  const box = { l: 10, t: 70, r: W - 10, b: H - 22 };
+  const box = { l: 10, t: 104, r: W - 10, b: H - 22 };   // beach: room under the clock
   const size = Math.min(box.r - box.l, box.b - box.t);
   const axis = set.axis, contact = set.sight === 'hidden' ? 'soft' : set.contact;
   R = { mode, seed, box, size, axis, contact, sight: set.sight, sound: set.sound, touch: set.touch, W, H, RR,
@@ -1171,7 +1180,7 @@ function newRound(mode) {
     R.Tend = FAST ? 12 : 45;
     R.BL = 0.8;
     const p0 = R.path.advance(0);
-    R.ring = axis === 'x' ? [p0[0], H * 0.6] : axis === 'y' ? [W * 0.5, p0[1]] : p0;
+    R.ring = proj(p0, p0, axis);
   } else {
     R.Tend = FAST ? 24 : 60;
     R.ring = [W / 2, (box.t + box.b) / 2];
@@ -1262,7 +1271,7 @@ function stepRound(now) {
   let k = 0, sIn = 0;
   for (let i = R.C.length - 1; i >= 0 && R.C[i][0] > t - 3; i--) { sIn += R.C[i][1]; k++; }
   $('#hudMeter i').style.width = (k ? (100 * sIn / k) : 0).toFixed(0) + '%';
-  $('#hudTime').textContent = Math.floor(t) + ' s';
+  $('#hudTime').textContent = '';   // beach: the clock under the HUD says it, to the tenth
   if (lifted && R.liftAt != null && t - R.liftAt > 1.0) { endRound('lift'); return; }
   if (t >= R.Tend) endRound('time');
 }
@@ -1283,13 +1292,13 @@ function drawRound(now) {
   if (R.sight === 'hidden') alpha = clamp(1 - t / 1.2, 0, 1);
   const c = R.cNow || { in: false };
   let spark = null;
-  if (R.contact === 'thin' && c.in) spark = Math.atan2(f[1] - R.ring[1], f[0] - R.ring[0]);
+  if (R.contact === 'thin' && c.in) { const fp = proj(f, f, ax); spark = Math.atan2(fp[1] - R.ring[1], fp[0] - R.ring[0]); }
   if (!c.in && R.pid != null && alpha > 0.05 && ax === 'xy') {
     ctx.save(); ctx.globalAlpha = 0.7 * alpha; ctx.strokeStyle = COL.brk; ctx.setLineDash([4, 6]); ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(f[0], f[1]); ctx.lineTo(R.ring[0], R.ring[1]); ctx.stroke(); ctx.restore();
   }
   drawRing(R.ring[0], R.ring[1], { contact: c.in ? 1 : 0, lost: !c.in, alpha, spark });
-  if (R.pid != null) { if (R.sight === 'hidden') drawDot(f[0], f[1]); else drawFinger(f[0], f[1], 1); }
+  if (R.pid != null) { const fp = proj(f, f, ax); if (R.sight === 'hidden') drawDot(fp[0], fp[1]); else drawFinger(fp[0], fp[1], 1); }
   if (R.markPos && t - R.mark < 0.6) {
     const u = (t - R.mark) / 0.6;
     ctx.save(); ctx.globalAlpha = 1 - u; ctx.strokeStyle = COL.you; ctx.lineWidth = 3;
@@ -1317,7 +1326,7 @@ function drawSlalom(t, f) {
     ctx.fill();
   }
   ctx.restore();
-  const project = (p, now) => ax === 'x' ? [p[1], f[1] - (now - p[0]) * vs] : [f[0] - (now - p[0]) * vs, p[2]];
+  const project = (p, now) => ax === 'x' ? [p[1], H / 2 - (now - p[0]) * vs] : [W / 2 - (now - p[0]) * vs, p[2]];
   drawTrail(R.Rg, t, 5, COL.ring, 3, project);
   drawTrail(R.F, t, 5, COL.you, 3, project);
 }
@@ -1347,6 +1356,7 @@ function showAnswer() {
   for (let s = 0; s <= R.tEnd + 0.01; s += step) ticks.push(`<span>${s} s</span>`);
   $('#whenTicks').innerHTML = ticks.join('');
   drawMini(null);
+  peekReset();
 }
 function setWhen(v) {
   whenV = clamp(Math.round(v * 10) / 10, 0, R.tEnd);
@@ -1922,6 +1932,33 @@ const STOP_SET = new Set(Object.values(STOP_NAMES));
 const plainLine = (line) => String(line || '').replace(/\s*·\s*proof\s+pool:\S+\s+\d+\s*$/i, '').replace(/^FELT\s+/, '').split(' · ').filter((x) => !STOP_SET.has(x)).join(' · ');
 
 /* ---------- a round's end: the break said, and a round with a guess offered to its board ---------- */
+/* ---------- the clock, and the path asked for (David, 7 Dec 2026) ----------
+   'The timer should be more prominent so that a user can view it clearly. And it needs decimals': a stopwatch to the
+   tenth under the HUD while a round with a moment in it runs (Follow and Lead alone, Follow a person on two phones).
+   'don't show the graph automatically -- allow only if the user enables it -- and doing so disqualifies them from posting
+   their result to the board': the answer hides the player's path until they ask for it, and a round answered with it
+   shown is not offered to the board, on one phone or two. */
+let clockShown = null;
+function clockTick() {
+  const el = $('#clock'); if (!el) return;
+  let v = '';
+  if (app.state === 'play' && R && !R.done) v = R.t.toFixed(1) + ' s';
+  else if (app.state === 'net' && NR && !NR.done && NR.mode === 'switch' && NR.phase === 'play') v = Math.max(0, NR.t).toFixed(1) + ' s';
+  if (v === clockShown) return;
+  clockShown = v; el.textContent = v; el.classList.toggle('off', !v);
+}
+function peekReset() {
+  const shown = !!(R && R.peeked), b = $('#peek'), n = $('#peekNote'), m = $('#mini');
+  if (m) m.hidden = !shown;
+  if (b) b.hidden = shown;
+  if (n) n.textContent = shown ? 'Your path is shown, so this round stays off the board.' : 'Showing your path keeps this round off the board: it can show when it changed.';
+}
+function peekNote(host, after) {
+  const p = document.createElement('p');
+  p.className = 'note';
+  p.textContent = 'Not for the board: your path was shown before you answered.';
+  if (after) after.after(p); else host.appendChild(p);
+}
 function beachResults(rd) {
   const host = $('#resBody'), after = host && host.querySelector('.judges');
   if (host && rd && rd.why === 'break' && !rd.early) {   // a break before the moment is said in the head already
@@ -1930,7 +1967,9 @@ function beachResults(rd) {
     p.textContent = 'The contact broke at ' + fmt(rd.tEnd) + ' s, ' + (rd.broke || 'apart') + '.';
     if (after) after.after(p); else host.appendChild(p);
   }
-  if (FAST || !rd || rd.mode !== 'listen' || rd.early || rd.guess == null) return;
+  if (!rd || rd.mode !== 'listen' || rd.early || rd.guess == null) return;
+  if (rd.peeked) { if (host) peekNote(host, after); return; }
+  if (FAST) return;
   keepBox({ stop: stopOf(rd.level, rd.sight), seed: rd.seed, guess: rd.guess, end: rd.tEnd, axis: rd.axis });
 }
 function keepBox(k) {
@@ -2269,7 +2308,7 @@ function stepNet(now) {
   $('#hudMeter i').style.width = (k ? (100 * sIn / k) : 0).toFixed(0) + '%';
   if (n.mode === 'union') { $('#hudTime').textContent = Math.max(0, Math.ceil(n.Tend - t)) + ' s'; if (t >= n.Tend) { netEnd('time'); return; } }
   else if (n.mode === 'switch') {
-    $('#hudTime').textContent = Math.floor(t) + ' s';
+    $('#hudTime').textContent = '';   // the clock under the HUD says it, to the tenth
     if (n.lead && !n.told && t >= n.cue) { n.told = now; if (n.touch === 'on') Hap.twice(22); if (n.sound !== 'off') Snd.blip('mark'); }
     if (t >= n.Tend) { netEnd('time'); return; }
   } else if (chaseStep(t, dt, ring)) return;
@@ -2563,11 +2602,11 @@ function switchNext() {
   $('#askQ').textContent = 'When did ' + n.pname + ' start following you?';
 }
 function netAnswered() {   // the answer panel's Shifted moment, or I couldn't tell, on a round of two phones
-  const n = NR, g = R && R.guess != null ? R.guess : null;
+  const n = NR, g = R && R.guess != null ? R.guess : null, peeked = !!(R && R.peeked);
   $('#askQ').textContent = 'When did I start following you?';
   R = null;
   if (!n) { goHome(); return; }
-  n.guess = g; netEv({ k: 'guess', v: g });
+  n.guess = g; n.peeked = peeked; netEv({ k: 'guess', v: g });
   switchResults();
 }
 function switchResults() {
@@ -2605,7 +2644,8 @@ function switchResults() {
   html += netButtons('Swap and again');
   $('#resBody').innerHTML = html; showPanel('#results');
   netWireButtons(() => netAgain('switch', lead ? n.partner : NET.me.id));
-  if (!lead && guess != null && !FAST) keepBox({ stop: stopOf('together', n.sight), seed: n.seed, guess, end: st.T1, axis: 'xy', partner: n.pname });
+  if (!lead && guess != null && n.peeked) peekNote($('#resBody'), $('#resBody').querySelector('.judges'));
+  else if (!lead && guess != null && !FAST) keepBox({ stop: stopOf('together', n.sight), seed: n.seed, guess, end: st.T1, axis: 'xy', partner: n.pname });
   if (n.logged !== 'switch') { n.logged = 'switch'; rounds.push({ at: Date.now(), what: 'Follow a person, ' + n.pname + (lead ? ', you leading' : '') + (n.sight === 'hidden' ? ', by ear' : ''), res: guess == null ? 'couldn’t tell' : (guess >= cue ? fmt(guess - cue) + ' s late' : fmt(cue - guess) + ' s early') }); saveAll(); }
   strandsInto(st, marks, 'You led', n.pname + ' led', null);
 }
@@ -2622,6 +2662,8 @@ document.addEventListener('click', (e) => {
   if (b.dataset.stop && b.closest('#boardStops')) { const cur = $('#boardSheet').dataset.stop || '1'; boardShow(String(+b.dataset.stop + (+cur > 4 ? 4 : 0))); return; }
   if (b.dataset.bsense && b.closest('#boardSense')) { const cur = $('#boardSheet').dataset.stop || '1'; boardShow(String(baseOf(cur) + (b.dataset.bsense === 'listen' ? 4 : 0))); return; }
   if (b.id === 'boardPlay') { boardPlay(); return; }
+  if (b.id === 'peek') { if (R) { R.peeked = true; peekReset(); drawMini(whenV); } return; }
+  if (b.dataset.nudge && R && app.state === 'answer') { setWhen((whenV == null ? R.tEnd / 2 : whenV) + 0.1 * (+b.dataset.nudge)); return; }
   if (b.hasAttribute('data-open-who')) { Snd.wake(); whoOpenSheet(); return; }
   if (b.id === 'whoGo') { Snd.wake(); whoStart(); return; }
   if (b.id === 'whoFriends') { whoFriends(); return; }
@@ -3279,6 +3321,7 @@ function frame(now) {
   else if (app.state === 'net' && NR) { stepNet(now); if (app.state === 'net') drawNet(now); }
   else if (app.state === 'who' && WG) { stepWho(now); if (app.state === 'who') drawWho(now); }
   else if (bg) { ctx.drawImage(bg, 0, 0, W, H); }
+  clockTick();
 }
 function start(data) {
   loadAll(data);
