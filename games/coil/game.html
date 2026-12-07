@@ -121,6 +121,10 @@ beach-here { display: block; margin: 8px 0; }
 @media (max-width: 400px) { .set { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { #count { text-shadow: none; } }
 </style>
+<style>
+/* the lobby on the start card (games/lobby.js, lane multiplayer-flow.1) */
+#lbFront .lb-front{margin:12px 0 4px}
+</style>
 </head>
 <body>
 <canvas id="gl" aria-label="The universe"></canvas>
@@ -145,6 +149,7 @@ beach-here { display: block; margin: 8px 0; }
     <p class="lede">Every cell you pass becomes a glass block behind you. Ride beside blocks to go faster: one side faster, two faster still, four, down a tube, fastest. Ride out of one face of the universe and you come in at the opposite one.</p>
     <p class="keys" id="keys"></p>
     <label class="name">Riding as <input id="name" maxlength="32" autocomplete="nickname" placeholder="your name" spellcheck="false"></label>
+    <div id="lbFront"></div>
     <div class="go">
       <button class="btn main" id="bToday" type="button">Today's ride<small id="todayWords">The day's universe, the same for everyone. Two minutes, on the board.</small></button>
       <button class="btn" id="bFree" type="button">Free ride<small>Your own universe, no clock, computer riders if you want them.</small></button>
@@ -199,6 +204,8 @@ beach-here { display: block; margin: 8px 0; }
 <script src="https://beach.happyseaurchin.com/button/voice.js"></script>
 <script src="https://beach.happyseaurchin.com/button/game.js" data-game="coil"></script>
 <script src="https://beach.happyseaurchin.com/button/room.js" data-game="coil"></script>
+<script src="/games/patchwork.js"></script>
+<script src="/games/lobby.js"></script>
 <script>
 /* Coil — the simulation alone (keel, 23 November 2026, for David).
  *
@@ -1788,7 +1795,7 @@ function showEnd(why, s, beside) {
   $('eNote').textContent = ride.kind === 'today' ? (g ? '' : 'Your best today is kept on this device.') : ride.kind === 'together' ? (W.phase === 'over' ? '' : 'The others ride on behind this card.') : 'A free ride is yours alone; today\'s ride is the one on the board.';
   $('eBoard').innerHTML = '';
   if (onBoard) boardInto($('eBoard'));
-  $('bAgain').textContent = ride.kind === 'together' ? 'Back to the room' : 'Ride again';
+  $('bAgain').textContent = ride.kind === 'together' ? (LOBBY ? 'Back' : 'Back to the room') : 'Ride again';
   show('end', true);
 }
 $('bAgain').addEventListener('click', () => { if (ride && ride.kind === 'together') backToRoom(); else startRide(ride ? ride.kind : 'today'); });
@@ -1814,6 +1821,7 @@ $('bKeep').addEventListener('click', () => {
 });
 function toMenu() {
   clearTimeout(endTimer);
+  if (LOBBY && LOBBY.joined() && (NET.on || mode === 'online')) { leaveOnline(true); return; }
   if (NET.on) leaveOnline(true);
   for (const id of ['end', 'pause', 'lobby']) show(id, false);
   attract(); show('start', true); boardInto($('board'));
@@ -1932,7 +1940,12 @@ function plan() {
   const all = [{ id, name: clean($('name').value) || SET.name || 'rider' }].concat(free.map(p => ({ id: p.id, name: clean(p.name) || 'rider' })))
     .sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, 8);
   const base = { v: S.VERSION, match: 'live-' + Date.now().toString(36) + '-' + String(id).slice(0, 4), players: all.map((p, i) => ({ id: p.id, name: p.name, seat: i })) };
-  if (($('lWhich') || {}).value === 'today') { const day = today(); return Object.assign(base, { kind: 'today', day, set: S.codeOf(dayKnown(day)), bots: 0 }); }
+  const which = LOBBY ? LOBBY.settings().which : ($('lWhich') || {}).value, wd = LOBBY && LOBBY.world();
+  if (wd && wd.on && wd.tile >= 0) {   // in the world: the group's tile, a universe of its own, on today's settings or the free ride's
+    const day = today(), law = which === 'today' ? dayKnown(day) : freeLaw();
+    return Object.assign(base, { kind: 'world', law, seed: 'world:' + wd.tile + ':' + day, tile: wd.tile, size: wd.w + 'x' + wd.h, bots: which === 'today' ? 0 : Math.max(0, Math.min(SET.bots, 8 - all.length)) });
+  }
+  if (which === 'today') { const day = today(); return Object.assign(base, { kind: 'today', day, set: S.codeOf(dayKnown(day)), bots: 0 }); }
   return Object.assign(base, { law: freeLaw(), bots: Math.max(0, Math.min(SET.bots, 8 - all.length)) });
 }
 customElementsReady();
@@ -1975,7 +1988,8 @@ function startOnline(p) {
     humans.forEach((q, i) => { W.seats[i].handle = W.riders[i].handle = clean(q.name) || 'rider'; });
   } else {
     const seats = humans.map(q => ({ handle: clean(q.name) || 'rider', bot: false })).concat(Array.from({ length: Math.max(0, Math.min(+p.bots || 0, 8 - humans.length)) }, () => ({ bot: true })));
-    W = S.createWorld(safeLaw(p.law), seats, match);
+    const tileSeed = p.kind === 'world' && /^world:\d{1,3}:\d{10}$/.test(String(p.seed)) ? String(p.seed) : '';
+    W = S.createWorld(safeLaw(p.law), seats, tileSeed || match);
   }
   NET = { on: true, joined: true, match, log: together ? [] : null, heard: {}, remote: [], upTo: {}, seatOf: {}, names: {}, pending: [], out: [], sentAt: 0, waiting: 0, mine: {}, theirs: {}, desync: false, myId: id, sent: 0, n: 0, said: [], maxN: {}, nextQ: {}, held: {} };
   humans.forEach((q, i) => { NET.seatOf[q.id] = i; NET.names[q.id] = q.name; if (q.id !== id) { NET.remote.push(q.id); NET.upTo[q.id] = -1; } });
@@ -1983,7 +1997,8 @@ function startOnline(p) {
   ride = together ? { kind: 'together', day: String(p.day), set: S.setOfCode(p.set), n: humans.length, names: humans.map(q => clean(q.name) || 'rider'), moves: [], steps: 0, over: false } : null; paused = false; crashCam = 0; shards.length = 0;
   CAM.set = false; prevHead = curHead = null; acc = 0; last = performance.now();
   for (const s of ['start', 'end', 'pause', 'lobby']) show(s, false);
-  chrome(true); banner(together ? 'Today\'s universe, together' : 'Round 1', together ? ride.names.join(' · ') : wins());
+  if (LOBBY) LOBBY.phase('play');
+  chrome(true); banner(together ? 'Today\'s universe, together' : p.kind === 'world' ? 'Tile ' + ((+p.tile || 0) + 1) + ' of the world' : 'Round 1', together ? ride.names.join(' · ') : wins());
   for (const x of takeEarly(NET.match)) onNet(x);   // what the others said before this page's start fired
   flush(true);
 }
@@ -2061,6 +2076,7 @@ function checkStep(tick, h, from) {
   if (NET.mine[tick] != null && NET.mine[tick] !== h) NET.desync = true;
 }
 function leaveOnline(quiet) {
+  if (LOBBY && LOBBY.joined()) { clearTimeout(endTimer); quitMatch(); for (const id of ['end', 'pause', 'lobby']) show(id, false); attract(); LOBBY.show(); return; }   // the last word, and back to the lobby: the game is not left
   quitMatch(); leaveRoomSoon();   // the last word, then the room (leaveRoomSoon)
   if (!quiet) toMenu();
 }
@@ -2084,6 +2100,7 @@ function togetherWith() {   // the riders heard riding this match with you: a se
 function backToRoom() {
   clearTimeout(endTimer); quitMatch();
   for (const id of ['end', 'pause']) show(id, false);
+  if (LOBBY && LOBBY.joined()) { attract(); LOBBY.show(); return; }
   attract(); show('lobby', true); lobbyWords();
 }
 setInterval(() => {   // who the world is waiting for, and a world that has come apart
@@ -2120,9 +2137,49 @@ for (const [id, key] of [['sSize', 'size'], ['sTrail', 'trail'], ['sBots', 'bots
   $(id).addEventListener('change', () => { SET[key] = +$(id).value; put(key, String(SET[key])); freeSync(); });
 }
 $('bFreeGo').addEventListener('click', () => startRide('free'));
+/* THE THREE PHASES AND THE PATCHWORK WORLD (7 Dec 2026, lane multiplayer-flow.1; games/lobby.js, games/patchwork.js, at
+ * David's 'Forage will scale in this patchwork way, I think. And coil … Go ahead and implement'): Ride online on the start
+ * card; the lobby (who is here, Invite, Code, the ride, today's universe or the free ride's settings, cycling, Join an
+ * open game, World, Ride); then the ride. In the world a group rides its own tile, a universe of its own drawn from the
+ * tile and the day, and every group stands on the world's map. Rides there are rounds, never kept on the board. */
+var LOBBY = null, lobbyMe = null;   // var, not let: functions above read it, before this line has run if ever they are called early
+function rideWords() { if (mode === 'online' && NET.on && W) { const alive = W.riders ? W.riders.filter(r => r.alive).length : 0; return 'riding, ' + alive + ' in the universe'; } return 'waiting to ride'; }
+function makeLobby() {
+  if (!window.GameLobby || LOBBY || !$('lbFront')) return;
+  try { if (!localStorage.getItem('lobby.name') && SET.name) localStorage.setItem('lobby.name', SET.name); } catch (e) {}
+  LOBBY = window.GameLobby.make({
+    game: GAME, title: 'Coil', thing: 'rider', play: 'Ride', max: 8, needReady: false,
+    settings: [{ id: 'which', label: 'The ride', choices: [['today', 'Today’s universe'], ['free', 'Free-ride settings']], def: 'today',
+      note: (v) => v === 'today' ? 'everyone here rides today’s universe at once; it goes on the board marked together.' : 'one universe on the free-ride settings of whoever starts, computer riders in the seats left over, in rounds.' }],
+    world: { game: GAME, state: rideWords },
+    inviteText: 'Ride Coil with me: one universe, snake in a three-torus.',
+    theme: { '--lb-bg': 'rgba(7,12,25,.96)', '--lb-ink': 'var(--ink)', '--lb-mute': 'var(--muted)', '--lb-line': 'var(--rule2)', '--lb-chip': 'rgba(130,170,255,.08)', '--lb-accent': 'var(--gold)', '--lb-on': '#04070d', '--lb-disp': 'var(--display)', '--lb-font': 'var(--body)' },
+    front: { into: $('lbFront'), label: 'Ride online', small: 'with friends, in one universe' },
+    status: () => {
+      let busy = 0; try { busy = (room().peers() || []).filter(p => BUSY[p.id] > Date.now() - 2500).length; } catch (e) { busy = 0; }
+      return busy ? { line: busy + (busy === 1 ? ' is' : ' are') + ' riding: they join the next start when they are back' } : null;
+    },
+    onPlay: () => { const R = room(); if (!R || !NET.joined) return; audioInit(); const p = plan(); if (p) R.start({ in: 3000, body: p }); },
+    onPhase: (ph) => {
+      if (ph === 'invite') { for (const id of ['start', 'end', 'pause', 'lobby']) show(id, false); return; }
+      if (ph === 'front') { NET.joined = false; NET.myId = null; for (const id of ['end', 'pause', 'lobby']) show(id, false); attract(); show('start', true); boardInto($('board')); }
+    },
+    onChange: () => {
+      if (!LOBBY) return;
+      const id = LOBBY.joined() ? LOBBY.me() : null;
+      if (id && id !== lobbyMe) { lobbyMe = id; NET.joined = true; NET.myId = id; wire(); }   // Coil's own room is the lobby's
+      if (!id) lobbyMe = null;
+      const nm = LOBBY.name(); if (nm && nm !== SET.name) { SET.name = nm; put('name', nm); $('name').value = nm; }
+    }
+  });
+  $('bTogether').hidden = true;
+}
+$('name').addEventListener('change', () => { if (LOBBY && LOBBY.rename) LOBBY.rename($('name').value); });
 function plugsCame() {
-  $('bTogether').hidden = !room();
+  makeLobby();
+  $('bTogether').hidden = !room() || !!LOBBY;
   if (room()) wire();
+  if (LOBBY && LOBBY.drawFront) LOBBY.drawFront();
   withDay(rideDay(), () => { $('todayWords').textContent = dayWords(dayKnown(rideDay())); boardInto($('board')); });
   if (rideDay() !== today()) readDay(today());
   if (!SET.name && plug() && plug().name) { try { const n = clean(plug().name()); if (n) $('name').value = n; } catch (e) {} }
@@ -2130,7 +2187,7 @@ function plugsCame() {
 
 /* for a look under the hood, and for the page's own checks; nothing here writes the world */
 window.coil = { sim: S, get world() { return W; }, set world(v) {}, get mode() { return mode; }, get ride() { return ride; },
-  startRide, input, brake, cycleView, toMenu, startOnline, plan, get net() { return NET; }, set net(v) {}, get set() { return SET; }, lastLine: () => lastLine, lastProof: () => lastProof };
+  startRide, input, brake, cycleView, toMenu, startOnline, plan, lobby: () => LOBBY, get net() { return NET; }, set net(v) {}, get set() { return SET; }, lastLine: () => lastLine, lastProof: () => lastProof };
 
 keysText(); soundLabel(); invertLabel(); viewLabel(); freeSync();
 if (gl) { attract(); requestAnimationFrame(frame); }
