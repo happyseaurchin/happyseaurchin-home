@@ -1,0 +1,597 @@
+/* games/lobby.js — PLAY TOGETHER IN THREE PHASES: online, invite, play (7 Dec 2026, lane multiplayer-flow.1, at David's
+ * word: 'Phase should be: online, invite, play … Dispense with words like room, and code words … when someone taps on the
+ * URL, they go into the game, online, invite and into the play phase immediately. Clear delineation of players present.').
+ * One way in for every live game hosted at /games/<game>, so a player always knows which of the three they are in and
+ * friends always end up in the same game. A plain script loaded inside the game's sandbox as /games/lobby.js (the header's
+ * script-src 'self', as /games/world.js is), defining window.GameLobby; it speaks only through the beach's room plug
+ * (window.beachRoom, button/room.js), which it needs loaded first.
+ *
+ *   ONLINE   the front screen's one big button, 'Play online': the player is put straight into a game of their own (a
+ *            fresh code, the room plug's pool:<game>:<code>, a room by link that is never split), and its address is
+ *            the game's own with ?with=<code> (the site's frame is told, so a reload, a link copied from the address bar
+ *            or the drawer's Send the link all land in the same game).
+ *   INVITE   the lobby: Invite (the phone's share sheet, else the link copied), Code (the code shown to copy or say, and
+ *            a box for a friend's), who is here (each player by name and colour, ● ready, ◌ still connecting, grouped by
+ *            what they play: Tank's tanks), the game's own settings as buttons that cycle (shared by everyone here, the
+ *            last change winning), the hidden ones under 'more', the player's own name and their group's name to edit in
+ *            place, Join (an open game with whoever drops in: the room plug's pool:<game>, a full one seating the
+ *            next in :2, :3), and Play.
+ *   PLAY     Play starts the round on every phone at once (the game's own start, carried by beachRoom.start), with
+ *            everyone here; a player still connecting is waited for a few seconds and then left to the next round.
+ *
+ * A LINK LANDS IN THE GAME: a page opened at ?with=<code> goes online into that game at once, never through the front
+ * screen; ?join=1 into an open game. The number of players is never a setting: it is whoever turns up.
+ *
+ *   const lobby = GameLobby.make({
+ *     game, title, thing,                 the game's name (pool:<game>), its title, what one plays ('tank', 'bird')
+ *     play: 'Play',                       the main act's word
+ *     max: 12,                            an open game holds this many; the next is opened beside it
+ *     settings: [{ id, label, choices: [[value, label], …], def, note, hidden, show(settings, players) }],
+ *     groups(players, settings) → [{ key, team, name, color, ids }],   who plays with whom (optional)
+ *     pick: true,                         a tap on a group moves you into it (when groups())
+ *     nameGroups: true,                   a group's name is edited in place, for everyone
+ *     needReady: true,                    Play waits for everyone to be joined directly
+ *     onPlay({ players, settings, groups }),   the game starts its round (and calls beachRoom.start)
+ *     status() → { line, play },          the game's word on the lobby (a round on, a sky flying)
+ *     onLeave(), onChange(), front: { into: element, extras: [{ label, small, act, pressed }] }, theme: { … }
+ *   });
+ *   lobby.online(code?) · lobby.dropIn() · lobby.leave() · lobby.show() · lobby.hide() · lobby.phase(p)
+ *   lobby.players() · lobby.settings() · lobby.name() · lobby.nameOf(id) · lobby.float(text) · lobby.drawFront()
+ *
+ * Its words go behind 'more ▾ → show the words' (ways:low-word): with them closed the lobby is buttons, a name and the
+ * players, one screen; open, a line under each says what it does. Its own note is docs/pages/games-lobby-js.md. */
+(function () {
+  'use strict';
+  if (window.GameLobby) return;
+  var CODE_OK = /^[a-z0-9][a-z0-9-]{0,31}$/;
+  var A = ['amber', 'brisk', 'calm', 'dusk', 'early', 'fern', 'gold', 'high', 'iron', 'jade', 'kind', 'late', 'misty', 'north', 'oak', 'quiet'];
+  var B = ['heron', 'wren', 'finch', 'kite', 'rook', 'swift', 'tern', 'owl', 'crane', 'lark', 'plover', 'curlew', 'dunlin', 'merlin', 'raven', 'swallow'];
+  var pickOf = function (a) { return a[Math.floor(Math.random() * a.length)]; };
+  var cap = function (s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+  function makeCode() { return pickOf(A) + '-' + pickOf(B) + '-' + (10 + Math.floor(Math.random() * 90)); }
+  function makeName() { return cap(pickOf(A)) + ' ' + cap(pickOf(B)); }
+  function codeOf(v) { v = String(v || '').trim().toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-+/, '').slice(0, 32).replace(/-+$/, ''); return CODE_OK.test(v) ? v : ''; }
+  function nameOk(v) { return String(v || '').replace(/[^a-z0-9_\s-]/gi, '').replace(/\s+/g, ' ').trim().slice(0, 24); }
+  function groupNameOk(v) { return String(v || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* private, or past the game's share */ } return null; }
+  var QS = (function () { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
+  var WITH_AT_LOAD = codeOf(QS.get('with'));   // the room plug reads ?with once, as it loads: a page opened at one can only leave it for an open game by a reload
+  var FRAMED = (function () { try { return window.parent !== window; } catch (e) { return true; } })();
+  var TO = (function () { try { return new URL(location.href).origin; } catch (e) { return '*'; } })();
+
+  var CSS = [
+    '.lb,.lb-front,.lb-float{--lb-bg:rgba(11,17,32,.97);--lb-ink:#eef2fb;--lb-mute:#a9b6d6;--lb-line:rgba(169,182,214,.24);--lb-chip:rgba(255,255,255,.06);--lb-accent:#ffcf7a;--lb-on:#1d1404;--lb-disp:"Josefin Sans",Inter,system-ui,sans-serif;--lb-font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}',
+    '.lb{position:fixed;left:0;right:0;bottom:0;z-index:30;max-height:94vh;max-height:94dvh;overflow:auto;box-sizing:border-box;background:var(--lb-bg);color:var(--lb-ink);font:15px/1.4 var(--lb-font);border-top:1px solid var(--lb-line);border-radius:22px 22px 0 0;padding:14px max(16px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));transition:transform .28s ease,opacity .28s ease;touch-action:pan-y;-webkit-user-select:none;user-select:none}',
+    '.lb *,.lb-front *{box-sizing:border-box}',
+    '.lb.lb-off{transform:translateY(105%);opacity:0;pointer-events:none}',
+    '@media (max-width:759px){.lb{padding-left:max(30px,env(safe-area-inset-left))}}',
+    '@media (min-width:760px){.lb{left:50%;right:auto;width:600px;margin-left:-300px;bottom:24px;border-radius:22px;border:1px solid var(--lb-line)}}',
+    '.lb button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}',
+    '.lb button:focus-visible,.lb-front button:focus-visible{outline:2px solid var(--lb-accent);outline-offset:2px}',
+    '.lb-bar{display:flex;align-items:center;gap:8px}',
+    '.lb-bar h2{flex:1 1 auto;margin:0;font:600 26px/1.05 var(--lb-disp);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.lb-sm{min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--lb-line);background:transparent;font-size:14px;flex:none}',
+    '.lb-x{width:40px;height:40px;border-radius:50%;border:1px solid var(--lb-line);background:transparent;font-size:20px;line-height:1;flex:none;display:grid;place-items:center;padding:0}',
+    '.lb-steps{display:flex;gap:6px;list-style:none;margin:10px 0 12px;padding:0;counter-reset:lbs}',
+    '.lb-steps li{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;line-height:1.1;color:var(--lb-mute);padding:6px 4px;border-radius:999px;border:1px solid var(--lb-line);white-space:nowrap}',
+    '.lb-steps li::before{counter-increment:lbs;content:counter(lbs);display:grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1px solid currentColor;font-size:11px;flex:none}',
+    '.lb-steps li.lb-done{color:var(--lb-ink)}',
+    '.lb-steps li.lb-done::before{content:"\\2713";background:var(--lb-accent);color:var(--lb-on);border-color:transparent;font-weight:700}',
+    '.lb-steps li.lb-now{background:var(--lb-accent);color:var(--lb-on);border-color:transparent;font-weight:600}',
+    '.lb-row{display:grid;gap:8px;margin-top:8px}',
+    '.lb-row.lb-two{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}',
+    '.lb-plate{min-height:58px;border-radius:16px;border:1px solid var(--lb-line);background:var(--lb-chip);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:7px 10px;text-align:center;width:100%}',
+    '.lb-plate b{font:600 19px/1.1 var(--lb-disp);letter-spacing:-.01em}',
+    '.lb-plate small{font-size:12.5px;line-height:1.25;color:var(--lb-mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.lb-plate.lb-hi{border:2px solid var(--lb-accent)}',
+    '.lb-plate.lb-hi b{color:var(--lb-accent)}',
+    '.lb-plate.lb-main{background:var(--lb-accent);color:var(--lb-on);border-color:transparent;min-height:64px}',
+    '.lb-plate.lb-main b{font-size:22px}',
+    '.lb-plate.lb-main small{color:inherit;opacity:.78}',
+    '.lb-plate[disabled]{opacity:.5;cursor:default}',
+    '.lb-plate[aria-pressed=true]{border-color:var(--lb-accent)}',
+    '.lb-box{margin-top:8px;padding:10px 12px;border-radius:14px;border:1px solid var(--lb-line);background:rgba(255,255,255,.03)}',
+    '.lb-code{font:600 24px/1.2 var(--lb-disp);letter-spacing:.02em;margin:0;text-align:center;-webkit-user-select:all;user-select:all;overflow-wrap:anywhere}',
+    '.lb-form{display:flex;gap:6px;margin-top:8px}',
+    '.lb-in{flex:1 1 auto;min-width:0;min-height:42px;padding:8px 12px;border-radius:12px;border:1px solid var(--lb-line);background:rgba(0,0,0,.25);color:inherit;font:inherit;font-size:16px;-webkit-user-select:text;user-select:text;touch-action:manipulation}',
+    '.lb-btn{min-height:42px;padding:8px 14px;border-radius:12px;border:1px solid var(--lb-line);background:var(--lb-chip);flex:none}',
+    '.lb-btn.lb-main{background:var(--lb-accent);color:var(--lb-on);border-color:transparent;font-weight:600}',
+    '.lb-here{margin-top:10px}',
+    '.lb-count{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;font-size:13px;color:var(--lb-mute)}',
+    '.lb-count b{font:600 20px/1 var(--lb-disp);color:var(--lb-ink)}',
+    '.lb-groups{display:grid;gap:6px}',
+    '.lb-g{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center;padding:8px 10px;border-radius:14px;border:1px solid var(--lb-line);background:var(--lb-chip);text-align:left;width:100%}',
+    '.lb-g.lb-mine{border-color:var(--c)}',
+    '.lb-g>i{grid-row:1/3;width:16px;height:16px;border-radius:50%;background:var(--c);display:block}',
+    '.lb-gname{font-weight:600;font-size:15px;line-height:1.2;color:var(--c);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    'input.lb-gname{background:transparent;border:0;border-bottom:1px dashed var(--lb-line);padding:0 0 1px;margin:0;font:inherit;font-weight:600;color:var(--c);flex:1 1 auto;min-width:0;-webkit-user-select:text;user-select:text;touch-action:manipulation}',
+    '.lb-gwrap{display:flex;align-items:center;gap:6px;min-width:0}',
+    '.lb-pen{font-style:normal;font-size:13px;color:var(--lb-mute);flex:none}',
+    '.lb-who{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:14px;line-height:1.35}',
+    '.lb-p{white-space:nowrap;display:inline-flex;align-items:center;gap:5px}',
+    '.lb-p::before{content:"";width:7px;height:7px;border-radius:50%;background:#7fd88f;flex:none}',
+    '.lb-p.lb-wait{color:var(--lb-mute)}',
+    '.lb-p.lb-wait::before{background:transparent;border:1.5px solid var(--lb-mute);width:5px;height:5px}',
+    '.lb-p.lb-self{font-weight:600}',
+    'input.lb-me{background:transparent;border:0;border-bottom:1px dashed var(--lb-mute);color:inherit;font:inherit;font-weight:600;padding:0 0 1px;margin:0;width:9.5em;max-width:60vw;-webkit-user-select:text;user-select:text;touch-action:manipulation}',
+    '.lb-tap{font-size:12px;color:var(--lb-mute);margin:2px 0 0}',
+    '.lb-sets{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}',
+    '.lb-set{flex:1 1 0;min-width:0;min-height:46px;border-radius:14px;border:1px solid var(--lb-line);background:var(--lb-chip);padding:6px 10px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:600}',
+    '.lb-set span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.lb-set i{font-style:normal;color:var(--lb-accent);font-size:16px;flex:none}',
+    '.lb-set small{display:block;font-weight:400;font-size:11.5px;color:var(--lb-mute)}',
+    '.lb-more{display:grid;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--lb-line)}',
+    '.lb-more .lb-set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;text-align:left}',
+    '.lb-more .lb-set>span{white-space:normal}',
+    '.lb-more .lb-set>span:last-child{white-space:nowrap;text-align:right}',
+    '.lb-more .lb-set small{display:none}',
+    '.lb.lb-words .lb-more .lb-set small{display:block}',
+    '.lb-w{display:none;margin:4px 2px 0;font-size:12.5px;line-height:1.4;color:var(--lb-mute)}',
+    '.lb.lb-words .lb-w{display:block}',
+    '.lb-float{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-8px);z-index:60;max-width:min(92vw,520px);padding:10px 16px;border-radius:14px;background:var(--lb-bg);color:var(--lb-ink);border:1px solid var(--lb-accent);font:15px/1.35 var(--lb-font);text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;box-shadow:0 8px 30px rgba(0,0,0,.45)}',
+    '.lb-float.lb-show{opacity:1;transform:translate(-50%,0)}',
+    '.lb-front{margin:0 0 6px}',
+    '.lb-front .lb-steps{margin:0 0 10px}',
+    '.lb-front .lb-plate{color:inherit;font:inherit}',
+    '.lb-front .lb-plate.lb-main{color:var(--lb-on)}',
+    '.lb-front .lb-row{margin-top:8px}',
+    '.lb-front .lb-row.lb-extras{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}',
+    '.lb-front .lb-plate:not(.lb-main){min-height:50px}',
+    '.lb-front .lb-plate:not(.lb-main) b{font-size:17px}'
+  ].join('\n');
+
+  function make(cfg) {
+    cfg = cfg || {};
+    var R = function () { return window.beachRoom || null; };
+    /* the room plug may load after this page's own script (a deferred tag, as Migration's): wait for it, ten seconds */
+    function whenRoom() {
+      if (R()) return Promise.resolve(R());
+      return new Promise(function (ok) {
+        var t0 = Date.now();
+        (function look() { if (R()) { ok(R()); drawFront(); return; } if (Date.now() - t0 > 10000) { ok(null); return; } setTimeout(look, 100); })();
+      });
+    }
+    var GAME = String(cfg.game || (R() && R().game) || 'game');
+    var TITLE = cfg.title || GAME, THING = cfg.thing || 'player', PLAY = cfg.play || 'Play', MAX = cfg.max > 1 ? Math.floor(cfg.max) : 12;
+    var DEFS = (cfg.settings || []).filter(Boolean);
+    var K = 'lobby.';   // inside the game's storage, which the site's frame keeps as games:<game>:lobby.*
+
+    /* ---------- state ---------- */
+    var S = {
+      phase: 'front', kind: '', code: '', room: '', me: null, joined: false, joining: false, failed: '',
+      name: nameOk(store(K + 'name')) || '', names: {}, picks: {}, pick: null,
+      sets: {}, v: 0, words: store(K + 'words') === '1', more: false, codeOpen: false, waiting: null, arrived: false, lastCount: 0
+    };
+    if (!S.name) {
+      var voiced = '';
+      try { voiced = nameOk((window.beachGame && window.beachGame.name && window.beachGame.name()) || (window.beachVoice && window.beachVoice.name && window.beachVoice.name()) || ''); } catch (e) { voiced = ''; }
+      S.name = voiced && !/^guest-\d+$/i.test(voiced) ? voiced : makeName();
+      store(K + 'name', S.name);
+    }
+    var saved = {}; try { saved = JSON.parse(store(K + 'sets') || '{}') || {}; } catch (e) { saved = {}; }
+    DEFS.forEach(function (d) { var ok = d.choices.some(function (c) { return c[0] === saved[d.id]; }); S.sets[d.id] = ok ? saved[d.id] : d.def; });
+    S.sets.names = {};
+
+    /* ---------- the sheet ---------- */
+    if (!document.getElementById('lb-style')) { var st = document.createElement('style'); st.id = 'lb-style'; st.textContent = CSS; document.head.appendChild(st); }
+    var el = document.createElement('div');
+    el.className = 'lb lb-off'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', TITLE + ': play online');
+    el.innerHTML = '<div class="lb-bar"><h2></h2><button type="button" class="lb-sm" data-a="more" aria-expanded="false">more ▾</button><button type="button" class="lb-x" data-a="leave" aria-label="Leave, back to the start">×</button></div>'
+      + '<ol class="lb-steps" aria-label="Where you are"><li data-s="online">Online</li><li data-s="invite">Invite</li><li data-s="play">Play</li></ol>'
+      + '<div class="lb-more" hidden></div>'
+      + '<div class="lb-row lb-two"><button type="button" class="lb-plate lb-hi" data-a="invite"><b>Invite</b><small></small></button><button type="button" class="lb-plate" data-a="code" aria-expanded="false"><b>Code</b><small></small></button></div>'
+      + '<p class="lb-w" data-w="invite"></p>'
+      + '<div class="lb-box lb-codebox" hidden><p class="lb-code"></p><div class="lb-form"><button type="button" class="lb-btn" data-a="copy">Copy the link</button></div><div class="lb-form"><input class="lb-in" data-in="code" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="a friend’s code" aria-label="A friend’s code"><button type="button" class="lb-btn lb-main" data-a="go">Go</button></div></div>'
+      + '<div class="lb-here"><p class="lb-count" aria-live="polite"></p><div class="lb-groups"></div><p class="lb-w" data-w="here"></p></div>'
+      + '<div class="lb-sets"></div><p class="lb-w" data-w="sets"></p>'
+      + '<div class="lb-row lb-two"><button type="button" class="lb-plate lb-main" data-a="play"><b></b><small></small></button><button type="button" class="lb-plate" data-a="join"><b></b><small></small></button></div>'
+      + '<p class="lb-w" data-w="play"></p>';
+    document.body.appendChild(el);
+    var fl = document.createElement('div'); fl.className = 'lb-float'; fl.setAttribute('aria-live', 'polite'); document.body.appendChild(fl);
+    var q = function (s) { return el.querySelector(s); };
+    q('h2').textContent = TITLE;
+    if (cfg.theme) Object.keys(cfg.theme).forEach(function (k) { [el, fl].forEach(function (x) { x.style.setProperty(k, cfg.theme[k]); }); });
+    if (S.words) el.classList.add('lb-words');
+    /* the game's own keys never take a letter typed here (Tank's Q, A, P, L …) */
+    ['keydown', 'keyup', 'keypress'].forEach(function (t) { el.addEventListener(t, function (e) { if (e.target && e.target.tagName === 'INPUT') e.stopPropagation(); }); });
+
+    function float(t, ms) {
+      fl.textContent = t || ''; fl.classList.toggle('lb-show', !!t);
+      clearTimeout(float.t); if (t) float.t = setTimeout(function () { fl.classList.remove('lb-show'); }, ms || 3200);
+    }
+
+    /* ---------- the address: the site's frame keeps ?with=<code> (or ?join=1) on the game's address ---------- */
+    function tellFrame() {
+      if (!FRAMED) return;
+      var m = { bridge: 'games', game: GAME, op: 'with', value: S.kind === 'bubble' ? S.code : '', join: S.kind === 'drop' };
+      try { window.parent.postMessage(m, TO); } catch (e) { /* not framed by the site */ }
+    }
+    function linkNow() {
+      var h = R(); if (!h || !h.link) return '';
+      if (S.kind === 'bubble') return h.link(S.code);
+      try { var u = new URL(h.link('x')); u.searchParams.delete('with'); u.searchParams.set('join', '1'); return u.toString(); } catch (e) { return ''; }
+    }
+
+    /* ---------- who is here ---------- */
+    function players() {
+      var h = R(), out = [];
+      if (S.joined && S.me) out.push({ id: S.me, name: S.name, me: true, ready: true, pick: S.pick });
+      if (h && S.joined) h.peers().forEach(function (p) {
+        if (p.status === 'gone') return;
+        out.push({ id: p.id, name: nameOk(S.names[p.id]) || nameOk(p.name) || 'someone', me: false, ready: !!p.direct, pick: S.picks[p.id] == null ? null : S.picks[p.id] });
+      });
+      return out;
+    }
+    function nameOf(id) { if (id === S.me) return S.name; var p = players().filter(function (x) { return x.id === id; })[0]; return p ? p.name : 'someone'; }
+    function groups(ps) { return cfg.groups ? cfg.groups(ps || players(), settings()) : null; }
+    function canPick() { try { return typeof cfg.pick === 'function' ? !!cfg.pick(settings()) : !!cfg.pick; } catch (e) { return false; } }
+    function settings() { var o = {}; Object.keys(S.sets).forEach(function (k) { o[k] = k === 'names' ? Object.assign({}, S.sets.names) : S.sets[k]; }); return o; }
+
+    /* ---------- what each phone tells the others: its name, its pick, and the game's settings ---------- */
+    function hello(to) {
+      var h = R(); if (!h || !S.joined) return;
+      try { h.send('lb', { nm: S.name, pk: S.pick, v: S.v, s: settings() }, to ? { to: to } : {}); } catch (e) { /* gone */ }
+    }
+    function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+    function heard(m) {
+      if (!m || m.kind !== 'lb' || !m.body || m.from === S.me) return;
+      var b = m.body, was = players().length;
+      if (b.nm != null) S.names[m.from] = nameOk(b.nm);
+      if (due[m.from]) said(m.from);
+      S.picks[m.from] = b.pk == null ? null : String(b.pk);
+      if (b.s && typeof b.v === 'number') {
+        var newer = b.v > S.v || (b.v === S.v && String(m.from) < String(S.me) && !same(b.s, settings()));
+        if (newer) adopt(b.s, b.v);
+      }
+      if (players().length !== was) S.lastCount = 0;
+      draw();
+    }
+    function adopt(s, v) {
+      DEFS.forEach(function (d) { if (s[d.id] != null && d.choices.some(function (c) { return c[0] === s[d.id]; })) S.sets[d.id] = s[d.id]; });
+      S.sets.names = {}; if (s.names && typeof s.names === 'object') Object.keys(s.names).slice(0, 12).forEach(function (k) { var n = groupNameOk(s.names[k]); if (n) S.sets.names[k] = n; });
+      S.v = v; changed();
+    }
+    function setSetting(id, value) {
+      S.sets[id] = value; S.v = Math.max(S.v, 0) + 1;
+      var keep = {}; DEFS.forEach(function (d) { keep[d.id] = S.sets[d.id]; }); store(K + 'sets', JSON.stringify(keep));
+      hello(); changed(); draw();
+    }
+    function changed() { if (cfg.onChange) { try { cfg.onChange(); } catch (e) { /* the game's */ } } }
+
+    var wired = false;
+    function wire() {
+      var h = R(); if (!h || wired) return; wired = true;
+      h.on('peer', function (p) { hello(p.id); arriving(p); draw(); });
+      h.on('direct', function (p) { if (p && p.direct) hello(p.id); draw(); });
+      h.on('gone', function (p) { if (p) { var n = nameOk(S.names[p.id]) || nameOk(p.name); delete S.names[p.id]; delete S.picks[p.id]; if (n && S.phase === 'invite') float(n + ' left'); } draw(); });
+      h.on('message', heard);
+      h.on('host', function () { draw(); });
+    }
+    var due = {};   // arrivals not yet said: said once their phone gives its name, or after three seconds by the name they joined with
+    function arriving(p) {
+      if (!p || !p.id) return;
+      due[p.id] = { name: nameOk(p.name), t: setTimeout(function () { said(p.id); }, 3000) };
+    }
+    function said(id) {
+      var d = due[id]; if (!d) return;
+      clearTimeout(d.t); delete due[id];
+      if (S.phase === 'invite' && !el.classList.contains('lb-off')) float((nameOk(S.names[id]) || d.name || 'Someone') + ' is here');
+    }
+
+    /* ---------- the three phases ---------- */
+    function joinWith(op, kind, code) {
+      S.joining = true; S.kind = kind; S.code = code || ''; phase('invite'); draw();
+      return whenRoom().then(function (h) {
+        if (!h) { S.joining = false; S.failed = 'The game can’t go online from here just now.'; draw(); float(S.failed); return false; }
+        return joinRoom(h, op, kind, code);
+      });
+    }
+    function joinRoom(h, op, kind, code) {
+      S.joining = true; S.joined = false; S.me = null; S.failed = ''; S.kind = kind; S.code = code || ''; S.names = {}; S.picks = {}; S.pick = null; S.waiting = null;
+      /* the settings of a game one makes are one's own (version 0); arriving in a game others hold, theirs are taken
+         (version -1 yields to any), until one is changed here; two arrivals meeting keep the lower id's */
+      S.v = kind === 'bubble' && op.create ? 0 : -1;
+      phase('invite'); draw();
+      var leaving = h.joined && h.joined() ? Promise.resolve(h.leave()).catch(function () {}) : Promise.resolve();
+      return leaving.then(function () {
+        S.joined = false; S.me = null;
+        var j = { name: S.name }; if (op['with']) j['with'] = op['with']; if (op.max) j.max = op.max;
+        return Promise.race([Promise.resolve(h.join(j)), new Promise(function (ok) { setTimeout(function () { ok(null); }, 15000); })]);
+      }).then(function (r) {
+        S.joining = false;
+        if (!r || !r.ok) { S.failed = 'Couldn’t go online: ' + ((r && r.error) || 'the beach did not answer') + '.'; draw(); float(S.failed, 5000); return false; }
+        S.joined = true; S.me = String(r.id); S.room = r.room || '';
+        wire(); tellFrame(); hello(); draw(); changed();
+        return true;
+      }, function () { S.joining = false; S.failed = 'Couldn’t go online: the beach did not answer.'; draw(); return false; });
+    }
+    function online(code) {   // ONLINE: into a game of one's own, or the one a code names
+      var c = codeOf(code);
+      S.arrived = !!c;
+      if (c) return joinWith({ 'with': c }, 'bubble', c);
+      var fresh = makeCode();
+      return joinWith({ 'with': fresh, create: true }, 'bubble', fresh);
+    }
+    function dropIn() {   // JOIN: an open game with whoever drops in
+      if (WITH_AT_LOAD) {   // the room plug keeps the address's own code: an open game is reached by opening the address afresh
+        var url = ''; try { var u = new URL(R().link('x')); u.searchParams.delete('with'); u.searchParams.set('join', '1'); url = u.toString(); } catch (e) { url = ''; }
+        if (url) { var moved = false; try { window.top.location.href = url; moved = true; } catch (e) { moved = false; } if (!moved) { try { var me = new URL(location.href); me.searchParams.delete('with'); me.searchParams.set('join', '1'); location.href = me.toString(); } catch (e) { /* stays */ } } return Promise.resolve(true); }
+      }
+      return joinWith({ max: MAX }, 'drop', '');
+    }
+    function leave() {
+      var h = R();
+      if (h && h.joined && h.joined()) { try { h.leave(); } catch (e) { /* gone already */ } }
+      S.joined = false; S.joining = false; S.me = null; S.kind = ''; S.code = ''; S.names = {}; S.picks = {}; S.waiting = null; S.codeOpen = false; S.more = false;
+      tellFrame(); phase('front'); draw(); changed();
+      if (cfg.onLeave) { try { cfg.onLeave(); } catch (e) { /* the game's */ } }
+    }
+    function phase(p) {
+      var was = S.phase;
+      if (p) S.phase = p;
+      el.classList.toggle('lb-off', S.phase !== 'invite' || !!el.__hidden);
+      drawFront();
+      if (p && p !== was && cfg.onPhase) { try { cfg.onPhase(S.phase, was); } catch (e) { /* the game's */ } }
+      return S.phase;
+    }
+    function show() { el.__hidden = false; phase('invite'); draw(); }
+    function hide() { el.__hidden = true; el.classList.add('lb-off'); }
+
+    /* ---------- PLAY: everyone here, a player still connecting waited for a few seconds ---------- */
+    function play() {
+      if (!S.joined) { if (!S.joining) online(); return; }
+      if (S.waiting) return;
+      var st = cfg.status ? cfg.status() || {} : {};
+      if (st.busy) { float(st.busy); return; }
+      var ps = players(), slow = ps.filter(function (p) { return !p.ready; });
+      if (cfg.needReady === false || !slow.length) { go(ps); return; }
+      S.waiting = { until: Date.now() + 8000 }; draw();
+      (function wait() {
+        if (!S.waiting) return;
+        var now = players(), still = now.filter(function (p) { return !p.ready; });
+        if (!still.length || Date.now() > S.waiting.until) {
+          S.waiting = null;
+          if (still.length) float(still.map(function (p) { return p.name; }).join(', ') + (still.length === 1 ? ' is' : ' are') + ' still connecting: in the next round.', 5000);
+          go(now.filter(function (p) { return p.ready; }));
+          return;
+        }
+        draw(); setTimeout(wait, 300);
+      })();
+    }
+    function go(ps) {
+      draw();
+      if (cfg.onPlay) { try { cfg.onPlay({ players: ps, settings: settings(), groups: groups(ps) }); } catch (e) { float('That didn’t start: ' + ((e && e.message) || e)); } }
+    }
+
+    /* ---------- drawing ---------- */
+    function steps(ol, at) {
+      var order = ['online', 'invite', 'play'], i = order.indexOf(at);
+      Array.prototype.forEach.call(ol.children, function (li, k) { li.className = k < i ? 'lb-done' : k === i ? 'lb-now' : ''; li.setAttribute('aria-current', k === i ? 'step' : 'false'); });
+    }
+    function setText(node, t) { if (node && node.textContent !== t) node.textContent = t; }
+    function editing() { var a = document.activeElement; return !!(a && el.contains(a) && a.tagName === 'INPUT'); }
+    function draw() {
+      if (S.phase === 'front') { drawFront(); return; }
+      steps(q('.lb-steps'), S.joined ? 'invite' : 'online');
+      var ps = players(), n = ps.length, st = cfg.status ? cfg.status() || {} : {};
+      // invite and code
+      setText(q('[data-a=invite] small'), S.joined ? (S.kind === 'drop' ? 'bring a friend here' : 'send the link') : S.joining ? 'going online…' : 'not online');
+      q('[data-a=invite]').disabled = !S.joined;
+      var codeBtn = q('[data-a=code]');
+      codeBtn.disabled = !S.joined; codeBtn.setAttribute('aria-expanded', String(S.codeOpen));
+      setText(q('[data-a=code] small'), S.kind === 'drop' ? 'an open game' : S.codeOpen ? 'hide' : 'show it');
+      var box = q('.lb-codebox'); box.hidden = !S.codeOpen || !S.joined;
+      setText(q('.lb-code'), S.kind === 'drop' ? 'An open game' : S.code);
+      // who is here
+      var count = q('.lb-count');
+      var lead = S.joining ? 'Going online…' : S.failed ? S.failed : !S.joined ? 'Not online' : n === 1 ? (S.arrived ? 'Just you, so far: whoever sent the link will appear here' : S.kind === 'drop' ? 'Just you, so far: whoever drops in appears here' : 'Just you, so far') : '';
+      count.innerHTML = S.joined && n > 1 ? '<b>' + n + '</b> here' + (st.line ? ' · ' + esc(st.line) : '') : esc(lead) + (S.joined && n === 1 && st.line ? ' · ' + esc(st.line) : '');
+      if (!editing()) drawGroups(ps);
+      // settings
+      drawSets(ps);
+      // play and join
+      var pb = q('[data-a=play]');
+      setText(pb.querySelector('b'), S.waiting ? 'Waiting…' : st.play || PLAY);
+      var slow = ps.filter(function (p) { return !p.ready; }).map(function (p) { return p.name; });
+      setText(pb.querySelector('small'), S.waiting ? 'for ' + slow.join(', ') : !S.joined ? '' : st.playLine || (n === 1 ? 'on your own, for now' : 'all ' + n + ' of you'));
+      pb.disabled = !S.joined || !!S.waiting;
+      var jb = q('[data-a=join]');
+      setText(jb.querySelector('b'), S.kind === 'drop' ? 'Own game' : 'Join');
+      setText(jb.querySelector('small'), S.kind === 'drop' ? 'friends only' : 'an open game');
+      jb.disabled = S.joining;
+      // the words, shown
+      setText(q('[data-w=invite]'), S.kind === 'drop' ? 'Invite sends a link to this open game. Code: this is an open game, so there is none to give; a friend’s code takes you to their game.' : 'Invite sends this game’s link: whoever opens it comes straight here, online. Code shows the same game as a few words to copy or say, and takes a friend’s code to go to their game.');
+      setText(q('[data-w=here]'), 'Everyone in this game now, by name. ● ready; ◌ still connecting. Your own name is yours to change' + (cfg.groups ? '; so is the name of your ' + THING + (canPick() ? ', and a tap on another ' + THING + ' moves you into it.' : '.') : '.') + ' How many play is whoever is here.');
+      var shown = DEFS.filter(function (d) { return !d.hidden && visible(d, ps); });
+      setText(q('[data-w=sets]'), shown.map(function (d) { var c = (d.choices.filter(function (x) { return x[0] === S.sets[d.id]; })[0] || [])[1]; return c + ': ' + (typeof d.note === 'function' ? d.note(S.sets[d.id]) : d.note || ''); }).join(' ') + (shown.length ? ' Tap to change it, for everyone here.' : ''));
+      setText(q('[data-w=play]'), (st.play || PLAY) + ' starts the round on every phone here at once. Join leaves this game for an open one, with whoever drops in' + (S.kind === 'drop' ? '; Own game makes you a game of your own again.' : '.'));
+      drawMore(ps);
+      if (n !== S.lastCount) { S.lastCount = n; changed(); }
+    }
+    function visible(d, ps) { try { return !d.show || d.show(settings(), ps); } catch (e) { return true; } }
+    function choiceLabel(d) { var c = d.choices.filter(function (x) { return x[0] === S.sets[d.id]; })[0]; return c ? c[1] : String(S.sets[d.id]); }
+    function cycle(d) { var i = d.choices.findIndex(function (x) { return x[0] === S.sets[d.id]; }); setSetting(d.id, d.choices[(i + 1) % d.choices.length][0]); }
+    function drawSets(ps) {
+      var box = q('.lb-sets'), shown = DEFS.filter(function (d) { return !d.hidden && visible(d, ps); });
+      var sig = shown.map(function (d) { return d.id + '=' + S.sets[d.id]; }).join('&');
+      if (box.__sig === sig) return; box.__sig = sig; box.innerHTML = '';
+      box.hidden = !shown.length;
+      shown.forEach(function (d) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'lb-set';
+        b.setAttribute('aria-label', (d.label ? d.label + ': ' : '') + choiceLabel(d) + ', tap to change');
+        b.innerHTML = '<span>' + esc(choiceLabel(d)) + '</span><i aria-hidden="true">⟳</i>';
+        b.addEventListener('click', function () { cycle(d); });
+        box.appendChild(b);
+      });
+    }
+    function drawMore(ps) {
+      var box = q('.lb-more'); box.hidden = !S.more; q('[data-a=more]').setAttribute('aria-expanded', String(S.more));
+      setText(q('[data-a=more]'), S.more ? 'more ▴' : 'more ▾');
+      if (!S.more) { box.__sig = ''; return; }
+      var hid = DEFS.filter(function (d) { return d.hidden && visible(d, ps); });
+      var sig = hid.map(function (d) { return d.id + '=' + S.sets[d.id]; }).join('&') + '|' + S.words;
+      if (box.__sig === sig) return; box.__sig = sig; box.innerHTML = '';
+      hid.forEach(function (d) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'lb-set';
+        b.innerHTML = '<span>' + esc(d.label || d.id) + (d.note ? '<small>' + esc(typeof d.note === 'function' ? d.note(S.sets[d.id]) : d.note) + '</small>' : '') + '</span><span>' + esc(choiceLabel(d)) + ' <i aria-hidden="true">⟳</i></span>';
+        b.addEventListener('click', function () { cycle(d); });
+        box.appendChild(b);
+      });
+      var w = document.createElement('button'); w.type = 'button'; w.className = 'lb-set'; w.setAttribute('aria-pressed', String(S.words));
+      w.innerHTML = '<span>' + (S.words ? 'Hide the words' : 'Show the words') + '</span>';
+      w.addEventListener('click', function () { S.words = !S.words; store(K + 'words', S.words ? '1' : '0'); el.classList.toggle('lb-words', S.words); draw(); });
+      box.appendChild(w);
+      var l = document.createElement('button'); l.type = 'button'; l.className = 'lb-set';
+      l.innerHTML = '<span>Leave this game</span><span aria-hidden="true">×</span>';
+      l.addEventListener('click', leave);
+      box.appendChild(l);
+    }
+    function drawGroups(ps) {
+      var box = q('.lb-groups'), gs = groups(ps), me = S.me;
+      var sig = JSON.stringify([gs, ps.map(function (p) { return [p.id, p.name, p.ready]; }), S.joined, me, canPick()]);
+      if (box.__sig === sig) return; box.__sig = sig; box.innerHTML = '';
+      if (!S.joined) return;
+      var byId = {}; ps.forEach(function (p) { byId[p.id] = p; });
+      function who(ids, wrap) {
+        ids.slice().sort(function (a, b) { return (b === me) - (a === me); }).forEach(function (id) {
+          var p = byId[id]; if (!p) return;
+          var s = document.createElement('span'); s.className = 'lb-p' + (p.ready ? '' : ' lb-wait') + (p.me ? ' lb-self' : '');
+          if (p.me) {
+            var inp = document.createElement('input'); inp.className = 'lb-me'; inp.value = S.name; inp.maxLength = 24; inp.setAttribute('aria-label', 'Your name'); inp.autocomplete = 'off'; inp.spellcheck = false; inp.setAttribute('enterkeyhint', 'done');
+            inp.addEventListener('click', function (e) { e.stopPropagation(); });
+            inp.addEventListener('change', function () { rename(inp.value); });
+            inp.addEventListener('blur', function () { rename(inp.value); });
+            inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+            s.appendChild(inp);
+            var pen = document.createElement('i'); pen.className = 'lb-pen'; pen.setAttribute('aria-hidden', 'true'); pen.textContent = '✎'; s.appendChild(pen);
+            var y = document.createElement('small'); y.textContent = 'you'; y.style.color = 'var(--lb-mute)'; s.appendChild(y);
+          } else s.textContent = p.name + (p.ready ? '' : ' · connecting');
+          wrap.appendChild(s);
+        });
+      }
+      if (!gs) {
+        var g = document.createElement('div'); g.className = 'lb-who'; who(ps.map(function (p) { return p.id; }), g); box.appendChild(g); return;
+      }
+      gs.forEach(function (gr) {
+        var mine = gr.ids.indexOf(me) >= 0;
+        var row = document.createElement(canPick() && !mine ? 'button' : 'div'); if (row.tagName === 'BUTTON') { row.type = 'button'; row.setAttribute('aria-label', 'Move to ' + gr.name); }
+        row.className = 'lb-g' + (mine ? ' lb-mine' : ''); row.style.setProperty('--c', gr.color || 'var(--lb-accent)');
+        row.innerHTML = '<i aria-hidden="true"></i>';
+        var nm;
+        if (cfg.nameGroups && mine) {
+          nm = document.createElement('input'); nm.className = 'lb-gname'; nm.value = gr.name; nm.maxLength = 24; nm.setAttribute('aria-label', 'The name of your ' + THING); nm.autocomplete = 'off'; nm.spellcheck = false;
+          nm.addEventListener('change', function () { nameGroup(gr.key, nm.value); });
+          nm.addEventListener('blur', function () { nameGroup(gr.key, nm.value); });
+          nm.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } });
+        } else { nm = document.createElement('span'); nm.className = 'lb-gname'; nm.textContent = gr.name; }
+        if (nm.tagName === 'INPUT') { var gw = document.createElement('span'); gw.className = 'lb-gwrap'; gw.appendChild(nm); var gp = document.createElement('i'); gp.className = 'lb-pen'; gp.setAttribute('aria-hidden', 'true'); gp.textContent = '✎'; gw.appendChild(gp); row.appendChild(gw); }
+        else row.appendChild(nm);
+        var w = document.createElement('div'); w.className = 'lb-who';
+        if (gr.ids.length) who(gr.ids, w); else { var e = document.createElement('span'); e.className = 'lb-tap'; e.textContent = canPick() ? 'nobody yet · tap to move here' : 'nobody yet'; w.appendChild(e); }
+        row.appendChild(w);
+        if (row.tagName === 'BUTTON') row.addEventListener('click', function () { S.pick = gr.key; hello(); draw(); changed(); });
+        box.appendChild(row);
+      });
+    }
+    function rename(v) {
+      var n = nameOk(v);
+      if (!n || n === S.name) { if (!n) draw(); return; }
+      S.name = n; store(K + 'name', n); hello(); changed();
+      q('.lb-groups').__sig = ''; setTimeout(draw, 0);
+    }
+    function nameGroup(key, v) {
+      var n = groupNameOk(v), cur = (S.sets.names || {})[key] || '';
+      if (n === cur) return;
+      S.sets.names = Object.assign({}, S.sets.names); if (n) S.sets.names[key] = n; else delete S.sets.names[key];
+      S.v = Math.max(S.v, 0) + 1; hello(); changed();
+      q('.lb-groups').__sig = ''; setTimeout(draw, 0);
+    }
+
+    /* ---------- the front screen: the first phase's one button ---------- */
+    var front = null;
+    function mountFront() {
+      var into = cfg.front && cfg.front.into; if (!into) return;
+      front = document.createElement('div'); front.className = 'lb-front';
+      var ft = Object.assign({}, cfg.theme || {}, cfg.front.theme || {});
+      Object.keys(ft).forEach(function (k) { front.style.setProperty(k, ft[k]); });
+      front.innerHTML = '<ol class="lb-steps" aria-label="Three steps to play with friends"><li>Online</li><li>Invite</li><li>Play</li></ol>'
+        + '<button type="button" class="lb-plate lb-main" data-a="online"><b>' + esc(cfg.front.label || 'Play online') + '</b><small>' + esc(cfg.front.small || 'with friends, each on your own phone') + '</small></button>'
+        + '<div class="lb-row lb-extras"></div>';
+      into.insertBefore(front, into.firstChild);
+      front.querySelector('[data-a=online]').addEventListener('click', function () { online(); });
+      var ex = front.querySelector('.lb-extras');
+      (cfg.front.extras || []).forEach(function (x) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'lb-plate';
+        b.innerHTML = '<b>' + esc(x.label) + '</b>' + (x.small ? '<small>' + esc(x.small) + '</small>' : '');
+        b.addEventListener('click', function () { x.act(b); drawFront(); });
+        b.__x = x; ex.appendChild(b);
+      });
+      ex.hidden = !ex.children.length;
+      drawFront();
+    }
+    function drawFront() {
+      if (!front) return;
+      steps(front.querySelector('.lb-steps'), 'online');
+      Array.prototype.forEach.call(front.querySelectorAll('.lb-extras .lb-plate'), function (b) { if (b.__x && b.__x.pressed) b.setAttribute('aria-pressed', String(!!b.__x.pressed())); });
+      if (S.failed && S.phase === 'front') setText(front.querySelector('[data-a=online] small'), 'can’t go online just now: try again');
+    }
+
+    /* ---------- the acts ---------- */
+    function copy(text, said) {
+      var done = function () { float(said); };
+      if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(done, function () { S.codeOpen = true; draw(); float('Copy the link from here: ' + text, 7000); });
+      S.codeOpen = true; draw(); float('Copy the link from here: ' + text, 7000);
+      return Promise.resolve();
+    }
+    function invite() {
+      var url = linkNow(); if (!url) return;
+      var text = cfg.inviteText || ('Play ' + TITLE + ' with me');
+      if (navigator.share) {
+        navigator.share({ title: TITLE, text: text, url: url }).then(function () { float('Sent. Whoever opens it comes straight here.'); }, function (e) { if (e && e.name === 'AbortError') return; copy(url, 'Link copied: send it to a friend, and they come straight here.'); });
+        return;
+      }
+      copy(url, 'Link copied: send it to a friend, and they come straight here.');
+    }
+    function goCode() {
+      var inp = q('[data-in=code]'), c = codeOf(inp.value);
+      if (!c) { float('A code is a few words joined by dashes, like ' + makeCode()); return; }
+      if (c === S.code && S.kind === 'bubble') { float('That’s this game'); return; }
+      inp.value = ''; S.codeOpen = false; online(c);
+    }
+    el.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('[data-a]') : null; if (!t || !el.contains(t)) return;
+      var a = t.getAttribute('data-a');
+      if (a === 'leave') leave();
+      else if (a === 'more') { S.more = !S.more; draw(); }
+      else if (a === 'invite') invite();
+      else if (a === 'code') { S.codeOpen = !S.codeOpen; draw(); }
+      else if (a === 'copy') copy(linkNow(), 'Link copied');
+      else if (a === 'go') goCode();
+      else if (a === 'play') play();
+      else if (a === 'join') { if (S.kind === 'drop') online(); else dropIn(); }
+    });
+    q('[data-in=code]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); goCode(); } });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) draw(); });
+    setInterval(function () { if (S.phase === 'invite' && !el.classList.contains('lb-off')) draw(); }, 1000);
+
+    mountFront();
+    var lobby = {
+      online: online, dropIn: dropIn, leave: leave, show: show, hide: hide, play: play, float: float, rename: rename,
+      phase: function (p) { if (p === 'invite') el.__hidden = false; return phase(p); },
+      players: players, settings: settings, groups: groups, nameOf: nameOf, drawFront: drawFront, draw: draw,
+      name: function () { return S.name; }, me: function () { return S.me; }, joined: function () { return S.joined; },
+      kind: function () { return S.kind; }, code: function () { return S.code; }, link: linkNow,
+      state: S
+    };
+    /* A LINK LANDS IN THE GAME: ?with=<code> goes online into that game at once, ?join=1 into an open one */
+    if (cfg.auto !== false) {
+      var w = codeOf(QS.get('with'));
+      if (w) setTimeout(function () { online(w); }, 0);
+      else if (QS.get('join') === '1') setTimeout(function () { dropIn(); }, 0);
+    }
+    return lobby;
+  }
+
+  window.GameLobby = { make: make, code: makeCode, name: makeName };
+})();

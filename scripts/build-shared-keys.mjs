@@ -21,8 +21,9 @@
  *   (2) the styles of the beach's side, after the page's own;
  *   (3) a Board button on the home, beside Deal the keys;
  *   (4) a place for the keep in the results sheet, above its buttons;
- *   (5) the Board sheet, then the beach's two tags (the voice, then the plug with data-game), after the page's markup and
- *       before its own scripts (ways:plug 2);
+ *   (5) the Board sheet, then the beach's three tags (the voice, the plug and the room plug, each with data-game) and the
+ *       site's lobby (/games/lobby.js, online, invite, play), after the page's markup and before its own scripts
+ *       (ways:plug 2);
  *   (6) the beach's side itself, scripts/shared-keys-beach.js, as the last script on the page: it reads the round through
  *       the hooks keel's page already offers (window.__keys) and adds the keep, the board and ?track=<stop>.
  * Prints each file's sha256; nothing is written unless every change applies once. */
@@ -37,6 +38,7 @@ const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
 const VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
 const PLUG = 'https://beach.happyseaurchin.com/button/game.js';
 const ROOM = 'https://beach.happyseaurchin.com/button/room.js';   // the room plug: own phones, played live (ways:plug 2)
+const LOBBY = '/games/lobby.js';   // the site's three phases, online, invite, play (games-lobby-js.md), loaded as /games/world.js is
 const LANE = 'arcade-games.1';
 const WORD = 'upload these games, integrate into beach arcade and game on happyseaurchin';
 
@@ -126,6 +128,7 @@ const SHEET = `<div id="boardSheet" class="panel off" role="dialog" aria-label="
 <script src="${VOICE}"></script>
 <script src="${PLUG}" data-game="${GAME}"></script>
 <script src="${ROOM}" data-game="${GAME}"></script>
+<script src="${LOBBY}"></script>
 `;
 const CHANGES = [
   ['the Google Fonts lines, as the two faces inline',
@@ -157,7 +160,7 @@ writeFileSync(join(dir, 'index.html'), framePage({ game: GAME, title: META.title
 const listPath = join(ROOT, 'games', 'list.json'), list = JSON.parse(readFileSync(listPath, 'utf8'));
 const entry = { game: GAME, title: META.title, what: META.what, by: 'happyseaurchin', page: SITE + '/games/' + GAME, law: 'function:' + GAME, room: 'pool:' + GAME,
   files: 'files:' + GAME, sha256: META.sha, bytes: META.bytes, hosted: sha256(hosted), thread: 'spine:' + GAME + '-plug', plugged: '2026-12-06',
-  fee: 'free — happyseaurchin\'s own game, built by keel, on his own site; no ticket asked (lane ' + LANE + ', 6 Dec 2026, at his word in chat to weft: \'' + WORD + '\'). Hosted with its fonts inline, a board a stop of claims, and own phones over the room plug, several ' + GAME + 's with a team on each (games-' + GAME + '.md); its family\'s checks passed, the Arcade\'s engine checks not being its shape (many hands on one body, not a finish)' };
+  fee: 'free — happyseaurchin\'s own game, built by keel, on his own site; no ticket asked (lane ' + LANE + ', 6 Dec 2026, at his word in chat to weft: \'' + WORD + '\'). Hosted with its fonts inline, a board a stop of claims, and own phones over the room plug, several ' + GAME + 's with a crew on each, the way in the site\'s lobby, online, invite, play (games-' + GAME + '.md, games-lobby-js.md); its family\'s checks passed, the Arcade\'s engine checks not being its shape (many hands on one body, not a finish)' };
 const at = list.findIndex((g) => g.game === GAME);
 if (at >= 0) list[at] = entry; else list.push(entry);
 writeFileSync(listPath, JSON.stringify(list, null, 2) + '\n');

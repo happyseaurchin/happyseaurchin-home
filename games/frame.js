@@ -4,7 +4,9 @@
  * nothing it runs can read what this site keeps in the browser: the names and keys other pages keep, the vault's
  * cookies. What the game keeps for itself (its player's name and key, which the beach's voice keeps, its switches)
  * is kept here on its behalf, under games:<game>:, handed to the frame as it opens (its window.name, read once by
- * /games/bridge.js inside) and taken back from that frame alone, a change at a time, within a game's share.
+ * /games/bridge.js inside) and taken back from that frame alone, a change at a time, within a game's share. A live
+ * game's lobby (games/lobby.js) also says which game of friends its player is in, and this page keeps it on its own
+ * address (?with=<code>, or ?join=1 for an open one).
  *
  *   <iframe id="game" sandbox="allow-scripts …"></iframe>
  *   <script src="/games/frame.js" data-game="<game>"></script>                                                   */
@@ -45,6 +47,17 @@
         localStorage.removeItem(PRE + m.key);
       } else if (m.op === 'clear') {
         Object.keys(kept()).forEach(function (k) { localStorage.removeItem(PRE + k); });
+      } else if (m.op === 'with') {
+        /* the game a player is in, on this page's own address (games/lobby.js; lane multiplayer-flow.1, 7 Dec 2026):
+           ?with=<code> for a game of friends, ?join=1 for an open one, neither at the front screen, so a reload, a
+           link copied from the address bar or the drawer's Send the link land in the same game. Only those two
+           words of this page's own query are ever set, and nothing is loaded or followed */
+        var w = typeof m.value === 'string' ? m.value.toLowerCase() : '';
+        if (w && !/^[a-z0-9][a-z0-9-]{0,31}$/.test(w)) return;
+        var u = new URL(location.href);
+        u.searchParams.delete('with'); u.searchParams.delete('join');
+        if (w) u.searchParams.set('with', w); else if (m.join === true) u.searchParams.set('join', '1');
+        if (u.search !== location.search) history.replaceState(history.state, '', u.pathname + u.search + u.hash);
       }
     } catch (err) {}
   });
