@@ -238,7 +238,7 @@ details.how .in { padding: .4rem 0 .3rem; display: grid; gap: .5rem; }
       <details class="how" id="clerkHow">
         <summary>Whose AI is the clerk</summary>
         <div class="in">
-          <label class="opt"><input type="radio" name="clerk" value="relay"><span><b>The site's relay</b>, where this site has one.</span></label>
+          <label class="opt"><input type="radio" name="clerk" value="crab"><span><b>periwinkle</b>, the beach's hermitcrab, on its own key: the lines go to it as a voice in its room, pool:periwinkle, where its answer stands too.</span></label>
           <label class="opt"><input type="radio" name="clerk" value="key"><span><b>My own key</b> on this device. It stays here and goes only to Anthropic.</span></label>
           <div class="keyrow" id="keyRow"><input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-label="Your Anthropic key, kept on this device"><select id="model" aria-label="Model"><option value="claude-haiku-5-5">Haiku 5.5</option><option value="claude-sonnet-5-5">Sonnet 5.5</option></select><button type="button" class="btn small" id="forgetKey">Forget key</button></div>
           <label class="opt"><input type="radio" name="clerk" value="claude"><span><b>My own Claude</b> with the beach connected: paste this in, and its snapshot lands in your mirror.</span></label>
@@ -257,6 +257,7 @@ details.how .in { padding: .4rem 0 .3rem; display: grid; gap: .5rem; }
 </main>
 
 <script src="https://beach.happyseaurchin.com/button/voice.js"></script>
+<script src="https://beach.happyseaurchin.com/button/room.js"></script>
 <script>
 (function () {
   'use strict';
@@ -475,48 +476,53 @@ details.how .in { padding: .4rem 0 .3rem; display: grid; gap: .5rem; }
     }, function (e) { say('whoHint', 'err', 'Couldn’t reach the beach: ' + e.message); });
   });
 
-  /* ── vapour: letters as they are typed, live between the people here and never stored. The transport is a
-     realtime channel per rung on the mirror's pattern, set by the site as window.CLERK_VAPOUR = { url, key }. ── */
-  var LIVE = false, SB = null, CHAN = null, GUEST = 'guest-' + Math.random().toString(36).slice(2, 7);
-  function vd(s) { return String(s).replace(/[^A-Za-z0-9._:-]/g, '_').slice(0, 200); }
-  function scope(r) { return 'vapour:' + vd(BEACH_ORIGIN) + ':addr:' + vd('spine:' + FAM) + ':at:' + r; }
+  /* ── vapour: letters as they are typed, live between the people here and never stored. The transport is the
+     beach's room plug, button/room.js, the relay its games play on: everyone on this page is one room,
+     pool:clerk-trial, introduced over the beach (its liquid, or the realtime wire the beach names at its settings
+     1.3 and 1.4) and then sending to each other directly, phone to phone, through the beach's TURN where a pair
+     cannot meet otherwise, else carried by the wire. Every message says its rung, so each rung's letters stay
+     there; through the wire, letters go at most every second and a half. Nothing that crosses the room is kept. ── */
+  var LIVE = false, ROOM = null, GUEST = 'guest-' + Math.random().toString(36).slice(2, 7), PEERS = {}, SLOW = false;
   function setLive(on) { LIVE = !!on; $('live').setAttribute('data-on', String(LIVE)); $('live').querySelector('span').textContent = LIVE ? 'live letters on' : 'live letters off'; paintVapour(); }
-  function loadTransport() {
-    var cfg = window.CLERK_VAPOUR;
-    if (PREVIEW || !cfg || !cfg.url || !cfg.key) return Promise.resolve(null);
-    if (window.supabase && window.supabase.createClient) return Promise.resolve(window.supabase);
-    return new Promise(function (res) {
-      var s = document.createElement('script'); s.src = cfg.lib || 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
-      s.onload = function () { res(window.supabase || null); }; s.onerror = function () { res(null); }; document.head.appendChild(s);
+  function loadTransport() { return Promise.resolve(PREVIEW ? null : (window.beachRoom || null)); }
+  function announce(to) { if (ROOM && LIVE) ROOM.send('here', { who: ME || GUEST, named: !!ME, rung: R }, to ? { to: to } : {}); }
+  function herePaint() {
+    HERE = (ME ? [ME] : []).concat(Object.keys(PEERS).filter(function (id) { var p = PEERS[id]; return p.named && p.rung === R && p.who !== ME; }).map(function (id) { return PEERS[id].who; }));
+    paintHere();
+  }
+  function openRoom(room) {
+    ROOM = room;
+    room.on('message', function (m) {
+      var b = (m && m.body) || {}, from = m && m.from;
+      if (m.kind === 'here') {
+        var who = clean(b.who) || 'guest', was = PEERS[from] && PEERS[from].who;
+        if (was && was !== who) delete VAP[was];
+        PEERS[from] = { who: who, named: !!b.named, rung: String(b.rung || '') }; herePaint(); paintVapour();
+      } else if (m.kind === 'vapour') {
+        if (String(b.rung) === R && clean(b.who)) { VAP[clean(b.who)] = { text: String(b.text || '').slice(0, 2000), ts: Date.now() }; paintVapour(); }
+      } else if (m.kind === 'stir') refresh();
     });
+    room.on('peer', function (p) { announce(p && p.id); });
+    room.on('gone', function (p) { var q = p && PEERS[p.id]; if (q) { delete VAP[q.who]; delete PEERS[p.id]; herePaint(); paintVapour(); } });
+    return room.join({ room: 'pool:' + FAM, name: ME || undefined }).then(function (j) { setLive(!!(j && j.ok)); announce(); }, function () { setLive(false); });
   }
   function join(r) {
     if (PREVIEW) { setLive(true); SIM.join(r); return; }
-    if (!SB) { setLive(false); return; }
-    if (CHAN) { try { SB.removeChannel(CHAN); } catch (e) {} CHAN = null; }
-    VAP = {}; HERE = []; paintVapour(); paintHere();
-    CHAN = SB.channel(scope(r), { config: { broadcast: { self: false, ack: false }, presence: { key: ME || GUEST } } });
-    CHAN.on('broadcast', { event: 'vapour' }, function (msg) {
-      var p = (msg && msg.payload) || {}; if (!p.agent_id) return;
-      VAP[p.agent_id] = { text: String(p.vapour_text || '').slice(0, 2000), ts: p.ts || Date.now() }; paintVapour();
-    });
-    CHAN.on('broadcast', { event: 'stir' }, function () { refresh(); });
-    CHAN.on('presence', { event: 'sync' }, function () { try { HERE = Object.keys(CHAN.presenceState()).filter(function (k) { return k.indexOf('guest-') !== 0; }); } catch (e) { HERE = []; } paintHere(); });
-    CHAN.subscribe(function (st) {
-      if (st === 'SUBSCRIBED') { setLive(true); trackPresence(); }
-      else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') setLive(false);
-    });
+    VAP = {}; paintVapour(); herePaint(); announce();
   }
-  function trackPresence() { if (CHAN && LIVE) { try { CHAN.track({ handle: ME || '', at: Date.now() }); } catch (e) {} } }
-  var vTimer = null;
+  function trackPresence() { announce(); herePaint(); }
+  var vTimer = null, lastSent = 0;
   function sendVapour() {
-    var text = $('mine').value;
-    if (PREVIEW) return;
-    if (!CHAN || !LIVE) return;
-    CHAN.send({ type: 'broadcast', event: 'vapour', payload: { agent_id: ME || GUEST, face: 'character', vapour_text: text, ts: Date.now() } }).catch(function () {});
+    if (PREVIEW || !ROOM || !LIVE) return;
+    lastSent = Date.now();
+    var via = ROOM.send('vapour', { who: ME || GUEST, rung: R, text: $('mine').value }, { reliable: false });
+    SLOW = via === 'relayed' || via === 'mixed';
   }
-  function stir(kind) { if (CHAN && LIVE) CHAN.send({ type: 'broadcast', event: 'stir', payload: { kind: kind, agent_id: ME, ts: Date.now() } }).catch(function () {}); }
-  $('mine').addEventListener('input', function () { if (vTimer) return; vTimer = setTimeout(function () { vTimer = null; sendVapour(); }, 120); });
+  function stir(kind) { if (ROOM && LIVE) ROOM.send('stir', { kind: kind, who: ME }); }
+  $('mine').addEventListener('input', function () {
+    if (vTimer) return;
+    vTimer = setTimeout(function () { vTimer = null; sendVapour(); }, SLOW ? Math.max(120, 1500 - (Date.now() - lastSent)) : 120);
+  });
   $('vlist').addEventListener('click', function (e) {
     var b = e.target.closest('.pin'); if (!b) return;
     var h = b.getAttribute('data-h'); if (PINNED[h]) delete PINNED[h]; else PINNED[h] = 1; paintVapour();
@@ -547,7 +553,7 @@ details.how .in { padding: .4rem 0 .3rem; display: grid; gap: .5rem; }
     var ps = participants(r);
     return 'The question at this rung: ' + RUNGS[r].q + '\n\nThe staged lines, one per person:\n' + ps.map(function (h) { return '[' + h + '] ' + lineOf(h, r); }).join('\n') + '\n\nWrite the minute now.';
   }
-  function clerkChoice() { var c = store.get(CLERKSLOT) || 'key'; return /^(relay|key|claude)$/.test(c) ? c : 'key'; }
+  function clerkChoice() { var c = store.get(CLERKSLOT) || 'crab'; return /^(crab|key|claude)$/.test(c) ? c : 'crab'; }
   function nextAddr() {
     var mine = MIRRORS[ME] || {}, oldest = null, oldestT = Infinity;
     for (var k = 1; k <= 9; k++) {
@@ -561,10 +567,20 @@ details.how .in { padding: .4rem 0 .3rem; display: grid; gap: .5rem; }
     var lines = String(text || '').split(/\r?\n/).filter(function (l) { return /^\s*[-•*]\s+/.test(l); }).slice(0, 12);
     return lines.map(function (l) { return l.replace(/^(\s*)[•*]\s+/, '$1- '); }).join('\n');
   }
-  function viaRelay(sys, p) {
-    return fetch('/api/relay', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ family: FAM, at: R, system: sys, prompt: p, max_tokens: 700 }) })
-      .then(function (r) { if (!r.ok) throw new Error(r.status === 404 ? 'There’s no relay on this site yet. Choose your own key, or your own Claude.' : 'The relay answered ' + r.status + '.'); return r.json(); })
-      .then(function (d) { return { text: String(d.text || ''), whose: String(d.whose || 'the site’s relay') }; });
+  /* periwinkle at its own door (hermitcrab.me): the request is one visitor's voice in its room, answered on its own
+     key within its dial (wake:periwinkle: a daily cap, a cooldown per ringer); a long room's lines are cut evenly
+     so the voice stays one the door takes */
+  var CRAB = 'periwinkle', CRAB_DOOR = 'https://www.hermitcrab.me/api/door', CRAB_MAX = 3500;
+  function viaCrab(sys, p) {
+    var words = sys + '\n\n' + p, over = words.length - CRAB_MAX;
+    if (over > 0) { var ps = participants(R), cut = Math.max(40, Math.floor((ps.reduce(function (n, h) { return n + lineOf(h).length; }, 0) - over) / ps.length)); words = sys + '\n\n' + 'The question at this rung: ' + RUNGS[R].q + '\n\nThe staged lines, one per person:\n' + ps.map(function (h) { return '[' + h + '] ' + lineOf(h).slice(0, cut); }).join('\n') + '\n\nWrite the minute now.'; }
+    return fetch(CRAB_DOOR, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ act: 'say', name: CRAB, words: words, by: ME }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok || !d.ok) throw new Error(d.error || 'periwinkle’s door answered ' + r.status + '.');
+        if (!d.answered) throw new Error((d.why || 'periwinkle heard you, but is not answering just now') + '. Choose your own key, or your own Claude.');
+        var lines = Array.isArray(d.lines) && d.lines.length ? d.lines : (d.answer ? [{ text: d.answer }] : []);
+        return { text: lines.map(function (l) { return String((l && l.text) || ''); }).join('\n'), whose: 'periwinkle, the beach’s hermitcrab' + (d.model ? ' (' + String(d.model).replace('claude-', '').replace(/-/g, ' ') + ')' : '') };
+      }); });
   }
   function viaKey(sys, p) { return keys.get(KEYSLOT).then(function (key) { return viaKeyWith(key, sys, p); }); }
   function viaKeyWith(key, sys, p) {
@@ -581,7 +597,7 @@ details.how .in { padding: .4rem 0 .3rem; display: grid; gap: .5rem; }
     var how = clerkChoice();
     if (how === 'claude') { $('clerkHow').open = true; paintClerk(); say('snapHint', '', 'Copy the line below into your own Claude; its snapshot appears here when it lands.'); return; }
     $('snapBtn').disabled = true; say('snapHint', '', 'The clerk is reading every line…');
-    var run = PREVIEW ? Promise.resolve(SIM.clerk(R)) : (how === 'relay' ? viaRelay(SYSTEM, promptFor(R)) : viaKey(SYSTEM, promptFor(R)));
+    var run = PREVIEW ? Promise.resolve(SIM.clerk(R)) : (how === 'crab' ? viaCrab(SYSTEM, promptFor(R)) : viaKey(SYSTEM, promptFor(R)));
     run.then(function (got) {
       var tree = tidy(got.text);
       if (!tree) throw new Error('The clerk wrote no tree. Try again.');
@@ -613,7 +629,7 @@ details.how .in { padding: .4rem 0 .3rem; display: grid; gap: .5rem; }
     $('claudeLine').style.display = $('copyLine').parentNode.style.display = how === 'claude' ? '' : 'none';
     if (document.activeElement !== $('apiKey')) $('apiKey').value = keys.has(KEYSLOT) ? '••••••••••' : '';
     $('model').value = store.get(MODELSLOT) || 'claude-haiku-5-5';
-    $('clerkWho').textContent = PREVIEW ? 'clerk: a stand-in, in this preview' : how === 'relay' ? 'clerk: the site’s relay' : how === 'claude' ? 'clerk: your own Claude' : (keys.has(KEYSLOT) ? 'clerk: your own key' : 'clerk: choose whose AI, below');
+    $('clerkWho').textContent = PREVIEW ? 'clerk: a stand-in, in this preview' : how === 'crab' ? 'clerk: periwinkle, the beach’s hermitcrab' : how === 'claude' ? 'clerk: your own Claude' : (keys.has(KEYSLOT) ? 'clerk: your own key' : 'clerk: choose whose AI, below');
     paintCopyLine();
   }
   function paintCopyLine() {
@@ -706,10 +722,7 @@ details.how .in { padding: .4rem 0 .3rem; display: grid; gap: .5rem; }
   }
   setMe(ME);
   readSpine();
-  loadTransport().then(function (lib) {
-    if (lib && lib.createClient) { try { SB = lib.createClient(window.CLERK_VAPOUR.url, window.CLERK_VAPOUR.key); } catch (e) { SB = null; } }
-    goRung(R);
-  });
+  loadTransport().then(function (room) { goRung(R); if (room) openRoom(room); });
   refresh();
   setInterval(function () { if (!document.hidden) refresh(); }, PREVIEW ? 1500 : 8000);
   setInterval(function () { if (Object.keys(VAP).length) paintVapour(); }, 1500);
