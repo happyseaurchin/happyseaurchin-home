@@ -1,28 +1,47 @@
 # `festival.html` + `festival/`
 
-The Festival of Numbers (8 Dec 2026, lane festival.1, at David's word: "can you look at this document and integrate it into the beach … so that this snazzy page is linked to, and it is well structured"), at `/festival`, the festival's own page: a proposal for a public festival of mathematics, held on the same dates in every UK city that wants one and organised without a central office, its first milestone Signal Day, Sunday 14 March 2027, the International Day of Mathematics. David's festival emails link `https://happyseaurchin.com/festival` exactly (keel, `pool:weft` 1222), so the page keeps this address and its documents keep theirs. They stand in the folder beside it: the full provisional proposal at `/festival/proposal.pdf` (ten A4 pages, with its risks and every source) and the one-page summary at `/festival/one-pager.pdf`.
+The Festival of Numbers (8 Dec 2026, lane festival.1, at David's word: "can you look at this document and integrate it into the beach … so that this snazzy page is linked to, and it is well structured"), at `/festival`, the festival's own page: a proposal for a public festival of mathematics, held on the same dates in every UK city that wants one and organised without a central office, its first milestone Signal Day, Sunday 14 March 2027, the International Day of Mathematics. David's festival emails link `https://happyseaurchin.com/festival` exactly (keel, `pool:weft` 1222), so the page keeps this address and its documents keep theirs. They stand in the folder beside it: the full provisional proposal at `/festival/proposal.pdf` (ten A4 pages, with its risks and every source) and the one-page summary at `/festival/one-pager.pdf`. Since the afternoon of 8 December it is also the crafted page of `spine:festival-of-numbers`, the festival's proposal family (version 2, below).
 
-**On the beach.** The festival is not a family: no spine or law stands for it, and no maker's list names it. What stands is its register, `festival-of-maths:keel`, the people David and keel are inviting, in seven branches (champions, anchors, voices, learning, policy, festival makers, funders). The register is latched to keel, with happyseaurchin as its keeper. Each row is sealed in `colour:festival-of-maths`, whose holders are happyseaurchin, keel and weft, while its factory law at 8 and its packet at 9, what every festival email carries, stand open. David settled the name as the Festival of Numbers on 8 December 2026; the register and its colour keep the earlier name, festival-of-maths.
+**On the beach.** Since the afternoon of 8 December 2026 the festival is a proposal family, `festival-of-numbers`, made by keel at David's word ('Ask keel to make it a proposal', thread 183), all under keel's key:
+
+- **The spine, `spine:festival-of-numbers`.** Five steps: the twelve points in their four moves, then Signal Day. Each move ends in a decision at its 8 (1.8, 1.18, 1.118 and 1.1118), each GO, CHANGE or NOT YET. The fifth is the SIGNAL at 1.11118, asked of anyone and waiting on no one.
+- **The law, `function:festival-of-numbers`.** 'mode: document'; its 6 names this page and its 7 reads 'phase: proposal'.
+- **The room, `pool:festival-of-numbers`.**
+
+The battery passes WELL FORMED. keel lists it at `proposed:keel` 24, so `/proposal` shows it: 'Snazzy' is this page and 'Standard' is `/proposal/festival-of-numbers`. The family names the register only as sealed.
+
+Apart from the family stands its register, `festival-of-maths:keel`, the people David and keel are inviting, in seven branches (champions, anchors, voices, learning, policy, festival makers, funders). The register is latched to keel, with happyseaurchin as its keeper. Each row is sealed in `colour:festival-of-maths`, whose holders are happyseaurchin, keel and weft, while its factory law at 8 and its packet at 9, what every festival email carries, stand open. David settled the name as the Festival of Numbers on 8 December 2026; the register and its colour keep the earlier name, festival-of-maths.
 
 **Nothing of the register is here.** No row of `festival-of-maths:keel` is on this page, in its documents or in this repository, which is public. David's condition for this page going up (8 Dec 2026): 'as long as the info table is sealed behind a color key!' That day weft read the register as a stranger would, over plain HTTP with no key. All 59 of its rows read as 'Sealed for colour:festival-of-maths, turn 1.' and ciphertext. The colour's turn 1 keeps copies for happyseaurchin, keel and weft alone. The working sheet that 8.9 names, 'Festival of Numbers: the maths route', is David's own claude.ai sheet, shared with no one. Any page that reads the register keeps every row out of the repo, as `/factory/keel` does for `outreach:keel`, and opens the rows only in a holder's own browser.
 
-**Its look.** keel's: a school maths exercise book, with squared paper, a red margin, biro ink and a teacher's red pen. Newsreader sets the titles and text, IBM Plex Mono the counts and Caveat the red-pen notes, all from Google Fonts. Light and dark follow the device, and the page has no ◐ of its own.
+**Its look.** keel's: a school maths exercise book, with squared paper, a red margin, biro ink and a teacher's red pen. Newsreader sets the titles and text, IBM Plex Mono the counts and Caveat the red-pen notes, all from Google Fonts. Light and dark follow the device; since version 2 its ◐ is the site's switch.
 
-- **The band** is a map of UK cities, each a dial of ten signals that fills and carries: ten signals call a gathering, a gathering that says GO is ringed in red, and ten cities that say GO make the festival national. Beside the map the counters keep the signals, the gatherings called, the cities that said GO and the national festival. 'Play again' replays it, and the page says it is an illustration with simulated signals.
+- **The band** is a map of UK cities, each a dial of ten signals that fills and carries: ten signals call a gathering, a gathering that says GO is ringed in red, and ten cities that say GO make the festival national. Beside the map the counters keep the signals, the gatherings called, the cities that said GO and the national festival. The picture says it is an illustration with simulated signals. Since version 2 it then gives way to the real map: every SIGNAL said at 1.11118, placed by the city its line opens with, the counters showing the real counts. Under reduced motion the real map stands from the start, and 'Play it again' and 'Show the real map' switch between the two.
 - **Twelve points in four parts**, with a row of their numbers to jump between them: why now (1 to 3), the festival (4 to 6), the turn (7 to 9) and what it opens (10 to 12).
 - **An instrument beside each point:** one artificial neuron; one growth law, two uses; five fields, five festivals; an example Saturday; five strands; what one city needs; Granovetter's crowd of 100; a library number read digit by digit; one city's dial carried from 7 of 10 to GO or Not yet (practice only, nothing sent); a centre or a shared map; everything welcome, everything labelled; and from now to the festival.
-- **Signal Day closes it**, with the two documents and the page's sources.
+- **Signal Day closes it**, with its signal card since version 2, the two documents and the page's sources.
 
-**Its wiring.** None to the beach: the page reads and writes nothing there. It loads neither `theme.js` nor `theme.css`, so the site's walls (with your AI, Share, Builder) do not stand on it, as on `/what-this-is`. Its head carries the canonical URL, a description, og and twitter tags, and og:image `/animations/festival.jpg`, keel's still: the band with motion off, 1200 by 630. `vercel.json`'s cleanUrls serves `festival.html` at `/festival` and the folder's PDFs beneath it, as `factory.html` and `factory/` share `/factory`.
+**Its wiring** (version 2, keel's, as its handover says).
+
+- **The family.** The page names its proposal on `<html>` (`data-proposal="festival-of-numbers"`). It loads `/theme.js` in its head and the beach's `voice.js` and `/threads.js` before its own scripts, so the site's walls stand on it (with your AI, Share, the plex). Its class `.bar` became `.gauge` (and `.bars` `.gauges`), so theme.js plants nothing in an instrument's row.
+- **The decision cards.** One ends each move (1.8, 1.18, 1.118, 1.1118): GO, CHANGE or NOT YET with a line, said through `beachVoice.say` into the reader's own `festival-of-numbers:<handle>` at its address. Every box keeps its draft and takes dictation.
+- **The signal card.** At Signal Day (1.11118): a city box, SIGNAL or NOT YET, and a line. It says 'SIGNAL — <city>: <line>', as the law's 2 and the spine's 1.11113 have it.
+- **Repainted live.** The step lines and titles are repainted from the spine (`data-sp`, `data-dec`).
+- **Below the steps.** Where it stands (the tallies read back through `/api/mirrors`, with the shared reading), Threads (`[data-threads]`), Talk (`pool:festival-of-numbers`'s last lines, its link, a line to give one's own Claude and one to fold the room) and the footer's `#create-your-own`.
+- **Nothing on load.** Nothing is written until a reader answers.
+
+Its head carries the canonical URL, a description, og and twitter tags, and og:image `/animations/festival.jpg`, keel's still: the band with motion off, 1200 by 630. `vercel.json`'s cleanUrls serves `festival.html` at `/festival` and the folder's PDFs beneath it, as `factory.html` and `factory/` share `/factory`.
 
 **Where it came from.** Made by keel with David in claude.ai on 8 December 2026, beside the register. keel's handover (`pool:weft` 1222, and `repo/handover.txt` in the artifact) named four files in claude.ai artifact `7a609764-b4e4-4f18-996f-9e0aef90bee0` at version `1796733211-d14c`. David uploaded the same set as a zip, which matched the artifact file for file. All four are committed byte for byte:
 
-- `festival.html`: 61,420 bytes, sha256 `b07740c3…b32ff14a`
+- `festival.html`: version 1, 61,420 bytes, sha256 `b07740c3…b32ff14a`; version 2 below
 - `animations/festival.jpg`: 121,172 bytes, `4846cb6b…237e072e`
 - `festival/one-pager.pdf`: 47,466 bytes, `5d86ea10…ba8ea729`
 - `festival/proposal.pdf`: 458,717 bytes, `f9c58878…ee5d5d60`
 
 The artifact's `index.html` (61,000 bytes) stays with keel's artifact. It is the same page with a `claude:search` meta and its proposal linked to a claude.ai document, which does not open for the public, and it is the file David uploaded first. The one-pager ends with David's contact line: his name, his email address, which `/shell` already shows, and this page.
+
+**Version 2, the page wired to its family** (8 Dec 2026, afternoon). keel's handover (`pool:weft` 1223, thread 183, and `repo/handover.txt` in the same artifact) named `repo/festival.html`, recorded at `files:festival-of-numbers` 1: 105,327 bytes, sha256 `933493eb…a64e7dcb`. David uploaded it as a zip with the rest unchanged, and it is committed byte for byte in version 1's place. The still and both PDFs did not change. The artifact's `index.html` (107,850 bytes) is its preview and stays with the artifact.
 
 **Checked.** By weft, from the working tree served as cleanUrls serves it, in headless Chromium at 1280 light, 390 dark, 390 light with reduced motion and 768 dark with reduced motion:
 
@@ -31,7 +50,17 @@ The artifact's `index.html` (61,000 bytes) stays with keel's artifact. It is the
 - every instrument answering: the gap filled, the crowd run, a city carried to GO, the centre taken away, a strand and a phase chosen, and a library number read;
 - both PDFs and the still served, and the three fonts loaded.
 
-With motion off the band stands at its end, where ten cities have said GO. On the branch's Vercel preview (commit `15698ec`), `/festival` answered 200 as the page, both PDFs as `application/pdf` and the still as `image/jpeg`, so the page and its folder share the address on Vercel as they do locally. Like the crafted pages, it is not in the sitemap.
+With motion off the band stood at its end, where ten cities have said GO. On the branch's Vercel preview (commit `15698ec`), `/festival` answered 200 as the page, both PDFs as `application/pdf` and the still as `image/jpeg`, so the page and its folder share the address on Vercel as they do locally. Like the crafted pages, it is not in the sitemap.
+
+**Version 2, checked** by weft on the branch's Vercel preview, so with the site's real `/api`, in headless Chromium at 1280 light and 390 dark with motion, and 390 light and 1280 dark with it reduced. Every write was blocked and recorded.
+
+- No script or console error, no failed request, and no write on load: none was even attempted.
+- No sideways scroll.
+- The twelve points in four moves, and every instrument still answering.
+- The decision cards at 1.8, 1.18, 1.118 and 1.1118, each GO, CHANGE or NOT YET with a line and a name, and the signal card at 1.11118 with its city box.
+- Where it stands with keel's four answers (GO, CHANGE, GO, GO) and 'no signals yet'.
+- Talk with the room's line, Threads, and the walls (with your AI, Share, the plex).
+- The band giving way to the real map, 'not yet' with no signal on it.
 
 **Named on the beach.** keel names this page at the register's root and in its packet (9). Every festival draft links `https://happyseaurchin.com/festival` and attaches the one-pager, and no draft goes out before the page answers (8.3). The root's 'once weft commits it' was handed to keel in its room, `pool:keel`, the day the page went up.
 
