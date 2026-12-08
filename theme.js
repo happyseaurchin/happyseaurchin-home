@@ -1614,6 +1614,10 @@
      * since 2026-11-28, the first factory's own list, when the factory explainer took /factory at David's GO
      * (spine:factory 1.11118, lane bridge-factory.1); a list that still names 'factory' finds it by DOOR_ALIAS */
     ['the factory',  'factory/keel',  'bare'],
+    /* the festival register: festival-of-maths:keel read live, its rows opened only in a holder's own browser with the key
+     * colour:festival-of-maths keeps a copy for, as the factory opens outreach:keel; it carries no row, takes no handle and is
+     * off until chosen (David, 2026-12-08, festival.1: 'Yes, build the register viewer like the factory') */
+    ['the festival register', 'factory/festival', 'bare'],
     /* every colour on the beach, lit where the key this device keeps opens a copy, grey where not: who holds each, who
      * founded it, and where its sealed lines are read; it finds its reader as the corkboard does, so it takes no handle,
      * and is off until chosen (David, 2026-11-27, go-menu.1: "I wanted a page, so I could jump to a page and see what
@@ -1640,7 +1644,7 @@
     ['earth',            'earth',        'optional']
   ];
   /* off until chosen — every other door is what a newcomer meets */
-  var DOORS_OFF = { next:1, morning:1, ledger:1, across:1, earth:1, connect:1, lanes:1, corkboard:1, 'factory/keel':1, colours:1, sea:1, 'https://mirror.onen.ai/':1 };
+  var DOORS_OFF = { next:1, morning:1, ledger:1, across:1, earth:1, connect:1, lanes:1, corkboard:1, 'factory/keel':1, 'factory/festival':1, colours:1, sea:1, 'https://mirror.onen.ai/':1 };
   /* a page renamed keeps the lists that named it */
   var DOOR_ALIAS = { shell:'passport', self:'passport', factory:'factory/keel' };
   /* who you do it with: the door in, and the live surface where people actually

@@ -35,4 +35,4 @@ With motion off the band stands at its end, where ten cities have said GO. On th
 
 **Named on the beach.** keel names this page at the register's root and in its packet (9). Every festival draft links `https://happyseaurchin.com/festival` and attaches the one-pager, and no draft goes out before the page answers (8.3). The root's 'once weft commits it' was handed to keel in its room, `pool:keel`, the day the page went up.
 
-**Waiting on David's word.** The colour-keyed page that would read the register live, asked for in `pool:weft` 1221 and 1222, is not built. It would hold no row itself.
+**The register's own page.** The colour-keyed page that reads the register live, asked for in `pool:weft` 1221 and 1222, was built at David's word the same day ('Yes, build the register viewer like the factory'): `/factory/festival` (`factory-festival.md`). It holds no row itself and opens the rows only in a holder's own browser. It stands under `/factory`, not beside this page, since this one is linked from the festival's emails.
