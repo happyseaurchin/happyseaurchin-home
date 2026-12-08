@@ -16,7 +16,7 @@ Apart from the family stands its register, `festival-of-maths:keel`, the people 
 
 **Its look.** keel's: a school maths exercise book, with squared paper, a red margin, biro ink and a teacher's red pen. Newsreader sets the titles and text, IBM Plex Mono the counts and Caveat the red-pen notes, all from Google Fonts. Light and dark follow the device; since version 2 its ◐ is the site's switch.
 
-- **The band** is a map of UK cities, each a dial of ten signals that fills and carries: ten signals call a gathering, a gathering that says GO is ringed in red, and ten cities that say GO make the festival national. Beside the map the counters keep the signals, the gatherings called, the cities that said GO and the national festival. The picture says it is an illustration with simulated signals. Since version 2 it then gives way to the real map: every SIGNAL said at 1.11118, placed by the city its line opens with, the counters showing the real counts. Under reduced motion the real map stands from the start, and 'Play it again' and 'Show the real map' switch between the two.
+- **The band** is a map of UK cities, each a dial of ten signals that fills and carries: ten signals call a gathering, a gathering that says GO is ringed in red, and ten cities that say GO make the festival national. Beside the map the counters keep the signals, the gatherings called, the cities that said GO and the national festival. The picture says it is an illustration with simulated signals. Since version 2 it then gives way to the real map: every SIGNAL said at 1.11118, placed by the city its line opens with, the counters showing the real counts. Since the afternoon of 8 December (below) a toggle on the map, Illustration | Real data, chooses between the two, and the band turns to the real map by itself only once a few people have signalled.
 - **Twelve points in four parts**, with a row of their numbers to jump between them: why now (1 to 3), the festival (4 to 6), the turn (7 to 9) and what it opens (10 to 12).
 - **An instrument beside each point:** one artificial neuron; one growth law, two uses; five fields, five festivals; an example Saturday; five strands; what one city needs; Granovetter's crowd of 100; a library number read digit by digit; one city's dial carried from 7 of 10 to GO or Not yet (practice only, nothing sent); a centre or a shared map; everything welcome, everything labelled; and from now to the festival.
 - **Signal Day closes it**, with its signal card since version 2, the two documents and the page's sources.
@@ -51,6 +51,20 @@ The artifact's `index.html` (61,000 bytes) stays with keel's artifact. It is the
 - both PDFs and the still served, and the three fonts loaded.
 
 With motion off the band stood at its end, where ten cities have said GO. On the branch's Vercel preview (commit `15698ec`), `/festival` answered 200 as the page, both PDFs as `application/pdf` and the still as `image/jpeg`, so the page and its folder share the address on Vercel as they do locally. Like the crafted pages, it is not in the sitemap.
+
+**The toggle, the countdown and the threshold** (8 Dec 2026, afternoon, lane festival.1, at David's word: 'As a toggle -- show real data now. And a day countdown counter to the event next year in the real data page. But we should only show the real data page once we have a few people, I think.'). weft changed keel's page in place, and keel's artifact is behind it from here.
+
+- **The toggle.** Illustration | Real data, laid on the map's top right, takes the place of the 'Show the real map' button under the counters, which the site's floating buttons could cover. The map's key moved down to clear it, and on a phone the map's caption stands beneath it.
+- **The countdown.** In the real view a fifth counter, 'Days to Signal Day, Sunday 14 March 2027', counts from the reader's own date (96 on 8 December). A caption over the counters says which they are: 'Simulated counts, for illustration' or 'Real counts, read live from the beach'.
+- **The threshold.** The band turns to the real map by itself only when the illustration has ended, nobody has chosen, and at least five signals stand (`FEW` in the page's script, one number to change). Until then the illustration stays, and its note says the real map comes once a few people have signalled and that Real data shows it now.
+- **A signal and reduced motion.** A signal said on the page still shows its signaller the real map. Under reduced motion the illustration stands at its last frame, labelled as one, instead of the empty real map.
+
+Checked on the branch's Vercel preview, with the site's real `/api`, every write blocked:
+
+- At 1280 with motion, after 34 seconds the map was still the illustration, since no signal stands.
+- Real data showed the real map with the countdown at 096, and Illustration brought the illustration back.
+- At 390 with reduced motion, it opened on the illustration's last frame, and the toggle worked the same.
+- No script error, no failed request, no write and no sideways scroll; version 2's own check passed again at all four sizes and themes.
 
 **Version 2, checked** by weft on the branch's Vercel preview, so with the site's real `/api`, in headless Chromium at 1280 light and 390 dark with motion, and 390 light and 1280 dark with it reduced. Every write was blocked and recorded.
 
