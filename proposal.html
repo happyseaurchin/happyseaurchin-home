@@ -1413,19 +1413,24 @@
   /* the keeper's list and every maker's own (listed.js; function:proposal 7 and 8, David, 23 Nov 2026: "Go with the
      non-permission method"): a maker's line joins the shelf once its family passes the check, after the keeper's lines, so
      it lands as the newest; one that does not waits below the shelf with its first fault, and weft's daily check tells its
-     room. Makers' lists that take longer than three seconds to read are left for the next look, so the shelf never waits. */
+     room. The shelf never waits for them: the keeper's lines are drawn at once, and the makers' join the same drawing when
+     their lists finish reading, however long that takes (shelfInto's _add). Until 8 December 2026 they were raced against
+     three seconds and dropped; over 42 makers' lines the read took some 14 seconds cold and 4 warm, so none was ever drawn
+     (David, that day: 'go ahead, fixing the proposals page'). */
   function withMakers(shelf, list) {
     if (!window.beachListed) return Promise.resolve({ shelf: shelf, waiting: [] });
-    var slow = new Promise(function (r) { setTimeout(function () { r(null); }, 3000); });
-    return Promise.race([beachListed.read(list), slow]).then(function (got) {
+    return beachListed.read(list).then(function (got) {
       var makers = got ? got.makers : [];
       return { shelf: shelf.concat(makers.filter(function (m) { return m.ok; }).map(function (m) { return { name: m.name, what: m.what + ' (listed by ' + m.by + ')', page: m.page }; })),
         waiting: makers.filter(function (m) { return !m.ok; }) };
     }, function () { return { shelf: shelf, waiting: [] }; });
   }
   function listInto(shelf, list, opts) {
+    var root = $('shelfIn');
+    if (shelf.length && root) shelfInto(root, shelf, opts);
     withMakers(shelf, list).then(function (got) {
-      if (got.shelf.length && $('shelfIn')) shelfInto($('shelfIn'), got.shelf, opts);
+      var more = got.shelf.slice(shelf.length);
+      if (more.length && root) { if (shelf.length && root._add) root._add(more); else shelfInto(root, got.shelf, opts); }
       var w = $('waitingIn'); if (!w) return;
       w.innerHTML = !got.waiting.length ? '' : '<div class="addr">listed by their makers, each in their own <b>proposed:&lt;handle&gt;</b></div><h3>Waiting on the check</h3>' +
         '<p class="note">Each was listed by its maker, with nobody\u2019s permission, and shows above once its blocks pass the check. weft\u2019s daily check says what to mend in each one\u2019s own room.</p>' +
@@ -1437,6 +1442,7 @@
   /* opts: { groups: [{g, h, say, none}], groupOf(x), statOf(x, g), who } — x is what a card counts: its phase, steps,
      decisions, answers, people, threads and latest answer, and with opts.who how many decisions that person has answered */
   function shelfInto(root, shelf, opts) {
+    shelf = shelf.slice();   /* this drawing's own list, which the makers' lines join (_add, below) */
     var GROUPS = opts.groups.concat([{ g: 'unread', h: 'Not read just now', say: 'Its blocks couldn’t be read just now, or it isn’t on the beach yet.', hide: true }]);
     var run = {}, settled = 0, Q = [];   /* a fresh run: a drawing for another person drops whatever arrives late from the last; Q, the words searched for */
     root._run = run;
@@ -1495,7 +1501,7 @@
       card.hidden = !shows(card);
       cards.insertBefore(card, before);
     }
-    shelf.forEach(function (s, i) {
+    function one(s, i) {
       Promise.all([readBlock('spine:' + s.name), readBlock('function:' + s.name), readMirrors(s.name, true),
         window.beachThreads ? beachThreads.read(s.name).catch(function () { return { threads: [] }; }) : Promise.resolve({ threads: [] })]).then(function (four) {
         if (root._run !== run) return;
@@ -1521,7 +1527,15 @@
       }).catch(function () {
         if (root._run === run && !root.querySelector('#c-' + s.name)) place(i, 'unread', shelfCard(s, i, 'couldn’t be read just now', snazzyAt(s.page, true), false));
       }).then(function () { if (root._run === run) { settled++; tally(); } });
-    });
+    }
+    shelf.forEach(one);
+    /* lines that come later, the makers' (listInto, sectionsDraw), join this same drawing, each read and placed as the
+       keeper's are and newest first; a drawing made since drops them */
+    root._add = function (more) {
+      if (root._run !== run) return;
+      more.forEach(function (s) { shelf.push(s); one(s, shelf.length - 1); });
+      tally();
+    };
     tally();
   }
 
@@ -1673,7 +1687,12 @@
       if (drawnFor === PERSON) return;
       drawnFor = PERSON;
       var el = $('sectionsView'), you = PERSON === me(), n = nameOf(PERSON), who = PERSON;
-      (SHELFLIST ? Promise.resolve(SHELFLIST) : readBlock('proposals').then(function (l) { return withMakers(shelfOf(l), l).then(function (got) { SHELFLIST = got.shelf; return SHELFLIST; }); })).then(function (shelf) {
+      var later = null;   /* the makers' lines, once their lists finish reading (withMakers), joined to the drawing below */
+      (SHELFLIST ? Promise.resolve(SHELFLIST) : readBlock('proposals').then(function (l) {
+        var base = shelfOf(l);
+        later = withMakers(base, l).then(function (got) { SHELFLIST = got.shelf; return got.shelf.slice(base.length); });
+        return base;
+      })).then(function (shelf) {
         if (who !== PERSON) return;
         if (!shelf.length) { el.innerHTML = '<p class="note">The list couldn’t be read from the beach just now. Try again in a moment.</p>'; drawnFor = ''; return; }
         shelfInto(el, shelf, {
@@ -1689,6 +1708,7 @@
               .concat([x.decs ? x.mine + ' of ' + x.decs + ' answered' : 'no decisions'], countsOf(x, false)).join(' · ') + latestOf(x);
           }
         });
+        if (later) later.then(function (more) { if (more.length && who === PERSON && el._add) el._add(more); });
       }, function () { drawnFor = ''; el.innerHTML = '<p class="note">The beach couldn’t be read just now. Try again in a moment.</p>'; });
     }
     function setView(v, chosen) {
