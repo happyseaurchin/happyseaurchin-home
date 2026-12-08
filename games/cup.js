@@ -15,19 +15,23 @@
  *              a draw is played again. Its host's phone writes the result, and the winners' next match lights up.
  *
  * ON THE BEACH: the cup's terms are one line in the game's register of cups, cups:<game>, latched by the service
- * ('sunday · Sunday Cup · final 2026-12-13T21:00:00Z · 2 a side · 3 min matches · every 20 min · up to 16 teams · entry 2
- * credits a player · weights 70 15 10 5'); its sign-ups and results are lines appended to cup:<game>:<name>, an open block, each
+ * ('sunday · Sunday Cup · final 2026-12-13T21:00:00Z · 2 a side · 3 min matches · every 20 min · entry 2 credits a player ·
+ * weights 70 15 10 5'; no limit on teams unless it says 'up to N teams'); its sign-ups and results are lines appended to
+ * cup:<game>:<name>, an open block, each
  * {_: words, 1: kind (team, join, leave, result), 2: the team's code, 3: when by the beach's clock, 4: the player's name,
  * 5: the team's name, 6: who brought them, 7: the match, 8: the score}. Appends are atomic, so nothing is overwritten,
  * and the cup is the fold of its lines, made alike on every phone.
  *
- * THE MONEY is the weightings' four columns (weigh.js; 'weights: <players> <bringers> <makers> <beach>'): the players'
- * part is the cup's pot, shared by David's TRONIC Winnings rule (2021): every round back from the final pays the same
- * total, the winners twice the finalist, and who beat you adds 1/16 of the winners' prize for the winners, halving for
- * the finalist, a semifinalist and a quarterfinalist, all scaled to add up exactly to the players' part.
+ * THE MONEY is the weightings' four columns (weigh.js; 'weights: <players> <bringers> <makers> <beach>'), and the players'
+ * part is shared by David's TRONIC Winnings rule (2021), as he set it for any size on 8 December 2026: only the finals,
+ * the last half of the rounds, pay by position (the winners twice the finalists, every finals round the same between its
+ * losers); a team out before them wins only if the team that beat it reaches them, a bonus by how far that team went
+ * (1/16 of the winners' prize for being beaten by the winners, halving each round back). The unit is set when the final
+ * is won, so that every prize adds up exactly to the players' part. The rules in full: spine:cup, at /text/cup.
  *
  *   GameCup.make({ game, title, lobby, theme, size }) → { open(name, opts), close(), refresh(), state() }
- *   GameCup.fold(terms, lines, myName, nowMs) · GameCup.parseTerms(line) · GameCup.winnings(terms, teams) · GameCup.linesOf(block)
+ *   GameCup.fold(terms, lines, myName, nowMs) · GameCup.parseTerms(line) · GameCup.winnings(terms, teams) ·
+ *   GameCup.settle(terms, folded) · GameCup.linesOf(block)
  *
  * Its own note is docs/pages/games-cup-js.md. */
 (function (root) {
@@ -52,6 +56,9 @@
   }
 
   /* ---------- the terms: one line of cups:<game> ---------- */
+  function roundsFor(n) { return Math.max(1, Math.ceil(Math.log2(Math.max(2, n)))); }
+  /* the standard bracket: seed 1 and seed 2 meet only in the final, and every round halves (1 v 8, 4 v 5, 2 v 7, 3 v 6 …) */
+  function seedOrder(size) { var o = [1]; while (o.length < size) { var m = o.length * 2, nx = []; o.forEach(function (x) { nx.push(x, m + 1 - x); }); o = nx; } return o; }
   function parseTerms(line) {
     var s = String(line || ''), T = { line: s };
     var m = /^\s*([a-z0-9][a-z0-9-]{0,31})\s*·\s*([^·]+?)\s*·/.exec(s); if (!m) return null;
@@ -60,14 +67,17 @@
     T.final = Date.parse(f[1]);
     T.size = Math.max(1, Math.min(8, +((/(\d+)\s+a side/.exec(s) || [])[1] || 2)));
     T.slot = Math.max(1, Math.min(120, +((/every\s+(\d+)\s*min/.exec(s) || [])[1] || 20))) * MIN;
-    T.max = Math.max(2, Math.min(64, +((/up to\s+(\d+)\s+teams/.exec(s) || [])[1] || 16)));
+    var mx = /up to\s+(\d+)\s+teams/.exec(s); T.max = mx ? Math.max(2, +mx[1]) : Infinity;   // no limit unless the line names one
     T.len = Math.max(1, Math.min(10, +((/(\d+)\s*min matches/.exec(s) || [])[1] || 3)));
     T.entry = Math.max(0, +((/entry\s+(\d+(?:\.\d+)?)\s+credits?/.exec(s) || [])[1] || 0));
     var w = /weights\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/.exec(s);
     T.weights = w ? w.slice(1, 5).map(Number) : [70, 15, 10, 5];   // players, bringers, makers, beach
-    T.rmax = Math.max(1, Math.ceil(Math.log2(T.max)));
     var cb = /closes\s+(\d+)\s*min before/.exec(s);
-    T.close = T.final - (T.rmax - 1) * T.slot - (cb ? Math.min(60, +cb[1]) * MIN : CLOSE_BEFORE);   // the earliest a first round can be, less five minutes (or as the line says)
+    T.margin = cb ? Math.min(60, +cb[1]) * MIN : CLOSE_BEFORE;
+    /* THE DEADLINE for a cup of n teams: its first round, the final less (R − 1) rounds, less the margin. A new team may
+       enter while the first round its entry would make is still ahead; the draw closes at the deadline of the teams in */
+    T.deadline = function (n) { return T.final - (roundsFor(n) - 1) * T.slot - T.margin; };
+    T.close = T.deadline(2);   // where no team stands yet, the latest anything can close
     return T;
   }
   function terms(game, name) {
@@ -115,11 +125,15 @@
     t = t == null ? now() : t;
     var teams = [], byCode = {}, seat = {};
     function drop(nm) { var c = seat[nm]; if (!c || !byCode[c]) return; byCode[c].members = byCode[c].members.filter(function (x) { return norm(x) !== nm; }); delete seat[nm]; }
+    var live = function () { return teams.filter(function (x) { return x.members.length; }).length; };
     lines.forEach(function (l) {
-      if (l.kind !== 'result' && l.at > T.close) return;   // after the close only results count
-      var nm = norm(l.name);
+      if (l.kind === 'result') return;
+      var nm = norm(l.name), n = live();
+      /* a new team enters only while the first round its entry would make is still ahead; a player joins or leaves a
+         team until the draw closes, at the deadline of the teams in */
+      if (l.kind === 'team' ? (l.at >= T.deadline(n + 1) || n >= T.max) : l.at >= T.deadline(Math.max(n, 2))) return;
       if (l.kind === 'team') {
-        if (!nm || !l.team || byCode[l.team] || teams.filter(function (x) { return x.members.length; }).length >= T.max) return;
+        if (!nm || !l.team || byCode[l.team]) return;
         drop(nm);
         var tm = { code: l.team, name: l.teamName || l.team, members: [l.name.trim()], at: l.at, from: l.from };
         teams.push(tm); byCode[l.team] = tm; seat[nm] = tm.code;
@@ -130,29 +144,33 @@
     });
     teams = teams.filter(function (x) { return x.members.length; });
     var me = norm(myName), mine = seat[me] ? byCode[seat[me]] : null;
-    var out = { terms: T, teams: teams, mine: mine, me: myName, closed: t >= T.close, now: t, rounds: [], next: null, out: null, champion: null };
-    out.R = Math.max(1, Math.ceil(Math.log2(Math.max(2, teams.length))));
+    var close = T.deadline(Math.max(2, teams.length));
+    var out = { terms: T, teams: teams, mine: mine, me: myName, close: close, closed: t >= close, now: t, rounds: [], next: null, out: null, champion: null };
+    out.R = roundsFor(teams.length);
+    out.W = Math.max(1, Math.ceil(out.R / 2));   // THE FINALS: the last half of the rounds, at least the final
+    out.nextBy = teams.length < T.max ? T.deadline(teams.length + 1) : null;   // the latest the next team may enter
     out.times = []; for (var r = 1; r <= out.R; r++) out.times.push(T.final - (out.R - r) * T.slot);
-    if (!out.closed || teams.length < 2) return out;
-    /* the draw: teams shuffled by the cup's own seed; byes to the first, so every round halves */
-    var order = teams.slice().sort(function (a, c) { return a.code < c.code ? -1 : 1; }), rand = rng(hash(T.name + '|' + order.map(function (x) { return x.code; }).join(',')));
-    for (var i = order.length - 1; i > 0; i--) { var k = Math.floor(rand() * (i + 1)), s = order[i]; order[i] = order[k]; order[k] = s; }
-    var R = out.R, slots = Math.pow(2, R), byes = slots - order.length, pairs = [], q = 0;
-    for (i = 0; i < slots / 2; i++) pairs.push(i < byes ? [order[q++], null] : [order[q++], order[q++]]);
+    if (teams.length < 2) return out;
+    /* THE BRACKET, sorting at every 2^n as teams come: seeds in order of entry, placed so seed 1 and seed 2 meet only in
+       the final, byes to the top seeds (a third team pulls the second finalist back into a semi-final, seed 1 keeping its
+       place). It stands from the first two teams and is final at the close; swapping and seeding are for later */
+    var R = out.R, slots = Math.pow(2, R), so = seedOrder(slots), pairs = [], i;
+    for (i = 0; i < slots / 2; i++) { var s1 = teams[so[2 * i] - 1] || null, s2 = teams[so[2 * i + 1] - 1] || null; pairs.push(s1 ? [s1, s2] : [s2, null]); }
     var results = {};   // every result line a match has, in time order: the first that names one of its teams once its time has come stands
     lines.forEach(function (l) { if (l.kind === 'result' && l.match) (results[l.match] = results[l.match] || []).push(l); });
     var prev = null;
     for (r = 1; r <= R; r++) {
       var ms = [], n = Math.pow(2, R - r);
       for (i = 0; i < n; i++) {
-        var a = r === 1 ? pairs[i][0] : prev[2 * i].winner, b = r === 1 ? pairs[i][1] : prev[2 * i + 1].winner;
+        var a = r === 1 ? pairs[i][0] : prev[2 * i].winner || prev[2 * i].through || null, b = r === 1 ? pairs[i][1] : prev[2 * i + 1].winner || prev[2 * i + 1].through || null;
+        if (r > 1 && !out.closed) { a = prev[2 * i].through || null; b = prev[2 * i + 1].through || null; }
         var code = T.name + '-r' + r + 'm' + (i + 1), m = { code: code, round: r, index: i, name: roundName(r, R), time: out.times[r - 1], a: a || null, b: b || null, winner: null, score: '', bye: false };
-        if (r === 1 && a && !b) { m.bye = true; m.winner = a; }
+        if (r === 1 && a && !b) { m.bye = true; m.winner = out.closed ? a : null; m.through = a; }
         else if (a && b && results[code]) {
           var res = results[code].filter(function (l) { return l.at >= m.time - MIN && (l.team === a.code || l.team === b.code); })[0];
           if (res) { m.winner = res.team === a.code ? a : b; m.score = res.detail; }
         }
-        m.live = !m.winner && !!(a && b) && t >= m.time;
+        m.live = out.closed && !m.winner && !!(a && b) && t >= m.time;
         ms.push(m);
       }
       out.rounds.push({ r: r, name: roundName(r, R), time: out.times[r - 1], matches: ms });
@@ -160,7 +178,7 @@
     }
     var fin = out.rounds[R - 1].matches[0];
     if (fin.winner) out.champion = fin.winner;
-    if (mine) {
+    if (mine && out.closed) {
       out.rounds.forEach(function (rd) { rd.matches.forEach(function (m) {
         var inIt = (m.a && m.a.code === mine.code) || (m.b && m.b.code === mine.code);
         if (!inIt) return;
@@ -178,24 +196,56 @@
   }
 
   /* ---------- the money: the players' part, by the TRONIC rule ---------- */
+  /* depth k: how many rounds from the end a team went out (0 the winners, 1 the finalists …); the finals are the last W
+     rounds (half of R, at least the final), and only they pay by position: the winners 2, each finals round's losers 1
+     between them; any team beaten by a team that reached the finals takes a bonus by how far that team went, 1/8 for
+     being beaten by the winners (1/16 of their 2), halving at each round back. All scaled to the players' part */
   function winnings(T, teamCount) {
-    var R = Math.max(1, Math.ceil(Math.log2(Math.max(2, teamCount)))), W = T.weights, sumW = W.reduce(function (a, b) { return a + b; }, 0) || 1;
+    var R = roundsFor(teamCount), F = Math.max(1, Math.ceil(R / 2)), W = T.weights, sumW = W.reduce(function (a, b) { return a + b; }, 0) || 1;
     var pot = teamCount * T.size * T.entry, players = pot * W[0] / sumW;
-    var depth = function (k) { return k === 0 ? 2 : k <= 7 ? 1 / Math.pow(2, k - 1) : 0; };
-    var bonus = function (c) { return [1 / 8, 1 / 16, 1 / 32, 1 / 64][c] || 0; };
+    var depth = function (k) { return k === 0 ? 2 : k <= F ? 1 / Math.pow(2, k - 1) : 0; };
+    var bonus = function (c) { return c >= 0 && c <= F ? 1 / (8 * Math.pow(2, c)) : 0; };
     var units = depth(0), k, c;
     for (k = 1; k <= R; k++) units += Math.pow(2, k - 1) * depth(k);
-    for (c = 0; c <= 3 && c < R; c++) units += (c === 0 ? 1 : Math.pow(2, c - 1)) * (R - c) * bonus(c);
+    for (c = 0; c <= F && c < R; c++) units += (c === 0 ? 1 : Math.pow(2, c - 1)) * (R - c) * bonus(c);
     var u = players / units;
-    return { R: R, pot: pot, players: players, u: u, depth: depth, bonus: bonus,
+    return { R: R, finals: F, pot: pot, players: players, u: u, depth: depth, bonus: bonus,
       columns: { players: players, bringers: pot * W[1] / sumW, makers: pot * W[2] / sumW, beach: pot * W[3] / sumW },
       /* what a team in round r wins, or takes if it loses there, its conqueror going on as far as it may */
       at: function (r) {
         var k2 = R - r + 1;   // rounds from the end at which a loss here stands (1: the final)
-        var lose = [depth(k2) + bonus(Math.min(k2 - 1, 4)), depth(k2) + bonus(0)].map(function (x) { return x * u; });
-        var win = r === R ? [2 * u, 2 * u] : [(depth(k2 - 1) + bonus(Math.min(k2 - 2, 4))) * u, 2 * u];
+        var lose = [depth(k2) + bonus(k2 - 1), depth(k2) + bonus(0)].map(function (x) { return x * u; });
+        var win = r === R ? [2 * u, 2 * u] : [(depth(k2 - 1) + bonus(k2 - 2)) * u, 2 * u];
         return { win: win, lose: lose };
       } };
+  }
+  /* how far a team has gone so far: 0 the winners, else the depth of the latest round it stands in (1 the final) */
+  function reached(S, code) {
+    if (S.champion && S.champion.code === code) return 0;
+    var k = S.R + 1;
+    S.rounds.forEach(function (rd) { rd.matches.forEach(function (m) { if ((m.a && m.a.code === code) || (m.b && m.b.code === code)) k = Math.min(k, S.R - rd.r + 1); }); });
+    return k;
+  }
+  /* THE SETTLEMENT, once the final is won: every team's prize, by how far it went and how far the team that beat it went,
+     the unit fixed so that all of them add up exactly to the players' part (a bye leaves a bonus unearned, so the unit
+     only grows from the one shown before) */
+  function settle(T, S) {
+    if (!S || !S.champion) return null;
+    var W = winnings(T, S.teams.length), R = S.R, k = {}, by = {}, units = {}, total = 0;
+    S.rounds.forEach(function (rd) { rd.matches.forEach(function (m) {
+      if (!m.winner || m.bye || !m.a || !m.b) return;
+      var lost = m.winner.code === m.a.code ? m.b : m.a;
+      k[lost.code] = R - rd.r + 1; by[lost.code] = m.winner.code;
+    }); });
+    k[S.champion.code] = 0;
+    S.teams.forEach(function (tm) {
+      if (!(tm.code in k)) return;
+      var x = W.depth(k[tm.code]) + (tm.code in by ? W.bonus(k[by[tm.code]]) : 0);
+      units[tm.code] = x; total += x;
+    });
+    var u = total ? W.players / total : 0, prize = {};
+    Object.keys(units).forEach(function (c) { prize[c] = units[c] * u; });
+    return { u: u, prize: prize, units: units, players: W.players };
   }
 
   /* ---------- the page ---------- */
@@ -330,7 +380,7 @@
       var tn = String(name || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24);
       if (!tn) { float('Your team needs a name'); return; }
       if (S.teams.some(function (x) { return norm(x.name) === norm(tn); })) { float('A team is already called ' + tn); return; }
-      if (S.teams.length >= T.max) { float('The cup is full: ' + T.max + ' teams'); return; }
+      if (S.teams.length >= T.max || (S.nextBy && now() >= S.nextBy)) { float('No more teams can enter now: join a team with room', 5000); return; }
       var code = slug(tn) + '-' + (10 + Math.floor(Math.random() * 90));
       C.creating = false;
       add({ kind: 'team', team: code, teamName: tn, name: myName(), from: C.from, words: tn + ' · ' + myName() + ' · a team for ' + T.title });
@@ -369,6 +419,25 @@
       var range = function (v) { return Math.abs(v[0] - v[1]) < 0.005 ? f(v[0]) : f(v[0]) + '–' + f(v[1]); };
       return '<div class="cup-money"><div class="w">win<b>' + range(x.win) + '</b></div><div>lose<b>' + range(x.lose) + '</b></div></div>';
     }
+    /* the bracket from the final down: the last three rounds match by match, earlier rounds a line each; before the close
+       it is the bracket as it stands, sorting at each 2^n as teams come, the finals' rounds marked */
+    function bracket(S, mine) {
+      var h = '';
+      for (var r = S.R; r >= 1; r--) {
+        var rd = S.rounds[r - 1]; if (!rd) continue;
+        var fin = S.R - r < S.W ? ' · the finals' : '';
+        if (r < S.R - 2) { var played = rd.matches.filter(function (m) { return m.winner && !m.bye; }).length; h += '<div class="cup-m"><span>' + esc(rd.name) + ' · ' + rd.matches.length + (rd.matches.length === 1 ? ' match' : ' matches') + fin + '</span><span class="s">' + (S.closed ? played + ' played · ' : '') + hhmm(rd.time) + '</span></div>'; continue; }
+        h += '<div class="cup-lab">' + esc(rd.name + (rd.matches.length > 1 ? 's' : '')) + ' <em>' + hhmm(rd.time) + fin + '</em></div><div class="cup-grid">';
+        rd.matches.forEach(function (m) {
+          var me2 = mine && ((m.a && m.a.code === mine.code) || (m.b && m.b.code === mine.code));
+          var nm = function (x) { return x ? '<i class="' + (m.winner && m.winner.code !== x.code ? 'lost' : '') + '">' + esc(x.name) + '</i>' : '<i>?</i>'; };
+          h += '<button type="button" class="cup-m' + (me2 ? ' mine' : '') + (m.live ? ' live' : '') + (rd.matches.length === 1 ? ' final' : '') + '" data-c="watch" data-m="' + esc(m.code) + '">'
+            + '<span>' + nm(m.a) + (m.bye ? '' : '<b class="v">v</b>' + nm(m.b)) + '</span><span class="s">' + (m.bye ? 'bye' : m.winner ? esc(m.score || 'won') : m.live ? '● live' : '') + '</span></button>';
+        });
+        h += '</div>';
+      }
+      return h;
+    }
     function draw() {
       if (!C.open) return;
       el.classList.toggle('cup-words', C.words);
@@ -382,9 +451,9 @@
         step = mine ? 1 : 0;
         if (mine) {
           var space = T.size - mine.members.length;
-          hero = '<div class="k">' + esc(mine.name) + '</div><h3>' + esc(mine.members.join(', ')) + '</h3><p>' + mine.members.length + ' of ' + T.size + (space ? ' · room for ' + space + ' more' : ' · your team is full') + '</p><p>Draw <b>' + hhmm(T.close) + '</b> · your first match from ' + hhmm(S.times[0]) + '</p>'
+          hero = '<div class="k">' + esc(mine.name) + '</div><h3>' + esc(mine.members.join(', ')) + '</h3><p>' + mine.members.length + ' of ' + T.size + (space ? ' · room for ' + space + ' more' : ' · your team is full') + '</p><p>Draw <b>' + hhmm(S.close) + '</b> · your first match from ' + hhmm(S.times[0]) + '</p>'
             + '<div class="cup-acts">' + (space ? '<button type="button" class="main" data-c="invite">Invite</button>' : '<button type="button" class="main" data-c="invite">Share the cup</button>') + '</div>'
-            + (W.pot ? '<div class="cup-money"><div class="w">win the cup<b>' + (Math.round(W.u * 200) / 100) + ' cr</b></div><div>every team<b>wins something</b></div></div>' : '');
+            + (W.pot ? '<div class="cup-money"><div class="w">win the cup<b>' + (Math.round(W.u * 200) / 100) + ' cr</b></div><div>entry<b>' + T.entry + ' cr a player</b></div></div>' : '');
           words = 'Invite sends your team’s link: whoever opens it joins ' + mine.name + ' in one tap. At the draw your matches are set; come back here on the day.';
         } else if (C.joinTo) {
           var tj = S.teams.filter(function (x) { return x.code === C.joinTo; })[0];
@@ -392,8 +461,8 @@
             : '<h3>That team isn’t in this cup</h3><div class="cup-acts"><button type="button" class="main" data-c="create">Create a team</button></div>';
           words = 'You play as ' + myName() + ' (change it in the game’s players before you join). Join puts you in this team.';
         } else {
-          hero = '<div class="k">' + esc(dayOf(T.final)) + '</div><h3>' + (S.teams.length ? S.teams.length + (S.teams.length === 1 ? ' team in' : ' teams in') : 'Be the first team') + '</h3><p>Registration closes <b>' + hhmm(T.close) + '</b> · up to ' + T.max + ' teams</p>'
-            + '<div class="cup-acts"><button type="button" class="main" data-c="create">Create a team</button><button type="button" data-c="joinlist"' + (S.teams.some(function (x) { return x.members.length < T.size; }) ? '' : ' disabled') + '>Join a team</button></div>'
+          hero = '<div class="k">' + esc(dayOf(T.final)) + '</div><h3>' + (S.teams.length ? S.teams.length + (S.teams.length === 1 ? ' team in' : ' teams in') : 'Be the first team') + '</h3><p>' + (S.nextBy && now() < S.nextBy ? 'Enter by <b>' + hhmm(S.nextBy) + '</b> · ' : '') + 'the draw at ' + hhmm(S.close) + '</p>'
+            + '<div class="cup-acts"><button type="button" class="main" data-c="create"' + (S.nextBy && now() < S.nextBy ? '' : ' disabled') + '>Create a team</button><button type="button" data-c="joinlist"' + (S.teams.some(function (x) { return x.members.length < T.size; }) ? '' : ' disabled') + '>Join a team</button></div>'
             + (W.pot ? '<div class="cup-money"><div class="w">win the cup<b>' + (Math.round(W.u * 200) / 100) + ' cr</b></div><div>entry<b>' + T.entry + ' cr a player</b></div></div>' : '');
           words = 'Create a team and invite your teammates by its link, or join a team with room. You play as ' + myName() + '.';
         }
@@ -405,10 +474,10 @@
         h += '<div class="cup-lab">Teams <em>' + T.size + ' a side' + (T.entry ? ' · ' + T.entry + ' cr a player' : '') + '</em></div><div class="cup-chips">'
           + (S.teams.length ? S.teams.map(function (x) { var room = x.members.length < T.size && !mine; return '<button type="button" class="cup-chip' + (mine && mine.code === x.code ? ' mine' : room ? ' open' : '') + '" data-c="' + (room ? 'jointo' : 'none') + '" data-t="' + esc(x.code) + '">' + esc(x.name) + '<i>' + x.members.length + '/' + T.size + '</i></button>'; }).join('') : '<span class="cup-chip">none yet</span>')
           + '</div>';
-        h += '<div class="cup-lab">The day <em>counted back from the final</em></div><div class="cup-grid">' + S.times.map(function (tm, i) { return '<div class="cup-m' + (i === S.times.length - 1 ? ' mine' : '') + '"><span>' + esc(roundName(i + 1, S.R)) + '</span><span class="s">' + hhmm(tm) + '</span></div>'; }).join('') + '</div>';
+        h += S.teams.length >= 2 ? bracket(S, mine) : '<div class="cup-lab">The day <em>counted back from the final</em></div><div class="cup-grid"><div class="cup-m mine"><span>Final</span><span class="s">' + hhmm(T.final) + '</span></div></div>';
       } else {
-        var nx = S.next, ready = nx && nx.a && nx.b;
-        if (S.champion && mine && S.champion.code === mine.code) { step = 2; hero = '<div class="k">' + esc(mine.name) + '</div><h3>Champions</h3><p>' + (W.pot ? 'Yours: <b>' + (Math.round(W.u * 200) / 100) + ' cr</b>' : 'You won the cup.') + '</p>'; }
+        var nx = S.next, ready = nx && nx.a && nx.b, set = W.pot ? settle(T, S) : null, cr = function (v) { return Math.round(v * 100) / 100 + ' cr'; };
+        if (S.champion && mine && S.champion.code === mine.code) { step = 2; hero = '<div class="k">' + esc(mine.name) + '</div><h3>Champions</h3><p>' + (set ? 'Yours: <b>' + cr(set.prize[mine.code] || 0) + '</b>' : 'You won the cup.') + '</p>'; }
         else if (nx) {
           step = ready && t >= nx.time - PLAY_FROM ? 2 : 1;
           var opp = nx.a && mine && nx.a.code === mine.code ? nx.b : nx.a;
@@ -417,29 +486,23 @@
             + money(W, nx.round);
           words = 'Play opens ten minutes before the match: it takes you to the match’s room, where your team plays and everyone else watches. The match kicks off by itself at its time.';
         } else if (S.out && mine) {
-          step = 2; var k = S.R - S.out.round + 1;
-          hero = '<div class="k">' + esc(mine.name) + '</div><h3>Out in the ' + esc(S.out.name.toLowerCase()) + '</h3><p>Beaten by ' + esc(S.out.winner.name) + (W.pot ? ' · yours so far <b>' + (Math.round((W.depth(k) + W.bonus(Math.min(k - 1, 4))) * W.u * 100) / 100) + ' cr</b>, more as they go on' : '') + '</p>';
+          step = 2; var k = S.R - S.out.round + 1, wc = S.out.winner.code, c = reached(S, wc), last = null;
+          S.rounds.forEach(function (rd) { rd.matches.forEach(function (m) { if ((m.a && m.a.code === wc) || (m.b && m.b.code === wc)) last = m; }); });
+          var still = !S.champion && last && !last.winner, on = still && c - 1 <= S.W;   // they play on, and a win would raise it
+          var so = set ? set.prize[mine.code] || 0 : (W.depth(k) + W.bonus(c)) * W.u;   // settled, else what stands so far
+          hero = '<div class="k">' + esc(mine.name) + '</div><h3>Out in the ' + esc(S.out.name.toLowerCase()) + '</h3><p>Beaten by ' + esc(S.out.winner.name)
+            + (!W.pot ? '' : set ? ' · yours: <b>' + cr(so) + '</b>' : so > 0.004 ? ' · yours so far <b>' + cr(so) + '</b>' + (on ? ', more as they go on' : '') : still ? ' · yours if they reach the finals' : '') + '</p>';
         } else {
           hero = '<div class="k">' + esc(dayOf(T.final)) + '</div><h3>' + (S.teams.length < 2 ? 'Not enough teams' : S.champion ? esc(S.champion.name) + ' won' : 'Registration closed') + '</h3><p>' + S.teams.length + ' teams · final <b>' + hhmm(T.final) + '</b></p>';
           words = 'Tap a match being played to watch it.';
         }
-        for (var r = S.R; r >= 1; r--) {
-          var rd = S.rounds[r - 1]; if (!rd) continue;
-          if (r < S.R - 2) { var played = rd.matches.filter(function (m) { return m.winner; }).length; h += '<div class="cup-m"><span>' + esc(rd.name) + ' · ' + hhmm(rd.time) + '</span><span class="s">' + played + ' of ' + rd.matches.length + '</span></div>'; continue; }
-          h += '<div class="cup-lab">' + esc(rd.name + (rd.matches.length > 1 ? 's' : '')) + ' <em>' + hhmm(rd.time) + '</em></div><div class="cup-grid">';
-          rd.matches.forEach(function (m) {
-            var me2 = mine && ((m.a && m.a.code === mine.code) || (m.b && m.b.code === mine.code));
-            var nm = function (x) { return x ? '<i class="' + (m.winner && m.winner.code !== x.code ? 'lost' : '') + '">' + esc(x.name) + '</i>' : '<i>?</i>'; };
-            h += '<button type="button" class="cup-m' + (me2 ? ' mine' : '') + (m.live ? ' live' : '') + (rd.matches.length === 1 ? ' final' : '') + '" data-c="watch" data-m="' + esc(m.code) + '">'
-              + '<span>' + nm(m.a) + (m.bye ? '' : '<b class="v">v</b>' + nm(m.b)) + '</span><span class="s">' + (m.bye ? 'bye' : m.winner ? esc(m.score || 'won') : m.live ? '● live' : '') + '</span></button>';
-          });
-          h += '</div>';
-        }
+        h += bracket(S, mine);
       }
       var nT = S.teams.length ? S.teams.length + (S.teams.length === 1 ? ' team' : ' teams') : 'no teams yet';
       var pot = W.pot && S.teams.length ? '<span>' + nT + ' · ' + T.entry + ' cr a player</span><span>pot ' + (S.teams.length * T.size * T.entry) + ' cr · players ' + (Math.round(S.teams.length * T.size * T.entry * T.weights[0] / T.weights.reduce(function (a, b) { return a + b; }, 0) * 100) / 100) + '</span>' : '<span>' + nT + (T.entry ? ' · ' + T.entry + ' cr a player' : '') + '</span><span>' + (T.entry ? '' : 'a free cup') + '</span>';
-      var details = '<details><summary>How it works</summary><p>Register: create a team and send its link, or join one. At ' + hhmm(T.close) + ' the draw is made, and the rounds count back from the final at ' + hhmm(T.final) + ', ' + (T.slot / MIN) + ' minutes apart. On the day, open this page: your match, its time and Play. Your team plays, everyone else can watch. A match kicks off by itself at its time; a team that isn’t there five minutes later loses; a draw is played again.</p></details>'
-        + '<details><summary>Winnings</summary><p>The entries make the pot, shared by the weightings’ four columns: players ' + T.weights[0] + ', the people who bring them ' + T.weights[1] + ', the makers and referees ' + T.weights[2] + ', the servers ' + T.weights[3] + '. The players’ part goes by how far a team gets: every round back from the final pays the same, the winners twice the finalists, and being beaten by a team that goes far pays a bonus too, so every team wins something.</p></details>';
+      var rules = '<a href="https://happyseaurchin.com/text/cup" target="_blank" rel="noopener" style="color:var(--lb-accent)">The rules in full</a>';
+      var details = '<details><summary>How it works</summary><p>Register: create a team and send its link, or join one. There is no limit: the final never moves (' + hhmm(T.final) + '), and the rounds count back from it, ' + (T.slot / MIN) + ' minutes apart, as many as the teams need: two teams play a final, three or four semi-finals, five to eight quarter-finals, and so on, the bracket sorting each time the teams pass a power of two. The earliest teams are the top seeds. A new team can enter while the first round it would make is still ahead. On the day, open this page: your match, its time and Play. Your team plays, everyone else can watch. A match kicks off by itself at its time; a team that isn’t there five minutes later loses; a draw is played again. ' + rules + '.</p></details>'
+        + '<details><summary>Winnings</summary><p>The entries make the pot, shared by the weightings’ four columns: players ' + T.weights[0] + ', the people who bring them ' + T.weights[1] + ', the makers and referees ' + T.weights[2] + ', the servers ' + T.weights[3] + '. The players’ part pays in the finals, the last half of the rounds (here ' + S.W + ' of ' + S.R + '): every finals round pays the same, the winners twice the finalists. A team out before the finals wins only if the team that beat it reaches them: a bonus, the most for being beaten by the winners, halving for each round they went out sooner. ' + rules + '.</p></details>';
       el.innerHTML = head + more + steps(step) + '<div class="cup-hero">' + hero + '</div><p class="cup-w">' + esc(words) + '</p>' + h + '<div class="cup-fill"></div>' + details + '<p class="cup-foot">' + pot + '</p>';
       var inp = el.querySelector('[data-i=team]'); if (inp) { inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); create(inp.value); } }); setTimeout(function () { try { inp.focus(); inp.select(); } catch (e) { /* no keyboard */ } }, 30); }
     }
@@ -483,7 +546,7 @@
     return { open: open, close: close, refresh: read, state: function () { return C.state; }, name: function () { return C.name; }, report: report, show: function () { if (C.name) open(C.name); } };
   }
 
-  var API = { make: make, fold: fold, parseTerms: parseTerms, winnings: winnings, linesOf: linesOf, now: now };
+  var API = { make: make, fold: fold, parseTerms: parseTerms, winnings: winnings, settle: settle, reached: reached, linesOf: linesOf, now: now };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.GameCup = API;
 })(typeof window !== 'undefined' ? window : this);
