@@ -280,8 +280,8 @@
       return out;
     }
     function nameOf(id) { if (id === S.me) return S.name; var p = players().filter(function (x) { return x.id === id; })[0]; return p ? p.name : 'someone'; }
-    function groups(ps) { ps = ps || players(); if (TEAMS) return teamGroups(ps); return cfg.groups ? cfg.groups(ps, settings()) : null; }
-    function canPick() { if (TEAMS) return S.sets.vs !== 'team'; try { return typeof cfg.pick === 'function' ? !!cfg.pick(settings()) : !!cfg.pick; } catch (e) { return false; } }
+    function groups(ps) { ps = ps || players(); if (S.match) return matchGroups(ps); if (TEAMS) return teamGroups(ps); return cfg.groups ? cfg.groups(ps, settings()) : null; }
+    function canPick() { if (S.match) return false; if (TEAMS) return S.sets.vs !== 'team'; try { return typeof cfg.pick === 'function' ? !!cfg.pick(settings()) : !!cfg.pick; } catch (e) { return false; } }
     function settings() { var o = {}; Object.keys(S.sets).forEach(function (k) { o[k] = k === 'names' ? Object.assign({}, S.sets.names) : S.sets[k]; }); return o; }
 
     /* ---------- THE TEAM STEP: the sides here, or this game's team and a team come to play it ---------- */
@@ -314,6 +314,37 @@
     function rival(gs) {   // the side against mine: a team come to play us, or, visiting, the game's own team
       gs = gs || groups() || []; var g = myGroup(gs); if (!g || g.side == null) return null;
       return gs.filter(function (x) { return x.side === 1 - g.side && x.ids.length; })[0] || null;
+    }
+    /* ---------- A CUP'S MATCH (games/cup.js): its two teams by the names they registered, everyone else watching ---------- */
+    var low = function (v) { return String(v || '').trim().toLowerCase().replace(/\s+/g, ' '); };
+    function matchGroups(ps) {
+      var M = S.match, sorted = ps.slice().sort(byId);
+      var sideOfP = function (p) { var n = low(p.name); return M.a && M.a.names.indexOf(n) >= 0 ? 0 : M.b && M.b.names.indexOf(n) >= 0 ? 1 : -1; };
+      var col = function (i) { return TEAMS ? sideOf(i).color : null; };
+      var g = [M.a, M.b].map(function (t, i) { return { key: 'c' + i, side: i, team: i, name: t ? t.name : '?', color: col(i), ids: sorted.filter(function (p) { return sideOfP(p) === i; }).map(function (p) { return p.id; }) }; });
+      var w = sorted.filter(function (p) { return sideOfP(p) < 0; });
+      if (w.length) g.push({ key: 'w', side: null, team: null, name: 'Watching', color: null, watch: true, ids: w.map(function (p) { return p.id; }) });
+      return g;
+    }
+    function cupMatch(m) { S.match = m ? Object.assign({ started: 0, endedAt: 0, reported: false }, m) : null; }
+    function matchMine() { var g = S.match ? myGroup() : null; return g && g.side != null ? g.side : -1; }
+    function matchResult(side, score) {   // the host's phone, at full time: the winners and the score go to the cup
+      var M = S.match; if (!M || M.reported || (side !== 0 && side !== 1)) return;
+      var t = side === 0 ? M.a : M.b; if (!t) return;
+      M.reported = true;
+      if (M.report) M.report(M.code, t, score);
+      float(t.name + ' go through', 4000);
+    }
+    function matchDrawn() { var M = S.match; if (!M) return; M.started = 0; M.endedAt = Date.now(); float('A draw: Again plays it again', 6000); }
+    function tendMatch() {   // at its time, the lowest id among the registered players here kicks it off once both teams are here
+      var M = S.match; if (!M || !S.joined || S.moving || S.phase !== 'invite' || S.waiting || M.reported) return;
+      var gs = groups(), ps = players(), byIdMap = {}; ps.forEach(function (p) { byIdMap[p.id] = p; });
+      var here = function (g) { return !!(g && g.ids.some(function (id) { return byIdMap[id] && byIdMap[id].ready; })); };
+      var regs = ps.filter(function (p) { return gs.some(function (g) { return g.side != null && g.ids.indexOf(p.id) >= 0; }); }).sort(byId);
+      if (!regs[0] || !regs[0].me) return;
+      var t = beachNow(), st = cfg.status ? cfg.status() || {} : {};
+      if (t >= M.time && here(gs[0]) && here(gs[1]) && !M.started && Date.now() - M.endedAt > 15000 && !st.busy) { M.started = Date.now(); float('Kick off: ' + gs[0].name + ' v ' + gs[1].name, 3000); play(); return; }
+      if (t >= M.time + 300000 && !M.started && here(gs[0]) !== here(gs[1])) matchResult(here(gs[0]) ? 0 : 1, 'w/o');   // nobody of the other team five minutes on: a walkover
     }
     function myGroup(gs) { return (gs || groups() || []).filter(function (g) { return g.ids.indexOf(S.me) >= 0; })[0] || null; }
     function teammates() {   // everyone here who came with me: this game's own players when I am one of them, else my visiting team
@@ -433,7 +464,7 @@
 
     /* ---------- THE TEAM STEP's acts: the choice, Find a team, Play them, Home ---------- */
     var TR = function () { return window.TeamRegister || null; }, tkeep = null;
-    function beachNow() { try { return TR() && TR().now ? TR().now() : Date.now(); } catch (e) { return Date.now(); } }
+    function beachNow() { try { return window.GameCup && window.GameCup.now ? window.GameCup.now() : TR() && TR().now ? TR().now() : Date.now(); } catch (e) { return Date.now(); } }
     function choose(vs) {
       if (!TEAMS || S.sets.vs === vs) return;
       if (vs === 'each' && S.sets.find) S.sets.find = 0;
@@ -587,6 +618,7 @@
       var c = codeOf(code);
       S.arrived = !!c && !op.home;
       if (!op.keepVisit && !op.home) { S.visit = null; S.homeSets = null; }
+      if (!op.keepMatch) S.match = null;
       if (c) return joinWith({ 'with': c, create: !!op.home, sets: op.sets || null }, 'bubble', c);
       var fresh = makeCode();
       return joinWith({ 'with': fresh, create: true }, 'bubble', fresh);
@@ -605,7 +637,7 @@
       if (h && h.joined && h.joined()) { try { h.leave(); } catch (e) { /* gone already */ } }
       leaveWorld(); S.sets.place = 'own'; S.world.tile = -1;
       S.joined = false; S.joining = false; S.me = null; S.kind = ''; S.code = ''; S.names = {}; S.picks = {}; S.waiting = null; S.codeOpen = false; S.more = false;
-      S.visit = null; S.homeSets = null; S.tags = {}; S.extra = {}; if (TEAMS) S.sets.find = 0;
+      S.visit = null; S.homeSets = null; S.tags = {}; S.extra = {}; if (TEAMS) S.sets.find = 0; S.match = null;
       tellFrame(); phase('front'); draw(); changed();
       if (cfg.onLeave) { try { cfg.onLeave(); } catch (e) { /* the game's */ } }
     }
@@ -663,7 +695,7 @@
       if (S.phase === 'front') { drawFront(); return; }
       var ps = players(), n = ps.length, st = cfg.status ? cfg.status() || {} : {};
       /* the steps: Online until in a game; Invite while it is just you; Teams once others are here or a team is chosen */
-      steps(q('.lb-steps'), !S.joined ? 'online' : TEAMS && (n > 1 || S.sets.vs === 'team' || S.visit) ? 'teams' : 'invite');
+      steps(q('.lb-steps'), !S.joined ? 'online' : S.match ? 'play' : TEAMS && (n > 1 || S.sets.vs === 'team' || S.visit) ? 'teams' : 'invite');
       // invite and code
       setText(q('[data-a=invite] small'), S.joined ? (S.kind === 'drop' ? 'bring a friend here' : 'send the link') : S.joining ? 'going online…' : 'not online');
       q('[data-a=invite]').disabled = !S.joined;
@@ -676,8 +708,8 @@
       var count = q('.lb-count');
       var lead = S.joining ? 'Going online…' : S.failed ? S.failed : !S.joined ? 'Not online' : n === 1 ? (S.arrived ? 'Just you, so far: whoever sent the link will appear here' : S.kind === 'drop' ? 'Just you, so far: whoever drops in appears here' : 'Just you, so far') : '';
       count.innerHTML = S.joined && n > 1 ? '<b>' + n + '</b> here' + (st.line ? ' · ' + esc(st.line) : '') : esc(lead) + (S.joined && n === 1 && st.line ? ' · ' + esc(st.line) : '');
-      var gs = TEAMS && S.joined ? groups(ps) : null, team = TEAMS && S.sets.vs === 'team', them = team ? opponents(gs) : null;
-      if (TEAMS) drawTeams(ps, gs, them);
+      var gs = (TEAMS || S.match) && S.joined ? groups(ps) : null, team = TEAMS && !S.match && S.sets.vs === 'team', them = team ? opponents(gs) : null;
+      if (TEAMS || S.match) drawTeams(ps, gs, them);
       if (!editing()) drawGroups(ps);
       // settings
       drawSets(ps);
@@ -689,9 +721,16 @@
         : n === 1 ? 'just you' : gs.filter(function (g) { return g.side != null; }).map(function (g) { return g.name + ' ' + g.ids.length; }).join(' · ');
       setText(pb.querySelector('small'), S.waiting ? 'for ' + slow.join(', ') : !S.joined ? '' : st.playLine || teamLine || (n === 1 ? (cfg.world ? 'just you' : 'on your own, for now') : 'all ' + n + ' of you'));
       pb.disabled = !S.joined || !!S.waiting;
+      if (S.match && S.joined) {   // a cup's match: its two teams play, everyone else watches; it kicks off by itself at its time
+        var M = S.match, watching = matchMine() < 0, tnow = beachNow();
+        setText(pb.querySelector('small'), watching ? 'you’re watching' : tnow < M.time ? 'by itself at ' + new Date(M.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : (M.a ? M.a.name : '?') + ' v ' + (M.b ? M.b.name : '?'));
+        pb.disabled = pb.disabled || watching || M.reported;
+      }
       drawWorld();
       var jb = q('[data-a=join]');
-      if (team) {   // ONE TEAM: the second plate finds a team, or takes a visiting team home
+      if (S.match) {   // back to the cup's page
+        jb.removeAttribute('aria-pressed'); setText(jb.querySelector('b'), 'Cup'); setText(jb.querySelector('small'), 'the draw'); jb.disabled = S.joining;
+      } else if (team) {   // ONE TEAM: the second plate finds a team, or takes a visiting team home
         setText(jb.querySelector('b'), S.visit ? 'Home' : them ? 'Playing' : S.sets.find ? 'Looking…' : 'Find a team');
         setText(jb.querySelector('small'), S.visit ? 'your game' : them ? them.name : S.sets.find ? 'tap to stop' : S.kind === 'bubble' ? 'be listed' : 'in your game');
         jb.setAttribute('aria-pressed', String(!!S.sets.find && !S.visit && !them));
@@ -718,6 +757,8 @@
     }
     /* the team step drawn: the two plates, and in One team the teams looking for a game, each with Play them */
     function drawTeams(ps, gs, them) {
+      var vsBox = q('.lb-vs'); if (vsBox) vsBox.hidden = !!S.match;
+      if (S.match) { var tb = q('.lb-teams'); if (tb) { tb.hidden = true; tb.__sig = ''; } return; }
       var team = S.sets.vs === 'team', each = q('[data-a=vs-each]'), one = q('[data-a=vs-team]');
       each.setAttribute('aria-pressed', String(!team)); one.setAttribute('aria-pressed', String(team));
       each.disabled = one.disabled = !S.joined;
@@ -752,7 +793,7 @@
     function choiceLabel(d) { var c = d.choices.filter(function (x) { return x[0] === S.sets[d.id]; })[0]; return c ? c[1] : String(S.sets[d.id]); }
     function cycle(d) { var i = d.choices.findIndex(function (x) { return x[0] === S.sets[d.id]; }); setSetting(d.id, d.choices[(i + 1) % d.choices.length][0]); }
     function drawSets(ps) {
-      var box = q('.lb-sets'), shown = DEFS.filter(function (d) { return !d.hidden && visible(d, ps); });
+      var box = q('.lb-sets'), shown = S.match ? [] : DEFS.filter(function (d) { return !d.hidden && visible(d, ps); });   // a cup's match plays the cup's own terms
       var sig = shown.map(function (d) { return d.id + '=' + S.sets[d.id]; }).join('&');
       if (box.__sig === sig) return; box.__sig = sig; box.innerHTML = '';
       box.hidden = !shown.length;
@@ -796,7 +837,7 @@
         ids.slice().sort(function (a, b) { return (b === me) - (a === me); }).forEach(function (id) {
           var p = byId[id]; if (!p) return;
           var s = document.createElement('span'); s.className = 'lb-p' + (p.ready ? '' : ' lb-wait') + (p.me ? ' lb-self' : '');
-          if (p.me) {
+          if (p.me && !S.match) {
             var inp = document.createElement('input'); inp.className = 'lb-me'; inp.value = S.name; inp.maxLength = 24; inp.setAttribute('aria-label', 'Your name'); inp.autocomplete = 'off'; inp.spellcheck = false; inp.setAttribute('enterkeyhint', 'done');
             inp.addEventListener('click', function (e) { e.stopPropagation(); });
             inp.addEventListener('change', function () { rename(inp.value); });
@@ -818,7 +859,7 @@
         row.className = 'lb-g' + (mine ? ' lb-mine' : '') + (TEAMS && gr.side == null ? ' lb-gwait' : ''); row.style.setProperty('--c', gr.color || (TEAMS ? 'var(--lb-mute)' : 'var(--lb-accent)'));
         row.innerHTML = '<i aria-hidden="true"></i>';
         var nm;
-        if (mine && (TEAMS ? !gr.from : cfg.nameGroups)) {
+        if (mine && !S.match && (TEAMS ? !gr.from : cfg.nameGroups)) {
           nm = document.createElement('input'); nm.className = 'lb-gname'; nm.value = gr.name; nm.maxLength = 24; nm.setAttribute('aria-label', 'The name of your ' + THING); nm.autocomplete = 'off'; nm.spellcheck = false;
           nm.addEventListener('change', function () { nameGroup(gr.key, nm.value); });
           nm.addEventListener('blur', function () { nameGroup(gr.key, nm.value); });
@@ -913,7 +954,8 @@
       else if (a === 'go') goCode();
       else if (a === 'play') play();
       else if (a === 'join') {
-        if (TEAMS && S.sets.vs === 'team') { if (S.visit) goHome(true); else findTeam(); }
+        if (S.match) { var back = S.match.back; leave(); if (back) back(); }
+        else if (TEAMS && S.sets.vs === 'team') { if (S.visit) goHome(true); else findTeam(); }
         else if (S.kind === 'drop') online(); else dropIn();
       }
       else if (a === 'world') { setSetting('place', inWorld() ? 'own' : 'world'); readWorld(true); tend(); }
@@ -926,7 +968,8 @@
     setInterval(function () {
       if (S.phase === 'invite' && !el.classList.contains('lb-off')) draw();
       if (cfg.world && S.joined) { tend(); if (S.phase === 'invite') readWorld(); }
-      if (TEAMS && S.joined) { tendTeams(); if (S.phase === 'invite' && S.sets.vs === 'team' && !S.visit && !el.classList.contains('lb-off')) readTeams(); }
+      if (TEAMS && S.joined && !S.match) { tendTeams(); if (S.phase === 'invite' && S.sets.vs === 'team' && !S.visit && !el.classList.contains('lb-off')) readTeams(); }
+      if (S.match) tendMatch();
     }, 1000);
 
     mountFront();
@@ -939,6 +982,8 @@
       /* the team step: say this phone again (its own word changed), the choice, the team acts, and who stands where */
       tell: function () { hello(); draw(); }, choose: choose, findTeam: findTeam, challenge: challenge, home: function () { return goHome(true); },
       visiting: function () { return S.visit ? { n: S.visit.n, h: S.visit.h } : null; }, teamName: ourName, readTeams: readTeams,
+      /* a cup's match (games/cup.js): set it before online(code, { keepMatch: true }); the game reports its end */
+      cupMatch: cupMatch, match: function () { return S.match; }, matchMine: matchMine, matchResult: matchResult, matchDrawn: matchDrawn,
       state: S
     };
     /* A LINK LANDS IN THE GAME: ?with=<code> goes online into that game at once, ?join=1 into an open one */

@@ -54,8 +54,13 @@
            words of this page's own query are ever set, and nothing is loaded or followed */
         var w = typeof m.value === 'string' ? m.value.toLowerCase() : '';
         if (w && !/^[a-z0-9][a-z0-9-]{0,31}$/.test(w)) return;
+        /* and a cup's page, ?cup=<name> (games/cup.js; lane football.1, 8 Dec 2026), kept while it is open; an invite's
+           one-time ?team= and ?from= are let go once the page has taken them up */
+        var c = typeof m.cup === 'string' ? m.cup.toLowerCase() : null;
+        if (c && !/^[a-z0-9][a-z0-9-]{0,31}$/.test(c)) return;
         var u = new URL(location.href);
         u.searchParams.delete('with'); u.searchParams.delete('join');
+        if (c !== null) { u.searchParams.delete('cup'); u.searchParams.delete('team'); u.searchParams.delete('from'); if (c) u.searchParams.set('cup', c); }
         if (w) u.searchParams.set('with', w); else if (m.join === true) u.searchParams.set('join', '1');
         if (u.search !== location.search) history.replaceState(history.state, '', u.pathname + u.search + u.hash);
       }
