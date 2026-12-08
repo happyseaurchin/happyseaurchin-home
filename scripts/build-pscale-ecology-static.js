@@ -16,15 +16,14 @@
  * the levels ARE the page's structure, and a reader who runs no JS would
  * otherwise get the cards and paths as one flat list.
  *
- * ORDER DIVERGES FROM THE PAGE, DELIBERATELY. On screen the cards lead and
- * every paragraph (the lede, the three level laws, the semantic-flow note)
- * sits in one blurb below them, so the card block stays compact. Here each
- * law stays with the level it describes and the semantic-flow note stays at
- * the top, because this output is a linear DOCUMENT: there are no cards to
- * keep compact, and a reader arriving cold wants the definition before the
- * claims. Same data either way — only the reading order differs.
+ * THE STRATA ARE EXPLAINED ELSEWHERE. Until 7 December 2026 the overview carried
+ * a lede, a law for each level and a semantic-flow note; at David's word they
+ * were cut, and the page points instead to the how-to of the strata,
+ * /pscale-strata (spine:pscale-strata on the beach). Here, as on screen, that
+ * pointer (HOWTO) heads the overview, and a level's law, where one still
+ * stands (portals'), stays with the level it describes. Same data either way.
  *
- * Re-run after editing LEVELS / SEMFLOW / OVERVIEW / BRANCHES / INFO_HTML:
+ * Re-run after editing LEVELS / HOWTO / OVERVIEW / BRANCHES / INFO_HTML:
  *   node scripts/build-pscale-ecology-static.js
  */
 const fs = require('fs');
@@ -68,7 +67,7 @@ const railLit = sliceBracketed(html, /const\s+RAIL_ORDER\s*=\s*/, '[', ']');
 const levelsLit = sliceBracketed(html, /const\s+LEVELS\s*=\s*/, '[', ']');
 const aliasLit = sliceBracketed(html, /const\s+HASH_ALIAS\s*=\s*/, '{', '}');
 const infoLit = sliceTemplate(html, /const\s+INFO_HTML\s*=\s*/);
-const semflowLit = sliceTemplate(html, /const\s+SEMFLOW\s*=\s*/);
+const howtoLit = sliceTemplate(html, /const\s+HOWTO\s*=\s*/);
 const grewLit = sliceTemplate(html, /const\s+GREW\s*=\s*/);
 
 // eval as pure data (BIOME_CFG/BSP_CFG referenced by connect frames → stub)
@@ -76,7 +75,7 @@ const data = new Function(
   'const BIOME_CFG="";const BSP_CFG="";' +
   'return {OVERVIEW:' + overviewLit + ',BRANCHES:' + branchesLit +
   ',RAIL_ORDER:' + railLit + ',LEVELS:' + levelsLit + ',HASH_ALIAS:' + aliasLit +
-  ',INFO_HTML:' + infoLit + ',SEMFLOW:' + semflowLit + ',GREW:' + grewLit + '};'
+  ',INFO_HTML:' + infoLit + ',HOWTO:' + howtoLit + ',GREW:' + grewLit + '};'
 )();
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -136,11 +135,11 @@ let body = `<article id="ssr-fallback">\n`;
 body += `<h1>The pscale ecology</h1>\n<p>${esc(STANDFIRST)}</p>\n`;
 
 // overview cards (claim + systemic comparison), one stratum per level
-body += `<section id="ssr-overview">\n<h2>Overview</h2>\n${data.SEMFLOW.trim()}\n`;
+body += `<section id="ssr-overview">\n<h2>Overview</h2>\n${data.HOWTO.trim()}\n`;
 for (const l of data.LEVELS) {
   const cards = data.OVERVIEW.filter(c => c.level === l.id);
   if (!cards.length) continue;
-  body += `<h3>${esc(l.label)} — ${esc(l.tag)}</h3>\n${l.law.trim()}\n`;
+  body += `<h3>${esc(l.label)} — ${esc(l.tag)}</h3>\n${l.law ? l.law.trim() + '\n' : ''}`;
   for (const c of cards) {
     body += `<h4>${esc(c.label)} — ${esc(c.sub)}</h4>\n${c.front.trim()}\n<p><strong>What others do instead:</strong></p>\n${c.back.trim()}\n`;
   }
@@ -150,7 +149,7 @@ body += `<h3>Why this exists — two hidden attractors</h3>\n${data.INFO_HTML.tr
 // full segmented paths, in rail order, under their level
 body += `<section id="ssr-paths">\n<h2>The paths</h2>\n`;
 for (const run of LEVEL_RUNS()) {
-  if (run.level) body += `<h3>${esc(run.level.label)} — ${esc(run.level.tag)}</h3>\n${run.level.law.trim()}\n`;
+  if (run.level) body += `<h3>${esc(run.level.label)} — ${esc(run.level.tag)}</h3>\n${run.level.law ? run.level.law.trim() + '\n' : ''}`;
   for (const b of run.branches) body += renderBranch(b);
 }
 body += `</section>\n</article>`;
@@ -183,16 +182,16 @@ function toMd(s) {
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
     .replace(/[ \t]+\n/g, '\n').replace(/^[ \t]+/gm, '').replace(/\n{3,}/g, '\n\n').trim();
 }
-let m = `# The pscale ecology\n\n${STANDFIRST}\n\nSource page: https://happyseaurchin.com/pscale-ecology/\n\n---\n\n## Overview\n\n${toMd(data.SEMFLOW)}\n\n`;
+let m = `# The pscale ecology\n\n${STANDFIRST}\n\nSource page: https://happyseaurchin.com/pscale-ecology/\n\n---\n\n## Overview\n\n${toMd(data.HOWTO)}\n\n`;
 for (const l of data.LEVELS) {
   const cards = data.OVERVIEW.filter(c => c.level === l.id);
   if (!cards.length) continue;
-  m += `### ${l.label} — ${l.tag}\n\n${toMd(l.law)}\n\n`;
+  m += `### ${l.label} — ${l.tag}\n\n${l.law ? toMd(l.law) + '\n\n' : ''}`;
   for (const c of cards) m += `#### ${c.label} — ${c.sub}\n\n${toMd(c.front)}\n\n*What others do instead:* ${toMd(c.back)}\n\n`;
 }
 m += `### Why this exists — two hidden attractors\n\n${toMd(data.INFO_HTML)}\n\n${toMd(data.GREW)}\n\n---\n\n## The paths\n\n`;
 for (const run of LEVEL_RUNS()) {
-  if (run.level) m += `### ${run.level.label} — ${run.level.tag}\n\n${toMd(run.level.law)}\n\n`;
+  if (run.level) m += `### ${run.level.label} — ${run.level.tag}\n\n${run.level.law ? toMd(run.level.law) + '\n\n' : ''}`;
   for (const b of run.branches) {
   m += `#### ${b.title}\n\n${toMd(b.lede)}\n\n`;
   for (const f of b.frames) {
