@@ -7,6 +7,8 @@
  * the finals only (the last half of the rounds) with the bonus for being beaten by a team that reached them, adding up
  * exactly to the players' part: by the formula for full brackets of two teams to 2^20, and by cups of 2 to 1,000 teams
  * played out with byes and settled (settle), the unit never below the one shown before. Exits 1 on any failure.
+ * And a cup anyone makes: the keeper's register first, then the open one, the first line for a name standing, a final
+ * too soon or too far no cup; a made cup's terms the first terms line of its own log, a later one ignored.
  * The rules in full stand on the beach, spine:cup (https://happyseaurchin.com/text/cup). */
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -96,6 +98,34 @@ for (const n of [2, 3, 5, 6, 7, 11, 100, 1000]) {
 const W20 = C.winnings(T, 1048576);
 check('out in the first round of 2^20: nothing by position, a bonus only if beaten by a team that reached the finals', W20.at(1).lose[0] === 0 && W20.at(1).lose[1] > 0);
 check('the winners twice the finalists; beaten by the winners, 1/16 of their prize', Math.abs(W20.depth(0) / W20.depth(1) - 2) < 1e-12 && Math.abs(W20.bonus(0) / W20.depth(0) - 1 / 16) < 1e-12);
+
+console.log('\nMAKING A CUP: THE REGISTERS AND A CUP\'S OWN TERMS');
+{
+  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z'), made = Date.parse('2026-12-09T10:00:00Z');
+  const line = (name, title, finalMs) => name + ' · ' + title + ' · final ' + iso(finalMs) + ' · 2 a side · 3 min matches · every 20 min · entry 2 credits a player · weights 70 15 10 5';
+  const keeper = { _: 'THE CUPS of Football (check)', 1: line('sunday', 'Sunday Cup', F), 2: line('trial', 'Trial Cup', F - 60 * MIN) };
+  const open = { _: 'THE OPEN REGISTER (check)',
+    1: { _: 'check · weft · a keyless line', 1: 'check', 3: iso(made - 60 * MIN), 4: 'weft' },
+    2: { _: line('friday', 'Friday Cup', made + 2 * 24 * 60 * MIN), 1: 'cup', 3: iso(made), 4: 'ann' },
+    3: { _: line('sunday', 'Not the keeper\'s', made + 3 * 60 * MIN), 1: 'cup', 3: iso(made + MIN), 4: 'eve' },
+    4: { _: line('friday', 'A second Friday', made + 4 * 60 * MIN), 1: 'cup', 3: iso(made + 2 * MIN), 4: 'bob' },
+    5: { _: line('soon', 'Too soon', made + 5 * MIN), 1: 'cup', 3: iso(made), 4: 'cat' },
+    6: { _: line('far', 'Too far', made + 90 * 24 * 60 * MIN), 1: 'cup', 3: iso(made), 4: 'dan' },
+    _x: 'ignored' };
+  const list = C.cupsFrom(keeper, open), names = list.map((T) => T.name + (T.by ? '/' + T.by : '')).join(' ');
+  check('the keeper\'s cups first, then the open register\'s, the first line for a name standing', names === 'sunday trial friday/ann', names);
+  check('a final under 15 minutes or over 60 days after it was made is no cup, nor is a line of another kind', !list.some((T) => /soon|far|check/.test(T.name)));
+  check('a register nested by the beach reads the same', C.cupsFrom(keeper, { _: { _: 'old', 1: open[2] }, 1: open[4] }).map((T) => T.name + '/' + (T.by || '')).join(' ') === 'sunday/ trial/ friday/ann');
+  const log = { _: 'cup:football:friday at beach.happyseaurchin.com.',
+    1: { _: line('friday', 'Friday Cup', made + 2 * 24 * 60 * MIN), 1: 'terms', 3: iso(made), 4: 'ann' },
+    2: { _: 'Cranes · ann · a team for Friday Cup', 1: 'team', 2: 'cranes-11', 3: iso(made + 5 * MIN), 4: 'ann', 5: 'Cranes' },
+    3: { _: line('friday', 'Friday Takeover', made + 20 * MIN), 1: 'terms', 3: iso(made + 6 * MIN), 4: 'mallory' } };
+  const lines = C.linesOf(log), M = C.madeTerms(lines, 'friday');
+  check('a made cup\'s terms are the first terms line of its own log; a later one is ignored', M && M.title === 'Friday Cup' && M.by === 'ann', M && M.title + ' by ' + M.by);
+  check('a terms line is no sign-up: the cup folds one team', C.fold(M, lines, 'ann', made + 10 * MIN).teams.map((t) => t.name).join() === 'Cranes');
+  check('a log whose first terms line names another cup, or comes too soon, makes no cup', C.madeTerms(lines, 'other') === null && C.madeTerms(C.linesOf({ 1: { _: line('quick', 'Quick', made + MIN), 1: 'terms', 3: iso(made), 4: 'x' } }), 'quick') === null);
+  check('a cup\'s name from its title: lower case, a dash between words, never more than 24', C.cupSlug('Friday Cup!') === 'friday-cup' && C.cupSlug('  ') === 'cup' && C.cupSlug('The Very Long Name Of A Cup Indeed').length <= 24 && !/-$/.test(C.cupSlug('The Very Long Name Of A Cup Indeed')));
+}
 
 console.log('\n' + (failed ? failed + ' of ' + (passed + failed) + ' checks failed' : passed + ' checks pass') + '\n');
 process.exit(failed ? 1 : 0);

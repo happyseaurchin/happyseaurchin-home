@@ -12,7 +12,8 @@
      thread 184): its page opens over the game, and its Play takes a registered player to the match's room, where the
      lobby seats the two teams by the names they registered and everyone else watches; Kick off there plays the cup's
      size and length with keepers, the start says watch so every phone in the room draws the match, and the host's full
-     time reports the winners to the cup (a draw is played again). */
+     time reports the winners to the cup (a draw is played again). Cups, beside Play online on the front, lists the game's
+     cups and makes a new one (the cup's page, list() and make()). */
   const NET = { T: null, joined: false, round: null, done: new Set(), pending: {}, lastQ: {}, q: 0, acts: [], lastSend: 0, steps: 0, snaps: [], offs: [], lastHeard: 0, pendingWorld: null, size: S.match.n, lv: S.match.lv, len: S.match.len, seen: 0 };
   const KIT_NAMES = KITS.map((k) => k.name);
   function kitNames(ns) { KITS.forEach((k, i) => { k.name = (ns && nameOk(ns[i])) || KIT_NAMES[i]; }); }
@@ -127,7 +128,8 @@
     needReady: true,
     inviteText: 'Play Football with me: each of us on our own phone, side against side.',
     theme: { '--lb-bg': 'rgba(8,22,14,.97)', '--lb-ink': '#f3f6ee', '--lb-mute': '#b9c9bc', '--lb-line': 'rgba(243,246,238,.18)', '--lb-chip': 'rgba(243,246,238,.06)', '--lb-accent': '#ffcf3d', '--lb-on': '#1d1600', '--lb-disp': '"Barlow Condensed","Arial Narrow","Roboto Condensed",system-ui,sans-serif', '--lb-font': 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif' },
-    front: { into: frontSlot, label: 'Play online', small: 'with friends, each on your own phone' },
+    front: { into: frontSlot, label: 'Play online', small: 'with friends, each on your own phone',
+      extras: [{ label: 'Cups', small: 'enter one, or make your own', act: () => { if (window.__fbCup) window.__fbCup.list(); } }] },
     status: () => {
       const on = Date.now() - NET.seen < 2500 && GAME.kind !== 'host' && GAME.kind !== 'client';
       return on ? { line: 'a match is on', busy: 'A match is on here: you play the next one.' } : null;
