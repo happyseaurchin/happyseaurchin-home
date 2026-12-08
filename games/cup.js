@@ -14,6 +14,12 @@
  *              time once both teams have someone there; a team with nobody there five minutes later loses by walkover;
  *              a draw is played again. Its host's phone writes the result, and the winners' next match lights up.
  *
+ * MAKING ONE, anyone, on the page (David, 8 December 2026: 'Go with your recommendation and build it', thread 184.4111):
+ * Cups, on the game's front, lists the game's cups and offers Make a cup: a name and a final, the rest behind a drop-down
+ * (players a side, match length, minutes between rounds, entry), the weights the beach's. Its terms are the first terms
+ * line of its own log, cup:<game>:<name>, the first append founding it, so the first line for a name stands; its line in
+ * the open register, cups:<game>:open, lists it. The keeper's register, cups:<game>, comes first.
+ *
  * ON THE BEACH: the cup's terms are one line in the game's register of cups, cups:<game>, latched by the service
  * ('sunday · Sunday Cup · final 2026-12-13T21:00:00Z · 2 a side · 3 min matches · every 20 min · entry 2 credits a player ·
  * weights 70 15 10 5'; no limit on teams unless it says 'up to N teams'); its sign-ups and results are lines appended to
@@ -29,15 +35,16 @@
  * (1/16 of the winners' prize for being beaten by the winners, halving each round back). The unit is set when the final
  * is won, so that every prize adds up exactly to the players' part. The rules in full: spine:cup, at /text/cup.
  *
- *   GameCup.make({ game, title, lobby, theme, size }) → { open(name, opts), close(), refresh(), state() }
+ *   GameCup.make({ game, title, lobby, theme, size, sizes }) → { open(name, opts), list(), make(), close(), refresh(), state() }
  *   GameCup.fold(terms, lines, myName, nowMs) · GameCup.parseTerms(line) · GameCup.winnings(terms, teams) ·
- *   GameCup.settle(terms, folded) · GameCup.linesOf(block)
+ *   GameCup.settle(terms, folded) · GameCup.linesOf(block) · GameCup.cupsFrom(keeper, open) · GameCup.madeTerms(lines, name)
  *
  * Its own note is docs/pages/games-cup-js.md. */
 (function (root) {
   'use strict';
   var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
   var MIN = 60000, CLOSE_BEFORE = 5 * MIN, PLAY_FROM = 10 * MIN, WALKOVER = 5 * MIN;
+  var MADE_LEAD = 15 * MIN, MADE_AHEAD = 60 * 24 * 60 * MIN, LISTED_PAST = 24 * 60 * MIN;   // a made cup's final: 15 minutes to 60 days on
 
   /* ---------- the beach, and its clock ---------- */
   var clock = null;
@@ -80,21 +87,42 @@
     T.close = T.deadline(2);   // where no team stands yet, the latest anything can close
     return T;
   }
-  function terms(game, name) {
-    return get('cups:' + game).then(function (b) {
-      var found = null;
-      (function walk(n) {
-        if (!n || typeof n !== 'object' || found) return;
-        Object.keys(n).forEach(function (k) {
-          if (found) return;
-          var v = n[k], line = typeof v === 'string' ? v : v && typeof v._ === 'string' ? v._ : '';
-          if (/^[1-9]$/.test(k) && line) { var T = parseTerms(line); if (T && T.name === name) { found = T; return; } }
-          if (v && typeof v === 'object') walk(v);
-        });
-      })(b);
-      return found;
-    });
+  /* ---------- the registers: the keeper's, cups:<game>, and the open one, cups:<game>:open, anyone adds a cup to ---------- */
+  /* every terms line a register holds, however deep the beach has nested it: the keeper's lines at its digits, the open
+     register's entries {_: the terms line, 1: 'cup', 3: when, 4: who made it}, earliest first */
+  function registerOf(b, open) {
+    var out = [];
+    (function walk(n, path) {
+      if (!n || typeof n !== 'object') return;
+      Object.keys(n).forEach(function (k) {
+        if (!/^[1-9_]$/.test(k)) return;
+        var v = n[k];
+        if (typeof v === 'string') { var T0 = k !== '_' && !open ? parseTerms(v) : null; if (T0) { T0.slot = path + k; T0.at = 0; out.push(T0); } return; }
+        if (!v || typeof v !== 'object') return;
+        var T = typeof v._ === 'string' && (!open || v['1'] === 'cup') ? parseTerms(v._) : null;
+        if (T) { T.slot = path + k; T.at = Date.parse(v['3']) || 0; T.by = String(v['4'] || ''); if (!open || sane(T)) out.push(T); }
+        else walk(v, path + (k === '_' ? '0' : k));
+      });
+    })(b, '');
+    out.sort(function (a, c) { return a.at - c.at || (a.slot < c.slot ? -1 : 1); });
+    return out;
   }
+  /* a made cup's final stands from 15 minutes to 60 days after it was made (a minute or two either way for clocks) */
+  function sane(T) { return T.at > 0 && T.final - T.at >= MADE_LEAD - 2 * MIN && T.final - T.at <= MADE_AHEAD + 24 * 60 * MIN; }
+  /* a game's cups: the keeper's first, then the open register's, the first line for a name standing */
+  function cupsFrom(keeper, open) {
+    var seen = {}, out = [];
+    registerOf(keeper, false).concat(registerOf(open, true)).forEach(function (T) { if (seen[T.name]) return; seen[T.name] = 1; out.push(T); });
+    return out;
+  }
+  function keeperTerms(b, name) { return registerOf(b, false).filter(function (T) { return T.name === name; })[0] || null; }
+  /* a cup made on the page: the first terms line of its own log, written as it was made; any later one is ignored */
+  function madeTerms(lines, name) {
+    var l = (lines || []).filter(function (x) { return x.kind === 'terms'; })[0]; if (!l) return null;
+    var T = parseTerms(l.words); if (!T || T.name !== name) return null;
+    T.at = l.at; T.by = l.name; return sane(T) ? T : null;
+  }
+  function cupSlug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 24).replace(/-+$/, '') || 'cup'; }
 
   /* ---------- the log: every line of cup:<game>:<name>, however deep the beach has nested it ---------- */
   function linesOf(b) {
@@ -104,8 +132,8 @@
       Object.keys(n).forEach(function (k) {
         var v = n[k];
         if (!/^[1-9_]$/.test(k) || !v || typeof v !== 'object') return;
-        if (typeof v['1'] === 'string' && typeof v['3'] === 'string' && /^(team|join|leave|result)$/.test(v['1'])) {
-          out.push({ kind: v['1'], team: String(v['2'] || ''), at: Date.parse(v['3']) || 0, name: String(v['4'] || ''), teamName: String(v['5'] || ''), from: String(v['6'] || ''), match: String(v['7'] || ''), detail: String(v['8'] || ''), slot: path + k });
+        if (typeof v['1'] === 'string' && typeof v['3'] === 'string' && /^(team|join|leave|result|terms)$/.test(v['1'])) {
+          out.push({ kind: v['1'], team: String(v['2'] || ''), at: Date.parse(v['3']) || 0, name: String(v['4'] || ''), teamName: String(v['5'] || ''), from: String(v['6'] || ''), match: String(v['7'] || ''), detail: String(v['8'] || ''), words: typeof v._ === 'string' ? v._ : '', slot: path + k });
         } else walk(v, path + (k === '_' ? '0' : k));
       });
     })(b, '');
@@ -127,7 +155,7 @@
     function drop(nm) { var c = seat[nm]; if (!c || !byCode[c]) return; byCode[c].members = byCode[c].members.filter(function (x) { return norm(x) !== nm; }); delete seat[nm]; }
     var live = function () { return teams.filter(function (x) { return x.members.length; }).length; };
     lines.forEach(function (l) {
-      if (l.kind === 'result') return;
+      if (l.kind !== 'team' && l.kind !== 'join' && l.kind !== 'leave') return;   // results are read below; a terms line is the cup's own
       var nm = norm(l.name), n = live();
       /* a new team enters only while the first round its entry would make is still ahead; a player joins or leaves a
          team until the draw closes, at the deadline of the teams in */
@@ -313,7 +341,16 @@
     '.cup.cup-words .cup-w{display:block}',
     '.cup-more{display:grid;gap:6px}',
     '.cup-more button{min-height:42px;border-radius:12px;border:1px solid var(--lb-line);background:var(--lb-chip);text-align:left;padding:0 12px}',
-    '.cup-fill{flex:1 1 auto}'
+    '.cup-fill{flex:1 1 auto}',
+    '.cup-list{display:grid;gap:6px}',
+    '.cup-list .cup-m{min-height:46px;font-size:15px}',
+    '.cup-opts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:9px}',
+    '.cup-opts>span{flex:0 0 100%;font-size:12.5px;color:var(--lb-mute)}',
+    '.cup-opt{min-height:40px;min-width:52px;padding:0 12px;border-radius:999px;border:1px solid var(--lb-line);background:var(--lb-chip)}',
+    '.cup-opt[aria-pressed=true]{background:var(--lb-accent);color:var(--lb-on);border-color:transparent;font-weight:600}',
+    '.cup-hero .k+.cup-form{margin-top:5px}',
+    '.cup-hero .cup-form+.k{margin-top:11px}',
+    '.cup-form input[type=datetime-local]{color-scheme:dark}'
   ].join('\n');
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -326,24 +363,40 @@
   function make(cfg) {
     cfg = cfg || {};
     var GAME = String(cfg.game || 'game'), L = cfg.lobby, TITLE = cfg.title || GAME;
-    var C = { name: '', T: null, lines: [], read: 0, state: null, failed: '', creating: false, joinTo: '', from: '', words: false, more: false, busy: false, open: false };
+    var C = { name: '', T: null, lines: [], read: 0, state: null, failed: '', creating: false, joinTo: '', from: '', words: false, more: false, busy: false, open: false,
+      view: 'cup', cups: null, mk: null, made: '', sug: '', focus: '', html: '', painted: '' };   // view: a cup, the list of cups, or a new cup
     var QS = (function () { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
     if (!document.getElementById('cup-style')) { var st = document.createElement('style'); st.id = 'cup-style'; st.textContent = CSS; document.head.appendChild(st); }
     var el = document.createElement('div'); el.className = 'cup cup-off'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'The cup');
     if (cfg.theme) Object.keys(cfg.theme).forEach(function (k) { el.style.setProperty(k, cfg.theme[k]); });
     document.body.appendChild(el);
     ['keydown', 'keyup', 'keypress'].forEach(function (t) { el.addEventListener(t, function (e) { if (e.target && e.target.tagName === 'INPUT') e.stopPropagation(); }); });
+    el.addEventListener('keydown', function (e) {   // Enter in a name: the team's creates it, the cup's makes it
+      var k = e.key === 'Enter' && e.target && e.target.getAttribute ? e.target.getAttribute('data-i') : '';
+      if (k === 'team') { e.preventDefault(); create(e.target.value); } else if (k === 'title') { e.preventDefault(); makeCup(); }
+    });
     var myName = function () { return (L && L.name && L.name()) || 'Player'; };
     var float = function (t, ms) { if (L && L.float) L.float(t, ms); };
 
+    /* a cup: the keeper's register (once) and its own log, whose first terms line a made cup's terms are */
     function read() {
+      if (C.view !== 'cup') return readList();
       if (!C.name) return Promise.resolve();
-      var tp = C.T ? Promise.resolve(C.T) : terms(GAME, C.name);
-      return tp.then(function (T) {
-        C.T = T;
-        if (!T) { C.failed = 'No cup called ' + C.name + ' stands for ' + TITLE + '.'; draw(); return; }
-        return get('cup:' + GAME + ':' + C.name).then(function (b) { C.lines = linesOf(b); C.read = Date.now(); C.failed = ''; draw(); });
-      }).catch(function (e) { C.failed = 'The cup can’t be read just now: ' + ((e && e.message) || e); draw(); });
+      var name = C.name;
+      return Promise.all([C.T ? null : get('cups:' + GAME), get('cup:' + GAME + ':' + name)]).then(function (r) {
+        if (name !== C.name) return;
+        var lines = linesOf(r[1]);
+        if (!C.T) C.T = keeperTerms(r[0], name) || madeTerms(lines, name);
+        C.read = Date.now();
+        if (!C.T) { C.failed = 'No cup called ' + name + ' stands for ' + TITLE + '.'; draw(); return; }
+        C.lines = lines; C.failed = ''; draw();
+      }).catch(function (e) { C.read = Date.now(); C.failed = 'The cup can’t be read just now: ' + ((e && e.message) || e); draw(); });
+    }
+    /* the game's cups: the keeper's register and the open one */
+    function readList() {
+      return Promise.all([get('cups:' + GAME), get('cups:' + GAME + ':open')]).then(function (r) {
+        C.cups = cupsFrom(r[0], r[1]); C.read = Date.now(); C.failed = ''; draw();
+      }).catch(function (e) { C.read = Date.now(); C.failed = 'The cups can’t be read just now: ' + ((e && e.message) || e); draw(); });
     }
     function add(line) {
       var e = { _: line.words, 1: line.kind, 2: line.team || '', 3: new Date(now()).toISOString(), 4: line.name || '', 5: line.teamName || '', 6: line.from || '', 7: line.match || '', 8: line.detail || '' };
@@ -404,6 +457,54 @@
       L.online(m.code, { keepMatch: true });
       if (L.show) L.show();
     }
+    /* MAKING A CUP: its name and its final, the rest from the drop-down; its terms written as the first line of its own
+       log (the first append founds it, and the first line for a name stands), then its line in the open register */
+    function defaultFinal() { var d = new Date(now()); d.setHours(21, 0, 0, 0); if (d.getTime() - now() < 2 * 60 * MIN) d.setDate(d.getDate() + 1); return d; }
+    function localValue(d) { var z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); }
+    function dayName(d) { try { return d.toLocaleDateString('en-GB', { weekday: 'long' }); } catch (e) { return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()]; } }
+    function makeCup() {
+      if (C.busy || !C.mk) return;
+      var ti = el.querySelector('[data-i=title]'), fi = el.querySelector('[data-i=final]');
+      var title = String(ti ? ti.value : C.mk.title).replace(/[<>·|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 32);
+      if (!title) { float('Your cup needs a name'); return; }
+      var fin = Date.parse(fi ? fi.value : C.mk.final);   // the day and time as the phone tells it, its own zone
+      if (isNaN(fin)) { float('When is the final?'); return; }
+      fin = Math.round(fin / MIN) * MIN;
+      if (fin - now() < MADE_LEAD) { float('The final needs to be at least 15 minutes ahead', 4000); return; }
+      if (fin - now() > MADE_AHEAD) { float('The final needs to be within 60 days', 4000); return; }
+      var base = cupSlug(title), taken = {}, names = [base], k;
+      (C.cups || []).forEach(function (T) { taken[T.name] = 1; });
+      for (k = 2; k <= 6; k++) names.push(base.slice(0, 21).replace(/-+$/, '') + '-' + k);
+      names = names.filter(function (n) { return !taken[n]; });
+      var at = new Date(now()).toISOString(), me = myName(), mk = C.mk;
+      C.busy = true; draw();
+      (function tryName(i) {
+        var nm = names[i] || base.slice(0, 19).replace(/-+$/, '') + '-' + (100 + Math.floor(Math.random() * 900));
+        if (i > 9) throw new Error('no free name');
+        return get('cup:' + GAME + ':' + nm).then(function (b) {
+          if (b) return tryName(i + 1);   // a cup stands under that name already
+          var line = nm + ' · ' + title + ' · final ' + new Date(fin).toISOString().replace(/\.\d+Z$/, 'Z') + ' · ' + mk.size + ' a side · ' + mk.len + ' min matches · every ' + mk.slot + ' min · entry ' + mk.entry + ' credits a player · weights 70 15 10 5';
+          var T = parseTerms(line); if (!T || T.name !== nm || T.final !== fin) throw new Error('its terms did not read back');
+          return post({ block: 'cup:' + GAME + ':' + nm, append: true, content: { _: line, 1: 'terms', 3: at, 4: me } }).then(function (r) {
+            if (!r.ok) throw new Error(r.error || r.status);
+            return get('cup:' + GAME + ':' + nm).then(function (b2) {
+              var M = madeTerms(linesOf(b2), nm);
+              if (!M || M.line !== line) return tryName(i + 1);   // made a moment before by someone else: the next name
+              var entry = { block: 'cups:' + GAME + ':open', append: true, content: { _: line, 1: 'cup', 3: at, 4: me } };
+              post(entry).then(function (x) { if (!x.ok) return post(entry); });   // listed: a miss costs only the listing
+              C.busy = false; C.made = nm; C.cups = null;
+              open(nm);
+              float(title + ' is made: share its link', 4000);
+            });
+          });
+        });
+      })(0).catch(function (e) { C.busy = false; float('That didn’t go through: ' + ((e && e.message) || e) + '. Try again.', 5000); draw(); });
+    }
+    function shareCup() {
+      if (!C.T) return;
+      share(linkFor(null), C.T.title + ' · ' + TITLE + ' · the final ' + dayOf(C.T.final) + ', ' + hhmm(C.T.final));
+    }
+
     /* the result, written by the match's host: the winners' code and the score (or a walkover) */
     function report(match, winner, score) {
       if (!match || !winner || !C.name) return Promise.resolve(false);
@@ -441,10 +542,38 @@
     function draw() {
       if (!C.open) return;
       el.classList.toggle('cup-words', C.words);
+      paint(C.view === 'list' ? listHtml() : C.view === 'make' ? makeHtml() : cupHtml());
+    }
+    /* the page is drawn every second and painted only when it changed, keeping what is typed, which drop-downs are open
+       and where the reader has scrolled to, so a name half typed or a drop-down opened stays as it was */
+    function paint(html) {
+      if (html === C.html) return;
+      var view = C.view + ':' + C.name, same = view === C.painted; C.painted = view;   // another view starts afresh, at its top
+      var keep = {}, opened = {}, act = document.activeElement, top = same ? el.scrollTop : 0;
+      if (!same) { C.html = html; el.innerHTML = html; el.scrollTop = 0; focusNew(); return; }
+      [].forEach.call(el.querySelectorAll('[data-i]'), function (i) { keep[i.getAttribute('data-i')] = { v: i.value, f: act === i, s: i.selectionStart, e: i.selectionEnd }; });
+      [].forEach.call(el.querySelectorAll('details[data-d]'), function (d) { opened[d.getAttribute('data-d')] = d.open; });
+      C.html = html; el.innerHTML = html;
+      Object.keys(keep).forEach(function (k) {
+        var i = el.querySelector('[data-i="' + k + '"]'); if (!i) return;
+        i.value = keep[k].v;
+        if (keep[k].f) { try { i.focus(); if (i.type === 'text') i.setSelectionRange(keep[k].s, keep[k].e); } catch (e) { /* a picker */ } }
+      });
+      [].forEach.call(el.querySelectorAll('details[data-d]'), function (d) { var k = d.getAttribute('data-d'); if (k in opened) d.open = opened[k]; });
+      el.scrollTop = top;
+      focusNew();
+    }
+    function focusNew() {   // at once, inside the tap, so a phone's keyboard opens
+      if (!C.focus) return;
+      var f = el.querySelector('[data-i="' + C.focus + '"]'); C.focus = '';
+      if (f) { try { f.focus(); f.select(); } catch (e) { /* no keyboard */ } }
+    }
+    var RULES = '<a href="https://happyseaurchin.com/text/cup" target="_blank" rel="noopener" style="color:var(--lb-accent)">The rules in full</a>';
+    function cupHtml() {
       var T = C.T, h = '';
       var head = '<div class="cup-bar"><div><h2>' + esc(T ? T.title : 'A cup') + '</h2><small>' + esc(T ? T.size + ' a side · final ' + dayOf(T.final) + ', ' + hhmm(T.final) + ' · ' + TITLE : TITLE) + '</small></div><button type="button" class="cup-sm" data-c="more" aria-expanded="' + C.more + '">more ' + (C.more ? '▴' : '▾') + '</button><button type="button" class="cup-x" data-c="x" aria-label="Leave the cup’s page">×</button></div>';
-      var more = C.more ? '<div class="cup-more"><button type="button" data-c="words">' + (C.words ? 'Hide the words' : 'Show the words') + '</button>' + (C.state && C.state.mine && !C.state.closed ? '<button type="button" data-c="leave">Leave ' + esc(C.state.mine.name) + '</button>' : '') + '<button type="button" data-c="x">' + esc(TITLE) + ' without the cup</button></div>' : '';
-      if (!T) { el.innerHTML = head + more + '<div class="cup-hero"><h3>' + esc(C.failed || 'Opening the cup…') + '</h3></div>'; return; }
+      var more = C.more ? '<div class="cup-more"><button type="button" data-c="words">' + (C.words ? 'Hide the words' : 'Show the words') + '</button>' + (T ? '<button type="button" data-c="sharecup">Share the cup</button>' : '') + (C.state && C.state.mine && !C.state.closed ? '<button type="button" data-c="leave">Leave ' + esc(C.state.mine.name) + '</button>' : '') + '<button type="button" data-c="list">All cups</button><button type="button" data-c="newcup">Make a cup</button><button type="button" data-c="x">' + esc(TITLE) + ' without the cup</button></div>' : '';
+      if (!T) return head + more + '<div class="cup-hero"><h3>' + esc(C.failed || 'Opening the cup…') + '</h3>' + (C.failed ? '<div class="cup-acts"><button type="button" class="main" data-c="list">All cups</button></div>' : '') + '</div>';
       var S = C.state = fold(T, C.lines, myName(), now()), t = S.now, W = winnings(T, Math.max(2, S.teams.length)), mine = S.mine;
       var hero = '', step = 0, words = '';
       if (!S.closed) {
@@ -460,6 +589,10 @@
           hero = tj ? '<div class="k">' + esc(dayOf(T.final)) + '</div><h3>Join ' + esc(tj.name) + '</h3><p>' + esc(tj.members.join(', ')) + ' · ' + tj.members.length + ' of ' + T.size + '</p><div class="cup-acts"><button type="button" class="main" data-c="join" data-t="' + esc(tj.code) + '"' + (tj.members.length >= T.size ? ' disabled' : '') + '>Join</button><button type="button" data-c="create">Own team</button></div>'
             : '<h3>That team isn’t in this cup</h3><div class="cup-acts"><button type="button" class="main" data-c="create">Create a team</button></div>';
           words = 'You play as ' + myName() + ' (change it in the game’s players before you join). Join puts you in this team.';
+        } else if (C.made === C.name && !C.creating) {   // just made here: share it, and make your own team
+          hero = '<div class="k">Your cup</div><h3>' + esc(T.title) + '</h3><p>Final <b>' + esc(dayOf(T.final)) + ', ' + hhmm(T.final) + '</b> · ' + T.size + ' a side</p>'
+            + '<div class="cup-acts"><button type="button" class="main" data-c="sharecup">Share it</button><button type="button" data-c="create">Your team</button></div>';
+          words = 'Share sends the cup’s link: whoever opens it can make a team or join one until the draw. Make your own team too, and invite your teammates by its link.';
         } else {
           hero = '<div class="k">' + esc(dayOf(T.final)) + '</div><h3>' + (S.teams.length ? S.teams.length + (S.teams.length === 1 ? ' team in' : ' teams in') : 'Be the first team') + '</h3><p>' + (S.nextBy && now() < S.nextBy ? 'Enter by <b>' + hhmm(S.nextBy) + '</b> · ' : '') + 'the draw at ' + hhmm(S.close) + '</p>'
             + '<div class="cup-acts"><button type="button" class="main" data-c="create"' + (S.nextBy && now() < S.nextBy ? '' : ' disabled') + '>Create a team</button><button type="button" data-c="joinlist"' + (S.teams.some(function (x) { return x.members.length < T.size; }) ? '' : ' disabled') + '>Join a team</button></div>'
@@ -467,9 +600,8 @@
           words = 'Create a team and invite your teammates by its link, or join a team with room. You play as ' + myName() + '.';
         }
         if (C.creating) {
-          var taken = {}; S.teams.forEach(function (x) { taken[norm(x.name)] = 1; });
-          var sug = BIRDS.filter(function (b) { return !taken[norm(b)]; })[Math.floor(Math.random() * 4)] || 'Our team';
-          hero = '<div class="k">A new team</div><h3>Its name</h3><div class="cup-form"><input data-i="team" maxlength="24" autocomplete="off" spellcheck="false" value="' + esc(sug) + '" aria-label="The team’s name"><button type="button" data-c="make">Create</button></div><div class="cup-acts"><button type="button" data-c="cancel">Back</button></div>';
+          if (!C.sug) { var taken = {}; S.teams.forEach(function (x) { taken[norm(x.name)] = 1; }); C.sug = BIRDS.filter(function (b) { return !taken[norm(b)]; })[Math.floor(Math.random() * 4)] || 'Our team'; }
+          hero = '<div class="k">A new team</div><h3>Its name</h3><div class="cup-form"><input data-i="team" maxlength="24" autocomplete="off" spellcheck="false" value="' + esc(C.sug) + '" aria-label="The team’s name"><button type="button" data-c="make">Create</button></div><div class="cup-acts"><button type="button" data-c="cancel">Back</button></div>';
         }
         h += '<div class="cup-lab">Teams <em>' + T.size + ' a side' + (T.entry ? ' · ' + T.entry + ' cr a player' : '') + '</em></div><div class="cup-chips">'
           + (S.teams.length ? S.teams.map(function (x) { var room = x.members.length < T.size && !mine; return '<button type="button" class="cup-chip' + (mine && mine.code === x.code ? ' mine' : room ? ' open' : '') + '" data-c="' + (room ? 'jointo' : 'none') + '" data-t="' + esc(x.code) + '">' + esc(x.name) + '<i>' + x.members.length + '/' + T.size + '</i></button>'; }).join('') : '<span class="cup-chip">none yet</span>')
@@ -500,11 +632,41 @@
       }
       var nT = S.teams.length ? S.teams.length + (S.teams.length === 1 ? ' team' : ' teams') : 'no teams yet';
       var pot = W.pot && S.teams.length ? '<span>' + nT + ' · ' + T.entry + ' cr a player</span><span>pot ' + (S.teams.length * T.size * T.entry) + ' cr · players ' + (Math.round(S.teams.length * T.size * T.entry * T.weights[0] / T.weights.reduce(function (a, b) { return a + b; }, 0) * 100) / 100) + '</span>' : '<span>' + nT + (T.entry ? ' · ' + T.entry + ' cr a player' : '') + '</span><span>' + (T.entry ? '' : 'a free cup') + '</span>';
-      var rules = '<a href="https://happyseaurchin.com/text/cup" target="_blank" rel="noopener" style="color:var(--lb-accent)">The rules in full</a>';
-      var details = '<details><summary>How it works</summary><p>Register: create a team and send its link, or join one. There is no limit: the final never moves (' + hhmm(T.final) + '), and the rounds count back from it, ' + (T.slot / MIN) + ' minutes apart, as many as the teams need: two teams play a final, three or four semi-finals, five to eight quarter-finals, and so on, the bracket sorting each time the teams pass a power of two. The earliest teams are the top seeds. A new team can enter while the first round it would make is still ahead. On the day, open this page: your match, its time and Play. Your team plays, everyone else can watch. A match kicks off by itself at its time; a team that isn’t there five minutes later loses; a draw is played again. ' + rules + '.</p></details>'
-        + '<details><summary>Winnings</summary><p>The entries make the pot, shared by the weightings’ four columns: players ' + T.weights[0] + ', the people who bring them ' + T.weights[1] + ', the makers and referees ' + T.weights[2] + ', the servers ' + T.weights[3] + '. The players’ part pays in the finals, the last half of the rounds (here ' + S.W + ' of ' + S.R + '): every finals round pays the same, the winners twice the finalists. A team out before the finals wins only if the team that beat it reaches them: a bonus, the most for being beaten by the winners, halving for each round they went out sooner. ' + rules + '.</p></details>';
-      el.innerHTML = head + more + steps(step) + '<div class="cup-hero">' + hero + '</div><p class="cup-w">' + esc(words) + '</p>' + h + '<div class="cup-fill"></div>' + details + '<p class="cup-foot">' + pot + '</p>';
-      var inp = el.querySelector('[data-i=team]'); if (inp) { inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); create(inp.value); } }); setTimeout(function () { try { inp.focus(); inp.select(); } catch (e) { /* no keyboard */ } }, 30); }
+      var rules = RULES;
+      var details = '<details data-d="how"><summary>How it works</summary><p>Register: create a team and send its link, or join one. There is no limit: the final never moves (' + hhmm(T.final) + '), and the rounds count back from it, ' + (T.slot / MIN) + ' minutes apart, as many as the teams need: two teams play a final, three or four semi-finals, five to eight quarter-finals, and so on, the bracket sorting each time the teams pass a power of two. The earliest teams are the top seeds. A new team can enter while the first round it would make is still ahead. On the day, open this page: your match, its time and Play. Your team plays, everyone else can watch. A match kicks off by itself at its time; a team that isn’t there five minutes later loses; a draw is played again. ' + rules + '.</p></details>'
+        + '<details data-d="win"><summary>Winnings</summary><p>The entries make the pot, shared by the weightings’ four columns: players ' + T.weights[0] + ', the people who bring them ' + T.weights[1] + ', the makers and referees ' + T.weights[2] + ', the servers ' + T.weights[3] + '. The players’ part pays in the finals, the last half of the rounds (here ' + S.W + ' of ' + S.R + '): every finals round pays the same, the winners twice the finalists. A team out before the finals wins only if the team that beat it reaches them: a bonus, the most for being beaten by the winners, halving for each round they went out sooner. ' + rules + '.</p></details>';
+      return head + more + steps(step) + '<div class="cup-hero">' + hero + '</div><p class="cup-w">' + esc(words) + '</p>' + h + '<div class="cup-fill"></div>' + details + '<p class="cup-foot">' + pot + '</p>';
+    }
+    /* THE CUPS: every cup of the game coming up, soonest first, and those played in the last day; Make a cup */
+    function listHtml() {
+      var t = now(), all = (C.cups || []).filter(function (T) { return T.final > t - LISTED_PAST; });
+      var on = all.filter(function (T) { return T.final > t - 30 * MIN; }).sort(function (a, b) { return a.final - b.final; }).slice(0, 60);
+      var played = all.filter(function (T) { return T.final <= t - 30 * MIN; }).sort(function (a, b) { return b.final - a.final; }).slice(0, 20);
+      var row = function (T) { return '<button type="button" class="cup-m" data-c="opencup" data-n="' + esc(T.name) + '"><span>' + esc(T.title) + '</span><span class="s">' + esc(dayOf(T.final)) + ', ' + hhmm(T.final) + '</span></button>'; };
+      var head = '<div class="cup-bar"><div><h2>Cups</h2><small>' + esc(TITLE) + '</small></div><button type="button" class="cup-x" data-c="x" aria-label="Back to the game">×</button></div>';
+      var hero = '<div class="k">' + esc(TITLE) + '</div><h3>' + (!C.cups ? (C.failed ? esc(C.failed) : 'Reading the cups…') : on.length ? on.length + (on.length === 1 ? ' cup' : ' cups') + ' coming up' : 'No cups coming up') + '</h3><p>Enter one, or make your own.</p>'
+        + '<div class="cup-acts"><button type="button" class="main" data-c="newcup">Make a cup</button></div>';
+      var h = (on.length ? '<div class="cup-lab">Coming up <em>tap one to enter</em></div><div class="cup-list">' + on.map(row).join('') + '</div>' : '')
+        + (played.length ? '<div class="cup-lab">Played <em>the last day</em></div><div class="cup-list">' + played.map(row).join('') + '</div>' : '');
+      var details = '<details data-d="cups"><summary>How cups work</summary><p>A cup is a knockout counted back from a final that never moves. Make one with its name and its final, then share its link: anyone can make a team or join one until the draw, and on the day Play takes each team to its match. Its winnings are shared from the entries. ' + RULES + '.</p></details>';
+      return head + '<div class="cup-hero">' + hero + '</div>' + h + '<div class="cup-fill"></div>' + details;
+    }
+    /* A NEW CUP: its name and its final first; players a side, match length, minutes between rounds and the entry behind
+       one drop-down, which says what they are */
+    function makeHtml() {
+      var mk = C.mk, sizes = cfg.sizes || [1, 2, 3, 4, 5];
+      var chip = function (k, v, label) { return '<button type="button" class="cup-opt" data-c="opt" data-k="' + k + '" data-v="' + v + '" aria-pressed="' + (mk[k] === v) + '">' + label + '</button>'; };
+      var head = '<div class="cup-bar"><div><h2>A new cup</h2><small>' + esc(TITLE) + '</small></div><button type="button" class="cup-x" data-c="x" aria-label="Back to the game">×</button></div>';
+      var hero = '<div class="k">Its name</div><div class="cup-form"><input data-i="title" type="text" maxlength="32" autocomplete="off" spellcheck="false" value="' + esc(mk.title) + '" aria-label="The cup’s name"></div>'
+        + '<div class="k">Its final</div><div class="cup-form"><input data-i="final" type="datetime-local" value="' + esc(mk.final) + '" aria-label="The final’s day and time"></div>'
+        + '<div class="cup-acts"><button type="button" class="main" data-c="makeit"' + (C.busy ? ' disabled' : '') + '>' + (C.busy ? 'Making it…' : 'Make the cup') + '</button><button type="button" data-c="list">Back</button></div>';
+      var sets = '<details data-d="set"><summary>' + esc(mk.size + ' a side · ' + mk.len + ' min matches · every ' + mk.slot + ' min · ' + (mk.entry ? 'entry ' + mk.entry + ' cr' : 'free')) + '</summary>'
+        + '<div class="cup-opts"><span>Players a side</span>' + sizes.map(function (v) { return chip('size', v, v); }).join('') + '</div>'
+        + '<div class="cup-opts"><span>Each match</span>' + [2, 3, 5].map(function (v) { return chip('len', v, v + ' min'); }).join('') + '</div>'
+        + '<div class="cup-opts"><span>Rounds every</span>' + [10, 20, 30, 45].map(function (v) { return chip('slot', v, v + ' min'); }).join('') + '</div>'
+        + '<div class="cup-opts"><span>Entry, a player</span>' + [0, 1, 2, 5].map(function (v) { return chip('entry', v, v ? v + ' cr' : 'free'); }).join('') + '</div>'
+        + '<p>The final never moves: the rounds count back from it, as many as the teams need, so the more teams, the earlier the first round. Share the cup’s link and anyone can make a team or join one until the draw. On credits: no money moves.</p></details>';
+      return head + '<div class="cup-hero">' + hero + '</div>' + sets + '<div class="cup-fill"></div>';
     }
     el.addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('[data-c]') : null; if (!b || !el.contains(b) || b.disabled) return;
@@ -514,7 +676,7 @@
       if (a === 'x') { close(true); }
       else if (a === 'more') { C.more = !C.more; draw(); }
       else if (a === 'words') { C.words = !C.words; draw(); }
-      else if (a === 'create') { C.creating = true; C.joinTo = ''; draw(); }
+      else if (a === 'create') { C.creating = true; C.joinTo = ''; C.sug = ''; C.focus = 'team'; draw(); }
       else if (a === 'cancel') { C.creating = false; draw(); }
       else if (a === 'make') { var i = el.querySelector('[data-i=team]'); create(i ? i.value : ''); }
       else if (a === 'joinlist') { var open = S && S.teams.filter(function (x) { return x.members.length < C.T.size; }); if (open && open.length === 1) { C.joinTo = open[0].code; draw(); } else float('Tap a team with room below'); }
@@ -524,29 +686,52 @@
       else if (a === 'invite') { share(linkFor(S && S.mine), 'Join ' + (S && S.mine ? S.mine.name : 'my team') + ' in ' + (C.T ? C.T.title : 'the cup')); }
       else if (a === 'play') { play(matchOf(b.getAttribute('data-m')), false); }
       else if (a === 'watch') { var m = matchOf(b.getAttribute('data-m')); if (m && m.a && m.b && !m.winner) play(m, !(S.mine && ((m.a.code === S.mine.code) || (m.b.code === S.mine.code)))); }
+      else if (a === 'list') { list(); }
+      else if (a === 'newcup') { newCup(); }
+      else if (a === 'makeit') { makeCup(); }
+      else if (a === 'opt') { C.mk[b.getAttribute('data-k')] = +b.getAttribute('data-v'); draw(); }
+      else if (a === 'opencup') { open(b.getAttribute('data-n')); }
+      else if (a === 'sharecup') { shareCup(); }
     });
 
     /* ---------- open and close ---------- */
     var timer = 0;
-    function open(name, op) {
-      op = op || {};
-      C.name = String(name || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32); if (!C.name) return;
-      if (op.team) C.joinTo = String(op.team).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32);
-      if (op.from) C.from = String(op.from).replace(/[^a-z0-9_\s-]/gi, '').trim().slice(0, 24);
+    function reveal() {
       C.open = true; el.classList.remove('cup-off');
       if (L && L.hide) L.hide();
-      tellFrame(); draw(); read();
-      clearInterval(timer); timer = setInterval(function () { if (!C.open || document.hidden) return; if (Date.now() - C.read > 12000) read(); else draw(); }, 1000);
+      tellFrame(); draw();
+      clearInterval(timer); timer = setInterval(function () { if (!C.open || document.hidden) return; if (Date.now() - C.read > (C.view === 'cup' ? 12000 : 30000)) read(); else draw(); }, 1000);
+    }
+    function open(name, op) {
+      op = op || {};
+      var nm = String(name || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32); if (!nm) return;
+      if (nm !== C.name) { C.T = null; C.lines = []; C.state = null; C.joinTo = ''; C.creating = false; C.failed = ''; }
+      C.name = nm; C.view = 'cup'; C.more = false;
+      if (op.team) C.joinTo = String(op.team).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32);
+      if (op.from) C.from = String(op.from).replace(/[^a-z0-9_\s-]/gi, '').trim().slice(0, 24);
+      reveal(); read();
+    }
+    /* the game's cups, and a new one */
+    function list() {
+      C.view = 'list'; C.name = ''; C.T = null; C.lines = []; C.state = null; C.more = false; C.failed = ''; C.creating = false;
+      reveal(); readList();
+    }
+    function newCup() {
+      var d = defaultFinal();
+      C.mk = { title: dayName(d) + ' Cup', final: localValue(d), size: cfg.size || 2, len: 3, slot: 20, entry: 2 };
+      C.view = 'make'; C.name = ''; C.T = null; C.state = null; C.more = false; C.failed = ''; C.busy = false; C.focus = 'title';
+      reveal(); if (!C.cups) readList();
     }
     function close(toFront) {
       C.open = false; el.classList.add('cup-off'); clearInterval(timer);
       if (toFront) { C.name = ''; tellFrame(); if (cfg.onClose) { try { cfg.onClose(); } catch (e) { /* the game's */ } } }
     }
     if (cfg.auto !== false) { var qc = QS.get('cup'); if (qc) setTimeout(function () { open(qc, { team: QS.get('team'), from: QS.get('from') }); }, 0); }
-    return { open: open, close: close, refresh: read, state: function () { return C.state; }, name: function () { return C.name; }, report: report, show: function () { if (C.name) open(C.name); } };
+    return { open: open, list: list, make: newCup, close: close, refresh: read, state: function () { return C.state; }, name: function () { return C.name; }, view: function () { return C.view; }, report: report, show: function () { if (C.name) open(C.name); } };
   }
 
-  var API = { make: make, fold: fold, parseTerms: parseTerms, winnings: winnings, settle: settle, reached: reached, linesOf: linesOf, now: now };
+  var API = { make: make, fold: fold, parseTerms: parseTerms, winnings: winnings, settle: settle, reached: reached, linesOf: linesOf, now: now,
+    registerOf: registerOf, cupsFrom: cupsFrom, madeTerms: madeTerms, cupSlug: cupSlug };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.GameCup = API;
 })(typeof window !== 'undefined' ? window : this);
