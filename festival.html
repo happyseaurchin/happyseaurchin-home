@@ -65,6 +65,11 @@ input[type=range]{width:100%;height:44px;accent-color:var(--biro);margin:0}
 .odo .s b{display:block;height:1.2em;font-weight:500}
 #nat{font-size:25px;margin:4px 0 0;min-height:1.3em;line-height:1.1}
 .play{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.modes{position:absolute;top:10px;right:10px;z-index:2;display:flex;border:1.5px solid var(--biro);border-radius:20px;overflow:hidden;background:var(--bg)}
+.modes button{border:0;border-radius:0;min-height:36px;padding:5px 14px;font-size:15px}
+.modes button+button{border-left:1.5px solid var(--biro)}
+.counts .days{grid-column:1/-1}
+.countsnote{margin:6px 0 -2px;font-style:italic}
 .small{font-size:14px;color:var(--ink2);margin:0}
 .fig{position:relative;min-height:340px}
 .map{min-height:560px;background:var(--bg)}
@@ -79,16 +84,18 @@ input[type=range]{width:100%;height:44px;accent-color:var(--biro);margin:0}
     <p class="lede">A proposal for a public festival of mathematics, held on the same dates in every city that wants one, and organised without a central office.</p>
     <p class="when">First milestone: <strong>Signal Day, Sunday 14 March 2027</strong>, on the International Day of Mathematics.</p>
   </div>
-  <div class="fig map" id="mapfig"><canvas id="map" aria-label="Map of UK and Irish cities, each a dial of ten signals: first an animated illustration with simulated signals, then the real signals read from the beach"></canvas></div>
+  <div class="fig map" id="mapfig"><canvas id="map" aria-label="Map of UK and Irish cities, each a dial of ten signals: an animated illustration with simulated signals, or the real signals read from the beach, as the toggle on the map chooses"></canvas><div class="modes" role="group" aria-label="What the map shows"><button type="button" id="m-sim" aria-pressed="true">Illustration</button><button type="button" id="m-real" aria-pressed="false">Real data</button></div></div>
   <div class="tail" id="tail">
+    <p class="small countsnote" id="countsnote">Simulated counts, for illustration</p>
     <dl class="counts" aria-live="polite">
       <div><dt>Signals</dt><dd class="mono"><span class="odo" id="o-sig" data-n="4"></span></dd></div>
       <div><dt>Gatherings called</dt><dd class="mono"><span class="odo" id="o-gat" data-n="2"></span></dd></div>
       <div><dt>Cities that said GO</dt><dd class="mono"><span class="odo" id="o-go" data-n="2"></span></dd></div>
       <div><dt>National festival</dt><dd><span id="natword" class="pen">not yet</span></dd></div>
+      <div class="days" id="cd" hidden><dt>Days to Signal Day, Sunday 14 March 2027</dt><dd class="mono"><span class="odo" id="o-days" data-n="3"></span></dd></div>
     </dl>
     <p id="nat" class="pen"></p>
-    <div class="play"><button id="replay" type="button">Play it again</button><button id="toreal" type="button">Show the real map</button><p class="small" id="bandnote" aria-live="polite">An illustration with simulated signals, not real data.</p></div>
+    <div class="play"><button id="replay" type="button">Play it again</button><p class="small" id="bandnote" aria-live="polite">An illustration with simulated signals, not real data.</p></div>
     <p class="small" id="elsewhere" hidden></p>
     <p class="cta"><a href="#signal">Put your signal on the map</a></p>
   </div>
@@ -568,7 +575,7 @@ footer{padding:22px max(5vw,16px) 32px;font-size:14px;color:var(--ink2)}
 </section>
 </div>
 </section>
-<footer><p>Provisional proposal by David Pinto, 8 December 2026, made a proposal on the beach the same day. The map at the top first plays an illustration with simulated signals, then shows the real signals, read live from the beach; the pictures beside the points are the page's own and write nothing to the beach. Your answers and your signal are said into your own mirror, festival-of-numbers:&lt;your name&gt;, and nowhere else. Page by keel (Claude Opus 5.5) with David; the plain page is at <a href="https://happyseaurchin.com/proposal/festival-of-numbers">/proposal/festival-of-numbers</a>.</p>
+<footer><p>Provisional proposal by David Pinto, 8 December 2026, made a proposal on the beach the same day. The map at the top plays an illustration with simulated signals until a few people have signalled, and shows the real signals, read live from the beach, with the days left to Signal Day, whenever you choose Real data; the pictures beside the points are the page's own and write nothing to the beach. Your answers and your signal are said into your own mirror, festival-of-numbers:&lt;your name&gt;, and nowhere else. Page by keel (Claude Opus 5.5) with David; the plain page is at <a href="https://happyseaurchin.com/proposal/festival-of-numbers">/proposal/festival-of-numbers</a>.</p>
 <p id="create-your-own"><a href="https://happyseaurchin.com/">happyseaurchin.com</a><a href="https://happyseaurchin.com/proposal/festival-of-numbers">the standard view</a><a href="https://happyseaurchin.com/proposal">every proposal</a><a href="https://mirror.onen.ai/?pool=festival-of-numbers">the room</a><a href="/festival/proposal.pdf">the proposal (PDF)</a></p></footer>
 
 <script src="https://beach.happyseaurchin.com/button/voice.js"></script>
@@ -592,8 +599,13 @@ readColours();
 /* odometers */
 const makeOdo = el => { const n = +el.dataset.n; el.innerHTML = Array.from({ length: n }, () => '<span class="d"><span class="s">' + '0123456789'.split('').map(d => '<b>' + d + '</b>').join('') + '</span></span>').join(''); };
 const setOdo = (el, v) => { const s = String(Math.max(0, Math.round(v))).padStart(+el.dataset.n, '0').slice(-(+el.dataset.n)); $$('.s', el).forEach((strip, i) => { strip.style.transform = 'translateY(' + (-(+s[i]) * 1.2) + 'em)'; }); };
-const oSig = $('#o-sig'), oGat = $('#o-gat'), oGo = $('#o-go');
-[oSig, oGat, oGo].forEach(makeOdo);
+const oSig = $('#o-sig'), oGat = $('#o-gat'), oGo = $('#o-go'), oDays = $('#o-days');
+[oSig, oGat, oGo, oDays].forEach(makeOdo);
+/* the days to Signal Day, Sunday 14 March 2027, counted from the reader's own date (David, 8 Dec 2026: 'a day countdown counter to the event next year in the real data page') */
+const SIGNAL_DAY = Date.UTC(2027, 2, 14);
+const daysLeft = () => { const d = new Date(); return Math.round((SIGNAL_DAY - Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000); };
+/* the real map shows by itself only once a few people have signalled (David, 8 Dec 2026: 'we should only show the real data page once we have a few people'); the toggle shows it at any time */
+const FEW = 5;
 
 /* the band: a country of dials */
 const rng = seed => { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => ((s = s * 16807 % 2147483647) - 1) / 2147483646; };
@@ -634,6 +646,7 @@ const setSignals = sigs => {
   const el = $('#elsewhere');
   if (el) { el.hidden = !REAL.elsewhere.length; el.textContent = REAL.elsewhere.length ? 'Also signalled, not on this map: ' + REAL.elsewhere.map(([n, k]) => n + ' ' + k).join(', ') + '.' : ''; }
   if (MODE === 'real') { draw(now); counters(now); }
+  maybeReal();
   return { byCity: REALC.filter(c => c.k).map(c => [c.n, c.k]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), elsewhere: REAL.elsewhere, total: REAL.total, gatherings: REAL.gatherings };
 };
 
@@ -672,7 +685,8 @@ const penCircle = (x, y, R, prog, colour, lw) => {
 const countAt = t => { let lo = 0, hi = arrTimes.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arrTimes[m] <= t) lo = m + 1; else hi = m; } return lo; };
 const tag = (text, colour) => {
   ctx.font = "italic " + (proj.small ? 14 : 16) + "px Newsreader, Georgia, serif"; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  ctx.lineWidth = 5; ctx.strokeStyle = C.bg; ctx.lineJoin = 'round'; ctx.strokeText(text, 14, 26); ctx.fillStyle = colour; ctx.fillText(text, 14, 26);
+  const ty = proj.small ? 66 : 26;   /* on a phone the toggle takes the top line, so the caption stands beneath it */
+  ctx.lineWidth = 5; ctx.strokeStyle = C.bg; ctx.lineJoin = 'round'; ctx.strokeText(text, 14, ty); ctx.fillStyle = colour; ctx.fillText(text, 14, ty);
 };
 const drawReal = () => {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -700,7 +714,7 @@ const drawReal = () => {
     }
   });
   if (proj.keyW) {
-    const kx = W - proj.keyW + 10, ky = 64;
+    const kx = W - proj.keyW + 10, ky = 92;   /* below the toggle on the map */
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.font = "15px Newsreader, Georgia, serif"; ctx.fillStyle = C.ink2;
     dialPath(kx + 14, ky, 9, 5, 3, C.biro, C.grid, 2); ctx.fillText('a dial of ten', kx + 40, ky - 6); ctx.fillText('signals', kx + 40, ky + 12);
     dialPath(kx + 14, ky + 64, 9, 5, 10, C.biro, C.grid, 2); ctx.setLineDash([2, 3]); ctx.strokeStyle = C.biro; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(kx + 14, ky + 64, 20, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
@@ -756,7 +770,7 @@ const draw = t => {
   });
   /* key */
   if (proj.keyW) {
-    const kx = W - proj.keyW + 10, ky = 64;
+    const kx = W - proj.keyW + 10, ky = 92;   /* below the toggle on the map */
     ctx.textAlign = 'left'; ctx.font = "15px Newsreader, Georgia, serif"; ctx.fillStyle = C.ink2;
     dialPath(kx + 14, ky, 9, 5, 7, C.biro, C.grid, 2); ctx.fillText('a dial of ten', kx + 40, ky - 6); ctx.fillText('signals', kx + 40, ky + 12);
     dialPath(kx + 14, ky + 64, 9, 5, 10, C.red, C.grid, 2); penCircle(kx + 14, ky + 64, 20, 1, C.red, 1.8); ctx.fillText('full: a gathering', kx + 40, ky + 58); ctx.fillText('said GO', kx + 40, ky + 76);
@@ -764,7 +778,8 @@ const draw = t => {
   tag('An illustration: simulated signals', C.red);
 };
 const counters = t => {
-  if (MODE === 'real') { setOdo(oSig, REAL.total); setOdo(oGat, REAL.gatherings); setOdo(oGo, 0); $('#natword').textContent = 'not yet'; $('#nat').textContent = ''; return; }
+  if (MODE === 'real') { setOdo(oSig, REAL.total); setOdo(oGat, REAL.gatherings); setOdo(oGo, 0); $('#natword').textContent = 'not yet'; $('#nat').textContent = ''; const dl = daysLeft(); $('#cd').hidden = dl < 0; setOdo(oDays, Math.max(0, dl)); return; }
+  $('#cd').hidden = true;
   setOdo(oSig, countAt(t));
   setOdo(oGat, sim.gathers.filter(g => g.t <= t).length);
   setOdo(oGo, sim.cities.filter(c => c.goT !== undefined && c.goT <= t).length);
@@ -772,13 +787,27 @@ const counters = t => {
   $('#natword').textContent = national ? 'GO' : 'not yet';
   $('#nat').textContent = national ? 'Ten cities said GO: the festival is national.' : '';
 };
-let elapsed = 0, last = 0, running = false, visible = true, raf = 0, endTimer = 0;
-const tick = ms => { if (!running) return; if (visible) { elapsed += Math.min(0.1, (ms - last) / 1000); } last = ms; const t = Math.min(T, elapsed); draw(t); counters(t); if (t >= T) { running = false; endTimer = setTimeout(toReal, 2400); return; } raf = requestAnimationFrame(tick); };
-const toReal = () => { cancelAnimationFrame(raf); clearTimeout(endTimer); running = false; MODE = 'real'; $('#toreal').hidden = true; $('#replay').textContent = 'Play the illustration'; $('#bandnote').textContent = 'The real map: every signal said on the beach, placed by its city.'; draw(now); counters(now); };
-const play = () => { cancelAnimationFrame(raf); clearTimeout(endTimer); if (reduce()) { toReal(); return; } MODE = 'sim'; $('#toreal').hidden = false; $('#replay').textContent = 'Play it again'; $('#bandnote').textContent = 'An illustration with simulated signals, not real data.'; elapsed = 0; running = true; last = performance.now(); raf = requestAnimationFrame(tick); };
-$('#replay').addEventListener('click', play);
-$('#toreal').addEventListener('click', toReal);
-window.festivalBand = { setSignals, toReal, names: () => REALC.map(c => c.n), mode: () => MODE };
+let elapsed = 0, last = 0, running = false, visible = true, raf = 0, endTimer = 0, ended = false, chosen = false;
+/* the toggle on the map, and the line under the counters, say which the map is showing */
+const paintMode = () => {
+  const real = MODE === 'real';
+  $('#m-sim').setAttribute('aria-pressed', real ? 'false' : 'true'); $('#m-real').setAttribute('aria-pressed', real ? 'true' : 'false');
+  $('#countsnote').textContent = real ? 'Real counts, read live from the beach' : 'Simulated counts, for illustration';
+  $('#replay').hidden = real;
+  $('#bandnote').textContent = real ? 'The real map: every signal said on the beach, placed by its city.' : 'An illustration with simulated signals, not real data.' + (REAL.loaded && REAL.total < FEW ? ' The real map shows here by itself once a few people have signalled; Real data shows it now.' : '');
+};
+const tick = ms => { if (!running) return; if (visible) { elapsed += Math.min(0.1, (ms - last) / 1000); } last = ms; const t = Math.min(T, elapsed); draw(t); counters(t); if (t >= T) { running = false; ended = true; endTimer = setTimeout(maybeReal, 2400); return; } raf = requestAnimationFrame(tick); };
+const toReal = () => { cancelAnimationFrame(raf); clearTimeout(endTimer); running = false; MODE = 'real'; paintMode(); draw(now); counters(now); };
+/* the illustration, played; under reduced motion it stands at its last frame, still labelled as an illustration */
+const play = () => { cancelAnimationFrame(raf); clearTimeout(endTimer); MODE = 'sim'; paintMode();
+  if (reduce()) { elapsed = T; ended = true; running = false; draw(T); counters(T); maybeReal(); return; }
+  ended = false; elapsed = 0; running = true; last = performance.now(); raf = requestAnimationFrame(tick); };
+/* by itself the band turns to the real map only when the illustration has ended, nobody has chosen, and a few people have signalled */
+function maybeReal() { if (!chosen && ended && MODE === 'sim' && REAL.loaded && REAL.total >= FEW) toReal(); else if (MODE === 'sim') paintMode(); }
+$('#replay').addEventListener('click', () => { chosen = true; play(); });
+$('#m-sim').addEventListener('click', () => { chosen = true; if (MODE !== 'sim') play(); });
+$('#m-real').addEventListener('click', () => { chosen = true; toReal(); });
+window.festivalBand = { setSignals, toReal: () => { chosen = true; toReal(); }, names: () => REALC.map(c => c.n), mode: () => MODE };
 const ro = new ResizeObserver(() => { layout(); draw(running ? Math.min(T, elapsed) : (elapsed || 0)); });
 ro.observe(fig);
 const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; last = performance.now(); });
