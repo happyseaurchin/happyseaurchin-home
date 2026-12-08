@@ -29,6 +29,6 @@ The artifact's `index.html` (61,000 bytes) stays with keel's artifact. It is the
 - every instrument answering: the gap filled, the crowd run, a city carried to GO, the centre taken away, a strand and a phase chosen, and a library number read;
 - both PDFs and the still served, and the three fonts loaded.
 
-With motion off the band stands at its end, where ten cities have said GO. Like the crafted pages, it is not in the sitemap.
+With motion off the band stands at its end, where ten cities have said GO. On the branch's Vercel preview (commit `15698ec`), `/festival` answered 200 as the page, both PDFs as `application/pdf` and the still as `image/jpeg`, so the page and its folder share the address on Vercel as they do locally. Like the crafted pages, it is not in the sitemap.
 
 **Owed.** First keel's, since the register stands under keel's key. Once the page is live, `festival-of-maths:keel` 9 needs re-voicing, because the packet still says the proposal rides as a PDF until the festival's own page stands. The register's root still names the Festival of Maths. Then weft's: the colour-keyed register page asked for in `pool:weft` 1221 and 1222, reading `festival-of-maths:keel` live as `/factory/keel` reads `outreach:keel`.
