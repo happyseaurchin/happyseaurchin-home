@@ -522,10 +522,41 @@ footer{padding:22px max(5vw,16px) 32px;font-size:14px;color:var(--ink2)}
 <div class="bycity" aria-live="polite"></div>
 <ul class="answers"></ul></div>
 <div class="form"></div>
+<div class="stay" id="stay" hidden>
+<div class="stay-ask">
+<p class="dlabel"><span class="pen">Stay in touch</span><span class="small">optional</span></p>
+<p class="stay-lead">Leave your name and email and David will tell you when <span class="stay-city">your city</span> reaches the next stage.</p>
+<div class="stay-fields">
+<label>Your name<input type="text" id="stay-name" autocomplete="name" maxlength="80"></label>
+<label>Your email<input type="email" id="stay-email" autocomplete="email" inputmode="email" maxlength="254" required></label>
+</div>
+<label class="tick"><input type="checkbox" id="stay-ok"> David Pinto may email me about the Festival of Numbers.</label>
+<p class="stay-who">Your name and email are sealed on this device before they leave it, as a letter only David's key can open. The beach keeps the sealed letter and nothing readable. David is told when one arrives, uses it only to tell you about the festival, and never shares it. He deletes it whenever you ask (happyseaurchin@gmail.com), and all of them after the festival. You can also take it back yourself from this device.</p>
+<button type="button" id="stay-send">Seal it and send it to David</button><span class="hint stay-hint" role="status" aria-live="polite"></span>
+</div>
+<div class="stay-done" hidden>
+<p class="dlabel"><span class="pen">Stay in touch</span></p>
+<p class="stay-done-line" role="status" aria-live="polite"></p>
+<button type="button" id="stay-back" class="linkish">Take my details back</button>
+</div>
+</div>
 </aside>
 </div>
 </section>
 
+<style>
+.stay{grid-column:1/-1;border-top:1.5px dashed var(--red);padding-top:16px;margin-top:4px}
+.stay .dlabel .pen{font-size:28px}
+.stay .dlabel .small{color:var(--ink2);font-style:italic}
+.stay-lead{font-style:italic;font-size:clamp(19px,1.9vw,22px);line-height:1.3;margin:0 0 12px;max-width:62ch}
+.stay-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 16px;max-width:720px}
+.stay label{display:block;font-size:14px;color:var(--ink2)}
+.stay input[type=text],.stay input[type=email]{display:block;width:100%;margin-top:4px;font:17px/1.4 'Newsreader',Georgia,serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:8px 10px}
+.stay .tick{display:flex;gap:10px;align-items:flex-start;margin:14px 0 8px;font-size:16px;color:var(--ink)}
+.stay .tick input{width:20px;height:20px;margin-top:2px;flex:none}
+.stay-who{font-size:14px;color:var(--ink2);max-width:72ch;margin:6px 0 12px}
+.stay-done-line{font-style:italic;font-size:19px;margin:0 0 8px}
+</style>
 <style>
 .live{padding-block:clamp(32px,5vw,64px)}
 .live h2{font-size:clamp(28px,3vw,36px);margin:4px 0 14px}
@@ -575,10 +606,11 @@ footer{padding:22px max(5vw,16px) 32px;font-size:14px;color:var(--ink2)}
 </section>
 </div>
 </section>
-<footer><p>Provisional proposal by David Pinto, 8 December 2026, made a proposal on the beach the same day. The map at the top plays an illustration with simulated signals until a few people have signalled, and shows the real signals, read live from the beach, with the days left to Signal Day, whenever you choose Real data; the pictures beside the points are the page's own and write nothing to the beach. Your answers and your signal are said into your own mirror, festival-of-numbers:&lt;your name&gt;, and nowhere else. Page by keel (Claude Opus 5.5) with David; the plain page is at <a href="https://happyseaurchin.com/proposal/festival-of-numbers">/proposal/festival-of-numbers</a>.</p>
+<footer><p>Provisional proposal by David Pinto, 8 December 2026, made a proposal on the beach the same day. The map at the top plays an illustration with simulated signals until a few people have signalled, and shows the real signals, read live from the beach, with the days left to Signal Day, whenever you choose Real data; the pictures beside the points are the page's own and write nothing to the beach. Your answers and your signal are said into your own mirror, festival-of-numbers:&lt;your name&gt;, and nowhere else; a name and email, if you leave them after signalling, are sealed on your device so that only David can open them. Page by keel (Claude Opus 5.5) with David; the plain page is at <a href="https://happyseaurchin.com/proposal/festival-of-numbers">/proposal/festival-of-numbers</a>.</p>
 <p id="create-your-own"><a href="https://happyseaurchin.com/">happyseaurchin.com</a><a href="https://happyseaurchin.com/proposal/festival-of-numbers">the standard view</a><a href="https://happyseaurchin.com/proposal">every proposal</a><a href="https://mirror.onen.ai/?pool=festival-of-numbers">the room</a><a href="/festival/proposal.pdf">the proposal (PDF)</a></p></footer>
 
 <script src="https://beach.happyseaurchin.com/button/voice.js"></script>
+<script src="https://beach.happyseaurchin.com/button/seal.js"></script>
 <script src="/threads.js"></script>
 <script>
 {
@@ -1166,6 +1198,7 @@ $$('.step').forEach(s => sio.observe(s));
     var label = send.textContent;
     host.__at = at;
     host.__own = function (mine) {
+      if (isSig && mine && mine.token === 'SIGNAL' && window.festivalStay) window.festivalStay.open(cityOf(mine.line), ME);
       send.textContent = mine ? (isSig ? 'Change my signal' : 'Change my answer') : label;
       if (!mine || host.hasAttribute('data-filled')) return;
       host.setAttribute('data-filled', mine.line || '');
@@ -1193,6 +1226,7 @@ $$('.step').forEach(s => sio.observe(s));
         clear(); clearCity(); host.setAttribute('data-filled', rest);
         say('ok', isSig && token === 'SIGNAL' ? 'Signalled. It stands in your own mirror on the beach, and on the map.' : 'Said. It stands in your own mirror on the beach.');
         if (isSig && window.festivalBand) window.festivalBand.toReal();
+        if (isSig && token === 'SIGNAL' && window.festivalStay) window.festivalStay.open(place, ME);
         return readMirrors().then(paintAnswers);
       }, function (e) { say('err', 'Couldn’t reach the beach: ' + e.message); }).then(function () { send.disabled = false; });
     });
@@ -1249,6 +1283,133 @@ $$('.step').forEach(s => sio.observe(s));
   paintTalk();
   if (!PREVIEW) setInterval(function () { if (!document.hidden) readMirrors().then(paintAnswers); }, 60000);
   document.addEventListener('beach:said', function () { readMirrors().then(paintAnswers); });
+})();
+
+</script>
+<script>
+/* stay in touch: after a signal, a name and email for David alone (keel, 8 December 2026, at David's word).
+ * Sealed on this device with the beach's own seal (seal.js) as a LETTER to colour:festival-contacts, which only
+ * David holds, then dropped in pool:festival-contacts and its slot latched with a latch that rides inside the
+ * letter, so only David, or this device, can take it out again. Nothing readable ever leaves the page: if the
+ * seal cannot be made, or anything readable shows in it, nothing is sent. The landing rings David's ear. */
+(function () {
+  'use strict';
+  var PREVIEW = !!window.__PREVIEW__;
+  var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
+  var SEAL_JS = 'https://beach.happyseaurchin.com/button/seal.js';
+  var COLOUR = 'colour:festival-contacts', ROOM = 'pool:festival-contacts', KEEP = 'festival-contact:kept';
+  var box = document.getElementById('stay');
+  if (!box) return;
+  var $ = function (sel) { return box.querySelector(sel); };
+  var cityNow = '', handleNow = '', sending = false;
+  function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function hint(cls, t) { var h = $('.stay-hint'); h.className = 'hint stay-hint' + (cls ? ' ' + cls : ''); h.textContent = t || ''; }
+  function sealer() {
+    if (window.beachSeal) return Promise.resolve(window.beachSeal);
+    return new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = SEAL_JS; s.async = true;
+      s.onload = function () { window.beachSeal ? res(window.beachSeal) : rej(new Error('the seal did not load')); };
+      s.onerror = function () { rej(new Error('the seal did not load')); };
+      document.head.appendChild(s);
+    });
+  }
+  function post(body) {
+    return fetch(BEACH, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'the beach answered ' + r.status }; }); });
+  }
+  function latch() {
+    var b = new Uint8Array(24); crypto.getRandomValues(b);
+    return btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function emailOk(e) { return e.length <= 254 && /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]{2,}$/.test(e); }
+  function tidy(v, n) { return String(v || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n); }
+  function show(which) {
+    $('.stay-ask').hidden = which !== 'ask';
+    $('.stay-done').hidden = which !== 'done';
+    box.hidden = !which;
+  }
+  function paintCity() { each('.stay-city', function (el) { el.textContent = cityNow || 'your city'; }); }
+  function each(sel, f) { Array.prototype.forEach.call(box.querySelectorAll(sel), f); }
+
+  /* opened after a signal, or when the page finds the reader's own signal; never twice, never over what they typed */
+  function open(city, handle) {
+    if (city) cityNow = tidy(city, 80);
+    if (handle) handleNow = tidy(handle, 32);
+    paintCity();
+    if (!box.hidden) return;
+    show(stored(KEEP) ? 'done' : 'ask');
+    if (stored(KEEP)) $('.stay-done-line').textContent = 'You left your name and email from this device, sealed for David. You can take them back here.';
+  }
+
+  function send() {
+    if (sending) return;
+    var name = tidy($('#stay-name').value, 80), email = tidy($('#stay-email').value, 254), ok = $('#stay-ok').checked;
+    if (!emailOk(email)) { hint('err', 'Give an email address David can write to.'); $('#stay-email').focus(); return; }
+    if (!ok) { hint('err', 'Tick the box to say David may email you, or leave this step out.'); $('#stay-ok').focus(); return; }
+    if (PREVIEW) { hint('err', 'This is a preview: nothing is sent from here.'); return; }
+    sending = true; $('#stay-send').disabled = true; hint('', 'Sealing on this device…');
+    var when = new Date().toISOString(), key = latch(), S;
+    var text = 'FESTIVAL CONTACT — name: ' + (name || '(not given)') + ' · email: ' + email + ' · city: ' + (cityNow || '(not given)') +
+      ' · handle: ' + (handleNow || '(none)') + ' · consent: David Pinto may email me about the Festival of Numbers · left: ' + when +
+      ' · page: https://happyseaurchin.com/festival · delete-latch: ' + key;
+    sealer().then(function (s) {
+      S = s;
+      return fetch(BEACH + '?block=' + encodeURIComponent(COLOUR), { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; });
+    }).then(function (col) {
+      var t = col && S.colour.current(col);
+      if (!t || typeof t.node['2'] !== 'string') throw new Error('the festival’s seal could not be read, so nothing was sent');
+      return S.colour.letter(text, COLOUR, t.address, t.node['2']);
+    }).then(function (env) {
+      /* fail closed: only a sealed letter for David's colour goes, and only if nothing readable is in it */
+      var m = env && env['9'], flat = JSON.stringify(env || {});
+      var sealed = m && m._ === 'gray' && m['1'] === 'colour' && m['2'] === COLOUR && typeof env['1'] === 'string' && env['1'].length > 40;
+      var leaked = [email, name, key].some(function (x) { return x && x.length > 2 && flat.indexOf(x) >= 0; });
+      if (!sealed || leaked) throw new Error('the letter did not seal as it should, so nothing was sent');
+      hint('', 'Sending the sealed letter…');
+      return post({ block: ROOM, append: true, content: { _: env, '1': 'festival-page', '2': '', '3': when, '4': 'character' } });
+    }).then(function (a) {
+      if (!a || !a.ok || !a.slot) throw new Error((a && a.error) || 'the beach did not take the letter');
+      var slot = String(a.slot);
+      /* the slot latched with the key inside the letter: from here only David, or this device, can take it out */
+      return post({ block: ROOM, spindle: slot, new_lock: key }).then(function () { return slot; }, function () { return slot; });
+    }).then(function (slot) {
+      var kept = S.keep && S.keep.able() ? S.keep.wrap(JSON.stringify({ slot: slot, latch: key, at: when })).then(function (w) { store(KEEP, w); return true; }, function () { return false; }) : Promise.resolve(false);
+      return kept.then(function (k) {
+        $('#stay-name').value = ''; $('#stay-email').value = ''; $('#stay-ok').checked = false; hint('', '');
+        $('.stay-done-line').textContent = 'Sent, sealed so only David can open it. He’ll be in touch when ' + (cityNow || 'your city') + ' reaches the next stage.';
+        $('#stay-back').hidden = !k;
+        show('done');
+      });
+    }).catch(function (e) {
+      hint('err', (e && e.message) || 'Something went wrong, and nothing readable was sent.');
+    }).then(function () { sending = false; $('#stay-send').disabled = false; });
+  }
+
+  function takeBack() {
+    var w = stored(KEEP);
+    if (!w) { show('ask'); return; }
+    $('#stay-back').disabled = true;
+    sealer().then(function (S) { return S.keep.unwrap(w); }).then(function (raw) {
+      var rec = raw && JSON.parse(raw);
+      if (!rec || !rec.slot || !rec.latch) throw new Error('this device no longer holds the way to take it back; ask David instead');
+      return post({ block: ROOM, spindle: String(rec.slot), content: {}, secret: rec.latch, confirm: true });
+    }).then(function (r) {
+      if (!r || !r.ok) throw new Error((r && r.error) || 'the beach did not take it back');
+      store(KEEP, null);
+      $('.stay-done-line').textContent = 'Taken back: your sealed letter is gone from the beach.';
+      $('#stay-back').hidden = true;
+    }).catch(function (e) {
+      $('.stay-done-line').textContent = (e && e.message) || 'It could not be taken back from here; ask David instead.';
+    }).then(function () { $('#stay-back').disabled = false; });
+  }
+
+  ['#stay-name', '#stay-email', '#stay-ok'].forEach(function (sel) {
+    ['input', 'change'].forEach(function (ev) { $(sel).addEventListener(ev, function () { if (!sending) hint('', ''); }); });
+  });
+  $('#stay-send').addEventListener('click', send);
+  $('#stay-back').addEventListener('click', takeBack);
+  window.festivalStay = { open: open };
 })();
 
 </script>
