@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+/* scripts/check-cup.mjs — the cup's rules, checked (games/cup.js; lane football.1, 8 Dec 2026, thread 184):
+ *   node scripts/check-cup.mjs
+ * The deadlines counted back from a final that never moves; the bracket sorting at every 2^n, the earliest teams the top
+ * seeds (a third team pulls the second finalist back into a semi-final); a team past its deadline refused, a player past
+ * the close refused; a result written before its match's time ignored, the first good one standing; and the winnings, in
+ * the finals only (the last half of the rounds) with the bonus for being beaten by a team that reached them, adding up
+ * exactly to the players' part: by the formula for full brackets of two teams to 2^20, and by cups of 2 to 1,000 teams
+ * played out with byes and settled (settle), the unit never below the one shown before. Exits 1 on any failure.
+ * The rules in full stand on the beach, spine:cup (https://happyseaurchin.com/text/cup). */
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const C = require('../games/cup.js');
+
+let failed = 0, passed = 0;
+function check(name, ok, note) { if (ok) passed++; else failed++; console.log('  ' + (ok ? '✓' : '✗') + ' ' + name + (note ? ' — ' + note : '')); }
+const MIN = 60000;
+const T = C.parseTerms('sunday · Sunday Cup · final 2026-12-13T21:00:00Z · 2 a side · 3 min matches · every 20 min · entry 2 credits a player · weights 70 15 10 5');
+const F = Date.parse('2026-12-13T21:00:00Z'), t0 = Date.parse('2026-12-13T09:00:00Z');
+const hm = (ms) => new Date(ms).toISOString().slice(11, 16);
+let L = [];
+const team = (n, at, who) => L.push({ kind: 'team', team: n.toLowerCase(), teamName: n, name: who || n + ' one', at, slot: String(L.length) });
+const join = (n, who, at) => L.push({ kind: 'join', team: n.toLowerCase(), name: who, at, slot: String(L.length) });
+const result = (match, n, at, score) => L.push({ kind: 'result', match, team: n.toLowerCase(), detail: score || '1–0', at, slot: String(L.length) });
+const pairs = (S, r) => S.rounds[r - 1].matches.map((m) => (m.a ? m.a.name : '?') + ' v ' + (m.b ? m.b.name : m.bye ? 'bye' : '?')).join(' | ');
+
+console.log('\nTHE TERMS AND THE DEADLINES');
+check('no limit unless the line names one', T.max === Infinity, 'max ' + T.max);
+check('two teams: the draw five minutes before the final', hm(T.deadline(2)) === '20:55', hm(T.deadline(2)));
+check('three or four: before the semi-finals at 20:40', hm(T.deadline(3)) === '20:35' && hm(T.deadline(4)) === '20:35');
+check('five to eight: before the quarter-finals at 20:20', hm(T.deadline(5)) === '20:15' && hm(T.deadline(8)) === '20:15');
+check('2^20 teams: twenty rounds, the first at 14:40', hm(T.deadline(1048576)) === '14:35', hm(T.deadline(1048576)));
+
+console.log('\nTHE BRACKET SORTS AT EVERY 2^n');
+['Cranes', 'Owls'].forEach((n, i) => team(n, t0 + i * MIN));
+let S = C.fold(T, L, 'x', t0 + 10 * MIN);
+check('two teams: a final', S.R === 1 && pairs(S, 1) === 'Cranes v Owls', pairs(S, 1));
+team('Herons', t0 + 2 * MIN); S = C.fold(T, L, 'x', t0 + 10 * MIN);
+check('a third team: the second finalist pulled back into a semi-final, the first keeping its place', S.R === 2 && pairs(S, 1) === 'Cranes v bye | Owls v Herons' && pairs(S, 2) === 'Cranes v ?', pairs(S, 1) + ' → ' + pairs(S, 2));
+team('Rooks', t0 + 3 * MIN); S = C.fold(T, L, 'x', t0 + 10 * MIN);
+check('four teams: 1 v 4, 2 v 3', pairs(S, 1) === 'Cranes v Rooks | Owls v Herons', pairs(S, 1));
+team('Larks', t0 + 4 * MIN); S = C.fold(T, L, 'x', t0 + 10 * MIN);
+check('five teams: quarter-finals, byes to the top three seeds', S.R === 3 && pairs(S, 1) === 'Cranes v bye | Rooks v Larks | Owls v bye | Herons v bye', pairs(S, 1));
+check('the finals are the last half of the rounds, at least the final', S.W === 2 && C.fold(T, L.slice(0, 2), 'x', t0).W === 1);
+
+console.log('\nTHE DEADLINE, THE CLOSE AND THE RESULTS');
+team('Wrens', Date.parse('2026-12-13T20:16:00Z'));   // past the deadline for six teams (20:15)
+S = C.fold(T, L, 'x', Date.parse('2026-12-13T20:16:30Z'));
+check('a team past its deadline is refused', S.teams.length === 5 && !S.teams.some((x) => x.name === 'Wrens'));
+join('Cranes', 'late player', Date.parse('2026-12-13T20:15:30Z'));
+S = C.fold(T, L, 'x', Date.parse('2026-12-13T20:16:30Z'));
+check('a player past the close is refused, and the draw is closed', S.closed && S.teams[0].members.length === 1);
+result('sunday-r1m2', 'Rooks', Date.parse('2026-12-13T20:00:00Z'));   // before its match (20:20)
+result('sunday-r1m2', 'Larks', Date.parse('2026-12-13T20:24:00Z'), '2–1');
+result('sunday-r1m2', 'Rooks', Date.parse('2026-12-13T20:25:00Z'));
+S = C.fold(T, L, 'x', Date.parse('2026-12-13T20:30:00Z'));
+const m = S.rounds[0].matches[1];
+check('a result before its match\'s time is ignored; the first good one stands', m.winner && m.winner.name === 'Larks' && m.score === '2–1', m.winner && m.winner.name + ' ' + m.score);
+check('the winners go through to meet the top seed', S.rounds[1].matches[0].a.name === 'Cranes' && S.rounds[1].matches[0].b.name === 'Larks', pairs(S, 2));
+
+console.log('\nTHE WINNINGS ADD UP');
+/* a full bracket, by the formula: of the 2^(k-1) teams out k rounds from the end, one was beaten by the winners, one by
+   the finalists, two by the semi-finalists … each taking its depth's prize and the bonus for how far its conqueror went */
+for (const n of [2, 4, 16, 1024, 1048576]) {
+  const W = C.winnings(T, n), R = W.R;
+  let units = W.depth(0);
+  for (let k = 1; k <= R; k++) for (let c = 0; c < k; c++) units += (c === 0 ? 1 : 2 ** (c - 1)) * (W.depth(k) + W.bonus(c));
+  check(n + (n === 1048576 ? ' (2^20)' : '') + ' teams, every slot filled: ' + R + ' rounds, finals ' + W.finals + ', the prizes add up to the players\' part', Math.abs(units * W.u - W.players) < 1e-9 * W.players, (units * W.u).toFixed(2) + ' of ' + W.players.toFixed(2));
+}
+/* any size, byes and all: a cup played out with random results, then settled */
+function playOut(n, seed) {
+  let r = seed; const rand = () => ((r = (r * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const lines = [];
+  for (let i = 0; i < n; i++) lines.push({ kind: 'team', team: 't' + i, teamName: 'Team ' + i, name: 'p' + i, at: t0 + i * 1000, slot: String(i) });
+  const late = F + 60 * MIN;
+  for (let guard = 0; guard < 40; guard++) {
+    const S = C.fold(T, lines, 'x', late);
+    if (S.champion) return S;
+    S.rounds.forEach((rd) => rd.matches.forEach((m) => {
+      if (m.a && m.b && !m.winner) lines.push({ kind: 'result', match: m.code, team: (rand() < 0.5 ? m.a : m.b).code, detail: '1–0', at: m.time, slot: 'r' + lines.length });
+    }));
+  }
+  return null;
+}
+for (const n of [2, 3, 5, 6, 7, 11, 100, 1000]) {
+  let worst = 0, shown = 0, paid = 0, players = 0;
+  for (let seed = 1; seed <= 5; seed++) {
+    const S = playOut(n, seed * 7919 + n), Z = C.settle(T, S);
+    paid = Object.values(Z.prize).reduce((a, b) => a + b, 0); players = Z.players;
+    worst = Math.max(worst, Math.abs(paid - players));
+    shown = C.winnings(T, n).u;
+    if (Z.u < shown - 1e-12) worst = Infinity;   // the unit only grows from the one shown before
+  }
+  check(n + ' teams, played out five ways: every prize adds up exactly to the players\' part, the unit never below the one shown', worst < 1e-9 * players, paid.toFixed(2) + ' of ' + players.toFixed(2));
+}
+const W20 = C.winnings(T, 1048576);
+check('out in the first round of 2^20: nothing by position, a bonus only if beaten by a team that reached the finals', W20.at(1).lose[0] === 0 && W20.at(1).lose[1] > 0);
+check('the winners twice the finalists; beaten by the winners, 1/16 of their prize', Math.abs(W20.depth(0) / W20.depth(1) - 2) < 1e-12 && Math.abs(W20.bonus(0) / W20.depth(0) - 1 / 16) < 1e-12);
+
+console.log('\n' + (failed ? failed + ' of ' + (passed + failed) + ' checks failed' : passed + ' checks pass') + '\n');
+process.exit(failed ? 1 : 0);
