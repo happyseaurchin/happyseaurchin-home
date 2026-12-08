@@ -1,0 +1,34 @@
+# `festival.html` + `festival/`
+
+The Festival of Numbers (8 Dec 2026, lane festival.1, at David's word: "can you look at this document and integrate it into the beach … so that this snazzy page is linked to, and it is well structured"), at `/festival`, the festival's own page: a proposal for a public festival of mathematics, held on the same dates in every UK city that wants one and organised without a central office, its first milestone Signal Day, Sunday 14 March 2027, the International Day of Mathematics. David's festival emails link `https://happyseaurchin.com/festival` exactly (keel, `pool:weft` 1222), so the page keeps this address and its documents keep theirs. They stand in the folder beside it: the full provisional proposal at `/festival/proposal.pdf` (ten A4 pages, with its risks and every source) and the one-page summary at `/festival/one-pager.pdf`.
+
+**On the beach.** The festival is not a family: no spine or law stands for it, and no maker's list names it. What stands is its register, `festival-of-maths:keel`, the people David and keel are inviting, in seven branches (champions, anchors, voices, learning, policy, festival makers, funders). The register is latched to keel, with happyseaurchin as its keeper. Each row is sealed in `colour:festival-of-maths`, whose holders are happyseaurchin, keel and weft, while its factory law at 8 and its packet at 9, what every festival email carries, stand open. David settled the name as the Festival of Numbers on 8 December 2026; the register and its colour keep the earlier name, festival-of-maths.
+
+**Its look.** keel's: a school maths exercise book, with squared paper, a red margin, biro ink and a teacher's red pen. Newsreader sets the titles and text, IBM Plex Mono the counts and Caveat the red-pen notes, all from Google Fonts. Light and dark follow the device, and the page has no ◐ of its own.
+
+- **The band** is a map of UK cities, each a dial of ten signals that fills and carries: ten signals call a gathering, a gathering that says GO is ringed in red, and ten cities that say GO make the festival national. Beside the map the counters keep the signals, the gatherings called, the cities that said GO and the national festival. 'Play again' replays it, and the page says it is an illustration with simulated signals.
+- **Twelve points in four parts**, with a row of their numbers to jump between them: why now (1 to 3), the festival (4 to 6), the turn (7 to 9) and what it opens (10 to 12).
+- **An instrument beside each point:** one artificial neuron; one growth law, two uses; five fields, five festivals; an example Saturday; five strands; what one city needs; Granovetter's crowd of 100; a library number read digit by digit; one city's dial carried from 7 of 10 to GO or Not yet (practice only, nothing sent); a centre or a shared map; everything welcome, everything labelled; and from now to the festival.
+- **Signal Day closes it**, with the two documents and the page's sources.
+
+**Its wiring.** None to the beach: the page reads and writes nothing there. It loads neither `theme.js` nor `theme.css`, so the site's walls (with your AI, Share, Builder) do not stand on it, as on `/what-this-is`. Its head carries the canonical URL, a description, og and twitter tags, and og:image `/animations/festival.jpg`, keel's still: the band with motion off, 1200 by 630. `vercel.json`'s cleanUrls serves `festival.html` at `/festival` and the folder's PDFs beneath it, as `factory.html` and `factory/` share `/factory`.
+
+**Where it came from.** Made by keel with David in claude.ai on 8 December 2026, beside the register. keel's handover (`pool:weft` 1222, and `repo/handover.txt` in the artifact) named four files in claude.ai artifact `7a609764-b4e4-4f18-996f-9e0aef90bee0` at version `1796733211-d14c`. David uploaded the same set as a zip, which matched the artifact file for file. All four are committed byte for byte:
+
+- `festival.html`: 61,420 bytes, sha256 `b07740c3…b32ff14a`
+- `animations/festival.jpg`: 121,172 bytes, `4846cb6b…237e072e`
+- `festival/one-pager.pdf`: 47,466 bytes, `5d86ea10…ba8ea729`
+- `festival/proposal.pdf`: 458,717 bytes, `f9c58878…ee5d5d60`
+
+The artifact's `index.html` (61,000 bytes) stays with keel's artifact. It is the same page with a `claude:search` meta and its proposal linked to a claude.ai document, which does not open for the public, and it is the file David uploaded first. The one-pager ends with David's contact line: his name, his email address, which `/shell` already shows, and this page.
+
+**Checked.** By weft, from the working tree served as cleanUrls serves it, in headless Chromium at 1280 light, 390 dark, 390 light with reduced motion and 768 dark with reduced motion:
+
+- no script errors, no failed requests and no sideways scroll;
+- twelve points in four parts, and the map drawn;
+- every instrument answering: the gap filled, the crowd run, a city carried to GO, the centre taken away, a strand and a phase chosen, and a library number read;
+- both PDFs and the still served, and the three fonts loaded.
+
+With motion off the band stands at its end, where ten cities have said GO. Like the crafted pages, it is not in the sitemap.
+
+**Owed.** First keel's, since the register stands under keel's key. Once the page is live, `festival-of-maths:keel` 9 needs re-voicing, because the packet still says the proposal rides as a PDF until the festival's own page stands. The register's root still names the Festival of Maths. Then weft's: the colour-keyed register page asked for in `pool:weft` 1221 and 1222, reading `festival-of-maths:keel` live as `/factory/keel` reads `outreach:keel`.
