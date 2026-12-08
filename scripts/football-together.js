@@ -8,7 +8,11 @@
      brought by its code, which comes to your game as the other kit). Kick off starts the match on every phone at once,
      whoever presses it hosting it. Below this section keel's match across phones stands as he wrote it: the host's
      phone runs the world sixty steps a second and sends it twenty times a second, every other phone sends its runs and
-     kicks and draws the host's world a tenth of a second behind. */
+     kicks and draws the host's world a tenth of a second behind. A CUP (games/cup.js, ?cup=<name>; lane football.1,
+     thread 184): its page opens over the game, and its Play takes a registered player to the match's room, where the
+     lobby seats the two teams by the names they registered and everyone else watches; Kick off there plays the cup's
+     size and length with keepers, the start says watch so every phone in the room draws the match, and the host's full
+     time reports the winners to the cup (a draw is played again). */
   const NET = { T: null, joined: false, round: null, done: new Set(), pending: {}, lastQ: {}, q: 0, acts: [], lastSend: 0, steps: 0, snaps: [], offs: [], lastHeard: 0, pendingWorld: null, size: S.match.n, lv: S.match.lv, len: S.match.len, seen: 0 };
   const KIT_NAMES = KITS.map((k) => k.name);
   function kitNames(ns) { KITS.forEach((k, i) => { k.name = (ns && nameOk(ns[i])) || KIT_NAMES[i]; }); }
@@ -34,7 +38,15 @@
     T.start = (body) => { h.start({ in: 3000, body }); };
     T.state = (snap) => { for (const p of h.peers()) if (p.direct) h.send('fb-ws', snap, { to: p.id, reliable: false }); };
     T.input = (host, inp) => { const p = h.peers().find((x) => x.id === host); if (p && p.direct) h.send('fb-in', inp, { to: host }); };
-    T.end = (out) => { h.send('fb-end', out); };
+    T.end = (out) => {
+      h.send('fb-end', out);
+      /* a cup's match (games/cup.js): the host's phone writes the result at full time; a draw is played again */
+      const M = lobby && lobby.match && lobby.match();
+      if (M && out && out.st && Array.isArray(out.st.score) && out.why !== 'stopped') {
+        const s = out.st.score;
+        if (s[0] !== s[1]) lobby.matchResult(s[0] > s[1] ? 0 : 1, s[0] + '–' + s[1]); else lobby.matchDrawn();
+      }
+    };
     T.setInfo = () => {};
     T.leave = () => {};
     T.on.start = onStart; T.on.state = netState; T.on.input = netHostInput; T.on.end = netEnd; T.on.gone = netGone;
@@ -50,7 +62,8 @@
     const per = [0, 1].map((t) => { const g = gs.find((x) => x.side === t); return g ? g.ids.slice(0, 5) : []; });
     if (!per[0].length && !per[1].length) return;
     const byId = {}; ((ctx && ctx.players) || lobby.players()).forEach((p) => { byId[p.id] = p; });
-    const n = clamp(Math.max(+s.size || 2, per[0].length, per[1].length), 1, 5);
+    const M = lobby.match && lobby.match();
+    const n = clamp(Math.max((M && M.size) || +s.size || 2, per[0].length, per[1].length), 1, 5);
     const ctl = [[], []], builds = {}, names = {};
     for (let t = 0; t < 2; t++) for (let k = 0; k < n; k++) {
       const id = per[t][k], i = t * n + k;
@@ -58,19 +71,19 @@
       if (id) { const p = byId[id] || {}; names[i] = p.me ? lobby.name() : (p.name || 'A player'); builds[i] = p.me ? S.build : buildOf(p.x); }
     }
     const tn = [0, 1].map((t) => { const g = gs.find((x) => x.side === t); return g && g.ids.length ? g.name : ''; });
-    const lv = clamp(+s.level || 0, 0, 2), len = [120, 180, 300].includes(+s.len) ? +s.len : 180, keep = +s.keep !== 0;
+    const lv = clamp(+s.level || 0, 0, 2), len = M && M.len ? clamp(M.len * 60, 60, 600) : [120, 180, 300].includes(+s.len) ? +s.len : 180, keep = M ? true : +s.keep !== 0;
     const seed = (Math.random() * 2 ** 31) >>> 0, round = Date.now() * 10 + Math.floor(Math.random() * 10);
     const w = new World({ mode: 'match', n, level: lv, len, keepers: keep, seed, ctl, builds, names, count: 3 });
     NET.pendingWorld = { n: round, w };
     NET.size = n; NET.lv = lv; NET.len = len;
     const roster = w.players.map((p) => [p.team, p.role, p.ctl, p.name || '', ATTRS.map(([id]) => p.a[id])]);
-    T.start({ fb: 1, n: round, size: n, len, lv, roster, tn });
+    T.start(Object.assign({ fb: 1, n: round, size: n, len, lv, roster, tn }, M ? { watch: 1, cup: M.code } : {}));
   }
   /* a start heard: the kits take the sides' names for the match, and the lobby steps aside while it is played */
   function onStart(from, body) {
     if (!body || !body.fb || !Array.isArray(body.roster) || !lobby) return;
     const me = lobby.me(); if (!me) return;
-    if (!body.roster.some((r) => Array.isArray(r) && r[2] === me)) {
+    if (!body.roster.some((r) => Array.isArray(r) && r[2] === me) && !body.watch) {
       lobby.float((Array.isArray(body.tn) && body.tn.filter(Boolean).length === 2 ? body.tn.join(' v ') : 'A match') + ' is on: you play the next one', 4500);
       return;
     }
@@ -134,5 +147,9 @@
   $('#nameIn').addEventListener('change', () => { if (lobby && S.name) lobby.rename(S.name); });
   /* a match against the computer, a drill, or Start again wears the kits' own names */
   document.addEventListener('click', (e) => { const t = e.target && e.target.closest ? e.target.closest('#mGo,[data-drill],#pAgain') : null; if (t) kitNames(null); }, true);
+  const cup = window.GameCup && lobby ? window.GameCup.make({ game: 'football', title: 'Football', lobby,
+    theme: { '--lb-bg': 'rgba(8,22,14,.98)', '--lb-ink': '#f3f6ee', '--lb-mute': '#b9c9bc', '--lb-line': 'rgba(243,246,238,.18)', '--lb-chip': 'rgba(243,246,238,.06)', '--lb-accent': '#ffcf3d', '--lb-on': '#1d1600', '--lb-disp': '"Barlow Condensed","Arial Narrow","Roboto Condensed",system-ui,sans-serif', '--lb-font': 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif' },
+    onClose: () => { if (!GAME.kind) { showPanel('home'); drawHome(); } } }) : null;
   window.__fbLobby = lobby;
+  window.__fbCup = cup;
 

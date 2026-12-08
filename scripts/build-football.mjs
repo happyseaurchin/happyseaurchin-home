@@ -27,7 +27,10 @@
  *   (5) the results' buttons across phones read Again (the next match, everyone here) and Players (the lobby), where
  *       they read The room and Home;
  *   (6) Again across phones starts the next match at once;
- *   (7) Home across phones (now Players) goes back to the lobby, staying in the game.
+ *   (7) Home across phones (now Players) goes back to the lobby, staying in the game;
+ *   (8) a match keel's netStart keeps to its players is watched by everyone in the room when its start says watch, as a
+ *       cup's match does (games/cup.js): keel's watching phone (GAME.me -1) was already guarded throughout, and his
+ *       results already read 'Sun won.' to it.
  * Prints each file's sha256; nothing is written unless every change applies once. */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
@@ -42,6 +45,7 @@ const PLUG = 'https://beach.happyseaurchin.com/button/game.js';
 const ROOM = 'https://beach.happyseaurchin.com/button/room.js';   // the room plug: phones introduced, then phone to phone
 const LOBBY = '/games/lobby.js';   // online, invite, teams, play (games-lobby-js.md), loaded as /games/world.js is
 const TEAMS = '/games/teams.js';   // teams looking for a game, on the beach (games-teams-js.md)
+const CUP = '/games/cup.js';   // a cup: register, link, play (games-cup-js.md)
 const GAME = 'football', LANE = 'football.1';
 const WORD = 'upload this game, please, and integrate it into the beach properly for multiplayer';
 const META = {
@@ -101,6 +105,7 @@ const TAGS = `<script src="${VOICE}"></script>
 <script src="${ROOM}" data-game="${GAME}"></script>
 <script src="${LOBBY}"></script>
 <script src="${TEAMS}"></script>
+<script src="${CUP}"></script>
 `;
 const at0 = page.indexOf('  /* ---------- play together ---------- */'), at1 = page.indexOf('  function netStart(from, body) {');
 if (at0 < 0 || at1 < at0 || page.indexOf('  /* ---------- play together ---------- */', at0 + 1) >= 0 || page.indexOf('  function netStart(from, body) {', at1 + 1) >= 0) fail('(keel\'s room panel\'s wiring) is not where this build was checked with');
@@ -114,7 +119,8 @@ const CHANGES = [
   ['the HUD\'s × across phones, back to the lobby', 'if (online) { showPanel(\'togP\'); drawTog(); }', 'if (online) openTogether();'],
   ['the results\' buttons across phones, Again and Players', '$(\'#rAgain\').textContent = GAME.online ? \'The room\' : \'Again\';', '$(\'#rAgain\').textContent = \'Again\'; $(\'#rHome\').textContent = GAME.online ? \'Players\' : \'Home\';'],
   ['Again across phones, the next match at once', 'if (GAME.online) { leavePlay(); openTogether(); return; }', 'if (GAME.online) { leavePlay(); openTogether(true); return; }'],
-  ['Players across phones, back to the lobby', 'if (online) netLeaveRoom(); showPanel(\'home\'); drawHome();', 'if (online) { openTogether(); return; } showPanel(\'home\'); drawHome();']
+  ['Players across phones, back to the lobby', 'if (online) netLeaveRoom(); showPanel(\'home\'); drawHome();', 'if (online) { openTogether(); return; } showPanel(\'home\'); drawHome();'],
+  ['a cup\'s match watched by everyone in its room', 'if (mine < 0) return;   /* a match I am not in: it stays theirs */', 'if (mine < 0 && !body.watch) return;   /* a match I am not in stays theirs, unless it is a cup\'s, which everyone in its room watches (lane football.1) */']
 ];
 let html = page;
 for (const [name, from, to] of CHANGES) {
