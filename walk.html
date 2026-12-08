@@ -30,6 +30,17 @@
 
   /* the workings — addresses, block names, acts — hidden from characters, one tap for authors */
   #mast-join .join{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:6px}
+  .lensflip{display:inline-flex;margin:4px 0 10px;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .lensflip[hidden]{display:none}
+  .lensflip button{font-family:var(--mono);font-size:13px;letter-spacing:.04em;border:0;background:none;color:var(--vapour);padding:7px 16px;cursor:pointer;min-height:36px}
+  .lensflip button+button{border-left:1px solid var(--line)}
+  .lensflip button[aria-pressed="true"]{background:var(--foam);color:var(--abyss)}
+  #mast-join .consent{font-family:var(--mono);font-size:12px;color:var(--vapour);margin-left:8px}
+  html[data-words="few"] #mast-join #join-go{font-size:14px;padding:8px 20px;border-color:var(--foam);color:var(--foam)}
+  html[data-words="few"] #mast-join .join{margin-left:0}
+  html[data-words="few"] body.clockwalk .rcard.empty:not([data-now]):not(.sel){display:none}
+  html[data-words="few"] body.clockwalk .rcard.gold.none{display:none}
+  html[data-words="few"] body.clockwalk .rw[data-quiet]{display:none}
   #mast-join input{font-family:var(--mono);font-size:12px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--foam);min-width:240px}
   #mast-join button{font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:6px;background:none;color:var(--vapour);padding:4px 10px;cursor:pointer}
   #mast-join button.linkish{border:none;padding:0 4px}
@@ -438,6 +449,7 @@
   <span>walk · <b id="bar-fam">—</b> · <span id="bar-who">anyone</span></span>
   <span class="spacer"></span>
   <button id="btn-lens" title="flick the cards between the spine’s words and your own">show my voice</button>
+  <button id="btn-words" title="show or hide this page’s explanations: with fewer words the rows come first">show the words</button>
   <button id="btn-latch" title="your keeper key for this spine — lets you edit what’s written">add my latch-key</button>
   <button id="btn-mirror" title="show links into the mirror — each rung’s own room — and to the project’s pool, its chat">mirror &amp; pool buttons</button>
   <button id="btn-view" hidden title="flick between the dropdown — every position in its own order, nested — and the columns">show columns</button>
@@ -486,19 +498,20 @@
 <div id="app" class="hidden">
   <div class="masthead">
     <h1 id="mast-title">A family, <span class="cool">walked</span>.</h1>
-    <p id="mast-how">Slide sideways through the rows; tap a card to stand there. The counts say who has spoken and what is held; the popup holds the words, the voices, and — with your handle in the URL — your own writing.</p>
+    <div class="lensflip" id="mast-lens" role="group" aria-label="whose words the cards show" hidden><button type="button" data-lens="spine" aria-pressed="true">Spine</button><button type="button" data-lens="mine" aria-pressed="false">Mine</button></div>
+    <p id="mast-how" data-words-part>Slide sideways through the rows; tap a card to stand there. The counts say who has spoken and what is held; the popup holds the words, the voices, and — with your handle in the URL — your own writing.</p>
     <p class="foldline" id="mast-fold" hidden></p>
-    <p class="stamp" id="mast-since"></p>
-    <p class="stamp" id="mast-form" hidden></p>
+    <p class="stamp" id="mast-since" data-words-part></p>
+    <p class="stamp" id="mast-form" data-words-part hidden></p>
     <p class="stamp" id="mast-join" hidden></p>
     <p class="stamp" id="mast-venture" hidden><a href="/venture">the venture, in the open →</a></p>
     <p class="stamp" id="mast-tracks" hidden><a>the parts as parallel tracks →</a></p>
-    <p class="stamp" id="mast-pool" hidden><a target="_blank" rel="noopener">the pool ↗</a> — this project’s chat, talk with no rung on it</p>
+    <p class="stamp" id="mast-pool" hidden><a target="_blank" rel="noopener">the pool ↗</a><span data-words-part> — this project’s chat, talk with no rung on it</span></p>
     <div class="seeit" id="mast-see" hidden></div>
   </div>
 
   <section id="review">
-    <div class="band-head">
+    <div class="band-head" data-words-part>
       <p class="eyebrow">the rows</p>
       <h2 id="band-title">Walk the family.</h2>
       <p id="band-line">Slide sideways through the rows; tap a card to stand there. Each row follows the one above it; the small counts say who has spoken there and what is held toward it.</p>
@@ -532,8 +545,8 @@
   </div>
 
   <div class="foot">
-    Everything on this page is read live from the venture itself — nothing lives here. Your words land on the beach signed by your own key, and nowhere else.
-    <span class="work" id="foot-work"></span>
+    <span data-words-part>Everything on this page is read live from the venture itself — nothing lives here. Your words land on the beach signed by your own key, and nowhere else.
+    <span class="work" id="foot-work"></span></span>
     <br><a id="foot-next" href="/next">your hand →</a> · <a id="foot-tree" href="/tree/beach-venture">node by node →</a> · <a id="foot-fold" href="/fold">the fold →</a> · <a id="foot-pool" href="#">the pool →</a>
   </div>
 </div>
@@ -1419,14 +1432,14 @@ function renderJoin(){
   const el = $('mast-join'); if (!el) return;
   if (!HANDLE || GROUND || !window.siteRelation){ el.hidden = true; return; }
   const mine = (MIRRORS.find(x => x[0] === HANDLE) || [])[1];
-  const box = (label, placeholder, value) => '<span class="join"><input id="join-line" placeholder="' + esc(placeholder) + '" value="' + esc(value || '') + '" maxlength="160"><button id="join-go" type="button">' + esc(label) + '</button></span>';
+  const box = (label, placeholder, value) => '<span class="join"><input id="join-line" data-words-part placeholder="' + esc(placeholder) + '" value="' + esc(value || '') + '" maxlength="160"><button id="join-go" type="button">' + esc(label) + '</button></span>';
   el.hidden = false;
   if (!mine){
-    el.innerHTML = 'not yet in ' + esc(VENTURE) + ' — <b>join</b>: your mirror is founded here, locked to you, and the family is listed as yours with how you stand to it ' + box('join', 'as member, for ' + VENTURE, '');
+    el.innerHTML = '<span data-words-part>not yet in ' + esc(VENTURE) + ' — <b>join</b>: your mirror is founded here, locked to you, and the family is listed as yours with how you stand to it </span>' + box('join', 'as member, for ' + VENTURE, '') + '<span class="consent" data-few-only>your own place here, under your own key</span>';
   } else if (!MYLINE || !MYLINE.listed){
-    el.innerHTML = 'you hold a mirror here — <b>list it</b> as yours, with how you stand to it ' + box('list it', 'as member, for ' + VENTURE, '');
+    el.innerHTML = '<span data-words-part>you hold a mirror here — <b>list it</b> as yours, with how you stand to it </span>' + box('list it', 'as member, for ' + VENTURE, '') + '<span class="consent" data-few-only>among your projects</span>';
   } else {
-    el.innerHTML = 'you, here: <b>' + esc(MYLINE.line || '(no line yet — say how you stand to it)') + '</b> <button id="join-edit" type="button" class="linkish" title="change the line">✎</button><span id="join-editbox" hidden>' + box('save', 'as coordinator, for ' + VENTURE, MYLINE.line) + '</span>';
+    el.innerHTML = '<span data-words-part>you, here: <b>' + esc(MYLINE.line || '(no line yet — say how you stand to it)') + '</b> <button id="join-edit" type="button" class="linkish" title="change the line">✎</button><span id="join-editbox" hidden>' + box('save', 'as coordinator, for ' + VENTURE, MYLINE.line) + '</span></span>';
     $('join-edit').addEventListener('click', () => { $('join-editbox').hidden = !$('join-editbox').hidden; if (!$('join-editbox').hidden) $('join-line').focus(); });
   }
   const go = $('join-go'); if (go) go.addEventListener('click', joinFamily);
@@ -1495,6 +1508,8 @@ function render(){
   if (HANDLE) $('mast-since').textContent = 'showing what moved since your last act, ' + (ago(new Date(SINCE).toISOString()) || 'a day ago');
   else $('mast-since').textContent = 'walking as anyone — say who you are ' + (visitor ? 'just below' : 'at the top of the page') + ' to write where you stand';
   renderJoin();
+  document.body.classList.toggle('clockwalk', MODE === 'clock');
+  paintLensFlip();
   renderShown(visitor);
   $('foot-work').innerHTML = '<br><br><b>the blocks</b> — spine:' + esc(VENTURE) + ' · ' + esc(VENTURE) + ':&lt;handle&gt; · tree:' + esc(VENTURE) + ':&lt;handle&gt; · pool:' + esc(VENTURE) +
     '<br><b>the address</b> — one number: on a clock family the sundial (2026322600 reads Thursday 13 August 2026, to the day); on a tree, the digits walked.';
@@ -1795,12 +1810,23 @@ function renderRowsFrom(lv){
     $('row-' + LEVELS[i]).innerHTML = buildRow(LEVELS[i]);
     positionRow(LEVELS[i]);
   }
+  quietRows();
+}
+/* FEWER WORDS ON THE CLOCK (David, 8 Dec 2026: 'There's a lot of waffle … no waffle so user can see spine content'):
+ * with the words closed, a row in which nothing is voiced stands quiet, unless every row is, so the page never empties;
+ * the CSS hides a quiet row, an empty card away from now, and a golden slot holding nothing, all on the clock alone */
+function quietRows(){
+  const rows = [...document.querySelectorAll('#rack .rw')];
+  const said = r => !!r.querySelector('.rcard:not(.empty):not(.gold)');
+  const any = rows.some(said);
+  rows.forEach(r => { if (any && !said(r)) r.setAttribute('data-quiet', ''); else r.removeAttribute('data-quiet'); });
 }
 function renderRack(){
   if (GROUND){ renderGroundRack(); return; }
   if (viewOf() === 'dropdown'){ renderDoc(); return; }
   if (MODE === 'tree'){
     const root = voice(SPINE) || '', rt = PREFS.workings ? null : titled(root);
+    $('toward').removeAttribute('data-words-part');
     $('toward').innerHTML = 'the family\u2019s own line · <b>' + (PREFS.workings ? esc(short(root, 170)) : plainHtml(rt ? rt.title + ' \u2014 ' + rt.line : root, 170)) + '</b>';
     renderTreeRack();
     return;
@@ -1814,6 +1840,7 @@ function renderRack(){
    * something twice. A card is the thing on this page nobody arrives knowing
    * (David, 2026-09-15), so the line says that instead. */
   /* shortened 2026-11-09 with the masthead: one line, what a card is and where it goes */
+  $('toward').setAttribute('data-words-part', '');
   $('toward').innerHTML = '<b>cards</b> · a thing someone means to do, held at a rung. The golden slot counts what waits there; '
     + 'take one up at <a href="/hands' + (HANDLE ? '/' + encodeURIComponent(HANDLE) : '') + '">your hands</a>, '
     + 'and once done it stands here, at the rung it was held at.';
@@ -2522,12 +2549,36 @@ $('disp').querySelectorAll('input[data-badge]').forEach(cb => {
   });
 })();
 applyDisplay();
-document.getElementById('btn-lens').addEventListener('click', () => {
-  LENS = LENS === 'spine' ? 'mine' : 'spine';
+function setLens(l){
+  LENS = l === 'mine' ? 'mine' : 'spine';
   document.body.classList.toggle('minelens', LENS === 'mine');
   document.getElementById('btn-lens').textContent = LENS === 'mine' ? 'show spine' : 'show my voice';
+  paintLensFlip();
   renderRack();
-});
+}
+document.getElementById('btn-lens').addEventListener('click', () => setLens(LENS === 'spine' ? 'mine' : 'spine'));
+/* SPINE | MINE, under the title (David, 8 Dec 2026: 'toggle to their own voice if they have added their voice'): the lens the
+ * bar's button flicks, shown where the reader holds a mirror here with a line voiced at any address of it */
+function voicedIn(n, top){
+  if (!n || typeof n !== 'object') return false;
+  return Object.keys(n).some(k => {
+    const v = n[k];
+    if (k === '_') return typeof v === 'string' ? (!top && !!v.trim()) : voicedIn(v, top);
+    return typeof v === 'string' ? !!v.trim() : voicedIn(v, false);
+  });
+}
+function paintLensFlip(){
+  const el = document.getElementById('mast-lens'); if (!el) return;
+  const mine = HANDLE && !GROUND ? (MIRRORS.find(x => x[0] === HANDLE) || [])[1] : null;
+  el.hidden = !voicedIn(mine, true);
+  el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lens === LENS ? 'true' : 'false'));
+}
+document.querySelectorAll('#mast-lens button').forEach(b => b.addEventListener('click', () => { if (b.dataset.lens !== LENS) setLens(b.dataset.lens); }));
+/* SHOW THE WORDS (ways:low-word 2): the site's own switch (theme.js siteWords), offered here among the options */
+function paintWords(){ const b = document.getElementById('btn-words'); if (b && window.siteWords) b.textContent = siteWords.mode() === 'all' ? 'hide the words' : 'show the words'; }
+document.getElementById('btn-words').addEventListener('click', () => { if (window.siteWords) siteWords.toggle(); paintWords(); });
+window.addEventListener('site:words', paintWords);
+paintWords();
 document.getElementById('btn-mirror').addEventListener('click', () => document.body.classList.toggle('mirrorlinks'));
 document.getElementById('btn-latch').addEventListener('click', () => {
   const v = prompt('Keeper key for spine:' + VENTURE + ' (kept on this device; blank clears; check the first letter — phones capitalise it):');
