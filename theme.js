@@ -1728,6 +1728,10 @@
     /* dive in where you are, at the depth you choose, and a code that brings whoever you meet into the same water, their
      * own AI handed the way to grow their passport from the talk (function:sea; at David's word, 4 Dec 2026) */
     ['sea',         'the sea'],
+    /* the onboarding one-pager: a first meeting in the sea, from the first minute to thirty days, with Convo at its centre,
+     * its film at /animations/meet-scan-talk (lane the-sea.3, 7 Dec 2026); after the sea, at David's word (9 Dec 2026, lane
+     * convo-guide.1: 'there's no links in GO drop down … I can't find it') */
+    ['meet-scan-talk', 'meet, scan, talk'],
     /* an open model in the visitor's own browser (WebLLM), with the beach as its memory, its knowledge and its company
      * (lane web-llm.1, 6 Nov 2026, at David's GO) */
     ['webllm',      'a mind in your browser'],
