@@ -15,10 +15,14 @@
  *              a draw is played again. Its host's phone writes the result, and the winners' next match lights up.
  *
  * MAKING ONE, anyone, on the page (David, 8 December 2026: 'Go with your recommendation and build it', thread 184.4111):
- * Cups, on the game's front, lists the game's cups and offers Make a cup: a name and a final, the rest behind a drop-down
- * (players a side, match length, minutes between rounds, entry), the weights the beach's. Its terms are the first terms
- * line of its own log, cup:<game>:<name>, the first append founding it, so the first line for a name stands; its line in
- * the open register, cups:<game>:open, lists it. The keeper's register, cups:<game>, comes first.
+ * Cups, on the game's front, lists the game's cups and offers Make a cup: a name and a final, chosen by a button (in 30
+ * minutes, in an hour, today or tomorrow at 21:00, another time), the rest behind a drop-down (players a side, match
+ * length, minutes between rounds, entry), the weights the beach's. Its terms are the first terms line of its own log,
+ * cup:<game>:<name>, the first append founding it, so the first line for a name stands; its line in the open register,
+ * cups:<game>:open, lists it. The keeper's register, cups:<game>, comes first, and '<name> · off' there calls a cup off.
+ * CHANGING ONE (9 December: 'the final is at 9pm and I didn't see it as an option and I can't edit it'): a made cup's
+ * terms carry its maker's lock, the SHA-256 of a key kept on the phone that made it; until the draw, that phone changes
+ * the cup (a terms line showing the key, setting the next lock) or calls it off (an off line showing the key).
  *
  * ON THE BEACH: the cup's terms are one line in the game's register of cups, cups:<game>, latched by the service
  * ('sunday · Sunday Cup · final 2026-12-13T21:00:00Z · 2 a side · 3 min matches · every 20 min · entry 2 credits a player ·
@@ -90,37 +94,117 @@
   /* ---------- the registers: the keeper's, cups:<game>, and the open one, cups:<game>:open, anyone adds a cup to ---------- */
   /* every terms line a register holds, however deep the beach has nested it: the keeper's lines at its digits, the open
      register's entries {_: the terms line, 1: 'cup', 3: when, 4: who made it}, earliest first */
-  function registerOf(b, open) {
+  /* SHA-256, small and synchronous: a made cup's terms carry the hash of a key kept on the phone that made it (its
+     maker's lock), and a change shows that key and sets the next, so only that phone changes the cup */
+  var SHA_K = [], SHA_H = [];
+  (function () {
+    var n = 2, c = 0, prime = function (x) { for (var f = 2; f * f <= x; f++) if (x % f === 0) return false; return true; };
+    while (c < 64) { if (prime(n)) { if (c < 8) SHA_H[c] = (Math.pow(n, 1 / 2) * 4294967296) | 0; SHA_K[c] = (Math.pow(n, 1 / 3) * 4294967296) | 0; c++; } n++; }
+  })();
+  function sha256(text) {
+    var rr = function (v, a) { return (v >>> a) | (v << (32 - a)); };
+    var s = String(text), w = [], i, j, bits = s.length * 8, H = SHA_H.slice(0), out = '';
+    s += '\x80'; while (s.length % 64 - 56) s += '\x00';
+    for (i = 0; i < s.length; i++) w[i >> 2] |= (s.charCodeAt(i) & 255) << ((3 - i % 4) * 8);
+    w.push((bits / 4294967296) | 0, bits | 0);
+    for (j = 0; j < w.length; j += 16) {
+      var W = w.slice(j, j + 16), a = H.slice(0);
+      for (i = 0; i < 64; i++) {
+        if (i >= 16) { var x = W[i - 15], y = W[i - 2]; W[i] = (W[i - 16] + (rr(x, 7) ^ rr(x, 18) ^ (x >>> 3)) + W[i - 7] + (rr(y, 17) ^ rr(y, 19) ^ (y >>> 10))) | 0; }
+        var e = a[4], b = a[0];
+        var t1 = (a[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & a[5]) ^ (~e & a[6])) + SHA_K[i] + W[i]) | 0;
+        var t2 = ((rr(b, 2) ^ rr(b, 13) ^ rr(b, 22)) + ((b & a[1]) ^ (b & a[2]) ^ (a[1] & a[2]))) | 0;
+        a = [(t1 + t2) | 0, a[0], a[1], a[2], (a[3] + t1) | 0, a[4], a[5], a[6]];
+      }
+      for (i = 0; i < 8; i++) H[i] = (H[i] + a[i]) | 0;
+    }
+    for (i = 0; i < 8; i++) for (j = 3; j >= 0; j--) { var v = (H[i] >>> (j * 8)) & 255; out += (v < 16 ? '0' : '') + v.toString(16); }
+    return out;
+  }
+
+  /* the keeper's register: a cup a line at a digit, or '<name> · off', which calls that name's cup off, made or kept */
+  function registerOf(b) {
     var out = [];
     (function walk(n, path) {
       if (!n || typeof n !== 'object') return;
       Object.keys(n).forEach(function (k) {
         if (!/^[1-9_]$/.test(k)) return;
-        var v = n[k];
-        if (typeof v === 'string') { var T0 = k !== '_' && !open ? parseTerms(v) : null; if (T0) { T0.slot = path + k; T0.at = 0; out.push(T0); } return; }
-        if (!v || typeof v !== 'object') return;
-        var T = typeof v._ === 'string' && (!open || v['1'] === 'cup') ? parseTerms(v._) : null;
-        if (T) { T.slot = path + k; T.at = Date.parse(v['3']) || 0; T.by = String(v['4'] || ''); if (!open || sane(T)) out.push(T); }
-        else walk(v, path + (k === '_' ? '0' : k));
+        var v = n[k], line = typeof v === 'string' ? (k === '_' ? '' : v) : v && typeof v._ === 'string' ? v._ : '';
+        var T = line ? parseTerms(line) : null, off = !T && line ? /^\s*([a-z0-9][a-z0-9-]{0,31})\s*·\s*off\b/.exec(line) : null;
+        if (T) { T.slot = path + k; T.at = 0; out.push(T); }
+        else if (off) out.push({ name: off[1], title: off[1], off: true, slot: path + k, at: 0 });
+        else if (v && typeof v === 'object') walk(v, path + (k === '_' ? '0' : k));
+      });
+    })(b, '');
+    out.sort(function (a, c) { return a.slot < c.slot ? -1 : 1; });
+    return out;
+  }
+  /* the open register's entries, earliest first: {_: terms, 1: 'cup', 2: the maker's lock, 3: when, 4: who, 8: the key a
+     change shows}, or {_: '<name> · called off', 1: 'off', 3, 4, 8} */
+  function openEntries(b) {
+    var out = [];
+    (function walk(n, path) {
+      if (!n || typeof n !== 'object') return;
+      Object.keys(n).forEach(function (k) {
+        if (!/^[1-9_]$/.test(k)) return;
+        var v = n[k]; if (!v || typeof v !== 'object') return;
+        var kind = v['1'], words = typeof v._ === 'string' ? v._ : '';
+        if (kind === 'cup' || kind === 'off') {
+          var T = kind === 'cup' ? parseTerms(words) : null, at = Date.parse(v['3']) || 0;
+          var name = T ? T.name : ((/^\s*([a-z0-9][a-z0-9-]{0,31})\s*·/.exec(words) || [])[1] || '');
+          if (T) T.at = at;
+          if (name) out.push({ kind: kind === 'cup' ? 'terms' : 'off', name: name, T: T, lock: String(v['2'] || ''), key: String(v['8'] || ''), at: at, by: String(v['4'] || ''), slot: path + k });
+        } else walk(v, path + (k === '_' ? '0' : k));
       });
     })(b, '');
     out.sort(function (a, c) { return a.at - c.at || (a.slot < c.slot ? -1 : 1); });
     return out;
   }
-  /* a made cup's final stands from 15 minutes to 60 days after it was made (a minute or two either way for clocks) */
+  /* a made cup's final stands from 15 minutes to 60 days after it was made or changed (a minute or two for clocks) */
   function sane(T) { return T.at > 0 && T.final - T.at >= MADE_LEAD - 2 * MIN && T.final - T.at <= MADE_AHEAD + 24 * 60 * MIN; }
-  /* a game's cups: the keeper's first, then the open register's, the first line for a name standing */
+  /* A MADE CUP'S CHAIN: its first terms make it, under its maker's lock; a later line counts only if it shows the key
+     whose hash the lock is, and then sets the next lock: new terms change the cup, 'off' calls it off. gate(T, e) may
+     refuse one (the log's: none once the draw is made). A cup made before the lock (8 December) cannot be changed */
+  function chainOf(es, gate) {
+    var T = null, lock = '';
+    for (var i = 0; i < es.length; i++) {
+      var e = es[i];
+      if (!T) { if (e.kind !== 'terms' || !e.T || !sane(e.T)) return null; T = e.T; T.made = e.at; T.by = e.by; lock = e.lock; continue; }
+      if (!lock || !e.key || sha256(e.key) !== lock || (gate && !gate(T, e))) continue;
+      if (e.kind === 'off') { T.off = e.at; break; }
+      if (!e.T || e.T.name !== T.name || !sane(e.T)) continue;
+      e.T.made = T.made; e.T.by = T.by; e.T.changed = e.at; T = e.T; lock = e.lock;
+    }
+    T.lock = lock;
+    return T;
+  }
+  /* a game's cups: the keeper's first (a line '<name> · off' calls a name off), then the open register's, the first
+     entry for a name making it and its maker's later ones changing it */
   function cupsFrom(keeper, open) {
-    var seen = {}, out = [];
-    registerOf(keeper, false).concat(registerOf(open, true)).forEach(function (T) { if (seen[T.name]) return; seen[T.name] = 1; out.push(T); });
+    var seen = {}, out = [], chains = {}, order = [];
+    registerOf(keeper).forEach(function (T) { if (seen[T.name]) return; seen[T.name] = 1; if (!T.off) out.push(T); });
+    openEntries(open).forEach(function (e) {
+      if (seen[e.name]) return;
+      if (!chains[e.name]) { if (e.kind !== 'terms') return; chains[e.name] = []; order.push(e.name); }
+      chains[e.name].push(e);
+    });
+    order.forEach(function (nm) { var T = chainOf(chains[nm]); if (T && !T.off) out.push(T); });
     return out;
   }
-  function keeperTerms(b, name) { return registerOf(b, false).filter(function (T) { return T.name === name; })[0] || null; }
-  /* a cup made on the page: the first terms line of its own log, written as it was made; any later one is ignored */
+  function keeperTerms(b, name) { return registerOf(b).filter(function (T) { return T.name === name; })[0] || null; }
+  /* a cup made on the page: its log's terms lines from the first, chained by its maker's lock; a change or a calling off
+     counts only before the draw */
   function madeTerms(lines, name) {
-    var l = (lines || []).filter(function (x) { return x.kind === 'terms'; })[0]; if (!l) return null;
-    var T = parseTerms(l.words); if (!T || T.name !== name) return null;
-    T.at = l.at; T.by = l.name; return sane(T) ? T : null;
+    var es = [];
+    (lines || []).forEach(function (l) {
+      if (l.kind !== 'terms' && l.kind !== 'off') return;
+      if (!es.length && l.kind !== 'terms') return;
+      var T = l.kind === 'terms' ? parseTerms(l.words) : null;
+      if (T) { if (T.name !== name) T = null; else T.at = l.at; }
+      es.push({ kind: l.kind, T: T, lock: l.team, key: l.detail, at: l.at, by: l.name });
+    });
+    if (!es.length) return null;
+    return chainOf(es, function (T, e) { return !fold(T, lines.filter(function (x) { return x.at <= e.at; }), '', e.at).closed; });
   }
   function cupSlug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 24).replace(/-+$/, '') || 'cup'; }
 
@@ -132,7 +216,7 @@
       Object.keys(n).forEach(function (k) {
         var v = n[k];
         if (!/^[1-9_]$/.test(k) || !v || typeof v !== 'object') return;
-        if (typeof v['1'] === 'string' && typeof v['3'] === 'string' && /^(team|join|leave|result|terms)$/.test(v['1'])) {
+        if (typeof v['1'] === 'string' && typeof v['3'] === 'string' && /^(team|join|leave|result|terms|off)$/.test(v['1'])) {
           out.push({ kind: v['1'], team: String(v['2'] || ''), at: Date.parse(v['3']) || 0, name: String(v['4'] || ''), teamName: String(v['5'] || ''), from: String(v['6'] || ''), match: String(v['7'] || ''), detail: String(v['8'] || ''), words: typeof v._ === 'string' ? v._ : '', slot: path + k });
         } else walk(v, path + (k === '_' ? '0' : k));
       });
@@ -350,7 +434,10 @@
     '.cup-opt[aria-pressed=true]{background:var(--lb-accent);color:var(--lb-on);border-color:transparent;font-weight:600}',
     '.cup-hero .k+.cup-form{margin-top:5px}',
     '.cup-hero .cup-form+.k{margin-top:11px}',
-    '.cup-form input[type=datetime-local]{color-scheme:dark}'
+    '.cup-form input[type=datetime-local]{color-scheme:dark}',
+    '.cup-when{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin-top:5px}',
+    '.cup-when b{font:600 24px/1.1 var(--lb-disp);color:var(--lb-accent)}',
+    '.cup-when span{font-size:13px;color:var(--lb-mute)}'
   ].join('\n');
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -364,13 +451,16 @@
     cfg = cfg || {};
     var GAME = String(cfg.game || 'game'), L = cfg.lobby, TITLE = cfg.title || GAME;
     var C = { name: '', T: null, lines: [], read: 0, state: null, failed: '', creating: false, joinTo: '', from: '', words: false, more: false, busy: false, open: false,
-      view: 'cup', cups: null, mk: null, made: '', sug: '', focus: '', html: '', painted: '' };   // view: a cup, the list of cups, or a new cup
+      view: 'cup', cups: null, mk: null, made: '', sug: '', focus: '', html: '', painted: '', keeper: null, keeperRead: false };   // view: a cup, the list of cups, or a new cup
     var QS = (function () { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
     if (!document.getElementById('cup-style')) { var st = document.createElement('style'); st.id = 'cup-style'; st.textContent = CSS; document.head.appendChild(st); }
     var el = document.createElement('div'); el.className = 'cup cup-off'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'The cup');
     if (cfg.theme) Object.keys(cfg.theme).forEach(function (k) { el.style.setProperty(k, cfg.theme[k]); });
     document.body.appendChild(el);
     ['keydown', 'keyup', 'keypress'].forEach(function (t) { el.addEventListener(t, function (e) { if (e.target && e.target.tagName === 'INPUT') e.stopPropagation(); }); });
+    el.addEventListener('input', function (e) {   // another time for the final, as the picker is turned
+      if (C.mk && e.target && e.target.getAttribute && e.target.getAttribute('data-i') === 'final') { C.mk.final = e.target.value; draw(); }
+    });
     el.addEventListener('keydown', function (e) {   // Enter in a name: the team's creates it, the cup's makes it
       var k = e.key === 'Enter' && e.target && e.target.getAttribute ? e.target.getAttribute('data-i') : '';
       if (k === 'team') { e.preventDefault(); create(e.target.value); } else if (k === 'title') { e.preventDefault(); makeCup(); }
@@ -383,13 +473,14 @@
       if (C.view !== 'cup') return readList();
       if (!C.name) return Promise.resolve();
       var name = C.name;
-      return Promise.all([C.T ? null : get('cups:' + GAME), get('cup:' + GAME + ':' + name)]).then(function (r) {
+      return Promise.all([C.keeperRead ? null : get('cups:' + GAME), get('cup:' + GAME + ':' + name)]).then(function (r) {
         if (name !== C.name) return;
-        var lines = linesOf(r[1]);
-        if (!C.T) C.T = keeperTerms(r[0], name) || madeTerms(lines, name);
+        if (!C.keeperRead) { C.keeper = keeperTerms(r[0], name); C.keeperRead = true; }
+        var lines = linesOf(r[1]), T = C.keeper || madeTerms(lines, name);   // a made cup's terms read afresh: its maker may change them
         C.read = Date.now();
-        if (!C.T) { C.failed = 'No cup called ' + name + ' stands for ' + TITLE + '.'; draw(); return; }
-        C.lines = lines; C.failed = ''; draw();
+        if (T && T.off) { C.T = null; C.failed = (T.title || name) + ' is called off.'; draw(); return; }
+        if (!T) { C.T = null; C.failed = 'No cup called ' + name + ' stands for ' + TITLE + '.'; draw(); return; }
+        C.T = T; C.lines = lines; C.failed = ''; draw();
       }).catch(function (e) { C.read = Date.now(); C.failed = 'The cup can’t be read just now: ' + ((e && e.message) || e); draw(); });
     }
     /* the game's cups: the keeper's register and the open one */
@@ -458,39 +549,84 @@
       if (L.show) L.show();
     }
     /* MAKING A CUP: its name and its final, the rest from the drop-down; its terms written as the first line of its own
-       log (the first append founds it, and the first line for a name stands), then its line in the open register */
+       log (the first append founds it, and the first line for a name stands), then its line in the open register. Its
+       terms carry its maker's lock, the hash of a key kept on this phone, so this phone can change it or call it off */
     function defaultFinal() { var d = new Date(now()); d.setHours(21, 0, 0, 0); if (d.getTime() - now() < 2 * 60 * MIN) d.setDate(d.getDate() + 1); return d; }
     function localValue(d) { var z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); }
     function dayName(d) { try { return d.toLocaleDateString('en-GB', { weekday: 'long' }); } catch (e) { return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()]; } }
-    function makeCup() {
-      if (C.busy || !C.mk) return;
+    function iso(ms) { return new Date(ms).toISOString(); }
+    /* the final's choices, set as the form opens: soon, this evening, tomorrow evening, or another time */
+    function finalChoices() {
+      var t = now(), r5 = function (ms) { return Math.ceil(ms / (5 * MIN)) * 5 * MIN; };
+      var today = new Date(t); today.setHours(21, 0, 0, 0); var tom = new Date(today.getTime()); tom.setDate(tom.getDate() + 1);
+      var out = [{ label: 'In 30 min', ms: r5(t + 30 * MIN) }, { label: 'In 1 hour', ms: r5(t + 60 * MIN) }];
+      if (today.getTime() - t >= 20 * MIN) out.push({ label: 'Today ' + hhmm(today.getTime()), ms: today.getTime() });
+      out.push({ label: 'Tomorrow ' + hhmm(tom.getTime()), ms: tom.getTime() });
+      return out;
+    }
+    function whenWords(ms) {
+      var d = new Date(ms), t = new Date(now()), tm = new Date(t.getTime()); tm.setDate(tm.getDate() + 1);
+      var same = function (a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); };
+      return (same(d, t) ? 'Today' : same(d, tm) ? 'Tomorrow' : dayOf(ms)) + ', ' + hhmm(ms);
+    }
+    /* the maker's keys for a cup, kept on this phone (the game's own storage), the newest last */
+    var MEM = {};
+    function keysOf(nm) {
+      if (MEM[nm]) return MEM[nm];
+      var ks = []; try { ks = JSON.parse(window.localStorage.getItem('cup.keys.' + nm) || '[]') || []; } catch (e) { ks = []; }
+      return (MEM[nm] = Array.isArray(ks) ? ks : []);
+    }
+    function keepKey(nm, k) {
+      var ks = MEM[nm] = keysOf(nm).concat(k).slice(-6);
+      try { window.localStorage.setItem('cup.keys.' + nm, JSON.stringify(ks)); } catch (e) { /* kept for this visit only */ }
+    }
+    function keyFor(T) {   // the key this phone holds for the cup's present lock, if any
+      if (!T || !T.lock) return '';
+      var ks = keysOf(T.name); for (var i = ks.length - 1; i >= 0; i--) if (sha256(ks[i]) === T.lock) return ks[i];
+      return '';
+    }
+    function newKey() {
+      var a = new Uint8Array(16), s = '', i;
+      try { window.crypto.getRandomValues(a); } catch (e) { for (i = 0; i < 16; i++) a[i] = Math.floor(Math.random() * 256); }
+      for (i = 0; i < 16; i++) s += (a[i] < 16 ? '0' : '') + a[i].toString(16);
+      return s;
+    }
+    function formValues() {
       var ti = el.querySelector('[data-i=title]'), fi = el.querySelector('[data-i=final]');
       var title = String(ti ? ti.value : C.mk.title).replace(/[<>·|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 32);
-      if (!title) { float('Your cup needs a name'); return; }
-      var fin = Date.parse(fi ? fi.value : C.mk.final);   // the day and time as the phone tells it, its own zone
-      if (isNaN(fin)) { float('When is the final?'); return; }
+      if (!title) { float('Your cup needs a name'); return null; }
+      var fin = Date.parse(C.mk.other && fi ? fi.value : C.mk.final);   // the day and time as the phone tells it, its own zone
+      if (isNaN(fin)) { float('When is the final?'); return null; }
       fin = Math.round(fin / MIN) * MIN;
-      if (fin - now() < MADE_LEAD) { float('The final needs to be at least 15 minutes ahead', 4000); return; }
-      if (fin - now() > MADE_AHEAD) { float('The final needs to be within 60 days', 4000); return; }
+      if (fin - now() < MADE_LEAD) { float('The final needs to be at least 15 minutes ahead', 4000); return null; }
+      if (fin - now() > MADE_AHEAD) { float('The final needs to be within 60 days', 4000); return null; }
+      return { title: title, fin: fin };
+    }
+    function termsLine(nm, title, fin, mk) { return nm + ' · ' + title + ' · final ' + iso(fin).replace(/\.\d+Z$/, 'Z') + ' · ' + mk.size + ' a side · ' + mk.len + ' min matches · every ' + mk.slot + ' min · entry ' + mk.entry + ' credits a player · weights 70 15 10 5'; }
+    function makeCup() {
+      if (C.busy || !C.mk) return;
+      var v = formValues(); if (!v) return;
+      var title = v.title, fin = v.fin;
       var base = cupSlug(title), taken = {}, names = [base], k;
       (C.cups || []).forEach(function (T) { taken[T.name] = 1; });
       for (k = 2; k <= 6; k++) names.push(base.slice(0, 21).replace(/-+$/, '') + '-' + k);
       names = names.filter(function (n) { return !taken[n]; });
-      var at = new Date(now()).toISOString(), me = myName(), mk = C.mk;
+      var at = iso(now()), me = myName(), mk = C.mk, key = newKey(), lock = sha256(key);
       C.busy = true; draw();
       (function tryName(i) {
         var nm = names[i] || base.slice(0, 19).replace(/-+$/, '') + '-' + (100 + Math.floor(Math.random() * 900));
         if (i > 9) throw new Error('no free name');
         return get('cup:' + GAME + ':' + nm).then(function (b) {
           if (b) return tryName(i + 1);   // a cup stands under that name already
-          var line = nm + ' · ' + title + ' · final ' + new Date(fin).toISOString().replace(/\.\d+Z$/, 'Z') + ' · ' + mk.size + ' a side · ' + mk.len + ' min matches · every ' + mk.slot + ' min · entry ' + mk.entry + ' credits a player · weights 70 15 10 5';
+          var line = termsLine(nm, title, fin, mk);
           var T = parseTerms(line); if (!T || T.name !== nm || T.final !== fin) throw new Error('its terms did not read back');
-          return post({ block: 'cup:' + GAME + ':' + nm, append: true, content: { _: line, 1: 'terms', 3: at, 4: me } }).then(function (r) {
+          keepKey(nm, key);   // kept before it is written, so this phone can always change what it made
+          return post({ block: 'cup:' + GAME + ':' + nm, append: true, content: { _: line, 1: 'terms', 2: lock, 3: at, 4: me } }).then(function (r) {
             if (!r.ok) throw new Error(r.error || r.status);
             return get('cup:' + GAME + ':' + nm).then(function (b2) {
               var M = madeTerms(linesOf(b2), nm);
               if (!M || M.line !== line) return tryName(i + 1);   // made a moment before by someone else: the next name
-              var entry = { block: 'cups:' + GAME + ':open', append: true, content: { _: line, 1: 'cup', 3: at, 4: me } };
+              var entry = { block: 'cups:' + GAME + ':open', append: true, content: { _: line, 1: 'cup', 2: lock, 3: at, 4: me } };
               post(entry).then(function (x) { if (!x.ok) return post(entry); });   // listed: a miss costs only the listing
               C.busy = false; C.made = nm; C.cups = null;
               open(nm);
@@ -499,6 +635,47 @@
           });
         });
       })(0).catch(function (e) { C.busy = false; float('That didn’t go through: ' + ((e && e.message) || e) + '. Try again.', 5000); draw(); });
+    }
+    /* CHANGING A CUP, on the phone that made it, until the draw: new terms under the same name, or calling it off; each
+       shows the key of the present lock and sets the next. A change may not leave a team that is in out of time */
+    function changeView() {
+      var T = C.T; if (!T || !keyFor(T)) return;
+      C.mk = { title: T.title, final: localValue(new Date(T.final)), size: T.size, len: T.len, slot: T.slot / MIN, entry: T.entry, edit: T.name, other: false, sure: false, choices: finalChoices() };
+      C.view = 'make'; C.more = false; C.busy = false; C.focus = '';
+      reveal();
+    }
+    function saveChange() {
+      var T = C.T, mk = C.mk; if (!T || !mk || !mk.edit || C.busy) return;
+      var k = keyFor(T); if (!k) { float('Only the phone that made this cup can change it', 4000); return; }
+      var v = formValues(); if (!v) return;
+      var line = termsLine(T.name, v.title, v.fin, mk), N = parseTerms(line); if (!N) return;
+      var S = fold(T, C.lines, '', now()), S2 = fold(N, C.lines, '', now());
+      if (S.closed) { float('The draw is made: the cup can’t change now', 4000); return; }
+      if (S2.teams.length < S.teams.length || S2.close - now() < 2 * MIN) { float('Too soon for the teams already in: choose a later final', 4500); return; }
+      var k2 = newKey(), lock2 = sha256(k2), at = iso(now()), me = myName();
+      keepKey(T.name, k2);
+      C.busy = true; draw();
+      post({ block: 'cup:' + GAME + ':' + T.name, append: true, content: { _: line, 1: 'terms', 2: lock2, 3: at, 4: me, 8: k } }).then(function (r) {
+        if (!r.ok) throw new Error(r.error || r.status);
+        var ix = { block: 'cups:' + GAME + ':open', append: true, content: { _: line, 1: 'cup', 2: lock2, 3: at, 4: me, 8: k } };
+        post(ix).then(function (x) { if (!x.ok) return post(ix); });
+        C.busy = false; C.cups = null; open(T.name);
+        float('Changed: the final ' + whenWords(v.fin), 4000);
+      }).catch(function (e) { C.busy = false; float('That didn’t go through: ' + ((e && e.message) || e) + '. Try again.', 5000); draw(); });
+    }
+    function callOff() {
+      var T = C.T, mk = C.mk; if (!T || !mk || !mk.edit || C.busy) return;
+      var k = keyFor(T); if (!k) return;
+      if (fold(T, C.lines, '', now()).closed) { float('The draw is made: the cup plays on', 4000); return; }
+      if (!mk.sure) { mk.sure = true; draw(); return; }   // a second tap calls it off
+      var at = iso(now()), me = myName(), words = T.name + ' · called off by its maker';
+      C.busy = true; draw();
+      post({ block: 'cup:' + GAME + ':' + T.name, append: true, content: { _: words, 1: 'off', 3: at, 4: me, 8: k } }).then(function (r) {
+        if (!r.ok) throw new Error(r.error || r.status);
+        var ix = { block: 'cups:' + GAME + ':open', append: true, content: { _: words, 1: 'off', 3: at, 4: me, 8: k } };
+        post(ix).then(function (x) { if (!x.ok) return post(ix); });
+        C.busy = false; C.cups = null; float(T.title + ' is called off', 4000); list();
+      }).catch(function (e) { C.busy = false; float('That didn’t go through: ' + ((e && e.message) || e) + '. Try again.', 5000); draw(); });
     }
     function shareCup() {
       if (!C.T) return;
@@ -572,7 +749,7 @@
     function cupHtml() {
       var T = C.T, h = '';
       var head = '<div class="cup-bar"><div><h2>' + esc(T ? T.title : 'A cup') + '</h2><small>' + esc(T ? T.size + ' a side · final ' + dayOf(T.final) + ', ' + hhmm(T.final) + ' · ' + TITLE : TITLE) + '</small></div><button type="button" class="cup-sm" data-c="more" aria-expanded="' + C.more + '">more ' + (C.more ? '▴' : '▾') + '</button><button type="button" class="cup-x" data-c="x" aria-label="Leave the cup’s page">×</button></div>';
-      var more = C.more ? '<div class="cup-more"><button type="button" data-c="words">' + (C.words ? 'Hide the words' : 'Show the words') + '</button>' + (T ? '<button type="button" data-c="sharecup">Share the cup</button>' : '') + (C.state && C.state.mine && !C.state.closed ? '<button type="button" data-c="leave">Leave ' + esc(C.state.mine.name) + '</button>' : '') + '<button type="button" data-c="list">All cups</button><button type="button" data-c="newcup">Make a cup</button><button type="button" data-c="x">' + esc(TITLE) + ' without the cup</button></div>' : '';
+      var more = C.more ? '<div class="cup-more"><button type="button" data-c="words">' + (C.words ? 'Hide the words' : 'Show the words') + '</button>' + (T ? '<button type="button" data-c="sharecup">Share the cup</button>' : '') + (C.state && C.state.mine && !C.state.closed ? '<button type="button" data-c="leave">Leave ' + esc(C.state.mine.name) + '</button>' : '') + (T && keyFor(T) && !(C.state && C.state.closed) ? '<button type="button" data-c="change">Change this cup</button>' : '') + '<button type="button" data-c="list">All cups</button><button type="button" data-c="newcup">Make a cup</button><button type="button" data-c="x">' + esc(TITLE) + ' without the cup</button></div>' : '';
       if (!T) return head + more + '<div class="cup-hero"><h3>' + esc(C.failed || 'Opening the cup…') + '</h3>' + (C.failed ? '<div class="cup-acts"><button type="button" class="main" data-c="list">All cups</button></div>' : '') + '</div>';
       var S = C.state = fold(T, C.lines, myName(), now()), t = S.now, W = winnings(T, Math.max(2, S.teams.length)), mine = S.mine;
       var hero = '', step = 0, words = '';
@@ -589,10 +766,10 @@
           hero = tj ? '<div class="k">' + esc(dayOf(T.final)) + '</div><h3>Join ' + esc(tj.name) + '</h3><p>' + esc(tj.members.join(', ')) + ' · ' + tj.members.length + ' of ' + T.size + '</p><div class="cup-acts"><button type="button" class="main" data-c="join" data-t="' + esc(tj.code) + '"' + (tj.members.length >= T.size ? ' disabled' : '') + '>Join</button><button type="button" data-c="create">Own team</button></div>'
             : '<h3>That team isn’t in this cup</h3><div class="cup-acts"><button type="button" class="main" data-c="create">Create a team</button></div>';
           words = 'You play as ' + myName() + ' (change it in the game’s players before you join). Join puts you in this team.';
-        } else if (C.made === C.name && !C.creating) {   // just made here: share it, and make your own team
+        } else if ((C.made === C.name || keyFor(T)) && !C.creating) {   // made on this phone: share it, make your team, or change it
           hero = '<div class="k">Your cup</div><h3>' + esc(T.title) + '</h3><p>Final <b>' + esc(dayOf(T.final)) + ', ' + hhmm(T.final) + '</b> · ' + T.size + ' a side</p>'
-            + '<div class="cup-acts"><button type="button" class="main" data-c="sharecup">Share it</button><button type="button" data-c="create">Your team</button></div>';
-          words = 'Share sends the cup’s link: whoever opens it can make a team or join one until the draw. Make your own team too, and invite your teammates by its link.';
+            + '<div class="cup-acts"><button type="button" class="main" data-c="sharecup">Share it</button><button type="button" data-c="create">Your team</button>' + (keyFor(T) ? '<button type="button" data-c="change">Change</button>' : '') + '</div>';
+          words = 'Share sends the cup’s link: whoever opens it can make a team or join one until the draw. Make your own team too, and invite your teammates by its link. Change moves its final or its settings, or calls it off, until the draw.';
         } else {
           hero = '<div class="k">' + esc(dayOf(T.final)) + '</div><h3>' + (S.teams.length ? S.teams.length + (S.teams.length === 1 ? ' team in' : ' teams in') : 'Be the first team') + '</h3><p>' + (S.nextBy && now() < S.nextBy ? 'Enter by <b>' + hhmm(S.nextBy) + '</b> · ' : '') + 'the draw at ' + hhmm(S.close) + '</p>'
             + '<div class="cup-acts"><button type="button" class="main" data-c="create"' + (S.nextBy && now() < S.nextBy ? '' : ' disabled') + '>Create a team</button><button type="button" data-c="joinlist"' + (S.teams.some(function (x) { return x.members.length < T.size; }) ? '' : ' disabled') + '>Join a team</button></div>'
@@ -654,19 +831,24 @@
     /* A NEW CUP: its name and its final first; players a side, match length, minutes between rounds and the entry behind
        one drop-down, which says what they are */
     function makeHtml() {
-      var mk = C.mk, sizes = cfg.sizes || [1, 2, 3, 4, 5];
+      var mk = C.mk, sizes = cfg.sizes || [1, 2, 3, 4, 5], edit = !!mk.edit, fin = Date.parse(mk.final);
       var chip = function (k, v, label) { return '<button type="button" class="cup-opt" data-c="opt" data-k="' + k + '" data-v="' + v + '" aria-pressed="' + (mk[k] === v) + '">' + label + '</button>'; };
-      var head = '<div class="cup-bar"><div><h2>A new cup</h2><small>' + esc(TITLE) + '</small></div><button type="button" class="cup-x" data-c="x" aria-label="Back to the game">×</button></div>';
+      var head = '<div class="cup-bar"><div><h2>' + (edit ? 'Change the cup' : 'A new cup') + '</h2><small>' + esc(edit && C.T ? C.T.title + ' · ' + TITLE : TITLE) + '</small></div><button type="button" class="cup-x" data-c="' + (edit ? 'back' : 'x') + '" aria-label="' + (edit ? 'Back to the cup' : 'Back to the game') + '">×</button></div>';
+      var when = '<div class="cup-when"><b>' + (isNaN(fin) ? 'Choose a time' : esc(whenWords(fin))) + '</b>' + (isNaN(fin) ? '' : '<span>' + esc(inWords(fin - now())) + '</span>') + '</div>'
+        + '<div class="cup-opts">' + mk.choices.map(function (c, i) { return '<button type="button" class="cup-opt" data-c="when" data-v="' + i + '" aria-pressed="' + (!mk.other && localValue(new Date(c.ms)) === mk.final) + '">' + esc(c.label) + '</button>'; }).join('')
+        + '<button type="button" class="cup-opt" data-c="whenother" aria-pressed="' + !!mk.other + '">Another time</button></div>'
+        + (mk.other ? '<div class="cup-form"><input data-i="final" type="datetime-local" value="' + esc(mk.final) + '" aria-label="The final’s day and time"></div>' : '');
       var hero = '<div class="k">Its name</div><div class="cup-form"><input data-i="title" type="text" maxlength="32" autocomplete="off" spellcheck="false" value="' + esc(mk.title) + '" aria-label="The cup’s name"></div>'
-        + '<div class="k">Its final</div><div class="cup-form"><input data-i="final" type="datetime-local" value="' + esc(mk.final) + '" aria-label="The final’s day and time"></div>'
-        + '<div class="cup-acts"><button type="button" class="main" data-c="makeit"' + (C.busy ? ' disabled' : '') + '>' + (C.busy ? 'Making it…' : 'Make the cup') + '</button><button type="button" data-c="list">Back</button></div>';
+        + '<div class="k">Its final</div>' + when
+        + '<div class="cup-acts"><button type="button" class="main" data-c="' + (edit ? 'saveit' : 'makeit') + '"' + (C.busy ? ' disabled' : '') + '>' + (C.busy ? (edit ? 'Saving…' : 'Making it…') : edit ? 'Save the change' : 'Make the cup') + '</button><button type="button" data-c="' + (edit ? 'back' : 'list') + '">Back</button></div>';
       var sets = '<details data-d="set"><summary>' + esc(mk.size + ' a side · ' + mk.len + ' min matches · every ' + mk.slot + ' min · ' + (mk.entry ? 'entry ' + mk.entry + ' cr' : 'free')) + '</summary>'
         + '<div class="cup-opts"><span>Players a side</span>' + sizes.map(function (v) { return chip('size', v, v); }).join('') + '</div>'
         + '<div class="cup-opts"><span>Each match</span>' + [2, 3, 5].map(function (v) { return chip('len', v, v + ' min'); }).join('') + '</div>'
         + '<div class="cup-opts"><span>Rounds every</span>' + [10, 20, 30, 45].map(function (v) { return chip('slot', v, v + ' min'); }).join('') + '</div>'
         + '<div class="cup-opts"><span>Entry, a player</span>' + [0, 1, 2, 5].map(function (v) { return chip('entry', v, v ? v + ' cr' : 'free'); }).join('') + '</div>'
-        + '<p>The final never moves: the rounds count back from it, as many as the teams need, so the more teams, the earlier the first round. Share the cup’s link and anyone can make a team or join one until the draw. On credits: no money moves.</p></details>';
-      return head + '<div class="cup-hero">' + hero + '</div>' + sets + '<div class="cup-fill"></div>';
+        + '<p>The final never moves once the draw is made: the rounds count back from it, as many as the teams need, so the more teams, the earlier the first round. Share the cup’s link and anyone can make a team or join one until the draw. The phone that made the cup can change it, or call it off, until then. On credits: no money moves.</p></details>';
+      var off = edit ? '<div class="cup-acts"><button type="button" data-c="calloff"' + (C.busy ? ' disabled' : '') + '>' + (mk.sure ? 'Tap again to call it off' : 'Call it off') + '</button></div>' : '';
+      return head + '<div class="cup-hero">' + hero + '</div>' + sets + off + '<div class="cup-fill"></div>';
     }
     el.addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('[data-c]') : null; if (!b || !el.contains(b) || b.disabled) return;
@@ -690,6 +872,12 @@
       else if (a === 'newcup') { newCup(); }
       else if (a === 'makeit') { makeCup(); }
       else if (a === 'opt') { C.mk[b.getAttribute('data-k')] = +b.getAttribute('data-v'); draw(); }
+      else if (a === 'when') { var c = C.mk.choices[+b.getAttribute('data-v')]; if (c) { C.mk.final = localValue(new Date(c.ms)); C.mk.other = false; draw(); } }
+      else if (a === 'whenother') { C.mk.other = true; draw(); }
+      else if (a === 'change') { changeView(); }
+      else if (a === 'saveit') { saveChange(); }
+      else if (a === 'calloff') { callOff(); }
+      else if (a === 'back') { open(C.mk && C.mk.edit ? C.mk.edit : C.name); }
       else if (a === 'opencup') { open(b.getAttribute('data-n')); }
       else if (a === 'sharecup') { shareCup(); }
     });
@@ -706,7 +894,7 @@
       op = op || {};
       var nm = String(name || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32); if (!nm) return;
       if (nm !== C.name) { C.T = null; C.lines = []; C.state = null; C.joinTo = ''; C.creating = false; C.failed = ''; }
-      C.name = nm; C.view = 'cup'; C.more = false;
+      C.name = nm; C.view = 'cup'; C.more = false; C.keeperRead = false;
       if (op.team) C.joinTo = String(op.team).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32);
       if (op.from) C.from = String(op.from).replace(/[^a-z0-9_\s-]/gi, '').trim().slice(0, 24);
       reveal(); read();
@@ -718,7 +906,7 @@
     }
     function newCup() {
       var d = defaultFinal();
-      C.mk = { title: dayName(d) + ' Cup', final: localValue(d), size: cfg.size || 2, len: 3, slot: 20, entry: 2 };
+      C.mk = { title: dayName(d) + ' Cup', final: localValue(d), size: cfg.size || 2, len: 3, slot: 20, entry: 2, edit: '', other: false, sure: false, choices: finalChoices() };
       C.view = 'make'; C.name = ''; C.T = null; C.state = null; C.more = false; C.failed = ''; C.busy = false; C.focus = 'title';
       reveal(); if (!C.cups) readList();
     }
@@ -731,7 +919,7 @@
   }
 
   var API = { make: make, fold: fold, parseTerms: parseTerms, winnings: winnings, settle: settle, reached: reached, linesOf: linesOf, now: now,
-    registerOf: registerOf, cupsFrom: cupsFrom, madeTerms: madeTerms, cupSlug: cupSlug };
+    registerOf: registerOf, openEntries: openEntries, cupsFrom: cupsFrom, madeTerms: madeTerms, keeperTerms: keeperTerms, cupSlug: cupSlug, sha256: sha256 };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.GameCup = API;
 })(typeof window !== 'undefined' ? window : this);
