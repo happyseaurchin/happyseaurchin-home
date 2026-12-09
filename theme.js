@@ -1688,6 +1688,9 @@
     /* every whole system on the beach, a person's or an AI's, each with its standard view and, where its holder has
      * made one, its snazzy page (the list block whole-systems; David, 17 Nov 2026: "like proposals") */
     ['whole-system', 'whole systems'],
+    /* the systems David works in, a shelf each of pages to use, drawn where they overlap with Fulcrum at the centre
+     * (the block systems; David, 9 Dec 2026: 'Perhaps we should create a new url -- /systems ?') */
+    ['systems',     'systems'],
     /* keel's navigator: any block walked on two axes, Iris and Magic Eye, and at page size the site's own pages framed
      * like a browser; every place in it a link, /eye/<block>/<address> (pool:weft 526, lane eye.1, 16 Nov 2026) */
     ['eye',         'the eye'],
