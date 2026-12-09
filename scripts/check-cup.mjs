@@ -8,7 +8,9 @@
  * exactly to the players' part: by the formula for full brackets of two teams to 2^20, and by cups of 2 to 1,000 teams
  * played out with byes and settled (settle), the unit never below the one shown before. Exits 1 on any failure.
  * And a cup anyone makes: the keeper's register first, then the open one, the first line for a name standing, a final
- * too soon or too far no cup; a made cup's terms the first terms line of its own log, a later one ignored.
+ * too soon or too far no cup; a made cup's terms the first terms line of its own log; and its maker's key, the hash of
+ * which stands in its terms, the one thing that changes it or calls it off, once and then the next, and only before the
+ * draw; the keeper's '<name> · off' calling any cup off.
  * The rules in full stand on the beach, spine:cup (https://happyseaurchin.com/text/cup). */
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -125,6 +127,40 @@ console.log('\nMAKING A CUP: THE REGISTERS AND A CUP\'S OWN TERMS');
   check('a terms line is no sign-up: the cup folds one team', C.fold(M, lines, 'ann', made + 10 * MIN).teams.map((t) => t.name).join() === 'Cranes');
   check('a log whose first terms line names another cup, or comes too soon, makes no cup', C.madeTerms(lines, 'other') === null && C.madeTerms(C.linesOf({ 1: { _: line('quick', 'Quick', made + MIN), 1: 'terms', 3: iso(made), 4: 'x' } }), 'quick') === null);
   check('a cup\'s name from its title: lower case, a dash between words, never more than 24', C.cupSlug('Friday Cup!') === 'friday-cup' && C.cupSlug('  ') === 'cup' && C.cupSlug('The Very Long Name Of A Cup Indeed').length <= 24 && !/-$/.test(C.cupSlug('The Very Long Name Of A Cup Indeed')));
+}
+
+console.log('\nCHANGING A CUP: ITS MAKER\'S KEY');
+{
+  const { createHash } = await import('node:crypto');
+  const same = ['', 'abc', 'x'.repeat(55), 'y'.repeat(56), 'z'.repeat(64), '0123456789abcdef0123456789abcdef'].every((t) => C.sha256(t) === createHash('sha256').update(t).digest('hex'));
+  check('its SHA-256 is SHA-256 (against Node\'s, across the padding\'s edges)', same);
+  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z'), made = Date.parse('2026-12-09T10:00:00Z');
+  const line = (title, fin, size) => 'strat · ' + title + ' · final ' + iso(fin) + ' · ' + (size || 2) + ' a side · 2 min matches · every 10 min · entry 0 credits a player · weights 70 15 10 5';
+  const k1 = 'a1'.repeat(16), k2 = 'b2'.repeat(16), k3 = 'c3'.repeat(16), H = C.sha256;
+  const entry = (at, words, kind, lock, key, who) => ({ _: words, 1: kind, 2: lock || '', 3: iso(at), 4: who || 'ann', 8: key || '' });
+  const L = (...es) => C.linesOf(Object.fromEntries(es.map((e, i) => [String(i + 1), e])));
+  const T0 = C.madeTerms(L(entry(made, line('Strat Cup', made + 11 * 3600e3), 'terms', H(k1))), 'strat');
+  check('a made cup carries its maker\'s lock, the hash of a key on the phone that made it', T0 && T0.lock === H(k1) && T0.lock !== k1);
+  const moved = C.madeTerms(L(entry(made, line('Strat Cup', made + 11 * 3600e3), 'terms', H(k1)), entry(made + 5 * 60e3, line('Strat Cup', made + 60 * 60e3), 'terms', H(k2), k1)), 'strat');
+  check('its maker\'s key moves the final, and sets the next lock', moved && moved.final === made + 60 * 60e3 && moved.lock === H(k2) && moved.made === made, moved && iso(moved.final));
+  const wrong = C.madeTerms(L(entry(made, line('Strat Cup', made + 11 * 3600e3), 'terms', H(k1)), entry(made + 5 * 60e3, line('Hijack', made + 20 * 60e3), 'terms', H(k3), k3, 'mallory')), 'strat');
+  check('a change without the key is ignored', wrong && wrong.title === 'Strat Cup');
+  const spent = C.madeTerms(L(entry(made, line('Strat Cup', made + 11 * 3600e3), 'terms', H(k1)), entry(made + 5 * 60e3, line('Strat Cup', made + 60 * 60e3), 'terms', H(k2), k1), entry(made + 6 * 60e3, line('Replay', made + 30 * 60e3), 'terms', H(k3), k1, 'mallory')), 'strat');
+  check('a key once shown opens nothing again: the next change needs the next key', spent && spent.final === made + 60 * 60e3 && spent.title === 'Strat Cup');
+  const team = (at, n) => ({ _: n, 1: 'team', 2: n.toLowerCase() + '-11', 3: iso(at), 4: n + ' one', 5: n });
+  const late = C.madeTerms(L(entry(made, line('Strat Cup', made + 30 * 60e3), 'terms', H(k1)), team(made + 60e3, 'Cranes'), team(made + 2 * 60e3, 'Owls'), entry(made + 27 * 60e3, line('Strat Cup', made + 3 * 3600e3), 'terms', H(k2), k1)), 'strat');
+  check('after the draw the cup plays as it stands: a change then is ignored', late && late.final === made + 30 * 60e3);
+  const off = C.madeTerms(L(entry(made, line('Strat Cup', made + 11 * 3600e3), 'terms', H(k1)), entry(made + 5 * 60e3, 'strat · called off by its maker', 'off', '', k1)), 'strat');
+  check('its maker\'s key calls it off', off && off.off === made + 5 * 60e3);
+  const old = C.madeTerms(L(entry(made, line('Strat Cup', made + 11 * 3600e3), 'terms', ''), entry(made + 5 * 60e3, line('Strat Cup', made + 60 * 60e3), 'terms', H(k2), 'anything')), 'strat');
+  check('a cup made with no lock (before 9 December) stands as it was made', old && old.final === made + 11 * 3600e3);
+  const ix = (at, words, kind, lock, key) => ({ _: words, 1: kind, 2: lock || '', 3: iso(at), 4: 'ann', 8: key || '' });
+  const open = { _: 'open (check)', 1: ix(made, line('Strat Cup', made + 11 * 3600e3), 'cup', H(k1)), 2: ix(made + 5 * 60e3, line('Strat Cup', made + 60 * 60e3), 'cup', H(k2), k1),
+    3: ix(made + 6 * 60e3, 'other · Other Cup · final ' + iso(made + 5 * 3600e3) + ' · 2 a side · 3 min matches · every 20 min · entry 2 credits a player · weights 70 15 10 5', 'cup', H(k3)), 4: ix(made + 7 * 60e3, 'other · called off by its maker', 'off', '', k3) };
+  const list = C.cupsFrom({ _: 'keeper (check)' }, open);
+  check('the list shows a change, and a cup called off is gone from it', list.length === 1 && list[0].name === 'strat' && list[0].final === made + 60 * 60e3, list.map((T) => T.name + ' ' + iso(T.final)).join(', '));
+  const kept = C.cupsFrom({ _: 'keeper (check)', 1: 'strat · off' }, open), kt = C.keeperTerms({ 1: 'strat · off' }, 'strat');
+  check('the keeper\'s line \'<name> · off\' calls any cup off, made or kept', kept.length === 0 && kt && kt.off === true);
 }
 
 console.log('\n' + (failed ? failed + ' of ' + (passed + failed) + ' checks failed' : passed + ' checks pass') + '\n');
