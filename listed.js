@@ -9,8 +9,9 @@
  * (pscale://proposal-test, proposal_form.py), the ones a page can read from the family's blocks, ported case by case so
  * the page is never stricter than the battery (thread:138.112, at David's word, 23 November 2026: "yes fix listed.js").
  * A family that fails stays off the list with its first fault in words, which the list page names; weft's daily check
- * (wake:weft 6.32, since 9 December 2026) runs the whole battery over every maker's list and says what to mend in the
- * proposal's own room, pool:<name>, once for each change. This module only reads.
+ * (wake:weft 6.32, since 9 December 2026) runs the whole battery over every maker's list and flags what it finds in the
+ * proposal's own room, pool:<name>, once for each change, for its keeper to check against what the proposal means; the
+ * pass fixes nothing. This module only reads.
  *
  *   beachListed.read(keeperBlock)      → Promise<{ keeper: [line], makers: [line] }>, a line being
  *                                        { name, what, page, by, ok, fault } (by, ok and fault on a maker's line)
