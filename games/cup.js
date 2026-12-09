@@ -131,12 +131,12 @@
         if (!/^[1-9_]$/.test(k)) return;
         var v = n[k], line = typeof v === 'string' ? (k === '_' ? '' : v) : v && typeof v._ === 'string' ? v._ : '';
         var T = line ? parseTerms(line) : null, off = !T && line ? /^\s*([a-z0-9][a-z0-9-]{0,31})\s*·\s*off\b/.exec(line) : null;
-        if (T) { T.slot = path + k; T.at = 0; out.push(T); }
-        else if (off) out.push({ name: off[1], title: off[1], off: true, slot: path + k, at: 0 });
+        if (T) { T.pos = path + k; T.at = 0; out.push(T); }   // pos, its place: T.slot is the minutes between rounds
+        else if (off) out.push({ name: off[1], title: off[1], off: true, pos: path + k, at: 0 });
         else if (v && typeof v === 'object') walk(v, path + (k === '_' ? '0' : k));
       });
     })(b, '');
-    out.sort(function (a, c) { return a.slot < c.slot ? -1 : 1; });
+    out.sort(function (a, c) { return a.pos < c.pos ? -1 : 1; });
     return out;
   }
   /* the open register's entries, earliest first: {_: terms, 1: 'cup', 2: the maker's lock, 3: when, 4: who, 8: the key a
@@ -153,11 +153,11 @@
           var T = kind === 'cup' ? parseTerms(words) : null, at = Date.parse(v['3']) || 0;
           var name = T ? T.name : ((/^\s*([a-z0-9][a-z0-9-]{0,31})\s*·/.exec(words) || [])[1] || '');
           if (T) T.at = at;
-          if (name) out.push({ kind: kind === 'cup' ? 'terms' : 'off', name: name, T: T, lock: String(v['2'] || ''), key: String(v['8'] || ''), at: at, by: String(v['4'] || ''), slot: path + k });
+          if (name) out.push({ kind: kind === 'cup' ? 'terms' : 'off', name: name, T: T, lock: String(v['2'] || ''), key: String(v['8'] || ''), at: at, by: String(v['4'] || ''), pos: path + k });
         } else walk(v, path + (k === '_' ? '0' : k));
       });
     })(b, '');
-    out.sort(function (a, c) { return a.at - c.at || (a.slot < c.slot ? -1 : 1); });
+    out.sort(function (a, c) { return a.at - c.at || (a.pos < c.pos ? -1 : 1); });
     return out;
   }
   /* a made cup's final stands from 15 minutes to 60 days after it was made or changed (a minute or two for clocks) */

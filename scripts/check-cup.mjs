@@ -159,6 +159,9 @@ console.log('\nCHANGING A CUP: ITS MAKER\'S KEY');
     3: ix(made + 6 * 60e3, 'other · Other Cup · final ' + iso(made + 5 * 3600e3) + ' · 2 a side · 3 min matches · every 20 min · entry 2 credits a player · weights 70 15 10 5', 'cup', H(k3)), 4: ix(made + 7 * 60e3, 'other · called off by its maker', 'off', '', k3) };
   const list = C.cupsFrom({ _: 'keeper (check)' }, open);
   check('the list shows a change, and a cup called off is gone from it', list.length === 1 && list[0].name === 'strat' && list[0].final === made + 60 * 60e3, list.map((T) => T.name + ' ' + iso(T.final)).join(', '));
+  const K = { _: 'keeper (check)', 3: 'wednesday-strat-cup · Wednesday Strat Cup · final 2026-12-09T19:00:00Z · 2 a side · 2 min matches · every 10 min · entry 0 credits a player · weights 70 15 10 5' };
+  const KT = C.keeperTerms(K, 'wednesday-strat-cup'), KL = C.cupsFrom(K, {})[0], hm2 = (ms) => new Date(ms).toISOString().slice(11, 16);
+  check('a keeper\'s cup keeps its minutes between rounds wherever its line stands (the semi-final at 18:50, the draw for three at 18:45)', KT.slot === 10 * MIN && KL.slot === 10 * MIN && hm2(KT.final - KT.slot) === '18:50' && hm2(KT.deadline(3)) === '18:45' && KT.pos === '3', hm2(KT.final - KT.slot) + ', ' + hm2(KT.deadline(3)));
   const kept = C.cupsFrom({ _: 'keeper (check)', 1: 'strat · off' }, open), kt = C.keeperTerms({ 1: 'strat · off' }, 'strat');
   check('the keeper\'s line \'<name> · off\' calls any cup off, made or kept', kept.length === 0 && kt && kt.off === true);
 }
