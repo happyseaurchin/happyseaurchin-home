@@ -788,7 +788,7 @@
         if (!n || typeof n !== 'object') return;
         if (typeof n._ === 'string' && typeof n['1'] === 'string' && typeof n['3'] === 'string') {
           var m, re = new RegExp(PLACE.source, 'g');
-          while ((m = re.exec(n._))) out.push({ place: m[2], by: n['1'].trim() });
+          while ((m = re.exec(n._))) out.push({ place: m[2], by: n['1'].trim(), at: n['3'] });
         } else if (n._ && typeof n._ === 'object') rec(n._);
         for (var d = 1; d <= 9; d++) if (n[String(d)] && typeof n[String(d)] === 'object') rec(n[String(d)]);
       })(room);
@@ -826,13 +826,16 @@
       return Promise.all(nums.map(function (num) { return readRegistry({ name: 'thread:' + num, registry: num, carries: '' }).catch(function () { return null; }); }));
     }).then(function (ths) {
       return places.then(function (ps) {
-        var out = [], seen = {}, byNum = {}, today = new Date().toISOString().slice(0, 10);
+        var out = [], seen = {}, byNum = {}, today = new Date().toISOString().slice(0, 10), rang = {};
         out.later = [];
+        /* when each place was last put in the hand's room: the room's own stamp, the one time a thread's ask carries
+           (a knot keeps none); with the thread's opening, it is how long an ask has stood (the loom's older asks) */
+        ps.forEach(function (p) { if (p.at && !(rang[p.place] > p.at)) rang[p.place] = p.at; });
         function card(th, x, from) {
           if (seen[th.registry + ' ' + x.addr]) return;
           seen[th.registry + ' ' + x.addr] = 1;
           (x.from > today ? out.later : out).push({ number: th.registry, line: th.line, end: x, from: from, day: x.from,
-            options: x.kids.filter(function (k) { return !k.taken && k.option; }) });
+            options: x.kids.filter(function (k) { return !k.taken && k.option; }), opened: th.opened || '', asked: rang[x.addr] || '' });
         }
         (ths || []).forEach(function (th) {
           if (!th || !th.tree) return;
