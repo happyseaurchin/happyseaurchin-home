@@ -31,6 +31,19 @@
  *   (8) a match keel's netStart keeps to its players is watched by everyone in the room when its start says watch, as a
  *       cup's match does (games/cup.js): keel's watching phone (GAME.me -1) was already guarded throughout, and his
  *       results already read 'Sun won.' to it.
+ *   ON KEEL'S ORIGINAL TOUCH AND PHYSICS (9 December 2026, at David's word: 'the original physics, but with these 3 small
+ *   changes', the drag controls tried that day and dropped):
+ *   (9) scripts/football-tackle.js after keel's touch: a tap on the ball while the other side has it, within a slide's
+ *       reach (4.2 m on Easy, 3.8 on Steady, 3.5 on Sharp), is keel's own lunge aimed where the ball is going, a tap
+ *       farther off running there as any tap does; on Easy, while you have the ball, a ring round you showing how far
+ *       you can tap and keep it; the old slalom's best time let go;
+ *   (10) a tackle of yours that takes the ball says Won it, and nothing else is said (a ball knocked loose shows
+ *       itself, and a miss is nothing);
+ *   (11) and (12) a player's tackle by the level, more reach and a better chance on Easy, a little on Steady, as keel
+ *       made it on Sharp (the computer's as he made it);
+ *   (13) to (21) the slalom remade as DRIBBLING: its name on the drill and in the menu, the search line and the help;
+ *       eight numbered points zigzagging wide across the pitch, each turning green when the ball is brought to it, in
+ *       turn, the next glowing, no wrong side and no misses; over the line once all eight are green; the time the score.
  * Prints each file's sha256; nothing is written unless every change applies once. */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
@@ -100,6 +113,8 @@ for (const f of FONTS) faces.push("@font-face{font-family:'Barlow Condensed';fon
 /* ── the changes, each applied once ── */
 const TOGETHER = readFileSync(join(ROOT, 'scripts', 'football-together.js'), 'utf8');
 if (/<\/script/i.test(TOGETHER)) fail('scripts/football-together.js says </script, which would end its own tag');
+const TACKLE = readFileSync(join(ROOT, 'scripts', 'football-tackle.js'), 'utf8');
+if (/<\/script/i.test(TACKLE)) fail('scripts/football-tackle.js says </script, which would end its own tag');
 const TAGS = `<script src="${VOICE}"></script>
 <script src="${PLUG}" data-game="${GAME}"></script>
 <script src="${ROOM}" data-game="${GAME}"></script>
@@ -122,6 +137,75 @@ const CHANGES = [
   ['Players across phones, back to the lobby', 'if (online) netLeaveRoom(); showPanel(\'home\'); drawHome();', 'if (online) { openTogether(); return; } showPanel(\'home\'); drawHome();'],
   ['a cup\'s match watched by everyone in its room', 'if (mine < 0) return;   /* a match I am not in: it stays theirs */', 'if (mine < 0 && !body.watch) return;   /* a match I am not in stays theirs, unless it is a cup\'s, which everyone in its room watches (lane football.1) */']
 ];
+/* on keel's original touch and physics: a tackle by a tap on the ball, the ring on Easy, the slalom as Dribbling (9 Dec 2026) */
+CHANGES.push(
+  ['a tackle by a tap on the ball, after keel\'s touch', `  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+`, `  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+` + TACKLE],
+  ['a tackle that takes the ball says Won it', `        case 'tackle': case 'block': SFX.tackle(); break;`,
+    `        case 'tackle': SFX.tackle(); if (e.p === GAME.me && v.ball.own === GAME.me) flash('Won it', 800, '#ffcf3d'); break;   /* said when your tackle takes the ball (lane football.1) */
+        case 'block': SFX.tackle(); break;`],
+  ['a player\'s tackle by the level: its reach', `          const d = hyp(b.x - p.x, b.y - p.y), reach = (p.role === 'gk' ? 0.95 : p.s.reach) + (p.lg > 0 ? 0.5 : 0);`,
+    `          const easy = p.ctl !== 'ai' && p.role === 'f' ? clamp(this.cfg.level | 0, 0, 2) : 2;   /* a player's tackle by the level: easier on Easy (lane football.1) */
+          const d = hyp(b.x - p.x, b.y - p.y), reach = (p.role === 'gk' ? 0.95 : p.s.reach) + (p.lg > 0 ? 0.5 : 0) + [0.3, 0.15, 0][easy];`],
+  ['a player\'s tackle by the level: its chance', `          const pr = (base + 0.05 * loose) * (shield + (1 - shield) * loose) * (2 * p.s.tk) / (p.s.tk + ow.s.keep * (1 - 0.45 * Math.min(1, over)));`,
+    `          const pr = (base + 0.05 * loose) * (shield + (1 - shield) * loose) * (2 * p.s.tk) / (p.s.tk + ow.s.keep * (1 - 0.45 * Math.min(1, over))) * [1.9, 1.35, 1][easy];`],
+  ['Dribbling, the drill\'s name', `<button class="drill" data-drill="slalom"><b>Slalom</b><span>Take the ball round each pole on the flag's side, then over the line. Too fast and it runs away from you.</span>`,
+    `<button class="drill" data-drill="slalom"><b>Dribbling</b><span>Take the ball to each number in turn, 1 to 8, zigzagging across the pitch, then over the line. Too fast and it runs away from you.</span>`],
+  ['Dribbling, in the menu', `<small>penalties, sprints, slalom, passing</small>`, `<small>penalties, sprints, dribbling, passing</small>`],
+  ['Dribbling, in the search line', `slalom and passing`, `dribbling and passing`],
+  ['Dribbling, its points', `        const poles = [], n = 7, y0 = -P.L / 2 + 8, gap = 3.4;
+        for (let k = 0; k < n; k++) { const x = (r() * 2 - 1) * 1.6; poles.push({ x, y: y0 + k * gap, side: k % 2 === 0 ? -1 : 1, ok: null }); }
+        D.poles = poles; D.miss = 0; D.finish = y0 + (n - 1) * gap + 3.2;
+        me.x = poles[0].x - 0.2; me.y = -P.L / 2 + 3; me.f = Math.PI / 2;`,
+    `        /* DRIBBLING (lane football.1, at David's word): eight numbered points zigzagging wide across the pitch, reached in turn */
+        const poles = [], n = 8, y0 = -P.L / 2 + 7, gap = 3.0, wx = P.W / 2 - 3;
+        for (let k = 0; k < n; k++) poles.push({ x: (k % 2 === 0 ? -1 : 1) * wx * (0.8 + 0.2 * r()), y: y0 + k * gap, ok: null });
+        D.poles = poles; D.miss = 0; D.finish = y0 + (n - 1) * gap + 3.5;
+        me.x = 0; me.y = -P.L / 2 + 3; me.f = Math.PI / 2;`],
+  ['Dribbling, a point reached', `        for (const q of D.poles) {
+          if (q.ok != null || me.y <= q.y) continue;
+          const side = me.x < q.x ? -1 : 1; q.ok = side === q.side && hyp(b.x - me.x, b.y - me.y) < 3.5;
+          if (!q.ok) D.miss++; this.emit('gate', { ok: q.ok ? 1 : 0 });
+        }`,
+    `        /* the next point in turn, the ball brought to it under control: green, and the one after lights; nothing is missed */
+        const q = D.poles.find((x) => x.ok == null);
+        if (q && hyp(b.x - q.x, b.y - q.y) < 1.9 && hyp(b.x - me.x, b.y - me.y) < 2.6) { q.ok = true; this.emit('gate', { ok: 1 }); }`],
+  ['Dribbling, over the line once all eight are green', `        if (b.y > D.finish && b.last === 0 && me.y > D.finish - 3) {   /* over the line with the ball: done */`,
+    `        if (D.poles.every((x) => x.ok) && b.y > D.finish && b.last === 0 && me.y > D.finish - 3) {   /* every point green, then over the line with the ball: done */`],
+  ['Dribbling, its points drawn', `    if (D.mode === 'slalom') {
+      for (const q of D.poles) {
+        const [sx, sy] = toS(q.x, q.y), r = Math.max(3.5, 0.16 * s);
+        const [fx, fy] = toS(q.x + q.side * 0.9, q.y);
+        ctx.strokeStyle = q.ok == null ? '#ffd84a' : q.ok ? '#7dff9e' : '#ff6b6b'; ctx.lineWidth = Math.max(2, 0.12 * s);
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(fx, fy); ctx.stroke();
+        ctx.fillStyle = ctx.strokeStyle; ctx.beginPath(); ctx.arc(fx, fy, Math.max(3, 0.2 * s), 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(sx + 2, sy + 2, r * 1.3, r, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f3f6ee'; ctx.strokeStyle = '#d62828'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, r * 1.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    }`,
+    `    if (D.mode === 'slalom') {   /* DRIBBLING: each point its number, green once reached, the next glowing, its reach a faint ring */
+      const next = D.poles.findIndex((q) => q.ok == null);
+      D.poles.forEach((q, k) => {
+        const [sx, sy] = toS(q.x, q.y), done = q.ok === true, now = k === next, r = Math.max(10, 0.55 * s);
+        ctx.globalAlpha = done || now ? 1 : 0.5;
+        ctx.strokeStyle = done ? 'rgba(125,255,158,.5)' : 'rgba(255,216,74,.45)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]);
+        ctx.beginPath(); ctx.arc(sx, sy, 1.9 * s, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+        if (now) { ctx.strokeStyle = 'rgba(255,207,61,.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, r * (1.45 + 0.25 * Math.sin(t * 5)), 0, Math.PI * 2); ctx.stroke(); }
+        ctx.fillStyle = done ? '#2f9e57' : now ? '#ffcf3d' : 'rgba(255,216,74,.85)'; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = done ? '#eafff0' : '#1d1600'; ctx.font = '700 ' + Math.round(r * 1.15) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(k + 1), sx, sy + 1);
+        ctx.globalAlpha = 1;
+      });
+    }`],
+  ['Dribbling, the line over the pitch', `html = (gone < D.poles.length ? 'Gate ' + (gone + 1) + '/' + D.poles.length : 'Over the line')`,
+    `html = (gone < D.poles.length ? 'Number ' + (gone + 1) + ' of ' + D.poles.length : 'Over the line')`],
+  ['Dribbling, its result', `head.textContent = 'Slalom'; line.textContent = miss ? miss + ' gate' + (miss > 1 ? 's' : '') + ' missed, three seconds each, counted in.' : 'Every gate.'; }`,
+    `head.textContent = 'Dribbling'; line.textContent = 'All eight, in turn.'; }`],
+  ['Dribbling, its help', `    slalom: 'Tap a little ahead to keep it close; far ahead and it runs away from you. Each pole on its flag’s side, then over the line.',`,
+    `    slalom: 'Tap a little ahead to keep it close; far ahead and it runs away from you. Take it to each number in turn, then over the line.',`]
+);
 let html = page;
 for (const [name, from, to] of CHANGES) {
   const at = html.indexOf(from);
