@@ -244,10 +244,12 @@
   .where .fb{padding:0}
 
   /* THE FOOT: the other things the sea joins, the people linked and the globe (David: 'connect to other things like the
-     social neuron'), each a glyph and a word; the site's corner buttons (with your AI, Share, Builder) keep the left of
-     it, measured as they stand (--door-w), so no plate or link lies under them */
-  .links{display:flex;justify-content:center;justify-content:safe center;align-items:center;gap:clamp(4px,2vw,30px);min-height:48px;padding:0 0 0 var(--door-w,0px);font-family:var(--mono);font-size:11px;letter-spacing:0.06em}
-  html.wo .links{padding-left:0}
+     social neuron'), and how it all works, the one page of a first meeting (David, 9 Dec 2026), each a glyph and a word;
+     the site's corner buttons (with your AI, Share, Builder, the plex) keep the left of it, measured as they stand
+     (--door-w), so no plate or link lies under them; where the foot has no room beside them (a phone) it stands higher,
+     on a line above them (--foot-lift, which the hint rises by too) */
+  .links{display:flex;justify-content:center;justify-content:safe center;align-items:center;gap:clamp(4px,2vw,30px);min-height:48px;padding:0 0 var(--foot-lift,0px) var(--door-w,0px);font-family:var(--mono);font-size:11px;letter-spacing:0.06em}
+  html.wo .links{padding-left:0;padding-bottom:0}
   .links a{display:inline-flex;flex-direction:column;align-items:center;gap:2px;min-width:40px;min-height:44px;justify-content:center;padding:3px 2px;color:var(--vapour-dim);text-decoration:none;border-bottom:none;white-space:nowrap}
   .links a svg{width:21px;height:21px;color:var(--liquid)}
   .links a:hover{color:var(--foam)}
@@ -386,7 +388,7 @@
   .codecard .row{justify-content:center}
 
   /* words in passing float over the stage for a moment and are gone (ways:low-word 5) */
-  .hint{position:fixed;left:50%;bottom:calc(66px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(92vw,520px);margin:0;padding:10px 14px;border-radius:10px;background:rgba(var(--well-rgb),0.96);border:1px solid var(--line-strong);
+  .hint{position:fixed;left:50%;bottom:calc(66px + var(--foot-lift,0px) + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(92vw,520px);margin:0;padding:10px 14px;border-radius:10px;background:rgba(var(--well-rgb),0.96);border:1px solid var(--line-strong);
     font-family:var(--mono);font-size:12px;line-height:1.45;color:var(--foam);box-shadow:0 6px 24px rgba(0,0,0,0.3);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,visibility 0s linear .25s;z-index:70}
   .hint.show{opacity:1;visibility:visible;transition:opacity .25s}
   .hint.gone{transition:none}
@@ -549,6 +551,7 @@
     <nav class="links" id="links" aria-label="the sea, joined to the rest">
       <a href="/social-brain" id="l-brain" aria-label="the social brain: who is threaded to whom"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6.5 7.5 11 11M17.5 6.5 13 11M12 13.5v5M6 16.5l4.6-3.4"/><circle cx="5.2" cy="6.4" r="2.2"/><circle cx="18.8" cy="5.4" r="2.2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><circle cx="12" cy="20" r="1.8"/><circle cx="4.8" cy="17.4" r="1.8"/></svg><span><span class="wds">social </span>brain</span></a>
       <a href="/globe" id="l-globe" aria-label="the map: who is in the water, on the globe"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.9 5.5 3.9 9s-1.3 6.5-3.9 9c-2.6-2.5-3.9-5.5-3.9-9S9.4 5.5 12 3z"/></svg><span>map</span></a>
+      <a href="/meet-scan-talk" id="l-how" aria-label="how it works: meet, scan, talk, the one page from a first meeting in the sea to thirty days, with Convo at its centre"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.5a2.7 2.7 0 1 1 3.9 2.4c-.8.4-1.3 1-1.3 1.9v.5"/><circle cx="12" cy="17.1" r="1.1" fill="currentColor" stroke="none"/></svg><span>how<span class="wds"> it works</span></span></a>
     </nav>
   </main>
 
@@ -2088,16 +2091,40 @@ function layout(){
   st.classList.toggle('wide', wide); st.classList.toggle('tall', !wide);
   doorWidth(); fitGauge();
 }
-/* how far right the corner's buttons reach, as they stand at the foot of the screen */
+/* how far right the corner's buttons reach, as they stand at the foot of the screen, the plex bubble among them (theme.js,
+   since 6 Dec 2026, last in their row, or above the first button where the row has no room). Where the foot's links have
+   no room beside them, the foot is lifted (--foot-lift) above what stands beside it, a line at a time, until they fit:
+   on a phone a line above the row, or beside the plex bubble where it has gone up. While a sheet or the door is open the
+   corner is hidden (theme.js hides the bubble then) and the foot stays as it stood; when the corner shows again, it is
+   measured again (cornerSeen) */
+const CORNER = '.aid-pill,.aid-share,.aid-build,.aid-plex';
+const cornerWatched = new WeakSet();
+let cornerSeen = null, cornerTick = 0;
 function doorWidth(){
-  const links = $('links'), H = innerHeight;
-  let right = 0;
-  document.querySelectorAll('.aid-pill,.aid-share,.aid-build').forEach(el => {
-    const r = el.getBoundingClientRect();
-    if (r.width && r.top > H - 90) right = Math.max(right, r.right);
-  });
-  const left = links.getBoundingClientRect().left;
-  links.style.setProperty('--door-w', right ? Math.max(0, Math.ceil(right + 6 - left)) + 'px' : '0px');
+  const links = $('links'), H = innerHeight, root = document.documentElement;
+  const els = Array.from(document.querySelectorAll(CORNER));
+  if (window.ResizeObserver){
+    if (!cornerSeen) cornerSeen = new ResizeObserver(() => { if (!cornerTick) cornerTick = requestAnimationFrame(() => { cornerTick = 0; layout(); }); });
+    els.forEach(el => { if (!cornerWatched.has(el)){ cornerWatched.add(el); cornerSeen.observe(el); } });
+  }
+  if (document.querySelector('html.aid-open, dialog[open], .pop-back:not([hidden]):not(.hidden), .sheet-back:not([hidden]):not(.hidden)')) return;
+  links.style.setProperty('--door-w', '0px'); root.style.setProperty('--foot-lift', '0px');
+  if (WORDS_ON) return;
+  const corner = els.map(el => el.getBoundingClientRect()).filter(r => r.width && r.height && r.top > H - 160);
+  if (!corner.length) return;
+  const box = links.getBoundingClientRect(), gap = parseFloat(getComputedStyle(links).columnGap) || 0, kids = Array.from(links.children);
+  const need = kids.reduce((w, a) => w + a.getBoundingClientRect().width, 0) + gap * Math.max(0, kids.length - 1);
+  let bottom = box.bottom;
+  for (let i = 0; i < 4; i++){
+    const beside = corner.filter(r => r.top < bottom && r.bottom > bottom - box.height);
+    const pad = beside.length ? Math.max(0, Math.ceil(Math.max(...beside.map(r => r.right)) + 6 - box.left)) : 0;
+    if (pad + need <= box.width){
+      links.style.setProperty('--door-w', pad + 'px');
+      root.style.setProperty('--foot-lift', Math.max(0, Math.ceil(box.bottom - bottom)) + 'px');
+      return;
+    }
+    bottom = Math.min(...beside.map(r => r.top)) - 6;
+  }
 }
 /* the depth's dots stand whole or not at all: a plate too short for them keeps the steps and the kind of place */
 function fitGauge(){
