@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Systems — two by two</title>
-<meta name="description" content="The systems David Pinto works in, two pages at a time: Fulcrum, his whole system, at the centre, then the beach, language models, world history and finance, and whole systems. Turn the map, tap a light, open a page.">
+<meta name="description" content="The systems David Pinto works in, two pages at a time: the beach, language models, world history and finance, and whole systems, with Fulcrum, his whole system, at the foot and at the centre of the map. Turn the map, tap a light, open a page.">
 <link rel="canonical" href="https://happyseaurchin.com/systems">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Systems — two by two">
@@ -24,8 +24,8 @@
      system; its own two pages its first pair, every other pair a group voiced 'Name — line'; a page an entry 'Title —
      what it shows', where it plays at 1, its still at 2, as the animations block keeps a film), drawn twice: as shelves
      of pairs, two sitting side by side where a shelf holds two, and above them as a map, each system a sphere of light,
-     each pair two lights bound together, a page on two shelves standing between two spheres, and the first shelf, the
-     whole, at the centre of them all. Recut small and in pairs the same day at his word ('the systems page should be
+     each pair two lights bound together, a page on two shelves standing between two spheres, and the whole, the shelf
+     the block keeps at its root's 9, at the foot of the page and at the centre of the map. Recut small and in pairs the same day at his word ('the systems page should be
      more restricted, in pairs'). Put up 9 December 2026 by weft, lane systems.1, at David's word ('Perhaps we should create a new
      url -- /systems ? ... Perhaps we will create a 3d visual to show how these systems overlap, a bit better than the
      Atlas, because it deals with things that a user can do or use'). The page reads; it writes nothing. -->
@@ -118,6 +118,10 @@
   /* a shelf whose own pair stands alone: its words beside the pair, as on a spread */
   .solo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px;align-items:center}
   .solo .shelf__line{margin-bottom:0}
+  .solo + .solo{margin-top:30px}
+  .solo--pair .pairhead{margin:0}
+  .stack{display:grid;gap:24px}
+  .shelf--whole .solo{align-items:start}
   .pair .film__cap{padding:12px 13px 12px}
   .pair .film__cap h2{font-size:1.08rem}
   .pair .film__cap p{font-size:.9rem;line-height:1.42}
@@ -183,7 +187,7 @@
   <div class="wrap">
     <p class="hero__kicker"><span class="dot"></span> read live from the beach</p>
     <h1>The systems, <span class="warm">two by two</span>.</h1>
-    <p class="lede">The systems David Pinto works in, two pages at a time. At the centre, <b>Fulcrum</b>, his whole system, read two ways; around it the beach, language models, world history and finance, and whole systems.</p>
+    <p class="lede">The systems David Pinto works in, two pages at a time: the beach, language models, world history and finance, and whole systems, with <b>Fulcrum</b>, his whole system, at the foot, and at the centre of the map.</p>
   </div>
 </header>
 
@@ -260,7 +264,7 @@
         var c = node[k];
         if (c && typeof c === 'object' && !isPage(c)){
           var row = [], subs = []; gather(c, row, subs);
-          if (row.length || subs.length) out.push({ line: voice(c), pages: row, subs: subs });
+          if (row.length || subs.length) out.push({ line: voice(c), pages: row, subs: subs, digit: k });
         }
       }
     })(block);
@@ -280,7 +284,7 @@
   function modelOf(block){
     var sh = shelvesOf(block), systems = [], pages = [], byKey = {};
     sh.forEach(function(s, i){
-      var nm = split(s.line), sys = { i: i, name: nm.head, line: nm.rest, whole: i === 0, pages: [] };
+      var nm = split(s.line), sys = { i: i, name: nm.head, line: nm.rest, whole: s.digit === 9, pages: [] };
       systems.push(sys);
       var all = s.pages.map(function(f){ return { f: f, g: 0, name: '' }; });
       s.subs.forEach(function(u, j){ var nm2 = split(u.line).head; all = all.concat(u.pages.map(function(f){ return { f: f, g: j + 1, name: nm2 }; })); });
@@ -298,11 +302,14 @@
         pg.lines[i] = t.rest;
       });
     });
-    return { shelves: sh, systems: systems, pages: pages };
+    // the whole wears gold, every other system a colour of its own in order
+    var ci = 1, whole = null;
+    systems.forEach(function(sy){ if (sy.whole){ sy.ci = 0; whole = whole || sy; } else sy.ci = ci++ % 9 || 1; });
+    return { shelves: sh, systems: systems, pages: pages, whole: whole };
   }
 
   /* ── THE SHELVES ── */
-  function sw(i, whole){ return '<span class="sw' + (whole ? ' whole' : '') + '" style="--c:var(--c' + (i % 9) + ')"></span>'; }
+  function sw(ci, whole){ return '<span class="sw' + (whole ? ' whole' : '') + '" style="--c:var(--c' + ci + ')"></span>'; }
   function heading(line, i, whole){
     var p = split(line);
     return '<p class="eyebrow">' + (i != null ? sw(i, whole) : '') + esc(p.head) + '</p>' + (p.rest ? '<p class="shelf__line">' + esc(p.rest) + '</p>' : '');
@@ -311,14 +318,15 @@
     var to = local(web(f['1'])), key = to.href.replace(/\/+$/, '') || '/', t = split(f._.trim()), pg = M.byKey[key];
     var still = web(f['2']) ? local(web(f['2'])).href : (pg && pg.still) || '';
     var also = pg ? pg.systems.filter(function(j){ return j !== si; }) : [];
-    var meta = also.map(function(j){ return '<span><i style="--c:var(--c' + (j % 9) + ')"></i>also ' + esc(M.systems[j].name) + '</span>'; }).join('');
-    return '<a class="film" style="--c:var(--c' + (si % 9) + ')" href="' + esc(to.href) + '"' + (to.here ? '' : ' target="_blank" rel="noopener"') + '>' +
+    var meta = also.map(function(j){ return '<span><i style="--c:var(--c' + M.systems[j].ci + ')"></i>also ' + esc(M.systems[j].name) + '</span>'; }).join('');
+    return '<a class="film" style="--c:var(--c' + M.systems[si].ci + ')" href="' + esc(to.href) + '"' + (to.here ? '' : ' target="_blank" rel="noopener"') + '>' +
       '<div class="film__still">' + (still ? '<img src="' + esc(still) + '" alt="" loading="lazy">' : '') + '<span class="play">open</span></div>' +
       '<div class="film__cap"><h2>' + esc(t.head) + '</h2>' + (t.rest ? '<p>' + esc(t.rest) + '</p>' : '') + '</div>' +
       (meta ? '<div class="film__meta">' + meta + '</div>' : '') + '</a>';
   }
-  // a shelf's own pages are its first pair; each named group is a pair with its own small head; two groups sit side
-  // by side, four across
+  // a shelf's own pages are its first pair, set beside its words; each named group is a pair with its own small head;
+  // two groups sit side by side, four across, and a lone one beside its head; the whole, at the foot, keeps its words
+  // beside its pairs, one above the other, a group of four
   function paintShelves(M){
     var box = document.getElementById('shelves');
     function pairOf(pages, i){ return '<div class="pair">' + pages.map(function(f){ return tile(f, i, M); }).join('') + '</div>'; }
@@ -326,11 +334,17 @@
       var p = split(u.line);
       return '<div class="pairbox"><p class="pairhead"><b>' + esc(p.head) + '</b>' + (p.rest ? '<span>' + esc(p.rest) + '</span>' : '') + '</p>' + pairOf(u.pages, i) + '</div>';
     }
+    function lone(u, i){
+      var p = split(u.line);
+      return '<div class="solo solo--pair"><p class="pairhead"><b>' + esc(p.head) + '</b>' + (p.rest ? '<span>' + esc(p.rest) + '</span>' : '') + '</p>' + pairOf(u.pages, i) + '</div>';
+    }
     box.innerHTML = M.shelves.length ? M.shelves.map(function(s, i){
-      return '<section class="shelf" id="shelf-' + (i + 1) + '">' +
-        (s.pages.length ? '<div class="solo"><div>' + heading(s.line, i, i === 0) + '</div>' + pairOf(s.pages, i) + '</div>' : heading(s.line, i, i === 0)) +
-        (s.subs.length ? '<div class="' + (s.subs.length === 2 ? 'four' : 'pairs') + '">' + s.subs.map(function(u){ return group(u, i); }).join('') + '</div>' : '') +
-        '</section>';
+      var sy = M.systems[i], words = heading(s.line, sy.ci, sy.whole), html;
+      if (sy.whole && !s.pages.length && s.subs.length)
+        html = '<div class="solo"><div>' + words + '</div><div class="stack">' + s.subs.map(function(u){ return group(u, i); }).join('') + '</div></div>';
+      else html = (s.pages.length ? '<div class="solo"><div>' + words + '</div>' + pairOf(s.pages, i) + '</div>' : words) +
+        (s.subs.length === 1 ? lone(s.subs[0], i) : s.subs.length ? '<div class="' + (s.subs.length === 2 ? 'four' : 'pairs') + '">' + s.subs.map(function(u){ return group(u, i); }).join('') + '</div>' : '');
+      return '<section class="shelf' + (sy.whole ? ' shelf--whole' : '') + '" id="shelf-' + (i + 1) + '">' + html + '</section>';
     }).join('') : '<p class="empty">No systems yet.</p>';
   }
 
@@ -349,7 +363,7 @@
     var outer = M.systems.filter(function(s){ return !s.whole; }), share = {};
     function pair(a, b){ return Math.min(a, b) + ',' + Math.max(a, b); }
     M.pages.forEach(function(p){
-      p.kind = p.systems.indexOf(0) >= 0 && M.systems[0] && M.systems[0].whole ? 'whole' : p.systems.length > 1 ? 'many' : 'one';
+      p.kind = p.systems.some(function(i){ return M.systems[i].whole; }) ? 'whole' : p.systems.length > 1 ? 'many' : 'one';
       var o = p.systems.filter(function(i){ return !M.systems[i].whole; });
       for (var a = 0; a < o.length; a++) for (var b = a + 1; b < o.length; b++) share[pair(o[a], o[b])] = (share[pair(o[a], o[b])] || 0) + 1;
     });
@@ -386,8 +400,16 @@
     }
     // the pages: the whole's round the centre; one system's spread inside its sphere, clear of the others;
     // a shared page in the lens where its systems meet
-    var W = M.pages.filter(function(p){ return p.kind === 'whole'; });
-    W.forEach(function(p, k){ var a = 2 * Math.PI * k / Math.max(1, W.length) + 0.5, rr = W.length > 1 ? 0.3 : 0; p.p = { x: rr * Math.cos(a), y: k % 2 ? 0.08 : -0.08, z: rr * Math.sin(a) }; });
+    // the whole's pages round the octagon, pair by pair, each pair's two lights side by side
+    var wk = [], wby = {};
+    M.pages.forEach(function(p){ if (p.kind === 'whole'){ if (!wby[p.pair]){ wby[p.pair] = []; wk.push(p.pair); } wby[p.pair].push(p); } });
+    wk.forEach(function(key, k){
+      var a = 2 * Math.PI * k / Math.max(1, wk.length) + 0.5, rr = wk.length > 1 ? 0.38 : 0;
+      var c = { x: rr * Math.cos(a), y: wk.length > 1 ? (k % 2 ? 0.1 : -0.1) : 0, z: rr * Math.sin(a) }, side = { x: -Math.sin(a), y: 0, z: Math.cos(a) };
+      var list = wby[key], gap = wk.length > 1 ? 0.12 : 0.3;
+      list.forEach(function(p, j){ p.p = V.add(c, V.mul(side, (j - (list.length - 1) / 2) * gap * 2)); });
+      if (list.length === 2 && wk.length > 1) (M.bonds = M.bonds || []).push([list[0], list[1], M.whole.i]);
+    });
     outer.forEach(function(s){
       var mine = s.pages.filter(function(p){ return p.kind === 'one'; }), keys = [], by = {};
       mine.forEach(function(p){ if (!by[p.pair]){ by[p.pair] = []; keys.push(p.pair); } by[p.pair].push(p); });
@@ -450,7 +472,8 @@
     }
   }
   function rgba(c, a){ return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')'; }
-  function colOf(i){ return COL[i % 9] || [255, 255, 255]; }
+  function colOf(ci){ return COL[ci % 9] || [255, 255, 255]; }
+  function sc(i){ return colOf(M.systems[i] ? M.systems[i].ci : 0); }
 
   function size(){
     var r = stage.getBoundingClientRect();
@@ -539,14 +562,14 @@
     // the mobile's arms: a thread from the whole to each system, and from a shared page to each of its systems
     ctx.lineWidth = 1;
     drawn.sys.forEach(function(d){
-      ctx.strokeStyle = rgba(colOf(d.s.i), 0.16 * lit(d.s.i));
+      ctx.strokeStyle = rgba(sc(d.s.i), 0.16 * lit(d.s.i));
       ctx.beginPath(); ctx.moveTo(centre.x, centre.y); ctx.lineTo(d.x, d.y); ctx.stroke();
     });
     drawn.pages.forEach(function(d){
       if (d.p.kind !== 'many') return;
       d.p.systems.forEach(function(i){
         var s = M.systems[i]; if (!s.p) return; var c = proj(s.p);
-        ctx.setLineDash([2, 4]); ctx.strokeStyle = rgba(colOf(i), 0.22 * Math.min(lit(i), pageLit(d.p)));
+        ctx.setLineDash([2, 4]); ctx.strokeStyle = rgba(sc(i), 0.22 * Math.min(lit(i), pageLit(d.p)));
         ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(c.x, c.y); ctx.stroke(); ctx.setLineDash([]);
       });
     });
@@ -554,13 +577,13 @@
     // a pair's bond: a fine line between its two lights
     (M.bonds || []).forEach(function(b){
       var a = proj(b[0].p), c = proj(b[1].p), L = Math.min(pageLit(b[0]), pageLit(b[1])) * fog((a.depth + c.depth) / 2);
-      ctx.lineWidth = 1.2; ctx.strokeStyle = rgba(colOf(b[2]), 0.5 * L);
+      ctx.lineWidth = 1.2; ctx.strokeStyle = rgba(sc(b[2]), 0.5 * L);
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke();
     });
     // the systems: glass of light, added where they overlap, so a meeting shows brighter
     ctx.globalCompositeOperation = 'lighter';
     drawn.sys.slice().sort(function(a, b){ return b.depth - a.depth; }).forEach(function(d){
-      var c = colOf(d.s.i), L = lit(d.s.i) * fog(d.depth), R = d.R;
+      var c = sc(d.s.i), L = lit(d.s.i) * fog(d.depth), R = d.R;
       var g = ctx.createRadialGradient(d.x - R * 0.28, d.y - R * 0.32, R * 0.06, d.x, d.y, R);
       g.addColorStop(0, rgba(c, 0.26 * L)); g.addColorStop(0.65, rgba(c, 0.12 * L)); g.addColorStop(1, rgba(c, 0.05 * L));
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(d.x, d.y, R, 0, 2 * Math.PI); ctx.fill();
@@ -578,7 +601,7 @@
     // the pages: a light each, a halo in its systems' colours and a white heart
     drawn.pages.slice().sort(function(a, b){ return b.depth - a.depth; }).forEach(function(d){
       var p = d.p, L = pageLit(p) * fog(d.depth), r = Math.max(2.2, 3.1 * d.k) * (hov === p || (sel && sel.page === p) ? 1.6 : 1);
-      var cs = p.kind === 'whole' ? [colOf(0)] : p.systems.map(colOf);
+      var cs = p.kind === 'whole' ? [colOf(0)] : p.systems.map(sc);
       cs.forEach(function(c){
         var g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, r * 5.2);
         g.addColorStop(0, rgba(c, 0.55 * L / Math.sqrt(cs.length))); g.addColorStop(1, rgba(c, 0));
@@ -595,7 +618,7 @@
       var r = Math.max(2.2, 3.1 * d.k) * (hov === p || (sel && sel.page === p) ? 1.6 : 1) + 3.2, n = p.systems.length, L = Math.min(1, pageLit(p) * fog(d.depth));
       ctx.lineWidth = 1.6;
       p.systems.forEach(function(i, k){
-        ctx.strokeStyle = rgba(colOf(i), 0.95 * L);
+        ctx.strokeStyle = rgba(sc(i), 0.95 * L);
         ctx.beginPath(); ctx.arc(d.x, d.y, r, -Math.PI / 2 + 2 * Math.PI * k / n, -Math.PI / 2 + 2 * Math.PI * (k + 1) / n); ctx.stroke();
       });
     });
@@ -632,14 +655,14 @@
       placed.push(at);
       label(text, x + at.dx, y + at.dy, c, a);
     }
-    if (M.systems[0] && M.systems[0].whole){
-      put(spaced(M.systems[0].name), centre.x, centre.y, [[0, -oc - 12], [0, oc + 20], [0, -oc - 28], [0, oc + 36]],
+    if (M.whole){
+      put(spaced(M.whole.name), centre.x, centre.y, [[0, -oc - 12], [0, oc + 20], [0, -oc - 28], [0, oc + 36]],
         colOf(0).map(function(v){ return Math.round(v + (255 - v) * 0.3); }), 0.9 * wl, null);
     }
     drawn.sys.slice().sort(function(a, b){ return a.depth - b.depth; }).forEach(function(d){
       var L = Math.min(1, 0.95 * lit(d.s.i) * fog(d.depth) + 0.15), t = spaced(d.s.name), w = ctx.measureText(t).width, R = d.R;
       put(t, d.x, d.y, [[0, -R - 9], [0, R + fs + 8], [0, -R - fs - 15], [R + w / 2 + 10, 4], [-R - w / 2 - 10, 4], [0, -R * 0.35], [0, R * 0.45]],
-        colOf(d.s.i).map(function(v){ return Math.round(v + (255 - v) * 0.35); }), L, d);
+        sc(d.s.i).map(function(v){ return Math.round(v + (255 - v) * 0.35); }), L, d);
     });
     var tag = hov || (sel && sel.page);
     if (tag){
@@ -660,13 +683,13 @@
     var best = null, bd = coarse ? 24 : 15;
     drawn.pages.forEach(function(d){ var dd = Math.hypot(d.x - x, d.y - y); if (dd < bd){ bd = dd; best = d.p; } });
     if (best) return { page: best };
-    var c = drawn.centre; if (c && Math.hypot(c.x - x, c.y - y) < Math.max(26, 0.4 * c.s)) return M.systems[0] && M.systems[0].whole ? { sys: 0 } : null;
+    var c = drawn.centre; if (c && Math.hypot(c.x - x, c.y - y) < Math.max(26, 0.4 * c.s)) return M.whole ? { sys: M.whole.i } : null;
     var hit = null;
     drawn.sys.forEach(function(d){ if (Math.hypot(d.x - x, d.y - y) < d.R && (!hit || d.depth < hit.depth)) hit = d; });
     return hit ? { sys: hit.s.i } : null;
   }
 
-  function chip(i){ return '<span><i style="--c:var(--c' + (i % 9) + ')"></i>' + esc(M.systems[i].name) + '</span>'; }
+  function chip(i){ return '<span><i style="--c:var(--c' + M.systems[i].ci + ')"></i>' + esc(M.systems[i].name) + '</span>'; }
   function openCard(){
     if (!sel){ cardEl.hidden = true; paintLegend(); return; }
     var h = '';
@@ -674,7 +697,7 @@
       var p = sel.page, first = p.systems.filter(function(i){ return !M.systems[i].whole; })[0];
       var line = p.lines[sel.from != null ? sel.from : (first != null ? first : p.systems[0])] || p.shows;
       h = (p.still ? '<img class="card__still" src="' + esc(p.still) + '" alt="">' : '') +
-        '<p class="card__in">' + (p.kind === 'whole' ? chip(0) + '<span>at the centre</span>' : p.systems.map(chip).join('')) + (p.pairName ? '<span>· ' + esc(p.pairName) + '</span>' : '') + '</p>' +
+        '<p class="card__in">' + (p.kind === 'whole' ? chip(M.whole.i) + '<span>at the centre</span>' : p.systems.map(chip).join('')) + (p.pairName ? '<span>· ' + esc(p.pairName) + '</span>' : '') + '</p>' +
         '<h2>' + esc(p.title) + '</h2>' + (line ? '<p>' + esc(line) + '</p>' : '') +
         '<a class="go" href="' + esc(p.href) + '"' + (p.here ? '' : ' target="_blank" rel="noopener"') + '>Open the page →</a>';
     } else if (sel.sys != null){
@@ -692,7 +715,7 @@
     if (!M) return;
     legend.innerHTML = M.systems.map(function(s){
       var on = !!(sel && sel.sys === s.i);
-      return '<button type="button" data-sys="' + s.i + '" aria-pressed="' + on + '" style="--c:var(--c' + (s.i % 9) + ')"><i' + (s.whole ? ' class="whole"' : '') + '></i>' + esc(s.name) +
+      return '<button type="button" data-sys="' + s.i + '" aria-pressed="' + on + '" style="--c:var(--c' + s.ci + ')"><i' + (s.whole ? ' class="whole"' : '') + '></i>' + esc(s.name) +
         ' <small>' + (s.whole ? 'the centre' : s.pages.length) + '</small></button>';
     }).join('');
   }
@@ -773,7 +796,7 @@
       document.getElementById('note').hidden = true;
       var shared = M.pages.filter(function(p){ return p.kind === 'many'; }).length;
       cv.setAttribute('aria-label', M.systems.length + ' systems as spheres of light, ' + M.pages.length + ' pages as lights inside them, each pair side by side' +
-        (shared ? ', ' + shared + ' standing where two systems overlap' : '') + ', and ' + M.systems[0].name + ' at the centre. Every page is listed again below, two by two.');
+        (shared ? ', ' + shared + ' standing where two systems overlap' : '') + (M.whole ? ', and ' + M.whole.name + ' at the centre' : '') + '. Every page is listed again below, two by two.');
       hint.textContent = coarse ? 'Swipe sideways to turn it · tap a light' : 'Drag to turn it · tap a light';
       hint.hidden = STILL;
       paintLegend();
