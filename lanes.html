@@ -281,6 +281,7 @@ try { if (localStorage.getItem('lanes:words') !== '1') document.documentElement.
       <button class="tog" type="button" data-tog="titles" title="the lanes' names">titles</button>
       <button class="tog" type="button" data-tog="links" title="what each leaf is: #489, /lanes, proposal …">links</button>
       <button class="tog" type="button" data-tog="wakes" title="the wakes on the clock, the morning sweep and the evening settle">wakes</button>
+      <button class="tog" type="button" data-tog="artefacts" title="only what each lane made that can be opened and shown: claude.ai artefacts, pages, films">artefacts</button>
       <label class="when" title="turn the curl back: older lanes come up to the top"><span id="fern-when">now</span><input type="range" id="fern-s" min="0" max="0" step="0.05" value="0" aria-label="back through the lanes, oldest at the far end"></label>
       <button class="tog" type="button" id="fern-now" title="the newest lane back at the top" hidden>back to now</button>
     </div>
@@ -316,12 +317,13 @@ function handsFromUrl(){
   const hs = raw.split(/\+|,|%2B|%2C|\s/i).map(s => { try { return clean(decodeURIComponent(s)); } catch(e){ return ''; } }).filter(Boolean);
   return hs.length ? [...new Set(hs)] : ['weft'];
 }
+/* whose days head each day: nobody, unless the address names someone (?days=<handle>) or the reader picks someone
+   with the days chip, which writes the name into the address. Never borrowed from a name another page left on the
+   device, and never kept on it, so a hand's lanes open as that hand's alone (David, 9 December 2026: 'the
+   days:happyseaurchin should be turned off automatically'); a choice kept by the page before then is let go. */
 function daysFromUrl(){
-  const q = new URLSearchParams(location.search).get('days');
-  if (q !== null){ kept.set('lanes:days', clean(q) || '-'); return clean(q); }
-  const k = kept.get('lanes:days');
-  if (k) return k === '-' ? '' : clean(k);
-  return clean(kept.get('render:who'));
+  kept.set('lanes:days', '');
+  return clean(new URLSearchParams(location.search).get('days'));
 }
 let HANDS = handsFromUrl();
 let DAYS = daysFromUrl();
@@ -451,7 +453,7 @@ const SHORT = { 'happyseaurchin/happyseaurchin-home': 'site', 'pscale-commons/bs
   'pscale-commons/pscale-beach': 'beach', 'happyseaurchin/pscale-beach-happyseaurchin': 'deploy', 'pscale-commons/ticketing-agent': 'tickets',
   'pscale-commons/community-recovery': 'recovery' };
 const PR_RX = /\b(happyseaurchin-home|bsp-mcp-server|bsp-mcp|xstream-bsp|xstream|pscale-beach-happyseaurchin|pscale-beach|ticketing-agent|community-recovery|deploys?)\s+(?:PRs?\s+)?#(\d{1,5})((?:\s*(?:,|and|&)\s*#\d{1,5}|\s*[–-]\s*#?\d{1,5})*)/g;
-const URL_RX = /(?:\bhttps?:\/\/|\bclaude:\/\/)[^\s'"<>()\[\]{}]+|\b(?:[a-z0-9-]+\.)*(?:happyseaurchin\.com|onen\.ai|idiothuman\.com)\/[^\s'"<>()\[\]{},;]*/gi;
+const URL_RX = /(?:\bhttps?:\/\/|\bclaude:\/\/)[^\s'"<>()\[\]{}]+|\b(?:[a-z0-9-]+\.)*(?:happyseaurchin\.com|onen\.ai|idiothuman\.com)\/[^\s'"<>()\[\]{},;]*|\bclaude\.ai\/(?:code\/)?(?:artifact|public\/artifacts)\/[A-Za-z0-9_-]+/gi;
 const PATH_RX = /(?:^|[\s(])(\/[a-z][a-z0-9-]{2,30}(?:\/[A-Za-z0-9<>_.-]+)*(?:\?[\w=&%+.-]+)?)(?=$|[\s),.;:'’!?])/g;
 const PATH_SKIP = /^\/(?:reflection|mcp|v1|api|well-known|users|tmp|private|dev|etc|bin)\b/i;
 const PROPOSAL_RX = /\bproposals\/(20\d\d-\d\d-\d\d-[\w-]+?)(\.md|\/)?(?=$|[\s,;)'’.:])/g;
@@ -474,6 +476,33 @@ function labelOfUrl(u){
   if (/claude\.ai\/(?:code\/session_|chat\/|project\/)/.test(u) || /^claude:\/\//.test(u)) return 'the session';
   if (/claude\.ai\/(?:code\/)?(?:artifact|public\/artifacts)\//.test(u)) return 'claude.ai artifact';
   return s.replace(/^(?:www\.)?happyseaurchin\.com/, '').replace(/\/$/, '') || s;
+}
+/* a claude.ai artefact's name, read from the words just before its link, as an account names it: 'BUILT: Partner,
+   https://…', 'Tank https://…', 'The Dark Closet (https://…', 'the Relational Round Table artifact (https://…',
+   'Built 'The Beach in Layers', a claude.ai artifact (https://…', 'Tai chi: the mill (world: air and stone), https://…';
+   else from the page it carries, named just after it ('Published at https://… with repo/full-fulcrum.html'); else
+   nothing, and the line reads 'claude.ai artifact' */
+const STOP_END = /\b(?:at|on|in|of|to|the|a|an|and|with|from|for|same|its|own|this|that)$/i;
+function artefactName(text, at, len){
+  let s = text.slice(Math.max(0, at - 110), at).replace(/\s+/g, ' ');
+  const q = /['‘"“]([^'’"”]{2,60})['’"”],?\s*(?:a\s+)?(?:claude\.ai\s+)?(?:artifact\s*)?\(?\s*$/i.exec(s);
+  let name = q ? q[1] : '';
+  if (!name){
+    s = s.replace(/[\s(,]+$/, '').replace(/\s*\([^()]*\)\s*,?$/, '').replace(/[\s(,:;]+$/, '')
+      .replace(/,?\s*(?:a\s+)?(?:claude\.ai\s+)?artifact$/i, '');
+    s = s.split(/[.;!?]\s+|\)\s*|\s[—–]\s/).pop().replace(/^(?:and|or|then)\s+/i, '').trim();
+    const c = /:\s+(?=[A-Z])/.exec(s); if (c) s = s.slice(c.index).replace(/^:\s+/, '');
+    s = s.replace(/^(?:[A-Z]{2,}|Done|Built|Made|Wrote|Published):\s+/, '');
+    const the = /\bthe ([A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*)+)$/.exec(s); if (the) s = the[1];
+    if (s.length > 48) s = s.split(/,\s+/).pop().replace(/^(?:with|and|or|then|plus|as|via)\s+/i, '');
+    if (s && s.length <= 48 && !STOP_END.test(s) && !/^(?:re)?(?:built|published|posted|made|wrote|rebuilt)\b/i.test(s)
+      && !/[0-9a-f]{8}-[0-9a-f]{4}/i.test(s) && /[A-Za-z]/.test(s)) name = s;
+  }
+  if (!name){
+    const f = /^\S*\s+with\s+repo\/([\w-]+)\.html/.exec(text.slice(at + len, at + len + 80));
+    if (f) name = f[1].replace(/-/g, ' ');
+  }
+  return name;
 }
 function madeIn(text){
   const out = [];
@@ -498,7 +527,9 @@ function madeIn(text){
     if (/^https?:\/\/(?:beach\.)?happyseaurchin\.com\/?$/i.test(u) || /\.well-known\/|\/api\/|…|\.\.\./.test(u)) continue;
     const pr = u.match(/github\.com\/([^\/]+\/[^\/]+)\/pull\/(\d+)/i);
     if (pr){ out.push({ kind: 'pr', repo: pr[1], n: +pr[2], url: u, key: pr[1] + '#' + pr[2] }); continue; }
-    out.push({ kind: kindOfUrl(u), url: u, label: labelOfUrl(u), key: u });
+    const kind = kindOfUrl(u), o = { kind, url: u, label: labelOfUrl(u), key: u };
+    if (kind === 'app' && /claude\.ai/.test(u)) o.name = artefactName(text, m.index, m[0].length);
+    out.push(o);
   }
   /* a cloud session named by its bare id ('session_01N8…') is the same session as its address */
   const BARE = /(^|[^\/\w])(session_[A-Za-z0-9]{16,})\b/g;
@@ -1018,7 +1049,7 @@ function drawHands(){
   $('add-in').addEventListener('keydown', ev => { if (ev.key === 'Enter'){ const h = clean(ev.target.value); if (h) setHands(HANDS.concat(h)); } });
   const who = $('days-who');
   who.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); who.blur(); } });
-  who.addEventListener('blur', () => { const v = clean(who.textContent === 'nobody' ? '' : who.textContent); if (v !== DAYS){ DAYS = v; kept.set('lanes:days', v || '-'); history.replaceState(null, '', address()); refill(); } else who.textContent = DAYS || 'nobody'; });
+  who.addEventListener('blur', () => { const v = clean(who.textContent === 'nobody' ? '' : who.textContent); if (v !== DAYS){ DAYS = v; history.replaceState(null, '', address()); refill(); } else who.textContent = DAYS || 'nobody'; });
 }
 function setHands(hs){
   HANDS = [...new Set(hs.map(clean).filter(Boolean))];
@@ -1051,7 +1082,11 @@ const SHRINK = Math.pow(PHI, -STEP / (Math.PI / 2));        /* the golden spiral
 const DEG = STEP * 180 / Math.PI;
 const F = { s: 0, aim: 0, order: [], hits: [], fruits: [], dates: [], raf: 0, loading: false, hover: null,
   view: 'fern', W: 0, H: 0, E: { x: 0, y: 0 }, R0: 300, lam: 0.82, narrow: false,
-  titles: kept.get('lanes:titles') !== '0', links: kept.get('lanes:links') !== '0', wakes: kept.get('lanes:wakes') === '1' };
+  titles: kept.get('lanes:titles') !== '0', links: kept.get('lanes:links') !== '0', wakes: kept.get('lanes:wakes') === '1',
+  artefacts: kept.get('lanes:artefacts') === '1' };
+/* what a lane made that can be opened and shown: a claude.ai artefact or another app, a page, a film (David, 9 December
+   2026: 'I need to see artefacts -- can we add that as a button -- added to titles, links, wakes?') */
+const ARTEFACT = { app: 1, page: 1, film: 1 };
 { const v = new URLSearchParams(location.search).get('view'); F.view = (v === 'threads' || v === 'fern') ? v : (kept.get('lanes:view') === 'threads' ? 'threads' : 'fern'); }
 const spiral = r => { const a = -Math.PI / 2 + r * STEP, k = Math.pow(SHRINK, r); return { x: F.R0 * k * Math.cos(a), y: F.R0 * k * Math.sin(a), a, k }; };
 const f1 = n => String(Math.round(n * 10) / 10);
@@ -1085,7 +1120,7 @@ function fruitText(o){
   if (o.kind === 'pr'){ const p = prOf(o); return '#' + o.n + (p ? ' ' + p.title : ' ' + (SHORT[o.repo] || o.repo)); }
   if (o.kind === 'part'){ const nm = (S.parts[o.fam] || {})[o.part.split('.')[0]] || ''; return 'part ' + o.part + (nm ? ' · ' + nm : ''); }
   if (o.kind === 'doc') return String(o.label || o.url);
-  if (o.kind === 'app' && /claude\.ai/.test(o.url)) return 'claude.ai artifact';
+  if (o.kind === 'app' && /claude\.ai/.test(o.url)) return o.name ? o.name + ' · claude.ai' : 'claude.ai artifact';
   try {
     const u = new URL(o.url), w = u.searchParams.get('world');
     const where = (u.host === 'happyseaurchin.com' ? '' : u.host) + (u.pathname === '/' ? '' : u.pathname);
@@ -1182,6 +1217,7 @@ function buildFern(){
     const out = [], seen2 = new Set();
     Ln.turns.slice().reverse().forEach(t => t.made.forEach(o => { if (o.kind === 'session' || seen2.has(o.key) || !alive(o)) return; seen2.add(o.key); out.push(o); }));
     out.sort((a, b) => (FRUIT_RANK[a.kind] ?? 9) - (FRUIT_RANK[b.kind] ?? 9));
+    if (F.artefacts) for (let q = out.length - 1; q >= 0; q--) if (!ARTEFACT[out[q].kind]) out.splice(q, 1);
     fruits.push({ r: j, key: Ln.key, name: Ln.name, wx: T.x + ux * 7 * k, wy: T.y + uy * 7 * k, ang: p.a + 0.16,
       sess: sessionFor(Ln, namer), word: wordLine(Ln), lines: out.map(o => { const q3 = o.kind === 'pr' ? prOf(o) : null; return { text: fruitText(o), href: o.url, kind: o.kind, state: q3 ? q3.state : '' }; }) });
     hits.push(hit);
@@ -1254,7 +1290,10 @@ function frame(){
     const v = toView(fr.wx, fr.wy), ae = fr.ang - s * STEP, cx = Math.cos(ae), cy = Math.sin(ae);
     const anchor = cx < -0.38 ? 'end' : 'start';
     const room = anchor === 'start' ? W - 6 - v.x : v.x - 6;
-    const cap = !F.links || lpx < (narrow ? 9 : 10) ? 0 : e < 0.6 ? (narrow ? 4 : 7) : e < 1.6 ? (narrow ? 3 : 5) : e < 2.6 ? (narrow ? 2 : 3) : 0;
+    /* the artefacts alone are shown whatever the links say, and more of them, since they are fewer and what is wanted */
+    const cap = !(F.links || F.artefacts) || lpx < (narrow ? 9 : 10) ? 0
+      : F.artefacts ? (e < 0.6 ? (narrow ? 6 : 10) : e < 1.6 ? (narrow ? 4 : 7) : e < 2.6 ? (narrow ? 2 : 4) : 0)
+      : e < 0.6 ? (narrow ? 4 : 7) : e < 1.6 ? (narrow ? 3 : 5) : e < 2.6 ? (narrow ? 2 : 3) : 0;
     const nLines = Math.min(fr.lines.length, cap), more = fr.lines.length - nLines;
     const lh = lpx * 1.5, tH = tpx * 1.5;
     const height = (F.titles ? tH : 0) + (fr.sess ? lh : 0) + (fr.word ? lh : 0) + nLines * lh + (more > 0 && cap ? lh : 0);
@@ -1371,7 +1410,7 @@ document.querySelectorAll('[data-tog]').forEach(b => {
   b.setAttribute('aria-pressed', F[k] ? 'true' : 'false');
   b.addEventListener('click', () => {
     F[k] = !F[k]; kept.set('lanes:' + k, F[k] ? '1' : '0'); b.setAttribute('aria-pressed', F[k] ? 'true' : 'false');
-    if (k === 'wakes') buildFern(); else frame();
+    if (k === 'wakes' || k === 'artefacts') buildFern(); else frame();
   });
 });
 $('fern-s').addEventListener('input', ev => { cancelAnimationFrame(F.raf); F.s = F.aim = +ev.target.value; $('fern-pop').hidden = true; frame(); });
