@@ -3,9 +3,10 @@
      the ball away from them. But how do you know if you've taken away the ball?'), spliced after keel's touch, which it
      leaves whole: a tap anywhere else, or on yourself, and every stroke from you, are his ----------
      A tap on the ball while a man of the other side has it, within a slide's reach of it (by the level), is a slide at it:
-     keel's own lunge, aimed where the ball is going. Too far off, the tap runs you there, as any tap does. Won it (or
-     Knocked it loose) is said over you when your tackle lands, Missed when the slide comes up empty. On Easy, while you
-     have the ball, a ring round you shows how far you can tap and keep it at your feet. */
+     keel's own lunge, aimed where the ball is going. Too far off, the tap runs you there, as any tap does. Won it is said
+     over you when a tackle of yours takes the ball, and nothing else (David: 'if it's knocked loose, the ball will be loose,
+     and we can see that. And missed just means nothing'). On Easy, while you have the ball, a ring round you shows how far
+     you can tap and keep it at your feet. */
   const SLIDE_REACH = [4.2, 3.8, 3.5];   // metres from the ball a slide can start, on Easy, Steady and Sharp
   function levelNow() {
     const v = curView(), lv = v && v.cfg ? v.cfg.level : GAME.cfg ? GAME.cfg.level : NET.lv;
@@ -21,7 +22,6 @@
     if (hyp(b.x - me.x, b.y - me.y) > SLIDE_REACH[levelNow()] || me.dn > 0 || me.lg > 0) return onDown(e);   // too far: run there
     audio();
     send({ lunge: { dx: b.x + (b.vx || 0) * 0.15 - me.x, dy: b.y + (b.vy || 0) * 0.15 - me.y } });
-    MARK.tk = { t: performance.now() };
     e.preventDefault();
   }
   cv.removeEventListener('pointerdown', onDown);
@@ -40,9 +40,7 @@
   const keelRender = render;
   render = function (v, dim) {
     keelRender(v, dim);
-    if (dim || !v) return;
-    if (MARK.tk && performance.now() - MARK.tk.t > 950) { MARK.tk = null; if (v.ball.own !== GAME.me) flash('Missed', 700, '#ff8b80'); }
-    drawRing(v);
+    if (!dim && v) drawRing(v);
   };
   /* the old slalom's best times were on another course: the Dribbling drill starts its own */
   if (!store('fb.dribbling')) { delete S.best.slalom; store('fb.best', JSON.stringify(S.best)); store('fb.dribbling', '1'); }

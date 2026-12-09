@@ -35,9 +35,10 @@
  *   changes', the drag controls tried that day and dropped):
  *   (9) scripts/football-tackle.js after keel's touch: a tap on the ball while the other side has it, within a slide's
  *       reach (4.2 m on Easy, 3.8 on Steady, 3.5 on Sharp), is keel's own lunge aimed where the ball is going, a tap
- *       farther off running there as any tap does; Missed said when the slide comes up empty; on Easy, while you have
- *       the ball, a ring round you showing how far you can tap and keep it; the old slalom's best time let go;
- *   (10) a tackle that lands says so over the tackler: Won it, or Knocked it loose;
+ *       farther off running there as any tap does; on Easy, while you have the ball, a ring round you showing how far
+ *       you can tap and keep it; the old slalom's best time let go;
+ *   (10) a tackle of yours that takes the ball says Won it, and nothing else is said (a ball knocked loose shows
+ *       itself, and a miss is nothing);
  *   (11) and (12) a player's tackle by the level, more reach and a better chance on Easy, a little on Steady, as keel
  *       made it on Sharp (the computer's as he made it);
  *   (13) to (21) the slalom remade as DRIBBLING: its name on the drill and in the menu, the search line and the help;
@@ -141,8 +142,8 @@ CHANGES.push(
   ['a tackle by a tap on the ball, after keel\'s touch', `  cv.addEventListener('contextmenu', (e) => e.preventDefault());
 `, `  cv.addEventListener('contextmenu', (e) => e.preventDefault());
 ` + TACKLE],
-  ['a tackle that lands says so', `        case 'tackle': case 'block': SFX.tackle(); break;`,
-    `        case 'tackle': SFX.tackle(); if (e.p === GAME.me) { MARK.tk = null; flash(v.ball.own === GAME.me ? 'Won it' : 'Knocked it loose', 800, '#ffcf3d'); } break;   /* said over the tackler (lane football.1) */
+  ['a tackle that takes the ball says Won it', `        case 'tackle': case 'block': SFX.tackle(); break;`,
+    `        case 'tackle': SFX.tackle(); if (e.p === GAME.me && v.ball.own === GAME.me) flash('Won it', 800, '#ffcf3d'); break;   /* said when your tackle takes the ball (lane football.1) */
         case 'block': SFX.tackle(); break;`],
   ['a player\'s tackle by the level: its reach', `          const d = hyp(b.x - p.x, b.y - p.y), reach = (p.role === 'gk' ? 0.95 : p.s.reach) + (p.lg > 0 ? 0.5 : 0);`,
     `          const easy = p.ctl !== 'ai' && p.role === 'f' ? clamp(this.cfg.level | 0, 0, 2) : 2;   /* a player's tackle by the level: easier on Easy (lane football.1) */
