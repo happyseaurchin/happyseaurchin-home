@@ -58,8 +58,12 @@
  * playing in the open world? The Join and Open Game option online (or create)'): where the game's law says its ticket
  * opens open play (ways:tickets 2.17, '… · opens open play'), Join (an open game), the world (Create or Join world) and
  * the list of teams (Find a team, and Play them on a team listed there) ask for one, through games/ticket.js, which the
- * lobby loads itself. The player who taps holds it, by their name here; friends who came by the link play as their
- * guests, and a game of friends by its link, and play alone, stay free. While the beach's money is a test the ticket is
+ * lobby loads itself. A ticket is always one player's, held by their name here, never a team's: Join, one player's own
+ * move, asks the tapper's; the world and the list of teams, which take everyone here, go on any one of their players'
+ * tickets, the lobby asking the engine of each name here (David, 10 Dec 2026: 'we keep it as the team if the mechanism
+ * for tracking all the individuals is easy enough; if it tracks teams then it will be problematic for subsequent
+ * games'), so a team may re-form at any time and nothing is kept of it. A game of friends by its link, and play alone,
+ * stay free. While the beach's money is a test the ticket is
  * complimentary, one tap (Take it, free); once it is real, Get a ticket opens its page. A game whose law asks no ticket,
  * or an engine out of reach, asks nothing. A game may turn the ask off with ticket: false.
  *
@@ -227,7 +231,7 @@
          this phone's own tag while it visits; its home game's settings, kept for the way back; the register as read */
       tags: {}, extra: {}, visit: null, homeSets: null, reg: { teams: [], read: false, at: 0, failed: false }, sendHome: 0,
       /* the ticket for open play: the one this phone holds (by the name it was taken under), and the ask standing */
-      tk: { name: '', held: false, until: null, busy: false }, ask: null
+      tk: { name: '', held: false, until: null, busy: false }, ask: null, tks: {}
     };
     if (!S.name) {
       var voiced = '';
@@ -270,6 +274,7 @@
     ['keydown', 'keyup', 'keypress'].forEach(function (t) { el.addEventListener(t, function (e) { if (e.target && e.target.tagName === 'INPUT') e.stopPropagation(); }); });
 
     function float(t, ms) {
+      float.n = (float.n || 0) + 1;
       fl.textContent = t || ''; fl.classList.toggle('lb-show', !!t);
       clearTimeout(float.t); if (t) float.t = setTimeout(function () { fl.classList.remove('lb-show'); }, ms || 3200);
     }
@@ -376,6 +381,7 @@
       if (cfg.world && keep && keep.tile() >= 0) body.tl = keep.tile();
       if (S.visit) body.tm = S.visit;
       var x = mine(); if (x !== undefined) body.x = x;
+      var tku = myTicket(); if (tku) body.tk = tku;   // this phone's own ticket for open play, said so a group can go on it
       try { h.send('lb', body, to ? { to: to } : {}); } catch (e) { /* gone */ }
     }
     function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
@@ -393,6 +399,7 @@
         if (tg && !S.visit && !S.told[tg.h] && S.phase === 'invite') { S.told[tg.h] = 1; float(tg.n + ' are here to play you'); }
       }
       if (b.x !== undefined) S.extra[m.from] = b.x;
+      if (typeof b.tk === 'string' && Date.parse(b.tk) > Date.now()) S.tks[m.from] = b.tk; else delete S.tks[m.from];
       if (b.s && typeof b.v === 'number') {
         var newer = b.v > S.v || (b.v === S.v && String(m.from) < String(S.me) && !same(b.s, settings()));
         if (newer) adopt(b.s, b.v);
@@ -508,15 +515,40 @@
         if (!T || !who) { S.tk.busy = false; clearTimeout(slow); then(); return; }   // no gate here: play goes on
         if ((S.tk.held && S.tk.name === who) || keptTicket(who)) { S.tk.busy = false; clearTimeout(slow); then(); return; }
         T.check({ game: GAME, name: who, kind: 'open' }).then(function (k) {
-          S.tk.busy = false; clearTimeout(slow);
-          if (!k.ok || !k.gated) { then(); return; }   // asked for nothing, or the engine out of reach: play goes on
-          if (k.held) { S.tk = { name: who, held: true, until: k.until, busy: false }; then(); return; }
-          S.ask = { what: what, then: then, cancel: cancel || null, k: k, name: who };
-          if (S.phase !== 'invite' || el.__hidden) { el.__hidden = false; phase('invite'); }
-          draw();
-          try { q('.lb-ticket').scrollIntoView({ block: 'nearest' }); } catch (e) { /* drawn where it fits */ }
+          if (!k.ok || !k.gated) { S.tk.busy = false; clearTimeout(slow); then(); return; }   // asked for nothing, or the engine out of reach: play goes on
+          if (k.held) { S.tk = { name: who, held: true, until: k.until, busy: false }; clearTimeout(slow); hello(); then(); return; }
+          /* A GROUP GOES IN ON ANY ONE OF ITS PLAYERS' TICKETS: the world, the list of teams and Play them take everyone
+             here, so each name here is asked of the engine, and the first who holds one carries the group; Join is the
+             tapper's own move and asks of the tapper alone. Nothing is kept of the group: every ticket is one player's */
+          return heldAmong(T, what === 'join' ? [] : what === 'world' ? players() : teammates()).then(function (h) {
+            S.tk.busy = false; clearTimeout(slow);
+            if (h) {   // the act's own words, then whose ticket it went on
+              var n0 = float.n; then();
+              if (float.n !== n0 && fl.textContent) float(fl.textContent + ' · on ' + h + '’s ticket', 4500); else float('On ' + h + '’s ticket', 3500);
+              return;
+            }
+            S.ask = { what: what, then: then, cancel: cancel || null, k: k, name: who };
+            if (S.phase !== 'invite' || el.__hidden) { el.__hidden = false; phase('invite'); }
+            draw();
+            try { q('.lb-ticket').scrollIntoView({ block: 'nearest' }); } catch (e) { /* drawn where it fits */ }
+          });
         });
       });
+    }
+    /* the first of these players (others here) who holds a live ticket for open play, by the name they play under */
+    function myTicket() {   // this phone's own live ticket for open play, as it last read or took it
+      var T = TKT(), who = T ? T.holder(S.name) : ''; if (!who) return '';
+      if (S.tk.held && S.tk.name === who && S.tk.until && Date.parse(S.tk.until) > Date.now()) return S.tk.until;
+      return keptTicket(who) || '';
+    }
+    function heldAmong(T, ps) {
+      var said = (ps || []).filter(function (p) { return p && !p.me && S.tks[p.id] && Date.parse(S.tks[p.id]) > Date.now(); })[0];
+      if (said) return Promise.resolve(said.name);   // a phone here said it holds one: no reading needed
+      var seen = {}, names = [];
+      (ps || []).forEach(function (p) { if (p && !p.me) { var h = T.holder(p.name); if (h && !seen[h]) { seen[h] = p.name; names.push(h); } } });
+      if (!names.length) return Promise.resolve(null);
+      return Promise.all(names.map(function (h) { return T.check({ game: GAME, name: h, kind: 'open' }).then(function (k) { return k && k.ok && k.held ? h : null; }, function () { return null; }); }))
+        .then(function (r) { var h = r.filter(Boolean)[0]; return h ? seen[h] : null; });
     }
     function takeTicket() {
       var A = S.ask, T = TKT(); if (!A || !T || S.tk.busy) return;
@@ -526,7 +558,7 @@
         S.tk.busy = false;
         if (!r.ok) { float('The ticket didn’t land: ' + (r.error || 'try again'), 5000); draw(); return; }
         S.tk = { name: A.name, held: true, until: r.until, busy: false }; store(K + 'ticket', A.name + '|' + r.until);
-        S.ask = null; draw();
+        S.ask = null; hello(); draw();
         float('Your ticket: open games until ' + dayWords(r.until), 4000);
         A.then();
       });
@@ -546,7 +578,7 @@
       var tk = q('[data-a=tk-take]'); setText(tk, S.tk.busy ? 'Taking it…' : k.free ? 'Take it, free' : 'Get a ticket ›'); tk.disabled = !!S.tk.busy;
       setText(q('[data-w=ticket]'), 'Open games, the world and the list of teams are played with a ticket for ' + TITLE + ', set by its maker: ' + pr + ' for ' + days + ' days, held by your name here, ' + A.name + '. '
         + (k.free ? 'While the beach’s money is a test it is complimentary: one tap, nothing charged.' : 'Get a ticket opens its page; once you hold one, tap again.')
-        + ' Playing with friends by your link, and alone, stays free; friends who come by your link play as your guests.');
+        + ' A ticket is always one player’s: a group goes into the world or the list of teams on any one of its players’ tickets, and Join on your own. Playing with friends by your link, and alone, stays free.');
     }
 
     /* ---------- THE TEAM STEP's acts: the choice, Find a team, Play them, Home ---------- */
@@ -656,7 +688,7 @@
       var h = R(); if (!h || wired) return; wired = true;
       h.on('peer', function (p) { hello(p.id); arriving(p); draw(); });
       h.on('direct', function (p) { if (p && p.direct) hello(p.id); draw(); });
-      h.on('gone', function (p) { if (p) { var n = nameOk(S.names[p.id]) || nameOk(p.name); delete S.names[p.id]; delete S.picks[p.id]; delete S.tags[p.id]; delete S.extra[p.id]; if (n && S.phase === 'invite') float(n + ' left'); } draw(); });
+      h.on('gone', function (p) { if (p) { var n = nameOk(S.names[p.id]) || nameOk(p.name); delete S.names[p.id]; delete S.picks[p.id]; delete S.tags[p.id]; delete S.extra[p.id]; delete S.tks[p.id]; if (n && S.phase === 'invite') float(n + ' left'); } draw(); });
       h.on('message', heard);
       h.on('host', function () { draw(); });
     }
@@ -683,7 +715,7 @@
       leaveWorld(); S.sets.place = 'own'; S.world.tile = -1;
       leaveTeams();
       S.joining = true; S.joined = false; S.me = null; S.failed = ''; S.kind = kind; S.code = code || ''; S.names = {}; S.picks = {}; S.pick = null; S.waiting = null;
-      S.tags = {}; S.extra = {}; S.told = {}; S.sendHome = 0;
+      S.tags = {}; S.extra = {}; S.told = {}; S.sendHome = 0; S.tks = {};
       /* the settings of a game one makes are one's own (version 0); arriving in a game others hold, theirs are taken
          (version -1 yields to any), until one is changed here; two arrivals meeting keep the lower id's. A team on its
          way home takes its own game's settings back as they were when it set off (version 0, the same on every phone) */
