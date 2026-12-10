@@ -13,7 +13,7 @@
  *      in order, nothing loaded from outside, its scripts parsing; and FILL where its words say FILL;
  *   5. ITS WORDS AGAINST THE CODE THAT RUNS: every file it names stands in this site; every call it names after
  *      beachGame., beachVoice., beachRoom., GameLobby., GameCup., Patchwork., TeamRegister., FlockWorld., FlockCensus.,
- *      BeachGhost. (and lobby. and cup.) stands in that script; every ready-made element it names is defined;
+ *      BeachGhost., GameTicket. (and lobby. and cup.) stands in that script; every ready-made element it names is defined;
  *   6. THE BLOCKS IT SUPERSEDED: ways:plug, ways:play-together and ways:arcade each open SUPERSEDED at the root and at
  *      1 to 9, and every address their maps send a reader to stands in the game plug.
  * Its words, what each check means and the fresh reader's test beside it, at ways:game-plug 9.5.
@@ -183,11 +183,11 @@ try {
 const SOURCE = {
   beachGame: () => beachCode['game.js'], beachVoice: () => beachCode['voice.js'], beachRoom: () => beachCode['room.js'],
   GameLobby: 'games/lobby.js', lobby: 'games/lobby.js', GameCup: 'games/cup.js', cup: 'games/cup.js', Patchwork: 'games/patchwork.js',
-  TeamRegister: 'games/teams.js', FlockWorld: 'games/world.js', FlockCensus: 'games/census.js', BeachGhost: 'games/ghost.js',
+  TeamRegister: 'games/teams.js', FlockWorld: 'games/world.js', FlockCensus: 'games/census.js', BeachGhost: 'games/ghost.js', GameTicket: 'games/ticket.js',
 };
 const read = s => typeof s === 'function' ? s() : (fs.existsSync(path.join(ROOT, s)) ? fs.readFileSync(path.join(ROOT, s), 'utf8') : null);
 const calls = new Map();
-for (const x of WORDS) for (const m of x.text.matchAll(/\b(beachGame|beachVoice|beachRoom|GameLobby|lobby|GameCup|cup|Patchwork|TeamRegister|FlockWorld|FlockCensus|BeachGhost)\.([A-Za-z_]\w*)/g)) {
+for (const x of WORDS) for (const m of x.text.matchAll(/\b(beachGame|beachVoice|beachRoom|GameLobby|lobby|GameCup|cup|Patchwork|TeamRegister|FlockWorld|FlockCensus|BeachGhost|GameTicket)\.([A-Za-z_]\w*)/g)) {
   const k = m[1] + '.' + m[2]; if (!calls.has(k)) calls.set(k, x.a);
 }
 const noCall = [], unread = new Set(), PLUG = ['beachGame', 'beachVoice', 'beachRoom'], plugUnread = !CODE && !ON_BEACH;

@@ -309,7 +309,7 @@
     if (!m) return { kind: 'note', amount: 0, text: t, when: stamp || '' };
     const K = m[1].toUpperCase();
     const out = { kind: K === 'IN' ? 'in' : K === 'PAID' ? 'paid' : 'cost', amount: parseFloat(m[3].replace(/,/g, '')) * (m[2] ? -1 : 1),
-      to: '', from: '', what: '', family: '', layer: '', surface: false, holder: '', until: '', text: t, when: stamp || '' };
+      to: '', from: '', what: '', family: '', layer: '', surface: false, holder: '', until: '', complimentary: false, text: t, when: stamp || '' };
     for (const p of m[4].replace(/^\s*·\s*/, '').split(/\s+·\s+/)) {
       let q;
       if ((q = /^to\s+(.+)$/i.exec(p))) out.to = q[1].trim();
@@ -320,6 +320,9 @@
       // the till's own word for a ticket the keeper paid and a player chose (games/wrap.js, 'paid by'): the chooser holds it
       else if ((q = /^chosen\s+by\s+(.+)$/i.exec(p)) && !out.holder) out.holder = q[1].trim();
       else if ((q = /^until\s+(\d{4}-\d\d-\d\d(?:T[\d:.]+Z?)?)$/i.exec(p.trim()))) out.until = q[1];
+      // A COMPLIMENTARY TICKET (ways:game-plug 1.43123; spine:make-plug-play 1.1111118, David's GO on 10 December 2026,
+      // 'though it will be free for now, ie complementary tickets'): a £0 IN line that says so is a ticket all the same
+      else if (/^complimentary$/i.test(p.trim())) out.complimentary = true;
       else if ((q = /^for\s+([\s\S]+)$/i.exec(p))) out.what = q[1].trim();
       // a POINT names its layer after the thing, 'for reef-run · makers' (spine:value-weightings 1.13)
       else if ((q = /^(?:the\s+)?(players|bringers|makers|beach)$/i.exec(p.trim()))) out.layer = q[1].toLowerCase();
@@ -609,13 +612,13 @@
     const now = (opts.now || new Date()).getTime(), days = opts.days > 0 ? opts.days : 30, h = String(handle || '').toLowerCase();
     if (!h) return [];
     return (lines || []).map((l) => {
-      if (l.kind !== 'in' || !(l.amount > 0)) return null;
+      if (l.kind !== 'in' || !(l.amount > 0 || (l.complimentary && l.amount === 0))) return null;   // a complimentary ticket costs nothing and still counts
       const holder = handleOf(l.holder || l.from);
       if (!holder || holder.toLowerCase() !== h) return null;
       const landed = Date.parse(l.when) || 0;
       const until = l.until ? Date.parse(l.until.length === 10 ? l.until + 'T23:59:59Z' : l.until) : (landed ? landed + days * 864e5 : 0);
       if (!until || until < now) return null;
-      return { amount: l.amount, for: l.beach ? 'the beach' : l.surface ? 'anything' : (l.family || 'anything'), layer: l.layer, holder,
+      return { amount: l.amount, complimentary: !!l.complimentary, for: l.beach ? 'the beach' : l.surface ? 'anything' : (l.family || 'anything'), layer: l.layer, holder,
         from: handleOf(l.from), landed: l.when, until: new Date(until).toISOString() };
     }).filter(Boolean);
   }

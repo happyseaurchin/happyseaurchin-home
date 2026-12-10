@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+/* scripts/check-ticket-gate.mjs — the ticket gate, games/ticket.js, checked offline (10 Dec 2026, lane delve.1, thread 214):
+ * the real engine (api/engine.js, weigh.js) over a stand-in beach that holds the money law and the keeper's dials as they
+ * stood on 10 December 2026 (money a test, so every ticket complimentary), a game whose law names its makers, and the open
+ * test ledger, which the gate's take() appends to. Nothing reaches the network; the beach and the site are answered here.
+ *   node scripts/check-ticket-gate.mjs
+ * Exits 1 on any failure. */
+import { createRequire } from 'node:module';
+import { engineOf } from '../api/engine.js';
+const require = createRequire(import.meta.url);
+const GT = require('../games/ticket.js');
+const weigh = require('../weigh.js');
+
+const SITE = 'https://happyseaurchin.com', BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
+const LAW = {"1": "switch: keeper · happyseaurchin · till:happyseaurchin — ONE SWITCH for the engine and every game's till: the keeper's own block, till:happyseaurchin, under the keeper's key and flipped in any game's drawer, holds its three dials, which every page reads: who sees money (1: off, nobody, every page as it was before the engine; keeper, only the device signed as the keeper, to try it first; on, everyone); who pays a test sum (2: the player, or a handle paying for every one); and test or real (3: a test takes no money anywhere; real takes the ticket machine 5 names). The word before it, keeper · happyseaurchin, stands for any reader that does not yet read the block. What the switch changes is how live a person's pages stay and how often they read the beach, by the tier their tickets give them (3 and 4), and whether money is real.", "2": "ledgers: shore, shore-tickets, till, test-till — the ledgers the engine reads, ledger:<name>, separated by commas, read together as the one ledger at the shore (financial-engine 5): shore, the keeper's, for sums written by hand and rewards paid; shore-tickets, the ticket machine's, where each card payment lands as its ticket's IN line, written by the machine alone under its own key (pscale-commons/ticketing-agent, a product's shore_ledger); till, the beach's own ledger for sums the keeper put in by hand at a game's till under the keeper's key (thread:155); test-till, the open test ledger of every till and of /ticket, whose lines anyone can write and nothing is charged for, read only while money is a test (1), so a test ticket can be tried end to end and no test line counts once money is real.", "3": "free: idle 10 min · refresh as the page asks — plex 0 and 1, the £0 ticket a handle carries from the moment it is bound, subsidised by everyone who pays (David, 5 December 2026: 'they are operating with £0 ticket ... plex 1 is effectively subsidised by others'): the beach exactly as it ran before the engine, a page pausing after this long with nobody there and otherwise reading at its own pace. Paying never takes anything away; it only adds (4). The refresh floor stays in the code, at 0, for the day the beach's costs call for it.", "4": "covered: idle 60 min · refresh as the page asks · plex 2 £1 · plex 3 £5 · plex 4 £10 — what paying adds: every page stays live this long with nobody there, and reads at its own pace, for anyone keeping the beach live (≈, a monthly sum for the beach itself, 'for the beach', offered at each plex rung at the sum named, the person's own rung first, and never asked of plex 0 or 1, who hold the £0 ticket); and the same on a thing's own pages, and its live play, for anyone holding a ticket for that thing (5). Paying for one thing never covers the rest of the beach; keeping the beach live covers it all (financial-engine 1.111).", "5": "ticket: 30 days · £5, £10, £50 · test — a ticket for one thing, the door 'pay for this' at https://happyseaurchin.com/ticket?for=<thing> (financial-engine 2.1 and 2.13): its while from the moment its line landed, where the line names no 'until <date>'; the prices offered, the first the default; and how it is paid: test, its line written in the till's open test ledger and nothing charged, or the ticket machine's address (https://<machine>/share/ticket), where Stripe takes the money and the machine writes the line at the shore. A thing's own law may name its own, a line opening 'ticket:' with a price and a while. The same terms serve 'everything' (?for=anything) and a thing's points (&as=makers, players or bringers).", "6": "beach share: 5 — the beach's share of every sum, in percent, the same in every split on this beach, which pays the bills as they land (financial-engine 1.11113).", "7": "weights: 10 10 75 5 — the default split for a thing whose law names none, in weigh.js's order: players, bringers, makers, the beach (financial-engine 1.13).", "8": "bills: parts 1.21, 2 — where the month's bills are read: weft's newest burn run for this month, burn:<month>:weft, else its projection, tree:burn:weft:<month>; the parts counted are the router (1.21) and everything of the home beach (2), the Claude plan and the other beaches standing beside the beach's own base (financial-engine 3).", "9": "PROVENANCE — founded 5 December 2026 by weft (Claude Code, a cloud seat, lane financial-engine) at David's 'Can you actually build the engine? Is it operational?!', the numbers financial-engine names, with the switch at keeper so it runs first on David's own device. Under weft's key; David says a number and weft writes it.", "_": "Operator for financial-engine: the money engine as it runs, the numbers its code reads. The engine itself is laid out at financial-engine; its working is weigh.js and its one reading is https://happyseaurchin.com/api/engine, which reads this block on every call, so a number here changes the engine with one write and no deploy. Each line opens with its name, a colon and its value; what follows ' — ' says what it does."};
+const TILL = {"1": "till: keeper — off: the till shown to nobody; keeper: shown only on a device signed as happyseaurchin; on: shown to everyone. Every ticket is a test, nothing charged, until real money is switched on apart from this.", "2": "paid by: player — whose money a ticket is: player, the one who puts it in; or happyseaurchin, paying for every ticket while the player still chooses the game and the sum.", "3": "money: test — test: every sum goes into the open test ledger, ledger:test-till, anyone's line, nothing charged; real: into the beach's own ledger, ledger:till, under happyseaurchin's key, so only the keeper puts a sum in (with the key his device keeps), each sum shared as the weightings stand when someone asks for their part at Shore, paid by hand.", "4": "things: forage — the things that take money, which 'Everyone' spans (money for anything, shared among them by the time people give each, then by each one's own law); a thing joins by a SUPPORT line in its law and its name here.", "9": "Founded 27 November 2026 by weft (Claude Code, a cloud seat, lane coil.1) through happyseaurchin's own connector, at his word: 'I need a way to switch it on/off centrally, or to effectively pay for it myself in some way.' Change a line and every game's till follows as its drawer next opens.", "_": "THE TILL'S SWITCH — happyseaurchin's, as the beach's keeper: one switch for the till in every game's drawer at happyseaurchin.com (games/wrap.js; thread:155), read as a drawer opens; where it cannot be read, the till stays shut. 1 who sees the till, 2 whose money a ticket is."};
+const BLOCKS = {
+  'function:financial-engine': LAW,
+  'till:happyseaurchin': TILL,
+  'function:gatesy': { _: 'THE LAW of gatesy — a game for the gate\'s check.', 1: 'mode: game', 3: 'room: pool:gatesy',
+    7: { _: 'SUPPORT — share what is paid for gatesy among the four columns as they stand when it lands', 1: 'makers: ann' } },
+  'function:priced': { _: 'THE LAW of priced — a game with a ticket of its own.', 1: 'mode: game',
+    7: { _: 'SUPPORT — share what is paid for priced', 1: 'makers: ann', 2: 'ticket: 30 days · £1 · opens its play — set by ann, 2026-12-10' } },
+  'ledger:test-till': { _: 'THE OPEN TEST LEDGER — anyone\'s line, nothing charged.' },
+};
+const posted = [];
+function respond(status, body) { return Promise.resolve({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) }); }
+function nextSlot(b) { for (let i = 1; i <= 9; i++) if (!(String(i) in b)) return String(i); return null; }
+async function fakeFetch(url, init) {
+  const u = new URL(String(url));
+  if (u.origin === SITE && u.pathname === '/api/engine') {
+    const out = await engineOf({ handle: u.searchParams.get('handle') || '', thing: (u.searchParams.get('thing') || '').toLowerCase(), now: new Date('2026-12-10T16:30:00Z') });
+    return respond(200, out);
+  }
+  if (u.origin + u.pathname === BEACH) {
+    if (init && init.method === 'POST') {
+      const body = JSON.parse(init.body); posted.push(body);
+      const b = BLOCKS[body.block]; if (!b) return respond(404, { error: 'not found' });
+      const s = nextSlot(b); if (!s) return respond(409, { error: 'full' });
+      b[s] = body.content; return respond(200, { ok: true, slot: s });
+    }
+    const name = u.searchParams.get('block');
+    return name in BLOCKS ? respond(200, JSON.parse(JSON.stringify(BLOCKS[name]))) : respond(404, { error: 'block not found' });
+  }
+  return respond(404, { error: 'nowhere: ' + url });
+}
+globalThis.fetch = fakeFetch;
+GT._set({ fetch: fakeFetch, site: SITE, beach: BEACH });
+
+let fails = 0; const ok = (n, c, d) => { if (!c) fails++; console.log((c ? '  ✓ ' : '  ✗ ') + n + (!c && d !== undefined ? ' — ' + JSON.stringify(d) : '')); };
+
+console.log('the engine');
+const L = ['IN — £0 · from pia · for tank · held by pia · until 2027-01-09 · complimentary', 'IN — £0 · from bo · for tank · held by bo · until 2027-01-09'].map((t) => weigh.parseLine(t, '2026-12-10T15:00:00Z'));
+ok('a £0 line that says complimentary is a ticket', weigh.ticketsOf(L, 'pia', { now: new Date('2026-12-10T16:00:00Z') }).length === 1);
+ok('a £0 line that does not say so is no ticket', weigh.ticketsOf(L, 'bo', { now: new Date('2026-12-10T16:00:00Z') }).length === 0);
+
+console.log('\nthe gate, while money is a test');
+let k = await GT.check({ game: 'gatesy', name: 'pia' });
+ok('check: pia holds no ticket yet, and tickets are complimentary', k.ok && k.held === false && k.free === true && k.door === SITE + '/ticket?for=gatesy', k);
+let t = await GT.take({ game: 'gatesy', name: 'pia' });
+ok('take: one complimentary ticket, taken in a tap', t.ok && t.held && t.complimentary && posted.length === 1 && /^IN — £0 · from pia · for gatesy · held by pia · until \d{4}-\d\d-\d\d · complimentary$/.test(posted[0].content._), { t, posted });
+k = await GT.check({ game: 'gatesy', name: 'pia' });
+ok('check: pia holds it now, complimentary, for thirty days', k.ok && k.held && k.complimentary && /^2027-01-09/.test(k.until), k);
+t = await GT.take({ game: 'gatesy', name: 'pia' });
+ok('take again: nothing more written, she holds it already', t.ok && t.held && posted.length === 1, { t, n: posted.length });
+k = await GT.check({ game: 'gatesy', name: 'bo' });
+ok('check: bo, who took none, holds none', k.ok && !k.held, k);
+k = await GT.check({ game: 'tank', name: 'pia' });
+ok('check: a ticket for one game opens no other', k.ok && !k.held, k);
+
+console.log('\nthe gate, once money is real');
+TILL['3'] = 'money: real — every sum at the shore';
+// real money needs both: the keeper's dial turned, and the law's ticket line naming the machine instead of 'test'
+LAW['5'] = typeof LAW['5'] === 'string' ? LAW['5'].replace(/·\s*test\b/, '· https://tickets.example/share/ticket') : { ...LAW['5'], _: LAW['5']._.replace(/·\s*test\b/, '· https://tickets.example/share/ticket') };
+k = await GT.check({ game: 'priced', name: 'cy' });
+ok('check: a game whose own ticket is £1 is not free once money is real', k.ok && !k.held && k.free === false && k.price === 100, k);
+t = await GT.take({ game: 'priced', name: 'cy' });
+ok('take: nothing written; the player is sent to the door', !t.ok && t.door === SITE + '/ticket?for=priced' && posted.length === 1, t);
+
+console.log('\nthe gate refuses what it should');
+ok('take with no name is refused', !(await GT.take({ game: 'gatesy', name: '' })).ok);
+ok('check with no game is refused', !(await GT.check({ game: '', name: 'pia' })).ok);
+const down = await (async () => { GT._set({ fetch: () => Promise.reject(new Error('offline')) }); const r = await GT.check({ game: 'gatesy', name: 'pia' }); GT._set({ fetch: fakeFetch }); return r; })();
+ok('where the engine cannot be reached it answers, never throws', down.ok === false && /offline/.test(down.error) && down.door, down);
+
+console.log(fails ? '\ncheck-ticket-gate: ' + fails + ' FAILED' : '\ncheck-ticket-gate passed');
+process.exit(fails ? 1 : 0);
