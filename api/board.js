@@ -6,7 +6,7 @@
  *         at, tries, proof }], runs, players, recent: [{ slot, name, text, when, at, run }], read, asKept }
  *
  * The arcade's front door (/arcade) lists every game on the shelf with its top ten today. A game plugged in
- * (spine:game-arcade 1.1111114; the plug button/game.js in pscale-beach, the recipe ways:arcade) keeps each
+ * (spine:game-arcade 1.1111114; the plug button/game.js in pscale-beach, its words ways:game-plug) keeps each
  * player's result in their own mirror <game>:<handle> at the day's address, so its board is THE FOLD: every
  * mirror of the family read once through the same path as /api/mirrors (mirrors.js, one copy a crowd shares),
  * each player's line at the day (or their best beneath it), sorted as the game's law says in its board line
@@ -29,10 +29,10 @@
  * first number. A game whose room keeps runs but whose law does not stand yet (Bat Sky, 27 October 2026) is
  * answered unranked, ranked: false, its counts and its room only: the door shows it as listed and sends a
  * reader to its page for the ten. A name with neither a law nor a room of runs is no game's. A law with a line
- * 'ghost: none' keeps a game whose page rides no ghost and reads no ?ghost=<slot> (ways:plug 3.7), answered ghost:
+ * 'ghost: none' keeps a game whose page rides no ghost and reads no ?ghost=<slot> (ways:game-plug 1.34), answered ghost:
  * false, so the door offers no ghost to race (Coil, at David's word, 24 Nov 2026, lane coil.2); any other law, true.
  *
- * A GAME OF STOPS (ways:plug 4.1: its spine one deep, its stops at 1 to 9, each its own board): its law says so in a
+ * A GAME OF STOPS (ways:game-plug 1.122: its spine one deep, its stops at 1 to 9, each its own board): its law says so in a
  * line 'stops: 1 <name> · 2 <name> · …', and the door's one read is the board at its FIRST stop, answered with
  * stop: { at, name } and stops: [{ at, name }] beside the usual fields, day then being that stop's address, so a
  * player picks any stop on the game's own page and the door shows where everyone starts (The Genie's Scales, lane
@@ -70,7 +70,7 @@ const nameOf = (s) => String(s || '').replace(/,\s*a (visitor|player)\s*$/i, '')
 const titleOf = (game) => game.split('-').map((w) => w ? w[0].toUpperCase() + w.slice(1) : w).join(' ');
 
 /* ── the law, as the plug reads it (button/game.js parseLaw): lines found by their opening word ── */
-/* a game of stops names them in its law: 'stops: 1 The first lantern · 2 The second lantern · …' (ways:plug 4.2) */
+/* a game of stops names them in its law: 'stops: 1 The first lantern · 2 The second lantern · …' (ways:game-plug 1.1221) */
 export function stopsOf(text) {
   return String(text || '').split('·').map((x) => /^\s*([1-9])\b\s*(.*?)\s*$/.exec(x)).filter(Boolean).map((m) => ({ at: m[1], name: m[2] || 'stop ' + m[1] }));
 }

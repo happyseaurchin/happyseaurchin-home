@@ -23,7 +23,7 @@
  *   (4) a place for the keep in the results sheet, above its buttons;
  *   (5) the Board sheet, then the beach's three tags (the voice, the plug and the room plug, each with data-game) and the
  *       site's lobby (/games/lobby.js, online, invite, play), after the page's markup and before its own scripts
- *       (ways:plug 2);
+ *       (ways:game-plug 2);
  *   (6) the beach's side itself, scripts/shared-keys-beach.js, as the last script on the page: it reads the round through
  *       the hooks keel's page already offers (window.__keys) and adds the keep, the board and ?track=<stop>.
  * Prints each file's sha256; nothing is written unless every change applies once. */
@@ -37,7 +37,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
 const VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
 const PLUG = 'https://beach.happyseaurchin.com/button/game.js';
-const ROOM = 'https://beach.happyseaurchin.com/button/room.js';   // the room plug: own phones, played live (ways:plug 2)
+const ROOM = 'https://beach.happyseaurchin.com/button/room.js';   // the room plug: own phones, played live (ways:game-plug 2)
 const LOBBY = '/games/lobby.js';   // the site's three phases, online, invite, play (games-lobby-js.md), loaded as /games/world.js is
 const LANE = 'arcade-games.1';
 const WORD = 'upload these games, integrate into beach arcade and game on happyseaurchin';

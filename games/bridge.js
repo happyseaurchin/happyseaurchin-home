@@ -1,4 +1,4 @@
-/* What a hosted game keeps, inside its sandbox (ways:plug 8; lane plug.1, 27 Oct 2026). A game plugged here runs at
+/* What a hosted game keeps, inside its sandbox (ways:game-plug 4.3 and 2.31; lane plug.1, 27 Oct 2026). A game plugged here runs at
  * /games/<game>/game in an opaque origin, where the browser's own localStorage throws; the service adds this one line
  * at the top of the game's head, so it stands in before anything else on the page runs: what the frame page handed in
  * (window.name, which /games/frame.js fills) to read at once, every change sent back to that page, which keeps it

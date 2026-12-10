@@ -1,4 +1,4 @@
-/* How the plug service hosts a game here (ways:plug 8; lane plug.1, 27 Oct 2026), shared by scripts/plug-game.mjs, which
+/* How the plug service hosts a game here (ways:game-plug 4; lane plug.1, 27 Oct 2026), shared by scripts/plug-game.mjs, which
  * writes it, and scripts/smoke-games.mjs, which plays it in a browser before it is pushed.
  *
  *   hostedPage(html)          the page as handed in, with one line added at the top of its head: /games/bridge.js, the
@@ -45,7 +45,7 @@ export function framePage({ game, title, what, by, image }) {
 <meta property="og:url" content="${SITE}/games/${game}">
 ${card}
 <style>
-  /* the frame of a game handed in at files:${game}${b ? ' by ' + b : ''} and plugged by the service (ways:plug 8): the game plays
+  /* the frame of a game handed in at files:${game}${b ? ' by ' + b : ''} and plugged by the service (ways:game-plug 4): the game plays
      inside, sandboxed, in its own origin; this page keeps what the game keeps (games:${game}:) and nothing else */
   html, body { margin: 0; height: 100%; background: #f4f1ea; }
   @media (prefers-color-scheme: dark) { html, body { background: #101318; } }

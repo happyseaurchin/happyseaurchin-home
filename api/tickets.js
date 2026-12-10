@@ -7,7 +7,7 @@
  *     own, setBy, setOn, why, place, supportPlace }] }] }
  *
  * A handle's things are the ones on its own lists, the lists a maker already keeps under their own key: games:<handle>
- * (one line a game, ways:plug 4.4) and proposed:<handle> (one line a proposal), each line '<name> — what it is'. Each
+ * (one line a game, ways:game-plug 1.46) and proposed:<handle> (one line a proposal), each line '<name> — what it is'. Each
  * thing is then read as the engine reads it (api/engine.js thingOf): its makers, its ticket (its own line in its law,
  * else the beach's terms once its makers are named, else none and why), who set the line and when ('— set by <handle>,
  * <date>'), and the places a maker writes. Nothing is indexed or kept: the lists and the laws are the record, read

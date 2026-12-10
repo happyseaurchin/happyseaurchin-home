@@ -88,7 +88,7 @@ check('a room that keeps no runs, and no law, is no game\'s', b === null, b);
 console.log('\na law that rides no ghost');
 b = await boardOf('ride', NOW);
 check('a law saying \'ghost: none\' beneath its board line is answered ghost: false, its board line read as ever', b && b.ghost === false && b.board === 'RODE, highest first, best per player' && b.source === 'room' && b.top.map((r) => r.name + ' ' + r.score + ' ' + r.slot).join('|') === 'ann 42 1|bob 17 2', b);
-check('…and a law that says nothing of a ghost is answered ghost: true, the room\'s runs raced as ways:plug 3.7 says', (await boardOf('bats', NOW)).ghost === true && (await boardOf('ghost-wire', NOW)).ghost === true, null);
+check('…and a law that says nothing of a ghost is answered ghost: true, the room\'s runs raced as ways:game-plug 1.34 says', (await boardOf('bats', NOW)).ghost === true && (await boardOf('ghost-wire', NOW)).ghost === true, null);
 
 console.log('\na game of stops');
 b = await boardOf('coins', NOW);
