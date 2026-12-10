@@ -28,7 +28,8 @@
  *     max: 12,                            an open game holds this many; the next is opened beside it
  *     settings: [{ id, label, choices: [[value, label], …], def, note, hidden, show(settings, players) }],
  *     groups(players, settings) → [{ key, team, name, color, ids }],   who plays with whom (optional)
- *     pick: true,                         a tap on a group moves you into it (when groups())
+ *     pick: true,                         a tap on a group moves you into it (when groups()); a group marked
+ *                                         full (one place, taken) is not offered, and one marked watch is drawn dim
  *     nameGroups: true,                   a group's name is edited in place, for everyone
  *     needReady: true,                    Play waits for everyone to be joined directly
  *     onPlay({ players, settings, groups }),   the game starts its round (and calls beachRoom.start)
@@ -855,8 +856,9 @@
       }
       gs.forEach(function (gr) {
         var mine = gr.ids.indexOf(me) >= 0;
-        var row = document.createElement(canPick() && !mine ? 'button' : 'div'); if (row.tagName === 'BUTTON') { row.type = 'button'; row.setAttribute('aria-label', 'Move to ' + gr.name); }
-        row.className = 'lb-g' + (mine ? ' lb-mine' : '') + (TEAMS && gr.side == null ? ' lb-gwait' : ''); row.style.setProperty('--c', gr.color || (TEAMS ? 'var(--lb-mute)' : 'var(--lb-accent)'));
+        /* a group that holds one player and is held (gr.full: Delve's hero, lane delve.1) is no place to move to, so it is no button */
+        var row = document.createElement(canPick() && !mine && !gr.full ? 'button' : 'div'); if (row.tagName === 'BUTTON') { row.type = 'button'; row.setAttribute('aria-label', 'Move to ' + gr.name); }
+        row.className = 'lb-g' + (mine ? ' lb-mine' : '') + ((TEAMS && gr.side == null) || gr.watch ? ' lb-gwait' : ''); row.style.setProperty('--c', gr.color || (TEAMS ? 'var(--lb-mute)' : 'var(--lb-accent)'));
         row.innerHTML = '<i aria-hidden="true"></i>';
         var nm;
         if (mine && !S.match && (TEAMS ? !gr.from : cfg.nameGroups)) {
