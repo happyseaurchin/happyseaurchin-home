@@ -36,8 +36,10 @@ Its head carries the canonical URL, a description, og and twitter tags, and og:i
 
 - `festival.html`: version 1, 61,420 bytes, sha256 `b07740c3…b32ff14a`; version 2 below
 - `animations/festival.jpg`: 121,172 bytes, `4846cb6b…237e072e`
-- `festival/one-pager.pdf`: 47,466 bytes, `5d86ea10…ba8ea729`
-- `festival/proposal.pdf`: 458,717 bytes, `f9c58878…ee5d5d60`
+- `festival/one-pager.pdf`: 32,696 bytes, `1cafe249…4ebb3650` (replaced 10 Dec 2026, below; first commit 47,466 bytes, `5d86ea10…ba8ea729`)
+- `festival/proposal.pdf`: 282,958 bytes, `ecfb00a8…9643addd` (replaced 10 Dec 2026, below; first commit 458,717 bytes, `f9c58878…ee5d5d60`)
+
+On 10 December 2026 keel brought both documents in line with David's reshaping of the festival, as `spine:festival-of-numbers` now reads it: the day itself is the festival, every 14 March, wherever people have signalled, from a gathering to an open convention, with a half-year gathering optional and nothing postponed; the ask is share the page, offer what you can, host; and a timeline from now to January, February, March and the day. Both were exported from the same claude.ai documents (one A4 page, and ten A4 pages), and MathsJam is no longer named as a partner.
 
 The artifact's `index.html` (61,000 bytes) stays with keel's artifact. It is the same page with a `claude:search` meta and its proposal linked to a claude.ai document, which does not open for the public, and it is the file David uploaded first. The one-pager ends with David's contact line: his name, his email address, which `/shell` already shows, and this page.
 
