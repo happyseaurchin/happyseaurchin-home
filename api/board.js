@@ -30,7 +30,9 @@
  * answered unranked, ranked: false, its counts and its room only: the door shows it as listed and sends a
  * reader to its page for the ten. A name with neither a law nor a room of runs is no game's. A law with a line
  * 'ghost: none' keeps a game whose page rides no ghost and reads no ?ghost=<slot> (ways:game-plug 1.34), answered ghost:
- * false, so the door offers no ghost to race (Coil, at David's word, 24 Nov 2026, lane coil.2); any other law, true.
+ * false, so the door offers no ghost to race (Coil, at David's word, 24 Nov 2026, lane coil.2); any other law, true,
+ * with ghostKind the line's first word where it has one: 'replay' is a round watched again rather than raced beside
+ * (ways:game-plug 1.253; Tank and Warlock, 7 Dec 2026, lane game-scale.1).
  *
  * A GAME OF STOPS (ways:game-plug 1.122: its spine one deep, its stops at 1 to 9, each its own board): its law says so in a
  * line 'stops: 1 <name> · 2 <name> · …', and the door's one read is the board at its FIRST stop, answered with
@@ -89,7 +91,7 @@ export function parseLaw(block, name, game) {
   const room = (/^(pool:[a-z0-9][a-z0-9-]*)/i.exec(find('room')) || [, 'pool:' + game])[1].toLowerCase();
   const urls = (lines.join(' ').match(/https?:\/\/[^\s'")\]]+/g) || []).map((u) => u.replace(/[;,.]+$/, ''));
   const page = (/^(https?:\/\/\S+)/.exec(find('page')) || [, urls[0] || ''])[1];
-  return { block: name, mode: find('mode'), room, page, board: { line: b, word, lowest: !/highest first/i.test(b), best: !/last per player/i.test(b), given: !!given }, ghost: !/^none\b/i.test(find('ghost')), title: find('title') || titleOf(game), stops: stopsOf(find('stops')) };
+  return { block: name, mode: find('mode'), room, page, board: { line: b, word, lowest: !/highest first/i.test(b), best: !/last per player/i.test(b), given: !!given }, ghost: !/^none\b/i.test(find('ghost')), ghostKind: (/^([a-z][a-z-]*)/i.exec(find('ghost')) || [, ''])[1].toLowerCase(), title: find('title') || titleOf(game), stops: stopsOf(find('stops')) };
 }
 /* a law that keeps no board line (Matthew's game:<name>) says its order in its SCORE LAW's board sentence:
  * 'The board is each player's best on a wire, fastest first' or '… most rats then fewest swings' — whichever
@@ -206,7 +208,7 @@ export async function boardOf(game, now = new Date()) {
     b = block ? boardFromRoom(block, law, day) : b;
     source = 'room';
   }
-  return { game, title: law.title, page: law.page, room: law.room, law: law.block, board: law.board.line, ghost: law.ghost, ranked: true, day, date: dateWords(now), source, ...(stops ? { stop: stops[0], stops } : {}), ...b, recent: recentOf(block), read: now.toISOString(), asKept: true };
+  return { game, title: law.title, page: law.page, room: law.room, law: law.block, board: law.board.line, ghost: law.ghost, ...(law.ghost && law.ghostKind ? { ghostKind: law.ghostKind } : {}), ranked: true, day, date: dateWords(now), source, ...(stops ? { stop: stops[0], stops } : {}), ...b, recent: recentOf(block), read: now.toISOString(), asKept: true };
 }
 
 export default async function handler(req, res) {
