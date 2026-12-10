@@ -761,14 +761,28 @@
   }
 
   /* ---------- first frame ---------- */
-  /* the keeper's list, the shared board, and every maker's own list (listed.js), its passing proposals only; makers'
-     lists that take longer than three seconds are left for the next look, so the board never waits */
-  Promise.all([getBlock('proposals'), getBlock('corkboard')]).then(([proposals, shared]) =>
-    (window.beachListed && proposals ? Promise.race([beachListed.read(proposals).catch(() => null), new Promise(r => setTimeout(() => r(null), 3000))]) : Promise.resolve(null))
-      .then(got => [proposals, shared, got ? got.makers.filter(m => m.ok) : []])
-  ).then(([proposals, shared, makers]) => {
+  /* the keeper's list, the shared board, and every maker's own list (listed.js), its passing proposals only. The board
+     is drawn after three seconds at most, so it never waits; makers' lists that take longer are drawn the moment they
+     land, every card already standing left where it is, and the board refitted only if the reader has not moved it
+     (reading and checking every maker's family took about six seconds on 10 December 2026, so until then no maker's
+     proposal reached the board at all; lane funnel-and-door.1, at David's 'Yes for corkboard') */
+  let readerMoved = false;
+  zoom.on('zoom.reader', e => { if (e.sourceEvent) readerMoved = true; });
+  Promise.all([getBlock('proposals'), getBlock('corkboard')]).then(([proposals, shared]) => {
+    const makersP = window.beachListed && proposals
+      ? beachListed.read(proposals).then(got => got ? got.makers.filter(m => m.ok) : [], () => []) : Promise.resolve([]);
+    return Promise.race([makersP, new Promise(r => setTimeout(() => r(null), 3000))]).then(makers => [proposals, shared, makers, makersP]);
+  }).then(([proposals, shared, makers, makersP]) => {
     if (!proposals) { $('loading').textContent = 'The beach cannot be read just now. Try again in a moment.'; return; }
-    build(proposals, shared, makers);
+    build(proposals, shared, makers || []);
+    if (!makers) makersP.then(late => {
+      if (!late.length) return;
+      build(proposals, shared, late);
+      ensureBoard();
+      LS.set('corkboard:board', mine);
+      paint(); chips(); settleTo(false); refresh(); findCount();
+      if (!opened && !readerMoved) fit(true, false);
+    });
     const added = ensureBoard();
     LS.set('corkboard:board', mine);
     paint(); chips(); settleTo(false); refresh();
