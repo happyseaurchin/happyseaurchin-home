@@ -1,4 +1,4 @@
-/* The frame a hosted game plays in (ways:plug 8; lane plug.1, 27 Oct 2026). A game handed in at files:<game> and plugged
+/* The frame a hosted game plays in (ways:game-plug 4 and 2.31; lane plug.1, 27 Oct 2026). A game handed in at files:<game> and plugged
  * by the service is served at /games/<game>/game sandboxed (vercel.json: its own opaque origin, its only connections
  * the beach and this site's reads), and played here, at /games/<game>, inside an iframe sandboxed the same way, so
  * nothing it runs can read what this site keeps in the browser: the names and keys other pages keep, the vault's

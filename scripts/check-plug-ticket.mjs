@@ -1,4 +1,4 @@
-// The plug service's ticket check, offline (ways:plug 8.8; lane plug.2): the beach mocked as global fetch, each grain
+// The plug service's ticket check, offline (ways:game-plug 4.8; lane plug.2): the beach mocked as global fetch, each grain
 // as the ticket machine leaves it, read by scripts/plug-ticket.mjs as the payway's verifier reads a ticket.
 //   node scripts/check-plug-ticket.mjs
 import { FEE, pairOf, ticketFor, feeOf, boundTo } from './plug-ticket.mjs';

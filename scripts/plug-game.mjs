@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/* scripts/plug-game.mjs — the plug service's hands (ways:plug 8; lane plug.1, 27 Oct 2026). A maker with no hosting
+/* scripts/plug-game.mjs — the plug service's hands (ways:game-plug 4; lane plug.1, 27 Oct 2026). A maker with no hosting
  * hands a game in as text on the beach, files:<game>, with its sha256 and a line in pool:arcade; this takes it whole,
- * checks it as the kit says (ways:plug 6), and, asked to, plugs it: hosts it here at happyseaurchin.com/games/<game>.
+ * checks it as the kit says (ways:game-plug 1.51), and, asked to, plugs it: hosts it here at happyseaurchin.com/games/<game>.
  *
  *   node scripts/plug-game.mjs <game>                   check the submission at files:<game> (reads only)
  *   node scripts/plug-game.mjs <game> --file <page>     check a page on this computer instead (a draft, the kit's stub)
@@ -14,7 +14,7 @@
  *                                                       check, see it is paid for, then write games/<game>/ and games/list.json
  *
  * THE CHECKS, in the kit's order: the page taken whole matches the sha256 its maker gave; it is one file that loads the
- * beach's two tags in order (and, for a game played live, the room plug after them, ways:plug 2) and nothing else from
+ * beach's two tags in order (and, for a game played live, the room plug after them, ways:game-plug 2) and nothing else from
  * outside; its ENGINE (the code between the lines '// ENGINE BEGIN' and '// ENGINE END') runs with no page, no clock and
  * no Math.random, in whole numbers; the same day always draws the same level, for every day of 2026 and 2027; a good
  * player finishes every third day inside thirty seconds; doing nothing never finishes, nor does making the move on
@@ -29,7 +29,7 @@
  * file the same sandbox and its connections, the beach and this site's reads). games/list.json is the shelf /games
  * reads. Exits 1 if any check fails.
  *
- * THE FEE (ways:plug 8.8; lane plug.2, 27 Oct 2026, David: '£5 for us to do the plug and play'): the checks cost nothing,
+ * THE FEE (ways:game-plug 4.8; lane plug.2, 27 Oct 2026, David: '£5 for us to do the plug and play'): the checks cost nothing,
  * and the plugging is five pounds a game, a ticket from the beach's ticket machine (arcade-plug) in the maker's own name.
  * Plugging reads that ticket on the beach (scripts/plug-ticket.mjs) and writes nothing without it, unless the game is
  * already paid for on the shelf (a new version of it needs no other ticket) or --free names where David said it is free;
@@ -109,7 +109,7 @@ if (!FILE) check('its sha256 is the one its maker gave', () => {
   return SHA;
 });
 
-/* ── 2. ONE FILE, TWO TAGS (THREE FOR A GAME PLAYED LIVE), NOTHING ELSE FROM OUTSIDE (ways:plug 2 and 6) ── */
+/* ── 2. ONE FILE, TWO TAGS (THREE FOR A GAME PLAYED LIVE), NOTHING ELSE FROM OUTSIDE (ways:game-plug 1.511, check 1) ── */
 const html = page;
 check('one file, at most ' + MAX_BYTES + ' bytes (three parts of ' + PART + ')', () => {
   assert(html.trim(), 'the page is empty');
@@ -191,7 +191,7 @@ check('the engine runs on its own and offers what the checks call', () => {
   assert(!missing.length, 'ENGINE lacks ' + missing.join(', '));
   assert(E.RATE === 60, 'RATE is ' + E.RATE + ', not 60 steps a second');
   assert(typeof E.VERSION === 'string' && /^[a-z][a-z0-9-]{0,15}$/.test(E.VERSION), 'VERSION is not a short lowercase name: ' + E.VERSION);
-  /* a game of PREMIERES (ways:plug 4.6) keeps on its boards each player's first go at a stop, timed from when it begins,
+  /* a game of PREMIERES (ways:game-plug 1.1222) keeps on its boards each player's first go at a stop, timed from when it begins,
      the thinking included (The Genie's Scales, 29 Nov 2026), so its patience may run to an hour; any other run is out of
      time by three minutes, as QUICK asks */
   PREMIERES = E.PREMIERE === true;
@@ -206,7 +206,7 @@ check('the engine runs on its own and offers what the checks call', () => {
 
 function dayOf(d) { return String(d.getUTCFullYear()) + (Math.floor(d.getUTCMonth() / 3) + 1) + (d.getUTCMonth() % 3 + 1) + (Math.floor((d.getUTCDate() - 1) / 7) + 1) + ((d.getUTCDate() - 1) % 7 + 1) + '00'; }
 const DAYS = []; for (let i = 0; i < 730; i++) DAYS.push(dayOf(new Date(Date.UTC(2026, 0, 1) + i * 86400000)));
-/* A GAME OF STOPS (ways:plug 4.1: its spine one deep, its stops at 1 to 9): its engine names them, ENGINE.STOPS, the
+/* A GAME OF STOPS (ways:game-plug 1.122: its spine one deep, its stops at 1 to 9): its engine names them, ENGINE.STOPS, the
    addresses its levels stand at ('1', '2' …), and every check a daily game runs over its days runs over its stops,
    each one, so a player picks any stop and each keeps its own board (The Genie's Scales' lanterns, lane
    bridge-factory.1, 29 Nov 2026, at David's 'I definitely need to be able to go through the different puzzles') */
@@ -242,7 +242,7 @@ if (E) {
     }
     return n + ' ' + (n === 1 ? UNIT : UNITS) + ', ' + E.timeWords(Math.round(sum / n)) + ' s on average, ' + E.timeWords(worst) + ' s at worst';
   });
-  check('doing nothing never finishes, or only far slower than playing', () => {   // ways:arcade 6: a level that plays itself makes every line a lie
+  check('doing nothing never finishes, or only far slower than playing', () => {   // ways:game-plug 1.511, check 6: a level that plays itself makes every line a lie
     let slowest = Infinity;
     for (const d of Object.keys(bots).filter((_, i) => STOPS || i % 2 === 0)) {
       const at = play(E.level(d), 0, E.LIMIT);
@@ -288,7 +288,7 @@ if (E) {
   });
 }
 
-/* ── 4. THE FAMILY ON THE BEACH, as the recipe founds it (ways:arcade 2, ways:plug 5) ── */
+/* ── 4. THE FAMILY ON THE BEACH, as the recipe founds it (ways:game-plug 1.4, and check 10 of 1.511) ── */
 let law = null;
 if (ON_BEACH) {
   const [spine, fn, gm, room] = await Promise.all([read('spine:' + GAME, '&pscale=0'), read('function:' + GAME), read('game:' + GAME), read('pool:' + GAME)]);
@@ -318,7 +318,7 @@ if (ON_BEACH) {
     const pg = find('page');
     assert(/^https:\/\/\S+$/.test(pg), 'no line \'page: https://…\'');
     /* a game of stops names them in its law as its engine does, read as the arcade reads them (api/board.js), each
-       with the name a player picks it by; a daily game names none (ways:plug 4.6) */
+       with the name a player picks it by; a daily game names none (ways:game-plug 1.1221) */
     const named = stopsOf(find('stops'));
     if (STOPS) {
       assert(named.length, 'its engine names stops but its law has no line \'stops: 1 <name> · 2 <name> · …\'');
@@ -327,7 +327,7 @@ if (ON_BEACH) {
     if (PREMIERES) assert(find('premiere'), 'its engine keeps premieres but its law has no line \'premiere: …\' saying how');
     return 'board: ' + find('board') + (named.length ? ' · stops: ' + named.map((s) => s.at + ' ' + s.name).join(' · ') : '') + ' · page: ' + pg;
   });
-  /* THE MONEY LINE (the block financial-engine 1.1113, ways:plug 4): a game takes money once its law names who made it,
+  /* THE MONEY LINE (the block financial-engine 1.1113, ways:game-plug 1.431): a game takes money once its law names who made it,
      the one column nothing on the beach can detect, so every game plugged arrives with its makers named, the maker
      plugging it among them; read as the weightings read it (weigh.js lawOf) */
   check('the law names its makers', () => {
@@ -355,13 +355,13 @@ console.log('\n  sha256 ' + SHA + ' · ' + bytes(page) + ' bytes');
 console.log('  ' + (failed.length ? failed.length + ' of ' + results.length + ' checks failed' : 'all ' + results.length + ' checks pass') + '\n');
 if (failed.length) process.exit(1);
 
-/* ── 5. THE FEE (ways:plug 8.8): paid for already on the shelf, a ticket in the maker's name, or David's word it is free ── */
+/* ── 5. THE FEE (ways:game-plug 4.8): paid for already on the shelf, a ticket in the maker's name, or David's word it is free ── */
 const listPath = join(ROOT, 'games', 'list.json');
 const list = existsSync(listPath) ? JSON.parse(readFileSync(listPath, 'utf8')) : [];
 let fee = feeOf(list, GAME), unpaid = '';
 if (fee) console.log('  the fee: settled on the shelf, ' + fee + ' (a new version of the game needs no other ticket)');
 else if (FREE) { fee = 'free — ' + FREE.trim(); console.log('  the fee: none, at David\'s word: ' + FREE.trim()); }
-else if (FILE || !ON_BEACH) console.log('  the fee: ' + FEE.words + ', read on the beach once the game is handed in (ways:plug 8.8)');
+else if (FILE || !ON_BEACH) console.log('  the fee: ' + FEE.words + ', read on the beach once the game is handed in (ways:game-plug 4.8)');
 else if (BY) {
   try {
     const t = await ticketFor(BY);

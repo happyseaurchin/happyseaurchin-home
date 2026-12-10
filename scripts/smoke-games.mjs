@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* scripts/smoke-games.mjs — a hosted game played in a browser before it is pushed (ways:plug 8; lane plug.1, 27 Oct 2026).
+/* scripts/smoke-games.mjs — a hosted game played in a browser before it is pushed (ways:game-plug 4.91; lane plug.1, 27 Oct 2026).
  * This repository is served as Vercel serves it (clean URLs, and the header vercel.json gives /games/<game>/game, read
  * from vercel.json itself), and the game is opened at /games/<game> in headless Chromium:
  *

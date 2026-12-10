@@ -1,4 +1,4 @@
-/* The plug service's fee (ways:plug 8.8; lane plug.2, 27 Oct 2026): five pounds a game, David's word ('£5 for us to do
+/* The plug service's fee (ways:game-plug 4.8; lane plug.2, 27 Oct 2026): five pounds a game, David's word ('£5 for us to do
  * the plug and play', spine:game-arcade 1.1168), paid with a ticket from the beach's ticket machine, the product
  * arcade-plug, taken in the maker's own name. The ticket is a grain between the maker's handle and the product's
  * issuer, arcade-plug-tickets, read here as the payway's own verifier reads one (pscale://payway 5.4): the grain stands,
