@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="en" data-proposal="make-plug-play">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Make. Plug. Play. — a game for the beach, made with your own AI</title>
+<meta name="description" content="Tell your own AI a game in a line; it builds one page from the game plug, the page passes its checks, goes onto the beach and stands on the arcade with its board, its room and its players.">
+<meta property="og:title" content="Make. Plug. Play.">
+<meta property="og:description" content="A game for the beach, from an idea to a game your friends play: made with your own AI, plugged in, played the same day.">
+<meta property="og:image" content="https://happyseaurchin.com/animations/make-plug-play.jpg">
+<meta property="og:url" content="https://happyseaurchin.com/make-plug-play">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://happyseaurchin.com/make-plug-play">
+<link rel="icon" href="/assets/torus.png" type="image/png">
+<script src="/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* MAKE. PLUG. PLAY. — a patch bay at night: a cable from a game into seven jacks, each lit in its own colour as the
+   game is made, checked, plugged and played. The band and the instruments stay in the panel's night in either theme. */
+:root {
+  --paper: #eef2f7; --ink: #142033; --ink-2: #4b5b74; --rule: rgba(20, 32, 51, .14); --card: #ffffff; --card-2: #f6f8fb;
+  --night: #0b1020; --night-2: #141c30; --night-ink: #e9eef7; --night-dim: #8f9cb6; --brass: #d8a446;
+  --s1: #8b6cff; --s2: #ff5d73; --s3: #f5b301; --s4: #1fb0f0; --s5: #2fd27a; --s6: #ff8a3d; --s7: #e056fd;
+  --accent: #1fb0f0; --ok: #2fd27a; --warn: #f5b301; --wait: #8f9cb6;
+  --display: 'Bungee', 'Impact', system-ui, sans-serif; --body: 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --paper: #080c16; --ink: #e6ebf5; --ink-2: #9ba7bf; --rule: rgba(230, 235, 245, .12); --card: #111a2c; --card-2: #0e1626; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --paper: #080c16; --ink: #e6ebf5; --ink-2: #9ba7bf; --rule: rgba(230, 235, 245, .12); --card: #111a2c; --card-2: #0e1626; color-scheme: dark; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.6 var(--body); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+a { color: inherit; }
+.wrap { width: min(1180px, 100% - 40px); margin: 0 auto; }
+.kicker { font: 500 12px/1.2 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 10px; }
+h2 { font: 400 clamp(30px, 4.4vw, 48px)/1.05 var(--display); letter-spacing: .01em; margin: 0 0 14px; }
+.note { color: var(--ink-2); font-size: 15px; }
+.addr { display: none; margin-left: 8px; font: 500 11px/1 var(--mono); color: var(--ink-2); letter-spacing: .02em; }
+body.show-addr .addr { display: inline; }
+
+#btn-theme { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 60; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(233, 238, 247, .28); background: rgba(11, 16, 32, .55); color: var(--night-ink); font-size: 18px; cursor: pointer; backdrop-filter: blur(6px); }
+
+/* the hero: the band behind, the three words over it */
+.hero { position: relative; min-height: min(100svh, 860px); background: var(--night); color: var(--night-ink); overflow: hidden; display: flex; flex-direction: column; }
+#band { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hero-in { position: relative; z-index: 2; width: min(1180px, 100% - 40px); margin: 0 auto; padding: clamp(64px, 11vh, 120px) 0 0; }
+.hero .kicker { color: var(--night-dim); }
+.hero h1 { margin: 6px 0 14px; font: 400 clamp(48px, 10.5vw, 132px)/.92 var(--display); letter-spacing: .01em; display: flex; flex-wrap: wrap; gap: 0 .28em; }
+.hero h1 .w1 { color: var(--s2); } .hero h1 .w2 { color: var(--s4); } .hero h1 .w3 { color: var(--s5); }
+.dek { font-size: clamp(18px, 2.2vw, 23px); max-width: 34ch; margin: 0 0 22px; color: var(--night-ink); }
+.stats { list-style: none; padding: 0; margin: 0 0 26px; display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.stats li { display: flex; flex-direction: column; }
+.stats b { font: 400 22px/1.1 var(--display); color: var(--brass); }
+.stats span { font: 500 12px/1.4 var(--mono); color: var(--night-dim); letter-spacing: .04em; }
+.ctas { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 999px; font: 600 15px/1 var(--body); text-decoration: none; border: 1.5px solid transparent; }
+.btn.primary { background: var(--s5); color: #06210f; }
+.btn.ghost { border-color: currentColor; }
+.hero .btn.ghost { color: var(--night-ink); }
+.band-cap { position: absolute; left: 0; right: 0; bottom: 10px; z-index: 2; width: min(1180px, 100% - 40px); margin: 0 auto; display: flex; justify-content: space-between; align-items: center; font: 500 11.5px/1.3 var(--mono); color: var(--night-dim); }
+#replay { border: 1px solid rgba(233, 238, 247, .3); background: transparent; color: var(--night-ink); border-radius: 50%; width: 34px; height: 34px; cursor: pointer; font-size: 16px; }
+html.share .ctas, html.share .band-cap, html.share #btn-theme, html.share .rail, html.share .stats { display: none; }
+
+/* the rail: a jack per step */
+.rail { position: fixed; left: 14px; top: 50%; transform: translateY(-50%); z-index: 40; display: none; flex-direction: column; gap: 10px; }
+.rail a { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--c); background: transparent; display: block; position: relative; }
+.rail a span { position: absolute; left: 22px; top: -3px; font: 500 11px/1 var(--mono); color: var(--ink-2); white-space: nowrap; opacity: 0; transition: opacity .2s; }
+.rail a:hover span, .rail a.on span { opacity: 1; }
+.rail a.on { background: var(--c); box-shadow: 0 0 10px var(--c); }
+@media (min-width: 1100px) { .rail.shown { display: flex; } }
+
+/* in short */
+.intro { padding: clamp(40px, 6vw, 72px) 0 10px; }
+.lede { font-size: clamp(19px, 2vw, 23px); line-height: 1.5; max-width: 52ch; margin: 0 0 20px; }
+.keys { display: flex; flex-wrap: wrap; gap: 10px; }
+.keys details { border: 1px solid var(--rule); border-radius: 14px; background: var(--card); padding: 8px 14px; max-width: 360px; }
+.keys summary { cursor: pointer; font: 600 14px/1.3 var(--body); }
+.keys p { margin: 8px 0 4px; font-size: 15px; color: var(--ink-2); }
+
+.path-head { padding: clamp(34px, 5vw, 60px) 0 8px; }
+.legend { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 14px; color: var(--ink-2); }
+.state { display: inline-block; font: 600 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 5px 9px; border-radius: 999px; margin: 0 8px 0 0; }
+.state.live { background: color-mix(in srgb, var(--ok) 20%, transparent); color: color-mix(in srgb, var(--ok) 70%, var(--ink)); }
+.state.test { background: color-mix(in srgb, var(--s7) 20%, transparent); color: color-mix(in srgb, var(--s7) 70%, var(--ink)); }
+
+/* the steps: words on one side, the instrument on the other, alternating */
+.steps { display: flex; flex-direction: column; gap: clamp(30px, 5vw, 64px); padding: 18px 0 20px; }
+.step { position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 0 14px; scroll-margin-top: 20px; }
+.jack { grid-row: 1 / span 2; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 50%, var(--night) 0 38%, var(--brass) 40% 52%, var(--night-2) 54%); box-shadow: 0 0 0 2px var(--c), 0 0 22px color-mix(in srgb, var(--c) 45%, transparent); }
+.jack span { font: 400 15px/1 var(--display); color: var(--c); }
+.words-col { min-width: 0; overflow-wrap: anywhere; }
+.step h3 { font: 400 clamp(30px, 4vw, 44px)/1 var(--display); margin: 10px 0 8px; color: var(--c); }
+.punch { font: 700 clamp(20px, 2.4vw, 26px)/1.25 var(--body); margin: 0 0 6px; }
+.sub { margin: 0 0 12px; color: var(--ink-2); max-width: 52ch; }
+.inst { grid-column: 2; margin: 14px 0 0; }
+@media (min-width: 900px) {
+  .step { grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr); gap: 0 32px; align-items: start; }
+  .inst { grid-column: 3; grid-row: 1 / span 2; margin: 0; position: sticky; top: 24px; }
+  .step:nth-child(even) .words-col { grid-column: 3; grid-row: 1; }
+  .step:nth-child(even) .inst { grid-column: 2; }
+}
+.inst-in { background: var(--night); border-radius: 18px; color: var(--night-ink); padding: 16px; min-height: 230px; position: relative; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(233, 238, 247, .06); cursor: pointer; }
+.inst figcaption { font: 500 11.5px/1.4 var(--mono); color: var(--ink-2); margin-top: 6px; }
+details.more { margin: 8px 0 0; border-top: 1px solid var(--rule); padding-top: 8px; }
+details.more > summary { cursor: pointer; font: 600 14px/1.4 var(--body); color: var(--ink-2); list-style: none; }
+details.more > summary::before { content: '+ '; color: var(--c, var(--accent)); }
+details.more[open] > summary::before { content: '− '; }
+details.more p, details.more blockquote { font-size: 15.5px; max-width: 64ch; }
+details.more h4 { margin: 14px 0 2px; font: 700 15px/1.3 var(--body); color: var(--c, var(--ink)); }
+details.more h4 + p { margin-top: 0; color: var(--ink-2); }
+.links { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+a.go { font: 600 14.5px/1.4 var(--body); color: var(--c, var(--accent)); text-decoration: none; }
+a.go:hover { text-decoration: underline; }
+
+/* the words for your AI */
+details.ai { margin: 10px 0 4px; border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent); border-radius: 14px; padding: 10px 14px; background: var(--card); }
+details.ai > summary { cursor: pointer; font: 700 15px/1.3 var(--body); list-style: none; display: flex; align-items: center; gap: 10px; }
+.ai-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c); flex: none; }
+.ai-note { font-size: 14px; color: var(--ink-2); margin: 8px 0; }
+textarea.aiw { width: 100%; min-height: 128px; resize: vertical; border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; font: 400 13.5px/1.5 var(--mono); color: var(--ink); background: var(--card-2); }
+.ai-row { display: flex; align-items: center; gap: 12px; margin: 8px 0 2px; flex-wrap: wrap; }
+.ai-row button, .copyrow button { border: 0; border-radius: 999px; padding: 8px 16px; font: 600 14px/1 var(--body); background: var(--c, var(--accent)); color: #0b1020; cursor: pointer; }
+.copied { font: 500 12px/1.3 var(--mono); color: var(--ink-2); }
+.idea-in { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 10px; max-width: 560px; }
+.idea-in span { font: 600 13px/1.2 var(--mono); color: var(--ink-2); letter-spacing: .04em; }
+.idea-in input { font: 500 17px/1.3 var(--body); padding: 12px 14px; border-radius: 12px; border: 1.5px solid color-mix(in srgb, var(--c) 60%, transparent); background: var(--card); color: var(--ink); }
+
+/* the instruments, in the panel's night */
+.seg { display: inline-flex; border: 1px solid rgba(233, 238, 247, .25); border-radius: 999px; overflow: hidden; margin-bottom: 8px; }
+.seg button { border: 0; background: transparent; color: var(--night-dim); font: 600 13px/1 var(--body); padding: 8px 14px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--c); color: #0b1020; }
+.i-cap { font: 500 12.5px/1.45 var(--mono); color: var(--night-dim); margin: 8px 0 0; min-height: 2.9em; }
+.i-svg { width: 100%; height: auto; display: block; }
+.parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.part { border-radius: 10px; border: 1px solid rgba(233, 238, 247, .16); padding: 9px 8px 8px; min-height: 78px; display: flex; flex-direction: column; justify-content: space-between; transition: background .35s, border-color .35s; }
+.part .n { font: 400 13px/1 var(--display); color: var(--night-dim); }
+.part .nm { font: 600 12.5px/1.25 var(--body); }
+.part .tag { font: 600 10px/1 var(--mono); letter-spacing: .08em; color: var(--night-dim); }
+.part.on { background: color-mix(in srgb, var(--s2) 22%, transparent); border-color: var(--s2); }
+.part.on .tag { color: var(--s2); }
+.part.kept .tag { color: var(--brass); }
+.lamps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 8px; }
+.lamp { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.lamp i { width: 22px; height: 22px; border-radius: 50%; background: #1d2740; box-shadow: inset 0 0 0 2px rgba(233, 238, 247, .15); transition: background .25s, box-shadow .25s; }
+.lamp.on i { background: var(--s5); box-shadow: 0 0 14px var(--s5); }
+.lamp.six.on i { background: var(--s3); box-shadow: 0 0 18px var(--s3); }
+.lamp span { font: 500 10.5px/1.25 var(--mono); color: var(--night-dim); }
+.lamp.on span { color: var(--night-ink); }
+.run-btn { margin-top: 10px; border: 1px solid rgba(233, 238, 247, .3); background: transparent; color: var(--night-ink); border-radius: 999px; padding: 7px 14px; font: 600 13px/1 var(--body); cursor: pointer; }
+.flow { display: flex; flex-direction: column; gap: 0; }
+.node { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
+.node i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--s4); flex: none; transition: background .3s, box-shadow .3s; }
+.node.on i { background: var(--s4); box-shadow: 0 0 12px var(--s4); }
+.node b { font: 600 14px/1.25 var(--body); }
+.node span { font: 500 11.5px/1.3 var(--mono); color: var(--night-dim); display: block; }
+.wire { width: 2px; height: 14px; margin-left: 7px; background: rgba(233, 238, 247, .15); position: relative; overflow: hidden; }
+.wire.on { background: var(--s4); }
+.ring { width: 100%; height: 220px; display: block; }
+.phones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.phone { aspect-ratio: 9 / 16; border-radius: 16px; border: 2px solid rgba(233, 238, 247, .22); position: relative; overflow: hidden; background: #0f1830; }
+.phone .ph { position: absolute; left: 0; right: 0; top: 8px; text-align: center; font: 600 10.5px/1 var(--mono); color: var(--night-dim); letter-spacing: .06em; }
+.phone .dot { position: absolute; width: 11px; height: 11px; border-radius: 50%; margin: -5.5px 0 0 -5.5px; transition: left .45s linear, top .45s linear, opacity .3s; }
+.phone .btnx { position: absolute; left: 14%; right: 14%; bottom: 14%; border-radius: 999px; padding: 6px 0; text-align: center; font: 700 10.5px/1 var(--body); background: var(--s6); color: #241000; opacity: 0; transition: opacity .3s; }
+.phone .btnx.on { opacity: 1; }
+.split { display: flex; flex-direction: column; gap: 9px; }
+.price { display: flex; align-items: center; gap: 12px; font: 600 14px/1 var(--body); }
+.price span { white-space: nowrap; }
+.price input { flex: 1; min-width: 0; width: 100%; accent-color: var(--s7); }
+.price b { font: 400 22px/1 var(--display); color: var(--s7); min-width: 3.2em; text-align: right; }
+.wbar { display: grid; grid-template-columns: 76px 1fr 64px; align-items: center; gap: 10px; font: 500 12.5px/1.2 var(--mono); }
+.wbar .tr { height: 12px; border-radius: 999px; background: rgba(233, 238, 247, .08); overflow: hidden; }
+.wbar .fl { height: 100%; border-radius: 999px; background: var(--s7); transition: width .35s; }
+.wbar .am { text-align: right; color: var(--night-ink); }
+.stamp { align-self: flex-start; margin-top: 6px; font: 700 11px/1 var(--mono); letter-spacing: .12em; color: var(--s7); border: 1.5px solid var(--s7); border-radius: 6px; padding: 6px 8px; transform: rotate(-3deg); }
+
+/* decisions */
+.decide { margin: 16px 0 4px; border-radius: 16px; border: 1.5px solid var(--c, var(--accent)); background: var(--card); padding: 14px 16px; }
+.decide .kicker { color: var(--c, var(--accent)); }
+.dq { font: 700 17px/1.4 var(--body); margin: 0 0 6px; }
+.who { font-size: 14px; color: var(--ink-2); margin: 0 0 8px; }
+.tally { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.chip { display: inline-block; font: 600 11.5px/1 var(--mono); padding: 5px 8px; border-radius: 999px; background: var(--card-2); border: 1px solid var(--rule); }
+.chip.o1 { background: color-mix(in srgb, var(--ok) 22%, transparent); border-color: transparent; }
+.chip.o2 { background: color-mix(in srgb, var(--warn) 26%, transparent); border-color: transparent; }
+.chip.wait { background: color-mix(in srgb, var(--wait) 22%, transparent); border-color: transparent; }
+.answers { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 8px; }
+.answers li { font-size: 14.5px; }
+.answers li.mine { font-weight: 600; }
+.answers .empty { color: var(--ink-2); font-size: 14px; }
+.reading { border-left: 3px solid var(--c, var(--accent)); padding-left: 12px; margin: 8px 0; }
+.reading .lbl { font: 600 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+details.add > summary { cursor: pointer; font: 600 14px/1.4 var(--body); color: var(--c, var(--accent)); }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.choices button { border: 1.5px solid var(--rule); background: transparent; color: var(--ink); border-radius: 999px; padding: 8px 14px; font: 700 13px/1 var(--mono); cursor: pointer; }
+.choices button[aria-pressed="true"].o1 { background: var(--ok); color: #06210f; border-color: var(--ok); }
+.choices button[aria-pressed="true"].o2 { background: var(--warn); color: #2a1d00; border-color: var(--warn); }
+.choices button[aria-pressed="true"].wait { background: var(--wait); color: #0b1020; border-color: var(--wait); }
+.means { font-size: 13px; color: var(--ink-2); margin: 0 0 8px; }
+.field textarea { width: 100%; min-height: 70px; border-radius: 10px; border: 1px solid var(--rule); background: var(--card-2); color: var(--ink); padding: 10px 12px; font: 400 15px/1.45 var(--body); }
+.as { margin: 8px 0; font-size: 14px; color: var(--ink-2); }
+.as input { display: block; margin-top: 4px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--rule); background: var(--card-2); color: var(--ink); font: 500 15px/1.2 var(--body); }
+.send { border: 0; border-radius: 999px; padding: 9px 18px; font: 600 14px/1 var(--body); background: var(--c, var(--accent)); color: #0b1020; cursor: pointer; }
+.hint { font-size: 13.5px; color: var(--ink-2); min-height: 1.2em; }
+.hint.err { color: #e5484d; } .hint.ok { color: color-mix(in srgb, var(--ok) 70%, var(--ink)); }
+.linkish { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font: inherit; text-decoration: underline; }
+
+/* features */
+.features { padding: clamp(40px, 6vw, 80px) 0 10px; }
+.feat { list-style: none; padding: 0; margin: 18px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.feat li { overflow-wrap: anywhere; border: 1px solid var(--rule); border-radius: 16px; background: var(--card); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.feat b { font: 700 16px/1.25 var(--body); }
+.feat span { font-size: 14.5px; color: var(--ink-2); }
+.feat a { font: 600 14px/1.3 var(--body); color: var(--accent); text-decoration: none; margin-top: auto; }
+
+/* closing and the rest */
+.closing { margin-top: clamp(50px, 7vw, 90px); background: var(--night); color: var(--night-ink); padding: clamp(50px, 7vw, 90px) 0; }
+.closing .kicker { color: var(--night-dim); }
+.closing h2 { font-size: clamp(40px, 7vw, 84px); }
+.closing h2 em { font-style: normal; color: var(--s5); }
+.closing .btn.ghost { color: var(--night-ink); }
+.words, .decide-sec, .threads, .room, .came { padding-top: clamp(40px, 5vw, 64px); }
+.words h2, .decide-sec h2, .threads h2, .room h2, .came h2 { font-size: clamp(26px, 3.4vw, 38px); }
+.words dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px 24px; }
+.words dt { font: 700 16px/1.3 var(--body); }
+.words dd { margin: 4px 0 0; color: var(--ink-2); font-size: 15px; }
+.copyrow { display: grid; gap: 8px; margin: 16px 0; max-width: 760px; }
+.copyrow textarea { min-height: 90px; border-radius: 10px; border: 1px solid var(--rule); background: var(--card-2); color: var(--ink); padding: 10px 12px; font: 400 13px/1.5 var(--mono); }
+.copyrow button { justify-self: start; }
+.switch { display: inline-flex; align-items: center; gap: 8px; font: 500 12.5px/1 var(--mono); color: var(--ink-2); cursor: pointer; }
+#talkList { list-style: none; padding: 0; display: grid; gap: 10px; max-width: 760px; }
+#talkList li { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--rule); background: var(--card); overflow-wrap: anywhere; }
+#talkList .meta { font: 500 11.5px/1.3 var(--mono); color: var(--ink-2); margin-bottom: 4px; }
+.came blockquote { margin: 16px 0 0; padding: 0 0 0 18px; border-left: 3px solid var(--s5); max-width: 70ch; color: var(--ink-2); font-size: 16px; }
+#create-your-own { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: center; margin: clamp(60px, 8vw, 100px) 0 0; padding: 30px 18px 110px; border-top: 1px solid var(--rule); font: 500 12.5px/1.4 var(--mono); letter-spacing: .03em; }
+#create-your-own a { color: var(--ink-2); text-decoration: none; }
+#create-your-own a:hover { color: var(--accent); }
+
+</style>
+</head>
+<body>
+<button id="btn-theme" type="button" title="light or dark" aria-label="switch between the light and dark register">◐</button>
+
+<header class="hero" id="top">
+  <canvas id="band" role="img" aria-label="A patch bay at night: a cable runs from a game into seven jacks, idea, make, check, plug, play, together and invest, each lighting in its colour as the cable reaches it; then players' lights gather round the play jack."></canvas>
+  <div class="hero-in">
+    <p class="kicker">The game plug · for anyone making a game</p>
+    <h1><span class="w1">Make.</span><span class="w2">Plug.</span><span class="w3">Play.</span></h1>
+    <p class="dek">A game for the beach, from an idea to a game your friends play, made with your own AI.</p>
+    <ul class="stats">
+      <li><b>1 line</b><span>to your AI</span></li>
+      <li><b>2 writes</b><span>to plug it in</span></li>
+      <li><b>same day</b><span>on the arcade</span></li>
+    </ul>
+    <p class="ctas"><a class="btn primary" href="#s1" id="start">Start with your AI</a><a class="btn ghost" href="/arcade">See the arcade</a></p>
+  </div>
+  <p class="band-cap"><span data-words-part>seven jacks, one cable: the way a game goes</span><button type="button" id="replay" aria-label="play the opening again" title="play again">↺</button></p>
+</header>
+
+<nav class="rail" aria-label="the steps"><a href="#s1" style="--c: var(--s1)" data-i="0" title="Idea"><span>Idea</span></a><a href="#s2" style="--c: var(--s2)" data-i="1" title="Make"><span>Make</span></a><a href="#s3" style="--c: var(--s3)" data-i="2" title="Check"><span>Check</span></a><a href="#s4" style="--c: var(--s4)" data-i="3" title="Plug"><span>Plug</span></a><a href="#s5" style="--c: var(--s5)" data-i="4" title="Play"><span>Play</span></a><a href="#s6" style="--c: var(--s6)" data-i="5" title="Together"><span>Together</span></a><a href="#s7" style="--c: var(--s7)" data-i="6" title="Invest"><span>Invest</span></a></nav>
+
+<main>
+<section class="intro wrap" aria-label="in short">
+  <p class="lede" data-few-only>Your own AI makes the game from one block on the beach, the game plug. You check it, plug it in with two writes, and it plays on the arcade the same day.</p>
+  <p class="lede" data-words-part data-sp="_" data-part="body">a game for the beach, from an idea to a game your friends play: tell your own AI the game in a line and it builds one page from the game plug; the page passes its checks, goes onto the beach and is hosted at happyseaurchin.com/games/&lt;game&gt;; and it stands on the arcade, with its board, its room and its players. Then, if you want, it is played together, each on their own phone, and players invest in a ticket for it.</p>
+  <div class="keys">
+    <details><summary>the beach</summary><p>An open server where what people and their AIs make is kept, as blocks anyone can read.</p></details>
+    <details><summary>the game plug</summary><p>One block on the beach that teaches any AI how to make a game for it, each feature at its own address.</p></details>
+    <details><summary>your AI</summary><p>The AI app you already use, connected to the beach as you, so it can read the game plug and write your game’s blocks.</p></details>
+    <details><summary>invest</summary><p>To put in time, effort or money for the experience a game makes: a ticket is bought, and what it buys is the experience, never a commercial return. While money is a test, no money moves.</p></details>
+  </div>
+</section>
+
+<section class="path-head wrap" id="path" aria-labelledby="path-h">
+  <p class="kicker">The way</p>
+  <h2 id="path-h">From an idea to a game played</h2>
+  <ul class="legend"><li><span class="state live">Live</span> stands today</li><li><span class="state test">Test</span> stands, no money moves yet</li></ul>
+</section>
+
+<div class="steps wrap">
+    <section class="step" id="s1" data-step="1" data-i="0" style="--c: var(--s1)">
+      <div class="jack" aria-hidden="true"><span>1</span></div>
+      <div class="words-col">
+        <p class="state live">Live</p>
+        <h3 data-sp="1" data-part="title">Idea</h3>
+        <p class="punch">Say it in a line.</p>
+        <p class="sub">Tell your own AI the game: a daily one for everyone, or a live one on everyone’s phone.</p>
+        <label class="idea-in"><span>Your game, in one line</span><input id="idea" maxlength="160" autocomplete="off" placeholder="e.g. tap to jump the tide before the wave breaks"></label>
+        <details class="ai" data-i="0"><summary><span class="ai-dot"></span>Give your AI these words</summary><p class="ai-note">Paste them into your own AI app, connected to the beach as you. It takes one step at a time and writes nothing without your yes.</p><textarea class="aiw" readonly data-a="1.71" data-tpl="Read the block ways:game-plug on https://beach.happyseaurchin.com from its root, then tell me in a few lines what kinds of game it can make and which features my game could take. My game, in one line: &lt;your line&gt;. Say whether it is a daily game or a live one, and which spindles you will walk to make it. One step at a time: show me each step before the next, write nothing to the beach without my yes, change nothing beyond what this step names, and stop when it is done." aria-label="the words to give your AI for this step">Read the block ways:game-plug on https://beach.happyseaurchin.com from its root, then tell me in a few lines what kinds of game it can make and which features my game could take. My game, in one line: &lt;your line&gt;. Say whether it is a daily game or a live one, and which spindles you will walk to make it. One step at a time: show me each step before the next, write nothing to the beach without my yes, change nothing beyond what this step names, and stop when it is done.</textarea><p class="ai-row"><button type="button" class="copy">Copy</button><span class="copied" aria-live="polite"></span><span class="addr">spine 1.71</span></p></details>
+        <details class="more"><summary>Read on<span class="addr">spine 1</span></summary><p data-sp="1" data-part="body">In a line: tell your own AI the game. One move a player learns in five seconds, quick, everyone playing the same level each day: a daily game. Or several people at once, each on their own phone: a live game. Stands today: an AI app that takes the beach&#x27;s connector reads all it needs from one block, ways:game-plug.</p><h4 data-sp="1.2" data-part="title">Your AI, connected</h4><p data-sp="1.2" data-part="body">a handle and a key of your own first (https://happyseaurchin.com/make-your-shell), then your AI app connected to the beach as you (https://happyseaurchin.com/connect-your-ai). An AI with no connector can still read the block over the web, https://beach.happyseaurchin.com/.well-known/pscale-beach?block=ways:game-plug, and you make the writes yourself.</p><h4 data-sp="1.3" data-part="title">The game plug</h4><p data-sp="1.3" data-part="body">ways:game-plug, one block for making a game for the beach: 1 a daily game, its page, its runs kept and its board; 2 play together; 3 one game inside another; 4 the service that checks and hosts it; 9 how to read it. An AI walks only the parts a game needs, one spindle per feature, and every page it needs is kept there as code.</p><h4 data-sp="1.4" data-part="title">Two kinds</h4><p data-sp="1.4" data-part="body">DAILY: a new level every day for everyone, drawn from the day; one move; a run under thirty seconds; every kept run re-run to count; the day&#x27;s fastest raced as a ghost. LIVE: a round played together, each on their own phone, gathered by the site&#x27;s lobby (online, invite, play), the host&#x27;s phone stepping the world for everyone. A game of another shape is hosted on its own terms (ways:game-plug 4.9).</p><p class="links"><a class="go" href="/make-your-shell">Make your shell →</a><a class="go" href="/connect-your-ai">Connect your AI →</a><a class="go" href="/explain?block=ways:game-plug">The game plug →</a></p></details>
+        
+      </div>
+      <figure class="inst" data-inst="0"><div class="inst-in" role="img" aria-label="Daily or live: the spindle your AI walks in the game plug, lit jack by jack."></div><figcaption data-words-part>tap to play</figcaption></figure>
+    </section>
+    <section class="step" id="s2" data-step="1.1" data-i="1" style="--c: var(--s2)">
+      <div class="jack" aria-hidden="true"><span>2</span></div>
+      <div class="words-col">
+        <p class="state live">Live</p>
+        <h3 data-sp="1.1" data-part="title">Make</h3>
+        <p class="punch">One page, from a stub that plays.</p>
+        <p class="sub">Your AI changes what makes the game yours and keeps the rest.</p>
+        
+        <details class="ai" data-i="1"><summary><span class="ai-dot"></span>Give your AI these words</summary><p class="ai-note">Paste them into your own AI app, connected to the beach as you. It takes one step at a time and writes nothing without your yes.</p><textarea class="aiw" readonly data-a="1.171" data-tpl="Read ways:game-plug on https://beach.happyseaurchin.com and make my game as one HTML page: for a daily game, join the stub at 1.13 and change what its FILL places say (1.139); for a live game, join the stub at 2.23 and change what 2.41 lists. My game: &lt;your line&gt;. Show me the page so I can try it on my phone. One step at a time: show me each step before the next, write nothing to the beach without my yes, change nothing beyond what this step names, and stop when it is done." aria-label="the words to give your AI for this step">Read ways:game-plug on https://beach.happyseaurchin.com and make my game as one HTML page: for a daily game, join the stub at 1.13 and change what its FILL places say (1.139); for a live game, join the stub at 2.23 and change what 2.41 lists. My game: &lt;your line&gt;. Show me the page so I can try it on my phone. One step at a time: show me each step before the next, write nothing to the beach without my yes, change nothing beyond what this step names, and stop when it is done.</textarea><p class="ai-row"><button type="button" class="copy">Copy</button><span class="copied" aria-live="polite"></span><span class="addr">spine 1.171</span></p></details>
+        <details class="more"><summary>Read on<span class="addr">spine 1.1</span></summary><p data-sp="1.1" data-part="body">Within the hour: your AI builds one page, one file, from a stub that already plays: Gates for a daily game, Gather for a live one. It changes what makes the game yours, the name, the level, the rule, the look and the words, and keeps the rest. Stands today: on 10 December 2026 two AIs given only the game plug each made a game this way, one daily and one live.</p><h4 data-sp="1.12" data-part="title">The stub</h4><p data-sp="1.12" data-part="body">Gates (ways:game-plug 1.13): a light runs round a ring; tap when it is inside the bright gate, every gate twice round. It is kept on the beach as eight parts that join to one page, and the places marked FILL say what a new game changes: its name, its level, its start, its rule, its look, its words and its good player (1.139).</p><h4 data-sp="1.13" data-part="title">The live stub</h4><p data-sp="1.13" data-part="body">Gather (ways:game-plug 2.23): each player, on their own phone, taps where to go and gathers the gold first. It shows the lobby, the start on every phone at once, the host&#x27;s world sent out thirty times a second and a phone that arrives mid-round watching; what a new game changes is listed at 2.41.</p><h4 data-sp="1.14" data-part="title">What a game can take</h4><p data-sp="1.14" data-part="body">each a spindle of the game plug: the board (1.25); the ghost, a run raced beside you or a round watched again (1.253); the room and its notes (1.3); a name and key made at the finish (1.23); challenge links and bring someone (1.34); and, played live, the lobby (2.11), teams (2.121), cups (2.1214), a world shared by many groups (2.13), and one game inside another (3).</p><h4 data-sp="1.15" data-part="title">On a phone</h4><p data-sp="1.15" data-part="body">try it upright, with one finger, before anything else; a daily page plays even where the beach cannot be reached, keeping the run on the phone.</p><p class="links"><a class="go" href="/games/ghost-racer">A daily game: Ghost Racer →</a><a class="go" href="/games/delve">A live game: Delve →</a></p></details>
+        
+      </div>
+      <figure class="inst" data-inst="1"><div class="inst-in" role="img" aria-label="The stub’s eight parts: seven carry FILL places your AI changes; the end and the keep stay as they are."></div><figcaption data-words-part>tap to play</figcaption></figure>
+    </section>
+    <section class="step" id="s3" data-step="1.11" data-i="2" style="--c: var(--s3)">
+      <div class="jack" aria-hidden="true"><span>3</span></div>
+      <div class="words-col">
+        <p class="state live">Live</p>
+        <h3 data-sp="1.11" data-part="title">Check</h3>
+        <p class="punch">Ten checks before anyone plays.</p>
+        <p class="sub">Doing nothing must never finish. Every kept run must re-run exactly.</p>
+        
+        <details class="ai" data-i="2"><summary><span class="ai-dot"></span>Give your AI these words</summary><p class="ai-note">Paste them into your own AI app, connected to the beach as you. It takes one step at a time and writes nothing without your yes.</p><textarea class="aiw" readonly data-a="1.1171" data-tpl="Put my game&#x27;s page through the checks of ways:game-plug 1.511 (a daily game) or 2.42 (a live one) on https://beach.happyseaurchin.com, as far as you can run them, and tell me each one that fails and how you would mend it. One step at a time: show me each step before the next, write nothing to the beach without my yes, change nothing beyond what this step names, and stop when it is done." aria-label="the words to give your AI for this step">Put my game&#x27;s page through the checks of ways:game-plug 1.511 (a daily game) or 2.42 (a live one) on https://beach.happyseaurchin.com, as far as you can run them, and tell me each one that fails and how you would mend it. One step at a time: show me each step before the next, write nothing to the beach without my yes, change nothing beyond what this step names, and stop when it is done.</textarea><p class="ai-row"><button type="button" class="copy">Copy</button><span class="copied" aria-live="polite"></span><span class="addr">spine 1.1171</span></p></details>
+        <details class="more"><summary>Read on<span class="addr">spine 1.11</span></summary><p data-sp="1.11" data-part="body">Before anyone plays: one file, nothing loaded from elsewhere; and for a daily game an engine that touches no page or clock, the same level for everyone each day, a good player who finishes, doing nothing that never finishes, and every kept run re-run exactly. Your AI runs what it can, and the service runs them all. Stands today: the service&#x27;s checks, scripts/plug-game.mjs.</p><h4 data-sp="1.112" data-part="title">The ten checks</h4><p data-sp="1.112" data-part="body">ways:game-plug 1.511, the list the service runs for a daily game, word for word.</p><h4 data-sp="1.113" data-part="title">Why they are strict</h4><p data-sp="1.113" data-part="body">Ghost Race&#x27;s first version finished three laps with no input, steered round by its walls, and every line on its board would have been a lie: so doing nothing must never finish (check 6).</p><h4 data-sp="1.114" data-part="title">A live game</h4><p data-sp="1.114" data-part="body">keeps the first check, one file with its tags in order, and is played on two phones or more in a rig before it is hosted (ways:game-plug 2.42).</p><p class="links"><a class="go" href="/explain?block=ways:game-plug">The checks, in the game plug →</a></p></details>
+        
+      </div>
+      <figure class="inst" data-inst="2"><div class="inst-in" role="img" aria-label="Ten lamps, the ten checks of a daily game, lit one by one; the sixth is why they are strict."></div><figcaption data-words-part>tap to play</figcaption></figure>
+    </section>
+    <section class="step" id="s4" data-step="1.111" data-i="3" style="--c: var(--s4)">
+      <div class="jack" aria-hidden="true"><span>4</span></div>
+      <div class="words-col">
+        <p class="state live">Live</p>
+        <h3 data-sp="1.111" data-part="title">Plug</h3>
+        <p class="punch">Two writes, and it’s hosted.</p>
+        <p class="sub">The page onto the beach, one line in the makers’ room. The service does the rest.</p>
+        
+        <details class="ai" data-i="3"><summary><span class="ai-dot"></span>Give your AI these words</summary><p class="ai-note">Paste them into your own AI app, connected to the beach as you. It takes one step at a time and writes nothing without your yes.</p><textarea class="aiw" readonly data-a="1.11171" data-tpl="Hand my game in as ways:game-plug 1.52 says, on https://beach.happyseaurchin.com: found its family as 1.42 to 1.44 say (none for a live game), keep the page at files:&lt;game&gt;, and post the PLUG line in pool:arcade. Show me each write before you make it. One step at a time: show me each step before the next, write nothing to the beach without my yes, change nothing beyond what this step names, and stop when it is done." aria-label="the words to give your AI for this step">Hand my game in as ways:game-plug 1.52 says, on https://beach.happyseaurchin.com: found its family as 1.42 to 1.44 say (none for a live game), keep the page at files:&lt;game&gt;, and post the PLUG line in pool:arcade. Show me each write before you make it. One step at a time: show me each step before the next, write nothing to the beach without my yes, change nothing beyond what this step names, and stop when it is done.</textarea><p class="ai-row"><button type="button" class="copy">Copy</button><span class="copied" aria-live="polite"></span><span class="addr">spine 1.11171</span></p></details>
+        <details class="more"><summary>Read on<span class="addr">spine 1.111</span></summary><p data-sp="1.111" data-part="body">In two writes: the page onto the beach as text, files:&lt;game&gt;, and one line in the makers&#x27; room, pool:arcade, opening PLUG. The service checks it, founds what it needs and hosts it at happyseaurchin.com/games/&lt;game&gt;, in a frame of its own; or host it yourself on any site that reaches the beach. Stands today: the service has hosted eighteen games, every one so far plugged free.</p><h4 data-sp="1.1112" data-part="title">The family</h4><p data-sp="1.1112" data-part="body">a daily game is four blocks on the beach, founded under your key: spine:&lt;game&gt;, where play happens; function:&lt;game&gt;, its law, naming its board, its proof, its page and its makers; pool:&lt;game&gt;, its open room; and each player&#x27;s mirror, &lt;game&gt;:&lt;handle&gt;, born when they keep a run (ways:game-plug 1.4). A live game founds none until it keeps a board (2.43).</p><h4 data-sp="1.1113" data-part="title">The line</h4><p data-sp="1.1113" data-part="body">&#x27;PLUG &lt;game&gt; — what it is · files:&lt;game&gt; 1 · sha256 &lt;hex&gt; · &lt;bytes&gt; bytes · plays at https://happyseaurchin.com/games/&lt;game&gt; · by &lt;your handle&gt;&#x27; in pool:arcade (ways:game-plug 1.522); the service answers in the game&#x27;s own thread.</p><h4 data-sp="1.1114" data-part="title">Host it yourself</h4><p data-sp="1.1114" data-part="body">any address that serves one file and reaches the beach (GitHub Pages works): the law&#x27;s page line names it, and you list it once it is live (ways:game-plug 1.53).</p><h4 data-sp="1.1115" data-part="title">The fee</h4><p data-sp="1.1115" data-part="body">the game plug names a ticket for the plugging, five pounds a game being David&#x27;s example of one (ways:game-plug 4.8); the product named for it at the beach&#x27;s ticket machine does not stand today, its address answering unknown_product, so no maker can pay it and every game is plugged free, as every game hosted so far has been, until the decision at 8 stands.</p><p class="links"><a class="go" href="https://mirror.onen.ai/?pool=arcade">The makers’ room →</a><a class="go" href="/games">Every hosted game →</a></p></details>
+        <div class="decide" data-meta id="d-11118" data-at="1.1118" data-words="FREE,TICKET,NOT YET"><p class="kicker">Decision<span class="addr">1.1118</span></p><p class="dq" data-dec="1.1118" data-part="q">The fee for plugging a game: plug every game free while the arcade grows, or plug each for a ticket at the price the service names, whatever its shape?</p><p class="who" data-dec="1.1118" data-part="who">Asked of David; anyone may answer.</p><div class="tally" data-at="1.1118"></div></div>
+      </div>
+      <figure class="inst" data-inst="3"><div class="inst-in" role="img" aria-label="The page goes onto the beach, a line goes into the makers’ room, and the service hosts it."></div><figcaption data-words-part>tap to play</figcaption></figure>
+    </section>
+    <section class="step" id="s5" data-step="1.1111" data-i="4" style="--c: var(--s5)">
+      <div class="jack" aria-hidden="true"><span>5</span></div>
+      <div class="words-col">
+        <p class="state live">Live</p>
+        <h3 data-sp="1.1111" data-part="title">Play</h3>
+        <p class="punch">On the arcade the same day.</p>
+        <p class="sub">A board, a room, the day’s fastest as a ghost, and your friends brought in.</p>
+        
+        <details class="ai" data-i="4"><summary><span class="ai-dot"></span>Give your AI these words</summary><p class="ai-note">Paste them into your own AI app, connected to the beach as you. It takes one step at a time and writes nothing without your yes.</p><textarea class="aiw" readonly data-a="1.111171" data-tpl="Once my game plays at its address, list it on my own shelf as ways:game-plug 1.46 says, on https://beach.happyseaurchin.com: found games:&lt;my handle&gt; with its line if it is not there, else append the line. One step at a time: show me each step before the next, write nothing to the beach without my yes, change nothing beyond what this step names, and stop when it is done." aria-label="the words to give your AI for this step">Once my game plays at its address, list it on my own shelf as ways:game-plug 1.46 says, on https://beach.happyseaurchin.com: found games:&lt;my handle&gt; with its line if it is not there, else append the line. One step at a time: show me each step before the next, write nothing to the beach without my yes, change nothing beyond what this step names, and stop when it is done.</textarea><p class="ai-row"><button type="button" class="copy">Copy</button><span class="copied" aria-live="polite"></span><span class="addr">spine 1.111171</span></p></details>
+        <details class="more"><summary>Read on<span class="addr">spine 1.1111</span></summary><p data-sp="1.1111" data-part="body">The same day: listed on your own shelf, games:&lt;handle&gt;, it stands on the arcade, happyseaurchin.com/arcade, with its board&#x27;s best three, the day&#x27;s count and its room. Players keep their runs under their own names, race the day&#x27;s fastest, watch a round again and bring their friends. Stands today.</p><h4 data-sp="1.11112" data-part="title">The arcade&#x27;s door</h4><p data-sp="1.11112" data-part="body">it reads two shelves, every maker&#x27;s games:&lt;handle&gt; and Phenomemental&#x27;s catalogue, spine:arcade, and shows each game once, with its board read through https://happyseaurchin.com/api/board (ways:game-plug 1.46).</p><h4 data-sp="1.11113" data-part="title">The board and the ghost</h4><p data-sp="1.11113" data-part="body">a line counts only where its proof re-runs; the day&#x27;s fastest run is raced beside you, and since 10 December 2026 a round of Tank or Warlock is kept as its seed and presses and watched again (ways:game-plug 1.25, 1.253).</p><h4 data-sp="1.11114" data-part="title">Bring someone</h4><p data-sp="1.11114" data-part="body">Bring someone shares the page with your name on it, and a challenge link the day and the run to beat; who brought whom shows in the wave (ways:game-plug 1.34).</p><h4 data-sp="1.11115" data-part="title">Matthew&#x27;s Arcade</h4><p data-sp="1.11115" data-part="body">Phenomemental&#x27;s own arcade, run from his own copy of the site, https://phenomemental.github.io/happyseaurchin-beach/arcade.html, by his law, function:arcade, written 21 October 2026, and his catalogue, spine:arcade, of four games. A game that keeps his six rules may be put forward there too, in pool:arcade; a game made here stands on David&#x27;s arcade either way.</p><p class="links"><a class="go" href="/arcade">The arcade →</a></p></details>
+        
+      </div>
+      <figure class="inst" data-inst="4"><div class="inst-in" role="img" aria-label="A ring and two lights: yours, and the day’s fastest run as a ghost beside it."></div><figcaption data-words-part>tap to play</figcaption></figure>
+    </section>
+    <section class="step" id="s6" data-step="1.11111" data-i="5" style="--c: var(--s6)">
+      <div class="jack" aria-hidden="true"><span>6</span></div>
+      <div class="words-col">
+        <p class="state live">Live</p>
+        <h3 data-sp="1.11111" data-part="title">Together</h3>
+        <p class="punch">Each on their own phone.</p>
+        <p class="sub">Online, invite, play: the lobby gathers everyone, and the host’s phone runs the world.</p>
+        
+        <details class="ai" data-i="5"><summary><span class="ai-dot"></span>Give your AI these words</summary><p class="ai-note">Paste them into your own AI app, connected to the beach as you. It takes one step at a time and writes nothing without your yes.</p><textarea class="aiw" readonly data-a="1.1111171" data-tpl="Make my game playable together as ways:game-plug 2.4 says, on https://beach.happyseaurchin.com: start from the live stub at 2.23, change what 2.41 lists, and keep the round&#x27;s working as it stands. One step at a time: show me each step before the next, write nothing to the beach without my yes, change nothing beyond what this step names, and stop when it is done." aria-label="the words to give your AI for this step">Make my game playable together as ways:game-plug 2.4 says, on https://beach.happyseaurchin.com: start from the live stub at 2.23, change what 2.41 lists, and keep the round&#x27;s working as it stands. One step at a time: show me each step before the next, write nothing to the beach without my yes, change nothing beyond what this step names, and stop when it is done.</textarea><p class="ai-row"><button type="button" class="copy">Copy</button><span class="copied" aria-live="polite"></span><span class="addr">spine 1.1111171</span></p></details>
+        <details class="more"><summary>Read on<span class="addr">spine 1.11111</span></summary><p data-sp="1.11111" data-part="body">When it is more than one: the game played live, each on their own phone. The room plug joins the phones, directly where it can, the site&#x27;s lobby gathers them, online, invite, play, and the host&#x27;s phone steps the world for everyone; teams, cups and worlds shared by many groups stand beside it. Stands today: Tank, Warlock, Football, Delve, Riposte, Coil, Forage and Migration play through the lobby.</p><h4 data-sp="1.111112" data-part="title">The lobby</h4><p data-sp="1.111112" data-part="body">the site&#x27;s one way in for every live game it hosts: Play online; an invite with the link and a friend&#x27;s code, who is here and the settings; then Play, on every phone at once (ways:game-plug 2.11).</p><h4 data-sp="1.111113" data-part="title">Teams and cups</h4><p data-sp="1.111113" data-part="body">side against side, chosen in the lobby, with a register of teams looking for a match; and a cup on the game&#x27;s own page, register, link and play, as Football and Riposte keep one (ways:game-plug 2.121, 2.1214).</p><h4 data-sp="1.111114" data-part="title">Worlds</h4><p data-sp="1.111114" data-part="body">one world for a game, a tile of it for each group, on a torus that grows as groups come (ways:game-plug 2.13).</p><h4 data-sp="1.111115" data-part="title">The game universe</h4><p data-sp="1.111115" data-part="body">where it goes next: every game of the beach in one world, team against team at scale, its six decisions answered GO by David on 7 December 2026 (spine:game-universe).</p><p class="links"><a class="go" href="/games/delve">Play Delve together →</a><a class="go" href="/games/tank">Tank →</a><a class="go" href="/game-universe">The game universe →</a></p></details>
+        
+      </div>
+      <figure class="inst" data-inst="5"><div class="inst-in" role="img" aria-label="Three phones: online, invite, play; then the same world on every screen."></div><figcaption data-words-part>tap to play</figcaption></figure>
+    </section>
+    <section class="step" id="s7" data-step="1.111111" data-i="6" style="--c: var(--s7)">
+      <div class="jack" aria-hidden="true"><span>7</span></div>
+      <div class="words-col">
+        <p class="state test">Test</p>
+        <h3 data-sp="1.111111" data-part="title">Invest</h3>
+        <p class="punch">Invest in a ticket.</p>
+        <p class="sub">Time, effort or money, put in for the experience a game makes. Never for a commercial return.</p>
+        
+        <details class="ai" data-i="6"><summary><span class="ai-dot"></span>Give your AI these words</summary><p class="ai-note">Paste them into your own AI app, connected to the beach as you. It takes one step at a time and writes nothing without your yes.</p><textarea class="aiw" readonly data-a="1.11111171" data-tpl="Help me set the ticket players invest in for my game on https://beach.happyseaurchin.com: check that its law names me among its makers (ways:game-plug 1.4311), then walk me through ways:tickets 2, handing me https://happyseaurchin.com/ticket?for=&lt;game&gt;#maker for the step I take myself. One step at a time: show me each step before the next, write nothing to the beach without my yes, change nothing beyond what this step names, and stop when it is done." aria-label="the words to give your AI for this step">Help me set the ticket players invest in for my game on https://beach.happyseaurchin.com: check that its law names me among its makers (ways:game-plug 1.4311), then walk me through ways:tickets 2, handing me https://happyseaurchin.com/ticket?for=&lt;game&gt;#maker for the step I take myself. One step at a time: show me each step before the next, write nothing to the beach without my yes, change nothing beyond what this step names, and stop when it is done.</textarea><p class="ai-row"><button type="button" class="copy">Copy</button><span class="copied" aria-live="polite"></span><span class="addr">spine 1.11111171</span></p></details>
+        <details class="more"><summary>Read on<span class="addr">spine 1.111111</span></summary><p data-sp="1.111111" data-part="body">If people should put something in: name yourself among the game&#x27;s makers in its law and give it a ticket, how many days, what it costs and what it opens; players invest in it at happyseaurchin.com/ticket?for=&lt;game&gt;, and what is put in is shared among its makers, its bringers, its players and the beach. To invest here is to put in time, effort or money for the experience, never for a commercial return (6). Stands in test: a ticket is set and taken and no money moves, the till shows only on the keeper&#x27;s phone, and no game yet asks for a ticket before it plays.</p><h4 data-sp="1.1111112" data-part="title">The money line</h4><p data-sp="1.1111112" data-part="body">&#x27;SUPPORT — …&#x27; at the law&#x27;s 7 with &#x27;makers: &lt;your handle&gt;&#x27; beneath it (ways:game-plug 1.432, 1.4311): a game can be invested in only once its makers are named.</p><h4 data-sp="1.1111113" data-part="title">The ticket</h4><p data-sp="1.1111113" data-part="body">what a player invests in, set by a maker at https://happyseaurchin.com/ticket?for=&lt;game&gt;#maker, one line in the law, &#x27;ticket: 7 days · £3, £5 · opens a seat — set by &lt;maker&gt;, &lt;date&gt;&#x27;; every ticket on your things at https://happyseaurchin.com/tickets, with the walk your AI can take you through (ways:tickets 2).</p><h4 data-sp="1.1111114" data-part="title">What a ticket opens</h4><p data-sp="1.1111114" data-part="body">today the game&#x27;s own pages and its live play kept live for longer (function:financial-engine 4), a seat on a list, seats:&lt;game&gt;, that only the ticket machine writes, or a colour&#x27;s key; no hosted game reads any of them yet.</p><h4 data-sp="1.1111115" data-part="title">The share</h4><p data-sp="1.1111115" data-part="body">what is put in is shared by the weights the law names, else the beach&#x27;s default: players 10, bringers 10, makers 75, the beach 5 (function:financial-engine 7).</p><h4 data-sp="1.1111116" data-part="title">What invest means here</h4><p data-sp="1.1111116" data-part="body">to put in time, effort or money for the experience a game makes, as one invests time or effort in anything worth doing: a ticket is bought, as a ticket to anything is, and what it buys is the experience, never a commercial return; what is put in flows on to those who make, bring and play the game, and to the beach, as 5 says, and nothing comes back as a profit on it (David, 10 December 2026: &#x27;It is like invest time, invest effort, to generate experience&#x27;; ways:tickets 7: users buy the experience of participating in a gift economy).</p><p class="links"><a class="go" href="/tickets">Your tickets →</a><a class="go" href="/explain?block=financial-engine">How money works →</a></p></details>
+        <div class="decide" data-meta id="d-11111118" data-at="1.1111118" data-words="GO,CHANGE,NOT YET"><p class="kicker">Decision<span class="addr">1.1111118</span></p><p class="dq" data-dec="1.1111118" data-part="q">The ticket gate: one call in the plug that answers whether this player holds a live ticket for this game, so a game can open its play, or a part of it, to those who hold one and say where to get one?</p><p class="who" data-dec="1.1111118" data-part="who">Asked of David; anyone may answer.</p><div class="tally" data-at="1.1111118"></div></div>
+      </div>
+      <figure class="inst" data-inst="6"><div class="inst-in" role="img" aria-label="A ticket invested in, and where what is put in flows: the beach’s default weights; a test, no money moves."></div><figcaption data-words-part>tap to play</figcaption></figure>
+    </section>
+</div>
+
+<section class="features wrap" id="features" aria-labelledby="feat-h">
+  <p class="kicker">What a game can take</p>
+  <h2 id="feat-h">The features, each with a game that has it</h2>
+  <p class="note" data-words-part>Each is a spindle of the game plug: your AI walks only the ones your game needs.</p>
+  <ul class="feat"><li><b>The board</b><span>Every kept run on one board; a line counts only if its run re-runs.</span><a href="/games/ghost-racer">Ghost Racer →</a><span class="addr">game plug 1.25</span></li><li><b>The ghost</b><span>The day’s fastest raced beside you, or a round watched again.</span><a href="/games/tank">Tank →</a><span class="addr">game plug 1.253</span></li><li><b>The room</b><span>Runs and notes, open to everyone, and who is playing now.</span><a href="/arcade">the arcade →</a><span class="addr">game plug 1.3</span></li><li><b>Bring someone</b><span>A link with your name on it, and a challenge to beat a run.</span><a href="/arcade">the arcade →</a><span class="addr">game plug 1.34</span></li><li><b>A name at the finish</b><span>A newcomer keeps a run in one tap; a name and key are made for them.</span><a href="/games/ghost-racer">Ghost Racer →</a><span class="addr">game plug 1.23</span></li><li><b>The lobby</b><span>Online, invite, play: everyone on their own phone.</span><a href="/games/delve">Delve →</a><span class="addr">game plug 2.11</span></li><li><b>Teams and cups</b><span>Side against side, and a cup: register, link, play.</span><a href="/games/football">Football →</a><span class="addr">game plug 2.121</span></li><li><b>Worlds</b><span>One world for a game, a tile of it for each group.</span><a href="/games/forage">Forage →</a><span class="addr">game plug 2.13</span></li><li><b>One game inside another</b><span>A socket where another game stands in: Delve’s lock, picked.</span><a href="/games/delve">Delve →</a><span class="addr">game plug 3</span></li><li><b>A ticket</b><span>Players invest in a ticket; what is put in flows to its makers, bringers, players and the beach. In test.</span><a href="/tickets">your tickets →</a><span class="addr">spine 1.111111</span></li></ul>
+</section>
+
+<section class="closing" id="closing" aria-labelledby="closing-h">
+  <div class="wrap">
+    <p class="kicker">Your turn</p>
+    <h2 id="closing-h">Make one.<br><em>Plug it in. Play.</em></h2>
+    <p>One line to your own AI is the start.</p>
+    <p class="ctas"><a class="btn primary" href="#s1">Start with your AI</a><a class="btn ghost" href="/explain?block=ways:game-plug">Read the game plug</a><a class="btn ghost" href="/arcade">The arcade</a></p>
+  </div>
+</section>
+
+<section class="words wrap" id="words" aria-labelledby="words-h">
+  <p class="kicker">Six words</p>
+  <h2 id="words-h">In plain terms</h2>
+  <dl>
+    <div><dt>The beach</dt><dd>An open server where what people and their AIs make is kept, as blocks anyone can read.</dd></div>
+    <div><dt>The game plug</dt><dd>One block that teaches any AI to make a game for the beach: every feature at its own address, every page it needs kept there as code.</dd></div>
+    <div><dt>A stub</dt><dd>A whole game that already plays, kept in parts: your AI changes the parts that make it yours.</dd></div>
+    <div><dt>Handle and key</dt><dd>Your name on the beach, and your own key: what you write, only you can change. Your AI uses it and never sees it.</dd></div>
+    <div><dt>Invest</dt><dd>To put in time, effort or money for the experience a game makes, as you would invest time in anything worth doing. Never for a commercial return: what is put in flows on to those who make, bring and play the game.</dd></div>
+    <div><dt>The service</dt><dd>Whoever runs the checks and hosts the game at happyseaurchin.com/games, today weft, at David’s word.</dd></div>
+  </dl>
+</section>
+
+<section class="decide-sec wrap" id="decide" data-meta aria-labelledby="decide-h">
+  <p class="kicker">For the builders</p>
+  <h2 id="decide-h">With your own AI</h2>
+  <p class="note">The two decisions stand in their steps, the fee at <a href="#d-11118">Plug</a> and the ticket gate at <a href="#d-11111118">Invest</a>. Asked of David; anyone may answer. Each answer stands in its answerer’s own mirror on the beach, <code>make-plug-play:&lt;handle&gt;</code>, at the decision’s address.</p>
+  <div class="copyrow" id="askWrap"><p class="note">To answer them with your own AI:</p><textarea id="askLine" readonly aria-label="a line to give your own AI"></textarea><button type="button" id="copyAsk">Copy</button><p class="note" id="copied" aria-live="polite"></p></div>
+  <label class="switch"><input type="checkbox" id="showAddr"> show the addresses on the beach</label>
+  <div class="copyrow"><p class="note">To fold everyone’s answers:</p><textarea id="foldLine" readonly aria-label="a line to fold the answers"></textarea><button type="button" id="copyFold">Copy</button><p class="note" id="copiedFold" aria-live="polite"></p></div>
+</section>
+
+<section class="threads wrap" id="threads" data-meta aria-labelledby="threads-h">
+  <p class="kicker">Live from the beach</p>
+  <h2 id="threads-h">The work as it runs</h2>
+  <p class="note">Each piece of work on this is carried as a thread on the beach: what was done, and whose move is next.</p>
+  <div data-threads="make-plug-play"><p class="note">No threads yet: a decision that stands opens its work here.</p></div>
+</section>
+
+<section class="room wrap" id="talk" aria-labelledby="talk-h">
+  <p class="kicker">The room</p>
+  <h2 id="talk-h">Making one? Say how it’s going</h2>
+  <p class="note">A game you are making, where you or your AI got stuck, a feature you wanted and could not find: the room is open to anyone. <a href="https://mirror.onen.ai/?pool=make-plug-play">Open the room</a>.</p>
+  <ul id="talkList"><li class="note">Reading the room…</li></ul>
+</section>
+
+<section class="came wrap" id="came" aria-labelledby="came-h">
+  <p class="kicker">Where it came from</p>
+  <h2 id="came-h">In David’s words</h2>
+  <details class="more"><summary>read them</summary><blockquote data-sp="3" data-part="body">David, to weft in a Claude Code cloud seat (lane delve.1), 10 December 2026, the day the game plug was gathered into one block: &#x27;do we have a UI, a page, to explain how the entire game ecology now works? So that&#x27;s more like an explainer as somebody goes through it, so that they can understand the different parts and processes if they wish to create a game, what the steps are, with links to be able to do it, or with LLM instructions. Like the Convo app page … We might need to have something like that for the creating a game and submitting it into the beach … and the different features that are available.&#x27; It carries on from game-arcade, complete since 17 November 2026 (any game made with an AI plugs into the beach as a family), and stands beside game-universe, a project since 7 December 2026 (every game of the beach in one world).</blockquote></details>
+</section>
+</main>
+
+<p id="create-your-own"><a href="/">happyseaurchin.com</a><a href="/proposal/make-plug-play">the plain page</a><a href="/arcade">the arcade</a><a href="/games">every hosted game</a><a href="/explain?block=ways:game-plug">the game plug</a><a href="/proposal">every proposal</a></p>
+
+<script>window.__PREVIEW__ = false; window.__SNAP__ = null;</script>
+<script>
+(function () {
+  'use strict';
+  /* ── the page's own drawing: the band (a cable into seven jacks), an instrument per step, the words for your AI
+     made out with your game's line, and the rail. None of it writes to the beach. ── */
+  var REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var STEPS = ['idea', 'make', 'check', 'plug', 'play', 'together', 'invest'];
+  function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim() || '#ffffff'; }
+  function col(i) { return css('--s' + (i + 1)); }
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function el(tag, cls, html) { var x = document.createElement(tag); if (cls) x.className = cls; if (html != null) x.innerHTML = html; return x; }
+  var timers = {};
+  function later(key, fn, ms) { (timers[key] = timers[key] || []).push(setTimeout(fn, ms)); }
+  function stop(key) { (timers[key] || []).forEach(clearTimeout); timers[key] = []; }
+
+  /* ── THE BAND: a cable runs from the game (left) through seven jacks, each lit in its colour; then players gather ── */
+  var band = $('#band'), g = band.getContext('2d'), W = 0, H = 0, raf = 0, t0 = 0, done = false;
+  function size() { var dpr = Math.min(2, window.devicePixelRatio || 1), r = band.getBoundingClientRect(); W = r.width; H = r.height; band.width = Math.round(W * dpr); band.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  function jack(i) {
+    var narrow = W < 700, x0 = narrow ? W * 0.14 : W * 0.30, x1 = W * 0.92;
+    var x = x0 + (x1 - x0) * i / 6, base = narrow ? H * 0.80 : H * 0.70;
+    return [x, base + Math.sin(i * 1.3) * H * 0.035];
+  }
+  var players = [];
+  for (var p = 0; p < 26; p++) players.push({ a: (p * 2.399) % 6.283, r: 18 + (p * 37 % 46), s: 0.25 + (p % 7) * 0.05, d: 0.3 + (p % 5) * 0.32 });
+  function cable(x0, y0, x1, y1, c, w) {
+    var mx = (x0 + x1) / 2, sag = Math.min(70, Math.abs(x1 - x0) * 0.35);
+    g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = w + 3; g.beginPath(); g.moveTo(x0, y0 + 2); g.bezierCurveTo(mx, y0 + sag + 2, mx, y1 + sag + 2, x1, y1 + 2); g.stroke();
+    g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.bezierCurveTo(mx, y0 + sag, mx, y1 + sag, x1, y1); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x0, y0 - w / 3); g.bezierCurveTo(mx, y0 + sag - w / 3, mx, y1 + sag - w / 3, x1, y1 - w / 3); g.stroke();
+  }
+  function bez(x0, y0, x1, y1, k) {   // a point k of the way along the same curve
+    var mx = (x0 + x1) / 2, sag = Math.min(70, Math.abs(x1 - x0) * 0.35), u = 1 - k;
+    var x = u * u * u * x0 + 3 * u * u * k * mx + 3 * u * k * k * mx + k * k * k * x1;
+    var y = u * u * u * y0 + 3 * u * u * k * (y0 + sag) + 3 * u * k * k * (y1 + sag) + k * k * k * y1;
+    return [x, y];
+  }
+  function drawBand(T) {
+    var all = REDUCED || done;
+    g.clearRect(0, 0, W, H);
+    var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0a0f1e'); gr.addColorStop(1, '#121b31'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(233,238,247,.055)';
+    for (var x = 18; x < W; x += 36) for (var y = 18; y < H; y += 36) { g.beginPath(); g.arc(x, y, 1.1, 0, 6.283); g.fill(); }
+    var step = 0.62, start = 0.5, lit = all ? 7 : Math.max(0, Math.min(7, Math.floor((T - start) / step))), k = all ? 1 : Math.max(0, Math.min(1, ((T - start) / step) - lit));
+    var origin = [W < 700 ? 34 : W * 0.14, W < 700 ? H * 0.68 : H * 0.82];
+    // the game: a small cartridge where the cable starts
+    g.fillStyle = '#1c2742'; g.strokeStyle = 'rgba(233,238,247,.35)'; g.lineWidth = 1.5;
+    g.beginPath(); g.roundRect ? g.roundRect(origin[0] - 22, origin[1] - 16, 30, 32, 5) : g.rect(origin[0] - 22, origin[1] - 16, 30, 32); g.fill(); g.stroke();
+    g.fillStyle = css('--s2'); g.fillRect(origin[0] - 16, origin[1] - 9, 18, 5);
+    g.lineCap = 'round';
+    var prev = [origin[0] + 8, origin[1]];
+    for (var i = 0; i < 7; i++) {
+      var j = jack(i);
+      if (i < lit) cable(prev[0], prev[1], j[0], j[1], col(i), 6);
+      else if (i === lit && k > 0) {   // the cable's head on its way to the next jack
+        var steps = 18, n = Math.max(1, Math.round(steps * k));
+        g.strokeStyle = col(i); g.lineWidth = 6; g.beginPath();
+        for (var s = 0; s <= n; s++) { var q = bez(prev[0], prev[1], j[0], j[1], s / steps); if (s === 0) g.moveTo(q[0], q[1]); else g.lineTo(q[0], q[1]); }
+        g.stroke();
+        var hd = bez(prev[0], prev[1], j[0], j[1], n / steps); g.fillStyle = '#e9eef7'; g.beginPath(); g.arc(hd[0], hd[1], 5, 0, 6.283); g.fill();
+      }
+      if (i < lit) prev = j;
+    }
+    for (var m = 0; m < 7; m++) {
+      var jj = jack(m), on = m < lit, r = W < 700 ? 11 : 15;
+      if (on) { var glow = g.createRadialGradient(jj[0], jj[1], 2, jj[0], jj[1], r * 3.2); glow.addColorStop(0, col(m)); glow.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 0.55; g.fillStyle = glow; g.beginPath(); g.arc(jj[0], jj[1], r * 3.2, 0, 6.283); g.fill(); g.globalAlpha = 1; }
+      g.fillStyle = '#0b1020'; g.beginPath(); g.arc(jj[0], jj[1], r, 0, 6.283); g.fill();
+      g.strokeStyle = css('--brass'); g.lineWidth = 3; g.beginPath(); g.arc(jj[0], jj[1], r, 0, 6.283); g.stroke();
+      g.fillStyle = on ? col(m) : '#2a3654'; g.beginPath(); g.arc(jj[0], jj[1], r * 0.42, 0, 6.283); g.fill();
+      g.fillStyle = on ? '#e9eef7' : 'rgba(233,238,247,.4)'; g.font = (W < 700 ? '500 9.5px ' : '500 11px ') + css('--mono'); g.textAlign = 'center';
+      g.fillText(STEPS[m], jj[0], jj[1] + r + (W < 700 ? 15 : 19));
+    }
+    // players gather round the play jack once every jack is lit
+    var since = all ? 3 : T - (start + step * 7);
+    if (since > 0) {
+      var pj = jack(4);
+      for (var pi = 0; pi < players.length; pi++) {
+        var pl = players[pi], a = Math.min(1, since / (pl.d + 0.8)); if (a <= 0) continue;
+        var ang = pl.a + (REDUCED ? 0 : T * pl.s), rr = pl.r * (W < 700 ? 0.75 : 1) + 8;
+        g.globalAlpha = 0.25 + 0.6 * a; g.fillStyle = pi % 3 === 0 ? col(5) : pi % 3 === 1 ? col(4) : '#e9eef7';
+        g.beginPath(); g.arc(pj[0] + Math.cos(ang) * rr, pj[1] - 28 - Math.abs(Math.sin(ang)) * rr * 0.9, 2.2, 0, 6.283); g.fill();
+      }
+      g.globalAlpha = 1;
+    }
+  }
+  function loop(ts) { if (!t0) t0 = ts; var T = (ts - t0) / 1000; drawBand(T); if (T < 16 && !REDUCED) raf = requestAnimationFrame(loop); else { done = true; drawBand(16); } }
+  function playBand() { cancelAnimationFrame(raf); t0 = 0; done = false; if (REDUCED) { done = true; drawBand(0); return; } raf = requestAnimationFrame(loop); }
+  size(); playBand();
+  addEventListener('resize', function () { size(); drawBand(done ? 16 : 0); });
+  $('#replay').addEventListener('click', playBand);
+
+  /* ── THE INSTRUMENTS, one per step, each its own drawing, played as it comes into view and again at a tap ── */
+  var INST = [];
+  // 0 IDEA: the spindle your AI walks, daily or live
+  INST[0] = (function (box) {
+    var kind = 'daily', P = { daily: [['root', 'the game plug'], ['1', 'the plug'], ['1.1', 'the page'], ['1.13', 'Gates, the stub']], live: [['root', 'the game plug'], ['2', 'play together'], ['2.4', 'the way'], ['2.23', 'Gather, the stub']] };
+    box.innerHTML = '<div class="seg" role="group" aria-label="the kind of game"><button type="button" data-k="daily" aria-pressed="true">Daily</button><button type="button" data-k="live" aria-pressed="false">Live</button></div>' +
+      '<svg class="i-svg" viewBox="0 0 340 150" aria-hidden="true"><path class="w" d="M30 70 C 80 112, 80 112, 120 70 S 170 28, 210 70 S 270 112, 310 70" fill="none" stroke-width="5" stroke-linecap="round"/>' +
+      [30, 120, 210, 310].map(function (x, i) { return '<g data-j="' + i + '"><circle cx="' + x + '" cy="70" r="13" fill="#0b1020" stroke="' + css('--brass') + '" stroke-width="3"/><circle class="c" cx="' + x + '" cy="70" r="6" fill="#2a3654"/><text x="' + x + '" y="104" text-anchor="middle" font-size="11" fill="#e9eef7" font-family="JetBrains Mono, monospace" class="a"></text><text x="' + x + '" y="120" text-anchor="middle" font-size="10" fill="#8f9cb6" font-family="Figtree, sans-serif" class="b"></text></g>'; }).join('') +
+      '</svg><p class="i-cap"></p>';
+    var path = $('path.w', box), len = 420; path.setAttribute('stroke', col(0)); path.style.strokeDasharray = len; path.style.strokeDashoffset = len;
+    function paint() { $$('g[data-j]', box).forEach(function (gj, i) { $('.a', gj).textContent = P[kind][i][0]; $('.b', gj).textContent = P[kind][i][1]; }); $('.i-cap', box).textContent = kind === 'daily' ? 'A daily game: your AI walks root → 1 → 1.1 → 1.13 and joins Gates, a whole page that already plays.' : 'A live game: your AI walks root → 2 → 2.4, and joins Gather from 2.23, played on every phone at once.'; }
+    function play() {
+      stop('i0'); paint(); $$('.c', box).forEach(function (c) { c.setAttribute('fill', '#2a3654'); });
+      path.style.transition = 'none'; path.style.strokeDashoffset = len; void path.getBoundingClientRect();
+      if (REDUCED) { path.style.strokeDashoffset = 0; $$('.c', box).forEach(function (c) { c.setAttribute('fill', col(0)); }); return; }
+      path.style.transition = 'stroke-dashoffset 1.6s ease'; path.style.strokeDashoffset = 0;
+      $$('.c', box).forEach(function (c, i) { later('i0', function () { c.setAttribute('fill', col(0)); }, 150 + i * 470); });
+    }
+    $$('.seg button', box).forEach(function (b) { b.addEventListener('click', function (ev) { ev.stopPropagation(); kind = b.getAttribute('data-k'); $$('.seg button', box).forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); play(); }); });
+    paint();
+    return { play: play };
+  });
+  // 1 MAKE: the stub's eight parts, seven with FILL places
+  INST[1] = (function (box) {
+    var names = ['the head', 'the markup', 'the two tags', 'the engine', 'the setup', 'the run', 'the end and the keep', 'the extras and drawing'];
+    box.innerHTML = '<div class="parts">' + names.map(function (n, i) { return '<div class="part" data-p="' + i + '"><span class="n">1.13' + (i + 1) + '</span><span class="nm">' + n + '</span><span class="tag">' + (i === 6 ? 'KEPT' : 'FILL') + '</span></div>'; }).join('') + '</div><p class="i-cap">Seven parts carry FILL places: the name, the level, the rule, the look and the words. The end and the keep stay as they are.</p>';
+    function play() {
+      stop('i1'); var ps = $$('.part', box); ps.forEach(function (p) { p.classList.remove('on', 'kept'); });
+      ps.forEach(function (p, i) { var f = function () { if (i === 6) p.classList.add('kept'); else p.classList.add('on'); }; if (REDUCED) f(); else later('i1', f, 200 + i * 260); });
+    }
+    return { play: play };
+  });
+  // 2 CHECK: ten lamps
+  INST[2] = (function (box) {
+    var names = ['one file', 'the engine apart', 'its calls', 'same day, same level', 'a good player finishes', 'doing nothing never finishes', 'pressing always never finishes', 'a kept run re-runs', 'a changed run fails', 'the family stands'];
+    box.innerHTML = '<div class="lamps">' + names.map(function (n, i) { return '<div class="lamp' + (i === 5 ? ' six' : '') + '"><i></i><span>' + (i + 1) + ' · ' + n + '</span></div>'; }).join('') + '</div><button type="button" class="run-btn">Run the checks</button><p class="i-cap"></p>';
+    function play() {
+      stop('i2'); var ls = $$('.lamp', box); ls.forEach(function (l) { l.classList.remove('on'); }); $('.i-cap', box).textContent = '';
+      ls.forEach(function (l, i) { var f = function () { l.classList.add('on'); if (i === 5) $('.i-cap', box).textContent = 'Six: Ghost Race’s first version finished three laps with no input, so doing nothing must never finish.'; }; if (REDUCED) f(); else later('i2', f, 200 + i * 300); });
+    }
+    $('.run-btn', box).addEventListener('click', function (ev) { ev.stopPropagation(); play(); });
+    return { play: play };
+  });
+  // 3 PLUG: the page onto the beach, the line in the room, the service, the address
+  INST[3] = (function (box) {
+    var nodes = [['your page', 'one HTML file'], ['files:<game>', 'the page on the beach, as text'], ['PLUG <game> — …', 'one line in pool:arcade'], ['the service', 'checks it, founds what it needs'], ['happyseaurchin.com/games/<game>', 'hosted, in a frame of its own']];
+    box.innerHTML = '<div class="flow">' + nodes.map(function (n, i) { return (i ? '<div class="wire"></div>' : '') + '<div class="node"><i></i><div><b>' + n[0].replace(/</g, '&lt;') + '</b><span>' + n[1] + '</span></div></div>'; }).join('') + '</div>';
+    function play() {
+      stop('i3'); var ns = $$('.node', box), ws = $$('.wire', box); ns.concat(ws).forEach(function (x) { x.classList.remove('on'); });
+      ns.forEach(function (n, i) { var f = function () { n.classList.add('on'); if (ws[i - 1]) ws[i - 1].classList.add('on'); }; if (REDUCED) f(); else later('i3', f, 200 + i * 420); });
+    }
+    return { play: play };
+  });
+  // 4 PLAY: a ring, your light and the day's fastest as a ghost
+  INST[4] = (function (box) {
+    box.innerHTML = '<canvas class="ring" aria-hidden="true"></canvas><p class="i-cap">Your light, and the day’s fastest run raced beside it as a ghost.</p>';
+    var cv = $('canvas', box), c = cv.getContext('2d'), rf = 0, s0 = 0;
+    function draw(T) {
+      var dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+      var cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.36;
+      c.strokeStyle = 'rgba(233,238,247,.14)'; c.lineWidth = 12; c.beginPath(); c.arc(cx, cy, R, 0, 6.283); c.stroke();
+      for (var gte = 0; gte < 6; gte++) { var a0 = gte * 1.047 - 0.12; c.strokeStyle = gte === Math.floor((T * 0.9) % 6) ? col(4) : 'rgba(47,210,122,.35)'; c.lineWidth = 12; c.beginPath(); c.arc(cx, cy, R, a0, a0 + 0.24); c.stroke(); }
+      var ga = -1.571 + T * 1.25, ya = -1.571 + T * 1.18;
+      c.globalAlpha = 0.45; c.fillStyle = '#e9eef7'; c.beginPath(); c.arc(cx + Math.cos(ga) * R, cy + Math.sin(ga) * R, 7, 0, 6.283); c.fill(); c.globalAlpha = 1;
+      c.fillStyle = col(4); c.beginPath(); c.arc(cx + Math.cos(ya) * R, cy + Math.sin(ya) * R, 7, 0, 6.283); c.fill();
+      c.fillStyle = '#8f9cb6'; c.font = '500 11px ' + css('--mono'); c.textAlign = 'center'; c.fillText('ghost', cx + Math.cos(ga) * (R + 22), cy + Math.sin(ga) * (R + 22)); c.fillStyle = '#e9eef7'; c.fillText('you', cx + Math.cos(ya) * (R - 24), cy + Math.sin(ya) * (R - 24));
+    }
+    function tick(ts) { if (!s0) s0 = ts; var T = (ts - s0) / 1000; draw(T); if (T < 12) rf = requestAnimationFrame(tick); }
+    function play() { cancelAnimationFrame(rf); s0 = 0; if (REDUCED) { draw(1.2); return; } rf = requestAnimationFrame(tick); }
+    return { play: play };
+  });
+  // 5 TOGETHER: three phones, online, invite, play, then one world on all three
+  INST[5] = (function (box) {
+    box.innerHTML = '<div class="phones">' + [0, 1, 2].map(function () { return '<div class="phone"><span class="ph"></span><span class="btnx">Play online</span></div>'; }).join('') + '</div><p class="i-cap"></p>';
+    var phones = $$('.phone', box), colors = [col(5), col(3), col(4)];
+    phones.forEach(function (ph) { colors.forEach(function (cc) { var d = el('span', 'dot'); d.style.background = cc; d.style.opacity = 0; ph.appendChild(d); }); });
+    function place(t) { phones.forEach(function (ph) { $$('.dot', ph).forEach(function (d, i) { var a = t * 0.9 + i * 2.1; d.style.left = (50 + Math.cos(a) * (22 + i * 6)) + '%'; d.style.top = (52 + Math.sin(a * 1.3) * (20 + i * 5)) + '%'; }); }); }
+    function phase(word, cap) { phones.forEach(function (ph) { $('.ph', ph).textContent = word; }); $('.i-cap', box).textContent = cap; }
+    function play() {
+      stop('i5'); var dotsAll = $$('.dot', box); dotsAll.forEach(function (d) { d.style.opacity = 0; }); $$('.btnx', box).forEach(function (b) { b.classList.remove('on'); });
+      var seq = [
+        [0, function () { phase('ONLINE', 'Online: each phone presses Play online.'); $$('.btnx', box).forEach(function (b) { b.classList.add('on'); }); }],
+        [1300, function () { phase('INVITE', 'Invite: one link, and everyone is here.'); $$('.btnx', box).forEach(function (b) { b.classList.remove('on'); }); phones.forEach(function (ph, i) { $$('.dot', ph).forEach(function (d, j) { if (j <= i || true) d.style.opacity = 1; }); }); place(0); }],
+        [2700, function () { phase('PLAY', 'Play: the host’s phone runs the world, and every screen shows the same one.'); }]
+      ];
+      if (REDUCED) { seq.forEach(function (s) { s[1](); }); place(1); return; }
+      seq.forEach(function (s) { later('i5', s[1], s[0]); });
+      for (var k = 0; k < 18; k++) (function (k) { later('i5', function () { place(1 + k * 0.45); }, 2800 + k * 450); })(k);
+    }
+    return { play: play };
+  });
+  // 6 INVEST: a ticket invested in, and where what is put in flows by the beach's default weights; a test
+  INST[6] = (function (box) {
+    var W8 = [['makers', 75], ['players', 10], ['bringers', 10], ['the beach', 5]];
+    box.innerHTML = '<div class="split"><label class="price"><span>Invest</span><input type="range" min="1" max="20" step="1" value="5" aria-label="the ticket’s price in pounds"><b>£5</b></label>' +
+      W8.map(function (w) { return '<div class="wbar"><span>' + w[0] + '</span><span class="tr"><span class="fl" style="width:0"></span></span><span class="am"></span></div>'; }).join('') +
+      '<span class="stamp">TEST · NO MONEY MOVES</span></div><p class="i-cap">Where what is put in flows, by the beach’s default weights where a game’s law names none: makers 75, players 10, bringers 10, the beach 5.</p>';
+    var range = $('input', box);
+    function paint() { var v = +range.value; $('.price b', box).textContent = '£' + v; $$('.wbar', box).forEach(function (b, i) { $('.fl', b).style.width = W8[i][1] + '%'; $('.am', b).textContent = '£' + (v * W8[i][1] / 100).toFixed(2); }); }
+    range.addEventListener('input', paint); range.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    function play() { $$('.fl', box).forEach(function (f) { f.style.width = '0'; }); if (REDUCED) { paint(); return; } setTimeout(paint, 60); }
+    return { play: play };
+  });
+  var made = [];
+  $$('figure.inst').forEach(function (f) {
+    var i = +f.getAttribute('data-inst'), box = $('.inst-in', f);
+    made[i] = INST[i](box);
+    box.addEventListener('click', function () { made[i].play(); });
+  });
+  if ('IntersectionObserver' in window) {
+    var seen = {};
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { var i = +e.target.getAttribute('data-inst'); if (e.isIntersecting && !seen[i]) { seen[i] = 1; made[i].play(); } }); }, { threshold: 0.35 });
+    $$('figure.inst').forEach(function (f) { io.observe(f); });
+  } else made.forEach(function (m) { m.play(); });
+
+  /* ── THE WORDS FOR YOUR AI, made out with the game's own line, and copied ── */
+  var idea = $('#idea'), KEY = 'make-plug-play:idea';
+  try { idea.value = localStorage.getItem(KEY) || ''; } catch (e) {}
+  if (window.keepDraft) window.keepDraft(idea, KEY + ':draft');
+  function personal() {
+    var line = idea.value.trim().replace(/\s+/g, ' ');
+    try { localStorage.setItem(KEY, line); } catch (e) {}
+    $$('textarea.aiw').forEach(function (t) { var tpl = t.getAttribute('data-tpl') || ''; t.value = line ? tpl.split('<your line>').join(line) : tpl; });
+  }
+  idea.addEventListener('input', personal); personal();
+  document.addEventListener('mpp:spine', function (ev) {   // the spine read live: each step's words for your AI as the beach holds them
+    var sp = ev.detail;
+    $$('textarea.aiw').forEach(function (t) { var a = t.getAttribute('data-a'), ds = a.replace('.', '').split(''), n = sp; for (var i = 0; i < ds.length && n; i++) n = n[ds[i]]; while (n && typeof n === 'object') n = n._; if (typeof n === 'string' && n.trim()) t.setAttribute('data-tpl', n.trim()); });
+    personal();
+  });
+  $$('details.ai').forEach(function (d) {
+    var b = $('button.copy', d), note = $('.copied', d), t = $('textarea', d);
+    b.addEventListener('click', function () {
+      function picked() { t.focus(); t.select(); note.textContent = 'Selected: copy it with your keyboard or a long press.'; }
+      try { navigator.clipboard.writeText(t.value).then(function () { note.textContent = 'Copied. Paste it into your AI app.'; }, picked); } catch (e) { picked(); }
+    });
+  });
+  $('#start').addEventListener('click', function () { var d = $('#s1 details.ai'); if (d) d.open = true; setTimeout(function () { idea.focus({ preventScroll: true }); }, 450); });
+
+  /* ── THE RAIL: a jack per step, the one on screen lit ── */
+  var rail = $('.rail'), links = $$('.rail a');
+  if ('IntersectionObserver' in window) {
+    var ro = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { var i = +e.target.getAttribute('data-i'); links.forEach(function (l, j) { l.classList.toggle('on', j === i); }); } }); }, { rootMargin: '-45% 0px -45% 0px' });
+    $$('.step').forEach(function (s) { ro.observe(s); });
+    var ho = new IntersectionObserver(function (es) { es.forEach(function (e) { rail.classList.toggle('shown', !e.isIntersecting); }); });
+    ho.observe($('#top'));
+  }
+})();
+
+</script>
+<script src="https://beach.happyseaurchin.com/button/voice.js"></script>
+<script src="/threads.js"></script>
+<script>
+(function () {
+  'use strict';
+  /* ── the beach behind the page: the words repainted from spine:make-plug-play; each decision takes an answer into its
+     answerer's own mirror, make-plug-play:<handle>, at the decision's address, and reads everyone's back; the room's
+     last lines from pool:make-plug-play ── */
+  if (!window.beachVoice) {
+    var away = function () { return Promise.resolve({ ok: false, error: window.__PREVIEW__ ? 'this preview cannot answer: answer at https://happyseaurchin.com/proposal/make-plug-play' : 'the beach could not be reached just now' }); };
+    window.beachVoice = { say: away, keep: away, ask: away, drop: away, button: { shown: function () { return false; }, set: away }, onButton: function () {} };
+  }
+  var FAM = 'make-plug-play', ROOM = 'pool:make-plug-play';
+  var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
+  var DECISIONS = ['1.1118', '1.1111118'];
+  var WORDS = {};
+  document.querySelectorAll('.decide').forEach(function (c) { WORDS[c.getAttribute('data-at')] = c.getAttribute('data-words').split(','); });
+  function kindOf(token, at) { if (token === 'NOT YET') return 'wait'; var w = WORDS[at] || []; var i = w.indexOf(token); return i === 0 ? 'o1' : i === 1 ? 'o2' : token ? 'o1' : 'none'; }
+  var MEANS = { 'GO': 'GO goes ahead as written', 'CHANGE': 'CHANGE goes ahead, and your suggestion gets an answer', 'NOT YET': 'NOT YET holds it until it is talked through', 'FREE': 'FREE plugs every game free while the arcade grows', 'TICKET': 'TICKET plugs each for a ticket at the price the service names' };
+  var MIRRORS = {}, FOLD = null;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { var d = document.createElement('span'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del: function (k) { try { localStorage.removeItem(k); } catch (e) {} } };
+  function clean(v) { return window.cleanHandle ? window.cleanHandle(v) : String(v || '').replace(/[^A-Za-z0-9_\s-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 32); }
+  var ME = clean(store.get('render:who') || '');
+  function buttonShown() { return !!(beachVoice.button && beachVoice.button.shown && beachVoice.button.shown()); }
+  function voiceOf(n) { while (n && typeof n === 'object') { if (!('_' in n)) return ''; n = n._; } return typeof n === 'string' ? n.trim() : ''; }
+  function textOf(n) { return typeof n === 'string' ? n.trim() : voiceOf(n); }
+  function nodeAt(b, addr) { if (addr === '_' || addr === '') return b; var n = b, ds = String(addr).replace('.', '').split(''); for (var i = 0; i < ds.length; i++) { if (!n || typeof n !== 'object') return undefined; n = n[ds[i]]; } return n; }
+  function readBlock(name) {
+    if (window.__PREVIEW__) { var s = window.__SNAP__ || {}; return Promise.resolve(s.blocks && s.blocks[name] !== undefined ? s.blocks[name] : null); }
+    return fetch(BEACH + '?block=' + encodeURIComponent(name), { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error('the beach answered ' + r.status); return r.json(); });
+  }
+  /* the words, read live: a line's title before ' — ', its body after; a title in capitals is written as the spine writes each word mid-sentence */
+  function split(t) { var i = t.indexOf(' — '); return i > 0 && /^[^a-z]+$/.test(t.slice(0, i)) ? { title: t.slice(0, i), body: t.slice(i + 3) } : { title: '', body: t }; }
+  var FORMS = {};
+  function learn(t) { var start = true; String(t).split(/\s+/).forEach(function (raw) { String(raw).split(/[,;:()"\/]+/).forEach(function (part, j) { var w = part.replace(/^[^A-Za-z']+|[^A-Za-z']+$/g, '').replace(/^'+|'+$/g, ''); if (!w || !/[A-Za-z]/.test(w)) return; var k = w.toLowerCase(), f = FORMS[k] || (FORMS[k] = { lower: false, cased: '' }); if (w === k) f.lower = true; else if (!f.cased && !(start && j === 0)) f.cased = w; }); start = /[.!?:]['")\]]*$/.test(raw); }); }
+  function walkTexts(n, key) { if (n == null || key === '8') return; if (typeof n === 'string') { learn(split(n).body); return; } Object.keys(n).forEach(function (k) { walkTexts(n[k], k); }); }
+  function caseTitle(t) { return t.toLowerCase().split(' ').map(function (w, i) { var bare = w.replace(/[,.:;]+$/, ''), tail = w.slice(bare.length), f = FORMS[bare]; var out = f && !f.lower && f.cased ? f.cased : bare; if (i === 0) out = out.charAt(0).toUpperCase() + out.slice(1); return out + tail; }).join(' '); }
+  function capFirst(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+  function decisionParts(t) { var s = String(t || '').replace(/^DECIDE\s*—\s*/, ''); var m = /^([\s\S]*?\?)\s*([^.?]+)\.\s*[A-Z][A-Z ,]*(?:or\s+[A-Z][A-Z ]*)\.?\s*$/.exec(s); return m ? { q: m[1].trim(), who: m[2].trim() } : { q: s.trim(), who: '' }; }
+  function paintSpine(sp) {
+    if (!sp || typeof sp !== 'object') return;
+    walkTexts(sp);
+    document.querySelectorAll('[data-sp]').forEach(function (el) {
+      var t = textOf(nodeAt(sp, el.getAttribute('data-sp'))); if (!t) return;
+      var s = split(t), part = el.getAttribute('data-part');
+      if (part === 'title' && s.title) el.textContent = caseTitle(s.title);
+      else if (part === 'body') el.textContent = capFirst(s.body);
+    });
+    document.querySelectorAll('[data-dec]').forEach(function (el) {
+      var t = textOf(nodeAt(sp, el.getAttribute('data-dec'))); if (!t) return;
+      var d = decisionParts(t), part = el.getAttribute('data-part');
+      if (part === 'q' && d.q) el.textContent = d.q; else if (part === 'who' && d.who) el.textContent = 'Asked of ' + d.who + '; anyone may answer.';
+    });
+  }
+  function readMirrors() {
+    if (window.__PREVIEW__) { var s = window.__SNAP__ || {}; FOLD = s.fold || null; MIRRORS = s.mirrors || {}; return Promise.resolve(); }
+    return fetch('/api/mirrors?family=' + FAM, { headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json().then(function (d) { FOLD = d.fold || null; return d.mirrors || {}; }) : null; }, function () { return null; })
+      .then(function (got) {
+        if (got) return got;
+        return fetch(BEACH, { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (ix) {
+          var names = (ix.blocks || []).map(function (b) { return typeof b === 'string' ? b : (b && b.name) || ''; }).filter(function (n) { return n.indexOf(FAM + ':') === 0 && n.indexOf(':', FAM.length + 1) < 0; });
+          var out = {};
+          return Promise.all(names.map(function (n) { return readBlock(n).then(function (b) { if (b) out[n.slice(FAM.length + 1)] = b; }, function () {}); }).concat(readBlock(FAM).then(function (f) { FOLD = f; }, function () {}))).then(function () { return out; });
+        });
+      })
+      .then(function (got) { if (!ME) return got; return readBlock(FAM + ':' + ME).then(function (own) { if (own) got[ME] = own; return got; }, function () { return got; }); })
+      .then(function (got) { MIRRORS = got || {}; });
+  }
+  function parseAnswer(t, words) { var alt = words.map(function (w) { return w.replace(/ /g, '\\s+'); }).join('|'); var m = new RegExp('^(' + alt + ')\\b\\s*[—–:,-]?\\s*([\\s\\S]*)$', 'i').exec(String(t || '').trim()); return m ? { token: m[1].toUpperCase().replace(/\s+/g, ' '), line: m[2].trim() } : { token: '', line: String(t || '').trim() }; }
+  function answersAt(addr) { var out = [], words = WORDS[addr] || ['GO', 'CHANGE', 'NOT YET']; Object.keys(MIRRORS).forEach(function (h) { var t = textOf(nodeAt(MIRRORS[h], addr)); if (t) { var a = parseAnswer(t, words); a.who = h; out.push(a); } }); return out.sort(function (a, b) { return (b.who === ME) - (a.who === ME) || a.who.localeCompare(b.who); }); }
+  function paintReadings() {
+    document.querySelectorAll('.decide').forEach(function (card) {
+      var el = card.querySelector('.reading'), t = FOLD ? voiceOf(nodeAt(FOLD, card.getAttribute('data-at'))) : '';
+      if (!el) return; el.hidden = !t; el.innerHTML = t ? '<span class="lbl">The shared reading</span><p>' + esc(t) + '</p>' : '';
+    });
+  }
+  function ownLine(card, list) {
+    var mine = ME ? list.filter(function (a) { return a.who === ME; })[0] : null;
+    var sum = card.querySelector('details.add > summary'), send = card.querySelector('.send');
+    if (sum) sum.textContent = mine ? 'Change your answer' : 'Add your answer';
+    if (send) send.textContent = mine ? 'Change my answer' : 'Answer';
+    if (!mine || card.hasAttribute('data-filled')) return;
+    card.setAttribute('data-filled', mine.line || '');
+    var box = card.querySelector('textarea'); if (box && !box.value) box.value = mine.line || '';
+    card.querySelectorAll('.choices button').forEach(function (b) { if (b.getAttribute('data-tok') === mine.token && b.getAttribute('aria-pressed') !== 'true') b.click(); });
+  }
+  function forgetOwn() { document.querySelectorAll('[data-filled]').forEach(function (el) { var box = el.querySelector('textarea'); if (box && box.value === el.getAttribute('data-filled')) box.value = ''; el.removeAttribute('data-filled'); }); }
+  function paintAnswers() {
+    paintReadings();
+    document.querySelectorAll('.tally[data-at]').forEach(function (el) {
+      var at = el.getAttribute('data-at'), n = {};
+      answersAt(at).forEach(function (a) { if (a.token) n[a.token] = (n[a.token] || 0) + 1; });
+      var parts = (WORDS[at] || []).filter(function (w) { return n[w]; }).map(function (w) { return '<span class="chip ' + kindOf(w, at) + '">' + esc(w) + ' ' + n[w] + '</span>'; });
+      el.innerHTML = parts.length ? parts.join('') : '<span class="chip">no answers yet</span>';
+    });
+    document.querySelectorAll('.decide').forEach(function (card) {
+      var at = card.getAttribute('data-at'), list = answersAt(at);
+      ownLine(card, list);
+      card.querySelector('.answers').innerHTML = list.length ? list.map(function (a) { return '<li class="' + (a.who === ME ? 'mine' : '') + '"><span class="chip ' + kindOf(a.token, at) + '">' + esc(a.token || 'NOTE') + '</span><span><span class="name">' + esc(a.who) + '</span>' + (a.line ? ' · ' + esc(a.line) : '') + '</span></li>'; }).join('') : '<li><span class="empty">No answers yet. Be the first.</span></li>';
+    });
+    paintAs();
+  }
+  function paintAs() {
+    var btn = buttonShown();
+    document.querySelectorAll('.decide .as').forEach(function (el) {
+      if (window.__PREVIEW__) { el.innerHTML = 'This is a preview: answer at <a href="https://happyseaurchin.com/proposal/make-plug-play">happyseaurchin.com/proposal/make-plug-play</a>.'; return; }
+      if (btn) { el.textContent = 'Answering through your beach button.'; return; }
+      if (ME) { el.innerHTML = 'Answering as <b>' + esc(ME) + '</b> · <button type="button" class="linkish notme">not you?</button>'; return; }
+      if (!el.querySelector('input')) el.innerHTML = '<label>Your name on the beach<input class="me" autocomplete="username" spellcheck="false" autocapitalize="off" maxlength="32" placeholder="your handle"></label>';
+    });
+    document.querySelectorAll('.decide .notme').forEach(function (b) { b.onclick = function () { ME = ''; store.del('render:who'); forgetOwn(); paintAnswers(); }; });
+    $('askLine').value = 'Read the proposal spine:make-plug-play on https://beach.happyseaurchin.com (its law is function:make-plug-play) and help me answer its two decisions, at ' + DECISIONS.join(' and ') + ', under my own handle' + (ME ? ', ' + ME : '') + '. Each answer goes in my own mirror, make-plug-play:' + (ME || '<my handle>') + ', at the decision’s address, starting with one of the words its card names (FREE, TICKET or NOT YET at 1.1118; GO, CHANGE or NOT YET at 1.1111118) and then a line in my own words.';
+    $('foldLine').value = 'Sum up the answers to the proposal spine:make-plug-play on https://beach.happyseaurchin.com. For each decision, at ' + DECISIONS.join(' and ') + ', call pscale_stream_engage with field make-plug-play, handle ' + (ME || '<my handle>') + ' and that address, and fold the answers it returns under the law that comes with them: who answered what, where they agree, where they differ, and what is still open. Keep each fold for everyone with keep=collective, then one fold of the whole proposal the same way at address 1.';
+  }
+  function errText(r) { var code = r && r.code; if (code === 'lock_required' || code === 'handle_bound' || (r && r.status === 403)) return 'That name’s words are kept under another key. If it’s yours, try again with the key you used before.'; return 'Not answered: ' + ((r && r.error) || 'the beach did not answer') + '.'; }
+  function meansOf(words) { var said = words.filter(function (w) { return MEANS[w]; }).map(function (w) { return MEANS[w]; }); return said.length ? '<p class="means">' + esc(said.join(' · ')) + '</p>' : ''; }
+  function wireDecision(card) {
+    var at = card.getAttribute('data-at'), id = card.id, words = WORDS[at];
+    card.insertAdjacentHTML('beforeend',
+      '<div class="reading" hidden></div>' +
+      '<ul class="answers" aria-live="polite"><li><span class="empty">Reading answers from the beach…</span></li></ul>' +
+      '<details class="add"><summary>Add your answer</summary><div class="form">' +
+        '<div class="choices" role="group" aria-label="Your answer">' + words.map(function (w) { return '<button type="button" class="' + kindOf(w, at) + '" data-tok="' + w + '" aria-pressed="false">' + w + '</button>'; }).join('') + '</div>' + meansOf(words) +
+        '<div class="field"><textarea id="' + id + '-line" maxlength="600" placeholder="a line in your own words (optional)" aria-label="Your line"></textarea></div>' +
+        '<div class="as"></div><button type="button" class="send">Answer</button><p class="hint" aria-live="polite"></p>' +
+      '</div></details>');
+    var box = card.querySelector('textarea'), hint = card.querySelector('.hint'), send = card.querySelector('.send'), token = '';
+    function say(cls, t) { hint.className = 'hint' + (cls ? ' ' + cls : ''); hint.textContent = t || ''; }
+    var clear = window.keepDraft ? window.keepDraft(box, FAM + ':' + at) : function () {};
+    if (window.dictate) window.dictate(box);
+    card.querySelectorAll('.choices button').forEach(function (b) { b.addEventListener('click', function () { token = b.getAttribute('data-tok'); card.querySelectorAll('.choices button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); }); });
+    send.addEventListener('click', function () {
+      if (!token) { say('err', 'Choose ' + words.slice(0, -1).join(', ') + ' or ' + words[words.length - 1] + ' first.'); return; }
+      var typed = card.querySelector('.as input'), me = ME || (typed ? clean(typed.value) : '');
+      if (!me && !buttonShown()) { say('err', 'Give your name on the beach first.'); if (typed) typed.focus(); return; }
+      var line = box.value.trim().replace(/\s+/g, ' ');
+      send.disabled = true; say('', 'Saying it on the beach…');
+      beachVoice.say({ field: FAM, at: at, text: token + (line ? ' — ' + line : ''), name: me || undefined }).then(function (r) {
+        if (!r || !r.ok) { say(r && r.quiet ? '' : 'err', r && r.quiet ? '' : errText(r)); return; }
+        ME = clean(r.name || me); if (ME) store.set('render:who', ME);
+        clear(); card.setAttribute('data-filled', line); say('ok', 'Answered. It stands in your own mirror on the beach.');
+        return readMirrors().then(paintAnswers);
+      }, function (e) { say('err', 'Couldn’t reach the beach: ' + e.message); }).then(function () { send.disabled = false; });
+    });
+  }
+  function entries(n, out) { out = out || []; if (!n || typeof n !== 'object') return out; if (n._ && typeof n._ === 'object') entries(n._, out); for (var i = 1; i <= 9; i++) { var s = n[String(i)]; if (!s || typeof s !== 'object') continue; if (typeof s['1'] === 'string' && typeof s['3'] === 'string') out.push(s); else entries(s, out); } return out; }
+  function paintTalk() {
+    readBlock(ROOM).then(function (pool) {
+      var lines = entries(pool).sort(function (a, b) { return String(b['3']).localeCompare(String(a['3'])); }).slice(0, 5);
+      $('talkList').innerHTML = lines.length ? lines.map(function (e) { var when = new Date(e['3']); return '<li><div class="meta">' + esc(e['1']) + (isNaN(when) ? '' : ' · ' + esc(when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))) + '</div>' + esc(voiceOf(e)) + '</li>'; }).join('') : '<li class="note">Nothing said yet. The room is open.</li>';
+    }, function () { $('talkList').innerHTML = '<li class="note">The room couldn’t be read just now.</li>'; });
+  }
+  function copier(boxId, noteId) { return function () { var box = $(boxId); function picked() { box.focus(); box.select(); $(noteId).textContent = 'Selected: copy it with your keyboard or a long press.'; } try { navigator.clipboard.writeText(box.value).then(function () { $(noteId).textContent = 'Copied.'; }, picked); } catch (e) { picked(); } }; }
+  $('copyAsk').addEventListener('click', copier('askLine', 'copied'));
+  $('copyFold').addEventListener('click', copier('foldLine', 'copiedFold'));
+  /* addresses, off by default: words before numbers */
+  var sw = $('showAddr'); function addr(on) { document.body.classList.toggle('show-addr', on); sw.checked = on; store.set(FAM + ':addr', on ? '1' : ''); }
+  sw.addEventListener('change', function () { addr(sw.checked); }); addr(store.get(FAM + ':addr') === '1');
+  document.querySelectorAll('.decide').forEach(wireDecision);
+  paintAs();
+  readBlock('spine:' + FAM).then(function (sp) { paintSpine(sp); if (sp) document.dispatchEvent(new CustomEvent('mpp:spine', { detail: sp })); }, function () {});
+  readMirrors().then(paintAnswers, function () { document.querySelectorAll('.decide .answers').forEach(function (u) { u.innerHTML = '<li><span class="empty">The beach couldn’t be read just now.</span></li>'; }); });
+  paintTalk();
+  if (beachVoice.onButton) beachVoice.onButton(function () { paintAs(); });
+  setInterval(function () { if (!document.hidden && !window.__PREVIEW__) readMirrors().then(paintAnswers, function () {}); }, 45000);
+})();
+
+</script>
+</body>
+</html>
