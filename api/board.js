@@ -23,6 +23,10 @@
  * 3D'). A law naming no room keeps pool:<game>, and every other game's law names pool:<game> (22 game laws on the
  * beach that day, fotronic-3d the one other), so for them nothing changed.
  *
+ * A LAW THAT KEEPS NO BOARD says so, 'board: none — …', and is answered as a game with no law is, 404, so the shelf
+ * and the arcade say it keeps no board (lane delve.1, 10 Dec 2026: Football, Riposte and Delve, whose laws were founded
+ * for their tickets, ways:tickets 2.17, while which board each keeps is David's to choose).
+ *
  * No table of games stands here: the game's law (function:<game>, else game:<game> as Matthew's Arcade keeps
  * one) names its page, its room and its board line; a law with no board line is read by its SCORE LAW's
  * words ('fastest first' lowest first, 'most rats' highest first), a room line's score by its time or its
@@ -191,6 +195,7 @@ export const familyOf = (law, game) => ((law && /^pool:([a-z0-9][a-z0-9-]*)$/.ex
 
 export async function boardOf(game, now = new Date()) {
   const law = await readLaw(game);
+  if (law && law.board.given && /^none\b/i.test(law.board.line)) return { game, none: true };   // its law keeps no board
   const stops = law && law.stops && law.stops.length ? law.stops : null;
   const day = stops ? stops[0].at : dayAddress(now), room = law ? law.room : 'pool:' + game;
   if (!law) {
@@ -222,6 +227,7 @@ export default async function handler(req, res) {
   if (given !== game || Object.keys(q).some((k) => k !== 'game')) { res.setHeader('Location', '/api/board?game=' + game); return res.status(308).end(); }
   try {
     const b = await boardOf(game);
+    if (b && b.none) return res.status(404).json({ error: game + ' keeps no board: its law says board: none', none: true });
     if (!b) return res.status(404).json({ error: 'no law for ' + game + ' stands on the beach (neither function:' + game + ' nor game:' + game + '), and no room of runs (pool:' + game + ')' });
     res.setHeader('Vercel-CDN-Cache-Control', 'max-age=15, stale-while-revalidate=45');
     return res.status(200).json(b);

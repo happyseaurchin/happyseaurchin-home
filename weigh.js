@@ -309,7 +309,7 @@
     if (!m) return { kind: 'note', amount: 0, text: t, when: stamp || '' };
     const K = m[1].toUpperCase();
     const out = { kind: K === 'IN' ? 'in' : K === 'PAID' ? 'paid' : 'cost', amount: parseFloat(m[3].replace(/,/g, '')) * (m[2] ? -1 : 1),
-      to: '', from: '', what: '', family: '', layer: '', surface: false, holder: '', until: '', complimentary: false, text: t, when: stamp || '' };
+      to: '', from: '', what: '', family: '', layer: '', surface: false, holder: '', until: '', complimentary: false, use: '', cup: '', text: t, when: stamp || '' };
     for (const p of m[4].replace(/^\s*·\s*/, '').split(/\s+·\s+/)) {
       let q;
       if ((q = /^to\s+(.+)$/i.exec(p))) out.to = q[1].trim();
@@ -323,6 +323,11 @@
       // A COMPLIMENTARY TICKET (ways:game-plug 1.43123; spine:make-plug-play 1.1111118, David's GO on 10 December 2026,
       // 'though it will be free for now, ie complementary tickets'): a £0 IN line that says so is a ticket all the same
       else if (/^complimentary$/i.test(p.trim())) out.complimentary = true;
+      // A GAME'S OWN TICKETS (ways:tickets 2.17; David, 10 December 2026: '£10 to create a cup … And then the creator of
+      // the cup sets the ticket price for registering in a cup game'): 'a cup', a ticket spent by making one cup of the
+      // game; 'cup <name>', a place in that cup; neither, the game itself, its open play and its pages
+      else if (/^a\s+cup$/i.test(p.trim())) out.use = 'cup';
+      else if ((q = /^cup\s+([a-z0-9][a-z0-9-]{0,31})$/i.exec(p.trim()))) { out.use = 'entry'; out.cup = q[1].toLowerCase(); }
       else if ((q = /^for\s+([\s\S]+)$/i.exec(p))) out.what = q[1].trim();
       // a POINT names its layer after the thing, 'for reef-run · makers' (spine:value-weightings 1.13)
       else if ((q = /^(?:the\s+)?(players|bringers|makers|beach)$/i.exec(p.trim()))) out.layer = q[1].toLowerCase();
@@ -606,7 +611,9 @@
    * what the month's bills come to, and what the beach gave free. Pure like the rest: the lines and the run are handed in.
    * TICKETS (financial-engine 1.1 and 1.12): the IN lines a handle holds, 'held by <handle>' or else the giver's own,
    * whose while has not run out: 'until <date>' where the line says it, else the days the engine's law gives from the
-   * moment the line landed. A line with neither a stamp nor an 'until' says nothing of its while, so it opens nothing. ── */
+   * moment the line landed. A line with neither a stamp nor an 'until' says nothing of its while, so it opens nothing.
+   * A game's own tickets say their use (ways:tickets 2.17): '' the game itself (its open play and its pages), 'cup' one
+   * cup made of it, 'entry' a place in the cup it names (cup). ── */
   function ticketsOf(lines, handle, opts) {
     opts = opts || {};
     const now = (opts.now || new Date()).getTime(), days = opts.days > 0 ? opts.days : 30, h = String(handle || '').toLowerCase();
@@ -619,7 +626,7 @@
       const until = l.until ? Date.parse(l.until.length === 10 ? l.until + 'T23:59:59Z' : l.until) : (landed ? landed + days * 864e5 : 0);
       if (!until || until < now) return null;
       return { amount: l.amount, complimentary: !!l.complimentary, for: l.beach ? 'the beach' : l.surface ? 'anything' : (l.family || 'anything'), layer: l.layer, holder,
-        from: handleOf(l.from), landed: l.when, until: new Date(until).toISOString() };
+        from: handleOf(l.from), landed: l.when, until: new Date(until).toISOString(), use: l.use || '', cup: l.cup || '' };
     }).filter(Boolean);
   }
   /* THE BILLS (financial-engine 3; function:burn 2.1 and 3.1): a burn run's dollars at the parts the engine's law

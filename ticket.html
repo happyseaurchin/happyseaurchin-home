@@ -182,6 +182,11 @@
   var THING = F && F !== 'beach' && F !== 'anything' ? thingOf(F) : '';
   var ME = clean(Q.get('from')) || signer();
   var AS = /^(makers|players|bringers)$/.test(Q.get('as') || '') ? Q.get('as') : '';
+  /* A GAME'S OWN TICKETS (ways:tickets 2.17, 10 Dec 2026): &kind=cup makes one cup of the game, at the price its law's cup
+   * ticket names (else the beach's, function:financial-engine 5.1); &cup=<name>&amount=<pence> is a place in that cup, at
+   * the entry its maker set. Each writes its line as the gate does: '· a cup', '· cup <name>' */
+  var KIND = THING && Q.get('kind') === 'cup' ? 'cup' : '';
+  var CUPN = THING && !KIND ? String(Q.get('cup') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32) : '';
   var state = { door: F === 'anything' ? 'everything' : THING ? (AS || 'this') : 'beach', price: Math.round(+Q.get('amount')) || 0, r: null,
     gift: clean(Q.get('held_by')) && clean(Q.get('held_by')) !== ME ? clean(Q.get('held_by')) : '' };
 
@@ -193,6 +198,7 @@
   function hasThing(){ var r = state.r || {}; return !!(THING && r.thing && r.thing.ticket); }
   function doors(){
     var d = [];
+    if (KIND || CUPN) return [['this', KIND ? 'a cup of ' + THING : 'a place in ' + CUPN]];
     if (hasThing()) d.push(['this', 'pay for ' + THING]);
     d.push(['beach', 'keep the beach live']);
     if (hasThing() && plex() >= 2) ['makers', 'players', 'bringers'].forEach(function(l){ d.push([l, LAYERS[l] + ' its ' + NAMES[l]]); });
@@ -209,13 +215,15 @@
       var own = Math.min(4, Math.max(2, plex())), list = [c[own]].concat(rungs.filter(function(k){ return k !== own; }).map(function(k){ return c[k]; }));
       return { ticketDays: 30, ticketPrices: list.filter(Boolean), machine: beach.machine };
     }
+    if (KIND) return (r.thing && r.thing.cup) || { ticketDays: 30, ticketPrices: law.cupPrices || [1000], machine: beach.machine };
+    if (CUPN) return { ticketDays: 30, ticketPrices: [Math.max(100, Math.round(+Q.get('amount')) || 100)], machine: beach.machine, opens: { kind: 'entry' } };
     if (state.door !== 'everything' && hasThing()) return r.thing.ticket;
     return beach;
   }
   function scopeLine(){
     if (state.door === 'beach') return 'for the beach';
     if (state.door === 'everything') return 'for anything';
-    return 'for ' + THING + (LAYERS[state.door] ? ' · ' + state.door : '');
+    return 'for ' + THING + (KIND ? ' · a cup' : CUPN ? ' · cup ' + CUPN : '') + (LAYERS[state.door] ? ' · ' + state.door : '');
   }
 
   function draw(){
@@ -235,13 +243,13 @@
     var sym = plex() >= 2 ? (state.door === 'beach' ? '≈' : LAYERS[state.door] || '') : '';
     $('kind').textContent = state.door === 'beach' ? 'keep' : (sym ? sym + ' ' : '') + 'a ticket for';
     $('what').textContent = state.door === 'beach' ? 'the beach live' : state.door === 'everything' ? 'everything' :
-      LAYERS[state.door] ? THING + '’s ' + NAMES[state.door] : THING;
+      LAYERS[state.door] ? THING + '’s ' + NAMES[state.door] : KIND ? THING + ': a cup' : CUPN ? THING + ': ' + CUPN + ', a place' : THING;
     $('while').textContent = state.door === 'beach' ? 'for a month, until ' + dayOf(until)
       : state.door === 'everything' ? 'for ' + days + ' days, until ' + dayOf(until) + ', shared where your time goes'
       : 'for ' + days + ' days, until ' + dayOf(until);
-    var opensHere = state.door === 'this' && t.opens && t.opens.kind !== 'live';
+    var opensHere = state.door === 'this' && ((t.opens && t.opens.kind !== 'live') || KIND || CUPN);
     $('opens').classList.toggle('hidden', !opensHere);
-    if (opensHere) $('opens').textContent = opensLine(t.opens);
+    if (opensHere) $('opens').textContent = KIND ? 'makes one cup of ' + THING + ', its price set by its maker' : CUPN ? 'a place in the ' + CUPN + ' cup, at the entry its maker set' : opensLine(t.opens);
 
     var prices = t.ticketPrices && t.ticketPrices.length ? t.ticketPrices : [500];
     /* a sum the link asked for stands until the engine has said what is offered; then one not offered falls to the first */
@@ -287,9 +295,10 @@
       var u = new URL(t.machine);
       u.searchParams.set('for', state.door === 'beach' ? 'beach' : state.door === 'everything' ? 'anything' : THING);
       if (LAYERS[state.door]) u.searchParams.set('as', state.door);
+      if (KIND) u.searchParams.set('kind', 'cup'); if (CUPN) u.searchParams.set('cup', CUPN);   // the machine writes '· a cup' or '· cup <name>' as the gate does
       u.searchParams.set('held_by', holder()); u.searchParams.set('from', ME);
       u.searchParams.set('amount', String(state.price)); u.searchParams.set('days', String(t.ticketDays));
-      u.searchParams.set('back', location.origin + '/ticket?for=' + encodeURIComponent(u.searchParams.get('for')) + (LAYERS[state.door] ? '&as=' + state.door : '') + '&paid=1');
+      u.searchParams.set('back', location.origin + '/ticket?for=' + encodeURIComponent(u.searchParams.get('for')) + (LAYERS[state.door] ? '&as=' + state.door : '') + (KIND ? '&kind=cup' : CUPN ? '&cup=' + CUPN : '') + '&paid=1');
       location.href = u.toString();
       return;
     }

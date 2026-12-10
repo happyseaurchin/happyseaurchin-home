@@ -54,6 +54,15 @@
  *                own game together. Of two teams arriving at once, the one that set off first plays and the other is
  *                sent home. In One team, a friend's code in the Code box takes the whole team there too.
  *
+ * THE TICKET FOR OPEN PLAY (10 Dec 2026, lane delve.1, at David's 'let's enable the ticket system. How about £1 ticket for
+ * playing in the open world? The Join and Open Game option online (or create)'): where the game's law says its ticket
+ * opens open play (ways:tickets 2.17, '… · opens open play'), Join (an open game), the world (Create or Join world) and
+ * the list of teams (Find a team, and Play them on a team listed there) ask for one, through games/ticket.js, which the
+ * lobby loads itself. The player who taps holds it, by their name here; friends who came by the link play as their
+ * guests, and a game of friends by its link, and play alone, stay free. While the beach's money is a test the ticket is
+ * complimentary, one tap (Take it, free); once it is real, Get a ticket opens its page. A game whose law asks no ticket,
+ * or an engine out of reach, asks nothing. A game may turn the ask off with ticket: false.
+ *
  * Its words go behind 'more ▾ → show the words' (ways:low-word): with them closed the lobby is buttons, a name and the
  * players, one screen; open, a line under each says what it does. Its own note is docs/pages/games-lobby-js.md. */
 (function () {
@@ -169,6 +178,11 @@
     '.lb-team span{grid-column:2;font-size:12.5px;color:var(--lb-mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.lb-team em{grid-row:1/3;grid-column:3;font-style:normal;font-weight:600;font-size:14px;color:var(--lb-accent);white-space:nowrap}',
     '.lb-g.lb-gwait{opacity:.6}',
+    '.lb-ticket{margin-top:8px;padding:10px 12px;border-radius:14px;border:2px solid var(--lb-accent);background:rgba(255,255,255,.04)}',
+    '.lb-ticket>b{display:block;font:600 19px/1.15 var(--lb-disp);color:var(--lb-accent)}',
+    '.lb-ticket>small{display:block;font-size:13px;line-height:1.3;color:var(--lb-mute);margin-top:2px;overflow-wrap:anywhere}',
+    '.lb-ticket .lb-form{margin-top:8px}',
+    '.lb-ticket .lb-btn{flex:1 1 0}',
     '.lb-float{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-8px);z-index:60;max-width:min(92vw,520px);padding:10px 16px;border-radius:14px;background:var(--lb-bg);color:var(--lb-ink);border:1px solid var(--lb-accent);font:15px/1.35 var(--lb-font);text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;box-shadow:0 8px 30px rgba(0,0,0,.45)}',
     '.lb-float.lb-show{opacity:1;transform:translate(-50%,0)}',
     '.lb-front{margin:0 0 6px}',
@@ -211,7 +225,9 @@
       /* the team step: each phone's team tag (tm: { n its team's name, h its home game, at when it set off }) where it
          has come with its team to play this game's own; what each phone says of itself (x, the game's own, cfg.mine);
          this phone's own tag while it visits; its home game's settings, kept for the way back; the register as read */
-      tags: {}, extra: {}, visit: null, homeSets: null, reg: { teams: [], read: false, at: 0, failed: false }, sendHome: 0
+      tags: {}, extra: {}, visit: null, homeSets: null, reg: { teams: [], read: false, at: 0, failed: false }, sendHome: 0,
+      /* the ticket for open play: the one this phone holds (by the name it was taken under), and the ask standing */
+      tk: { name: '', held: false, until: null, busy: false }, ask: null
     };
     if (!S.name) {
       var voiced = '';
@@ -242,6 +258,7 @@
       + '<div class="lb-sets"></div><p class="lb-w" data-w="sets"></p>'
       + '<div class="lb-row ' + (cfg.world ? 'lb-three' : 'lb-two') + '"><button type="button" class="lb-plate lb-main" data-a="play"><b></b><small></small></button><button type="button" class="lb-plate" data-a="join"><b></b><small></small></button>'
       + (cfg.world ? '<button type="button" class="lb-plate" data-a="world"><b></b><small></small></button>' : '') + '</div>'
+      + '<div class="lb-ticket" hidden role="group" aria-label="A ticket"><b></b><small></small><div class="lb-form"><button type="button" class="lb-btn lb-main" data-a="tk-take"></button><button type="button" class="lb-btn" data-a="tk-no">Not now</button></div><p class="lb-w" data-w="ticket"></p></div>'
       + '<p class="lb-w" data-w="play"></p>';
     document.body.appendChild(el);
     var fl = document.createElement('div'); fl.className = 'lb-float'; fl.setAttribute('aria-live', 'polite'); document.body.appendChild(fl);
@@ -463,6 +480,75 @@
       if (PW()) { var world = { w: d.w, h: d.h, groups: S.world.groups.filter(function (g) { return g.room !== S.room; }).concat(t >= 0 ? [{ room: S.room, tile: t, players: players().length, names: players().map(function (p) { return p.name; }).join(', '), state: worldInfo().state, claimed: 0 }] : []) }; PW().style(); PW().drawMap(q('.lb-map'), world, t); }
     }
 
+    /* ---------- THE TICKET FOR OPEN PLAY (games/ticket.js; ways:tickets 2.17): where the game's law says its ticket
+       opens open play, the open game, the world and the list of teams are played with one, held by the name of the
+       player who taps; a game of friends by its link stays free. Complimentary while the beach's money is a test, one
+       tap; once it is real, its page. Nothing is asked where the law asks nothing, or the engine cannot be read. ---------- */
+    var TKT = function () { return window.GameTicket || null; };
+    if (cfg.ticket !== false && !TKT() && !document.getElementById('lb-ticket-js')) {
+      try { var tks = document.createElement('script'); tks.id = 'lb-ticket-js'; tks.src = '/games/ticket.js'; tks.async = true; document.head.appendChild(tks); } catch (e) { /* no gate here */ }
+    }
+    function whenTicket() {   // the gate's script, up to three seconds
+      if (TKT() || cfg.ticket === false) return Promise.resolve(TKT());
+      return new Promise(function (ok) { var t0 = Date.now(); (function look() { if (TKT()) { ok(TKT()); return; } if (Date.now() - t0 > 3000) { ok(null); return; } setTimeout(look, 100); })(); });
+    }
+    function dayWords(iso) { try { return new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'long' }); } catch (e) { return String(iso || '').slice(0, 10); } }
+    function pounds(p) { p = +p || 0; return '£' + (p % 100 ? (p / 100).toFixed(2) : String(p / 100)); }
+    function keptTicket(who) {   // a ticket taken on this phone, kept in the game's storage while the engine's reading catches up
+      var v = String(store(K + 'ticket') || '').split('|');
+      return v[0] && v[0] === who && Date.parse(v[1]) > Date.now() ? v[1] : '';
+    }
+    function openGate(what, then, cancel) {
+      if (cfg.ticket === false) { then(); return; }
+      if (S.tk.busy) return;
+      S.tk.busy = true;
+      var slow = setTimeout(function () { if (S.tk.busy) float('A moment…', 1500); }, 450);
+      whenTicket().then(function (T) {
+        var who = T ? T.holder(S.name) : '';
+        if (!T || !who) { S.tk.busy = false; clearTimeout(slow); then(); return; }   // no gate here: play goes on
+        if ((S.tk.held && S.tk.name === who) || keptTicket(who)) { S.tk.busy = false; clearTimeout(slow); then(); return; }
+        T.check({ game: GAME, name: who, kind: 'open' }).then(function (k) {
+          S.tk.busy = false; clearTimeout(slow);
+          if (!k.ok || !k.gated) { then(); return; }   // asked for nothing, or the engine out of reach: play goes on
+          if (k.held) { S.tk = { name: who, held: true, until: k.until, busy: false }; then(); return; }
+          S.ask = { what: what, then: then, cancel: cancel || null, k: k, name: who };
+          if (S.phase !== 'invite' || el.__hidden) { el.__hidden = false; phase('invite'); }
+          draw();
+          try { q('.lb-ticket').scrollIntoView({ block: 'nearest' }); } catch (e) { /* drawn where it fits */ }
+        });
+      });
+    }
+    function takeTicket() {
+      var A = S.ask, T = TKT(); if (!A || !T || S.tk.busy) return;
+      if (!A.k.free) { try { window.open(A.k.door, '_blank', 'noopener'); } catch (e) { float('Its page: ' + A.k.door, 8000); } S.ask = null; draw(); return; }
+      S.tk.busy = true; draw();
+      T.take({ game: GAME, name: A.name, kind: 'open' }).then(function (r) {
+        S.tk.busy = false;
+        if (!r.ok) { float('The ticket didn’t land: ' + (r.error || 'try again'), 5000); draw(); return; }
+        S.tk = { name: A.name, held: true, until: r.until, busy: false }; store(K + 'ticket', A.name + '|' + r.until);
+        S.ask = null; draw();
+        float('Your ticket: open games until ' + dayWords(r.until), 4000);
+        A.then();
+      });
+    }
+    function noTicket() {
+      var A = S.ask; S.ask = null;
+      if (A && A.cancel) { try { A.cancel(); } catch (e) { /* the caller's */ } }
+      if (A && !S.joined && !S.joining) phase('front');
+      draw();
+    }
+    function drawTicket() {
+      var tb = q('.lb-ticket'), A = S.ask; if (!tb) return;
+      tb.hidden = !A; if (!A) return;
+      var k = A.k, pr = k.price ? pounds(k.price) : 'free', days = k.days || 30;
+      setText(tb.querySelector('b'), A.what === 'world' ? 'The world: a ticket' : A.what === 'join' ? 'Open games: a ticket' : 'Other teams: a ticket');
+      setText(tb.querySelector('small'), pr + ' for ' + days + ' days' + (k.free ? ' · free for now' : '') + ' · ' + A.name);
+      var tk = q('[data-a=tk-take]'); setText(tk, S.tk.busy ? 'Taking it…' : k.free ? 'Take it, free' : 'Get a ticket ›'); tk.disabled = !!S.tk.busy;
+      setText(q('[data-w=ticket]'), 'Open games, the world and the list of teams are played with a ticket for ' + TITLE + ', set by its maker: ' + pr + ' for ' + days + ' days, held by your name here, ' + A.name + '. '
+        + (k.free ? 'While the beach’s money is a test it is complimentary: one tap, nothing charged.' : 'Get a ticket opens its page; once you hold one, tap again.')
+        + ' Playing with friends by your link, and alone, stays free; friends who come by your link play as your guests.');
+    }
+
     /* ---------- THE TEAM STEP's acts: the choice, Find a team, Play them, Home ---------- */
     var TR = function () { return window.TeamRegister || null; }, tkeep = null;
     function beachNow() { try { return window.GameCup && window.GameCup.now ? window.GameCup.now() : TR() && TR().now ? TR().now() : Date.now(); } catch (e) { return Date.now(); } }
@@ -476,6 +562,11 @@
     function findTeam() {   // FIND A TEAM: this team listed on the beach for every team to see, or no longer
       if (!TEAMS || !S.joined || S.visit) return;
       if (S.kind !== 'bubble') { float('A team is found in a game of your own: tap × and Play online, then One team.', 5000); return; }
+      if (!S.sets.find) { openGate('find', listed); return; }   // listing the team plays strangers: the ticket for open play
+      listed();
+    }
+    function listed() {
+      if (!TEAMS || !S.joined || S.visit) return;
       setSetting('find', S.sets.find ? 0 : 1);
       float(S.sets.find ? 'Listed as ' + ourName() + ': a team that wants a game sees you and can play you' : 'No longer listed', 4500);
       readTeams(true); tendTeams();
@@ -624,7 +715,10 @@
       var fresh = makeCode();
       return joinWith({ 'with': fresh, create: true }, 'bubble', fresh);
     }
-    function dropIn() {   // JOIN: an open game with whoever drops in
+    function dropIn() {   // JOIN: an open game with whoever drops in, with the ticket for open play where the game asks one
+      return new Promise(function (ok) { openGate('join', function () { ok(dropInNow()); }, function () { ok(false); }); });
+    }
+    function dropInNow() {
       if (WITH_AT_LOAD) {   // the room plug keeps the address's own code: an open game is reached by opening the address afresh
         var url = ''; try { var u = new URL(R().link('x')); u.searchParams.delete('with'); u.searchParams.set('join', '1'); url = u.toString(); } catch (e) { url = ''; }
         if (url) { var moved = false; try { window.top.location.href = url; moved = true; } catch (e) { moved = false; } if (!moved) { try { var me = new URL(location.href); me.searchParams.delete('with'); me.searchParams.set('join', '1'); location.href = me.toString(); } catch (e) { /* stays */ } } return Promise.resolve(true); }
@@ -638,7 +732,7 @@
       if (h && h.joined && h.joined()) { try { h.leave(); } catch (e) { /* gone already */ } }
       leaveWorld(); S.sets.place = 'own'; S.world.tile = -1;
       S.joined = false; S.joining = false; S.me = null; S.kind = ''; S.code = ''; S.names = {}; S.picks = {}; S.waiting = null; S.codeOpen = false; S.more = false;
-      S.visit = null; S.homeSets = null; S.tags = {}; S.extra = {}; if (TEAMS) S.sets.find = 0; S.match = null;
+      S.visit = null; S.homeSets = null; S.tags = {}; S.extra = {}; if (TEAMS) S.sets.find = 0; S.match = null; S.ask = null;
       tellFrame(); phase('front'); draw(); changed();
       if (cfg.onLeave) { try { cfg.onLeave(); } catch (e) { /* the game's */ } }
     }
@@ -728,6 +822,7 @@
         pb.disabled = pb.disabled || watching || M.reported;
       }
       drawWorld();
+      drawTicket();
       var jb = q('[data-a=join]');
       if (S.match) {   // back to the cup's page
         jb.removeAttribute('aria-pressed'); setText(jb.querySelector('b'), 'Cup'); setText(jb.querySelector('small'), 'the draw'); jb.disabled = S.joining;
@@ -960,10 +1055,12 @@
         else if (TEAMS && S.sets.vs === 'team') { if (S.visit) goHome(true); else findTeam(); }
         else if (S.kind === 'drop') online(); else dropIn();
       }
-      else if (a === 'world') { setSetting('place', inWorld() ? 'own' : 'world'); readWorld(true); tend(); }
+      else if (a === 'world') { if (inWorld()) { setSetting('place', 'own'); readWorld(true); tend(); } else openGate('world', function () { setSetting('place', 'world'); readWorld(true); tend(); }); }
+      else if (a === 'tk-take') takeTicket();
+      else if (a === 'tk-no') noTicket();
       else if (a === 'vs-each') choose('each');
       else if (a === 'vs-team') choose('team');
-      else if (a === 'challenge') { var t2 = teamByCode(t.getAttribute('data-code')); if (t2) challenge(t2); }
+      else if (a === 'challenge') { var t2 = teamByCode(t.getAttribute('data-code')); if (t2) openGate('them', function () { challenge(t2); }); }
     });
     q('[data-in=code]').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); goCode(); } });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) draw(); });
@@ -986,6 +1083,8 @@
       visiting: function () { return S.visit ? { n: S.visit.n, h: S.visit.h } : null; }, teamName: ourName, readTeams: readTeams,
       /* a cup's match (games/cup.js): set it before online(code, { keepMatch: true }); the game reports its end */
       cupMatch: cupMatch, match: function () { return S.match; }, matchMine: matchMine, matchResult: matchResult, matchDrawn: matchDrawn,
+      /* the ticket for open play: what this phone holds, and the gate itself, for a game's own open door */
+      ticket: function () { return { held: S.tk.held, until: S.tk.until, name: S.tk.name, asking: !!S.ask }; }, gate: openGate,
       state: S
     };
     /* A LINK LANDS IN THE GAME: ?with=<code> goes online into that game at once, ?join=1 into an open one */
