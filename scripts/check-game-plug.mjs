@@ -19,8 +19,10 @@
  *   node scripts/check-game-plug.mjs                         the block as the beach serves it
  *   node scripts/check-game-plug.mjs --file <block.json>     a draft on this computer instead, before it is written
  *   node scripts/check-game-plug.mjs --code <pscale-beach>   the plug's code from a checkout instead of the beach
- *   node scripts/check-game-plug.mjs --no-beach              1, 2 and 4 alone, nothing fetched (with --file)
- * Exits 1 on any failure; a check that cannot run says why and counts as a failure, never a pass. */
+ *   node scripts/check-game-plug.mjs --no-beach --file <f>   nothing fetched: 1, 2, 4 and the site's half of 5 (the plug's
+ *                                                            half too with --code); 3 and 6 say they were not run
+ * Exits 1 on any failure; a check that cannot run says why and counts as a failure, never a pass. A check --no-beach
+ * leaves out is named as not run, and the last line says so: a pass with --no-beach is never the whole battery's. */
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -37,6 +39,8 @@ const opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null
 const FILE = opt('--file'), CODE = opt('--code'), ON_BEACH = !args.includes('--no-beach');
 
 let pass = true, n = 0;
+const notRun = [];
+const skip = (label, why) => { notRun.push(label); console.log(`  – ${label} (not run: ${why})`); };
 const check = (label, ok, detail) => {
   n++; if (!ok) pass = false;
   console.log(`  ${ok ? '✓' : '✗'} ${label}` + (ok || detail === undefined ? '' : '\n      ' + (typeof detail === 'string' ? detail : JSON.stringify(detail))));
@@ -59,6 +63,7 @@ const voice = n => { while (n && typeof n === 'object') n = n._; return typeof n
 const addr = p => p.length ? p[0] + (p.length > 1 ? '.' + p.slice(1).join('') : '') : 'root';
 const all = n => typeof n === 'string' ? n : Object.keys(n).filter(k => /^[1-9]$/.test(k)).sort().map(k => all(n[k])).join('');
 
+if (!ON_BEACH && !FILE) { console.log('--no-beach reads the block from --file <block.json>'); process.exit(1); }
 const block = FILE ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : await get('ways:game-plug');
 if (!block) { console.log('ways:game-plug is not on the beach'); process.exit(1); }
 
@@ -100,7 +105,7 @@ for (const x of WORDS) {
 check('every address the block cites in its own space stands in it', !missingOwn.length, missingOwn);
 
 head('3. THE BLOCKS IT NAMES');
-if (!ON_BEACH) check('the blocks it names (not run: --no-beach)', false, 'run without --no-beach to read the beach');
+if (!ON_BEACH) skip('the blocks it names, and the addresses it cites in them, on the beach', '--no-beach');
 else {
   const NAME = /\b((?:ways|spine|function|pool|files|teams|patchwork|world|game-universe|cups?|census|plex|games|archive|test)(?::[a-z0-9-]+)+)(?![:a-z0-9-])/g;
   const names = new Map();
@@ -187,24 +192,30 @@ const calls = new Map();
 for (const x of WORDS) for (const m of x.text.matchAll(/\b(beachGame|beachVoice|beachRoom|GameLobby|lobby|GameCup|cup|Patchwork|TeamRegister|FlockWorld|FlockCensus|BeachGhost)\.([A-Za-z_]\w*)/g)) {
   const k = m[1] + '.' + m[2]; if (!calls.has(k)) calls.set(k, x.a);
 }
-const noCall = [], unread = new Set();
+const noCall = [], unread = new Set(), PLUG = ['beachGame', 'beachVoice', 'beachRoom'], plugUnread = !CODE && !ON_BEACH;
 for (const [k, where] of calls) {
-  const [obj, fn] = k.split('.'), src = read(SOURCE[obj]);
+  const [obj, fn] = k.split('.');
+  if (plugUnread && PLUG.includes(obj)) continue;
+  const src = read(SOURCE[obj]);
   if (src === null || src === undefined) { if (!namedOnlyUnbuilt(k)) unread.add(obj + ' (' + (typeof SOURCE[obj] === 'string' ? SOURCE[obj] : 'the beach') + ', named at ' + where + ')'); continue; }
   if (!new RegExp('\\b' + fn + '\\b').test(src)) noCall.push(k + ' (named at ' + where + ')');
 }
-check(`every script whose calls it names can be read (${calls.size} calls)`, !unread.size, [...unread]);
+const plugCalls = [...calls.keys()].filter(k => PLUG.includes(k.split('.')[0])).length;
+check(`every script whose calls it names can be read (${plugUnread ? calls.size - plugCalls + ' of ' + calls.size : calls.size} calls)`, !unread.size, [...unread]);
 check('every call it names stands in its script', !noCall.length, noCall);
+if (plugUnread) skip(`the ${plugCalls} calls it names into the plug, its ready-made elements and its event`, '--no-beach without --code');
 const ELEMENTS = { 'beach-board': 'game.js', 'beach-room': 'game.js', 'beach-claim': 'game.js', 'beach-here': 'room.js' };
-const noEl = Object.entries(ELEMENTS).filter(([el, f]) => allWords.includes('<' + el) && beachCode[f] !== undefined && beachCode[f] !== null && !beachCode[f].includes("'" + el + "'") && !beachCode[f].includes('"' + el + '"')).map(([el]) => el);
-check('every ready-made element it names is defined by the plug', !noEl.length, noEl);
-const kept = beachCode['game.js'];
-if (kept) check("the event it names, 'beachgame:kept', is the plug's", kept.includes('beachgame:kept'));
+if (!plugUnread) {
+  const noEl = Object.entries(ELEMENTS).filter(([el, f]) => allWords.includes('<' + el) && beachCode[f] !== undefined && beachCode[f] !== null && !beachCode[f].includes("'" + el + "'") && !beachCode[f].includes('"' + el + '"')).map(([el]) => el);
+  check('every ready-made element it names is defined by the plug', !noEl.length, noEl);
+  const kept = beachCode['game.js'];
+  check("the event it names, 'beachgame:kept', is the plug's", !!kept && kept.includes('beachgame:kept'));
+}
 const vercel = fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8');
 check("the hosted game's sandbox it describes (2.31) is vercel.json's: default-src 'none', the sandbox header", /default-src 'none'/.test(vercel) && /sandbox/.test(vercel));
 
 head('6. THE BLOCKS IT SUPERSEDED');
-if (!ON_BEACH) check('the superseded blocks (not run: --no-beach)', false, 'run without --no-beach to read the beach');
+if (!ON_BEACH) skip('the blocks it superseded, and the addresses their maps send a reader to', '--no-beach');
 else for (const old of ['ways:plug', 'ways:play-together', 'ways:arcade']) {
   const b = await get(old);
   if (!b) { check(old + ' stands', false); continue; }
@@ -224,5 +235,6 @@ else for (const old of ['ways:plug', 'ways:play-together', 'ways:arcade']) {
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log(pass ? `\ncheck-game-plug passed (${n} checks)` : `\ncheck-game-plug FAILED`);
+const left = notRun.length ? `, ${notRun.length} not run under --no-beach: not the whole battery` : '';
+console.log(pass ? `\ncheck-game-plug passed (${n} checks)${left}` : `\ncheck-game-plug FAILED${left}`);
 process.exit(pass ? 0 : 1);
