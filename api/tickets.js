@@ -4,7 +4,7 @@
  *   GET /api/tickets?by=<handle>[,<handle>…]   up to six handles, the first the person's own
  *
  * { at, law: { switch, keeper, money, machine }, by: [{ handle, things: [{ name, kind, what, page, makers, ticket,
- *     own, setBy, setOn, why, place, supportPlace }] }] }
+ *     cup, own, setBy, setOn, why, place, supportPlace }] }] }
  *
  * A handle's things are the ones on its own lists, the lists a maker already keeps under their own key: games:<handle>
  * (one line a game, ways:game-plug 1.46) and proposed:<handle> (one line a proposal), each line '<name> — what it is'. Each
@@ -69,6 +69,7 @@ export async function ticketsOf(handles) {
   const read = Object.fromEntries(names.map((n, i) => {
     const th = thingOf(n, laws[i], law);
     if (th.ticket && law.money === 'test') th.ticket = { ...th.ticket, machine: 'test' };
+    if (th.cup && law.money === 'test') th.cup = { ...th.cup, machine: 'test' };   // a game's cup ticket (ways:tickets 2.17)
     return [n, { ...th, ...setOf(th.own && th.ticket ? th.ticket.line : '') }];
   }));
   return {

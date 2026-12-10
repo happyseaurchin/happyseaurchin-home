@@ -7,8 +7,11 @@
  *                                           them (the tier, how long a page stays live, how often it reads), and the room
  *                                           their own money buys them
  *   GET /api/engine?thing=<t>               a thing's ticket as its law offers it: { name, makers, support, ticket:
- *                                           { ticketDays, ticketPrices, machine, opens, at? } | null, why? }, and for a
- *                                           ticket that opens a colour, who holds one and waits for its key
+ *                                           { ticketDays, ticketPrices, machine, opens, at? } | null, cup: { ticketDays,
+ *                                           ticketPrices, machine, at? } | null, why? }, and for a ticket that opens a
+ *                                           colour, who holds one and waits for its key. A game's ticket that opens open
+ *                                           play gates its open games, its world and its list of teams (games/lobby.js);
+ *                                           its cup ticket, the making of a cup (games/cup.js; ways:tickets 2.17)
  *
  * { at, beat, law: { switch, keeper, ledgers }, month: { address, in, share, costsPaid, bills, gift, from },
  *   handle?, plex?, tickets?, cover?, runs: { tier, applies, idleMs, everyMs, live } }   (sums in pence)
@@ -61,7 +64,7 @@ function tierOf(value, fallback) {
 }
 export function lawOf(block) {
   const law = { switch: 'off', keeper: '', ledgers: ['shore'], free: { ...BEFORE }, covered: { idleMs: 3600000, everyMs: 0 },
-    ticketDays: 30, ticketPrices: [500], machine: 'test', contribution: { 2: 100, 3: 500, 4: 1000 }, share: 5, weights: [10, 10, 75, 5], billParts: ['1.21', '2'] };
+    ticketDays: 30, ticketPrices: [100], machine: 'test', cupDays: 30, cupPrices: [1000], contribution: { 2: 100, 3: 500, 4: 1000 }, share: 5, weights: [10, 10, 75, 5], billParts: ['1.21', '2'] };
   if (!block || typeof block !== 'object') return law;
   for (const k of '12345678') {
     const n = block[k], t = typeof n === 'string' ? n : n && typeof n._ === 'string' ? n._ : '';
@@ -87,7 +90,14 @@ export function lawOf(block) {
       const c = {}; for (const m of v.matchAll(/plex\s*([2-4])\s*£\s*(\d+(?:\.\d{1,2})?)/gi)) c[m[1]] = Math.round(parseFloat(m[2]) * 100);
       if (Object.keys(c).length) law.contribution = c;
     }
-    else if (key === 'ticket') Object.assign(law, ticketTerms(v, law));
+    else if (key === 'ticket') {
+      Object.assign(law, ticketTerms(v, law));
+      // A CUP'S DEFAULT (function:financial-engine 5.1, David, 10 December 2026: '£10 to create a cup across any game'):
+      // the price of making one cup of a game whose own cup ticket line names none, a line beneath the ticket's
+      const c = n && typeof n === 'object' ? Object.keys(n).filter((d) => /^[1-9]$/.test(d)).map((d) => (typeof n[d] === 'string' ? n[d] : n[d] && n[d]._) || '')
+        .map((x) => /^cup ticket:\s*([^—]*)/i.exec(String(x).trim())).filter(Boolean)[0] : null;
+      if (c) { const ct = ticketTerms(c[1], { ticketDays: law.cupDays, ticketPrices: law.cupPrices, machine: law.machine }); law.cupDays = ct.ticketDays; law.cupPrices = ct.ticketPrices; }
+    }
     else if (key === 'beach share') { const p = parseFloat(v); if (p >= 0 && p <= 100) law.share = p; }
     else if (key === 'weights') { const w = v.split(/\s+/).map(Number); if (w.length === 4 && w.every((x) => x >= 0)) law.weights = w; }
     else if (key === 'bills') { const p = /parts\s+([\d.,\s]+)/i.exec(v); if (p) law.billParts = p[1].split(/[\s,]+/).filter(Boolean); }
@@ -126,18 +136,21 @@ export function opensOf(words) {
   const w = String(words || '').trim(), c = /\bcolour:([a-z0-9][a-z0-9-]{0,63})\b/i.exec(w);
   if (c) return { kind: 'colour', colour: c[1].toLowerCase(), words: w };
   if (/\bseats?\b/i.test(w)) return { kind: 'seat', words: w };
+  // OPEN PLAY (ways:tickets 2.17; David, 10 December 2026: '£1 ticket for playing in the open world'): a game's open
+  // games, its world and its list of teams, played with strangers; a game with friends by its link stays free
+  if (/\bopen\s+(play|games?|world)\b/i.test(w)) return { kind: 'open', words: w };
   return { kind: 'live', words: w || 'its pages and live play' };
 }
 /* a law's path of digits as an address at its floor: '912' is 9.12 */
 const addressOf = (path) => (path.length > 1 ? path[0] + '.' + path.slice(1) : path);
 /* a thing's own ticket terms, a line in its law opening 'ticket:', anywhere in it, with the address it stands at;
  * null where it names none */
-export function thingTerms(lawBlock, fallback) {
+export function thingTerms(lawBlock, fallback, opening = /^ticket:\s*([^—]*)/i) {
   let found = null;
   (function walk(n, path) {
     if (found || n == null) return;
     const t = typeof n === 'string' ? n : typeof n._ === 'string' ? n._ : '';
-    const m = /^ticket:\s*([^—]*)/i.exec(String(t).trim());
+    const m = opening.exec(String(t).trim());
     // a line with lines beneath it is rewritten at its underscore, so nothing beneath it is lost
     if (m && path) { found = { ...ticketTerms(m[1], fallback), at: addressOf(path) + (typeof n === 'string' ? '' : '0'), line: String(t).trim() }; return; }
     if (n && typeof n === 'object') for (const k of Object.keys(n)) if (/^[1-9]$/.test(k)) walk(n[k], path + k);
@@ -149,15 +162,19 @@ export function thingTerms(lawBlock, fallback) {
  * names who made it, the one column nothing on the beach can detect; then its own ticket line, else the beach's
  * terms. Whoever holds the law writes both (the maker's side of /ticket, or their own AI). ── */
 export function thingOf(name, lawBlock, law) {
-  if (!lawBlock) return { name, makers: [], support: null, ticket: null, why: 'no law stands for ' + name + ' yet' };
+  if (!lawBlock) return { name, makers: [], support: null, ticket: null, cup: null, why: 'no law stands for ' + name + ' yet' };
   const L = weigh.lawOf(lawBlock, name), own = thingTerms(lawBlock, law);
   // WHERE A MAKER WRITES (the maker's side of /ticket): the ticket line where it stands, else the next free place
   // beneath the money line; and where no money line stands, the place one would take (a free first digit, else the
   // next beneath the last)
   const out = { name, makers: L.makers, support: L.support ? addressOf(L.support) : null, own: !!own,
     place: own ? own.at : L.support ? freeBeneath(lawBlock, L.support) : null, supportPlace: L.support ? null : freeBeneath(lawBlock, '') };
-  if (!L.makers.length) return { ...out, ticket: null, why: name + '\'s law names no makers yet: a thing takes money once it names who made it' };
-  return { ...out, ticket: own || { ticketDays: law.ticketDays, ticketPrices: law.ticketPrices, machine: law.machine, opens: opensOf('') } };
+  if (!L.makers.length) return { ...out, ticket: null, cup: null, why: name + '\'s law names no makers yet: a thing takes money once it names who made it' };
+  // A CUP OF IT (ways:tickets 2.17): where its law names a cup ticket, 'cup ticket: £10 a cup', the price of making one
+  // cup of it, bought by whoever makes the cup and spent by the cup it makes; where its line names no price, the beach's
+  const cup = thingTerms(lawBlock, { ticketDays: law.cupDays, ticketPrices: law.cupPrices, machine: law.machine }, /^cup ticket:\s*([^—]*)/i);
+  return { ...out, ticket: own || { ticketDays: law.ticketDays, ticketPrices: law.ticketPrices, machine: law.machine, opens: opensOf('') },
+    cup: cup ? { ticketDays: cup.ticketDays, ticketPrices: cup.ticketPrices, machine: cup.machine, at: cup.at, line: cup.line } : null };
 }
 function freeBeneath(block, path) {
   let n = block;
@@ -206,7 +223,7 @@ export async function engineOf({ handle = '', thing = '', now = new Date() } = {
   const out = {
     at: now.toISOString(), beat,
     law: { switch: law.switch, keeper: law.keeper, ledgers, share: law.share, weights: law.weights, ticketDays: law.ticketDays,
-      ticketPrices: law.ticketPrices, machine: law.machine, contribution: law.contribution, money: law.money || (law.machine === 'test' ? 'test' : 'real'),
+      ticketPrices: law.ticketPrices, cupPrices: law.cupPrices, machine: law.machine, contribution: law.contribution, money: law.money || (law.machine === 'test' ? 'test' : 'real'),
       paidBy: law.paidBy || '', ...(law.switchBlock ? { switchBlock: law.switchBlock } : {}) },
     month: { address: month, ...m, from: bills ? bills.from : null, billsDollars: bills ? bills.dollars : null, rate: bills ? bills.rate : null },
   };
@@ -214,6 +231,7 @@ export async function engineOf({ handle = '', thing = '', now = new Date() } = {
   if (thing) {
     out.thing = thingOf(thing, thingLaw, law);
     if (out.thing.ticket && law.money === 'test') out.thing.ticket = { ...out.thing.ticket, machine: 'test' };
+    if (out.thing.cup && law.money === 'test') out.thing.cup = { ...out.thing.cup, machine: 'test' };
     const o = out.thing.ticket && out.thing.ticket.opens;
     if (o && o.kind === 'colour') {
       const holders = colourHolders(await readBlock('colour:' + o.colour));

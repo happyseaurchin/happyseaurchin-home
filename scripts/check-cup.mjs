@@ -11,6 +11,8 @@
  * too soon or too far no cup; a made cup's terms the first terms line of its own log; and its maker's key, the hash of
  * which stands in its terms, the one thing that changes it or calls it off, once and then the next, and only before the
  * draw; the keeper's '<name> · off' calling any cup off.
+ * And the tickets (10 Dec 2026, lane delve.1): an entry in pounds (the first cups' credits read the same), and the cup
+ * ticket a made cup's terms name as spent, carried into the list so the next cup asks another.
  * The rules in full stand on the beach, spine:cup (https://happyseaurchin.com/text/cup). */
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -164,6 +166,20 @@ console.log('\nCHANGING A CUP: ITS MAKER\'S KEY');
   check('a keeper\'s cup keeps its minutes between rounds wherever its line stands (the semi-final at 18:50, the draw for three at 18:45)', KT.slot === 10 * MIN && KL.slot === 10 * MIN && hm2(KT.final - KT.slot) === '18:50' && hm2(KT.deadline(3)) === '18:45' && KT.pos === '3', hm2(KT.final - KT.slot) + ', ' + hm2(KT.deadline(3)));
   const kept = C.cupsFrom({ _: 'keeper (check)', 1: 'strat · off' }, open), kt = C.keeperTerms({ 1: 'strat · off' }, 'strat');
   check('the keeper\'s line \'<name> · off\' calls any cup off, made or kept', kept.length === 0 && kt && kt.off === true);
+}
+
+console.log('\nTHE TICKETS: AN ENTRY IN POUNDS, AND THE CUP TICKET A MADE CUP SPENT (10 Dec 2026, ways:tickets 2.17)');
+{
+  const P = C.parseTerms('rig · Rig Cup · final 2026-12-13T21:00:00Z · 2 a side · 3 min matches · every 20 min · entry £2 a player · weights 70 15 10 5 · ticket 2026-12-10T17:00:00.123Z');
+  check('an entry said in pounds reads in pounds', P && P.entry === 2, P && P.entry);
+  check('an entry the first cups said in credits reads the same, a credit a pound', T.entry === 2, T.entry);
+  check('pence in an entry are kept', C.parseTerms('a · A · final 2026-12-13T21:00:00Z · entry £1.50 a player').entry === 1.5);
+  check('a free cup asks nothing', C.parseTerms('a · A · final 2026-12-13T21:00:00Z · 2 a side').entry === 0);
+  check('a made cup names the cup ticket its making spent', P && P.ticket === '2026-12-10T17:00:00.123Z', P && P.ticket);
+  check('a cup with no ticket named spent none', T.ticket === '');
+  const open = { _: 'the open register', 1: { _: P.line, 1: 'cup', 3: '2026-12-10T17:00:01Z', 4: 'ann' } };
+  const listed = C.cupsFrom(null, open);
+  check('the list carries the ticket a cup spent, so the next cup asks another', listed.length === 1 && listed[0].ticket === P.ticket, JSON.stringify(listed.map((x) => x.ticket)));
 }
 
 console.log('\n' + (failed ? failed + ' of ' + (passed + failed) + ' checks failed' : passed + ' checks pass') + '\n');

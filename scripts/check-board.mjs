@@ -38,6 +38,8 @@ const BLOCKS = {
   'pool:ride': { _: 'The room of ride.', 1: { _: 'RODE 42 · 0:07 · tube 2.4 s', 1: 'ann, a visitor', 2: DAY, 3: '2026-10-26T10:00:00Z', 7: 'co1.x' }, 2: { _: 'RODE 17 · 0:04', 1: 'bob, a visitor', 2: DAY, 3: '2026-10-26T10:05:00Z', 7: 'co1.y' } },
   'pool:ghost-wire': { _: 'The room.', 1: { _: '2.62 s on the wire', 1: 'Darcy, a visitor', 2: DAY, 3: '2026-10-26T09:45:10Z', 7: 'gw1.' + DAY + '.157.AAA', 8: '32' }, 2: { _: '2.03 s', 1: 'Guest 4821', 2: DAY, 3: '2026-10-26T09:50:00Z', 7: 'gw1.' + DAY + '.122.AAA' }, 3: { _: '2.50 s', 1: 'Phenomemental, a visitor', 2: DAY, 3: '2026-10-26T10:00:00Z', 5: 'Guest 4821', 7: 'gw1.' + DAY + '.150.AAA' }, 4: { _: 'a note', 1: 'Jenna, a visitor', 2: DAY, 3: '2026-10-26T10:01:00Z' } }
 };
+// a game whose law was founded for its tickets alone keeps no board (lane delve.1, 10 Dec 2026)
+BLOCKS['function:quiet'] = { _: 'THE LAW of quiet — a game with a ticket and no board.', 1: 'mode: game', 3: 'room: pool:quiet', 4: 'board: none — which board it keeps is its maker\'s to choose', 7: { _: 'SUPPORT — share what is paid for quiet', 1: 'makers: ann', 2: 'ticket: 30 days · £1 · opens open play' } };
 // 'old' wrote at the week's address, which the day's board does not gather upward; cat's line stands only at the day
 delete BLOCKS['wire:old'];
 const BORN = { 'wire:ann': '2026-10-26T08:00:00Z', 'wire:bob': '2026-10-26T08:05:00Z', 'wire:cat': '2026-10-26T09:00:00Z', 'coins:ann': '2026-10-26T08:00:00Z', 'coins:bob': '2026-10-26T08:10:00Z' };
@@ -108,6 +110,8 @@ check('…and the family\'s own name answers the same board', flat && flat.top.m
 console.log('\nthe door');
 let r = await call({ game: 'wire' });
 check('GET ?game=wire answers the board, cached for the crowd', r.code === 200 && r.body.game === 'wire' && /max-age=15/.test(r.headers['Vercel-CDN-Cache-Control']), r);
+r = await call({ game: 'quiet' });
+check('a law that says board: none keeps no board: answered as a game with no law is, 404', r.code === 404 && r.body.none === true && /keeps no board/.test(r.body.error), r);
 r = await call({ game: 'no-such-game' });
 check('a game with no law on the beach is not on the shelf', r.code === 404 && /no law for no-such-game/.test(r.body.error), r);
 r = await call({ game: 'Wire', extra: '1' });
