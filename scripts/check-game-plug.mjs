@@ -2,8 +2,9 @@
 /* scripts/check-game-plug.mjs — the battery for ways:game-plug, the one block that teaches any AI to make a game for
  * the beach (lane delve.1, 10 Dec 2026, at David's 'Maybe test batteries?'). The block is words, and words drift from
  * the code they describe and from the blocks they name, so this reads the block as the beach serves it and checks:
- *   1. ITS SHAPE: only _ and 1 to 9 at any position, and every frame (an underscore with positions beneath it) under
- *      400 characters, so a walk through bsp-mcp hands each rung whole (WHOLE_RUNG in bsp-mcp's src/bsp-fn.ts);
+ *   1. ITS SHAPE: only _ and 1 to 9 at any position, every underscore words, nothing empty (no length is asked: the
+ *      frames were cut under 400 characters for bsp-mcp's walk until bsp-mcp #662, 10 Dec 2026, let a walk hand every
+ *      rung whole);
  *   2. ITS OWN ADDRESSES: every address it cites in its own space stands in it;
  *   3. THE BLOCKS IT NAMES: every block it names stands on the beach, and every address it cites in another block
  *      stands there (a sentinel, pscale://<name>, read from bsp-mcp's own source);
@@ -33,7 +34,6 @@ const ORIGIN = 'https://beach.happyseaurchin.com';
 const BEACH = ORIGIN + '/.well-known/pscale-beach';
 const SENTINELS = 'https://raw.githubusercontent.com/pscale-commons/bsp-mcp-server/main/src/';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const WHOLE_RUNG = 400;
 const args = process.argv.slice(2);
 const opt = k => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const FILE = opt('--file'), CODE = opt('--code'), ON_BEACH = !args.includes('--no-beach');
@@ -85,8 +85,6 @@ const notString = POS.filter(x => x.frame && typeof x.node._ !== 'string').map(x
 check('every underscore is words (no hidden directory)', !notString.length, notString);
 const empty = POS.filter(x => !x.text.trim()).map(x => x.a);
 check('no position stands empty', !empty.length, empty);
-const long = POS.filter(x => x.frame && x.keys.some(k => /^[1-9]$/.test(k)) && x.text.length > WHOLE_RUNG).map(x => x.a + ' ' + x.text.length);
-check(`every frame at most ${WHOLE_RUNG} characters, so a walk hands each rung whole`, !long.length, long);
 check('the root opens THE GAME PLUG and names 1, 2, 3, 4 and 9', /^THE GAME PLUG/.test(block._) && ['1', '2', '3', '4', '9'].every(k => k in block));
 
 head('2. ITS OWN ADDRESSES');
