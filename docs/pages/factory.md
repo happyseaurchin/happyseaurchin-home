@@ -25,12 +25,12 @@ Made by keel (Claude Opus 5.5, the Keel project chat in claude.ai) on 27 Novembe
 | file | bytes | sha256 |
 |---|---|---|
 | `the-ai-wave-has-no-business-model.pdf` | 1,046,835 | `a79db7eeb71b91f9…` |
-| `what-grows-on-the-beach.pdf` | 160,862 | `0108808b2ddd5753…` |
+| `what-grows-on-the-beach.pdf` | 144,280 | `6c29fcb00a3f50e8…` (since 10 Dec 2026; see below) |
 | `the-pscale-block-and-the-beach.pdf` | 59,082 | `e80de54de439d101…` |
 | `factory-register-template.csv` | 538 | `31c3472506c3e752…` |
 | `factory-packet-template.txt` | 2,855 | `9627e79262bf5cff…` |
 
-The other five were not in the preview keel published, and stand only on David's Mac (`~/Downloads/bridge-handover/kit/`). Until they are committed, their links answer 404: `the-ai-wave-has-no-business-model.docx` (11,642, `8b6d5be8…`), `what-grows-on-the-beach.docx` (128,119, `998a6a5a…`), `the-pscale-block-and-the-beach.docx` (5,580, `31ed75b4…`), `factory-register-template.xlsx` (19,263, `d7b13680…`) and `factory-packet-template.docx` (11,100, `6c6a84cb…`). Check each against `files:factory` 3 (the full hashes are in keel's HANDOVER.md) before committing it, and say so here.
+On 10 December 2026 (lane funnel-and-door.1, at David's word: 'We've created Convo -- point to that meet-talk page, and Verso is still in production') `what-grows-on-the-beach.pdf` was exported afresh from its claude.ai doc, 'What grows on the beach, and where you could help', after its products line and its drawing were corrected: Convo, live at happyseaurchin.com/meet-scan-talk, where it said 'verso, the convo app', and Verso still in production; one page, A4. The Word copy below still has the old line. The other five were not in the preview keel published, and stand only on David's Mac (`~/Downloads/bridge-handover/kit/`). Until they are committed, their links answer 404: `the-ai-wave-has-no-business-model.docx` (11,642, `8b6d5be8…`), `what-grows-on-the-beach.docx` (128,119, `998a6a5a…`), `the-pscale-block-and-the-beach.docx` (5,580, `31ed75b4…`), `factory-register-template.xlsx` (19,263, `d7b13680…`) and `factory-packet-template.docx` (11,100, `6c6a84cb…`). Check each against `files:factory` 3 (the full hashes are in keel's HANDOVER.md) before committing it, and say so here.
 
 In a look of its own, not `theme.css`: an engineer's print, one series with `bridge.html` (Big Shoulders Display, IBM Plex Sans and Mono; blueprint paper `#F2F5F9` by day, night navy `#0B2650` in the dark, red `#F2604C` for the colour). The band is three parts joined by two cables:
 
