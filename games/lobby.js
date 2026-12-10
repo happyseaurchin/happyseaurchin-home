@@ -343,7 +343,7 @@
       var regs = ps.filter(function (p) { return gs.some(function (g) { return g.side != null && g.ids.indexOf(p.id) >= 0; }); }).sort(byId);
       if (!regs[0] || !regs[0].me) return;
       var t = beachNow(), st = cfg.status ? cfg.status() || {} : {};
-      if (t >= M.time && here(gs[0]) && here(gs[1]) && !M.started && Date.now() - M.endedAt > 15000 && !st.busy) { M.started = Date.now(); float('Kick off: ' + gs[0].name + ' v ' + gs[1].name, 3000); play(); return; }
+      if (t >= M.time && here(gs[0]) && here(gs[1]) && !M.started && Date.now() - M.endedAt > 15000 && !st.busy) { M.started = Date.now(); float(PLAY + ': ' + gs[0].name + ' v ' + gs[1].name, 3000); play(); return; }   // the game's own word for it: Football's Kick off, Riposte's Fight
       if (t >= M.time + 300000 && !M.started && here(gs[0]) !== here(gs[1])) matchResult(here(gs[0]) ? 0 : 1, 'w/o');   // nobody of the other team five minutes on: a walkover
     }
     function myGroup(gs) { return (gs || groups() || []).filter(function (g) { return g.ids.indexOf(S.me) >= 0; })[0] || null; }
