@@ -24,8 +24,10 @@
  *   (5) the Board sheet, then the beach's three tags (the voice, the plug and the room plug, each with data-game) and the
  *       site's lobby (/games/lobby.js, online, invite, play), after the page's markup and before its own scripts
  *       (ways:game-plug 2);
- *   (6) the beach's side itself, scripts/shared-keys-beach.js, as the last script on the page: it reads the round through
- *       the hooks keel's page already offers (window.__keys) and adds the keep, the board and ?track=<stop>.
+ *   (6) the beach's side itself, scripts/shared-keys-beach.js, as the last script on the page, after the ghost plug,
+ *       /games/ghost.js (ways:game-plug 1.253; lane game-scale.1, 7 Dec 2026): it reads the round through the hooks keel's page
+ *       already offers (window.__keys) and adds the keep, the board, ?track=<stop>, and the round's ghost (its seed and
+ *       every key held at each step, kept by wrapping keel's World, his engine untouched), watched again and re-run.
  * Prints each file's sha256; nothing is written unless every change applies once. */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
@@ -141,7 +143,7 @@ const CHANGES = [
     '  <div id="keepBox"></div>\n  <div class="row"><button id="again" class="btn main">Again, same keys</button>'],
   ['the Board sheet and the beach\'s three tags, before the page\'s own scripts', '<script>/* Shared keys: a game\'s controls as a tree of bundles',
     SHEET + '<script>/* Shared keys: a game\'s controls as a tree of bundles'],
-  ['own phones and the beach\'s side, the last scripts on the page', '</script>\n</body>\n</html>', '</script>\n<script>\n' + MANY + '\n</script>\n<script>\n' + PHONES + '\n</script>\n<script>\n' + BEACH_SIDE + '\n</script>\n</body>\n</html>']
+  ['own phones and the beach\'s side, the last scripts on the page', '</script>\n</body>\n</html>', '</script>\n<script>\n' + MANY + '\n</script>\n<script>\n' + PHONES + '\n</script>\n<script src="/games/ghost.js"></script>\n<script>\n' + BEACH_SIDE + '\n</script>\n</body>\n</html>']
 ];
 let html = page;
 for (const [name, from, to] of CHANGES) {
