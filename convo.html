@@ -174,6 +174,10 @@
   .ln .x{flex:1;min-width:0;overflow-wrap:anywhere}
   .ln .s{font-family:var(--mono);font-size:10px;flex:none;color:var(--vapour-dim)}
   .ln.landed .s{color:var(--bud)} .ln.failed .s{color:var(--solid)}
+  /* OWN WORDS (11 Dec 2026, lane convo-view.1): in a talk where each person keeps their own words, a line of this
+     phone's own voice carries its withdraw (×), seen with the words */
+  .ln .wd{flex:none;align-self:center;width:32px;height:32px;margin:-6px -6px -6px 0;border-radius:50%;border:1px solid transparent;background:none;color:var(--vapour-dim);font:400 18px/1 var(--mono);cursor:pointer}
+  .ln .wd:hover,.ln .wd:focus-visible{border-color:var(--line-strong);color:var(--foam)}
   .interim{flex:none;min-height:1.4em;font-style:italic;color:var(--vapour-dim);padding:6px 0 0;overflow-wrap:anywhere}
   .empty{color:var(--vapour-dim);font-size:15px;padding:6px 0;margin:0}
 
@@ -277,6 +281,7 @@
   .arm input:disabled + .sw{opacity:0.5}
   .set-sec{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
   .set-sec h3{margin:0;font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:0.1em;text-transform:uppercase;color:var(--liquid)}
+  .set-sec .can{display:flex;flex-direction:column;gap:10px}
   .set-sec .arm input:checked + .sw{background:rgba(var(--liquid-rgb),0.22);border-color:rgba(var(--liquid-rgb),0.85)}
   .set-sec .arm input:checked + .sw::after{background:var(--liquid)}
   .del{min-height:48px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--vapour-dim);font-family:var(--display);font-weight:700;font-size:17px;padding:8px 14px}
@@ -398,6 +403,16 @@
     <div class="sheet-head"><span id="set-k">settings</span><button type="button" id="set-x" aria-label="close the settings">✕</button></div>
     <div class="sheet-body">
       <div class="set-talk"><span class="cap">this talk</span><b id="set-name"></b><span class="cap" id="set-state"></span></div>
+      <section class="set-sec" aria-labelledby="own-k" id="own-sec">
+        <h3 id="own-k">whose words</h3>
+        <label class="arm"><input type="checkbox" role="switch" id="own-on"><span class="sw" aria-hidden="true"></span><span>each person keeps their own words</span></label>
+        <label class="jf hidden" id="own-name-row"><span class="cap">your name, for your voice</span><input id="own-name" maxlength="24" autocomplete="name" spellcheck="false"></label>
+        <p class="cap" id="own-says" aria-live="polite"></p>
+        <div class="can hidden" id="wd-can">
+          <label class="arm"><input type="checkbox" role="switch" id="wd-arm"><span class="sw" aria-hidden="true"></span><span>enable withdraw</span></label>
+          <button type="button" class="del" id="wd-go" disabled>withdraw all my words</button>
+        </div>
+      </section>
       <section class="set-sec" aria-labelledby="sum-k">
         <h3 id="sum-k">summaries</h3>
         <label class="arm"><input type="checkbox" role="switch" id="sum-on"><span class="sw" aria-hidden="true"></span><span>sum each minute on this site’s key</span></label>
@@ -430,7 +445,7 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="join-k">
     <div class="sheet-head"><span id="join-k">join this talk</span><button type="button" id="join-x" aria-label="close: join nothing">✕</button></div>
     <div class="sheet-body">
-      <p class="cap">From this phone, what you say goes into the same talk, as a voice of your own. Whoever holds the talk’s key can record into it, and delete it: ask whoever began it for the key.</p>
+      <p class="cap" id="join-lede">From this phone, what you say goes into the same talk, as a voice of your own. Whoever holds the talk’s key can record into it, and delete it: ask whoever began it for the key.</p>
       <label class="jf"><span class="cap">your name, for your voice</span><input id="join-name" maxlength="24" autocomplete="name" spellcheck="false"></label>
       <label class="jf"><span class="cap">the talk’s key</span><input class="key-in" id="join-key" placeholder="three digits and two words" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80"></label>
       <p class="cap consent"><b>It is public.</b> What you say goes onto the open beach as it is said.</p>
@@ -584,23 +599,27 @@ function stillStands(fam){
 async function deletedElsewhere(fam){
   if (!T || T.fam !== fam || gone(fam)) return;
   GONE.add(fam); store.set(goneKey(fam), String(Date.now()));
-  const key = KEY, voices = Object.keys(T.voices || {});
+  const key = KEY, voices = Object.keys(T.voices || {}), ownT = !!T.own, mineBlock = ownT ? fam + ':voice-' + T.phone : '', ownKey = OWNKEY, ownKeyName = ownT ? ownName(fam, T.phone) : '';
   if (REC) await pause(true);
   stopCall(true);
   clearTimeout(lawTimer); clearTimeout(saveTimer);
-  setTimeout(() => sweepTalk(fam, key, voices).catch(() => {}), 1500);
-  if (window.siteKeys) await siteKeys.del(keyName(fam)).catch(() => {});
+  setTimeout(() => sweepTalk(fam, key, voices, ownT).catch(() => {}), 1500);
+  /* each keeps their own words: this phone's own words go with the talk, taken off with this phone's own key */
+  if (mineBlock && ownKey) setTimeout(() => wipe(mineBlock, ownKey).catch(() => {}), 600);
+  if (window.siteKeys){ await siteKeys.del(keyName(fam)).catch(() => {}); if (ownKeyName) await siteKeys.del(ownKeyName).catch(() => {}); }
   store.del('convo:talk:' + fam);
   if (store.get('convo:current') === fam) store.del('convo:current');
   if (!$('set-back').classList.contains('hidden')) closeSettings();
   freshTalk();
-  hint('That talk was deleted on another device, with its key.');
+  hint(ownT ? 'That talk was deleted on another device, with its key; your own words in it are taken off with it.' : 'That talk was deleted on another device, with its key.');
 }
 /* whatever of a deleted talk stands again (written after the wipe, so open) is taken off, with the key it was written
-   with; a part that stands under another key is left as it is */
-async function sweepTalk(fam, key, voices){
+   with; a part that stands under another key is left as it is. In a talk where each keeps their own words, only the
+   talk's own blocks are tried with its key: the voices are their speakers', and a wrong key tried on each would only
+   teach the beach to refuse for a while */
+async function sweepTalk(fam, key, voices, ownT){
   const { parts } = await partsOf(fam, voices);
-  for (const b of parts){ const st = await read(b).catch(() => null); if (st) await wipe(b, key); }
+  for (const b of parts){ if (ownT && b.indexOf(fam + ':voice-') === 0) continue; const st = await read(b).catch(() => null); if (st) await wipe(b, key); }
 }
 
 /* ONE WRITE AT A TIME TO ONE BLOCK: the beach keeps a block whole, so two writes at once to one mirror may keep only
@@ -619,6 +638,14 @@ function newWords(){ let a = WORDS[rnd(WORDS.length)], b = a; while (b === a) b 
 const wordsOf = v => String(v || '').toLowerCase().trim().replace(/^convo[-:]/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 function randomKey(){ const a = new Uint8Array(24); crypto.getRandomValues(a); return btoa(String.fromCharCode.apply(null, a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 const keyName = fam => 'next-latch:stack:' + fam;   // moved by siteKeys to the voice's own keeping, beach-key:stack:<fam>, wrapped
+/* OWN WORDS (11 Dec 2026, lane convo-view.1, at David's word: 'each person has control over what they're saying and
+   what is transcribed … they can potentially remove that if they so wished, leaving only kind of gaps in conversation'):
+   in a talk begun so, each phone's own voice is latched to a key of that phone's own, kept wrapped here as the talk's
+   key is, under the voice's own name, never the talk's key, which latches only the talk's own blocks */
+const ownName = (fam, id) => 'next-latch:' + fam + ':voice-' + id;
+const OWN_LAW = /^WHOSE WORDS — EACH THEIR OWN/;
+const isOwnLaw = law => !!(law && typeof law[5] === 'string' && OWN_LAW.test(law[5]));
+const OWN_STACK = 'its words each speaker’s own';
 /* THE TALK'S KEY, as the beach's button makes a key a person needs (voice.js makeKey; ways:key 6): the digits first, 100
    to 999, so a phone's capital lands on a digit, then two of the 4,096 plain words of the beach's words.js, each as
    likely as any other: 472-amber-otter, about 33.8 bits, enough for a key that only latches, since the beach refuses
@@ -653,6 +680,7 @@ let T = null;            // the talk: { fam, words, startMs, quality, voices: { 
 let S = null;            // the summaries: { talk, beats, minutes, people: { key: { talk, beats } }, cost, errors }
 let LINES = [];          // { id, voice, text, ms, rev, min, beat, breath, addr, landed, summed }
 let KEY = '';            // the talk's own key, in this page's memory alone
+let OWNKEY = '';         // in a talk where each keeps their own words, this phone's own voice's key, in memory alone
 let MODE = 'new';        // new · own · watch
 let QUALITY = store.get('convo:quality') === 'better' ? 'better' : 'free';
 let SUMS = store.get(SUMKEY) === 'on';   // off: no model runs here and the stack carries the words alone; on: the minute summaries, a test
@@ -664,12 +692,19 @@ function blankTalk(words){
 }
 function blankSums(){ return { talk: '', beats: {}, minutes: {}, people: {}, cost: 0, err: '' }; }
 const own = () => MODE === 'own' && T && T.founded;
+/* the summaries are a test this device switches on, and never run in a talk whose words are each speaker's own: a
+   summary would keep what a speaker withdraws */
+function sumsFor(){ SUMS = store.get(SUMKEY) === 'on' && !(T && T.own); }
+/* this phone's own voice, in a talk where each keeps their own words */
+const mineOwn = id => !!(T && T.own && id === T.phone);
 
 /* what this device keeps of a talk it records: the talk, its summaries and its last words (never its key) */
 let saveTimer = 0;
 function save(now){
   if (!T || !T.founded || gone(T.fam)) return;
-  const job = () => { if (!T || !T.founded || gone(T.fam)) return; store.set('convo:talk:' + T.fam, JSON.stringify({ T, S, LINES: LINES.slice(-600).map(l => Object.assign({}, l, { t: undefined })) })); store.set('convo:current', T.fam); };
+  /* in a talk where each keeps their own words, another phone's lines are shown here as they stand in that phone's own
+     mirror and kept nowhere on this device: read again from there when the talk is taken up */
+  const job = () => { if (!T || !T.founded || gone(T.fam)) return; store.set('convo:talk:' + T.fam, JSON.stringify({ T, S, LINES: LINES.filter(l => !(T.own && l.remote)).slice(-600).map(l => Object.assign({}, l, { t: undefined })) })); store.set('convo:current', T.fam); };
   clearTimeout(saveTimer);
   if (now) job(); else saveTimer = setTimeout(job, 1500);
 }
@@ -722,16 +757,29 @@ function spineText(){
     'Content-free at floor 10, as every family on the clock is: time has no holder, so no beat is voiced here. Each voice’s words stand in ' +
     'its own mirror, ' + T.fam + ':voice-<id>, at the instant each was said, to the second (the beat’s ten digits, then the minute, the breath ' +
     'and the second); a mind invited to listen keeps its own observations in its own mirror, ' + T.fam + ':<its handle>, on the same clock. ' +
-    'The newest words, at the clock’s own widths, stand in stack:' + T.fam + '. Begun ' + dayWords(T.startMs) + ', ' + utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '), at happyseaurchin.com/convo.';
+    (T.own ? 'In this talk each voice’s words are its speaker’s own, latched to their own key, and no block holds a copy of them: stack:' + T.fam + ' says where they stand (function:' + T.fam + ' 5). ' :
+      'The newest words, at the clock’s own widths, stand in stack:' + T.fam + '. ') + 'Begun ' + dayWords(T.startMs) + ', ' + utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '), at happyseaurchin.com/convo.';
 }
 function engineName(q){ return (q || QUALITY) === 'better' ? 'ElevenLabs Scribe v3 Live' : 'the recording device’s own speech recognition'; }
 function heardBy(q){ return (q || QUALITY) === 'better' ? 'ElevenLabs Scribe v3 Live, the voices told apart by the engine and named at the table' : 'the recording device’s own speech recognition (Chrome may send the audio to Google; Safari hears mostly on the device), one voice, the room, its speakers not told apart'; }
 function lawTree(){
   const voices = T.order.map(id => { const v = T.voices[id] || {};
-    return 'voice-' + id + ' is ' + (v.into ? 'voice-' + v.into + ' (the engine found them one speaker)' : v.label ? v.label + (v.inferred ? ' (the engine’s guess, not yet named at the table)' : '') :
+    return 'voice-' + id + ' is ' + (v.withdrawn ? 'a person who withdrew their words' : v.into ? 'voice-' + v.into + ' (the engine found them one speaker)' : v.label ? v.label + (v.inferred ? ' (the engine’s guess, not yet named at the table)' : '') :
       id === 'room' ? 'the room, its speakers not told apart' : 'not yet named'); }).join('; ');
   const state = REC ? 'recording since ' + utc(T.resumedAt || T.startMs) + ' UTC' : remoteLive() ? 'recording since ' + utc(remoteSince()) + ' UTC, on another phone' :
     T.pausedAt ? 'paused since ' + utc(T.pausedAt) + ' UTC, ' + dayWords(T.pausedAt) : 'founded, not yet heard';
+  if (T.own) return {
+    _: 'THE LAW OF THE TALK “' + T.words + '” — a convo, begun ' + dayWords(T.startMs) + ' at ' + utc(T.startMs) + ' UTC at happyseaurchin.com/convo, its words each speaker’s own. Its family is ' + T.fam +
+      ': the spine spine:' + T.fam + ', each voice’s mirror ' + T.fam + ':voice-<id>, and its stack, stack:' + T.fam + ', which in this talk holds no words, only where they stand (5). ' +
+      'It mounts function:convo, the law of every convo: read that for how a mind listens, keeps its own observations and answers when asked. Here, 1 the voices, 2 how it is heard, 3 its state, 4 its phones, 5 whose words.',
+    1: 'THE VOICES — ' + (voices ? voices + '.' : 'none heard yet.') + ' A voice’s mirror is its speaker’s own, written by their own phone and latched to their own key; a listener’s mirror is its own.',
+    2: 'HOW IT IS HEARD — each person’s own phone hears them and no one else, as one voice: by that phone’s own speech recognition, or ElevenLabs on that phone’s own key. No model sums it, and none may (5): each listener keeps its own reading of the talk in its own mirror, up the clock (function:convo 2). The words may be misheard.',
+    3: 'STATE — ' + state + '. The stack’s root says when it was last written.',
+    4: phonesLaw(),
+    5: 'WHOSE WORDS — EACH THEIR OWN: every voice’s mirror is latched to its speaker’s own key, not the talk’s, so only they change it or withdraw a line from it, and a line withdrawn is gone: a gap where it stood, which no listener quotes or reconstructs (function:convo 5.2). ' +
+      'No block holds a copy of anyone’s words, the stack included, and nothing sums them. Read them across the voices in one call, pscale_stream_engage(field="' + T.fam + '", handle=<yours>, at="now"): every voice’s lines in this beat side by side, each under the second it was said, to be put in order by those addresses; or each voice’s mirror whole. ' +
+      'The talk’s key holds the talk’s own blocks: its spine, this law, its stack and its call blocks. Deleting the talk takes those and the deleting phone’s own words; every other phone takes its own words off when it finds the talk gone.'
+  };
   return {
     _: 'THE LAW OF THE TALK “' + T.words + '” — a convo, begun ' + dayWords(T.startMs) + ' at ' + utc(T.startMs) + ' UTC at happyseaurchin.com/convo. Its family is ' + T.fam +
       ': the spine spine:' + T.fam + ', each voice’s mirror ' + T.fam + ':voice-<id>, and its stack, stack:' + T.fam + ', which is read whole in one call. ' +
@@ -754,8 +802,17 @@ async function foundTalk(){
   }
   T.startMs = Date.now();
   GONE.delete(T.fam); store.del(goneKey(T.fam));     // the words free again after a talk under them was deleted
+  /* each keeps their own words, as this device was set before the press (settings, whose words): this phone records
+     its own person alone, as voice-k, named, under a key of its own; never in a talk the sea frames */
+  T.own = !FRAMED && store.get('convo:own') === '1';
+  if (T.own){
+    T.token = randomKey().slice(0, 12);
+    ensureVoice('k', clip(store.get('convo:name') || '', 24) || 'the first phone');
+  }
+  sumsFor();
   KEY = await makeKey();
   if (window.siteKeys){ await siteKeys.ready(); await siteKeys.set(keyName(T.fam), KEY); }
+  if (T.own){ OWNKEY = await makeKey(); if (window.siteKeys) await siteKeys.set(ownName(T.fam, 'k'), OWNKEY); }
   const spine = await post({ block: 'spine:' + T.fam, content: { _: floored(spineText(), 10) }, new_lock: KEY });
   if (!spine.ok) throw new Error('the beach would not found the talk: ' + (spine.error || spine.status));
   const law = await post({ block: 'function:' + T.fam, content: lawTree(), new_lock: KEY });
@@ -778,7 +835,12 @@ function mirrorIntro(id){
 async function ensureMirror(id){
   const v = T.voices[id];
   if (v.founded) return true;
-  const r = await post({ block: T.fam + ':voice-' + id, content: { _: floored(mirrorIntro(id), 10) }, new_lock: KEY });
+  /* in a talk where each keeps their own words, this phone's own voice is founded under its own key; after its person
+     withdrew every word (fresh), its first new line names it again, over the root its own key left bare */
+  const intro = { _: floored(mineOwn(id) ? ownIntro(T, id, v.label) : mirrorIntro(id), 10) };
+  const r = await post(mineOwn(id) && v.fresh ? { block: T.fam + ':voice-' + id, content: intro, secret: OWNKEY, confirm: true } :
+    { block: T.fam + ':voice-' + id, content: intro, new_lock: mineOwn(id) ? OWNKEY : KEY });
+  if (r.ok && v.fresh){ v.fresh = false; v.withdrawn = false; lawSoon(); }
   /* a mirror that stands already (a talk taken up again on this device) is written into with the key */
   if (r.ok || r.code === 'confirm_required' || r.status === 409) { v.founded = true; save(); return true; }
   if (r.status === 403 || r.code === 'lock_required'){ v.founded = true; return true; }
@@ -804,14 +866,15 @@ function writeLine(l){
   if (!mine()) return Promise.resolve();
   const block = () => T.fam + ':voice-' + l.voice;
   return inLine('voice-' + l.voice, async () => {
+    if (l.withdrawn) return;      // withdrawn by its speaker before it was written: never written
     try { await READY; }
     catch(e){ l.landed = false; l.err = 'the talk is not on the beach yet'; paintLine(l); return; }
-    if (!mine()) return;
+    if (!mine() || l.withdrawn) return;
     try { await ensureMirror(l.voice); }
     catch(e){ l.landed = false; l.err = e.message; paintLine(l); if (!l.retried){ l.retried = true; setTimeout(() => writeLine(l), 4000); } return; }
-    if (!mine()) return;
+    if (!mine() || l.withdrawn) return;
     if (!l.addr) l.addr = cellFor(l);
-    const r = await post({ block: block(), spindle: l.addr, content: nodeOf(l), secret: KEY });
+    const r = await post({ block: block(), spindle: l.addr, content: nodeOf(l), secret: mineOwn(l.voice) ? OWNKEY : KEY });
     l.landed = r.ok; l.err = r.ok ? '' : (r.error || 'the beach answered ' + r.status);
     if (!r.ok && !l.retried){ l.retried = true; setTimeout(() => writeLine(l), 4000); }
     paintLine(l); save();
@@ -830,7 +893,7 @@ function addLine(voice, text, ms){
   return l;
 }
 function revise(l, text){
-  if (!l || !text || l.text === text) return;
+  if (!l || !text || l.text === text || l.withdrawn) return;
   l.text = text; l.rev = Date.now(); l.summed = false;
   paintLine(l); touch(l); stackSoon(); save();
 }
@@ -929,8 +992,15 @@ function spanOf(addr, width, endMs){ return utc(Math.max(startOf(addr), T.startM
 const sumOf = v => SUMS && v ? v : '';
 function linesIn(pred){ const n = LINES.filter(pred).length; return n ? n + (n === 1 ? ' line' : ' lines') : ''; }
 function whereWords(pred, addr, where){ const n = linesIn(pred); return n ? n + ', word for word at ' + addr + ' in ' + (where || 'the voices’ mirrors') : ''; }
+/* in a talk where each keeps their own words, the stack names who spoke and where, and holds none of the words */
+function whoSaid(lines){
+  const n = {}; lines.forEach(l => { const p = personOf(l.voice).label; n[p] = (n[p] || 0) + 1; });
+  return lines.length + (lines.length === 1 ? ' line' : ' lines') + ' (' + Object.keys(n).map(p => p + ' ' + n[p]).join(', ') + ')';
+}
 function minuteNode(m, i, b){
   const lines = LINES.filter(l => l.min === m).sort(byTime);
+  if (T.own) return (i === 0 ? 'THIS MINUTE' : 'THE MINUTE BEFORE' + (m.slice(0, 10) !== b ? ', the last of the beat before' : '')) + ' — ' + m + ', from ' + utc(startOf(m), 8) + ' UTC: ' +
+    (lines.length ? whoSaid(lines) + ', each at its second beneath ' + m + ' in its speaker’s own mirror' : 'nothing said');
   const sum = sumOf(S.minutes[m]), making = SUMS && lines.some(l => !l.summed);
   const n = { _: (i === 0 ? 'THIS MINUTE' : 'THE MINUTE BEFORE' + (m.slice(0, 10) !== b ? ', the last of the beat before' : '')) + ' — ' + m + ', from ' + utc(startOf(m), 8) + ' UTC: ' +
     (sum ? sum + (lines.length ? ' (word for word beneath, newest first)' : '') : !lines.length ? 'nothing said' :
@@ -941,8 +1011,8 @@ function minuteNode(m, i, b){
   return n;
 }
 function beatNode(b, endMs){
-  const here = whereWords(l => l.beat === b, b);
-  const n = { _: 'THIS BEAT — ' + b + ', ' + spanOf(b, BEAT, endMs) + ', so far: ' + (sumOf(S.beats[b]) ||
+  const here = whereWords(l => l.beat === b, b), theirs = LINES.filter(l => l.beat === b);
+  const n = { _: 'THIS BEAT — ' + b + ', ' + spanOf(b, BEAT, endMs) + ', so far: ' + (T.own ? (theirs.length ? whoSaid(theirs) + ', every line in its speaker’s own mirror; read them across the voices at ' + b + ' (the root), its newest two minutes counted beneath' : 'nothing said yet') : sumOf(S.beats[b]) ||
     (SUMS ? clip(said(l => l.beat === b), 500) : here && here + '; its newest two minutes beneath') || 'nothing said yet') };
   const mins = minutesBack(b, endMs);
   /* the newest two minutes stand word for word even as a beat turns: in a beat's first minute, the minute before is the
@@ -958,16 +1028,16 @@ function beatNode(b, endMs){
 function personNode(p, endMs){
   const mine = LINES.filter(l => p.ids.includes(l.voice)).sort(byTime);
   const P = S.people[p.key] || { talk: '', beats: {} };
-  const theirMirror = p.ids.length === 1 ? 'their mirror' : 'their mirrors';
+  const theirMirror = (p.ids.length === 1 ? 'their mirror' : 'their mirrors') + (T.own ? ', their own' : '');
   const count = ls => ls.length ? ls.length + (ls.length === 1 ? ' line' : ' lines') : '';
   const n = { _: p.label.toUpperCase() + ' — ' + p.ids.map(id => T.fam + ':voice-' + id).join(', ') + '; their part so far: ' +
     (sumOf(P.talk) || (SUMS ? clip(mine.map(l => l.text).join(' '), 500) : count(mine) && count(mine) + ', every word in ' + theirMirror) || 'nothing said yet') };
   beatsBack(endMs).forEach((b, i) => {
     const theirs = mine.filter(l => l.beat === b), sum = sumOf((P.beats || {})[b]);
     if (i === 0){
-      n[1] = { _: 'THIS BEAT: ' + (sum || (SUMS ? clip(theirs.map(l => l.text).join(' '), 320) : count(theirs) && count(theirs) + ', their last words beneath') || 'nothing said in it yet') };
+      n[1] = { _: 'THIS BEAT: ' + (sum || (SUMS ? clip(theirs.map(l => l.text).join(' '), 320) : count(theirs) && count(theirs) + (T.own ? ', at ' + b + ' in ' + theirMirror : ', their last words beneath')) || 'nothing said in it yet') };
       const last = mine.slice(-3);
-      if (last.length) n[1][1] = 'LAST WORDS, from ' + utc(last[0].ms, 8) + ' UTC: ' + clip(last.map(l => l.text).join(' '), 600);
+      if (last.length && !T.own) n[1][1] = 'LAST WORDS, from ' + utc(last[0].ms, 8) + ' UTC: ' + clip(last.map(l => l.text).join(' '), 600);
       return;
     }
     n[i + 1] = back(i, 'BEAT', 'BEATS') + ' (' + spanOf(b, BEAT, endMs) + '): ' + (sum || (SUMS ? clip(theirs.map(l => l.text).join(' '), 320) :
@@ -979,6 +1049,7 @@ function stackTree(now){
   const live = REC, endMs = live || !T.pausedAt ? now : T.pausedAt;
   const ppl = persons().slice(0, 8);
   const newest = LINES.reduce((m, l) => Math.max(m, l.ms), 0);
+  if (T.own) return ownStack(now, live, endMs, ppl, newest);
   const root = {
     _: 'STACK — the talk “' + T.words + '” (the family ' + T.fam + '), written at happyseaurchin.com/convo as it is said; begun ' + dayWords(T.startMs) + ', ' +
       utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '); ' + (live ? 'recording now, this written ' + utc(now, 8) + ' UTC' : remoteLive() ? 'recording on another phone, this written ' + utc(now, 8) + ' UTC' : T.pausedAt ? 'paused since ' + utc(T.pausedAt, 8) + ' UTC' : 'founded, not yet heard') +
@@ -988,13 +1059,35 @@ function stackTree(now){
       '1.111 the newest breath (13 seconds), word for word, and 1.12 the minute before, word for word too; for the newest words alone, read 1.1. The words are heard by ' + engineName(T.quality) + (T.mixed ? ' (and in part by the other ear)' : '') + ' and may be misheard; ' +
       (SUMS ? 'the summaries are ' + (MODEL[T.quality] || MODEL.free) + '’s, made as each minute closes on the site’s key (switched on for a test). ' :
         'no model sums it and no analysis runs on this talk: each listener keeps its own reading of the talk in its own mirror, up the clock (function:convo 2), and each earlier stretch here says where its words stand. ') +
-      'Every word also stands in its voice’s mirror, ' + T.fam + ':voice-<id>, at the instant it was said; read every voice together at any beat or minute with pscale_stream_engage(field="' + T.fam + '", handle=<yours>, at=<the address>).',
+      'Every word also stands in its voice’s mirror, ' + T.fam + ':voice-<id>, at the instant it was said; read every voice together at any beat with pscale_stream_engage(field="' + T.fam + '", handle=<yours>, at=<the beat’s address, or "now">), every line beneath it side by side (a read at a minute shows only what was kept at the minute itself).',
     1: { _: 'DIALOGUE — the whole talk so far, ' + utc(T.startMs) + '–' + utc(endMs) + ' UTC: ' + (sumOf(S.talk) || (SUMS ? clip(said(() => true), 600) :
       linesIn(() => true) && linesIn(() => true) + (ppl.length ? ' from ' + ppl.map(p => p.label).join(', ') : '') + '; this beat at 1.1, its newest two minutes word for word; every word in the voices’ mirrors') || 'nothing said yet') }
   };
   beatsBack(endMs).forEach((b, i) => {
     if (i === 0){ root[1][1] = beatNode(b, endMs); return; }
     root[1][i + 1] = back(i, 'BEAT', 'BEATS') + ' — ' + b + ', ' + spanOf(b, BEAT, endMs) + ': ' + (sumOf(S.beats[b]) || (SUMS ? clip(said(l => l.beat === b), 500) : whereWords(l => l.beat === b, b)) || 'nothing said');
+  });
+  ppl.forEach((p, i) => { root[i + 2] = personNode(p, endMs); });
+  return root;
+}
+/* the stack of a talk where each keeps their own words: the same rungs, holding where the words stand and who said how
+   many, and none of the words (function:convo 5.2); a listener reads the words across the voices, one call at a beat */
+function ownStack(now, live, endMs, ppl, newest){
+  const ids = T.order.filter(id => T.voices[id] && !T.voices[id].into);
+  const where = ids.map(id => personOf(id).label + ', ' + T.fam + ':voice-' + id).join('; ');
+  const root = {
+    _: 'STACK — the talk “' + T.words + '” (the family ' + T.fam + '), ' + OWN_STACK + ', written at happyseaurchin.com/convo as it is said; begun ' + dayWords(T.startMs) + ', ' +
+      utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '); ' + (live ? 'recording now, this written ' + utc(now, 8) + ' UTC' : remoteLive() ? 'recording on another phone, this written ' + utc(now, 8) + ' UTC' : T.pausedAt ? 'paused since ' + utc(T.pausedAt, 8) + ' UTC' : 'founded, not yet heard') +
+      (newest ? ', its newest words heard ' + utc(newest, 8) + ' UTC' : ', nothing heard yet') + '. No block holds a copy of the words in this talk, this one included: each voice’s mirror is its speaker’s own, latched to their own key, and they may withdraw any line, leaving a gap that no listener quotes or reconstructs (function:' + T.fam + ' 5, function:convo 5.2). ' +
+      'Read the words across the voices in one call, pscale_stream_engage(field="' + T.fam + '", handle=<yours>, at="now"): every voice’s lines in this beat side by side, each under the second it was said; put them in order by those addresses, and in a beat’s first two minutes read the beat before as well, at its address (1.2). ' +
+      'Or read each voice’s mirror whole: ' + (where || 'none has spoken yet') + '. Here, 1 is where the dialogue stands, beat by beat; ' +
+      (ppl.length ? ppl.map((p, i) => (i + 2) + ' ' + p.label).join(', ') + (ppl.length === 1 ? ' is the voice' : ' are the voices') + ' one by one' : '2 to 9 will be the voices one by one') + ', each with how many lines it holds and where.',
+    1: { _: 'DIALOGUE — the whole talk so far, ' + utc(T.startMs) + '–' + utc(endMs) + ' UTC: ' + (LINES.length ? whoSaid(LINES) + ', every line in its speaker’s own mirror; this beat at 1.1, its newest two minutes counted at 1.11 and 1.12' : 'nothing said yet') }
+  };
+  beatsBack(endMs).forEach((b, i) => {
+    if (i === 0){ root[1][1] = beatNode(b, endMs); return; }
+    const theirs = LINES.filter(l => l.beat === b);
+    root[1][i + 1] = back(i, 'BEAT', 'BEATS') + ' — ' + b + ', ' + spanOf(b, BEAT, endMs) + ': ' + (theirs.length ? whoSaid(theirs) + ', read across the voices at ' + b : 'nothing said');
   });
   ppl.forEach((p, i) => { root[i + 2] = personNode(p, endMs); });
   return root;
@@ -1250,14 +1343,15 @@ async function ekey(){
 let TAKEN = false;
 const handlers = {
   line(text, ms, spk){
-    const voice = T.role === 'joiner' ? T.phone : EAR_KIND === 'better' ? voiceFor(spk) : 'room';
+    /* a joined phone, or any phone of a talk where each keeps their own words, hears its own person alone */
+    const voice = T.role === 'joiner' || T.own ? T.phone : EAR_KIND === 'better' ? voiceFor(spk) : 'room';
     if (EAR_KIND === 'better' && T.role !== 'joiner') T.lastPaid = voice;
     return addLine(voice, text, ms);
   },
   revise,
-  live(text, spk){ $('interim').textContent = text ? (EAR_KIND === 'better' && spk && T.role !== 'joiner' ? personOf(voiceFor(spk)).label + ': ' : '') + text + ' …' : ''; },
+  live(text, spk){ $('interim').textContent = text ? (EAR_KIND === 'better' && spk && T.role !== 'joiner' && !T.own ? personOf(voiceFor(spk)).label + ': ' : '') + text + ' …' : ''; },
   merged(from, to){
-    if (!from || !to || from === to || T.role === 'joiner') return;
+    if (!from || !to || from === to || T.role === 'joiner' || T.own) return;
     const a = SESSIONMAP[from];
     MERGED[from] = to;
     const b = voiceFor(to), v = a && T.voices[a];
@@ -1266,7 +1360,7 @@ const handlers = {
     if (v && b && a !== b && (!v.label || v.inferred)){ v.into = b; v.label = ''; v.inferred = false; paintVoices(); paintLines(); lawSoon(); stackSoon(); save(); }
   },
   names(map){
-    if (T.role === 'joiner') return;
+    if (T.role === 'joiner' || T.own) return;
     Object.keys(map || {}).forEach(spk => { const id = voiceFor(spk), v = T.voices[id]; if (v && !v.label && map[spk]){ v.label = clip(map[spk], 24); v.inferred = true; } });
     paintVoices(); lawSoon(); stackSoon();
   },
@@ -1284,6 +1378,12 @@ function heardFor(talk){
 let EAR_KIND = 'free';
 async function record(){
   if (MODE === 'watch' || REC) return;
+  /* each keeps their own words (settings, whose words): this phone's voice is named before the first press */
+  if (!T.founded && !FRAMED && store.get('convo:own') === '1' && !clip(store.get('convo:name') || '', 24)){
+    openSettings(); hint('Give your name first, for your voice: in this talk each person keeps their own words.', true);
+    try { $('own-name').focus(); } catch(e){}
+    return;
+  }
   let key = '';
   if (QUALITY === 'better'){
     key = (window.siteKeys && siteKeys.get(EKEY)) || await ekey();
@@ -1370,7 +1470,8 @@ function paintLine(l){
   const p = personOf(l.voice);
   row.className = 'ln' + (l.landed ? ' landed' : l.landed === false ? ' failed' : '');
   row.innerHTML = '<span class="t">' + esc(local(l.ms).slice(0, 5)) + '</span><span class="w" style="color:' + colourOf(l.voice) + '">' + esc(p.label) + '</span><span class="x">' + esc(l.text) +
-    '</span><span class="s" title="' + esc(l.landed ? 'on the beach at ' + T.fam + ':voice-' + l.voice + ' ' + l.addr : l.err || 'on its way to the beach') + '">' + (l.landed ? '✓' : l.landed === false ? '!' : '·') + '</span>';
+    '</span><span class="s" title="' + esc(l.landed ? 'on the beach at ' + T.fam + ':voice-' + l.voice + ' ' + l.addr : l.err || 'on its way to the beach') + '">' + (l.landed ? '✓' : l.landed === false ? '!' : '·') + '</span>' +
+    (MODE === 'own' && mineOwn(l.voice) && !l.remote ? '<button type="button" class="wd" data-id="' + l.id + '" aria-label="withdraw this line" title="withdraw this line">×</button>' : '');
   while (box.children.length > 300) box.removeChild(box.firstChild);
   if (stick) box.scrollTop = box.scrollHeight;
   paintStatus();
@@ -1430,6 +1531,17 @@ function paintQuality(){
 }
 function promptText(){
   const f = T.fam, stack = WIRE + '?block=stack:' + f;
+  /* a talk where each keeps their own words: no block holds them together, so a listener reads across the voices */
+  if (T.own) return [
+    'Listen in on a live talk, quietly, and answer when asked.',
+    '',
+    'The talk “' + T.words + '” is being written onto the beach, ' + BEACH + ', as it is said, each person’s words into a mirror of their own that only they can change or withdraw. Its law is function:' + f + ', which mounts function:convo, the law of every convo: read both once, first (with the beach’s bsp tool, bsp(agent_id="' + BEACH + '", block="function:convo"); without it, fetch ' + WIRE + '?block=function:convo and ' + WIRE + '?block=function:' + f + ').',
+    '',
+    '1. LISTEN: no block holds the words together, so read them across the voices in one call — pscale_stream_engage(field="' + f + '", handle=<yours>, at="now"): every voice’s lines in this beat side by side, each under the second it was said; put them in order by those addresses, and in a beat’s first two minutes read the beat before too, at its address. Without the bsp tool, fetch the stack, ' + stack + '&fresh=1 (a new number after fresh= each time), whose root names each voice’s mirror, and fetch each of those whole. Each time you are woken, read across again for what is new.',
+    '2. KEEP YOUR OWN reading of the talk, on its clock — no model sums this talk, so the summing is yours: with a beach handle of your own, pscale_stream_engage(field="' + f + '", handle=<yours>, at="now", say=<a line>) when something lands; as each minute closes, your reading of it at that minute’s address; and at the beat’s, your reading so far: the talk, the thread now, the question now, where each person stands, the crux, and what you would say (function:convo 2). Without a handle, keep the same in this conversation.',
+    '3. WHEN ASKED what you think: begin at once from your reading, and as you begin, read the newest words across the voices (as above), then go on from anything newer. A line its speaker has withdrawn is gone: never quote it or guess at it.',
+    '4. Otherwise stay silent. Speak as one person at the table: short and plain, to the people by name.'
+  ].join('\n');
   return [
     'Listen in on a live talk, quietly, and answer when asked.',
     '',
@@ -1575,6 +1687,13 @@ async function watch(fam){
       if (!tree){ if (T && T.fam === fam) T.missing = true; $('stack').innerHTML = '<p class="empty">No talk called ' + esc(fam.replace(/^convo[-:]/, '').replace(/-/g, ' ')) + ' stands on the beach.</p>'; return; }
       if (T && T.fam === fam) T.missing = false;
       paintStack(tree);
+      /* a talk where each keeps their own words: its stack holds none, so they are read from each voice's own mirror */
+      if (String(tree._ || '').indexOf(OWN_STACK) >= 0){
+        if (T && T.fam === fam && !T.own){ T.own = true; $('lede').textContent = 'Watching the talk as it is written onto the beach. Each person’s words are their own: the words below are read from each voice’s own mirror.'; }
+        await watchOwn(fam);
+        $('stack-at').textContent = 'read ' + local(Date.now());
+        return;
+      }
       const lines = [];
       const take = n => { if (!n || typeof n !== 'object') return; Object.keys(n).filter(k => /^[1-9]$/.test(k)).sort().reverse().forEach(k => { if (typeof n[k] === 'string') lines.push(n[k]); }); };
       const beat = tree[1] && tree[1][1];
@@ -1586,6 +1705,24 @@ async function watch(fam){
   };
   await tick();
   clearInterval(watchTimer); watchTimer = setInterval(tick, 4000);
+}
+/* the voices of a talk where each keeps their own words, as the talk's law names them at 1 and 4, each read from its
+   own mirror (a 304 while it is unchanged): the newest two minutes said, in the order said, each line named */
+async function watchOwn(fam){
+  const law = await read('function:' + fam).catch(() => null), ids = new Set(['k']);
+  [law && law[1], law && law[4]].forEach(s => { if (typeof s === 'string') s.split(/\.\s+A voice[’']s mirror/)[0].replace(/\bvoice-([a-z0-9]+)/g, (m, id) => { ids.add(id); return m; }); });
+  const lines = [];
+  for (const id of ids){
+    const got = await readNow(fam + ':voice-' + id);
+    if (!T || T.fam !== fam) return;
+    if (!got.tree) continue;
+    const name = phoneName(got.tree, id) || 'voice ' + id;
+    mirrorLines(got.tree).forEach(f => lines.push({ ms: f.ms, text: f.text, name }));
+  }
+  lines.sort((a, b) => a.ms - b.ms);
+  const newest = lines.length ? lines[lines.length - 1].ms : 0, shown = lines.filter(l => l.ms >= newest - 2 * MINUTE).slice(-40);
+  $('live').innerHTML = shown.length ? shown.map(l => '<div class="ln"><span class="x">' + esc(utc(l.ms, 8) + ' — ' + l.name + ': ' + l.text) + '</span></div>').join('') : '<p class="empty">Nothing said yet.</p>';
+  $('live').scrollTop = $('live').scrollHeight;
 }
 
 /* ── wiring ── */
@@ -1645,7 +1782,7 @@ function leave(){
   stopCall(true);
   clearInterval(watchTimer); clearTimeout(saveTimer); clearTimeout(lawTimer);
   hideKeyCard(); STANDS = null; STANDS_FAM = '';
-  S = blankSums(); LINES = []; KEY = ''; MODE = 'new'; SESSIONMAP = {}; MERGED = {}; READY = Promise.resolve();
+  S = blankSums(); LINES = []; KEY = ''; OWNKEY = ''; MODE = 'new'; SESSIONMAP = {}; MERGED = {}; READY = Promise.resolve();
   $('core').classList.remove('hidden');
   $('app').classList.remove('watching');
   $('lede').textContent = LEDE;
@@ -1655,7 +1792,7 @@ function leave(){
 /* a new talk in the old one's place: the old one left as it stands (＋ new, or start a new talk), or gone (delete) */
 function freshTalk(){
   leave(); beachWords().catch(() => {});
-  T = blankTalk(newWords());
+  T = blankTalk(newWords()); sumsFor();
   try { history.replaceState(null, '', location.pathname + (FRAMED ? '?framed' : '')); } catch(e){}
   paintAll(); layout();
 }
@@ -1664,6 +1801,7 @@ function takeUp(fam){
   const key = window.siteKeys ? siteKeys.get(keyName(fam)) : '';
   if (!key || !restore(fam)) return false;
   KEY = key; MODE = 'own'; T.founded = true; REC = false;
+  OWNKEY = T.own && window.siteKeys ? siteKeys.get(ownName(fam, T.phone)) || '' : ''; sumsFor();
   LINES.filter(l => !l.landed).forEach(touch);
   if (!T.pausedAt) T.pausedAt = LINES.length ? LINES[LINES.length - 1].ms : T.startMs;
   store.set('convo:current', fam);
@@ -1851,7 +1989,7 @@ $('t-pick').addEventListener('change', async () => {
    holder's, under its holder's key, and stays. Whoever holds the talk's key can delete it from any device (David, 5 Dec
    2026: 'whoever has that should be able to delete them'): the device that recorded it shows the key in the sheet, with
    copy, and any other device takes it typed or pasted into the sheet, for that delete alone, kept nowhere. ── */
-let DELETING = false, SET_SAID = '';
+let DELETING = false, SET_SAID = '', WITHDRAWING = false;
 /* the key, shown once as the talk begins: a card at the foot, with copy and ✕ */
 function showKeyCard(){
   if (!KEY || MODE !== 'own') return;
@@ -1900,7 +2038,7 @@ async function partsOf(fam, known){
       else if (n.indexOf(fam + ':') === 0) theirs.push(n.slice(fam.length + 1));
     });
   } catch(e){}
-  if (T && T.fam === fam){ Object.keys(T.voices || {}).forEach(id => voices.add(fam + ':voice-' + id)); Object.keys(T.phones || {}).concat(T.phone || []).forEach(id => { voices.add(fam + ':voice-' + id); calls.add('call:' + fam + ':' + id); }); voices.delete(fam + ':voice-k'); }
+  if (T && T.fam === fam){ Object.keys(T.voices || {}).forEach(id => voices.add(fam + ':voice-' + id)); Object.keys(T.phones || {}).concat(T.phone || []).forEach(id => { voices.add(fam + ':voice-' + id); calls.add('call:' + fam + ':' + id); }); if (!T.own) voices.delete(fam + ':voice-k'); }
   try {
     const law = await read('function:' + fam), one = law && (typeof law[1] === 'string' ? law[1] : law[1] && law[1]._);
     String(one || '').replace(/voice-([a-z0-9-]+)/g, (m, id) => { voices.add(fam + ':voice-' + id); return m; });
@@ -1909,8 +2047,25 @@ async function partsOf(fam, known){
 }
 async function paintSettings(){
   const t = T && T.founded && !T.missing ? T : null, key = await talkKey(), typed = key ? '' : typedKey();
-  $('sum-on').checked = SUMS;
-  $('sum-says').textContent = SUMS ?
+  /* whose words: chosen on this device before a talk's first press, and fixed once the talk stands */
+  const ownT = !!(T && T.own), canChoose = !!T && !T.founded && MODE !== 'watch' && !FRAMED, ownOn = canChoose ? store.get('convo:own') === '1' : ownT;
+  $('own-on').checked = ownOn; $('own-on').disabled = !canChoose;
+  $('own-name-row').classList.toggle('hidden', !(canChoose && ownOn));
+  if (document.activeElement !== $('own-name')) $('own-name').value = store.get('convo:name') || '';
+  const myLines = ownT ? LINES.filter(l => mineOwn(l.voice) && !l.remote).length : 0;
+  $('own-says').textContent = canChoose ? (ownOn ? (clip(store.get('convo:name') || '', 24) ?
+      'On: this phone records only you, as your own voice, under a key only this phone holds, and so does every phone that joins. Each person can withdraw any of their words, leaving a gap; no block holds anyone’s words together, and no model sums them. Still public: the words stand on the open beach.' :
+      'On: give your name, for your voice. This phone then records only you, under a key only this phone holds.') :
+      'Off: this phone hears everyone at the table and keeps every voice under the talk’s key. On: each person records only themselves, on their own phone, under a key only they hold, and can withdraw their words. Chosen before the first press.') :
+    ownT ? (MODE === 'own' ? 'This talk: each person keeps their own words. Yours are under a key only this phone holds' + (myLines ? ', ' + myLines + (myLines === 1 ? ' line' : ' lines') + ' so far' : '') + ': withdraw one line from the words (show the words, then ×), or all of them here.' :
+      'This talk: each person keeps their own words, under a key only they hold.') :
+    t ? 'This talk keeps every voice under its own key. For a talk where each keeps their own words: ＋ new, then switch this on before the first press.' : '';
+  $('wd-can').classList.toggle('hidden', !(ownT && MODE === 'own' && t));
+  $('wd-arm').disabled = WITHDRAWING;
+  $('wd-go').disabled = !$('wd-arm').checked || WITHDRAWING || !OWNKEY || !myLines;
+  $('wd-go').textContent = WITHDRAWING ? 'withdrawing…' : 'withdraw all my words';
+  $('sum-on').checked = SUMS; $('sum-on').disabled = ownT;
+  $('sum-says').textContent = ownT ? 'Off in a talk where each keeps their own words: a summary would keep what a speaker withdraws.' : SUMS ?
     'On, for a test: as each minute closes, a model sums it on this site’s key, about a cent an hour on free and forty cents on better, and the stack carries the summaries. This device only.' :
     'Off: no model runs here. Each AI you invite keeps its own reading of the talk, on its own plan, and the stack carries the words alone.';
   $('set-name').textContent = T ? T.words.replace(/-/g, ' ') : '';
@@ -1922,10 +2077,12 @@ async function paintSettings(){
   $('set-key').classList.toggle('long', !!key && !SHAPED.test(key));
   const inShell = !!(t && SHELL.name && SHELL.talks.some(s => s.fam === t.fam && s.key === key));
   $('key-says').textContent = !key ? '' : inShell ?
-    'Kept, sealed, in ' + SHELL.name + '’s shell: every device where you keep keys in your shell lists this talk and can delete it.' : SHAPED.test(key) ?
-    'Whoever holds it can join this talk from a phone of their own, or delete it from any device, typing it in there. Take a screenshot or keep it in a note.' :
+    'Kept, sealed, in ' + SHELL.name + '’s shell: every device where you keep keys in your shell lists this talk and can delete it.' : SHAPED.test(key) ? (ownT ?
+    'Whoever holds it can join this talk from a phone of their own, keeping their own words under a key only that phone holds, or delete the talk’s own blocks from any device, though nobody’s words but their own. Take a screenshot or keep it in a note.' :
+    'Whoever holds it can join this talk from a phone of their own, or delete it from any device, typing it in there. Take a screenshot or keep it in a note.') :
     'A long key, as every talk’s was before 5 December 2026: copy it and keep it in a note. Whoever holds it can delete this talk from any device, pasting it into settings there.';
-  $('phone-says').textContent = t && key ? 'To add a phone: open happyseaurchin.com/convo?talk=' + t.words + ' on it, press join, and give this key. What is said there goes into this talk as a voice of its own.' : '';
+  $('phone-says').textContent = t && key ? 'To add a phone: open happyseaurchin.com/convo?talk=' + t.words + ' on it, press join, and give this key. What is said there goes into this talk as a voice of its own' +
+    (ownT ? ', its words that person’s own, under a key only their phone holds.' : '.') : '';
   $('del-give').classList.toggle('hidden', !(t && !key));
   $('shell-on').checked = !!SHELL.name; $('shell-on').disabled = SHELL_BUSY;
   $('shell-says').textContent = SHELL_SAID || (!SHELL.name ?
@@ -1941,12 +2098,14 @@ async function paintSettings(){
   $('del-go').textContent = DELETING ? 'deleting…' : 'delete this talk';
   $('del-says').textContent = SET_SAID || (!t ? (T && T.missing ? 'No talk under this name stands on the beach.' : 'Nothing of this talk is on the beach yet.') :
     !use ? 'Type or paste the talk’s key: whoever holds it can delete the talk from here.' :
+    ownT ? 'Takes the talk’s spine, its law and its stack off the beach' + (key && OWNKEY ? ', and your own words, and forgets it on this device' : ', if the beach takes this key') +
+      '. Each other person’s words are theirs: their phones take them off when they find the talk gone. Notes an invited AI kept stay in its own block.' :
     !key ? 'Takes its words, its stack and its law off the beach, if the beach takes this key. Notes an invited AI kept stay in its own block.' :
     'Takes its words, its stack and its law off the beach, and forgets it on this device. Notes an invited AI kept stay in its own block.');
 }
 function openSettings(){
   if (DELETING) return;
-  $('del-arm').checked = false; $('key-in').value = ''; SET_SAID = '';
+  $('del-arm').checked = false; $('wd-arm').checked = false; $('key-in').value = ''; SET_SAID = '';
   $('set-back').classList.remove('hidden');
   paintSettings();
   $('set-x').focus();
@@ -1954,7 +2113,7 @@ function openSettings(){
 function closeSettings(){
   if (DELETING) return;
   $('set-back').classList.add('hidden');
-  $('del-arm').checked = false; $('key-in').value = ''; SET_SAID = '';
+  $('del-arm').checked = false; $('wd-arm').checked = false; $('key-in').value = ''; SET_SAID = '';
   $('set-key').textContent = '';
 }
 async function deleteTalk(){
@@ -1974,7 +2133,16 @@ async function deleteTalk(){
   /* a key the beach does not take is refused at the first part, and no other is tried with it: the beach answers
      repeated wrong tries by refusing for a while (ways:key 6) */
   const taken = r => r.ok && r.status !== 404, refusal = r => r.status === 401 || r.status === 403 || r.status === 429;
+  /* each keeps their own words: the talk's key takes the talk's own blocks, this phone's own key its own words, and
+     every other voice is its speaker's, left for their phone to take off when it finds the talk gone */
+  const ownT = !!(T && T.own), mineBlock = ownT ? fam + ':voice-' + T.phone : '', ownKey = ownT ? OWNKEY : '', ownKeyName = ownT ? ownName(fam, T.phone) : '';
+  let others = 0;
   for (const b of parts){
+    if (ownT && b.indexOf(fam + ':voice-') === 0){
+      if (b === mineBlock){ if (ownKey) res.push(await wipe(b, ownKey)); }
+      else if (await read(b).catch(() => null)) others++;
+      continue;
+    }
     const r = await wipe(b, key); res.push(r);
     if (!r.ok && refusal(r) && !res.some(taken)) break;
   }
@@ -1993,15 +2161,16 @@ async function deleteTalk(){
   }
   /* off the beach: forgotten on this device, and a new talk in its place; a few seconds on, whatever a device still
      holding the talk wrote while it was wiped (open, so standing again) is taken off too */
-  setTimeout(() => sweepTalk(fam, key, []).catch(() => {}), 8000);
+  setTimeout(() => sweepTalk(fam, key, [], ownT).catch(() => {}), 8000);
   const inShell = SHELL.talks.find(x => x.fam === fam), at = inShell ? inShell.at : startMs ? shellAt(startMs) : '';
   if (SHELL.name && at) strikeFromShell(fam, at).catch(() => {});
-  if (window.siteKeys) await siteKeys.del(keyName(fam)).catch(() => {});
+  if (window.siteKeys){ await siteKeys.del(keyName(fam)).catch(() => {}); if (ownKeyName) await siteKeys.del(ownKeyName).catch(() => {}); }
   store.del('convo:talk:' + fam);
   if (store.get('convo:current') === fam) store.del('convo:current');
   freshTalk();
   closeSettings();
-  hint('Deleted: “' + words.replace(/-/g, ' ') + '” is off the beach' +
+  hint('Deleted: “' + words.replace(/-/g, ' ') + '” is off the beach' + (ownT ? ', with your own words' +
+      (others ? '. ' + (others === 1 ? 'One other person’s words are theirs, and their phone takes them' : others + ' other people’s words are theirs, and their phones take them') + ' off when it finds the talk gone' : '') : '') +
     (theirs.length ? '. The notes ' + (theirs.length === 1 ? 'an AI' : theirs.length + ' AIs') + ' kept on it stay in ' + (theirs.length === 1 ? 'its' : 'their') + ' own block' + (theirs.length === 1 ? '' : 's') : '') + '.');
 }
 $('c-set').onclick = openSettings;
@@ -2015,12 +2184,30 @@ $('kc-x').onclick = hideKeyCard;
 $('set-key-copy').onclick = () => copyKey($('set-key'));
 /* the summaries: off unless switched on here, for a test; the talk's law and its stack say which, from the next write */
 $('sum-on').addEventListener('change', () => {
+  if (T && T.own){ $('sum-on').checked = false; return; }   // never in a talk where each keeps their own words
   SUMS = $('sum-on').checked;
   if (SUMS) store.set(SUMKEY, 'on'); else store.del(SUMKEY);
   if (own()){ lawSoon(); stackSoon(); }
   paintStatus(); paintPrompt(); paintSettings();
 });
 $('del-go').onclick = deleteTalk;
+/* whose words: the device's choice for the next talk it begins, and the name its own voice goes by */
+$('own-on').addEventListener('change', () => {
+  if ($('own-on').checked) store.set('convo:own', '1'); else store.del('convo:own');
+  paintSettings();
+  if ($('own-on').checked && !$('own-name').value) setTimeout(() => $('own-name').focus(), 0);
+});
+$('own-name').addEventListener('input', () => { const v = clip($('own-name').value, 24); if (v) store.set('convo:name', v); else store.del('convo:name'); paintSettings(); });
+$('own-name').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('own-name').blur(); } });
+$('wd-arm').addEventListener('change', paintSettings);
+$('wd-go').onclick = withdrawAll;
+/* a line of this phone's own voice, withdrawn from the words as they land (×) */
+$('live').addEventListener('click', e => {
+  const b = e.target && e.target.closest ? e.target.closest('button.wd') : null;
+  if (!b || !T || !T.own) return;
+  const l = LINES.find(x => x.id === +b.dataset.id);
+  if (l && confirm('Withdraw this line? It comes off the beach, and the talk keeps a gap where it was.')) withdrawLine(l);
+});
 /* deleted in another tab on this device (the sea's frame, or a second /convo): this one lets the talk go too */
 window.addEventListener('storage', e => {
   if (!e.key || e.key.indexOf('convo:gone:') !== 0 || !e.newValue || !T || DELETING) return;
@@ -2165,12 +2352,14 @@ async function readCalls(mine){
 /* the law's 4: one phone, or several, apart or together */
 function phonesLaw(){
   const ids = phoneIds();
+  const nm = id => (T.voices[id] && (T.voices[id].withdrawn ? 'a person who withdrew their words' : T.voices[id].label)) || (T.phones[id] && T.phones[id].name) || 'a person';
+  /* each keeps their own words: every phone, the first among them, is one person's own voice */
+  if (T.own && !ids.length) return 'THE PHONES — one so far: ' + nm('k') + '’s (voice-k), which began the talk and records its own person alone, their words their own (5). Whoever holds the talk’s key joins it from a phone of their own, and keeps their own words the same way.';
   if (!ids.length) return 'THE PHONES — one: the talk is recorded on one phone, at one table, and every voice there is heard by it.';
-  const nm = id => (T.voices[id] && T.voices[id].label) || (T.phones[id] && T.phones[id].name) || 'a person';
   const inCall = ['k'].concat(ids).filter(id => id === T.phone ? CALL.on : !!(CALLSEEN[id] && CALLSEEN[id].on));
-  const who = id => id === 'k' ? 'the phone that began it' : nm(id) + ' (voice-' + id + ')';
-  return 'THE PHONES — ' + (ids.length + 1) + ': the one that began it, and ' + ids.map(id => 'voice-' + id + ' (' + nm(id) + ')').join(', ') +
-    ', each joined with the talk’s key and recording its own person as its own voice. ' + (inCall.length >= 2 ?
+  const who = id => id === 'k' && !T.own ? 'the phone that began it' : nm(id) + ' (voice-' + id + ')';
+  return 'THE PHONES — ' + (ids.length + 1) + ': ' + (T.own ? ['k'].concat(ids).map(id => nm(id) + '’s (voice-' + id + ')').join(', ') + ', each recording its own person as their own voice, their words their own (5), and joined with the talk’s key. ' :
+    'the one that began it, and ' + ids.map(id => 'voice-' + id + ' (' + nm(id) + ')').join(', ') + ', each joined with the talk’s key and recording its own person as its own voice. ') + (inCall.length >= 2 ?
       'TOGETHER: ' + inCall.map(who).join(', ') + ' hear one another live, over a call between the phones whose sound never comes to the beach, so it is one conversation' +
         (inCall.length < ids.length + 1 ? ', the rest apart' : '') + '; a listener follows it as one.' :
       'APART: the phones do not hear one another. Asked what people are saying, a listener answers from everyone else’s words at the newest rungs, each attributed and in their own terms, as a clerk minutes a meeting (function:convo 3.1).');
@@ -2198,8 +2387,10 @@ async function phonesTick(){
       const m = await readNow(T.fam + ':voice-' + id);
       if (T !== mine) return;
       if (!m.tree) continue;
-      const name = phoneName(m.tree, id);
-      if (name && T.voices[id] && T.voices[id].label !== name){ T.voices[id].label = name; T.phones[id].name = name; lawSoon(); stackSoon(); paintLines(); }
+      const name = phoneName(m.tree, id), v = T.voices[id];
+      if (name && v && (v.label !== name || v.withdrawn)){ v.label = name; v.withdrawn = false; T.phones[id].name = name; lawSoon(); stackSoon(); paintLines(); }
+      /* each keeps their own words: a phone whose person withdrew every word, its name with them */
+      else if (!name && v && !v.withdrawn && T.own && WITHDREW.test(rootText(m.tree))){ v.withdrawn = true; v.label = ''; T.phones[id].name = ''; lawSoon(); stackSoon(); }
       mergePhone(id, m.tree);
     }
     const now = remoteLive();
@@ -2214,8 +2405,10 @@ setInterval(() => { PH_SKIP++; if (!own()) return; const every = document.hidden
    stands (a talk refuses any other key), then the first free voice-j<n> founded under it, this phone's token in its root;
    the phone then records into the talk as that voice, and keeps the key wrapped as the recording device keeps its own ── */
 function startFromSpine(spine){ const m = /\((\d{10}\.\d{1,3})\)/.exec(rootText(spine)); return m ? startOf(m[1]) : 0; }
+const JOIN_LEDE = 'From this phone, what you say goes into the same talk, as a voice of your own. Whoever holds the talk’s key can record into it, and delete it: ask whoever began it for the key.';
 function openJoin(){
   if (MODE !== 'watch' || !T || !T.founded) return;
+  $('join-lede').textContent = T.own ? 'From this phone, what you say goes into the same talk as a voice of your own, and your words stay your own: under a key only this phone holds, to withdraw any line of them, or all. The talk’s key lets you join: ask whoever began it.' : JOIN_LEDE;
   $('join-key').value = ''; $('join-says').textContent = ''; $('join-go').disabled = false;
   $('join-name').value = store.get('convo:name') || '';
   $('join-back').classList.remove('hidden');
@@ -2233,13 +2426,15 @@ async function joinTalk(){
     if (!spine) throw new Error('That talk does not stand on the beach.');
     const proof = await post({ block: 'spine:' + fam, content: spine, secret: key, confirm: true });
     if (!proof.ok) throw new Error(proof.status === 429 ? 'The beach is refusing for a few minutes after a wrong key: wait, then try again.' : 'The beach did not take that key: check it, and try again.');
+    /* a talk where each keeps their own words (its law's 5): this phone's voice is founded under a key of its own */
+    const ownT = isOwnLaw(await read('function:' + fam).catch(() => null)), ownKey = ownT ? await makeKey() : '';
     const talk = blankTalk(fam.replace(/^convo[-:]/, ''));
-    Object.assign(talk, { fam, role: 'joiner', token: randomKey().slice(0, 12), founded: true, startMs: startFromSpine(spine) || Date.now(), quality: QUALITY });
+    Object.assign(talk, { fam, role: 'joiner', token: randomKey().slice(0, 12), founded: true, startMs: startFromSpine(spine) || Date.now(), quality: QUALITY, own: ownT });
     let id = '';
     for (let n = 1; n <= 40 && !id; n++){
       const block = fam + ':voice-j' + n;
       if (await read(block).catch(() => null)) continue;
-      const r = await post({ block, content: { _: floored(phoneIntro(talk, 'j' + n, name), 10) }, new_lock: key });
+      const r = await post({ block, content: { _: floored(ownT ? ownIntro(talk, 'j' + n, name) : phoneIntro(talk, 'j' + n, name), 10) }, new_lock: ownT ? ownKey : key });
       if (!r.ok) continue;
       const back = await read(block).catch(() => null);
       if (back && rootText(back).indexOf('(token ' + talk.token + ')') >= 0) id = 'j' + n;
@@ -2247,17 +2442,87 @@ async function joinTalk(){
     if (!id) throw new Error('No voice could be made for this phone in that talk.');
     talk.phone = id; talk.voices[id] = { label: name, founded: true }; talk.order = [id];
     clearInterval(watchTimer);
-    KEY = key;
-    if (window.siteKeys){ await siteKeys.ready(); await siteKeys.set(keyName(fam), key); }
-    T = talk; MODE = 'own'; LINES = []; SEQ = 0; S = blankSums();
+    KEY = key; OWNKEY = ownKey;
+    if (window.siteKeys){ await siteKeys.ready(); await siteKeys.set(keyName(fam), key); if (ownT) await siteKeys.set(ownName(fam, id), ownKey); }
+    T = talk; MODE = 'own'; LINES = []; SEQ = 0; S = blankSums(); sumsFor();
     STANDS_FAM = fam; STANDS_AT = Date.now(); STANDS = Promise.resolve(true);
     store.set('convo:name', name); store.set('convo:current', fam); save(true);
     try { history.replaceState(null, '', location.pathname + '?talk=' + T.words + (FRAMED ? '&framed' : '')); } catch(e){}
     $('core').classList.remove('hidden'); $('app').classList.remove('watching'); $('lede').textContent = LEDE;
     closeJoin(); setGo('off'); paintAll(); layout(); phonesTick();
-    hint('Joined as ' + name + ': press record, and what you say goes into the talk as your own voice.');
+    hint(ownT ? 'Joined as ' + name + ', your words your own: press record, and what you say goes into the talk under a key only this phone holds.' : 'Joined as ' + name + ': press record, and what you say goes into the talk as your own voice.');
   } catch(e){ said(e.message || 'Joining did not work.'); }
   finally { $('join-go').disabled = false; }
+}
+/* ── OWN WORDS (11 Dec 2026, lane convo-view.1, at David's word: 'each person's got their own transcription … the
+   transcribed conversation is actually held by mirrors. There is no one source'; 'potentially easier in terms of GDPR,
+   because each person has control over what they're saying and what is transcribed … and they can potentially remove
+   that if they so wished, leaving only kind of gaps in conversation'). A talk begun with 'each person keeps their own
+   words' on (settings, before the first press) records on each phone its own person alone, as its own voice, voice-k
+   for the phone that began it and voice-j<n> for each that joins, each latched to a key of that phone's own, never the
+   talk's, which latches only the talk's own blocks (spine, law, stack, calls). No block holds a copy of anyone's words:
+   the stack counts them and says where they stand, a listener reads them across the voices in one call, no summary is
+   made, and the first phone shows another's lines only as they stand in that phone's mirror, keeping none of them.
+   A person withdraws any line of theirs, or all, here: gone from their mirror, so from every screen and reader within
+   seconds, a gap where it stood (function:convo 5.2). Still public, as every talk is: on the open beach. ── */
+const WITHDREW = /withdrew every word/;
+function ownIntro(talk, id, name){
+  return 'MIRROR — voice-' + id + ', ' + (name || 'a person') + ', on a phone of its own, in the talk “' + talk.words + '”: each line a turn at the instant it was said, ' +
+    'written by that phone at happyseaurchin.com/convo as it heard its own person. Its words are its speaker’s own: this mirror is latched to their own key, not the talk’s, so only they change it or withdraw a line (function:convo 5.2). Who the voice is stands in the talk’s law. (token ' + (talk.token || '') + ')';
+}
+const withdrawnIntro = (talk, id) => 'MIRROR — voice-' + id + ', on a phone of its own, in the talk “' + talk.words + '”: its speaker withdrew every word they said here, ' + dayWords(Date.now()) + ', and their name with them. ' +
+  'The mirror is latched to their own key (function:convo 5.2).';
+/* a line taken out of a mirror's tree at its address (a zero walked as the underscore): its words and stamps go, and a
+   line beneath it in the same second stays; a place left empty goes too, up to the root */
+function cutAt(tree, addr){
+  const ds = String(addr).replace('.', '').split('').map(d => d === '0' ? '_' : d), path = [tree];
+  for (const k of ds){ const n = path[path.length - 1]; if (!n || typeof n !== 'object' || !n[k] || typeof n[k] !== 'object') return false; path.push(n[k]); }
+  const node = path[path.length - 1];
+  if (typeof node._ !== 'string') return false;
+  delete node._; delete node[3]; delete node[6];
+  for (let i = path.length - 1; i > 0; i--){ if (Object.keys(path[i]).length) break; delete path[i - 1][ds[i - 1]]; }
+  return true;
+}
+async function withdrawLine(l){
+  if (!T || !T.own || MODE !== 'own' || !mineOwn(l.voice) || l.remote || l.withdrawn) return;
+  if (!OWNKEY){ hint('This phone no longer holds the key to your words, so they cannot be withdrawn from here.', true); return; }
+  l.withdrawn = true; clearTimeout(l.t);
+  const block = T.fam + ':voice-' + l.voice, fam = T.fam;
+  /* in the voice's own lane, after any write of it still on its way: the mirror read fresh, the line cut, the mirror
+     written back whole under this phone's own key */
+  const r = await inLine('voice-' + l.voice, async () => {
+    if (!l.landed || !l.addr) return { ok: true };
+    const tree = await read(block).catch(() => null);
+    if (!tree || !cutAt(tree, l.addr)) return { ok: true };
+    return post({ block, content: tree, secret: OWNKEY, confirm: true });
+  });
+  if (!T || T.fam !== fam) return;
+  if (!r || !r.ok){ l.withdrawn = false; hint('That line was not withdrawn: ' + ((r && r.error) || 'the beach did not take it') + '. Try again.', true); return; }
+  LINES = LINES.filter(x => x !== l);
+  const row = document.getElementById('ln-' + l.id); if (row) row.remove();
+  if (!LINES.length) paintLines();
+  stackSoon(); save(); paintStatus();
+  if (!$('set-back').classList.contains('hidden')) paintSettings();
+  hint('Withdrawn: that line is off the beach, a gap where it stood.');
+}
+/* every line of this phone's own voice, and its name, withdrawn at once: the mirror left with a bare root saying so;
+   the phone pauses, and if its person speaks again, their voice begins afresh under their name */
+async function withdrawAll(){
+  if (!T || !T.own || MODE !== 'own' || !T.founded || WITHDRAWING || !$('wd-arm').checked) return;
+  if (!OWNKEY){ hint('This phone no longer holds the key to your words, so they cannot be withdrawn from here.', true); return; }
+  const id = T.phone, block = T.fam + ':voice-' + id, fam = T.fam, mine = LINES.filter(l => l.voice === id && !l.remote);
+  WITHDRAWING = true; paintSettings();
+  if (REC) await pause(true);
+  mine.forEach(l => { l.withdrawn = true; clearTimeout(l.t); });
+  const r = await inLine('voice-' + id, () => post({ block, content: { _: floored(withdrawnIntro(T, id), 10) }, secret: OWNKEY, confirm: true }));
+  WITHDRAWING = false;
+  if (!T || T.fam !== fam) return;
+  if (!r || !r.ok){ mine.forEach(l => { l.withdrawn = false; }); hint('Your words were not withdrawn: ' + ((r && r.error) || 'the beach did not take it') + '. Try again.', true); paintSettings(); return; }
+  LINES = LINES.filter(l => !mine.includes(l));
+  if (T.voices[id]){ T.voices[id].fresh = true; T.voices[id].founded = false; T.voices[id].withdrawn = true; }
+  $('wd-arm').checked = false;
+  paintLines(); lawSoon(); stackSoon(); writeStack(); save(true); paintSettings();
+  hint('Withdrawn: all ' + mine.length + (mine.length === 1 ? ' line' : ' lines') + ' of yours are off the beach, and your name with them.');
 }
 $('join').onclick = openJoin;
 $('join-x').onclick = closeJoin;
