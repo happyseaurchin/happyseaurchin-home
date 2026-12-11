@@ -87,6 +87,7 @@
   .mchip{--c:var(--vapour);flex:none;min-height:34px;display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--vapour-dim);font-size:11.5px;white-space:nowrap;opacity:0.6}
   .mchip i{width:9px;height:9px;border-radius:50%;background:var(--c)}
   .mchip.ls i{border-radius:2px;transform:rotate(45deg) scale(0.85)}
+  .mchip.aiv i{background:repeating-linear-gradient(45deg,var(--c) 0 2px,transparent 2px 3.6px);box-shadow:inset 0 0 0 1.5px var(--c)}
   .mchip[aria-pressed="true"]{border-color:color-mix(in srgb,var(--c) 70%,transparent);color:var(--foam);background:color-mix(in srgb,var(--c) 12%,transparent);opacity:1}
 
   /* THE VIEW — the nest, the mirrors side by side, the raw block as stored, or the nest beside the raw block */
@@ -167,6 +168,38 @@
   .mi.rdg{background:color-mix(in srgb,var(--c) 7%,transparent);padding:3px 8px 4px}
   .mi.rdg .ad,.mi.note .ad{font-style:normal}
   .mtab .ct{color:var(--vapour-dim);font-size:0.95em}
+
+  /* THE RING — inside, each speaker's share of the words said; outside, each listening AI's share of what the listeners
+     wrote; an AI that speaks aloud striped in the inner ring, in the colour it listens in */
+  .ringbox{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;align-items:center;justify-content:center;gap:clamp(14px,4vmin,56px);padding:12px 16px 18px}
+  .ringbox.tall{flex-direction:column;justify-content:flex-start}
+  svg.ring{flex:none;display:block;overflow:visible}
+  /* theme.css puts a hand-drawn diagram (svg[role=img]) on a dark plate in the light register; the ring is drawn in the
+     theme's own colours, so it stands on the page in both */
+  :root[data-theme="light"] svg.ring[role="img"]{background:none;padding:0;border-radius:0}
+  .ring .trk,.mini .trk{fill:none;stroke:color-mix(in srgb,var(--line-strong) 55%,transparent)}
+  .ring .arc{fill:none;transition:stroke-dasharray .7s ease,stroke-dashoffset .7s ease,opacity .4s}
+  .ring .arc.now{filter:drop-shadow(0 0 5px currentColor)}
+  .mini .arc{fill:none}
+  .ring .pl{font-family:var(--mono);font-weight:700;fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,0.55);stroke-width:2.4px;stroke-linejoin:round;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  .ring .po{font-family:var(--mono);font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  .ring .c1{font-family:var(--display);font-weight:800;fill:var(--foam);text-anchor:middle;dominant-baseline:central}
+  .ring .c2{font-family:var(--mono);fill:var(--vapour-dim);text-anchor:middle;dominant-baseline:central}
+  .legend{flex:0 1 auto;min-width:min(100%,260px);max-width:520px;display:flex;flex-direction:column;gap:3px}
+  .lg-h{margin:10px 0 2px;font-family:var(--mono);font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--liquid)}
+  .lg-h:first-child{margin-top:0}
+  .lg-h span{text-transform:none;letter-spacing:0.02em;color:var(--vapour-dim);margin-left:6px}
+  .lg{--c:var(--vapour);display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;align-items:baseline;padding:3px 8px;border-radius:8px;transition:background .4s}
+  .lg.now{background:color-mix(in srgb,var(--c) 16%,transparent)}
+  .lg .sw{width:12px;height:12px;border-radius:50%;background:var(--c);align-self:center}
+  .lg.ai .sw{border-radius:2px;transform:rotate(45deg) scale(0.82)}
+  .lg.aiv .sw{background:repeating-linear-gradient(45deg,var(--c) 0 2.5px,transparent 2.5px 4.5px);box-shadow:inset 0 0 0 1.5px var(--c)}
+  .lg .nm{font-family:var(--mono);font-weight:700;font-size:clamp(13px,2vmin,19px);color:var(--c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lg .pc{font-family:var(--display);font-weight:800;font-size:clamp(17px,2.9vmin,28px);color:var(--foam);text-align:right}
+  .lg .nb{grid-column:2 / 4;font-family:var(--mono);font-size:clamp(10.5px,1.4vmin,12px);color:var(--vapour-dim)}
+  .lg-none{font-size:15px;color:var(--vapour-dim)}
+  .seg button svg.mini{width:16px;height:16px;vertical-align:-3px;margin-right:5px}
+  @media (max-width:430px){ #to-eye{display:none !important} .seg button{padding:4px 9px;min-width:44px} .seg button svg.mini{margin-right:4px} }
 
   /* the raw block: the JSON the beach stores and serves, one mirror at a time */
   .vtabs{flex:none;display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px 0}
@@ -270,6 +303,25 @@
         <p class="cap wds">The nest: every mirror of the talk laid at the same addresses, one rung inside the next: the words at their seconds, and each listener’s reading (◇) under the rung it reads. A beat holds nine minutes, a minute nine breaths, a breath nine seconds. Tap a rung to open or close it; a closed rung still shows what was read of it.</p>
         <div class="scroll" id="nest-scroll"><div id="nest"><p class="empty">Reading the talk from the beach…</p></div></div>
       </div>
+      <div class="pane hidden" id="ring-pane" aria-label="the ring: each speaker’s share of the words said, and each listening AI’s of what the listeners wrote">
+        <p class="cap wds">The ring: inside, each speaker’s share of the words said; outside, each listening AI’s share of what the listeners wrote. A person is a solid colour; an AI is marked ◇, and where it speaks aloud it stands in the inner ring too, striped, in the colour it listens in. Counted from the blocks as they land, on this device: no model, no key.</p>
+        <div class="ringbox" id="ringbox">
+          <svg class="ring" id="ring" viewBox="-140 -140 280 280" role="img" aria-labelledby="ring-t">
+            <title id="ring-t">each speaker’s share of the words said, and each listening AI’s share of what the listeners wrote</title>
+            <defs id="ring-defs"></defs>
+            <circle class="trk" r="58" stroke-width="26"/>
+            <circle class="trk" r="94" stroke-width="10"/>
+            <g id="ring-in" transform="rotate(-90)"></g>
+            <g id="ring-out" transform="rotate(-90)"></g>
+            <g id="ring-lab"></g>
+            <text class="c1" id="rc1" y="-9" font-size="21">0</text>
+            <text class="c2" id="rc2" y="9" font-size="7.5">words said</text>
+            <text class="c2" id="rc3" y="20" font-size="7.5"></text>
+            <text class="c2" id="rc4" y="30" font-size="7.5"></text>
+          </svg>
+          <div class="legend" id="legend"></div>
+        </div>
+      </div>
       <div class="pane hidden" id="mir-pane" aria-label="the mirrors side by side, at the same addresses">
         <p class="cap wds">The mirrors side by side: each speaker’s block and each listener’s, a column each, row by row at the same addresses: the words at their minutes, each reading at the rung it reads. The chips above show or hide a mirror; a beat’s row folds its minutes.</p>
         <div class="scroll mscroll" id="mir-scroll"><p class="empty" id="mir-empty">Reading the talk from the beach…</p><table class="mtab hidden" id="mtab"><colgroup id="mcols"></colgroup><thead><tr id="mhead"></tr></thead><tbody id="mbody"></tbody></table></div>
@@ -289,8 +341,9 @@
     </section>
 
     <nav class="ctl" id="ctl" aria-label="how to see it">
-      <div class="seg" role="group" aria-label="nest, mirrors, raw or both">
+      <div class="seg" role="group" aria-label="nest, ring, mirrors, raw or both">
         <button type="button" data-v="nest" aria-pressed="true">nest</button>
+        <button type="button" data-v="ring" aria-pressed="false" id="v-ring" title="each speaker’s share, and each listening AI’s"><svg class="mini" viewBox="-12 -12 24 24" aria-hidden="true"><circle class="trk" r="8" stroke-width="5"/><g id="mini-g" transform="rotate(-90)"></g></svg>ring</button>
         <button type="button" data-v="mirrors" aria-pressed="false">mirrors</button>
         <button type="button" data-v="raw" aria-pressed="false">raw</button>
         <button type="button" data-v="both" aria-pressed="false" id="v-both">both</button>
@@ -301,7 +354,7 @@
       <button type="button" class="cb hidden" id="rp-speed" title="how fast the replay runs">×10</button>
       <div class="track hidden" id="track" role="slider" tabindex="0" aria-label="where the replay stands in the talk" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="track-fill"></i><b id="track-knob"></b></div>
       <a class="cb hidden" id="to-eye" href="/eye" target="_blank" rel="noopener" title="these blocks in the Magic Eye, every mirror in step">eye ↗</a>
-      <p class="cap wds" id="ctl-says">Nest lays every mirror at the same addresses, one rung inside the next; mirrors sets them side by side, a column each; raw shows one block as the beach stores it; both puts the nest beside the raw block on a wide screen. Replay lands every line again in the order it was said, faster than it was spoken (at ×10 a minute passes in six seconds), each listener’s reading of a rung as that rung closes. The eye opens these blocks in the Magic Eye, every mirror in step.</p>
+      <p class="cap wds" id="ctl-says">Nest lays every mirror at the same addresses, one rung inside the next; ring shows each speaker’s share of what was said, and each listening AI’s of what was written; mirrors sets them side by side, a column each; raw shows one block as the beach stores it; both puts the nest beside the raw block on a wide screen. Replay lands every line again in the order it was said, faster than it was spoken (at ×10 a minute passes in six seconds), each listener’s reading of a rung as that rung closes. The eye opens these blocks in the Magic Eye, every mirror in step.</p>
     </nav>
   </main>
 
@@ -309,6 +362,10 @@
     <details data-k="rungs"><summary>the rungs, from the millennium to the second</summary>
       <p>The beach’s clock nests time: each rung holds the ones beneath it, and a line’s address is the walk down from the millennium to the second it was said. Its digits after the point are the clock’s own ninths, so they are not minutes and seconds as a watch counts them.</p>
       <table><thead><tr><th>pscale</th><th>rung</th><th>how long</th></tr></thead><tbody id="rung-table"></tbody></table>
+    </details>
+    <details data-k="ring"><summary>how the ring counts</summary>
+      <p>Inside, each person speaking: their share of every word said, counted on this device from their voice’s block as each line lands (a word is a run of letters or digits). Outside, each AI listening: its share of every word the listeners wrote, its readings of the minutes, the beats and the day and its notes, counted the same way from its own block. Two voices named alike are one person. A voice named at the table after a listener’s handle (keel, weft) is that AI speaking aloud: it stands in the inner ring too, striped, in the colour it listens in, so an AI taking part shows in both rings. A mirror hidden by its chip leaves the ring. The ring follows a replay, growing as the talk was said.</p>
+      <p>What the blocks know of an AI is its shell: the handle its readings are written under (keel, weft). The model running it at that moment is not in them, so the ring names the shell.</p>
     </details>
     <details data-k="blocks"><summary>the blocks of this talk, on the beach</summary>
       <div class="links" id="links"><span>They stand once the talk does.</span></div>
@@ -480,23 +537,38 @@ function personOf(key){
   const label = ((m && m.label) || (id === 'room' ? 'the room' : /^\d+$/.test(id) ? 'voice ' + id : id.replace(/-/g, ' '))).trim();
   return { key: label.toLowerCase(), label };
 }
-const labelOf = key => isVoice(key) ? personOf(key).label : '◇ ' + key;
+/* a voice named at the table after a listener's handle (keel, weft) is that AI speaking aloud: one shell, heard in the
+   room and listening in its own mirror, in the colour it listens in and marked ◇ wherever it stands */
+const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function aiOf(key){
+  if (!isVoice(key)) return '';
+  const p = personOf(key), n = norm(p.label);
+  if (!n || p.label === 'the room') return '';
+  for (const m of MIRRORS.values()) if (!isVoice(m.key) && !m.missing && norm(m.key) === n) return m.key;
+  for (const h of KNOWN) if (norm(h) === n) return h;
+  return '';
+}
+const labelOf = key => isVoice(key) ? (aiOf(key) ? '◇ ' : '') + personOf(key).label : '◇ ' + key;
 /* each voice in its own colour, as /convo colours it: in the law's order, two voices named alike one person, the room
    the page's own; a voice the law names whose block never stood takes no colour, so the voices that speak stay apart.
-   Each listener in one of its own set, in the order of their names */
+   Each listener in one of its own set, in the order of their names, and an AI speaking aloud in its listener's */
 function colourOf(key){
-  if (!isVoice(key)){
-    const ls = Array.from(MIRRORS.values()).filter(m => !isVoice(m.key) && (!m.missing || m.key === key)).map(m => m.key).sort();
-    const i = ls.indexOf(key);
-    return 'var(' + LCOLOURS[(i < 0 ? 0 : i) % LCOLOURS.length] + ')';
-  }
+  if (!isVoice(key)) return listenerColour(key);
+  const ai = aiOf(key);
+  if (ai) return listenerColour(ai);
   const keys = [];
   Array.from(MIRRORS.values()).filter(m => isVoice(m.key)).sort((a, b) => a.order - b.order).forEach(m => {
-    if (m.missing && m.key !== key) return;
+    if ((m.missing && m.key !== key) || aiOf(m.key)) return;
     const k = personOf(m.key).key; if (!keys.includes(k)) keys.push(k);
   });
   const i = keys.indexOf(personOf(key).key);
   return key === 'voice-room' && personOf(key).key === 'the room' ? 'var(--vapour)' : 'var(' + COLOURS[(i < 0 ? 0 : i) % COLOURS.length] + ')';
+}
+function listenerColour(h){
+  const ls = Array.from(MIRRORS.values()).filter(m => !isVoice(m.key) && !m.missing).map(m => m.key);
+  if (!ls.includes(h)) ls.push(h);
+  ls.sort();
+  return 'var(' + LCOLOURS[ls.indexOf(h) % LCOLOURS.length] + ')';
 }
 /* the voices first, in the law's order, then the listeners by name */
 function mirOrder(a, b){
@@ -625,7 +697,7 @@ function absorb(m){
     const k = m.key + '|' + f.digits; seen.add(k);
     const had = ITEMS.get(k);
     if (!had){ f.k = k; ITEMS.set(k, f); fresh.push(f); }
-    else if (had.words !== f.words || had.rev !== f.rev){ had.words = f.words; had.rev = f.rev; if (had.placed) paintItem(had, true); }
+    else if (had.words !== f.words || had.rev !== f.rev){ had.words = f.words; had.rev = f.rev; had.w = null; if (had.placed){ paintItem(had, true); paintRing(); } }
   });
   ITEMS.forEach((it, k) => { if (it.m === m.key && !seen.has(k)){ ITEMS.delete(k); unplace(it); } });
   return fresh;
@@ -773,7 +845,7 @@ let COLS = [];
 function mirHead(){
   $('mcols').innerHTML = '<col>' + COLS.map(() => '<col>').join('');
   $('mhead').innerHTML = '<th class="ma" scope="col">clock</th>' + COLS.map(k => '<th scope="col" data-col="' + esc(k) + '" style="--c:' + colourOf(k) + '">' + esc(labelOf(k)) +
-    '<small>' + esc(isVoice(k) ? blockOf(k) : 'listening · ' + blockOf(k)) + '</small></th>').join('');
+    '<small>' + esc(isVoice(k) ? (aiOf(k) ? 'aloud · ' : '') + blockOf(k) : 'listening · ' + blockOf(k)) + '</small></th>').join('');
   $('mtab').classList.toggle('hidden', !COLS.length);
   $('mir-empty').classList.toggle('hidden', !!COLS.length);
   layoutCols();
@@ -922,6 +994,7 @@ function focusOn(it, animate){
   chainOf(it.digits).forEach(([, a]) => { const el = RUNG.get(a); if (el){ el.style.setProperty('--c', c); if (animate) el.classList.add('lit'); } });
   clearTimeout(litTimer); if (animate) litTimer = setTimeout(() => document.querySelectorAll('#nest .rg.lit').forEach(el => el.classList.remove('lit')), 2600);
   paintStrip(it, animate);
+  if (animate) ringNow(it);
   follow(it);
   paintRaw();
   paintEye();
@@ -954,26 +1027,26 @@ function land(fresh, quiet){
   const newest = quiet ? newestLine() : (lines.length ? lines : fresh).reduce((m, it) => !m || it.at >= m.at ? it : m, null);
   if (newest) focusOn(newest, true);
   if (WORDS_ON) paintLinks();
-  paintChips();
+  paintChips(); paintRing();
 }
 const newestLine = () => {
   const all = Array.from(ITEMS.values()), lines = all.filter(it => isVoice(it.m) && it.placed);
   return (lines.length ? lines : all.filter(it => it.placed)).reduce((m, it) => !m || it.at > m.at ? it : m, null);
 };
-function relabel(){ ITEMS.forEach(it => { if (it.placed) paintItem(it, false); }); if (COLS.length) mirHead(); if (FOCUS) paintStrip(FOCUS, false); paintTabs(); paintChips(); }
+function relabel(){ ITEMS.forEach(it => { if (it.placed) paintItem(it, false); }); if (COLS.length) mirHead(); if (FOCUS) paintStrip(FOCUS, false); paintTabs(); paintChips(); paintRing(true); }
 
 /* ── THE MIRRORS TO SHOW: a chip a mirror, kept for each talk on this device ── */
 let HIDE = new Set();
 function loadHide(){ try { HIDE = new Set(JSON.parse(store.get('convo-block:hide:' + TALK.fam) || '[]')); } catch(e){ HIDE = new Set(); } paintHide(); }
 function paintHide(){
   $('hide-style').textContent = Array.from(HIDE).filter(k => /^[A-Za-z0-9_.-]+$/.test(k)).map(k => '#nest [data-m="' + k + '"],#mtab [data-col="' + k + '"]{display:none !important}').join('\n');
-  layoutCols();
+  layoutCols(); paintRing(true);
 }
 const hasItems = key => Array.from(ITEMS.values()).some(it => it.m === key);
 function paintChips(){
   const ms = Array.from(MIRRORS.values()).filter(m => hasItems(m.key)).sort(mirOrder);
   $('mchips').classList.toggle('hidden', ms.length < 2 || VIEW_NOW === 'raw');
-  $('mchips').innerHTML = ms.map(m => '<button type="button" class="mchip' + (isVoice(m.key) ? '' : ' ls') + '" data-k="' + esc(m.key) + '" aria-pressed="' + !HIDE.has(m.key) + '" style="--c:' + colourOf(m.key) +
+  $('mchips').innerHTML = ms.map(m => '<button type="button" class="mchip' + (isVoice(m.key) ? (aiOf(m.key) ? ' aiv' : '') : ' ls') + '" data-k="' + esc(m.key) + '" aria-pressed="' + !HIDE.has(m.key) + '" style="--c:' + colourOf(m.key) +
     '" title="' + esc(blockOf(m.key)) + '"><i></i>' + esc(labelOf(m.key)) + '</button>').join('');
 }
 $('mchips').addEventListener('click', e => {
@@ -983,6 +1056,115 @@ $('mchips').addEventListener('click', e => {
   if (HIDE.size) store.set('convo-block:hide:' + TALK.fam, JSON.stringify(Array.from(HIDE))); else store.del('convo-block:hide:' + TALK.fam);
   paintHide(); paintChips();
 });
+
+/* ── THE RING: inside, each person speaking as a share of every word said; outside, each AI listening as a share of
+   every word the listeners wrote; an AI that speaks aloud in both, striped inside in the colour it listens in. Counted
+   here from the blocks as they land, live and in a replay: no model, no key ── */
+const NS = 'http://www.w3.org/2000/svg';
+const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu;
+const wordsIn = s => (String(s || '').match(WORD) || []).length;
+const pct = f => f >= 0.995 ? '100%' : f > 0 && f < 0.005 ? '<1%' : Math.round(f * 100) + '%';
+const num = n => n.toLocaleString('en-GB');
+$('ring-defs').innerHTML = LCOLOURS.map(c => '<pattern id="hatch-' + c.slice(2) + '" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)">' +
+  '<rect width="5" height="5" style="fill:var(' + c + ');opacity:0.35"/><rect width="2.4" height="5" style="fill:var(' + c + ')"/></pattern>').join('');
+const ringKey = it => isVoice(it.m) ? (aiOf(it.m) ? 'ai:' + aiOf(it.m) : 'p:' + personOf(it.m).key) : 'l:' + it.m;
+/* who said and wrote how much, of what has landed (a replay's so far), every mirror hidden by its chip left out */
+function shares(){
+  const sp = new Map(), ls = new Map();
+  let said = 0, wrote = 0, t0 = Infinity, t1 = 0;
+  ITEMS.forEach(it => {
+    if (!it.placed || HIDE.has(it.m)) return;
+    if (it.w == null) it.w = wordsIn(it.words);
+    const key = ringKey(it);
+    if (isVoice(it.m)){
+      let s = sp.get(key);
+      if (!s){ const m = MIRRORS.get(it.m); s = { key, label: labelOf(it.m), colour: colourOf(it.m), ai: !!aiOf(it.m), words: 0, lines: 0, order: m ? m.order : 9999 }; sp.set(key, s); }
+      s.words += it.w; s.lines++; said += it.w;
+      if (it.ms){ t0 = Math.min(t0, it.ms); t1 = Math.max(t1, it.ms); }
+    } else {
+      let s = ls.get(key);
+      if (!s){ s = { key, label: labelOf(it.m), colour: colourOf(it.m), ai: true, handle: it.m, words: 0, readings: 0, notes: 0 }; ls.set(key, s); }
+      s.words += it.w; if (it.rung === 'sec') s.notes++; else s.readings++; wrote += it.w;
+    }
+  });
+  const speak = Array.from(sp.values()).sort((a, b) => a.order - b.order);
+  const listen = Array.from(ls.values()).sort((a, b) => a.handle.localeCompare(b.handle));
+  speak.forEach(s => { s.f = said ? s.words / said : 0; });
+  listen.forEach(s => { s.f = wrote ? s.words / wrote : 0; });
+  return { speak, listen, said, wrote, span: t1 > t0 ? t1 - t0 : 0 };
+}
+/* one ring of arcs, each a circle's stroke dashed to its share and turned to where the last ended, so a share that
+   changes slides into place */
+function arcs(g, list, r, w, inner, mini){
+  const C = 2 * Math.PI * r, on = list.filter(s => s.f > 0), gap = on.length > 1 ? (mini ? 0.8 : 1.8) : 0, seen = new Set();
+  let start = 0;
+  on.forEach(s => {
+    seen.add(s.key);
+    let el = Array.from(g.children).find(c => c.dataset.k === s.key);
+    if (!el){
+      el = document.createElementNS(NS, 'circle');
+      el.setAttribute('r', String(r)); el.setAttribute('class', 'arc'); el.dataset.k = s.key;
+      el.style.strokeWidth = String(w); el.style.strokeDasharray = '0 ' + C; el.style.strokeDashoffset = String(-start * C);
+      g.appendChild(el);
+      if (!mini) el.getBoundingClientRect();
+    }
+    const len = Math.max(0.01, s.f * C - gap), cv = (/--(l\d)/.exec(s.colour) || [])[1];
+    el.style.stroke = inner && s.ai && cv && !mini ? 'url(#hatch-' + cv + ')' : s.colour;
+    el.style.color = s.colour;
+    el.style.strokeDasharray = len + ' ' + (C - len);
+    el.style.strokeDashoffset = String(-(start * C + gap / 2));
+    start += s.f;
+  });
+  Array.from(g.children).forEach(el => { if (!seen.has(el.dataset.k)) el.remove(); });
+}
+function drawRing(){
+  const S = shares(), lab = [];
+  arcs($('ring-in'), S.speak, 58, 26, true, false);
+  arcs($('ring-out'), S.listen, 94, 10, false, false);
+  arcs($('mini-g'), S.speak, 8, 5, true, true);
+  const label = (list, r, cls, fs, min, outer) => {
+    let a = 0;
+    list.filter(s => s.f > 0).forEach(s => {
+      const mid = (a + s.f / 2) * 2 * Math.PI - Math.PI / 2; a += s.f;
+      if (s.f < min) return;
+      lab.push('<text class="' + cls + '" x="' + (r * Math.cos(mid)).toFixed(1) + '" y="' + (r * Math.sin(mid)).toFixed(1) + '" font-size="' + fs + '"' + (outer ? ' style="fill:' + s.colour + '"' : '') + '>' + pct(s.f) + '</text>');
+    });
+  };
+  label(S.speak, 58, 'pl', 11, 0.06, false);
+  label(S.listen, 112, 'po', 9, 0.05, true);
+  $('ring-lab').innerHTML = lab.join('');
+  $('rc1').textContent = num(S.said);
+  $('rc2').textContent = S.said === 1 ? 'word said' : 'words said';
+  $('rc3').textContent = S.speak.length ? S.speak.length + ' speaking' : '';
+  $('rc4').textContent = S.listen.length ? S.listen.length + ' listening' : '';
+  const row = (s, l) => '<div class="lg' + (l ? ' ai' : s.ai ? ' aiv' : '') + '" data-k="' + esc(s.key) + '" style="--c:' + s.colour + '"><i class="sw"></i><b class="nm">' + esc(s.label) + '</b><b class="pc">' + pct(s.f) + '</b><span class="nb">' +
+    esc(l ? num(s.words) + ' words · ' + s.readings + (s.readings === 1 ? ' reading' : ' readings') + (s.notes ? ' · ' + s.notes + (s.notes === 1 ? ' note' : ' notes') : '')
+      : num(s.words) + ' words · ' + s.lines + (s.lines === 1 ? ' line' : ' lines') + (s.ai ? ' · an AI, aloud' : '')) + '</span></div>';
+  const mins = S.span ? Math.max(1, Math.round(S.span / 60000)) : 0;
+  $('legend').innerHTML = !S.speak.length && !S.listen.length ? '<p class="lg-none">Nothing said yet: the ring fills as each line lands.</p>' :
+    '<div class="lg-h">speaking<span>' + num(S.said) + ' words' + (mins ? ' · ' + mins + ' min' : '') + '</span></div>' + S.speak.map(s => row(s, false)).join('') +
+    (S.listen.length ? '<div class="lg-h">listening<span>AI · ' + num(S.wrote) + ' words written</span></div>' + S.listen.map(s => row(s, true)).join('') : '');
+  markNow();
+}
+let RING_AT = 0, ringTimer = 0, NOW_KEY = '', nowTimer = 0;
+function paintRing(now){
+  clearTimeout(ringTimer);
+  const go = () => { RING_AT = Date.now(); drawRing(); };
+  if (now || Date.now() - RING_AT > 180) go(); else ringTimer = setTimeout(go, 180);
+}
+/* whoever has just spoken, or just written, glows in the ring and its legend for a moment */
+function ringNow(it){ NOW_KEY = ringKey(it); markNow(); clearTimeout(nowTimer); nowTimer = setTimeout(() => { NOW_KEY = ''; markNow(); }, 2600); }
+function markNow(){ document.querySelectorAll('#ring .arc, #legend .lg').forEach(el => el.classList.toggle('now', !!NOW_KEY && el.dataset.k === NOW_KEY)); }
+/* the ring beside its legend where the pane is wide, above it where it is tall */
+function layoutRing(){
+  if ($('ring-pane').classList.contains('hidden')) return;
+  const box = $('ringbox'), W = box.clientWidth, H = box.clientHeight;
+  if (!W || !H) return;
+  const row = W >= H * 1.15;
+  box.classList.toggle('tall', !row);
+  const size = row ? Math.min(H - 24, W * 0.56) : Math.min(W - 32, H * 0.62);
+  $('ring').style.width = $('ring').style.height = Math.max(150, Math.floor(size)) + 'px';
+}
 
 /* ── THE ADDRESS STRIP ── */
 let STRIP_AT = 0;
@@ -1097,7 +1279,7 @@ function paintRaw(jump){
 }
 
 /* ── how to see it: the nest, the mirrors side by side, the raw block, or the nest beside it where the screen is wide ── */
-const VIEWS = ['nest', 'mirrors', 'raw', 'both'];
+const VIEWS = ['nest', 'ring', 'mirrors', 'raw', 'both'];
 let VIEW = VIEWS.includes(store.get('convo-block:view')) ? store.get('convo-block:view') : 'nest', VIEW_NOW = 'nest';
 function wide(){ const r = $('stage').getBoundingClientRect(); return r.width >= 860 && r.width >= r.height * 1.15; }
 function paintView(){
@@ -1107,9 +1289,10 @@ function paintView(){
   document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v ? 'true' : 'false'));
   $('nest-pane').classList.toggle('hidden', v !== 'nest' && v !== 'both');
   $('mir-pane').classList.toggle('hidden', v !== 'mirrors');
+  $('ring-pane').classList.toggle('hidden', v !== 'ring');
   $('raw-pane').classList.toggle('hidden', v !== 'raw' && v !== 'both');
   $('view').classList.toggle('both', v === 'both');
-  paintChips(); layoutCols();
+  paintChips(); layoutCols(); layoutRing();
   if (v === 'raw' || v === 'both') paintRaw(true);
   if (FOCUS) setTimeout(() => follow(FOCUS), 30);
 }
@@ -1143,6 +1326,7 @@ function landBatch(batch, animate){
   recount(touched);
   const lines = batch.filter(it => isVoice(it.m));
   focusOn((lines.length ? lines : batch)[(lines.length ? lines : batch).length - 1], animate);
+  paintRing();
 }
 function tick(now){
   if (!RP.playing) return;
@@ -1167,7 +1351,7 @@ function seek(at){
     $('nest').innerHTML = '<p class="empty">' + esc(begins) + '</p>'; $('mir-empty').textContent = begins;
     FOCUS = null; paintStrip(null, false, RP.at); $('who').innerHTML = 'the replay · <b>nothing said yet</b>'; paintRaw();
   }
-  paintTrack(); paintChips();
+  paintTrack(); paintChips(); paintRing(true);
 }
 function replayEnd(){
   RP.on = false; RP.playing = false; cancelAnimationFrame(RP.raf);
@@ -1271,7 +1455,7 @@ function takenDown(){
   clearAll(); ITEMS.clear(); FOCUS = null;
   $('nest').innerHTML = '<p class="empty">This talk was taken down with its key: nothing of it stands on the beach now.</p>';
   $('mir-empty').textContent = 'This talk was taken down.';
-  $('json').innerHTML = ''; paintStrip(null, false); $('to-eye').classList.add('hidden'); paintChips();
+  $('json').innerHTML = ''; paintStrip(null, false); $('to-eye').classList.add('hidden'); paintChips(); paintRing(true);
   paintState();
 }
 function showStage(on){ ['strip', 'view', 'ctl'].forEach(id => $(id).classList.toggle('hidden', !on)); if (!on) $('mchips').classList.add('hidden'); if (on) paintView(); }
