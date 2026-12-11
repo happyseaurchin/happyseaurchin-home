@@ -1664,7 +1664,10 @@
   var SITE = [
     ['entrance',    'the entrance'],
     ['welcome',     'come in'],
-    ['connect',     'connect your AI'],
+    /* the crafted page that took the old /connect's place (David, 27 Nov 2026: 'Instead of the dull /connection page'),
+     * named here at his list of 11 Dec 2026 (keel at pool:weft 1248, lane sweep.1); /connect still stands, and a hand's
+     * own list still offers it */
+    ['connect-your-ai', 'connect your AI'],
     /* what a passphrase keeps, what stays open, and storm cover (security.1, 2026-10-12) */
     ['beach-security', 'beach security'],
     ['experiences', 'experiences'],
@@ -1679,6 +1682,9 @@
     /* the game arcade's front door: every game on the shelf with its top ten today (the game-arcade
      * proposal's build order, 1.11111.3; David's GO, 26 Oct 2026) */
     ['arcade',      'the arcade'],
+    /* the way to make a game for the beach, from an idea to a game played (lane delve.1, 10 Dec 2026); into the site's list
+     * at David's word of 11 Dec 2026, for every view (lane sweep.1) */
+    ['make-plug-play', 'make, plug, play'],
     /* every proposal on the beach, each drawn from its own blocks, and the form that makes one
      * (function:proposal, 2026-10-22: "build the proposal-package") */
     ['proposal',    'proposals'],
@@ -1694,6 +1700,11 @@
     /* keel's navigator: any block walked on two axes, Iris and Magic Eye, and at page size the site's own pages framed
      * like a browser; every place in it a link, /eye/<block>/<address> (pool:weft 526, lane eye.1, 16 Nov 2026) */
     ['eye',         'the eye'],
+    /* the earth as the beach holds it, on the sphere, and every hand's now by how lately it was voiced: a person's glances
+     * until 11 Dec 2026, into the site's list then for every view at David's word (lane sweep.1); /recency opens on the
+     * now family, everyone's */
+    ['globe',       'globe'],
+    ['recency',     'recency'],
     /* one screen for what is live and what asks of David, every lane, project and decision in four colours
      * (spine:loom 1.1; David's GO at the build order and 'loom sounds good', 27 Oct 2026) */
     ['loom',        'the loom'],
@@ -1746,12 +1757,16 @@
    * full every page. A page that carries 'simple' shows in every view, 'standard' in standard and full, and a page that
    * carries none in full alone. On the beach the view stands at each page's rung's 3 in site:happyseaurchin.com (a
    * rung's 3 to 9 are kept as found, listToChain), and a view there wins; this is its copy, and the fallback while the
-   * block carries none. Simple is keel's draft for David to settle; standard is weft's proposal to him. */
+   * block carries none. The lists are David's, settled on 11 Dec 2026 over keel's draft and weft's proposal: simple ten
+   * places, standard eight more and the mirror, full every page. */
   var SITE_VIEW = {
-    welcome: 'simple', arcade: 'simple', 'meet-scan-talk': 'simple',
-    connect: 'standard', proposal: 'standard', systems: 'standard', 'proposed-meetings': 'standard', news: 'standard',
-    convo: 'standard', sea: 'standard', corkboard: 'standard'
+    arcade: 'simple', 'make-plug-play': 'simple', convo: 'simple', 'meet-scan-talk': 'simple', string: 'simple',
+    eye: 'simple', globe: 'simple', recency: 'simple', 'connect-your-ai': 'simple', welcome: 'simple',
+    proposal: 'standard', systems: 'standard', 'proposed-meetings': 'standard', sea: 'standard',
+    availability: 'standard', webllm: 'standard', news: 'standard'
   };
+  /* the two doors after the list's rule carry their views too: the mirror from standard (David's list), the tables in full */
+  var SITE_AFTER = [['the mirror ↗', 'https://mirror.onen.ai/', 'standard'], ['the tables', '/rpg', 'full']];
   var VIEW_RANK = { simple: 1, standard: 2, full: 3 };
   function viewFor(p){ var v = p[3] || SITE_VIEW[p[0]]; return VIEW_RANK[v] ? v : 'full'; }
   function viewNow(){ var v = window.siteView ? window.siteView.mode() : 'standard'; return VIEW_RANK[v] ? v : 'standard'; }
@@ -3266,6 +3281,11 @@
       var all = sitePages(), v = viewNow();
       var list = SITE_ALL ? all : all.filter(function(p){ return VIEW_RANK[viewFor(p)] <= VIEW_RANK[v] || hereIs(p[0]); });
       list.forEach(function(p){ door(p[1], carry(p[2] || '/' + p[0]), hereIs(p[0])); });
+      /* the block read once the list is shown, and the list painted again only if the block says otherwise */
+      if (!siteKept()) readSite().then(function(got){ if (got && shown(got) !== shown(all) && TAB === 'site' && !menu.querySelector('.dd__ask')) paint(); });
+      var after = SITE_AFTER.filter(function(x){ return SITE_ALL || VIEW_RANK[x[2]] <= VIEW_RANK[v]; });
+      if (after.length) rule();
+      after.forEach(function(x){ door(x[0], x[1]); });
       if (list.length < all.length){
         var more = document.createElement('button');
         more.type = 'button'; more.className = 'dd__edit'; more.setAttribute('data-keep-open', '');
@@ -3274,11 +3294,6 @@
         more.addEventListener('click', function(){ SITE_ALL = true; paint(); });
         menu.appendChild(more);
       }
-      /* the block read once the list is shown, and the list painted again only if the block says otherwise */
-      if (!siteKept()) readSite().then(function(got){ if (got && shown(got) !== shown(all) && TAB === 'site' && !menu.querySelector('.dd__ask')) paint(); });
-      rule();
-      door('the mirror ↗', 'https://mirror.onen.ai/');
-      door('the tables', '/rpg');
     }
 
     /* THE SWITCH — first in a hand's list (tidying.19, 2026-10-05). A name on any page
