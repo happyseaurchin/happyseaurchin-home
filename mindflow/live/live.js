@@ -8,6 +8,8 @@
 //                          chooses by keywords and by Haiku, and sends {heard}, {film} and {compose} here
 //   ?listen                hear this room through this computer's own microphone (Chrome's speech
 //                          recognition), by keywords alone: no key ever lives on this computer
+//   ?talk=<its words>      follow a Convo talk from the beach, each line as it lands, by keywords alone:
+//                          no microphone and no key here (&replay plays it from its start, &speed=4 faster)
 //   ?mode=films            the films, one at a time, instead of the cloud
 //   ?hold=30               (films) the least seconds a film stays before a weaker match may replace it
 //   ?film=<name>           open on one film (to check it on the projector)
@@ -393,7 +395,7 @@ function heardPhrase(text) {
   caption(text);
   if (view === 'cloud') { CLOUD.hear(text); return; }
   addWords(text);
-  if (mode === 'listen') chooseFromWords(text);
+  if (mode === 'listen' || mode === 'talk') chooseFromWords(text);
 }
 
 // ── Source 1: the Mac (?source=wss://…) ────────────────────
@@ -492,10 +494,171 @@ function listen() {
   hint('Click Listen, and allow the microphone.');
 }
 
+// ── Source 3: a Convo talk on the beach (?talk=<its words>) ─
+//
+// 11 Dec 2026, lane convo-view.1, at David's word ('I'm wondering if we could hook that up through the Convo. So you
+// could tap on it and then you can see the presentation'): what a talk says, read from its own blocks as each line
+// lands, every voice's mirror convo:<words>:voice-<id> (function:convo 5), the voices as the talk's law names them at
+// 1 and 4, read as anyone reads the beach. No microphone and no key here: the phones of the talk do the hearing, one
+// at a table or several, apart or together (function:convo 5.1). Arriving, the talk's last two minutes seed the
+// images, and each line after is heard as it lands, once, in the order it was said. &replay plays the talk from its
+// start instead, a silence kept to six seconds at most (&speed=4, four times as fast). Framed in /convo (&framed), a
+// line that phone writes is passed in at once ({convo: 'landed', block}), and Escape closes the frame.
+
+const BEACH_WIRE = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
+const TALK = {
+  words: String(params.get('talk') || '').toLowerCase().trim().replace(/^convo[-:]/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40),
+  fam: '', live: false, lawText: '', lawAt: 0, voices: new Map(), seen: new Set(), newest: 0, begun: false,
+  timer: 0, busy: false, again: false,
+};
+const SEED_MS = 2 * 60 * 1000;   // arriving, the talk's last two minutes seed the images
+const REPLAY = params.has('replay'), SPEED = Math.min(60, Math.max(0.25, parseFloat(params.get('speed')) || 1));
+const FRAMED = params.has('framed') && window.parent !== window;
+const REPLAYING = [];
+let replayBusy = false;
+const talkName = () => TALK.words.replace(/-/g, ' ');
+
+async function readTalkBlock(block, last) {   // a 304 when nothing changed, so a read every second and a half costs little
+  const r = await fetch(BEACH_WIRE + '?block=' + encodeURIComponent(block), { cache: 'no-cache', headers: { Accept: 'application/json' } });
+  if (r.status === 404) return { missing: true };
+  if (!r.ok) throw new Error('the beach answered ' + r.status);
+  const text = await r.text();
+  return text === last ? { same: true } : { text, tree: JSON.parse(text) };
+}
+
+// a voice's lines: each place at or below the second (thirteen digits deep, the floor at ten) whose _ is words
+function talkLines(tree) {
+  const out = [];
+  const walk = (n, digits) => {
+    if (!n || typeof n !== 'object') return;
+    if (digits.length >= 13 && typeof n._ === 'string') out.push({ digits, words: n._, ms: Date.parse(n[6]) || 0 });
+    for (const k of Object.keys(n)) {
+      if (k === '_') { if (digits.length < 13 && n._ && typeof n._ === 'object') walk(n._, digits + '0'); }
+      else if (/^[1-9]$/.test(k)) walk(n[k], digits + k);
+    }
+  };
+  walk(tree, '');
+  return out;
+}
+
+function addTalkVoice(id) {
+  if (!id || !TALK.fam || TALK.voices.has(id)) return;
+  TALK.voices.set(id, { id, block: TALK.fam + ':voice-' + id, last: '', missing: false, checkedAt: 0 });
+}
+
+// the voices as the talk's law names them: at 1 who each voice is, at 4 its phones (a phone joined is voice-j<n>);
+// its 3 says whether it is recording
+async function readTalkLaw() {
+  TALK.lawAt = Date.now();
+  const got = await readTalkBlock('function:' + TALK.fam, TALK.lawText);
+  if (got.missing) { TALK.fam = ''; TALK.live = false; return; }   // taken down with its key: wait, as for a talk not yet begun
+  if (got.same) return;
+  TALK.lawText = got.text;
+  const law = got.tree || {};
+  const named = [law[1], law[4]].filter(s => typeof s === 'string').map(s => s.split(/\.\s+A voice[’']s mirror/)[0]).join(' ');
+  for (const m of named.matchAll(/\bvoice-([a-z0-9]+(?:-[a-z0-9]+)*)/g)) addTalkVoice(m[1]);
+  TALK.live = /recording since/i.test(typeof law[3] === 'string' ? law[3] : '');
+}
+
+async function talkCycle() {
+  if (TALK.busy) { TALK.again = true; return; }
+  TALK.busy = true;
+  clearTimeout(TALK.timer);
+  try {
+    if (!TALK.fam) {
+      for (const fam of ['convo:' + TALK.words, 'convo-' + TALK.words]) {
+        if ((await readTalkBlock('spine:' + fam)).missing) continue;
+        TALK.fam = fam; TALK.lawText = ''; TALK.lawAt = 0; TALK.voices.clear();
+        break;
+      }
+      if (!TALK.fam) { setDot('lost'); if (!TALK.begun) hint('Waiting for the talk “' + talkName() + '” to begin.'); return; }
+    }
+    if (!TALK.lawAt || Date.now() - TALK.lawAt > (TALK.live ? 5000 : 20000)) await readTalkLaw();
+    if (!TALK.fam) return;
+    const fresh = [];
+    let failed = false;
+    await Promise.all(Array.from(TALK.voices.values()).map(async v => {
+      if (v.missing && Date.now() - v.checkedAt < 15000) return;   // named in the law, its block not yet standing
+      let got;
+      try { got = await readTalkBlock(v.block, v.last); } catch (e) { failed = true; return; }
+      v.checkedAt = Date.now();
+      v.missing = !!got.missing;
+      if (!got.tree) return;
+      v.last = got.text;
+      talkLines(got.tree).forEach(l => {
+        const k = v.id + '|' + l.digits;
+        if (!TALK.seen.has(k)) { TALK.seen.add(k); fresh.push(l); }
+      });
+    }));
+    fresh.sort((a, b) => a.ms - b.ms || (a.digits < b.digits ? -1 : a.digits > b.digits ? 1 : 0));
+    if (fresh.length && !TALK.live) TALK.lawAt = 0;   // words while it read as paused: its state, again at once
+    setDot(failed ? 'lost' : 'live');
+    talkHeard(fresh);
+  } catch (e) {
+    setDot('lost');
+  } finally {
+    TALK.busy = false;
+    const wait = TALK.again ? 0 : document.hidden ? 12000 : TALK.live || REPLAYING.length ? 1500 : TALK.fam ? 8000 : 5000;
+    TALK.again = false;
+    TALK.timer = setTimeout(talkCycle, wait);
+  }
+}
+
+function talkHeard(fresh) {
+  if (REPLAY) {
+    if (!TALK.begun) { TALK.begun = true; if (!fresh.length) hint('Nothing said in “' + talkName() + '” yet.'); }
+    REPLAYING.push(...fresh);
+    replayNext();
+    return;
+  }
+  if (!TALK.begun) {   // arriving: the last two minutes said seed the images, quietly
+    TALK.begun = true;
+    const newest = fresh.length ? fresh[fresh.length - 1].ms : 0;
+    fresh.filter(l => l.ms >= newest - SEED_MS).forEach(l => view === 'cloud' ? CLOUD.hear(l.words) : addWords(l.words));
+    TALK.newest = newest;
+    hint(TALK.live ? 'Following “' + talkName() + '”: its images grow as it is said.' : '“' + talkName() + '” is paused: its images grow while it is said.');
+    return;
+  }
+  fresh.forEach(l => {
+    if (l.ms && TALK.newest && l.ms < TALK.newest - SEED_MS) return;   // an old line of a voice found late is not news
+    SAID.push(l.words);
+    TALK.newest = Math.max(TALK.newest, l.ms);
+  });
+  sayNext();
+}
+
+// lines that land together, two phones speaking at once, are heard in turn, each caption held a moment, so every
+// voice is seen; a line on its own is heard at once
+const SAID = [];
+let saidBusy = false;
+function sayNext() {
+  if (saidBusy || !SAID.length) return;
+  saidBusy = true;
+  heardPhrase(SAID.shift());
+  setTimeout(() => { saidBusy = false; sayNext(); }, 1200);
+}
+
+function replayNext() {   // the talk from its start, at its own pace, a silence kept to six seconds at most
+  if (replayBusy || !REPLAYING.length) return;
+  replayBusy = true;
+  const l = REPLAYING.shift(), next = REPLAYING[0];
+  heardPhrase(l.words);
+  const gap = next && next.ms && l.ms ? Math.min(Math.max(next.ms - l.ms, 0), 6000) : 2500;
+  setTimeout(() => { replayBusy = false; replayNext(); }, Math.max(250, gap / SPEED));
+}
+
+addEventListener('message', e => {   // from /convo, around this frame: a line it wrote has landed
+  if (e.origin !== location.origin || !e.data || e.data.convo !== 'landed' || mode !== 'talk') return;
+  const m = /:voice-([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(String(e.data.block || ''));
+  if (m && TALK.fam && String(e.data.block).indexOf(TALK.fam + ':') === 0) addTalkVoice(m[1]);
+  talkCycle();
+});
+
 // ── Keys, the cursor, the debug line ───────────────────────
 
 addEventListener('keydown', e => {
   if (e.key === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+  else if (e.key === 'Escape' && FRAMED && !document.fullscreenElement) parent.postMessage({ convo: 'images-close' }, location.origin);
   else if (e.key === '0' || e.key === 'Escape') propose({ why: 'manual', film: null });
   else if (e.key === 'a') propose({ why: 'release' });
   else if (e.key === 'c') clearScreen();
@@ -527,7 +690,7 @@ function showDebug() {
 
 // ── Start ──────────────────────────────────────────────────
 
-const mode = params.has('source') ? 'source' : params.has('listen') ? 'listen' : 'none';
+const mode = params.has('source') ? 'source' : params.has('listen') ? 'listen' : params.has('talk') ? 'talk' : 'none';
 if (params.has('debug')) debugEl.style.display = 'block';
 
 document.body.classList.add(view, theme);
@@ -536,5 +699,6 @@ loadCatalogue().then(() => {
   if (params.get('film')) propose({ why: 'manual', film: params.get('film') });
   if (mode === 'source') follow(params.get('source'));
   else if (mode === 'listen') listen();
-  else hint('Follow the Mac with ?source=wss://… or hear this room with ?listen');
+  else if (mode === 'talk' && TALK.words) { hint('Finding the talk “' + talkName() + '” on the beach.'); talkCycle(); }
+  else hint('Follow the Mac with ?source=wss://…, hear this room with ?listen, or follow a Convo talk with ?talk=<its two words>');
 });
