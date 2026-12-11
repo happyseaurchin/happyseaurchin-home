@@ -10,6 +10,9 @@
  *     every person's part as the weightings stand now, or as each sum landed (what a credit would hold), less what
  *     they were paid: { unit, read, at, things, given, paid, held, pots, by: [{ handle, value, paid, could, from }], commons }
  *   GET /api/xp?quote=<pence>&for=<thing|anything>[&layer=<pot>][&surface=…]   where a sum would go if it landed now
+ *   GET /api/xp?handle=<h>   a person's own shares: every thing that takes money they took part in or made, their beats
+ *     as a player and their part of each of its four pots, now: { handle, at, unit: 'shares', beats, things: [{ name, kind,
+ *     made, maker, beats, share: { players, bringers, makers, beach }, part, weights, total }], elsewhere, read }
  *   GET /api/xp?ledger=<name>      the weightings, run over ledger:<name> (spine:shore 1.1112), all sums in pence
  *     { ledger, at, lines, unit, method, read, given, shared, anything, paid, held, families: { <family>: { sums, pence } },
  *       by: [{ handle, earned, paid, could, from: { players, bringers, makers, beach } }], commons, commonsFrom }
@@ -52,6 +55,7 @@ import weigh from '../weigh.js';
 import { mirrorsOf } from './mirrors.js';
 import { momentToAddress } from './news.js';
 import { lawOf as engineLaw } from './engine.js';
+import { thingsOnList } from './tickets.js';
 
 const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
 const ECONOMY = 'function:experience-points';   // its 'agents:' line (2.11): the handles that count nothing
@@ -133,6 +137,67 @@ export async function quoteOf(pence, forWhat, layer, surface, now = new Date()) 
   return { quote: pence, for: forWhat, layer: line.layer, ...weigh.exitValues([line], preps, { read: 'now', now, surface }) };
 }
 
+/* ── A PERSON'S OWN SHARES (financial-engine 2.11, plex 2's view: 'the person's own stars, hearts, diamonds and waves,
+ * their share of each thing they took part in … all as shares, never pounds'; thread:217.1, at David's 'Go with 1, the
+ * page of own points and shares', 11 December 2026). Every thing that takes money (its law names its makers) that the
+ * person took part in or made, each with their beats as a player and their part of each of its four pots as weigh.js
+ * gives a pot to its holders (holdersOf: the players' part to the holders a law names, else each column by its beats,
+ * the commons for whoever cannot be named), read now. The things are found in what already stands: a block of theirs,
+ * <thing>:<handle>, whose thing has a law (the beach's one index); the lines of their own lists, games:<handle> and
+ * proposed:<handle>; and the arcade's games, games:happyseaurchin, whose plays count from each game's room. What their
+ * shares are worth in pounds is the shore's (?ledger=shore&read=now). Nothing is written or kept. ── */
+const MOST_OWN = 60, AT_ONCE = 8;
+async function inTurn(items, fn) {
+  const out = []; let i = 0;
+  await Promise.all(Array.from({ length: Math.min(AT_ONCE, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } }));
+  return out;
+}
+export function shareOf(xp, handle) {
+  const who = String(handle || '').toLowerCase(), W = xp.law.weights, sumW = W.reduce((a, b) => a + b, 0) || 4;
+  const share = {};
+  for (const pot of weigh.POTS) {
+    const hold = weigh.holdersOf(xp, pot);
+    if (!hold) { share[pot] = 0; continue; }
+    const all = hold.reduce((a, [, v]) => a + v, 0);
+    share[pot] = all ? hold.filter(([h]) => String(h).toLowerCase() === who).reduce((a, [, v]) => a + v, 0) / all : 0;
+  }
+  const part = weigh.POTS.reduce((a, pot, i) => a + (W[i] / sumW) * share[pot], 0);
+  return { share, part, beats: Object.entries(xp.columns.players || {}).filter(([h]) => h.toLowerCase() === who).reduce((a, [, v]) => a + v, 0) };
+}
+export async function personOf(handle, now = new Date()) {
+  const ix = await getJSON(BEACH).catch(() => null);
+  const names = new Set(((ix && ix.blocks) || []).map((b) => (typeof b === 'string' ? b : (b && b.name) || '')));
+  const who = handle.toLowerCase(), mirrored = new Set(), found = new Set();
+  for (const n of names) {
+    const i = n.lastIndexOf(':');
+    if (i < 1 || n.slice(i + 1).toLowerCase() !== who) continue;
+    const f = n.slice(0, i);
+    if (THING.test(f) && names.has('function:' + f)) mirrored.add(f);
+  }
+  const [games, proposed, arcade, economy, weights] = await Promise.all([readBlock('games:' + handle), readBlock('proposed:' + handle),
+    readBlock('games:happyseaurchin'), readBlock(ECONOMY), beachWeights()]);
+  const listed = [...thingsOnList(games, 'game'), ...thingsOnList(proposed, 'proposal')], kinds = {};
+  for (const t of [...thingsOnList(arcade, 'game'), ...listed]) kinds[t.name] = t.kind;
+  const own = new Set(listed.map((t) => t.name));
+  for (const f of [...mirrored, ...own, ...Object.keys(kinds)]) if (names.has('function:' + f)) found.add(f);
+  const list = [...found].sort(), laws = {};
+  await inTurn(list, async (f) => { laws[f] = await readBlock('function:' + f); });
+  const takes = list.filter((f) => laws[f] && weigh.lawOf(laws[f], f, weights).makers.length);
+  const once = {}, things = [], unread = [];
+  await inTurn(takes.slice(0, MOST_OWN), async (f) => {
+    try {
+      const xp = weigh.xpAt(await prepared(f, laws[f], economy, once, weights), now), s = shareOf(xp, handle);
+      const maker = (xp.law.makers || []).some((m) => m.toLowerCase() === who);
+      if (s.part > 0 || s.beats > 0 || maker) things.push({ name: f, kind: kinds[f] || 'family', made: own.has(f), maker, beats: s.beats, share: s.share, part: s.part, weights: xp.law.weights, total: xp.beats });
+    } catch (e) { unread.push(f); }
+  });
+  things.sort((a, b) => b.part - a.part || b.beats - a.beats || a.name.localeCompare(b.name));
+  return { handle, at: now.toISOString(), beat: weigh.beatOfMoment(now), unit: 'shares',
+    beats: things.reduce((a, t) => a + t.beats, 0), things,
+    elsewhere: [...mirrored].filter((f) => !takes.includes(f)).sort(),
+    read: { found: list.length, take: takes.length, over: Math.max(0, takes.length - MOST_OWN), unread } };
+}
+
 /* ── the door ── */
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -140,6 +205,16 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).json({ error: 'GET only' });
   const q = req.query || {}, family = String(q.family || '').trim().toLowerCase();
+  if (q.handle !== undefined) {
+    const handle = String(q.handle).trim();
+    if (!/^[A-Za-z0-9_-]{1,32}$/.test(handle)) return res.status(400).json({ error: 'handle is not a handle: up to 32 letters, digits, - or _' });
+    try {
+      res.setHeader('Vercel-CDN-Cache-Control', 'max-age=300, stale-while-revalidate=900');
+      return res.status(200).json(await personOf(handle));
+    } catch (e) {
+      return res.status(502).json({ error: 'the beach could not be read: ' + String(e && e.message ? e.message : e).slice(0, 200) });
+    }
+  }
   if (q.quote !== undefined) {
     const pence = Number(q.quote), forWhat = String(q.for || '').trim().toLowerCase(), layer = String(q.layer || '').trim().toLowerCase();
     if (!(Number.isInteger(pence) && pence >= 0 && pence <= 1e9)) return res.status(400).json({ error: 'quote is not a whole number of pence' });
