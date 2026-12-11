@@ -12,6 +12,10 @@
  *                                           colour, who holds one and waits for its key. A game's ticket that opens open
  *                                           play gates its open games, its world and its list of teams (games/lobby.js);
  *                                           its cup ticket, the making of a cup (games/cup.js; ways:tickets 2.17)
+ *   GET /api/engine?thing=<game>&cup=<name> the same, and thing.entry: a place in that cup at the entry its maker set,
+ *                                           { cup, title, final, until, ticketDays, ticketPrices, machine, why? },
+ *                                           read from the cup's own terms on the beach, so the ticket machine prices an
+ *                                           entry from the beach and never from the link (ways:tickets 2.173)
  *
  * { at, beat, law: { switch, keeper, ledgers }, month: { address, in, share, costsPaid, bills, gift, from },
  *   handle?, plex?, tickets?, cover?, runs: { tier, applies, idleMs, everyMs, live } }   (sums in pence)
@@ -24,11 +28,13 @@
  * behaves as it did before the engine. Nothing is written here.
  */
 import weigh from '../weigh.js';
+import cupLib from '../games/cup.js';
 
 const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
 const LAW = 'function:financial-engine';
 const HANDLE = /^[A-Za-z0-9_-]{1,32}$/;
 const THING = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const CUP = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const BEFORE = { idleMs: 600000, everyMs: 0 };   // the idle stop as it stood before the engine (theme.js siteLive)
 
 async function getJSON(url) {
@@ -176,6 +182,24 @@ export function thingOf(name, lawBlock, law) {
   return { ...out, ticket: own || { ticketDays: law.ticketDays, ticketPrices: law.ticketPrices, machine: law.machine, opens: opensOf('') },
     cup: cup ? { ticketDays: cup.ticketDays, ticketPrices: cup.ticketPrices, machine: cup.machine, at: cup.at, line: cup.line } : null };
 }
+/* ── A PLACE IN A CUP (ways:tickets 2.173): the entry its maker set as they made it, 'entry £<n> a player' in the cup's
+ * terms, read as the cup's own page reads them (games/cup.js: the keeper's line in cups:<game> first, else the made
+ * cup's own log, cup:<game>:<name>, a change there counting only through its maker's key), held until the day after the
+ * final, as the cup's page holds it. A cup that stands nowhere, is called off, has played its final or asks no entry
+ * offers no price, and says why. ── */
+export function entryOf(name, keeper, log, law, now = new Date()) {
+  const T = cupLib.keeperTerms(keeper, name) || cupLib.madeTerms(cupLib.linesOf(log), name);
+  const none = (why) => ({ cup: name, ticketPrices: [], machine: law.machine, why });
+  if (!T) return none('no cup named ' + name + ' stands for this game');
+  if (T.off) return none('the ' + name + ' cup is called off');
+  const t = now.getTime();
+  if (!(T.final > t)) return none('the ' + name + ' cup has played its final');
+  const until = new Date(T.final + 864e5).toISOString().slice(0, 10);
+  const pence = Math.round((+T.entry || 0) * 100);
+  const out = { cup: name, title: T.title || name, final: new Date(T.final).toISOString(), until,
+    ticketDays: Math.max(1, Math.ceil((Date.parse(until + 'T23:59:59Z') - t) / 864e5)), ticketPrices: pence > 0 ? [pence] : [], machine: law.machine };
+  return pence > 0 ? out : { ...out, why: 'the ' + name + ' cup asks no entry' };
+}
 function freeBeneath(block, path) {
   let n = block;
   for (const d of path) n = n && typeof n === 'object' ? n[d] : null;
@@ -210,8 +234,10 @@ async function billsFor(month, parts) {
 }
 
 /* ── the reading ── */
-export async function engineOf({ handle = '', thing = '', now = new Date() } = {}) {
-  const [lawBlock, thingLaw] = await Promise.all([readBlock(LAW), thing ? readBlock('function:' + thing) : Promise.resolve(null)]);
+export async function engineOf({ handle = '', thing = '', cup = '', now = new Date() } = {}) {
+  const inCup = !!(thing && cup && CUP.test(cup));
+  const [lawBlock, thingLaw, keeperCups, cupLog] = await Promise.all([readBlock(LAW), thing ? readBlock('function:' + thing) : Promise.resolve(null),
+    inCup ? readBlock('cups:' + thing) : Promise.resolve(null), inCup ? readBlock('cup:' + thing + ':' + cup) : Promise.resolve(null)]);
   let law = lawOf(lawBlock);
   if (law.switchBlock) law = switchOf(await readBlock(law.switchBlock), law);
   // real money counts no test line; a test counts them all
@@ -232,6 +258,7 @@ export async function engineOf({ handle = '', thing = '', now = new Date() } = {
     out.thing = thingOf(thing, thingLaw, law);
     if (out.thing.ticket && law.money === 'test') out.thing.ticket = { ...out.thing.ticket, machine: 'test' };
     if (out.thing.cup && law.money === 'test') out.thing.cup = { ...out.thing.cup, machine: 'test' };
+    if (inCup) out.thing.entry = entryOf(cup, keeperCups, cupLog, { machine: law.money === 'test' ? 'test' : law.machine }, now);
     const o = out.thing.ticket && out.thing.ticket.opens;
     if (o && o.kind === 'colour') {
       const holders = colourHolders(await readBlock('colour:' + o.colour));
@@ -264,12 +291,13 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).json({ error: 'GET only' });
   const q = req.query || {};
-  const handle = String(q.handle || '').trim(), thing = String(q.thing || '').trim().toLowerCase();
+  const handle = String(q.handle || '').trim(), thing = String(q.thing || '').trim().toLowerCase(), cup = String(q.cup || '').trim().toLowerCase();
   if (handle && !HANDLE.test(handle)) return res.status(400).json({ error: 'handle is not a handle: up to 32 letters, digits, - or _' });
   if (thing && !THING.test(thing)) return res.status(400).json({ error: 'thing is not a thing\'s name' });
+  if (cup && (!thing || !CUP.test(cup))) return res.status(400).json({ error: 'cup is a cup\'s name, and asks the game it is a cup of (thing)' });
   try {
     res.setHeader('Vercel-CDN-Cache-Control', 'max-age=15, stale-while-revalidate=45');
-    return res.status(200).json(await engineOf({ handle, thing }));
+    return res.status(200).json(await engineOf({ handle, thing, cup }));
   } catch (e) {
     return res.status(502).json({ error: 'the beach could not be read: ' + String(e && e.message ? e.message : e).slice(0, 200) });
   }

@@ -29,13 +29,26 @@ const BLOCKS = {
     7: { _: 'SUPPORT — share what is paid for plain-cup', 1: 'makers: ann', 2: 'cup ticket: a cup — set by ann, 2026-12-10' } },
   'ledger:test-till': { _: 'THE OPEN TEST LEDGER — anyone\'s line, nothing charged.' },
 };
+// A GAME'S CUPS, read as the cup's own page reads them (games/cup.js): the keeper's register first, then a cup made on the
+// page, its terms the first terms line of its own log (11 Dec 2026, lane tickets-real.1)
+const NOW = new Date('2026-12-10T16:30:00Z');
+BLOCKS['cups:footy'] = { _: 'THE CUPS of footy, the keeper\'s register.',
+  1: 'spring · Spring Cup · final 2026-12-13T21:00:00Z · 2 a side · 3 min matches · every 20 min · entry 2 credits a player · weights 70 15 10 5',
+  2: 'trial · Trial Cup · final 2026-12-08T20:00:00Z · 2 a side · 3 min matches · every 10 min · entry £2 a player · weights 70 15 10 5',
+  3: 'freebie · Freebie Cup · final 2026-12-13T21:00:00Z · 2 a side · 3 min matches · every 20 min · entry 0 credits a player · weights 70 15 10 5',
+  4: 'gone · off' };
+// a cup someone made, which the keeper's register calls off: its log stands, and the keeper's line wins
+BLOCKS['cup:footy:gone'] = { _: 'THE LOG of a made cup the keeper called off.',
+  1: { _: 'gone · Gone Cup · final 2026-12-13T21:00:00Z · 2 a side · 3 min matches · every 20 min · entry £3 a player · weights 70 15 10 5', 1: 'terms', 2: 'lock', 3: '2026-12-10T10:00:00Z', 4: 'Bo' } };
+BLOCKS['cup:footy:made'] = { _: 'THE LOG of the made cup.',
+  1: { _: 'made · Made Cup · final 2026-12-12T21:00:00Z · 2 a side · 3 min matches · every 20 min · entry £5 a player · weights 70 15 10 5', 1: 'terms', 2: 'lock', 3: '2026-12-10T10:00:00Z', 4: 'Ann' } };
 const posted = [];
 function respond(status, body) { return Promise.resolve({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) }); }
 function nextSlot(b) { for (let i = 1; i <= 9; i++) if (!(String(i) in b)) return String(i); return null; }
 async function fakeFetch(url, init) {
   const u = new URL(String(url));
   if (u.origin === SITE && u.pathname === '/api/engine') {
-    const out = await engineOf({ handle: u.searchParams.get('handle') || '', thing: (u.searchParams.get('thing') || '').toLowerCase(), now: new Date('2026-12-10T16:30:00Z') });
+    const out = await engineOf({ handle: u.searchParams.get('handle') || '', thing: (u.searchParams.get('thing') || '').toLowerCase(), cup: (u.searchParams.get('cup') || '').toLowerCase(), now: NOW });
     return respond(200, out);
   }
   if (u.origin + u.pathname === BEACH) {
@@ -62,11 +75,12 @@ ok('a £0 line that does not say so is no ticket', weigh.ticketsOf(L, 'bo', { no
 
 console.log('\nthe gate, while money is a test');
 let k = await GT.check({ game: 'gatesy', name: 'pia' });
-ok('check: pia holds no ticket yet, and tickets are complimentary', k.ok && k.held === false && k.free === true && k.door === SITE + '/ticket?for=gatesy', k);
+ok('check: pia holds no ticket yet, and tickets are complimentary', k.ok && k.held === false && k.free === true && k.door === SITE + '/ticket?for=gatesy&held_by=pia&from=pia', k);
 let t = await GT.take({ game: 'gatesy', name: 'pia' });
 ok('take: one complimentary ticket, taken in a tap', t.ok && t.held && t.complimentary && posted.length === 1 && /^IN — £0 · from pia · for gatesy · held by pia · until \d{4}-\d\d-\d\d · complimentary$/.test(posted[0].content._), { t, posted });
 k = await GT.check({ game: 'gatesy', name: 'pia' });
-ok('check: pia holds it now, complimentary, for thirty days', k.ok && k.held && k.complimentary && /^2027-01-09/.test(k.until), k);
+// thirty days from the moment it is taken, by the real clock take() counts from (written on 10 December as 2027-01-09)
+ok('check: pia holds it now, complimentary, for thirty days', k.ok && k.held && k.complimentary && k.until.slice(0, 10) === new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10), k);
 t = await GT.take({ game: 'gatesy', name: 'pia' });
 ok('take again: nothing more written, she holds it already', t.ok && t.held && posted.length === 1, { t, n: posted.length });
 k = await GT.check({ game: 'gatesy', name: 'bo' });
@@ -115,6 +129,26 @@ k = await GT.check({ game: 'footy', name: 'Cy', kind: 'entry', cup: 'sunday', pr
 ok('a free cup asks no entry', k.ok && !k.gated, k);
 ok('each ticket\'s door says what it is for', GT.door({ game: 'footy', kind: 'cup' }) === SITE + '/ticket?for=footy&kind=cup' && GT.door({ game: 'footy', kind: 'entry', cup: 'sunday', price: 200 }) === SITE + '/ticket?for=footy&cup=sunday&amount=200' && GT.door('footy') === SITE + '/ticket?for=footy');
 
+console.log('\na place in a cup, priced from the cup\'s own terms (the engine\'s thing.entry)');
+let e = (await engineOf({ thing: 'footy', cup: 'spring', now: NOW })).thing.entry;
+ok('the keeper\'s cup: its entry, £2 a player (credits read as pounds), held until the day after its final', e && e.ticketPrices.join() === '200' && e.until === '2026-12-14' && e.final === '2026-12-13T21:00:00.000Z' && e.machine === 'test' && !e.why, e);
+e = (await engineOf({ thing: 'footy', cup: 'made', now: NOW })).thing.entry;
+ok('a cup made on the page: its entry from its own log, £5', e && e.ticketPrices.join() === '500' && e.until === '2026-12-13', e);
+e = (await engineOf({ thing: 'footy', cup: 'trial', now: NOW })).thing.entry;
+ok('a cup whose final is played offers no entry, and says why', e && !e.ticketPrices.length && /played its final/.test(e.why), e);
+e = (await engineOf({ thing: 'footy', cup: 'freebie', now: NOW })).thing.entry;
+ok('a cup that asks no entry says so', e && !e.ticketPrices.length && /asks no entry/.test(e.why) && e.final, e);
+e = (await engineOf({ thing: 'footy', cup: 'gone', now: NOW })).thing.entry;
+ok('a made cup the keeper\'s register calls off offers no entry', e && !e.ticketPrices.length && /called off/.test(e.why), e);
+e = (await engineOf({ thing: 'footy', cup: 'nosuch', now: NOW })).thing.entry;
+ok('a cup that stands nowhere offers no entry', e && !e.ticketPrices.length && /no cup named nosuch/.test(e.why) && !e.final, e);
+ok('no cup asked, no entry read', !('entry' in (await engineOf({ thing: 'footy', now: NOW })).thing));
+k = await GT.check({ game: 'footy', name: 'Fay', kind: 'entry', cup: 'spring', price: 500 });
+ok('the gate prices an entry as the engine reads its cup, never as the caller says', k.ok && k.gated && k.price === 200 && /&cup=spring&amount=200&held_by=Fay&from=Fay$/.test(k.door), k);
+k = await GT.check({ game: 'footy', name: 'Fay', kind: 'entry', cup: 'freebie', price: 200 });
+ok('a cup the engine knows to be free asks no entry, whatever the caller says', k.ok && !k.gated && /asks no entry/.test(k.why), k);
+ok('the door names the player as the game knows them, so a ticket paid there is held by that name', GT.door({ game: 'footy', name: 'Calm Heron' }) === SITE + '/ticket?for=footy&held_by=Calm-Heron&from=Calm-Heron' && GT.door({ game: 'footy', kind: 'cup', name: 'Calm Heron' }) === SITE + '/ticket?for=footy&kind=cup&held_by=Calm-Heron&from=Calm-Heron');
+
 console.log('\nthe gate, once money is real');
 TILL['3'] = 'money: real — every sum at the shore';
 // real money needs both: the keeper's dial turned, and the law's ticket line naming the machine instead of 'test'
@@ -123,13 +157,17 @@ k = await GT.check({ game: 'priced', name: 'cy' });
 ok('check: a game whose own ticket is £1 is not free once money is real', k.ok && !k.held && k.free === false && k.price === 100, k);
 n0 = posted.length;
 t = await GT.take({ game: 'priced', name: 'cy' });
-ok('take: nothing written; the player is sent to the door', !t.ok && t.door === SITE + '/ticket?for=priced' && posted.length === n0, t);
+ok('take: nothing written; the player is sent to the door', !t.ok && t.door === SITE + '/ticket?for=priced&held_by=cy&from=cy' && posted.length === n0, t);
 k = await GT.check({ game: 'footy', name: 'Dee', kind: 'cup' });
 ok('a cup is not free once money is real', k.ok && k.gated && !k.free && k.price === 10000, k);
 t = await GT.take({ game: 'footy', name: 'Dee', kind: 'cup' });
-ok('a cup ticket: nothing written; sent to its door', !t.ok && t.door === SITE + '/ticket?for=footy&kind=cup' && posted.length === n0, t);
+ok('a cup ticket: nothing written; sent to its door', !t.ok && t.door === SITE + '/ticket?for=footy&kind=cup&held_by=Dee&from=Dee' && posted.length === n0, t);
 k = await GT.check({ game: 'footy', name: 'Dee', kind: 'entry', cup: 'sunday', price: 200 });
 ok('an entry is not free once money is real', k.ok && k.gated && !k.free, k);
+e = (await engineOf({ thing: 'footy', cup: 'spring', now: NOW })).thing.entry;
+ok('once money is real an entry names the machine, for it to read the price from', e && e.machine === 'https://tickets.example/share/ticket' && e.ticketPrices.join() === '200', e);
+k = await GT.check({ game: 'footy', name: 'Fay', kind: 'entry', cup: 'spring', price: 200 });
+ok('once money is real, the engine\'s entry is not free and sends the player to its door', k.ok && k.gated && !k.free && k.price === 200, k);
 
 console.log('\nthe gate refuses what it should');
 ok('take with no name is refused', !(await GT.take({ game: 'gatesy', name: '' })).ok);
