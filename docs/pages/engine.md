@@ -9,3 +9,5 @@ the financial engine, running (5 Dec 2026, lane financial-engine, at David's 'Ca
 **One row across the money pages** (6 Dec 2026, lane money-ways.1): beneath the bar, `plex · ticket · your tickets · the engine · how money works` (`/plex`, `/ticket`, `/tickets`, `/engine`, `/explain?block=financial-engine`), the page you are on marked, wrapping on a phone; the same five pages an AI hands a person for anything to do with money (`ways:money` 2).
 
 **How money works, the walk** (11 Dec 2026, lane tickets-real.1): 'how money works' in the row of money pages now opens `/make-ticket-flow`, the walk in eight steps (`make-ticket-flow.md`); the engine in full stays at `/explain?block=financial-engine`, linked from the walk's foot.
+
+**Your shares in the row** (11 Dec 2026, lane tickets-real.1): the row of money pages adds 'your shares', `/shares` (`shares.md`), after 'your tickets'.

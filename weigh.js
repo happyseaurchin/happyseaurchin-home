@@ -676,6 +676,6 @@
   }
 
   return { SITE, COMMONS, POTS, textOf, linesOf, nodeAt, entriesOf, handleOf, lawOf, agentsNamed, bringersOf, chainOf,
-    beatOfMoment, prepare, tallyTo, columnsOf, xpAt, shareOut, whole, partsOf, parseLine, ledgerLines, runLedger, exitValues,
+    beatOfMoment, prepare, tallyTo, columnsOf, xpAt, holdersOf, shareOut, whole, partsOf, parseLine, ledgerLines, runLedger, exitValues,
     ticketsOf, billsOf, monthOf, coverOf };
 }));
