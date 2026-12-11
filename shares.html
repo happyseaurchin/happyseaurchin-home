@@ -23,6 +23,9 @@
   button{font-family:var(--mono)}
   button:focus-visible,a:focus-visible{outline:2px solid var(--liquid);outline-offset:2px}
   .hidden{display:none !important}
+  /* THE VIEW (theme.js; keel at pool:weft 1248): simple keeps the app's own few controls, standard has fewer words
+     (data-words-part closed), full every word */
+  html[data-view="simple"] [data-simple-hide]{display:none !important}
 
   .bar{position:sticky;top:0;z-index:10;background:rgba(var(--well-rgb),0.72);backdrop-filter:blur(8px);
     border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:12px 18px;
@@ -90,7 +93,7 @@
   <span class="who"><b>shares</b> · <span id="bar-handle">—</span></span>
   <span class="spacer"></span>
   <button id="btn-again" type="button" title="read your shares again now">read again</button>
-  <button id="btn-words" type="button" aria-pressed="false" title="show how points and shares are made">show the words</button>
+  <button id="btn-words" type="button" aria-pressed="false" title="show how points and shares are made" data-words-switch>show the words</button>
 </div>
 <nav class="money" aria-label="the money pages"><a href="/plex">plex</a><a href="/ticket">ticket</a><a href="/tickets">your tickets</a><a href="/shares" aria-current="page">your shares</a><a href="/engine">the engine</a><a href="/make-ticket-flow">how money works</a></nav>
 
@@ -109,24 +112,24 @@
   </div>
 
   <h2>your part of each thing</h2>
-  <p class="legend"><span><b>◆</b> makers</span><span><b>★</b> players</span><span><b>♥</b> bringers</span><span><b>≈</b> the beach</span></p>
+  <p class="legend" data-simple-hide><span><b>◆</b> makers</span><span><b>★</b> players</span><span><b>♥</b> bringers</span><span><b>≈</b> the beach</span></p>
   <ul class="things" id="things"><li class="none">reading the beach…</li></ul>
 
-  <details class="else hidden" id="else">
+  <details class="else hidden" id="else" data-simple-hide>
     <summary id="else-sum">also in other things</summary>
     <p class="none">These take no money yet: their law names no makers. What you did there is still yours, and counts once they do.</p>
     <div class="chips" id="else-chips"></div>
     <button class="count" id="else-count" type="button">count my points in these</button>
   </details>
 
-  <div class="words hidden" id="words">
+  <div class="words" id="words" data-words-part>
     <p><b>Points are beats.</b> A beat is about eighteen minutes, eighty-one to a day, and it counts where you did something that can be checked: a line in your own mirror, a line in a room, a knot on a thread, a play kept. An AI counts nothing.</p>
     <p><b>Each thing that takes money</b> shares what is paid for it in four parts by its law: ◆ to its makers, ★ to its players, ♥ to whoever brought them, ≈ to the beach, by default 75, 10, 10 and 5. Your share of a part follows your beats there; its makers share every beat played in it.</p>
     <p><b>Shares, never pounds.</b> A share says what part of any pound paid for that thing would be yours, read now. A thing with no plays kept yet gives every part to the commons, its makers' too, until someone plays it.</p>
     <p><b>What they are worth</b> is what stands at the shore. When there is money in the pots, ask at <a href="/shore">the Shore</a>: the keeper reads your share, pays it by hand, and writes it in the open. Nothing on this page is stored. It is worked out from the beach each time you read it, and anyone can read anyone's, as everything here is open. How it all fits: <a href="/make-ticket-flow">how money works</a>; one thing's weightings in full: <a href="/value-weightings">value weightings</a>.</p>
   </div>
 
-  <div class="foot" id="foot">reading your shares…</div>
+  <div class="foot" id="foot" data-simple-hide>reading your shares…</div>
 </main>
 
 <script>
@@ -145,6 +148,8 @@
   var pageOf = function(t){ return t.kind === 'game' ? '/games/' + encodeURIComponent(t.name) : '/proposal/' + encodeURIComponent(t.name); };
 
   $('bar-handle').textContent = HANDLE || 'visitor';
+  /* whose shares these are, said where a phone's bar has no room for the name: 'you' for your own */
+  $('h-you').textContent = HANDLE && HANDLE.toLowerCase() !== signer().toLowerCase() ? HANDLE : 'you';
   if (window.siteDoors) window.siteDoors({ handle: HANDLE, here: 'shares' });
 
   function getJSON(u){ return fetch(u, { headers: { Accept: 'application/json' } }).then(function(r){ return r.ok ? r.json() : null; }, function(){ return null; }); }
@@ -170,16 +175,16 @@
       li.innerHTML = '<span class="nm"><a href="' + pageOf(t) + '">' + esc(t.name) + '</a></span>' +
         '<span class="pc">' + esc(pct(t.part)) + '<small>your part</small></span>' +
         '<span class="track"><span class="fill" style="width:' + Math.min(100, (t.part || 0) * 100).toFixed(1) + '%"></span></span>' +
-        '<span class="pots">' + pots.map(function(p){ return '<span class="pot' + (p[2] > 0 ? ' has' : '') + '" title="' + esc(p[1] + ': ' + p[3] + ' of every 100') + '">' + p[0] + ' ' + esc(pct(p[2])) + ' of ' + p[3] + '</span>'; }).join('') + '</span>' +
-        '<span class="sub">' + esc([t.beats ? t.beats + (t.beats === 1 ? ' beat' : ' beats') + ' you played' : '', t.maker ? 'you are named among its makers' : '',
+        '<span class="pots" data-simple-hide>' + pots.map(function(p){ return '<span class="pot' + (p[2] > 0 ? ' has' : '') + '" title="' + esc(p[1] + ': ' + p[3] + ' of every 100') + '">' + p[0] + ' ' + esc(pct(p[2])) + ' of ' + p[3] + '</span>'; }).join('') + '</span>' +
+        '<span class="sub" data-simple-hide>' + esc([t.beats ? t.beats + (t.beats === 1 ? ' beat' : ' beats') + ' you played' : '', t.maker ? 'you are named among its makers' : '',
           t.total ? t.total + ' beats played in it by everyone' : 'no plays kept yet, so every part waits in the commons'].filter(Boolean).join(' · ')) + '</span>';
       ul.appendChild(li);
     });
     if (waiting.length){
       var lw = document.createElement('li'); lw.className = 'zero';
       lw.innerHTML = '<span class="nm">' + waiting.length + ' more with no plays kept yet</span><span class="pc">0%<small>for now</small></span>' +
-        '<span class="pots">' + waiting.map(function(t){ return '<a class="pot" href="' + pageOf(t) + '">' + esc(t.name) + '</a>'; }).join('') + '</span>' +
-        '<span class="sub">every part of these waits in the commons until someone plays them' + (waiting.some(function(t){ return t.maker; }) ? '; you are named among their makers' : '') + '</span>';
+        '<span class="pots" data-simple-hide>' + waiting.map(function(t){ return '<a class="pot" href="' + pageOf(t) + '">' + esc(t.name) + '</a>'; }).join('') + '</span>' +
+        '<span class="sub" data-simple-hide>every part of these waits in the commons until someone plays them' + (waiting.some(function(t){ return t.maker; }) ? '; you are named among their makers' : '') + '</span>';
       ul.appendChild(lw);
     }
     var els = r.elsewhere || [];
@@ -235,11 +240,20 @@
   });
 
   $('btn-again').addEventListener('click', function(){ read(HANDLE); });
+  /* the words follow the person's one view (window.siteWords, theme-js-words.md): every word at full, fewer at standard
+     and simple; this button stands down under options, where the view takes its place (data-words-switch), and where it
+     shows it sets that one view, as /tickets' does */
+  function wordsLabel(){
+    var all = window.siteWords ? window.siteWords.mode() === 'all' : !$('words').hidden;
+    $('btn-words').setAttribute('aria-pressed', String(all));
+    $('btn-words').textContent = all ? 'hide the words' : 'show the words';
+  }
   $('btn-words').addEventListener('click', function(){
-    var on = $('words').classList.toggle('hidden') === false;
-    this.setAttribute('aria-pressed', String(on));
-    this.textContent = on ? 'hide the words' : 'show the words';
+    if (window.siteWords) window.siteWords.toggle(); else $('words').hidden = !$('words').hidden;
+    wordsLabel();
   });
+  window.addEventListener('site:words', wordsLabel);
+  wordsLabel();
   $('ask-go').addEventListener('click', function(){
     var h = clean($('ask-handle').value); if (!h) return;
     location.search = '?handle=' + encodeURIComponent(h);
