@@ -192,6 +192,12 @@
   .invite .foot a{display:inline-flex;flex-direction:column;align-items:center;gap:2px;min-width:40px;min-height:44px;justify-content:center;padding:3px 2px;color:var(--vapour-dim);white-space:nowrap}
   .invite .foot a svg{width:21px;height:21px;color:var(--liquid)}
   .invite .foot a:hover{color:var(--foam)}
+  .invite .foot{gap:clamp(16px,5vw,30px)}
+  /* THE BLOCK, AS IT LANDS (11 Dec 2026, lane convo-view.1; David: 'can we create a page or an option in the Convo app
+     where I can tap a button and see it as it is being recorded as a p-scale block?'): /convo-block framed over the
+     whole page, so the talk goes on recording beneath it */
+  .blk-back{position:fixed;inset:0;z-index:45;background:var(--abyss)}
+  .blk-back iframe{display:block;width:100%;height:100%;border:0;background:var(--abyss)}
 
   /* DROP-DOWNS for whoever wants to dive in (ways:low-word 4): shown with the words, closed until opened, an opened
      one remembered on the device */
@@ -333,7 +339,7 @@
       <button type="button" class="big" id="copy"><span class="t">invite an AI</span><span class="s" id="ai-s">after the first press</span></button>
       <button type="button" class="sq hidden" id="share" title="share the invitation">share</button>
       <p class="cap wds">One press copies the invitation: paste it into keel, or into any AI that can read the web or carries the beach’s connector. It reads the newest words in one call, keeps its own reading of the talk on the talk’s clock, and answers when asked. Or <a href="/convo-setup" data-setup>set your AI up once</a>, and the talk’s two words are all it needs: best on a second device, listening in voice mode.</p>
-      <nav class="foot" id="c-foot" aria-label="convo, joined to the rest"><a href="/meet-scan-talk" id="c-how" aria-label="how it works: meet, scan, talk, the one page from a first meeting to thirty days, with Convo at its centre"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.5a2.7 2.7 0 1 1 3.9 2.4c-.8.4-1.3 1-1.3 1.9v.5"/><circle cx="12" cy="17.1" r="1.1" fill="currentColor" stroke="none"/></svg><span>how<span class="wds"> it works</span></span></a></nav>
+      <nav class="foot" id="c-foot" aria-label="convo, joined to the rest"><a href="/convo-block" id="c-block" aria-label="the block: this talk as it lands on the beach, every line at the address of the second it was said"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><rect x="7.2" y="7.2" width="9.6" height="9.6" rx="1.8"/><rect x="10.5" y="10.5" width="3" height="3" rx="0.8" fill="currentColor" stroke="none"/></svg><span>block<span class="wds"> as it lands</span></span></a><a href="/meet-scan-talk" id="c-how" aria-label="how it works: meet, scan, talk, the one page from a first meeting to thirty days, with Convo at its centre"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.5a2.7 2.7 0 1 1 3.9 2.4c-.8.4-1.3 1-1.3 1.9v.5"/><circle cx="12" cy="17.1" r="1.1" fill="currentColor" stroke="none"/></svg><span>how<span class="wds"> it works</span></span></a></nav>
     </section>
   </main>
 
@@ -393,6 +399,7 @@
   <b class="kc-key" id="kc-key"></b>
   <div class="kc-row"><button type="button" class="kc-copy" id="kc-copy">copy</button><span class="cap">Whoever holds it can delete this talk, from any device. Take a screenshot, or keep keys in your shell: settings.</span></div>
 </div>
+<div class="blk-back hidden" id="blk-back" role="dialog" aria-modal="true" aria-label="this talk as a block, as it lands"><iframe id="blk-frame" title="this talk as a block, as it lands" allow="fullscreen" src="about:blank"></iframe></div>
 <p class="hint" id="hint" role="status"></p>
 
 <script>
@@ -759,6 +766,7 @@ function writeLine(l){
     l.landed = r.ok; l.err = r.ok ? '' : (r.error || 'the beach answered ' + r.status);
     if (!r.ok && !l.retried){ l.retried = true; setTimeout(() => writeLine(l), 4000); }
     paintLine(l); save();
+    if (r.ok) blockPing(l);
   });
 }
 function touch(l){ clearTimeout(l.t); l.t = setTimeout(() => writeLine(l), l.addr ? 700 : 0); }
@@ -1388,6 +1396,7 @@ function paintPrompt(){
   /* the setup page, handed the talk's own words once it stands */
   document.querySelectorAll('a[data-setup]').forEach(a => { a.href = '/convo-setup' + (T && T.founded ? '?talk=' + encodeURIComponent(T.words) : ''); });
   $('ai-s').textContent = T && T.founded ? 'tap to copy' : 'after the first press';
+  paintBlockLink();
   if (!T || !T.founded){ $('prompt').textContent = 'The invitation stands once the talk does: press record first.'; $('watch').classList.add('hidden'); $('share').classList.add('hidden'); return; }
   $('prompt').textContent = promptText();
   const url = location.origin + location.pathname + '?talk=' + T.words;
@@ -1404,7 +1413,30 @@ function paintName(){
   else { $('t-input').value = T ? T.words.replace(/-/g, ' ') : ''; $('t-shown').textContent = ''; document.title = TITLE; }
   $('law-link').href = '/eye/function:' + (fixed ? T.fam : 'convo');
   $('law-link').textContent = fixed ? 'this talk’s law' : 'the law of every convo';
-  paintTalks(); fitName();
+  paintBlockLink(); paintTalks(); fitName();
+}
+/* ── THE BLOCK, AS IT LANDS (11 Dec 2026, lane convo-view.1, at David's word: 'can we create a page or an option in the
+   Convo app where I can tap a button and see it as it is being recorded as a p-scale block?'): the foot's 'block' opens
+   /convo-block over the whole page, framed, so the talk goes on recording beneath it; the frame presses this page's
+   button through convoHand (below), inside its own tap, so a talk can be begun and paused from there. Each line that
+   lands is passed to the frame, which reads that voice's block again at once. Opened in a new tab (a second screen),
+   the link is the page on its own. ── */
+function blockHref(framed){ return '/convo-block' + (T && T.words ? '?talk=' + encodeURIComponent(T.words) + (framed ? '&framed' : '') : framed ? '?framed' : ''); }
+function paintBlockLink(){ const a = $('c-block'); if (a) a.href = blockHref(false); }
+function openBlock(){
+  if (!T) return;
+  $('blk-frame').src = blockHref(true);
+  $('blk-back').classList.remove('hidden');
+}
+function closeBlock(){
+  if ($('blk-back').classList.contains('hidden')) return;
+  $('blk-back').classList.add('hidden');
+  $('blk-frame').src = 'about:blank';
+  try { $('c-block').focus({ preventScroll: true }); } catch(e){}
+}
+function blockPing(l){
+  if ($('blk-back').classList.contains('hidden') || !T) return;
+  try { $('blk-frame').contentWindow.postMessage({ convo: 'landed', block: T.fam + ':voice-' + l.voice, addr: l.addr }, location.origin); } catch(e){}
 }
 /* the name fits its place whole, in two lines at most: a long one shrunk a little before it would be cut, the typed
    one never below 16px (a phone zooms into a smaller field when it is tapped), the fixed one to 15px */
@@ -1513,6 +1545,12 @@ $('copy').onclick = async () => {
     const r = document.createRange(); r.selectNodeContents($('prompt')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); hint('Selected: copy it from the invitation.');
   }
 };
+$('c-block').addEventListener('click', e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;   // a new tab or window: the page on its own
+  e.preventDefault(); openBlock();
+});
+window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.convo === 'block-close') closeBlock(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBlock(); });
 $('share').onclick = () => { if (navigator.share && T) navigator.share({ title: 'convo · ' + T.words.replace(/-/g, ' '), text: $('prompt').textContent, url: $('ai-card').dataset.url }).catch(() => {}); };
 /* the talk in hand let go, as it stands on the beach: nothing of it is written after, and its lines still waiting go
    with it (a line carries its talk); what this device keeps of it stays, under talks ▾ */
