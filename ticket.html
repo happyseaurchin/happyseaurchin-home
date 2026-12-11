@@ -92,7 +92,7 @@
   <span class="spacer"></span>
   <button id="btn-words" type="button" aria-pressed="false">show the words</button>
 </div>
-<nav class="money" aria-label="the money pages"><a href="/plex">plex</a><a href="/ticket" aria-current="page">ticket</a><a href="/tickets">your tickets</a><a href="/engine">the engine</a><a href="/explain?block=financial-engine">how money works</a></nav>
+<nav class="money" aria-label="the money pages"><a href="/plex">plex</a><a href="/ticket" aria-current="page">ticket</a><a href="/tickets">your tickets</a><a href="/engine">the engine</a><a href="/make-ticket-flow">how money works</a></nav>
 
 <main class="wrap">
   <p class="now" id="now">reading…</p>
@@ -216,6 +216,10 @@
       return { ticketDays: 30, ticketPrices: list.filter(Boolean), machine: beach.machine };
     }
     if (KIND) return (r.thing && r.thing.cup) || { ticketDays: 30, ticketPrices: law.cupPrices || [1000], machine: beach.machine };
+    /* a place in a cup, priced as the engine reads the cup's own terms (thing.entry, 11 Dec 2026), held until the day
+       after its final; the link's amount stands only where the engine says nothing of it */
+    var en = CUPN && r.thing && r.thing.entry;
+    if (en && en.ticketPrices && en.ticketPrices.length) return { ticketDays: en.ticketDays || 30, ticketPrices: en.ticketPrices, machine: en.machine || beach.machine, until: en.until, opens: { kind: 'entry' } };
     if (CUPN) return { ticketDays: 30, ticketPrices: [Math.max(100, Math.round(+Q.get('amount')) || 100)], machine: beach.machine, opens: { kind: 'entry' } };
     if (state.door !== 'everything' && hasThing()) return r.thing.ticket;
     return beach;
@@ -227,7 +231,7 @@
   }
 
   function draw(){
-    var r = state.r || {}, t = terms(), days = t.ticketDays, until = new Date(Date.now() + days * 864e5);
+    var r = state.r || {}, t = terms(), days = t.ticketDays, until = t.until ? new Date(t.until + 'T12:00:00Z') : new Date(Date.now() + days * 864e5);
     var ds = doors();
     /* the door the link asked for stands until the engine has said what this thing is; then one that is not offered
      * falls to the first that is */
@@ -279,7 +283,7 @@
   }
 
   function read(){
-    var q = '/api/engine?' + (ME ? 'handle=' + encodeURIComponent(ME) : '') + (THING ? (ME ? '&' : '') + 'thing=' + THING : '');
+    var q = '/api/engine?' + (ME ? 'handle=' + encodeURIComponent(ME) : '') + (THING ? (ME ? '&' : '') + 'thing=' + THING + (CUPN ? '&cup=' + CUPN : '') : '');
     return fetch(q, { headers: { Accept: 'application/json' }, cache: 'no-store' })
       .then(function(res){ return res.ok ? res.json() : null; })
       .then(function(r){ if (r){ state.r = r; draw(); } else $('now').textContent = 'the engine did not answer'; },
@@ -303,7 +307,7 @@
       return;
     }
     btn.disabled = true; said.textContent = 'Writing it at the shore…';
-    var until = new Date(Date.now() + t.ticketDays * 864e5).toISOString().slice(0, 10);
+    var until = t.until || new Date(Date.now() + t.ticketDays * 864e5).toISOString().slice(0, 10);
     var line = 'IN — ' + pounds(state.price) + ' · from ' + ME + ' · ' + scopeLine() + ' · held by ' + holder() + ' · until ' + until + ' · a test, nothing charged';
     var entry = { _: line, 1: ME, 2: '', 3: new Date().toISOString(), 4: state.door === 'beach' ? 'the beach' : state.door === 'everything' ? 'anything' : THING, 5: String(state.price / 100), 6: holder() };
     fetch(BEACH, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },

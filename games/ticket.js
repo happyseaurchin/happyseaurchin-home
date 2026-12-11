@@ -49,13 +49,16 @@
     return NAME.test(h) ? h : '';
   }
   function kindOf(k) { return k === 'cup' || k === 'entry' ? k : 'open'; }
+  /* THE DOOR names the player as the game knows them (held by, and from, their name as a handle), so a ticket paid at
+     the door lands under the same name the game checks, as a complimentary one does (11 Dec 2026, lane tickets-real.1) */
   function door(o) {
     if (typeof o === 'string') o = { game: o };
     o = o || {};
     var u = SITE + '/ticket?for=' + encodeURIComponent(String(o.game || ''));
-    var kind = kindOf(o.kind);
+    var kind = kindOf(o.kind), who = holder(o.name);
     if (kind === 'cup') u += '&kind=cup';
     if (kind === 'entry' && o.cup) u += '&cup=' + encodeURIComponent(o.cup) + (o.price > 0 ? '&amount=' + Math.round(o.price) : '');
+    if (who) u += '&held_by=' + encodeURIComponent(who) + '&from=' + encodeURIComponent(who);
     return u;
   }
   function clean(o) {
@@ -66,9 +69,9 @@
       okGame: GAME.test(game), okName: !!name };
   }
 
-  function readEngine(game, name) {
+  function readEngine(game, name, cup) {
     var f = fetcher(); if (!f) return Promise.reject(new Error('no fetch here'));
-    var u = SITE + '/api/engine?thing=' + encodeURIComponent(game) + (name ? '&handle=' + encodeURIComponent(name) : '');
+    var u = SITE + '/api/engine?thing=' + encodeURIComponent(game) + (name ? '&handle=' + encodeURIComponent(name) : '') + (cup ? '&cup=' + encodeURIComponent(cup) : '');
     return f(u, { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(function (r) {
       if (!r.ok) throw new Error('the engine answered ' + r.status);
       return r.json();
@@ -80,12 +83,20 @@
     if (!c.okGame) return bad('no game named', { held: false, gated: false, door: SITE + '/ticket' });
     if (c.kind === 'entry' && !c.cup) return bad('no cup named', { held: false, gated: false, door: door(c) });
     var d = door(c);
-    return readEngine(c.game, c.okName ? c.name : '').then(function (e) {
+    return readEngine(c.game, c.okName ? c.name : '', c.kind === 'entry' ? c.cup : '').then(function (e) {
       var th = (e && e.thing) || {}, law = (e && e.law) || {};
       var test = (law.money || (law.machine === 'test' ? 'test' : 'real')) !== 'real';
-      var t = c.kind === 'open' ? th.ticket || null : c.kind === 'cup' ? th.cup || null : { ticketDays: DAYS, ticketPrices: [c.price], machine: test ? 'test' : law.machine };
+      /* an entry is priced as the engine reads the cup's own terms (thing.entry), the caller's price standing only where
+         the engine says nothing of it */
+      var known = c.kind === 'entry' && th.entry && th.entry.final ? th.entry : null;   // the engine found the cup
+      var en = known && (known.ticketPrices || []).length ? known : null;
+      var t = c.kind === 'open' ? th.ticket || null : c.kind === 'cup' ? th.cup || null
+        : en ? { ticketDays: en.ticketDays || DAYS, ticketPrices: en.ticketPrices, machine: test ? 'test' : (en.machine || law.machine), until: en.until }
+        : known ? null
+        : { ticketDays: DAYS, ticketPrices: [c.price], machine: test ? 'test' : law.machine };
       var prices = (t && t.ticketPrices) || [], price = prices.length ? +prices[0] : null;
-      var gated = c.kind === 'open' ? !!(t && t.opens && t.opens.kind === 'open') : c.kind === 'cup' ? !!t : c.price > 0;
+      var gated = c.kind === 'open' ? !!(t && t.opens && t.opens.kind === 'open') : c.kind === 'cup' ? !!t : price > 0;
+      if (en) d = door({ game: c.game, kind: 'entry', cup: c.cup, price: price, name: c.name });
       var free = !!t && (t.machine === 'test' || price === 0);
       var mine = ((e && e.tickets) || []).filter(function (k) {
         if (c.kind === 'open') return (k.for === c.game && !k.use) || k.for === 'anything';
@@ -95,7 +106,7 @@
       var hit = mine[0] || null;
       var out = { ok: true, gated: gated, held: !!hit, until: hit ? hit.until : null, complimentary: !!(hit && hit.complimentary), free: free, price: price,
         days: (t && t.ticketDays) || DAYS, door: d, tickets: mine.map(function (k) { return { landed: k.landed, until: k.until, complimentary: !!k.complimentary, amount: k.amount }; }) };
-      if (!t) out.why = c.kind === 'cup' ? (th.why || 'this game asks no ticket for a cup') : (th.why || 'this game takes no ticket yet');
+      if (!t) out.why = c.kind === 'cup' ? (th.why || 'this game asks no ticket for a cup') : c.kind === 'entry' ? ((known && known.why) || 'this cup asks no entry') : (th.why || 'this game takes no ticket yet');
       return out;
     }, function (err) { return { ok: false, gated: false, held: false, door: d, error: String(err && err.message || err) }; });
   }
