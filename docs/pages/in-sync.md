@@ -1,6 +1,6 @@
 # `in-sync.html`
 
-In sync (12 Dec 2026, lane xq-glass.1), at `/in-sync`: the interactive tool David asked for with the sphere of mind ('I do definitely need one that is interactive. So you can tap it and touch it so that you can get into phase, not into phase, oppositional state or not, so that people can kind of play around with the parameters'), cut as `ways:low-word` says: one screen, buttons first, the words behind the site's switch. The film [The sphere of mind](animations-the-sphere-of-mind.md) ends by opening it; its later steps are what this page puts in your hands.
+In sync (12 Dec 2026, lane xq-glass.1), at `/in-sync`: the interactive tool David asked for with the sphere of mind ('I do definitely need one that is interactive. So you can tap it and touch it so that you can get into phase, not into phase, oppositional state or not, so that people can kind of play around with the parameters'), cut as `ways:low-word` says: one screen, buttons first, the words behind the site's switch. The film [The sphere of mind](animations-the-sphere-of-mind.md) ends by opening it; its later steps are what this page puts in your hands; the proposal [Mathematics in the mirror](mirror-maths.md) is named in its drop-down *Where it comes from*.
 
 **Four plates**, re-laid by the stage's own aspect (tall: the room across the top, the mirror and the group side by side, who across the foot; wide: the room down the left):
 
