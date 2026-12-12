@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-build-kit="off">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -200,6 +200,8 @@
   .build-under{margin:1rem 0 0.4rem;padding:0.75rem 0.9rem;border:1px dashed var(--line-strong);border-radius:var(--radius,8px);display:grid;gap:0.5rem}
   .build-under .bu-h{font-family:var(--mono);font-size:11.5px;letter-spacing:0.08em;text-transform:uppercase;color:var(--vapour-dim)}
   .build-under .bu-at{margin-left:0.4rem;opacity:0.75}
+  .build-under.one-entry{border-style:solid;border-color:var(--line)}
+  .build-under .bu-before{margin-top:0.25rem}
   .build-under .bu-lines{list-style:none;margin:0;padding:0;display:grid;gap:0.35rem;font-size:0.95rem;overflow-wrap:anywhere}
   .build-under .bu-lines b{margin-right:0.35rem}
   .build-under .bu-lines li.mine b{color:var(--acc)}
@@ -943,6 +945,7 @@
       var built = PHASE === 'project' || PHASE === 'complete';
       var parts = [];
       parts.push(standsHTML());
+      parts.push(buildSlot('_'));   /* builder's place for the page as a whole, at the root's 9 */
       if (built) parts.push(threadsHTML());
       STEPS.forEach(function (s, i) { parts.push(stepHTML(s, i)); });
       if (!built) parts.push(threadsHTML());
@@ -1031,8 +1034,19 @@
         if (note && !(s.shown && s.shown.legacy)) note.remove();
       });
     }
-    /* builder's place under a part, filled by paintBuild and shown only in builder mode */
-    function buildSlot(addr) { return '<div class="build-under" data-meta data-build-at="' + esc(addr) + '"></div>'; }
+    /* THE TWO LAYERS (ways:proposal 1.113 and 1.118; lane two-layers.1, 12 December 2026, at David's word: 'the main
+       inline entry points of text. Then we've got the build mirror … only visible when the build button enables it, so
+       the user can make comments about the actual page'). The first is the step's one entry, shown to everyone: its
+       decision's card, or, where neither it nor a side-room asks one, one comment box at the step's own address. The
+       second is builder's: under every part, what should change on the page, said at the 9 beneath the part's address
+       (the 9 for the page as a whole), never at the part itself, as theme.js's builder's places say on a crafted page.
+       Where nothing in the first layer shows what stands at a part's own address (a step with a card, a side-room, a
+       room), builder's place shows it too, read only: it is what builder's place took before 12 December. */
+    function nine(a) { a = String(a || ''); if (!a || a === '_') return '9'; return a.indexOf('.') < 0 ? a + '.9' : a + '9'; }
+    function buildSlot(addr, showOwn) {
+      return '<div class="build-under" data-meta data-layer="build" data-build-at="' + esc(nine(addr)) + '"' + (showOwn ? ' data-also-at="' + esc(addr) + '"' : '') + '></div>';
+    }
+    function commentSlot(addr) { return '<div class="build-under one-entry" data-layer="one" data-build-at="' + esc(addr) + '"></div>'; }
     function stepHTML(s, i) {
       var folds = s.sides.filter(function (r) { return !r.decision; }), open = s.sides.filter(function (r) { return r.decision; });
       return '<section class="step" id="' + s.id + '" data-at="' + esc(s.addr) + '">' +
@@ -1043,15 +1057,15 @@
         noteHTML(s) +
         (folds.length ? '<div class="more">' + folds.map(function (r) {
           return '<details class="fold"><summary>' + esc(sentenceCase(r.title || clip(r.rest, 60))) + '</summary><div class="in">' +
-            (r.rest && r.title ? '<p>' + rich(cap(r.rest)) + '</p>' : '') + pointsHTML(r.points) + buildSlot(r.at) + '</div></details>';
+            (r.rest && r.title ? '<p>' + rich(cap(r.rest)) + '</p>' : '') + pointsHTML(r.points) + buildSlot(r.at, true) + '</div></details>';
         }).join('') + '</div>' : '') +
-        (s.decision ? cardHTML(s.decision, PHASE === 'inquiry' ? 'The question' : phaseKind(PHASE) ? 'The point' : '') : '') +
+        (s.decision ? cardHTML(s.decision, PHASE === 'inquiry' ? 'The question' : phaseKind(PHASE) ? 'The point' : '') : open.length ? '' : commentSlot(s.addr)) +
         open.map(function (r) {
           return '<div class="sideopen" data-at="' + esc(r.at) + '" id="' + esc(r.at) + '"><div class="addr">beside it, at <b>' + esc(r.at) + '</b></div><h3>' + esc(sentenceCase(r.title || clip(r.rest, 60))) + '</h3>' +
             (r.rest ? '<p>' + rich(cap(r.rest)) + '</p>' : '') + (r.points.length ? '<div class="more"><details class="fold"><summary>What to know</summary><div class="in">' + pointsHTML(r.points) + '</div></details></div>' : '') +
-            cardHTML(r.decision, PHASE === 'inquiry' ? 'The question' : phaseKind(PHASE) ? 'The point' : '') + buildSlot(r.at) + '</div>';
+            cardHTML(r.decision, PHASE === 'inquiry' ? 'The question' : phaseKind(PHASE) ? 'The point' : '') + buildSlot(r.at, true) + '</div>';
         }).join('') +
-        buildSlot(s.addr) +
+        buildSlot(s.addr, !!(s.decision || open.length)) +
         '<div class="runs-under" data-step="' + esc(s.addr) + '"></div>' +
         '<div class="th-under" data-step="' + esc(s.addr) + '"></div>' +
       '</section>';
@@ -1128,7 +1142,7 @@
         open.map(function (r) {
           return '<div class="sideopen" data-at="' + esc(r.at) + '" id="' + esc(r.at) + '"><div class="addr">around it, at <b>' + esc(r.at) + '</b></div><h3>' + esc(sentenceCase(r.title || clip(r.rest, 60))) + '</h3>' +
             (r.rest ? '<p>' + rich(cap(r.rest)) + '</p>' : '') + (r.points.length ? '<div class="more"><details class="fold"><summary>What to know</summary><div class="in">' + pointsHTML(r.points) + '</div></details></div>' : '') +
-            cardHTML(r.decision, PHASE === 'inquiry' ? 'The question' : phaseKind(PHASE) ? 'The point' : '') + buildSlot(r.at) + '</div>';
+            cardHTML(r.decision, PHASE === 'inquiry' ? 'The question' : phaseKind(PHASE) ? 'The point' : '') + buildSlot(r.at, true) + '</div>';
         }).join('') + '</section>';
     }
     function talkHTML() {
@@ -1227,29 +1241,40 @@
       paintRuns();
       paintBuild();
     }
-    /* BUILDER (theme.js siteBuilder; David, 25 November 2026: 'a commentary on any other piece of content'): under every
-       step and side-room, what people have said about that part, the reader's own first, and a box to add theirs, a line
-       in their own mirror at the part's own address; the whole layer stands only in builder mode (data-meta). The box
-       starts from the reader's own line there and keeps its draft (keepDraft) and takes dictation. */
+    /* THE SLOTS, both layers drawn by one painter (the two layers at buildSlot above): what people have said there, the
+       reader's own first, and a box to add theirs, a line in their own mirror at the slot's address, the box starting
+       from the reader's own line there, keeping its draft (keepDraft) and taking dictation. A comment point (data-layer
+       one) stands for everyone; builder's places (data-meta) only in builder mode. */
+    var LAYER = {
+      one: { h: 'Comments on this step', none: 'Nobody has said anything about this step yet.', add: 'Add your comment on this step', change: 'Change your comment on this step',
+        ph: 'What you make of this step, in your own words', aria: 'Your comment on this step', send: 'Change my comment', key: ':' },
+      build: { h: 'Builder · what should change on this part of the page', none: 'Nothing said about this part of the page yet.', add: 'Say what should change here', change: 'Change what you said here',
+        ph: 'What should change on this part of the page: its title, its words, its picture, its question, its order', aria: 'What should change on this part of the page', send: 'Change it', key: ':build:' }
+    };
     function linesAtPart(addr) {
       var out = [];
       Object.keys(MIRRORS || {}).forEach(function (h) { var t = voiceOf(nodeAt(MIRRORS[h], addr)); if (t) out.push({ who: h, line: t }); });
       return out.sort(function (a, b) { return (b.who === ME) - (a.who === ME) || a.who.localeCompare(b.who); });
     }
+    function linesHTML(lines) {
+      return '<ul class="bu-lines">' + lines.map(function (l) {
+        return '<li' + (l.who === ME ? ' class="mine"' : '') + '><b>' + esc(l.who) + '</b> ' + esc(l.line) + '</li>';
+      }).join('') + '</ul>';
+    }
     function paintBuild() {
       document.querySelectorAll('.build-under[data-build-at]').forEach(function (slot) {
-        var at = slot.getAttribute('data-build-at'), lines = linesAtPart(at);
+        var at = slot.getAttribute('data-build-at'), L = LAYER[slot.getAttribute('data-layer')] || LAYER.build, lines = linesAtPart(at);
+        var also = slot.getAttribute('data-also-at'), before = also ? linesAtPart(also) : [];
         var own = ME ? lines.filter(function (l) { return l.who === ME; })[0] : null, wasOpen = !!slot.querySelector('details[open]');
-        slot.innerHTML = '<div class="bu-h">Comments on this part <span class="bu-at">' + esc(at) + '</span></div>' +
-          (lines.length ? '<ul class="bu-lines">' + lines.map(function (l) {
-            return '<li' + (l.who === ME ? ' class="mine"' : '') + '><b>' + esc(l.who) + '</b> ' + esc(l.line) + '</li>';
-          }).join('') + '</ul>' : '<p class="bu-none">Nothing said about this part yet.</p>') +
-          '<details class="bu-add"' + (wasOpen ? ' open' : '') + '><summary>' + (own ? 'Change your comment on this part' : 'Add your comment on this part') + '</summary>' +
-          '<div class="form"><textarea maxlength="600" placeholder="A comment on this part, or a change you would make to it" aria-label="Your comment on this part"></textarea>' +
-          '<div class="as"></div><button type="button" class="send">' + (own ? 'Change my comment' : 'Say it') + '</button><p class="hint" aria-live="polite"></p></div></details>';
+        slot.innerHTML = '<div class="bu-h">' + esc(at === '9' ? 'Builder · what should change on the page as a whole' : L.h) + ' <span class="bu-at">' + esc(at) + '</span></div>' +
+          (lines.length ? linesHTML(lines) : '<p class="bu-none">' + esc(L.none) + '</p>') +
+          (before.length ? '<div class="bu-h bu-before">Said at ' + esc(also) + ' itself, before builder had a place of its own</div>' + linesHTML(before) : '') +
+          '<details class="bu-add"' + (wasOpen ? ' open' : '') + '><summary>' + esc(own ? L.change : L.add) + '</summary>' +
+          '<div class="form"><textarea maxlength="600" placeholder="' + esc(L.ph) + '" aria-label="' + esc(L.aria) + '"></textarea>' +
+          '<div class="as"></div><button type="button" class="send">' + esc(own ? L.send : 'Say it') + '</button><p class="hint" aria-live="polite"></p></div></details>';
         var box = slot.querySelector('textarea'), hint = slot.querySelector('.hint'), send = slot.querySelector('.send'), as = slot.querySelector('.as');
         function say(cls, t) { hint.className = 'hint' + (cls ? ' ' + cls : ''); hint.textContent = t || ''; }
-        var clear = window.keepDraft ? window.keepDraft(box, FAM + ':part:' + at) : function () {};
+        var clear = window.keepDraft ? window.keepDraft(box, FAM + L.key + at) : function () {};
         if (!box.value && own) { box.value = own.line; slot.setAttribute('data-filled', own.line); }
         if (window.dictate) window.dictate(box);
         if (buttonShown()) as.textContent = 'Saying it through your beach button.';
