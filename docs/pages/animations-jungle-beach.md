@@ -134,7 +134,7 @@ The detail the first cut added (films two to four, the initial mapping, the thir
 
 **What moved.** Relational's sun *The maths around it* became the maths' one sun, keeping its place in `G`. The decision block went from Verso and Convo to it, with its page and line (Verso and Convo had held it bare); Verso and Convo keeps the middle point, the run-up and determinacy, and its words say the decision block they walk stands in the maths at the heart. Relational keeps two suns, its words ending "and the maths it is built on at the heart".
 
-**The games and the RPG, one piece.** The RPG's two suns, Onen RPG and Game ecology, joined the games' piece in its blue, as *Games and the RPG*, "the other side", its words both pieces' words. The four suns already stood in four cells making a square on the cube's side, (1, 0, 0), (1, 1, 0), (1, 0, −1) and (1, 1, −1), so merged as they stand they are a square block of four, joined in a ring, not an L. An L wants one sun moved: Flock World up into the free corner (1, 1, 1) makes three in a row with Onen RPG turned down at the end. The preview offered both; the page holds the square until David chooses. With Ready on, the RPG's two suns fall back and the piece stays lit for Flock World and Coil and Fotronic.
+**The games and the RPG, one piece.** The RPG's two suns, Onen RPG and Game ecology, joined the games' piece in its blue, as *Games and the RPG*, "the other side", its words both pieces' words. The four suns already stood in four cells making a square on the cube's side, (1, 0, 0), (1, 1, 0), (1, 0, −1) and (1, 1, −1), so merged as they stand they are a square block of four, joined in a ring, not an L. An L wants one sun moved: Flock World up into the free corner (1, 1, 1) makes three in a row with Onen RPG turned down at the end. The preview offered both, with a switch, and David chose the square: "Square then pr and merge" (12 December 2026). With Ready on, the RPG's two suns fall back and the piece stays lit for Flock World and Coil and Fotronic.
 
 **How it is drawn.**
 - **It stands, and the six settle round it.** The one sun is set at the very middle, not settled, and the six are kept a little closer to it than to each other (`HNEAR` 1.12 against 1.35). The whole grows about 2% (the bound round everything from 5.40 to 5.52).
@@ -150,7 +150,7 @@ The detail the first cut added (films two to four, the initial mapping, the thir
 
 **The bar** has seven colours again. Measured against the page as it was at 23 widths from 320 to 1440, it is the same everywhere but two narrow ranges, where the longer name *Games and the RPG* takes the colours to a second line: in the whole at about 1190 to 1220 wide, and with a piece open at about 1260 to 1280. At 360 with a piece open the tour's name is no longer cut short.
 
-**Owed when it goes live:** the gallery's words on the beach, `animations` 2.8 and the summary at 2, still say "seven pieces of light nestled round one point".
+**The gallery's words** on the beach were brought to it as it went live (12 December 2026, beach-log, lane jungle-maths.1): `animations` 2.8 and the Apps summary at 2 say six pieces of light round the maths at their heart, and the provenance at 2.85 names the change.
 
 ## The still
 
