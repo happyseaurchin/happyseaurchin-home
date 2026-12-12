@@ -22,3 +22,5 @@ CHECKED headless before it went up (11 Dec 2026), served from the working copy w
 NOT YET: the family is not on `proposed:weft`, since its battery (`pscale://proposal-test`, `proposal_form.py live make-ticket-flow`) has not been run; a session that can run it lists it. `ways:money` 2.5 names `/explain?block=financial-engine` as how it works; once this page is live, it names this page first.
 
 **Points meets its page** (11 Dec 2026, lane tickets-real.1): the Points step's 'Your own page: to build' is gone and 'Your shares →' leads its links, to `/shares` (`shares.md`); its 2 names that page first, on the spine at 1.111112 once it is live.
+
+STEPS COUNTED BY TYPE (12 Dec 2026, lane two-layers.1): the steps alternate sides by `.step:nth-of-type(even)`, where `:nth-child(even)` stood, the same layout while the steps are a column's only children, and the same still once Builder's layer stands a place between them (`theme.js` BUILDER'S PLACES, `ways:proposal` 1.118 and 1.1181).

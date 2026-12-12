@@ -1697,6 +1697,12 @@
     /* the systems David works in, a shelf each of pages to use, drawn where they overlap with Fulcrum at the centre
      * (the block systems; David, 9 Dec 2026: 'Perhaps we should create a new url -- /systems ?') */
     ['systems',     'systems'],
+    /* keel's star map of David's mathematics: XQ at the centre, true maths on a glass sphere, every piece outside by its own
+     * picture; then the three XQ films of the glass wall, entered at the first by a short address (/the-glass-wall, a
+     * redirect), so the gallery at /animations is never marked as here for it (lane xq-glass.1, 12 Dec 2026, at David's word:
+     * 'I need to be able to find them, and so you have to put them in the drop-down Go list') */
+    ['constellation', 'constellation of the maths'],
+    ['the-glass-wall', 'XQ, the glass wall'],
     /* keel's navigator: any block walked on two axes, Iris and Magic Eye, and at page size the site's own pages framed
      * like a browser; every place in it a link, /eye/<block>/<address> (pool:weft 526, lane eye.1, 16 Nov 2026) */
     ['eye',         'the eye'],
@@ -1763,7 +1769,9 @@
     arcade: 'simple', 'make-plug-play': 'simple', convo: 'simple', 'meet-scan-talk': 'simple', string: 'simple',
     eye: 'simple', globe: 'simple', recency: 'simple', 'connect-your-ai': 'simple', welcome: 'simple',
     proposal: 'standard', systems: 'standard', 'proposed-meetings': 'standard', sea: 'standard',
-    availability: 'standard', webllm: 'standard', news: 'standard'
+    availability: 'standard', webllm: 'standard', news: 'standard',
+    /* at David's word of 12 Dec 2026 (lane xq-glass.1): 'I need to be able to find them' */
+    constellation: 'standard', 'the-glass-wall': 'standard'
   };
   /* the two doors after the list's rule carry their views too: the mirror from standard (David's list), the tables in full */
   var SITE_AFTER = [['the mirror ↗', 'https://mirror.onen.ai/', 'standard'], ['the tables', '/rpg', 'full']];
@@ -4034,6 +4042,272 @@
     paint();
     tell();
   });
+})();
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * BUILDER'S PLACES — the second of a page's two layers, laid by the kit (lane two-layers.1, 12 December 2026, at
+ * David's word: 'the primary response … the main inline entry points of text. Then we've got the build mirror, which
+ * is the extra layer that is hidden underneath, that is only visible when the build button enables it, so the user
+ * can make comments about the actual page. It's not really about the content, it's about the page. And those are
+ * the 2.'; ways:proposal 1.113 and 1.118).
+ *
+ * The first layer is the page's own: ONE text entry a step (a decision's card, the step's own field, or one comment
+ * box), said at the step's own address or its decision's 8, and shown to every reader. This is the second: under the
+ * page's opening and under every section[data-step], one place for what should change ON THE PAGE, its title, its
+ * words, its picture, its question, its order, shown only while Builder is on, and only from plex 3, the switch's own
+ * rung. Its lines are said into the reader's own mirror of the family, <name>:<handle>, at the 9 beneath the part's
+ * address (9 for the page as a whole; 1.9, 1.19, 1.119 … for the steps), never at the part itself, where the first
+ * layer's line stands: so a comment on the page never replaces a reader's answer or comment on the content, and
+ * whoever makes the page reads every comment on it in one read of the family's mirrors, at the 9s.
+ *
+ * The page builds none of it: it names its family on <html> (data-proposal or data-family) and marks each step
+ * section[data-step] with its title data-part="title", as 1.118 already asks; each step's place stands just after it (or
+ * inside it, as its last part, where the steps' parent is a grid or a row), so a sticky picture never covers it, and a page keeps its
+ * alternation where it counts its steps by :nth-of-type, never :nth-child. A page may set a place where it wants
+ * one, an empty element marked data-build-part="<the part's address>" ('_' for the page as a whole), and
+ * data-build-kit="off" on <html> or <body> stands the kit aside (the plain page, /proposal/<name>, draws its own at
+ * the same 9s). window.siteBuild: nine(address), the address a comment on that part is said at; refresh().
+ * ───────────────────────────────────────────────────────────────────────────── */
+(function(){
+  'use strict';
+  var h = document.documentElement, RUNG = 3, PLEX = 'site:plex', WHO = 'render:who';
+  var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
+  var VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
+  var rung = 0, MIRRORS = {}, reading = null, voiceLoading = null, styled = false;
+  try { rung = parseInt(localStorage.getItem(PLEX), 10) || 0; } catch(e){}
+
+  function get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+  function put(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+  function del(k){ try { localStorage.removeItem(k); } catch(e){} }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function clean(v){ return (window.cleanHandle ? window.cleanHandle(v) : String(v || '').replace(/[^A-Za-z0-9_\s-]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 32); }
+  function me(){ return clean(get(WHO) || ''); }
+  function stoodDown(){ return h.getAttribute('data-build-kit') === 'off' || (document.body && document.body.getAttribute('data-build-kit') === 'off') ||
+    h.getAttribute('data-builder-switch') === 'off' || (document.body && document.body.getAttribute('data-builder-switch') === 'off'); }
+  function fam(){ var f = window.siteDoorFamily ? window.siteDoorFamily() : null; return f && f.name ? f.name : ''; }
+  function builderOn(){ return window.siteBuilder ? window.siteBuilder.on() : h.getAttribute('data-builder') === 'on'; }
+  function rungOK(){ return rung >= RUNG; }
+  /* the address a comment on a part is said at: the 9 beneath it, the page as a whole at the root's 9 */
+  function nine(at){ at = String(at == null ? '' : at).trim(); if (!at || at === '_') return '9'; return at.indexOf('.') < 0 ? at + '.9' : at + '9'; }
+  function addressOK(at){ return at === '_' || /^[1-9][0-9]*(\.[0-9]+)?$/.test(at); }
+  function nodeAt(b, addr){ var n = b, ds = String(addr).replace('.', '').split(''); for (var i = 0; i < ds.length; i++){ if (!n || typeof n !== 'object') return undefined; n = n[ds[i]]; } return n; }
+  function voiceOf(n){ while (n && typeof n === 'object'){ if (!('_' in n)) return ''; n = n._; } return typeof n === 'string' ? n.trim() : ''; }
+  function textOf(n){ var t = typeof n === 'string' ? n.trim() : voiceOf(n); return /^(gray|grain|colour|letter|self):/i.test(t) || /^[A-Za-z0-9+\/=_-]{80,}$/.test(t) ? '' : t; }   /* a sealed line, never shown as words */
+  function buttonShown(){ return !!(window.beachVoice && window.beachVoice.button && window.beachVoice.button.shown && window.beachVoice.button.shown()); }
+
+  var CSS =
+    'html:not(.sb-rung) .site-build{display:none!important}' +
+    '.site-build{box-sizing:border-box;grid-column:1/-1;max-width:100%;margin:16px 0 8px;padding:12px 14px;' +
+      'border:1.5px dashed rgba(128,128,128,.6);border-radius:10px;background:rgba(128,128,128,.07);font-size:15px;line-height:1.45;text-align:left;overflow-wrap:anywhere}' +
+    '.site-build.sb-in{order:99;flex:1 1 100%}' +
+    '.site-build .sb-h{margin:0 0 6px;font-size:14px;font-weight:600;line-height:1.4}' +
+    '.site-build .sb-tag{display:inline-block;margin-right:7px;padding:0 7px;border:1px solid currentColor;border-radius:999px;' +
+      'font:700 10.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.09em;text-transform:uppercase;vertical-align:1px}' +
+    '.site-build .sb-at{margin-left:7px;font:400 12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;opacity:.7}' +
+    '.site-build .sb-lines{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:4px}' +
+    '.site-build .sb-lines b{margin-right:6px}' +
+    '.site-build .sb-none{margin:0 0 8px;font-size:14px;opacity:.75}' +
+    '.site-build summary{cursor:pointer;font-weight:600}' +
+    '.site-build textarea{display:block;box-sizing:border-box;width:100%;min-height:80px;margin:8px 0 6px;padding:8px 10px;font:inherit;font-size:16px;color:inherit;' +
+      'background:rgba(128,128,128,.05);border:1px solid rgba(128,128,128,.6);border-radius:8px;resize:vertical}' +
+    '.site-build .sb-as{margin:0 0 8px;font-size:14px}' +
+    '.site-build .sb-as input{box-sizing:border-box;max-width:100%;margin-left:6px;padding:5px 8px;font:inherit;font-size:16px;color:inherit;background:transparent;border:1px solid rgba(128,128,128,.6);border-radius:6px}' +
+    '.site-build button{font:inherit;font-size:14px;font-weight:600;line-height:1;padding:9px 15px;border:1px solid currentColor;border-radius:999px;background:none;color:inherit;cursor:pointer}' +
+    '.site-build button.sb-link{padding:0;border:0;border-radius:0;font-weight:400;text-decoration:underline;text-underline-offset:3px}' +
+    '.site-build button[disabled]{opacity:.55;cursor:default}' +
+    '.site-build .sb-hint{margin-left:8px;font-size:14px}' +
+    '.site-build .sb-hint.err{color:#b3261e}' +
+    'html[data-theme="dark"] .site-build .sb-hint.err{color:#ff8a7a}' +
+    '@media print{.site-build{display:none}}';
+  function style(){
+    if (styled || !document.head) return;
+    styled = true;
+    var st = document.createElement('style');
+    st.textContent = CSS;
+    document.head.appendChild(st);
+  }
+
+  /* the parts: the page as a whole, then each step, each a place of the page's own or one the kit lays */
+  function lay(){
+    if (stoodDown() || !fam() || !rungOK()) return [];
+    style();
+    /* each address once, at the first step drawn on the page: a page that also lists its steps somewhere folded away (a
+       set-up's summary in a closed drop-down, a hidden copy) keeps its places with the steps a reader meets */
+    function drawn(s){ return s.getClientRects().length > 0 && !(s.parentElement && s.parentElement.closest('details:not([open])')); }
+    var byAt = {}, order = [];
+    Array.prototype.forEach.call(document.querySelectorAll('section[data-step]'), function(s){
+      var at = String(s.getAttribute('data-step') || '').trim();
+      if (!addressOK(at)) return;
+      if (!(at in byAt)) { byAt[at] = s; order.push(at); }
+      else if (drawn(s) && !drawn(byAt[at])) byAt[at] = s;
+    });
+    var steps = order.map(function(at){ return byAt[at]; });
+    var lead = steps.filter(drawn)[0] || steps[0];
+    function has(at){ return !!document.querySelector('[data-build-part="' + at + '"]'); }
+    /* a parent that places its children itself (a grid, a row) would put an added child in a cell of its own choosing */
+    function placing(el){ var cs = el && el.nodeType === 1 ? getComputedStyle(el) : null; return !!cs && (cs.display.indexOf('grid') >= 0 || (cs.display.indexOf('flex') >= 0 && cs.flexDirection.indexOf('row') === 0)); }
+    if (steps.length && !has('_')) {
+      var top = document.createElement('div'), first = lead, fp = first.parentNode;
+      top.setAttribute('data-build-part', '_');
+      var anchor = placing(fp) && fp !== document.body && fp.parentNode && fp.parentNode !== h ? fp : first;
+      anchor.parentNode.insertBefore(top, anchor);
+    }
+    /* just after its step, where a sticky picture inside the step can never cover it; inside the step, as its last part,
+       where the steps' parent places its children itself (a grid, a row), so a place never lands in a cell of its own */
+    steps.forEach(function(sec){
+      var at = String(sec.getAttribute('data-step')).trim();
+      if (has(at)) return;
+      var d = document.createElement('div'), par = sec.parentNode;
+      d.setAttribute('data-build-part', at);
+      if (placing(par)) { d.className = 'sb-in'; sec.appendChild(d); }
+      else par.insertBefore(d, sec.nextSibling);
+    });
+    var places = Array.prototype.slice.call(document.querySelectorAll('[data-build-part]')).filter(function(p){ return addressOK(String(p.getAttribute('data-build-part')).trim()); });
+    places.forEach(build);
+    return places;
+  }
+  function titleOf(at){
+    if (at === '_') return 'The page as a whole: its title, its opening, its picture';
+    var sec = document.querySelector('section[data-step="' + at + '"]'), t = sec && sec.querySelector('[data-part="title"]');
+    var s = t ? String(t.textContent || '').replace(/\s+/g, ' ').trim() : '';
+    return 'This step' + (s ? ': ‘' + (s.length > 70 ? s.slice(0, 69) + '…' : s) + '’' : '');
+  }
+  /* a place made once, so a paint never takes away a box someone is typing in */
+  function build(place){
+    if (place.__sb) return;
+    var at = String(place.getAttribute('data-build-part')).trim(), at9 = nine(at);
+    place.classList.add('site-build');
+    place.setAttribute('data-meta', '');
+    place.setAttribute('data-build-at', at9);
+    place.innerHTML = '<p class="sb-h"><span class="sb-tag">Builder</span>' + esc(titleOf(at)) + '<span class="sb-at">' + esc(at9) + '</span></p>' +
+      '<div class="sb-said"></div>' +
+      '<details class="sb-add"><summary>Say what should change here</summary>' +
+        '<textarea maxlength="900" placeholder="What should change on this part of the page: its title, its words, its picture, its question, its order" aria-label="What should change on this part of the page"></textarea>' +
+        '<p class="sb-as"></p><button type="button" class="sb-send">Say it</button><span class="sb-hint" role="status"></span></details>';
+    var box = place.querySelector('textarea'), send = place.querySelector('.sb-send'), hint = place.querySelector('.sb-hint');
+    var clear = window.keepDraft ? window.keepDraft(box, fam() + ':build:' + at9) : function(){};
+    if (window.dictate) window.dictate(box);
+    function say(cls, t){ hint.className = 'sb-hint' + (cls ? ' ' + cls : ''); hint.textContent = t || ''; }
+    send.addEventListener('click', function(){
+      var line = box.value.trim().replace(/\s+/g, ' ');
+      if (!line) { say('err', 'Write what should change first.'); box.focus(); return; }
+      var typed = place.querySelector('.sb-as input'), who = me() || (typed ? clean(typed.value) : '');
+      if (!who && !buttonShown()) { say('err', 'Give your name on the beach first.'); if (typed) typed.focus(); return; }
+      send.disabled = true; say('', 'Saying it on the beach…');
+      voice().then(function(v){ return v.say({ field: fam(), at: at9, text: line, name: who || undefined }); }).then(function(r){
+        if (!r || !r.ok) {
+          var code = r && r.code;
+          say(r && r.quiet ? '' : 'err', r && r.quiet ? '' : (code === 'lock_required' || code === 'handle_bound' || (r && r.status === 403)) ?
+            'That name’s words are kept under another key. If it’s yours, try again with the key you used before.' : 'Not said: ' + ((r && r.error) || 'the beach did not answer') + '.');
+          return;
+        }
+        var n = clean(r.name || who); if (n) put(WHO, n);
+        clear(); box.value = line; place.setAttribute('data-filled', line);
+        say('ok', 'Said. It stands in your own mirror on the beach, at ' + at9 + '.');
+        return fill();
+      }, function(e){ say('err', 'Couldn’t reach the beach: ' + (e && e.message ? e.message : e)); }).then(function(){ send.disabled = false; });
+    });
+    place.__sb = true;
+  }
+  function voice(){
+    if (window.beachVoice) return Promise.resolve(window.beachVoice);
+    if (!voiceLoading) voiceLoading = new Promise(function(ok, no){
+      var s = document.createElement('script');
+      s.src = VOICE; s.async = true;
+      s.onload = function(){ window.beachVoice ? ok(window.beachVoice) : no(new Error('the beach’s voice did not load')); };
+      s.onerror = function(){ voiceLoading = null; no(new Error('the beach’s voice did not load')); };
+      (document.head || document.documentElement).appendChild(s);
+    });
+    return voiceLoading;
+  }
+  /* everyone's mirrors once for the crowd (/api/mirrors), the reader's own read fresh beside them */
+  function read(){
+    var f = fam(), who = me();
+    if (!f) return Promise.resolve();
+    return fetch('/api/mirrors?family=' + encodeURIComponent(f), { headers: { Accept: 'application/json' } })
+      .then(function(r){ return r.ok ? r.json() : null; }, function(){ return null; })
+      .then(function(d){
+        var got = (d && d.mirrors) || {};
+        if (!who) return got;
+        return fetch(BEACH + '?block=' + encodeURIComponent(f + ':' + who), { headers: { Accept: 'application/json' }, cache: 'no-store' })
+          .then(function(r){ return r.ok ? r.json() : null; }, function(){ return null; })
+          .then(function(own){ if (own && typeof own === 'object') got[who] = own; return got; });
+      })
+      .then(function(got){ MIRRORS = got || {}; });
+  }
+  function linesAt(at9){
+    var out = [], who = me();
+    Object.keys(MIRRORS).forEach(function(k){ var t = textOf(nodeAt(MIRRORS[k], at9)); if (t) out.push({ who: k, line: t }); });
+    return out.sort(function(a, b){ return (b.who === who) - (a.who === who) || a.who.localeCompare(b.who); });
+  }
+  function paint(){
+    var who = me(), btn = buttonShown();
+    Array.prototype.forEach.call(document.querySelectorAll('.site-build[data-build-at]'), function(place){
+      var at9 = place.getAttribute('data-build-at'), lines = linesAt(at9), own = who ? lines.filter(function(l){ return l.who === who; })[0] : null;
+      place.querySelector('.sb-said').innerHTML = lines.length ? '<ul class="sb-lines">' + lines.map(function(l){
+        return '<li' + (l.who === who ? ' class="mine"' : '') + '><b>' + esc(l.who) + '</b>' + esc(l.line) + '</li>';
+      }).join('') + '</ul>' : '<p class="sb-none">Nothing said about this part of the page yet.</p>';
+      place.querySelector('summary').textContent = own ? 'Change what you said here' : 'Say what should change here';
+      place.querySelector('.sb-send').textContent = own ? 'Change it' : 'Say it';
+      var box = place.querySelector('textarea');
+      if (own && !box.value && !place.hasAttribute('data-filled')) { box.value = own.line; place.setAttribute('data-filled', own.line); }
+      var as = place.querySelector('.sb-as');
+      if (btn) as.textContent = 'Saying it through your beach button.';
+      else if (who) {
+        as.innerHTML = 'As <b>' + esc(who) + '</b> · <button type="button" class="sb-link">not you?</button>';
+        as.querySelector('.sb-link').onclick = function(){
+          del(WHO);
+          Array.prototype.forEach.call(document.querySelectorAll('.site-build[data-filled]'), function(p){
+            var b = p.querySelector('textarea'); if (b && b.value === p.getAttribute('data-filled')) b.value = '';
+            p.removeAttribute('data-filled');
+          });
+          paint();
+        };
+      } else if (!as.querySelector('input')) as.innerHTML = '<label>Your name on the beach<input class="sb-me" autocomplete="username" spellcheck="false" autocapitalize="off" maxlength="32" placeholder="your handle"></label>';
+    });
+  }
+  function fill(){
+    if (!lay().length) return Promise.resolve();
+    paint();
+    if (!reading) reading = read().then(paint, paint).then(function(){ reading = null; });
+    return reading;
+  }
+  /* a page that draws its steps once it has read the beach gets its places when they come: watched only where the layer
+     can stand, and acted on only when a step stands without its place, so laying a place never wakes it again and a
+     page that ticks (a clock, a feed) costs one query a tick, never a read of the beach */
+  function missing(){
+    var steps = document.querySelectorAll('section[data-step]');
+    if (steps.length && !document.querySelector('[data-build-part="_"]')) return true;
+    for (var i = 0; i < steps.length; i++){
+      var at = String(steps[i].getAttribute('data-step') || '').trim();
+      if (addressOK(at) && !document.querySelector('[data-build-part="' + at + '"]')) return true;
+    }
+    return false;
+  }
+  var watcher = null, waiting = 0;
+  function watch(){
+    if (watcher || !window.MutationObserver || !document.body || stoodDown() || !fam()) return;
+    watcher = new MutationObserver(function(){
+      if (waiting) return;
+      waiting = setTimeout(function(){
+        waiting = 0;
+        if (rungOK() && missing()) { lay(); if (builderOn()) fill(); }
+      }, 400);
+    });
+    watcher.observe(document.body, { childList: true, subtree: true });
+  }
+  function rungSeen(n){
+    rung = n;
+    h.classList.toggle('sb-rung', rungOK());
+    if (rungOK()) { lay(); watch(); if (builderOn()) fill(); }
+  }
+  h.classList.toggle('sb-rung', rungOK());
+  function start(){ if (rungOK()) { lay(); watch(); if (builderOn()) fill(); } }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  window.addEventListener('site:builder', function(e){ if (e && e.detail && e.detail.on) fill(); });
+  window.addEventListener('site:engine', function(e){ var r = e && e.detail; if (r && typeof r.plex === 'number') rungSeen(Math.floor(r.plex)); });
+  window.addEventListener('storage', function(e){ if (e.key === PLEX) rungSeen(parseInt(e.newValue, 10) || 0); });
+  window.siteBuild = { nine: nine, refresh: fill };
 })();
 
 /* ─────────────────────────────────────────────────────────────────────────────
