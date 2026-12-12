@@ -1703,6 +1703,9 @@
      * 'I need to be able to find them, and so you have to put them in the drop-down Go list') */
     ['constellation', 'constellation of the maths'],
     ['the-glass-wall', 'XQ, the glass wall'],
+    /* every first look recorded on the viewer's own device, each with the link drawn into it, and a person's own at
+     * /world-premiere/<name> (lane xq-glass.1, 12 Dec 2026, at David's 'How can I see these links? Where are they?') */
+    ['world-premiere', 'world premieres'],
     /* keel's navigator: any block walked on two axes, Iris and Magic Eye, and at page size the site's own pages framed
      * like a browser; every place in it a link, /eye/<block>/<address> (pool:weft 526, lane eye.1, 16 Nov 2026) */
     ['eye',         'the eye'],
@@ -1771,7 +1774,7 @@
     proposal: 'standard', systems: 'standard', 'proposed-meetings': 'standard', sea: 'standard',
     availability: 'standard', webllm: 'standard', news: 'standard',
     /* at David's word of 12 Dec 2026 (lane xq-glass.1): 'I need to be able to find them' */
-    constellation: 'standard', 'the-glass-wall': 'standard'
+    constellation: 'standard', 'the-glass-wall': 'standard', 'world-premiere': 'standard'
   };
   /* the two doors after the list's rule carry their views too: the mirror from standard (David's list), the tables in full */
   var SITE_AFTER = [['the mirror ↗', 'https://mirror.onen.ai/', 'standard'], ['the tables', '/rpg', 'full']];

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="no-js">
+<html lang="en" class="no-js" data-family="world-premiere">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -60,6 +60,8 @@
   details{margin:16px 0}
   summary{cursor:pointer;color:var(--vapour-dim);font-family:var(--mono);font-size:13px;min-height:32px}
   .hidden{display:none!important}
+  .play{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000;margin:8px 0 4px;display:block}
+  .play.voice{aspect-ratio:auto;height:150px}
 </style>
 </head>
 <body>
@@ -105,6 +107,18 @@
     var k = /:\s*(video|voice),\s*([^,]+),/.exec(f.line); f.kind = k ? k[1] : ''; f.length = k ? k[2] : '';
     return f;
   }
+  /* a Drive file or a YouTube video, played on the page: Drive's preview, YouTube's privacy-enhanced embed */
+  function embedOf(u){
+    try {
+      var x = new URL(u), id = '';
+      if (/(^|\.)drive\.google\.com$/.test(x.hostname)){ id = (/\/file\/d\/([^/]+)/.exec(x.pathname) || [])[1] || x.searchParams.get('id') || ''; return id ? 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview' : ''; }
+      if (/(^|\.)youtube\.com$/.test(x.hostname)){ id = x.searchParams.get('v') || (/^\/(?:shorts|embed|live)\/([^/?]+)/.exec(x.pathname) || [])[1] || ''; }
+      else if (x.hostname === 'youtu.be') id = x.pathname.slice(1).split('/')[0];
+      return id ? 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) : '';
+    } catch(e){ return ''; }
+  }
+  function player(u, kind){ var e = embedOf(u); return e ? '<iframe class="play' + (kind === 'voice' && /drive\.google/.test(e) ? ' voice' : '') + '" src="' + esc(e) + '" title="the recording" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' : ''; }
+  var HOWTO = 'In Google Drive: ⋮ → Share → General access: Anyone with the link → Copy link. On YouTube: Unlisted or Public, then Share → Copy link.';
   function when(iso){ if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return ''; return d.toLocaleString(undefined, { day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' }); }
 
   var voiceP = null;
@@ -140,8 +154,8 @@
       '<h1>' + esc(NAME) + '’s first look at ' + esc(it.title) + '</h1>' +
       '<p class="meta"><span>' + esc(when(f.began)) + '</span>' + (f.kind ? '<span>' + esc(f.kind) + '</span>' : '') + (f.length ? '<span>' + esc(f.length) + '</span>' : '') + (f.how ? '<span>' + esc(f.how) + '</span>' : '') + '</p>' +
       '<p class="lede">Recorded on ' + esc(NAME) + '’s own device as they watched. The recording itself was never sent here: this is its link.</p>' +
-      '<div class="card"><h2>Where it lives</h2>' + (f.lives ? '<p><a href="' + esc(f.lives) + '" rel="noopener" target="_blank">' + esc(f.lives) + '</a></p>' : '<p class="s">Not posted yet' + (mine ? '' : ', or not said here yet') + '.</p>') +
-        (mine ? '<div class="row"><input type="url" id="lives" placeholder="Paste where you posted it" value="' + esc(f.lives) + '"><button class="btn go" id="say-lives" type="button">Add</button></div><p class="s" id="lives-msg"></p>' : '') + '</div>' +
+      '<div class="card"><h2>Where it lives</h2>' + (f.lives ? player(f.lives, f.kind) + '<p><a href="' + esc(f.lives) + '" rel="noopener" target="_blank">' + esc(f.lives) + '</a></p>' : '<p class="s">Not posted yet' + (mine ? '' : ', or not said here yet') + '.</p>') +
+        (mine ? '<div class="row"><input type="url" id="lives" placeholder="Paste where you posted it" value="' + esc(f.lives) + '"><button class="btn go" id="say-lives" type="button">Add</button></div><p class="s">' + esc(HOWTO) + '</p><p class="s" id="lives-msg"></p>' : '') + '</div>' +
       '<div class="card"><h2>' + esc(it.title) + '</h2><p class="s">' + esc(it.line) + '</p><p><a class="btn" href="' + esc(it.url) + '">Watch it</a></p>' +
         (ch ? '<p class="s" style="margin-top:12px">What was on screen as it was recorded:</p><ol class="ch">' + ch + '</ol>' : '') + '</div>' +
       (mine ? '<div class="card"><h2>How new was it, for you?</h2>' +
@@ -186,6 +200,36 @@
     main.querySelectorAll('input[name=how]').forEach(function(x){ x.onchange = function(){ say('4', x.value, hm); }; });
   }
 
+  /* ── one person's first looks, everything they have recorded, with where each lives ── */
+  function person(name, mirror, list){
+    var mine = who() === name;
+    document.title = name + '’s first looks — world premiere';
+    var rows = list.map(function(it){ var r = recordAt(mirror, it.at); return r ? { it: it, f: fields(r) } : null; }).filter(Boolean);
+    main.innerHTML = '<p class="ey">World premiere</p><h1>' + esc(name) + '’s first looks</h1>' +
+      '<p class="lede">' + (mine ? 'Your first looks, recorded on your own device. Once one is posted, paste where it lives and it plays beside it for everyone.' : 'Each recorded on ' + esc(name) + '’s own device as they watched.') + '</p>' +
+      (rows.length ? rows.map(function(x){
+        var f = x.f, it = x.it;
+        return '<div class="card"><h2><a href="/world-premiere/' + esc(name) + '/' + esc(it.slug) + '">' + esc(it.title) + '</a></h2>' +
+          '<p class="meta"><span>' + esc(when(f.began)) + '</span>' + (f.kind ? '<span>' + esc(f.kind) + '</span>' : '') + (f.length ? '<span>' + esc(f.length) + '</span>' : '') + (f.how ? '<span>' + esc(f.how) + '</span>' : '') + '</p>' +
+          (f.lives ? player(f.lives, f.kind) + '<p><a href="' + esc(f.lives) + '" target="_blank" rel="noopener">' + esc(f.lives) + '</a></p>' : '<p class="s">Not posted yet.</p>') +
+          (mine ? '<div class="row"><input type="url" data-at="' + esc(it.at) + '" placeholder="Paste where you put it" value="' + esc(f.lives) + '"><button class="btn go" type="button" data-say="' + esc(it.at) + '">' + (f.lives ? 'Change' : 'Add') + '</button></div><p class="s" data-msg="' + esc(it.at) + '"></p>' : '') +
+          '<p class="s"><a href="/world-premiere/' + esc(name) + '/' + esc(it.slug) + '">its page, its chapters and its fingerprint</a></p></div>';
+      }).join('') + (mine ? '<p class="s">' + esc(HOWTO) + ' Or hand it to your AI: the corner button, with your AI.</p>' : '')
+        : '<p class="s">No first looks here yet.</p>') +
+      '<p class="s"><a href="/world-premiere">every world premiere</a></p>';
+    if (!mine) return;
+    main.querySelectorAll('button[data-say]').forEach(function(b){
+      b.onclick = function(){
+        var at = b.getAttribute('data-say'), inp = main.querySelector('input[data-at="' + at + '"]'), msg = main.querySelector('[data-msg="' + at + '"]');
+        var u = inp.value.trim(), ok = false; try { ok = /^https?:$/.test(new URL(u).protocol); } catch(e){}
+        if (!ok){ msg.className = 's err'; msg.textContent = 'That isn’t a link: paste the address where you put it.'; return; }
+        msg.className = 's'; msg.textContent = 'Adding it…'; b.disabled = true;
+        voice().then(function(v){ return v && v.say ? v.say({ field: FIELD, at: at + '.1', text: u, name: name }) : { ok:false, error:'the beach can’t be reached just now' }; })
+          .then(function(r){ b.disabled = false; msg.className = r && r.ok ? 's ok' : 's err'; msg.textContent = r && r.ok ? 'Added.' : 'Not added: ' + ((r && r.error) || 'the beach did not answer'); if (r && r.ok) setTimeout(go, 700); });
+      };
+    });
+  }
+
   /* ── everyone's first looks at one thing ── */
   function many(it, mirrors){
     document.title = 'First looks at ' + it.title + ' — world premiere';
@@ -203,6 +247,7 @@
   function all(list, mirrors){
     main.innerHTML = '<p class="ey">World premiere</p><h1>A first look, recorded</h1>' +
       '<p class="lede">Watch one of these and press <b>First look</b>: your face and voice are recorded on your own device as you watch, and a link leads back to the moment from wherever you post it.</p>' +
+      (who() ? '<p><a class="btn" href="/world-premiere/' + esc(who()) + '">Your first looks</a></p>' : '') +
       '<div class="list">' + list.map(function(it){
         var n = Object.keys(mirrors || {}).filter(function(h){ return recordAt(mirrors[h], it.at); }).length;
         return '<a class="item" href="/world-premiere/' + esc(it.slug) + '"><b>' + esc(it.title) + '</b><span>' + esc(it.line) + '</span><em>' + (n ? n + (n === 1 ? ' first look' : ' first looks') : 'no first looks yet') + '</em></a>';
@@ -212,12 +257,25 @@
   function go(){
     read('spine:' + FIELD).then(function(sp){
       var list = items(sp), it = list.filter(function(x){ return x.slug === SLUG; })[0];
-      if (SLUG && !it){ main.innerHTML = '<p class="ey">World premiere</p><h1>Nothing offered as ' + esc(SLUG) + '</h1><p><a href="/world-premiere">every world premiere</a></p>'; return; }
+      if (NAME && !it){ main.innerHTML = '<p class="ey">World premiere</p><h1>Nothing offered as ' + esc(SLUG) + '</h1><p><a href="/world-premiere">every world premiere</a></p>'; return; }
       if (NAME) return read(FIELD + ':' + NAME).then(function(m){ one(it, m); });
+      /* a single word that names no thing offered is a person: their own first looks */
+      if (SLUG && !it) return read(FIELD + ':' + SLUG).then(function(m){
+        if (!m){ main.innerHTML = '<p class="ey">World premiere</p><h1>No first looks under ' + esc(SLUG) + '</h1><p><a href="/world-premiere">every world premiere</a></p>'; return; }
+        person(SLUG, m, list);
+      });
       return fetch('/api/mirrors?family=' + FIELD, { headers:{Accept:'application/json'} }).then(function(r){ return r.ok ? r.json() : { mirrors:{} }; }, function(){ return { mirrors:{} }; })
         .then(function(d){ if (it) many(it, d.mirrors); else all(list, d.mirrors); });
     }).catch(function(e){ main.innerHTML = '<p class="err">The beach could not be read just now: ' + esc(e.message) + '.</p>'; });
   }
+  /* the corner door, with your AI: the person's own AI asked to link their posted recordings (function:world-premiere 6) */
+  window.siteDoorMessage = function(){
+    var me = who() || NAME || (parts.length === 1 && SLUG) || '<my name>';
+    return 'I recorded my world premiere first looks on happyseaurchin.com and have posted them (Google Drive, YouTube or elsewhere). ' +
+      'Please link them for me, as the law function:world-premiere 6 says at https://beach.happyseaurchin.com: read my records at world-premiere:' + me +
+      ', find each posted file (in my Drive, or from the links I give you), match it to its record by its size or fingerprint, or by the link in its words, ' +
+      'ask me before making anything viewable by link, and say each file\'s link at its record\'s 1, writing as ' + me + '. Then show me my page, https://happyseaurchin.com/world-premiere/' + me + '.';
+  };
   if (window.siteDoors) window.siteDoors({ here: 'world-premiere', site: true });
   go();
 })();

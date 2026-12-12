@@ -283,6 +283,7 @@
         '<div class="wp-row"><button type="button" class="wp-go wp-rec" data-kind="video"><i></i> Video</button>' +
         '<button type="button" class="wp-rec" data-kind="voice"><i></i> Voice only</button></div>' +
         '<p class="wp-s" id="wp-msg"></p>' +
+        (known ? '<p class="wp-s"><a href="/world-premiere/' + esc(known) + '" style="color:#ffd56a">Your first looks</a>: where they are, and where to add where you posted them.</p>' : '') +
         '<details><summary>show the words</summary>' +
         '<p>A world premiere is the moment something is new for someone. It can be new to you; new between you and whoever made it, when what you say is new to them; or new to everyone. Your face and voice as you meet it carry that moment better than words written afterwards.</p>' +
         '<p>The recording is made in this browser and never sent anywhere. Save it to your phone or computer when you stop; if you don’t, it is deleted from this device after a day.</p>' +
@@ -578,8 +579,11 @@
     if (ch.length) { ch[0] = { t: 0, title: ch[0].title }; out.push(''); ch.forEach(function (x) { out.push(clock(x.t) + ' ' + x.title); }); }
     return out.join('\n');
   }
+  /* the file as it is shared: Chrome's share list takes an .m4a under audio/x-m4a and refuses audio/mp4, which is what
+   * its own recorder makes, so a voice take shared under its own type did nothing on Android (David, 12 Dec 2026) */
+  function shareFile(m, blob) { return new File([blob], m.file, { type: m.mime === 'audio/mp4' ? 'audio/x-m4a' : m.mime }); }
   function keepSheet(take, busy) {
-    var m = take.meta, file = new File([take.blob], m.file, { type: m.mime });
+    var m = take.meta, file = shareFile(m, take.blob);
     var url = URL.createObjectURL(take.blob);
     return sheet(function (s) {
       s.insertAdjacentHTML('beforeend', '<p class="wp-ey">World premiere</p><h2>' + esc(m.name ? m.name + '’s first look' : 'Your first look') + '</h2>' +
@@ -597,11 +601,23 @@
       if (navigator.canShare && navigator.share) try {
         if (navigator.canShare({ files: [file] })) {
           var sh = el('button', null, 'Share…'); sh.type = 'button';
-          sh.onclick = function () { navigator.share({ files: [file], title: m.name ? m.name + '’s first look at ' + m.title : 'A first look at ' + m.title, text: description(m) }).then(function () { take.saved = true; putTake(take); refreshWaiting(); }, function () {}); };
+          sh.onclick = function () {
+            var title = (m.name ? m.name + '’s first look at ' : 'A first look at ') + m.title + ', ' + day(new Date(m.began));
+            shareMsg.className = 'wp-s'; shareMsg.textContent = '';
+            navigator.share({ files: [file], title: title, text: description(m) }).then(function () {
+              take.saved = true; putTake(take); refreshWaiting();
+              shareMsg.className = 'wp-s wp-ok'; shareMsg.textContent = 'Shared.' + (m.link ? ' Once it is up, put its link below so it shows beside your first look.' : '');
+            }, function (e) {
+              if (e && e.name === 'AbortError') return;      /* they closed the share sheet */
+              shareMsg.className = 'wp-s wp-err';
+              shareMsg.textContent = 'This phone wouldn’t share it from here (' + ((e && e.name) || 'refused') + '). Save it, then share it from your Files app.';
+            });
+          };
           row.appendChild(sh);
         }
       } catch (e) {}
       s.appendChild(row);
+      var shareMsg = el('p', 'wp-s'); s.appendChild(shareMsg);
       var saved = el('p', 'wp-s', 'Kept on this device until ' + day(new Date(take.made + KEEP_MS)) + ', ' + hm(new Date(take.made + KEEP_MS)) + ' UTC, then deleted unless you save it.');
       s.appendChild(saved);
       if (m.link) {
@@ -616,12 +632,7 @@
       cp.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).then(function () { cp.textContent = 'Copied'; }, function () { ta.select(); }); };
       words.appendChild(el('div', 'wp-row')).appendChild(cp);
       s.appendChild(words);
-      if (m.link) {
-        var later = el('details');
-        later.innerHTML = '<summary>Where you posted it, and how new it was</summary><p class="wp-s">Add these on its link’s own page, from this device, whenever you like.</p>';
-        var go = el('a', null, 'Open its page'); go.href = 'https://' + m.link; go.target = '_blank'; go.rel = 'noopener'; go.style.color = '#ffd56a';
-        later.appendChild(go); s.appendChild(later);
-      }
+      if (m.link && m.at) s.appendChild(livesBox(m));
       var row2 = el('div', 'wp-row');
       var del = el('button', 'wp-quiet', 'Delete it from this device'); del.type = 'button';
       del.onclick = function () { dropTake(take.id).then(function () { URL.revokeObjectURL(url); refreshWaiting(); close(); }); };
@@ -631,6 +642,34 @@
       if (ITEM) { var all = el('a', null, 'Everyone’s first looks at this'); all.href = '/world-premiere/' + SLUG; all.style.cssText = 'color:#9fb0c2;align-self:center;font-size:14px'; row2.appendChild(all); }
       s.appendChild(row2);
     });
+  }
+
+  /* where the recording lives once it is posted: said at the record's 1 through the beach's voice, so the link page
+   * plays it and everyone's first looks show it (function:world-premiere 3.1 and 6) */
+  var HOWTO = 'In Google Drive: ⋮ → Share → General access: Anyone with the link → Copy link. On YouTube: Unlisted or Public, then Share → Copy link.';
+  function livesBox(m) {
+    var box = el('div');
+    box.innerHTML = '<p style="margin-top:18px">Where did you put it?</p>' +
+      '<p class="wp-s">Once it is up, paste its link here and it plays beside your first look for everyone. ' + esc(HOWTO) + '</p>' +
+      '<div class="wp-row" style="flex-wrap:nowrap"><input type="url" inputmode="url" placeholder="https://…" aria-label="Where you put it"><button type="button">Add</button></div>' +
+      '<p class="wp-s" data-msg></p>' +
+      '<p class="wp-s">Or later, at your own page: <a href="/world-premiere/' + esc(m.name) + '" style="color:#ffd56a">happyseaurchin.com/world-premiere/' + esc(m.name) + '</a></p>';
+    var inp = box.querySelector('input'), btn = box.querySelector('button'), msg = box.querySelector('[data-msg]');
+    btn.onclick = function () {
+      var u = inp.value.trim(), ok = false;
+      try { ok = /^https?:$/.test(new URL(u).protocol); } catch (e) {}
+      if (!ok) { msg.className = 'wp-s wp-err'; msg.textContent = 'That isn’t a link: paste the address where you put it.'; inp.focus(); return; }
+      btn.disabled = true; msg.className = 'wp-s'; msg.textContent = 'Adding it…';
+      voice().then(function (v) {
+        if (!v || !v.say) return { ok: false, error: 'the beach can’t be reached just now' };
+        return v.say({ field: FIELD, at: m.at + '.1', text: u, name: m.name });
+      }).then(function (r) {
+        btn.disabled = false;
+        msg.className = r && r.ok ? 'wp-s wp-ok' : 'wp-s wp-err';
+        msg.innerHTML = r && r.ok ? 'Added. It plays at <a href="https://' + esc(m.link) + '" target="_blank" rel="noopener" style="color:inherit">its link</a>.' : 'Not added: ' + esc((r && r.error) || 'the beach did not answer') + '.';
+      });
+    };
+    return box;
   }
 
   /* ── start ── */
