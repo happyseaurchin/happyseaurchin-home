@@ -158,6 +158,8 @@
   .gc{margin:0;font-family:var(--mono);font-size:11px;letter-spacing:0.03em;color:var(--vapour-dim)}
   .status{margin:0;max-width:520px;font-family:var(--mono);font-size:11.5px;line-height:1.4;color:var(--vapour-dim);text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .status .ok{color:var(--bud)} .status .err{color:var(--solid)}
+  /* what stops the words, said plainly over the button, under the choice of ear, and kept there until it no longer holds (THE EAR REFUSED) */
+  .warn{flex:none;margin:0;padding:7px 12px;border:1px solid rgba(var(--solid-rgb),0.55);border-radius:10px;background:rgba(var(--solid-rgb),0.08);color:var(--solid);font-size:13px;line-height:1.4;text-align:center}
   .consent{text-align:center}
   .consent b{color:var(--solid);font-weight:700}
 
@@ -350,6 +352,7 @@
         <span class="ph-seg"><button type="button" id="ph-apart" aria-pressed="true" title="nobody hears anybody: each phone writes its own person, and your AI tells you what the others said">apart</button><button type="button" id="ph-together" aria-pressed="false" title="hear the other phones live, over a call between the phones">together <i>earphones</i></button></span>
         <p class="ph-s" id="ph-s" aria-live="polite"></p>
       </div>
+      <p class="warn hidden" id="warn" role="alert"></p>
       <div class="rec">
         <button type="button" class="go" id="go" aria-pressed="false">
           <span class="tag">public</span>
@@ -1189,16 +1192,34 @@ function FreeEar(on){
    a one-time token fetched with the recorder's own key, 16 kHz PCM sent a quarter second at a time, a line committed at
    each pause (vad) and handed back with every word's speaker; a voice the engine merges is followed, a name it infers is
    offered until the table names the voice. Each socket is a session, and its speaker_0 is whoever spoke first in it. ── */
+/* why ElevenLabs refused, in plain words: its answer to the token's request (a key whose credits are used up is
+   answered 401 or 402 with a quota status, so the quota is read before the key), or a refusal on its socket */
+const CREDITS_GONE = 'the credits on your ElevenLabs key are used up';
+function tokenWhy(status, detail){
+  const st = String((detail && detail.status) || ''), msg = String((detail && (typeof detail === 'string' ? detail : detail.message)) || ''), all = st + ' ' + msg;
+  if (status === 402 || /quota|credit|exceeds your|payment|subscription|insufficient.?(funds|credits)/i.test(all)) return CREDITS_GONE;
+  if (/terms/i.test(all)) return 'your ElevenLabs account has terms still to accept';
+  if (status === 401 || status === 403 || /api.?key|auth/i.test(all)) return 'ElevenLabs did not take your key';
+  if (status === 429) return 'ElevenLabs is busy, with too many at once';
+  return 'ElevenLabs gave no token (' + status + (msg ? ': ' + msg : '') + ')';
+}
+const SOCKET_REFUSED = { quota_exceeded: CREDITS_GONE, auth_error: 'ElevenLabs did not take your key', unaccepted_terms: 'your ElevenLabs account has terms still to accept' };
+function socketWhy(type, err){
+  if (SOCKET_REFUSED[type]) return SOCKET_REFUSED[type];
+  return type === 'error' && /quota|credit|exceeds your|insufficient funds/i.test(String(err || '')) ? CREDITS_GONE : '';
+}
+function refusedErr(why){ const e = new Error(why); e.refused = why; return e; }
 function PaidEar(key, on){
   let want = false, ws = null, ctx = null, src = null, proc = null, stream = null, rate = 48000, ready = false, t0 = 0, sent = false;
   let rs = new Float32Array(0), rpos = 0, chunks = [], chunkLen = 0, pending = {}, fails = 0, lastErr = '';
+  /* what the microphone sends since the last word: its loudest quarter second, and how many seconds were at speaking level */
+  let top = 0, loud = 0;
   async function token(){
     let r;
     try { r = await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe', { method: 'POST', headers: { 'xi-api-key': key } }); }
-    catch(e){ throw new Error('ElevenLabs could not be reached'); }
+    catch(e){ throw refusedErr('ElevenLabs could not be reached'); }
     const d = await r.json().catch(() => null);
-    if (r.status === 401) throw new Error('ElevenLabs did not take that key');
-    if (!r.ok || !d || !d.token) throw new Error('ElevenLabs gave no token (' + r.status + ')' + (d && d.detail && d.detail.message ? ': ' + d.detail.message : ''));
+    if (!r.ok || !d || !d.token) throw refusedErr(tokenWhy(r.status, d && d.detail));
     return d.token;
   }
   function down(input){
@@ -1225,7 +1246,14 @@ function PaidEar(key, on){
     if (!sent){ sent = true; t0 = Date.now() - all.length / 16; }
     ws.send(JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: b64(new Uint8Array(all.buffer)), commit: false, sample_rate: 16000 }));
   }
-  function pump(input){ if (!want) return; const pcm = down(input); chunks.push(pcm); chunkLen += pcm.length; flush(false); }
+  function pump(input){
+    if (!want) return;
+    let e = 0; for (let i = 0; i < input.length; i++) e += input[i] * input[i];
+    const rms = Math.sqrt(e / (input.length || 1));
+    if (rms > top) top = rms;
+    if (rms > 0.03) loud += input.length / rate;
+    const pcm = down(input); chunks.push(pcm); chunkLen += pcm.length; flush(false);
+  }
   async function mic(){
     const AC = window.AudioContext || window.webkitAudioContext;
     ctx = new AC();
@@ -1261,12 +1289,13 @@ function PaidEar(key, on){
     ws.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch(e){ return; }
       const t = m.message_type;
-      if (t === 'session_started'){ ready = true; fails = 0; on.state('listening'); flush(true); }
-      else if (t === 'partial_transcript') on.live(String(m.text || '').trim(), speakerOf(m.words));
+      if (t === 'session_started'){ ready = true; on.state('listening'); flush(true); }
+      else if (t === 'partial_transcript'){ const said = String(m.text || '').trim(); if (said) fails = 0; on.live(said, speakerOf(m.words)); }
       else if (t === 'committed_transcript'){
         on.live('');
         const i = m.segment_index, text = String(m.text || '').trim();
         if (!text) return;
+        fails = 0;
         /* the words with their speakers follow in a diarized_transcript of the same segment; a segment that never gets
            one is written as heard, its voice the last the engine named */
         pending[i] = setTimeout(() => { delete pending[i]; on.line(text, Date.now() - 2500, null); }, 5000);
@@ -1277,14 +1306,19 @@ function PaidEar(key, on){
       }
       else if (t === 'speakers_merged') on.merged(m.from_speaker_id, m.to_speaker_id);
       else if (t === 'speaker_names') on.names(m.speaker_names || {});
-      else if (m.error || /error|exceeded|limit|throttled|terms|overflow|exhausted|activity/.test(String(t))) lastErr = String(t).replace(/_/g, ' ') + (m.error ? ': ' + m.error : '');
+      else if (m.error || /error|exceeded|limit|throttled|terms|overflow|exhausted|activity/.test(String(t))){
+        lastErr = String(t).replace(/_/g, ' ') + (m.error ? ': ' + m.error : '');
+        /* a refusal (credits, key, terms) is said at once, and the page hears on without ElevenLabs */
+        const why = socketWhy(String(t), m.error);
+        if (why && want){ want = false; ready = false; try { ws.close(); } catch(e){} on.refused(why); }
+      }
     };
     ws.onclose = () => {
       ready = false;
       if (!want) return;
-      if (++fails > 3){ want = false; on.fail(lastErr || 'ElevenLabs closed the socket'); return; }
+      if (++fails > 3){ want = false; on.refused('ElevenLabs closed the line four times without a word' + (lastErr ? ' (' + lastErr + ')' : '')); return; }
       on.state('reconnecting');
-      setTimeout(() => { if (want) connect().catch(e => { want = false; on.fail(e.message); }); }, 600 * fails);
+      setTimeout(() => { if (want) connect().catch(e => { want = false; on.refused(e.refused || e.message); }); }, 600 * fails);
     };
   }
   return {
@@ -1293,6 +1327,8 @@ function PaidEar(key, on){
       await mic();
       await connect();
     },
+    level(){ return { top, loud }; },
+    quiet(){ top = 0; loud = 0; },
     async stop(){
       want = false;
       try { if (ws && ws.readyState === 1){ flush(true); ws.send(JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: '', commit: true, sample_rate: 16000 })); } } catch(e){}
@@ -1320,6 +1356,68 @@ function newPaidVoice(spk){
   return id;
 }
 
+/* ── THE EAR REFUSED, OR NOTHING HEARD (David, 12 Dec 2026, after a talk of 85 minutes, heard by ElevenLabs on a key
+   whose credits had run out, held not a word and said nothing: 'ensure user is warned if limit is hit and it shifts
+   to free service'; keel at pool:weft 1249, at his word: 'the recorder says plainly … when Scribe refuses (quota, key,
+   socket) and when nothing has been heard for half a minute'). When ElevenLabs refuses the better ear (its token
+   refused, credits, key or terms refused on its socket, its line closed four times without a word, or no word back
+   for half a minute while the microphone hears people), a line over the button says why, and the talk goes on in
+   the same press, heard by this device's own speech recognition (free), its law saying so. The setting kept on the
+   device is left as it was: the next talk tries the key again, and says so again if it is still refused. The line
+   stands over the button, under the choice of ear, where the talk's key card does not cover it. Whichever ear hears,
+   half a minute with no word heard is said on the same line, with what the microphone is sending (the better ear
+   reads its level); that part clears as words come. ── */
+const WARN = { r: '', q: '' }, FELL = { at: 0, why: '' };
+let HEARD_AT = 0;
+function upFirst(why){ why = String(why || ''); return why.charAt(0).toUpperCase() + why.slice(1); }
+function warn(part, text){
+  WARN[part] = text || '';
+  const t = [WARN.r, WARN.q].filter(Boolean).join(' ');
+  $('warn').textContent = t; $('warn').classList.toggle('hidden', !t);
+}
+function heard(){
+  HEARD_AT = Date.now();
+  if (EAR && EAR.quiet) EAR.quiet();
+  if (WARN.q) warn('q', '');
+}
+/* the talk moved to the free ear: its law says so (and that ElevenLabs had it before, where it did), and the line says why */
+function toFree(why, mixedBefore){
+  T.mixed = !!mixedBefore || (T.audioMs || 0) > 0;
+  QUALITY = 'free'; T.quality = 'free'; EAR_KIND = 'free';
+  FELL.at = Date.now(); FELL.why = why;
+  warn('r', upFirst(why) + '. ' + 'This talk goes on, heard free by this device’s own speech recognition.');
+  hint(upFirst(why) + ': heard free from here.', true);
+  paintQuality(); lawSoon(); stackSoon();
+}
+/* a refusal while it records: the better ear let go, the free ear started in its place */
+async function fallBack(why){
+  if (!REC || EAR_KIND !== 'better') return;
+  const ear = EAR; EAR = null;
+  T.audioMs = (T.audioMs || 0) + (Date.now() - AUDIO_SINCE); AUDIO_SINCE = Date.now();
+  if (ear) try { await ear.stop(); } catch(e){}
+  if (!REC) return;                                  // paused in the meantime
+  if (!freeCtor()){
+    warn('r', upFirst(why) + '. This browser has no speech recognition of its own: the talk is paused. Open this page in Chrome or Safari to go on free, or give ElevenLabs a key with credits.');
+    EAR_KIND = 'free'; await pause(true); EAR_KIND = 'better'; return;
+  }
+  toFree(why, true);
+  EAR = FreeEar(heardFor(T)); HEARD_AT = Date.now();
+  try { await EAR.start(); }
+  catch(e){ EAR = null; warn('r', upFirst(why) + '. Press to go on, heard free by this device.'); await pause(true); return; }
+  writeStack(); save(true);
+}
+/* every five seconds while it records: half a minute and more with no word heard is said, and with the better ear,
+   sound at speaking level for five seconds or more without a word back is ElevenLabs refusing in silence */
+setInterval(() => {
+  if (!REC || !EAR || MODE === 'watch'){ if (WARN.q) warn('q', ''); return; }
+  const ms = Date.now() - HEARD_AT;
+  if (ms < 30000){ if (WARN.q) warn('q', ''); return; }
+  const lv = EAR_KIND === 'better' && EAR.level ? EAR.level() : null;
+  if (lv && lv.loud >= 5){ fallBack('no words came back from ElevenLabs for half a minute, though the microphone hears people'); return; }
+  const span = ms < 90000 ? 'half a minute' : Math.round(ms / 60000) + ' minutes';
+  warn('q', 'Nothing heard for ' + span + (lv && lv.top < 0.0005 ? ': the microphone is sending silence. Another app, a call perhaps, may be holding it.' : ': is the microphone near whoever is speaking?'));
+}, 5000);
+
 /* ── the button ── */
 let WAKE = null;
 async function wake(on){
@@ -1343,13 +1441,14 @@ async function ekey(){
 let TAKEN = false;
 const handlers = {
   line(text, ms, spk){
+    heard();
     /* a joined phone, or any phone of a talk where each keeps their own words, hears its own person alone */
     const voice = T.role === 'joiner' || T.own ? T.phone : EAR_KIND === 'better' ? voiceFor(spk) : 'room';
     if (EAR_KIND === 'better' && T.role !== 'joiner') T.lastPaid = voice;
     return addLine(voice, text, ms);
   },
-  revise,
-  live(text, spk){ $('interim').textContent = text ? (EAR_KIND === 'better' && spk && T.role !== 'joiner' && !T.own ? personOf(voiceFor(spk)).label + ': ' : '') + text + ' …' : ''; },
+  revise: (...a) => { heard(); return revise(...a); },
+  live(text, spk){ if (text) heard(); $('interim').textContent = text ? (EAR_KIND === 'better' && spk && T.role !== 'joiner' && !T.own ? personOf(voiceFor(spk)).label + ': ' : '') + text + ' …' : ''; },
   merged(from, to){
     if (!from || !to || from === to || T.role === 'joiner' || T.own) return;
     const a = SESSIONMAP[from];
@@ -1366,7 +1465,15 @@ const handlers = {
   },
   session(){ SESSIONMAP = {}; MERGED = {}; },
   state(s){ if (s === 'reconnecting') setStatus('ElevenLabs dropped the line: joining it again…'); else if (s === 'listening') setStatus(''); },
-  fail(msg){ hint(msg, true); pause(true); }
+  fail(msg){
+    /* the free ear refused just after a refusal moved the talk to it: a phone may want a tap of its own to start it */
+    if (EAR_KIND === 'free' && FELL.at && Date.now() - FELL.at < 8000){
+      warn('r', upFirst(FELL.why) + '. Press to go on, heard free by this device: it wants a tap to start its own listening.');
+      pause(true); return;
+    }
+    hint(msg, true); pause(true);
+  },
+  refused(why){ fallBack(why); }
 };
 /* an ear hears for the talk it was started for: once that talk is left behind (deleted, or a new one started), what
    its ear still hands back in the moment after it stops belongs to no talk here, and is dropped */
@@ -1391,6 +1498,7 @@ async function record(){
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.WebSocket){ hint('This browser cannot send the microphone to ElevenLabs.', true); return; }
   } else if (!freeCtor()){ hint('This browser has no speech recognition of its own (Firefox has none): choose better, or open this page in Chrome or Safari.', true); return; }
   setGo('waking');
+  const mixedBefore = !!T.mixed;
   if (T.founded && T.quality && T.quality !== QUALITY) T.mixed = true;
   T.quality = QUALITY; EAR_KIND = QUALITY;
   if (!T.founded){
@@ -1410,11 +1518,22 @@ async function record(){
   EAR = QUALITY === 'better' ? PaidEar(key, heardFor(T)) : FreeEar(heardFor(T));
   try { await EAR.start(); }
   catch(e){
-    EAR = null; setGo(T.pausedAt ? 'paused' : 'off');
-    hint(/denied|not ?allowed|permission/i.test((e && (e.message || e.name)) || '') ? 'the microphone was refused: allow it for this site' : ((e && e.message) || 'it could not start listening'), true);
-    return;
+    const ear = EAR; EAR = null;
+    if (EAR_KIND === 'better' && ear) try { await ear.stop(); } catch(x){}     // the microphone it opened is let go
+    /* ElevenLabs refused at the start (THE EAR REFUSED): said plainly, and the press goes on with the free ear */
+    if (e && e.refused && EAR_KIND === 'better' && freeCtor()){
+      toFree(e.refused, mixedBefore);
+      EAR = FreeEar(heardFor(T));
+      try { await EAR.start(); } catch(x){ EAR = null; }
+    }
+    if (!EAR){
+      setGo(T.pausedAt ? 'paused' : 'off');
+      if (e && e.refused) warn('r', upFirst(e.refused) + '. ' + (freeCtor() ? 'Press again to record, heard free by this device.' : 'This browser has no speech recognition of its own: open this page in Chrome or Safari to record free, or give ElevenLabs a key with credits.'));
+      else hint(/denied|not ?allowed|permission/i.test((e && (e.message || e.name)) || '') ? 'the microphone was refused: allow it for this site' : ((e && e.message) || 'it could not start listening'), true);
+      return;
+    }
   }
-  REC = true; T.pausedAt = null; T.resumedAt = Date.now(); AUDIO_SINCE = Date.now();
+  REC = true; T.pausedAt = null; T.resumedAt = Date.now(); AUDIO_SINCE = Date.now(); HEARD_AT = Date.now(); warn('q', '');
   setGo('on'); wake(true); lawSoon(); stackSoon(); writeStack(); save(true); paintQuality();
 }
 async function pause(quiet){
@@ -1736,7 +1855,7 @@ $('go').onclick = () => {
 };
 document.querySelectorAll('.seg').forEach(b => b.onclick = () => {
   if (REC) return;
-  QUALITY = b.dataset.q; store.set('convo:quality', QUALITY);
+  QUALITY = b.dataset.q; store.set('convo:quality', QUALITY); warn('r', '');
   paintQuality(); paintVoices();
 });
 $('e-keep').onclick = async () => {
@@ -1791,7 +1910,7 @@ function leave(){
 }
 /* a new talk in the old one's place: the old one left as it stands (＋ new, or start a new talk), or gone (delete) */
 function freshTalk(){
-  leave(); beachWords().catch(() => {});
+  leave(); beachWords().catch(() => {}); warn('r', ''); warn('q', '');
   T = blankTalk(newWords()); sumsFor();
   try { history.replaceState(null, '', location.pathname + (FRAMED ? '?framed' : '')); } catch(e){}
   paintAll(); layout();
@@ -2720,8 +2839,9 @@ window.convoHand = {
 (async function arrive(){
   if (window.siteDoors && !FRAMED) siteDoors({ here: 'convo', site: true });
   if (FRAMED) $('c-foot').hidden = true;     // out of sight in the page that frames it, which has its own way to /meet-scan-talk
-  const asked = wordsOf(new URLSearchParams(location.search).get('talk') || '');
-  const fam = asked ? 'convo:' + asked : store.get('convo:current');
+  const qs = new URLSearchParams(location.search), asked = wordsOf(qs.get('talk') || '');
+  /* ?new, from the sea's talk ring when this device's talk was left on an earlier day: a new talk, that one kept under talks ▾ */
+  const fam = asked ? 'convo:' + asked : qs.has('new') ? '' : store.get('convo:current');
   S = blankSums();
   if (window.siteKeys) await siteKeys.ready().catch(() => {});
   if (SHELL.name) readShell().then(() => { paintTalks(); if (!$('set-back').classList.contains('hidden')) paintSettings(); }, () => {});
@@ -2735,6 +2855,7 @@ window.convoHand = {
     }
   }
   T = blankTalk(newWords());
+  if (qs.has('new')) try { history.replaceState(null, '', location.pathname + (FRAMED ? '?framed' : '')); } catch(e){}
   beachWords().catch(() => {});      // the words a key is made of, ready before the first press
   setGo('off'); paintAll();
 })();
