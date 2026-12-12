@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en" data-words="few">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How are you listening?</title>
+<meta name="claude:search" content="A one-screen tool to mark, during a real conversation, how you are listening (to the words, the thinking, the feeling or with the body), the room's state as C, B or A, where you stand with the one speaking, how together you feel and how your group stands against outside pressure. Big buttons round a ring, sliders, and a trail of your marks kept on your own device, with a switch to show the words. Like a mood tracker or a meeting check-in.">
+<meta name="description" content="The State Stack's three lines, magnified for a live conversation: how you are listening, where you stand with the one speaking, the room's state, how together you feel, and how your group stands against what presses on it. Kept on your own device.">
+<meta property="og:title" content="How are you listening?">
+<meta property="og:description" content="Mark, as it happens, how you are listening, where you stand and how the room is: the State Stack, magnified for a live conversation.">
+<link rel="icon" href="/assets/torus.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#E2EBEA,#12282F);--ink:light-dark(#16303A,#E2EDEB);--soft:light-dark(#4A6570,#A5BDBF);--line:light-dark(#B5C7C7,#2F4C54);--sea:light-dark(#23797d,#7fe3d8);--gold:light-dark(#a06e0c,#f2c86e);--foam:light-dark(#F4F8F6,#173A43);--plate:light-dark(#EEF3F1,#0D2127);
+--q1:light-dark(#b5584a,#e08a7c);--q2:light-dark(#a07a2a,#d6b062);--q3:light-dark(#4f8a5e,#84c194);--q4:light-dark(#4f6fa0,#8aa8dc);
+--w1:light-dark(#edd2cc,#4a2a24);--w2:light-dark(#e8dcc1,#43381f);--w3:light-dark(#d0e3d4,#24402c);--w4:light-dark(#d0d9e7,#243349);
+--sc:light-dark(#5d6b78,#9fb0bf);--sb:light-dark(#23797d,#7fe3d8);--sa:light-dark(#b07a10,#f2c86e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html:not([data-words=all]),html:not([data-words=all]) body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Newsreader,Georgia,serif;overflow-x:clip}
+a{color:var(--sea)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,[role=button]:focus-visible,summary:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+.app{display:flex;flex-direction:column;height:100dvh;padding:0 10px 10px}
+html[data-words=all] .app{height:auto;min-height:100dvh}
+.bar{flex:none;display:flex;align-items:center;gap:8px;padding:8px 2px;min-height:52px}
+.who{flex:1;display:flex;align-items:center;gap:8px;font-style:italic;font-size:15px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who b{color:var(--ink);font-weight:500}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--line);transition:background .3s}
+.dot.on{background:var(--sea)}
+.bar>button{flex:none;font-style:italic;font-size:15px;min-height:40px;padding:4px 12px;border-radius:12px;border:1px solid var(--line);background:var(--foam);cursor:pointer}
+@media (max-width:480px){.bar>button{font-size:14px;padding:4px 8px;min-height:44px}.who{font-size:14px;gap:6px}}
+.stage{flex:1;min-height:0;display:grid;gap:10px;grid-template-columns:1fr 1fr;grid-template-rows:2.5fr 1fr 1.25fr 1.15fr;grid-template-areas:"l l" "r r" "p p" "t o"}
+.stage.wide{grid-template-columns:1.2fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr;grid-template-areas:"l r r" "l p p" "l t o"}
+html[data-words=all] .stage{grid-template-rows:auto;grid-auto-rows:auto}
+.plate{position:relative;min-height:0;border-radius:18px;background:var(--plate);border:1px solid var(--line);padding:clamp(8px,1.6vmin,16px);display:flex;flex-direction:column;gap:clamp(4px,1vmin,10px);overflow:hidden}
+html[data-words=all] .plate{overflow:visible}
+.plate h2{margin:0;font-style:italic;font-weight:400;font-size:clamp(1rem,3.4vmin,1.7rem);line-height:1.1;display:flex;justify-content:space-between;gap:8px}
+.plate h2 small{font-size:.62em;color:var(--soft);align-self:center}
+.st{margin:0;font-style:italic;font-size:clamp(.85rem,2.4vmin,1.05rem);color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-words-part]{display:none}
+html[data-words=all] [data-words-part]{display:block}
+.wp{margin:0;font-size:15px;color:var(--soft);max-width:60ch}
+#pl-l{grid-area:l}#pl-r{grid-area:r}#pl-p{grid-area:p}#pl-t{grid-area:t}#pl-o{grid-area:o}
+.ringbox{flex:1;min-height:0;display:grid;place-items:center}
+html[data-words=all] .ringbox{min-height:300px}
+#ring{width:100%;height:100%;max-height:100%;display:block}
+#ring .arc{cursor:pointer;stroke-width:.012;transition:fill .25s}
+#ring .arc:hover{filter:brightness(.97)}
+#ring .lab{font-style:italic;font-size:.13px;pointer-events:none;text-anchor:middle;dominant-baseline:middle}
+#ring .cen{font-style:italic;pointer-events:none;text-anchor:middle;dominant-baseline:middle;fill:var(--ink)}
+#ring .side{font-style:italic;font-size:.075px;fill:var(--soft);pointer-events:none;text-anchor:middle}
+.trail{flex:none;display:flex;gap:4px;align-items:center;min-height:12px;overflow:hidden}
+.trail i{flex:none;width:9px;height:9px;border-radius:50%}
+.seg{display:flex;gap:6px;flex:1;min-height:0}
+.seg button{flex:1;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--foam);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:clamp(1rem,3.4vmin,1.6rem);font-style:italic;line-height:1.05;padding:2px 4px}
+.seg button small{font-size:.58em;color:var(--soft)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg button[aria-pressed=true] small{color:inherit;opacity:.8}
+#room button[data-v=C][aria-pressed=true]{background:var(--sc);border-color:var(--sc)}
+#room button[data-v=B][aria-pressed=true]{background:var(--sb);border-color:var(--sb)}
+#room button[data-v=A][aria-pressed=true]{background:var(--sa);border-color:var(--sa)}
+.pair{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:stretch}
+.pair>span{align-self:center;font-style:italic;color:var(--soft);font-size:clamp(.85rem,2.4vmin,1.05rem)}
+.pair .seg button{font-size:clamp(.9rem,2.8vmin,1.3rem)}
+.sl{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.sl input{width:100%;accent-color:var(--sea);min-height:44px;margin:0}
+.ends{display:flex;justify-content:space-between;font-style:italic;font-size:clamp(.75rem,2.1vmin,.95rem);color:var(--soft)}
+.grp{align-self:flex-start;min-height:36px;padding:2px 12px;border-radius:12px;border:1px solid var(--line);background:var(--foam);cursor:pointer;font-style:italic;font-size:clamp(.8rem,2.2vmin,1rem)}
+.grp[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.deep{max-width:860px;margin:14px auto 0;padding:0 4px}
+.deep details{border-top:1px solid var(--line);padding:2px 0}
+.deep details:last-child{border-bottom:1px solid var(--line)}
+.deep summary{cursor:pointer;font-style:italic;font-size:18px;min-height:44px;display:flex;align-items:center}
+.deep p,.deep li{max-width:68ch}
+.deep ol{padding-left:22px;font-variant-numeric:tabular-nums}
+.hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:min(92vw,520px);padding:10px 16px;border-radius:14px;background:var(--ink);color:var(--bg);font-style:italic;font-size:15px;opacity:0;pointer-events:none;transition:opacity .3s;z-index:5;text-align:center}
+.hint.on{opacity:1}
+</style>
+</head>
+<body data-beach-button="off">
+<div class="app" id="app">
+ <div class="bar"><span class="who"><i class="dot" id="dot"></i><b>listening</b> · <span id="state">kept on this device</span></span><button id="btn-words" data-words-switch aria-pressed="false">words</button><button id="cp">copy</button><button id="clr">new talk</button></div>
+ <main class="stage" id="stage">
+  <section class="plate" id="pl-l" aria-labelledby="h-l">
+   <h2 id="h-l">I’m listening <small id="since"></small></h2>
+   <div class="ringbox"><svg id="ring" viewBox="-1.32 -1.18 2.64 2.36" role="group" aria-label="How I am listening: four buttons round a ring"></svg></div>
+   <div class="trail" id="trail" aria-hidden="true"></div>
+   <p class="wp" data-words-part>Tap where your listening is now, and again whenever it moves: to <b>the words</b> being said, to <b>the thinking</b> behind them, to <b>the feeling</b> or values in them, or <b>with the body</b>: the voice, the rhythm, the presence. Above the gold line is what you know you are doing; below it, what happens before you know it. The dots beneath are your listening so far, oldest first.</p>
+  </section>
+  <section class="plate" id="pl-r" aria-labelledby="h-r">
+   <h2 id="h-r">the room</h2>
+   <div class="seg" id="room"><button data-v="C" aria-pressed="false">C<small>held</small></button><button data-v="B" aria-pressed="false">B<small>in groups</small></button><button data-v="A" aria-pressed="false">A<small>together</small></button></div>
+   <p class="st" id="st-r">not marked</p>
+   <p class="wp" data-words-part>The state of the whole room, as you feel it. C: held from the top, one voice sets the pace and the rest are placed for or against it. B: in groups, each with its own rhythm, not joined up. A: flowing together, with nobody holding it. Everyone in the room has their own reading; the room has a state of its own.</p>
+  </section>
+  <section class="plate" id="pl-p" aria-labelledby="h-p">
+   <h2 id="h-p">with the one speaking</h2>
+   <div class="pair"><span>me</span><div class="seg" id="me"><button data-v="above" aria-pressed="false">above</button><button data-v="beside" aria-pressed="false">beside</button><button data-v="below" aria-pressed="false">below</button></div><span>them</span><div class="seg" id="them"><button data-v="above" aria-pressed="false">above</button><button data-v="beside" aria-pressed="false">beside</button><button data-v="below" aria-pressed="false">below</button></div></div>
+   <p class="st" id="st-p">not marked</p>
+   <p class="wp" data-words-part>Where you stand with whoever is speaking now: above them (I am more than you), beside them (I am equal to you) or below them (I am less than you); and where they put themselves with you. The pair is what happens, and it is named: peers, competition, command, or a distance open to fellowship.</p>
+  </section>
+  <section class="plate" id="pl-t" aria-labelledby="h-t">
+   <h2 id="h-t">together</h2>
+   <div class="sl"><input id="tog" type="range" min="0" max="100" step="1" value="50" aria-label="How together I feel, from alone to together"><div class="ends"><span>alone</span><span>together</span></div></div>
+   <button class="grp" id="grp" aria-pressed="false">we’re a group</button>
+   <p class="st" id="st-t">not marked</p>
+   <p class="wp" data-words-part>How together you feel, not what you think. The button is the belief, the slider the feeling: you can believe you are a group and still feel alone in it.</p>
+  </section>
+  <section class="plate" id="pl-o" aria-labelledby="h-o">
+   <h2 id="h-o">against outside</h2>
+   <div class="sl"><input id="out" type="range" min="0" max="100" step="1" value="50" aria-label="How our group stands against outside pressure, from pressed to shaping it"><div class="ends"><span>pressed</span><span>holding</span><span>shaping</span></div></div>
+   <p class="st" id="st-o">not marked</p>
+   <p class="wp" data-words-part>How your group stands against what presses on it from outside, the organisation, the economy, the world: pressed by it, holding its own, or shaping its part of it.</p>
+  </section>
+ </main>
+ <div class="deep" data-words-part>
+  <details id="dd-what"><summary>What this is</summary><p>The State Stack asks each person in a meeting where they stand on three lines, from C through B to A: social, relational power and psychological. This page opens each line for a live conversation. The psychological line becomes how you are listening, the four quadrants of a moment from Fulcrum Volume −1: the words (4), the thinking behind them (3), the feeling or values in them (2), the body (1). The relational line becomes where you stand with the one speaking, after power-with. The social line becomes how your group stands against what presses on it. Beside them stand the room's state as you feel it, and how together you feel, kept apart from whether you would say you are a group.</p></details>
+  <details id="dd-try"><summary>How to use it in a conversation</summary><p>Glance at it now and then. Where is your listening? Then look at the one speaking, and the one listening to them: where is theirs? Are they taking the words, the thinking, the feeling, or are they with you in the body? What each says next tells you whether you read them right. The film that leads here is <a href="/animations/the-minds-eye">The mind's eye</a>.</p></details>
+  <details id="dd-kept"><summary>What is kept, and where</summary><p>Only on this device, in this browser: every mark with its time. Nothing is sent anywhere. 'New talk' clears it. A version in which a group sees each other's marks live, beside the State Stack's big screen, is the next step, at David Pinto's word.</p></details>
+  <details id="dd-log"><summary>Your marks</summary><ol id="log"></ol><p id="logempty">No marks yet.</p></details>
+  <details id="dd-from"><summary>Where it comes from</summary><p><a href="/stack">The State Stack</a> · <a href="/abc-state">ABC State</a> · <a href="/power-with">power-with</a> · <a href="/animations/smoke-ring-of-now">Smoke Ring of Now</a>, where the four quadrants turn · <a href="/animations/the-minds-eye">The mind's eye</a>, XQ film four.</p></details>
+ </div>
+ <div class="hint" id="hint" role="status"></div>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'listening:v1', OPEN = 'listening:open';
+const Q = [null, {k: 'body', n: 'with the body', c: 'q1', w: 'w1', a0: 270}, {k: 'feeling', n: 'to the feeling', c: 'q2', w: 'w2', a0: 180}, {k: 'thinking', n: 'to the thinking', c: 'q3', w: 'w3', a0: 90}, {k: 'words', n: 'to the words', c: 'q4', w: 'w4', a0: 0}];
+const ROOM = {C: 'C, held from the top', B: 'B, in groups', A: 'A, flowing together'};
+const PAIR = {
+ 'above above': 'competition: each above the other', 'below below': 'a distance, open to fellowship', 'beside beside': 'peers: I = you',
+ 'above below': 'command: you lead, they defer', 'below above': 'command: they lead, you defer',
+ 'above beside': 'you lean over a peer', 'below beside': 'you defer to a peer', 'beside above': 'they lean over you', 'beside below': 'they defer to you, met level'};
+let log = [];
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.log)) log = s.log; } catch (_) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({log})); } catch (_) {} };
+const last = k => { for (let i = log.length - 1; i >= 0; i--) if (log[i].k === k) return log[i]; return null; };
+const hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'now' : m === 1 ? 'a minute ago' : m < 60 ? m + ' minutes ago' : 'at ' + hm(t); };
+let hintTO = 0;
+function hint(s){ const h = $('hint'); h.textContent = s; h.classList.add('on'); clearTimeout(hintTO); hintTO = setTimeout(() => h.classList.remove('on'), 2600); }
+function mark(k, v){ log.push({t: Date.now(), k, v}); save(); const d = $('dot'); d.classList.add('on'); setTimeout(() => d.classList.remove('on'), 600); render(); }
+
+// the ring: four buttons, the moment's quadrants, the horizon between what you know and what comes before
+const NS = 'http://www.w3.org/2000/svg', ring = $('ring');
+const P = (r, a) => [r * Math.cos(a * Math.PI / 180), -r * Math.sin(a * Math.PI / 180)];
+function sector(a0, a1, r0, r1){ const [x0, y0] = P(r1, a0), [x1, y1] = P(r1, a1), [x2, y2] = P(r0, a1), [x3, y3] = P(r0, a0); return `M${x0} ${y0}A${r1} ${r1} 0 0 0 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 0 1 ${x3} ${y3}Z`; }
+const arcs = {};
+for (let q = 1; q <= 4; q++){
+ const d = Q[q], el = document.createElementNS(NS, 'path');
+ el.setAttribute('d', sector(d.a0 + 1.6, d.a0 + 90 - 1.6, .56, 1)); el.setAttribute('class', 'arc'); el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0');
+ el.setAttribute('aria-label', 'I am listening ' + d.n + ' (quadrant ' + q + ')'); el.setAttribute('aria-pressed', 'false');
+ const go = () => { mark('listen', q); hint('Listening ' + d.n + '.'); };
+ el.addEventListener('click', go); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
+ ring.appendChild(el); arcs[q] = el;
+ const [lx, ly] = P(.78, d.a0 + 45), t = document.createElementNS(NS, 'text');
+ t.setAttribute('x', lx); t.setAttribute('y', ly); t.setAttribute('class', 'lab'); t.textContent = d.k; ring.appendChild(t); d.lab = t;
+}
+const hz = document.createElementNS(NS, 'line'); hz.setAttribute('x1', -1.22); hz.setAttribute('x2', 1.22); hz.setAttribute('y1', 0); hz.setAttribute('y2', 0); hz.setAttribute('stroke-width', '.012'); hz.setAttribute('pointer-events', 'none'); ring.appendChild(hz);
+const up = document.createElementNS(NS, 'text'); up.setAttribute('x', 0); up.setAttribute('y', -1.07); up.setAttribute('class', 'side'); up.textContent = 'aware'; ring.appendChild(up);
+const dn = document.createElementNS(NS, 'text'); dn.setAttribute('x', 0); dn.setAttribute('y', 1.12); dn.setAttribute('class', 'side'); dn.textContent = 'before I know it'; ring.appendChild(dn);
+const c1 = document.createElementNS(NS, 'text'); c1.setAttribute('x', 0); c1.setAttribute('y', -.06); c1.setAttribute('class', 'cen'); c1.setAttribute('font-size', '.12'); ring.appendChild(c1);
+const c2 = document.createElementNS(NS, 'text'); c2.setAttribute('x', 0); c2.setAttribute('y', .12); c2.setAttribute('class', 'cen'); c2.setAttribute('font-size', '.075'); c2.style.fill = 'var(--soft)'; ring.appendChild(c2);
+
+function segs(id, k){ $(id).querySelectorAll('button').forEach(b => b.addEventListener('click', () => { mark(k, b.dataset.v); })); }
+segs('room', 'room'); segs('me', 'me'); segs('them', 'them');
+$('tog').addEventListener('change', e => mark('tog', +e.target.value));
+$('out').addEventListener('change', e => mark('out', +e.target.value));
+$('grp').addEventListener('click', () => { const l = last('grp'); mark('grp', !(l && l.v)); });
+const togWord = v => v < 20 ? 'alone' : v < 45 ? 'apart' : v < 60 ? 'in between' : v < 85 ? 'together' : 'as one';
+const outWord = v => v < 30 ? 'pressed by it' : v < 70 ? 'holding our own' : 'shaping our part of it';
+
+function render(){
+ const L = last('listen');
+ for (let q = 1; q <= 4; q++){ const on = L && L.v === q, d = Q[q]; arcs[q].style.fill = on ? 'var(--' + d.c + ')' : 'var(--' + d.w + ')'; arcs[q].style.stroke = 'var(--' + d.c + ')'; arcs[q].setAttribute('aria-pressed', String(!!on)); d.lab.style.fill = on ? 'var(--bg)' : 'var(--' + d.c + ')'; }
+ hz.setAttribute('stroke', 'var(--gold)');
+ c1.textContent = L ? Q[L.v].n : 'tap where it is'; c2.textContent = L ? ago(L.t) : 'now';
+ $('since').textContent = log.length ? 'since ' + hm(log[0].t) : '';
+ const tr = $('trail'); tr.innerHTML = '';
+ log.filter(e => e.k === 'listen').slice(-40).forEach(e => { const i = document.createElement('i'); i.style.background = 'var(--' + Q[e.v].c + ')'; i.title = hm(e.t) + ' ' + Q[e.v].n; tr.appendChild(i); });
+ const R = last('room'); $('room').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(!!R && R.v === b.dataset.v))); $('st-r').textContent = R ? ROOM[R.v] + ', ' + ago(R.t) : 'not marked';
+ const me = last('me'), th = last('them');
+ $('me').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(!!me && me.v === b.dataset.v)));
+ $('them').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(!!th && th.v === b.dataset.v)));
+ $('st-p').textContent = me && th ? PAIR[me.v + ' ' + th.v] : me ? 'you: ' + me.v + '; them: not marked' : th ? 'them: ' + th.v + '; you: not marked' : 'not marked';
+ const T = last('tog'), G = last('grp');
+ if (T) $('tog').value = T.v;
+ $('grp').setAttribute('aria-pressed', String(!!(G && G.v)));
+ $('st-t').textContent = T ? (G && G.v && T.v < 45 ? 'a group you believe in, felt ' + togWord(T.v) : 'feeling ' + togWord(T.v)) : (G && G.v ? 'a group, the feeling not marked' : 'not marked');
+ const O = last('out'); if (O) $('out').value = O.v; $('st-o').textContent = O ? outWord(O.v) : 'not marked';
+ $('state').textContent = (log.length ? log.length + (log.length === 1 ? ' mark' : ' marks') + ', ' : '') + (innerWidth < 480 && log.length ? 'this device' : 'kept on this device');
+ const ol = $('log'); ol.innerHTML = '';
+ log.slice().reverse().forEach(e => { const li = document.createElement('li'); li.textContent = hm(e.t) + '  ' + words(e); ol.appendChild(li); });
+ $('logempty').style.display = log.length ? 'none' : '';
+}
+function words(e){
+ if (e.k === 'listen') return 'listening ' + Q[e.v].n;
+ if (e.k === 'room') return 'the room: ' + ROOM[e.v];
+ if (e.k === 'me') return 'me with the one speaking: ' + e.v;
+ if (e.k === 'them') return 'them with me: ' + e.v;
+ if (e.k === 'tog') return 'together: ' + e.v + '/100, ' + togWord(e.v);
+ if (e.k === 'grp') return e.v ? 'we are a group: yes' : 'we are a group: not marked';
+ if (e.k === 'out') return 'against outside: ' + e.v + '/100, ' + outWord(e.v);
+ return '';
+}
+function summary(){
+ if (!log.length) return '';
+ const d = new Date(log[0].t);
+ const head = 'How I was listening, ' + d.toLocaleDateString(undefined, {day: 'numeric', month: 'long', year: 'numeric'}) + ', ' + hm(log[0].t) + ' to ' + hm(log[log.length - 1].t);
+ const now = ['listen', 'room', 'me', 'them', 'tog', 'grp', 'out'].map(k => last(k)).filter(Boolean).map(words).join('; ');
+ return head + '\n\nWhere I ended: ' + now + '.\n\n' + log.map(e => hm(e.t) + '  ' + words(e)).join('\n');
+}
+$('cp').addEventListener('click', async () => { const s = summary(); if (!s){ hint('Nothing marked yet.'); return; } try { await navigator.clipboard.writeText(s); hint('Copied: your marks, as text.'); } catch (_) { hint('Copy was refused here: open Your marks, under the words.'); } });
+let clrArm = 0;
+$('clr').addEventListener('click', () => { if (!log.length){ hint('A new talk: nothing to clear.'); return; } if (Date.now() - clrArm < 3200){ log = []; save(); render(); hint('Cleared. A new talk.'); clrArm = 0; } else { clrArm = Date.now(); hint('Tap “new talk” again to clear your marks.'); } });
+// the words: the site's one switch where theme.js stands, this page's own where it does not
+$('btn-words').addEventListener('click', () => {
+ if (window.siteWords && document.documentElement.hasAttribute('data-words-site')) return;
+ const on = document.documentElement.getAttribute('data-words') === 'all';
+ document.documentElement.setAttribute('data-words', on ? 'few' : 'all'); $('btn-words').setAttribute('aria-pressed', String(!on)); layout();
+});
+let open = {}; try { open = JSON.parse(localStorage.getItem(OPEN) || '{}') || {}; } catch (_) {}
+document.querySelectorAll('.deep details').forEach(d => { if (open[d.id]) d.open = true; d.addEventListener('toggle', () => { open[d.id] = d.open; try { localStorage.setItem(OPEN, JSON.stringify(open)); } catch (_) {} }); });
+function layout(){ const s = $('stage'), r = s.getBoundingClientRect(); s.classList.toggle('wide', r.width >= r.height * 1.05 || (document.documentElement.getAttribute('data-words') === 'all' && innerWidth >= 900)); }
+const ro = new ResizeObserver(layout); ro.observe($('stage')); layout();
+new MutationObserver(layout).observe(document.documentElement, {attributes: true, attributeFilter: ['data-words']});
+render(); setInterval(render, 30000);
+}
+</script>
+<script src="/theme.js" defer></script>
+</body>
+</html>

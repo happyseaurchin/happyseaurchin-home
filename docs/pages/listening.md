@@ -1,0 +1,15 @@
+# `listening.html`
+
+How are you listening? (12 Dec 2026, lane minds-eye.1), at `/listening`: a low-word tool (`ways:low-word`) for a live conversation, the State Stack's three lines (`/stack`) magnified as David asked that afternoon ('a tool to accompany state-stack with quadrants on how a person is listening, perhaps a magnification in the psychological evaluation slider … power dynamics evaluation in relational … and sense of empowerment of group against global … conditions'). The last step of The mind's eye (`animations-the-minds-eye.md`) opens it. One screen, five plates dividing it:
+
+- **I'm listening**: the moment's ring as four buttons, the quadrants of Fulcrum Volume −1 as Smoke Ring of Now draws them: words (4, top right), thinking (3), feeling (2), body (1); the gold horizon between 'aware' and 'before I know it'; the centre says where you are and since when; a trail of dots beneath, your listening so far. The psychological line, magnified.
+- **the room**: C held, B in groups, A together, the room's state as you feel it.
+- **with the one speaking**: me above, beside or below, and them the same; the pair named after power-with 1.1 (competition, a distance open to fellowship, peers, command either way, and the mixed cells). The relational power line, magnified.
+- **together**: a slider from alone to together, the feeling, and a button, *we're a group*, the belief; with the belief and a low feeling the line says so ('a group you believe in, felt apart').
+- **against outside**: a slider from pressed through holding to shaping, the group against what presses on it from outside. The social line, magnified.
+
+The bar: the name and its state ('10 marks, kept on this device'), and three buttons, *words* (`data-words-switch`, standing down where the site's switch stands), *copy* (the marks as text) and *new talk* (clears, on a second tap within three seconds); `theme.js` gathers them behind 'options ▾'. With the words shown each plate carries a line or two and five drop-downs follow: what this is, how to use it in a conversation, what is kept and where, your marks (the log, newest first), and where it comes from. Re-lays by the stage's own aspect (wide when it is wider than tall). Kept only in the browser: `localStorage` `listening:v1` (`{log: [{t, k, v}]}`, k one of listen, room, me, them, tog, grp, out) and `listening:open` (the drop-downs opened); reads and writes nothing on the beach.
+
+**Checked** in headless Chromium at 390 by 844 and 1280 by 800, light and dark, with and without `theme.js`, words closed and open: closed, `scrollHeight` equals `innerHeight` and nothing is wider than the screen; options gathered where `theme.js` stands; every plate marked and its line read back; no script error.
+
+**Next, at David's word.** A room in which a group sees each other's marks live, beside the State Stack's big screen (a family on the beach, or the State Stack's own entries carrying these readings), and reading how the others are listening as well as oneself, which David set aside for later. Not yet up: on the branch `claude/serene-ritchie-hdcym2`, not in the sitemap or the go menu.
