@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en" data-words="few">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In sync</title>
+<meta name="claude:search" content="A one-screen tool to play with being in sync: people as spheres of mind with four shells (sense, perception, thought, words) side by side in time, each leaving a wave behind it; tap a person to choose where they listen from and whether they are with, against or apart; drag their moment round by hand and let go; heeding, tempo, synthesis and nobody leads; a shared mirror shows everyone's moment on one circle; spheres collapse into one when in step at the feeling and separate when against. Like an interactive coupled-oscillator toy.">
+<meta name="description" content="Tap people into step, out of it, for or against: spheres of mind side by side in time, their trails, a shared mirror, and the collapse into one sphere. Kept on your own device.">
+<meta property="og:title" content="In sync">
+<meta property="og:description" content="Put people in step or out of it with your own hands: with, against or apart, at the words, the thinking, the feeling or the body.">
+<meta property="og:image" content="https://happyseaurchin.com/animations/in-sync.jpg">
+<link rel="icon" href="/assets/torus.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#E2EBEA,#12282F);--ink:light-dark(#16303A,#E2EDEB);--soft:light-dark(#4A6570,#A5BDBF);--line:light-dark(#B5C7C7,#2F4C54);--sea:light-dark(#23797d,#7fe3d8);--gold:light-dark(#a06e0c,#f2c86e);--foam:light-dark(#F4F8F6,#173A43);--plate:light-dark(#EEF3F1,#0D2127);
+--p1:light-dark(#C0577A,#E79AB4);--p2:light-dark(#3C6E9E,#8FB6E0);--p3:light-dark(#6B8A3A,#AFC77A);--p4:light-dark(#B8643F,#E3A07E);--p5:light-dark(#2F8578,#7CCBC0);--p6:light-dark(#7d5aa6,#c4a8ea);--p7:light-dark(#8a7a3a,#d8c98a);
+--q1:light-dark(#b5584a,#e08a7c);--q2:light-dark(#a07a2a,#d6b062);--q3:light-dark(#4f8a5e,#84c194);--q4:light-dark(#4f6fa0,#8aa8dc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html:not([data-words=all]),html:not([data-words=all]) body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Newsreader,Georgia,serif;overflow-x:clip}
+a{color:var(--sea)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+.app{display:flex;flex-direction:column;height:100dvh;padding:0 10px 10px}
+html[data-words=all] .app{height:auto;min-height:100dvh}
+.bar{flex:none;display:flex;align-items:center;gap:8px;padding:8px 2px;min-height:52px}
+.who{flex:1;display:flex;align-items:center;gap:8px;font-style:italic;font-size:15px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who b{color:var(--ink);font-weight:500}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--line);transition:background .3s}
+.dot.on{background:var(--sea)}
+.bar>button{flex:none;font-style:italic;font-size:15px;min-height:44px;padding:4px 12px;border-radius:12px;border:1px solid var(--line);background:var(--foam);cursor:pointer}
+@media (max-width:480px){.bar>button{font-size:14px;padding:4px 8px}.who{font-size:14px;gap:6px}}
+.stage{flex:1;min-height:0;display:grid;gap:8px;grid-template-columns:1fr 1fr;grid-template-rows:2fr 1.4fr 1.35fr;grid-template-areas:"r r" "m g" "p p"}
+.stage.wide{grid-template-columns:1.55fr 1fr 1fr;grid-template-rows:1fr 1fr;grid-template-areas:"r m g" "r p p"}
+html[data-words=all] .stage{grid-template-rows:auto;grid-auto-rows:auto}
+.plate{position:relative;min-height:0;border-radius:18px;background:var(--plate);border:1px solid var(--line);padding:clamp(8px,1.4vmin,14px);display:flex;flex-direction:column;gap:clamp(4px,.8vmin,8px);overflow:hidden}
+html[data-words=all] .plate{overflow:visible}
+.plate h2{flex:none;margin:0;font-style:italic;font-weight:400;font-size:clamp(1rem,3vmin,1.45rem);line-height:1.1;display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+.plate h2 .tag{margin-left:auto;font-size:.62em;color:var(--soft);overflow:hidden;text-overflow:ellipsis}
+#pl-r{grid-area:r}#pl-m{grid-area:m}#pl-g{grid-area:g}#pl-p{grid-area:p}
+.cv{flex:1;min-height:0;position:relative}
+.cv canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer;display:block}
+html[data-words=all] #pl-r .cv{min-height:320px}
+html[data-words=all] #pl-m .cv{min-height:220px}
+[data-words-part]{display:none}
+html[data-words=all] [data-words-part]{display:block}
+.wp{margin:0;font-size:15px;color:var(--soft);max-width:62ch}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row button{flex:none;font-style:italic;font-size:clamp(13px,2.2vmin,15px);min-height:44px;padding:4px 11px;border-radius:12px;border:1px solid var(--line);background:var(--foam);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.row button[aria-pressed=true]{border:2px solid var(--sea);background:color-mix(in srgb,var(--sea) 20%,var(--foam))}
+.row button:disabled{opacity:.4;cursor:default}
+.row .sw{width:11px;height:11px;border-radius:50%;display:inline-block}
+.row .lb{font-style:italic;font-size:14px;color:var(--soft);flex:none}
+.sl{display:flex;align-items:center;gap:8px;font-style:italic;font-size:clamp(13px,2.2vmin,15px);color:var(--soft)}
+.sl span{flex:none;min-width:4.6em}
+.sl input{flex:1;accent-color:var(--sea);min-height:40px}
+.gbody{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly;gap:4px}
+.pbody{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly;gap:6px}
+.deep{max-width:860px;margin:14px auto 0;padding:0 4px}
+.deep details{border-top:1px solid var(--line);padding:2px 0}
+.deep details:last-child{border-bottom:1px solid var(--line)}
+.deep summary{cursor:pointer;font-style:italic;font-size:18px;min-height:44px;display:flex;align-items:center}
+.deep p{max-width:68ch}
+.hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:min(92vw,520px);padding:10px 16px;border-radius:14px;background:var(--foam);border:1px solid var(--line);box-shadow:0 4px 18px rgba(0,0,0,.18);color:var(--ink);font-style:italic;font-size:15px;opacity:0;pointer-events:none;transition:opacity .35s;z-index:20;text-align:center}
+.hint.on{opacity:1}
+</style>
+</head>
+<body data-beach-button="off">
+<div class="app" id="app">
+ <div class="bar"><span class="who"><i class="dot on" id="dot"></i><b>in sync</b> · <span id="state">…</span></span><button id="btn-words" data-words-switch aria-pressed="false">words</button><button id="pause" aria-pressed="false">pause</button><button id="reset">new room</button></div>
+ <main class="stage" id="stage">
+  <section class="plate" id="pl-r" aria-labelledby="h-r">
+   <h2 id="h-r">The room <span class="tag" id="frac"></span></h2>
+   <div class="cv"><canvas id="room" tabindex="0" aria-label="People as spheres of mind side by side, their moments turning, their trails behind them in time. Tap one to choose them; drag round one to turn their moment by hand."></canvas></div>
+   <p class="wp" data-words-part>Each sphere is a person, its rings the four shells: 1 sense, 2 perception, 3 thought, 4 words. The dot is where their moment is now, turning anticlockwise; the wave behind it is where it has been, time running back to the left. Tap a sphere to choose that person; drag round it to turn their moment by hand, then let go and watch what the others do.</p>
+  </section>
+  <section class="plate" id="pl-m" aria-labelledby="h-m">
+   <h2 id="h-m">The mirror <span class="tag" id="rr"></span></h2>
+   <div class="cv"><canvas id="mir" aria-label="Everyone's moment on one circle, with a gold arrow for the group"></canvas></div>
+   <p class="wp" data-words-part>Everyone's moment on one circle, each at the shell they listen from. The gold arrow is the group's: long when all turn together, short when they cancel out. Drag a mark round to move that person.</p>
+  </section>
+  <section class="plate" id="pl-g" aria-labelledby="h-g">
+   <h2 id="h-g">The group</h2>
+   <div class="gbody">
+    <label class="sl"><span>heeding</span><input id="heed" type="range" min="0" max="2.5" step="0.05" value="1.3"></label>
+    <label class="sl"><span>tempo</span><input id="tempo" type="range" min="0" max="1" step="0.01" value="0.3"></label>
+    <div class="row"><button id="syn" aria-pressed="false">synthesis</button><button id="nobody" aria-pressed="false">nobody leads</button></div>
+   </div>
+   <p class="wp" data-words-part>Heeding: how strongly the listeners follow. Tempo: how fast the moments turn; push it up and against can no longer hold, and falls into step. Synthesis: against held inside the one sphere, rather than pushed out. Nobody leads: the speaker heeds the others too.</p>
+  </section>
+  <section class="plate" id="pl-p" aria-labelledby="h-p">
+   <h2 id="h-p">Who <span class="tag" id="who"></span></h2>
+   <div class="pbody">
+    <div class="row" id="ppl"><button id="prev" aria-label="The person before">‹</button><button id="cur" aria-pressed="true"></button><button id="nxt" aria-label="The next person">›</button><span class="lb" id="count"></span><button id="less" aria-label="Take a person away">−</button><button id="more" aria-label="Add a person">+</button></div>
+    <div class="row" id="shells"><button data-sh="4" aria-pressed="false">4 words</button><button data-sh="3" aria-pressed="false">3 thought</button><button data-sh="2" aria-pressed="false">2 feeling</button><button data-sh="1" aria-pressed="false">1 body</button></div>
+    <div class="row" id="stances"><button data-st="with" aria-pressed="false">with</button><button data-st="against" aria-pressed="false">against</button><button data-st="apart" aria-pressed="false">apart</button><button id="speaks">speaks</button></div>
+   </div>
+   <p class="wp" data-words-part>Tap a sphere in the room or a mark in the mirror to choose a person, or step through with the arrows. Then choose the shell they listen from, and whether they are with the one speaking, against them, or apart, not heeding at all. Speaks makes them the one talking, in words, at shell 4. Plus and minus add and take away people, from two to seven.</p>
+  </section>
+ </main>
+ <div class="deep" data-words-part>
+  <details id="dd-shells"><summary>What happens at each shell</summary><p>In step at 4, the words, people share what is said and stay apart. In step at 3, attending to the thinking, they come closer. In step at 2, the feeling, or at 1, the body, they collapse into one sphere if they are with the speaker, and separate if they are against; with synthesis on, against is held inside the one sphere too, half a turn apart. Nobody moves until they are in step: the spheres come together only as fast as their moments do. This is David Pinto's description of being in sync, drawn as a model to be played with and argued with.</p></details>
+  <details id="dd-maths"><summary>The mathematics</summary><p>Each moment is a phase θ turning anticlockwise, e<sup>iθ</sup>: quadrant 1 sense, 2 perception, 3 thought, 4 words. A listener heeding the speaker turns at their own rate ω plus K·(−sin φ − 2b·sin 2φ), where φ is the difference between their phase and the speaker's and K is the heeding: Kuramoto's coupling (1975) with the second term Haken, Kelso and Bunz wrote for two hands keeping a rhythm (1985). With is φ = 0, against is φ = π; both hold while b stays above a quarter, and the tempo slider lowers b as it speeds the moments up, so past a point against falls into with, as the hands do. The gold arrow in the mirror is (1/n)·Σ e<sup>iθ</sup>: its length is how together the group is, from 0 to 1. Leading, a listener settles a small lag behind, sin⁻¹(Δω/K) for a difference in rate Δω.</p></details>
+  <details id="dd-from"><summary>Where it comes from</summary><p>From David Pinto's description of the sphere of mind on 12 December 2026, drawn first as a film, <a href="/animations/the-sphere-of-mind">The sphere of mind</a>, whose later steps this page puts in your hands, and the proposal <a href="/mirror-maths">Mathematics in the mirror</a>, seven instruments from one mind's forms to a room in step. Beside it: <a href="/tai-chi">tai chi, the mill</a>, where leading and following are learned in the body; <a href="/relational-fractions">I, you and we as whole fractions</a>; and <a href="/animations/smoke-ring-of-now">Smoke Ring of Now</a>, where the four quadrants turn.</p></details>
+  <details id="dd-kept"><summary>What is kept, and where</summary><p>Only on this device, in this browser: who is in the room, where each listens from and how, and the group's settings. Nothing is sent anywhere. New room starts again from five.</p></details>
+ </div>
+ <div class="hint" id="hint" role="status"></div>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'in-sync:v1', OPEN = 'in-sync:open', SEEN = 'in-sync:seen';
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TAU = Math.PI * 2, PI = Math.PI;
+const COL = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'], NAME = ['rose', 'blue', 'green', 'rust', 'teal', 'plum', 'sand'];
+const SW = ['body', 'feeling', 'thinking', 'words'], QN = ['sense', 'perception', 'thought', 'words'];
+const EPS = [0, .07, -.05, .09, -.08, .05, -.1];
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const wrap = a => ((a % TAU) + TAU) % TAU;
+const sgn = a => { const w = wrap(a); return w > PI ? w - TAU : w; };
+const RB = k => (k - .5) / 4;
+function fresh(){ return {n: 5, sp: 0, sel: 1, heed: 1.3, tempo: .3, syn: false, nob: false, ppl: [{sh: 4, st: 'with'}, {sh: 4, st: 'with'}, {sh: 3, st: 'with'}, {sh: 2, st: 'against'}, {sh: 2, st: 'with'}, {sh: 1, st: 'with'}, {sh: 3, st: 'apart'}]}; }
+function load(){ try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.ppl && s.ppl.length === 7 && s.n >= 2 && s.n <= 7) return s; } catch (_) {} return null; }
+let S = load() || fresh();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (_) {} };
+let hintTO = 0, lastHint = 0;
+function hint(s, force){ const now = performance.now(); if (!force && now - lastHint < 3500) return; lastHint = now; const h = $('hint'); h.textContent = s; h.classList.add('on'); clearTimeout(hintTO); hintTO = setTimeout(() => h.classList.remove('on'), 2600); }
+const probe = document.createElement('i'); probe.style.display = 'none'; document.body.appendChild(probe);
+const css = n => { probe.style.color = 'var(--' + n + ')'; return getComputedStyle(probe).color; };
+let C = {};
+function paint(){ C = {ink: css('ink'), soft: css('soft'), line: css('line'), gold: css('gold'), plate: css('plate'), sea: css('sea'), p: COL.map(css), q: [1, 2, 3, 4].map(k => css('q' + k))}; }
+paint();
+const mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', paint);
+new MutationObserver(paint).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+
+// ---- the moments: phases, their history, their lanes
+const th = [0, .3, -.4, PI + .2, .5, -.6, 1.9];
+const HN = 300, HZ = 30;
+const H = Array.from({length: 7}, () => ({y: new Float32Array(HN), a: new Float32Array(HN), r: new Float32Array(HN), n: 0}));
+const ly = Array.from({length: 7}, (_, j) => (j + .5) / 7), lr = S.ppl.map(p => RB(p.sh));
+let held = -1, running = !RM, sampT = 0, T = 0, settledAt = new Array(7).fill(0);
+const w0 = () => TAU / (5 - 3.4 * S.tempo), bOf = () => 1 - .95 * S.tempo;
+function stance(j){ if (S.ppl[j].st === 'apart') return 'apart'; return Math.abs(sgn(th[j] - th[S.sp])) < PI / 2 ? 'with' : 'against'; }
+function errOf(j){ const p = Math.abs(sgn(th[j] - th[S.sp])); return p < PI / 2 ? p : PI - p; }
+function dyn(dt){
+ const W = w0(), b = bOf(), K = S.heed, s = S.sp, d = [];
+ for (let j = 0; j < S.n; j++){
+  d[j] = W * (1 + EPS[j]);
+  if (j === s){
+   if (S.nob){ let sum = 0, c = 0; for (let k = 0; k < S.n; k++){ if (k === s || S.ppl[k].st === 'apart') continue; const ph = th[s] - th[k]; sum += -(Math.sin(ph) + 2 * b * Math.sin(2 * ph)); c++; } if (c) d[j] += K * sum / c; }
+   continue;
+  }
+  if (S.ppl[j].st === 'apart') continue;
+  const ph = th[j] - th[s];
+  d[j] += -K * (Math.sin(ph) + 2 * b * Math.sin(2 * ph));
+ }
+ for (let j = 0; j < S.n; j++) if (j !== held) th[j] += d[j] * dt;
+}
+// where each sphere wants to be: the collapse at the shells
+function slotOf(j){ const n = S.n, s = S.sp, mid = Math.floor(n / 2); if (j === s) return mid; const k = j < s ? j : j - 1; return k < mid ? k : k + 1; }
+const base = j => (slotOf(j) + .5) / S.n;
+function laneTargets(){
+ const n = S.n, s = S.sp, out = [];
+ for (let j = 0; j < n; j++){
+  if (j === s){ out[j] = base(s); continue; }
+  const p = S.ppl[j], st = stance(j), e = errOf(j), q = p.st === 'apart' ? 0 : clamp(1 - e / .45, 0, 1), d = base(j) - base(s);
+  let y = base(j);
+  if (p.sh === 3) y = base(s) + d * (1 - .45 * q);
+  else if (p.sh <= 2){
+   if (st === 'with' || S.syn) y = base(s) + d * (1 - q);
+   else { const edge = d < 0 ? .03 : .97; y = base(j) + (edge - base(j)) * q; }
+  }
+  out[j] = y;
+ }
+ return out;
+}
+function sample(){
+ for (let j = 0; j < 7; j++){ const h = H[j]; h.y.copyWithin(1, 0); h.a.copyWithin(1, 0); h.r.copyWithin(1, 0); h.y[0] = ly[j]; h.a[0] = th[j]; h.r[0] = lr[j]; h.n = Math.min(HN, h.n + 1); }
+}
+
+// ---- the canvases
+const room = $('room'), rx = room.getContext('2d'), mir = $('mir'), mx = mir.getContext('2d');
+function fit(cv){ const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2); if (!w || !h) return null; const W = Math.round(w * dpr), Hh = Math.round(h * dpr); if (cv.width !== W || cv.height !== Hh){ cv.width = W; cv.height = Hh; } return {w, h, dpr}; }
+let geo = {r: 20, xn: 100, pad: 30, h: 100, w: 100};
+function drawRoom(){
+ const f = fit(room); if (!f) return;
+ const {w, h, dpr} = f, c = rx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+ const n = S.n, r = Math.max(12, Math.min(h / n * .44, w * .12, 64)), pad = r + 6, xn = w - r - 12, x0 = xn - r - 10, v = Math.max(20, (x0 - 10) / 8);
+ geo = {r, xn, pad, h, w};
+ const Y = fy => pad + fy * (h - 2 * pad);
+ c.strokeStyle = C.line; c.lineWidth = 1; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(xn, 4); c.lineTo(xn, h - 4); c.stroke(); c.setLineDash([]);
+ c.font = 'italic 12px Newsreader, Georgia, serif'; c.fillStyle = C.soft; c.textAlign = 'left'; c.fillText('← the past', 8, 14); c.textAlign = 'right'; c.fillText('now', xn - 4, 14);
+ for (let j = 0; j < n; j++){
+  const hh = H[j], m = hh.n; if (m < 2) continue;
+  c.strokeStyle = C.p[j]; c.lineWidth = j === S.sp ? 2.6 : 2; c.lineJoin = 'round';
+  const CH = 30;
+  for (let k0 = 0; k0 < m - 1; k0 += CH){
+   const age0 = k0 / HZ + sampT; if (x0 - v * age0 < 8) break;
+   c.globalAlpha = Math.max(0, 1 - age0 / 8) * (S.ppl[j].st === 'apart' && j !== S.sp ? .5 : .9);
+   c.beginPath();
+   for (let k = k0; k <= Math.min(m - 1, k0 + CH); k++){ const age = k / HZ + sampT, x = x0 - v * age; if (x < 8) break; const y = Y(hh.y[k]) - hh.r[k] * r * Math.sin(hh.a[k]); if (k === k0) c.moveTo(x, y); else c.lineTo(x, y); }
+   c.stroke();
+  }
+  c.globalAlpha = 1;
+ }
+ const order = [...Array(n).keys()].sort((a, b) => (a === S.sel) - (b === S.sel));
+ const fs = Math.round(clamp(r * .42, 11, 14)), labY = [];
+ [...Array(n).keys()].sort((a, b) => ly[a] - ly[b]).forEach(j => { let y = Y(ly[j]) - r * .55; const prev = labY.length ? labY[labY.length - 1].y : -1e9; if (y < prev + fs + 2) y = prev + fs + 2; labY.push({j, y}); });
+ const LY = {}; labY.forEach(o => { LY[o.j] = o.y; });
+ for (const j of order){
+  const y = Y(ly[j]), rr = lr[j], a = th[j], p = S.ppl[j], apart = p.st === 'apart' && j !== S.sp;
+  c.globalAlpha = apart ? .55 : 1;
+  c.fillStyle = C.plate; c.beginPath(); c.arc(xn, y, r, 0, TAU); c.fill();
+  for (let k = 1; k <= 3; k++){ c.strokeStyle = C.q[k - 1]; c.lineWidth = 1; c.beginPath(); c.arc(xn, y, r * k / 4, 0, TAU); c.stroke(); }
+  c.strokeStyle = C.gold; c.lineWidth = 1.4; c.beginPath(); c.arc(xn, y, r / 2, 0, TAU); c.stroke();
+  c.strokeStyle = C.p[j]; c.lineWidth = j === S.sel ? 3.4 : 2; if (apart) c.setLineDash([4, 4]); c.beginPath(); c.arc(xn, y, r, 0, TAU); c.stroke(); c.setLineDash([]);
+  if (j !== S.sp && p.st !== 'apart' && stance(j) === 'against'){ c.strokeStyle = C.p[j]; c.lineWidth = 1.4; c.beginPath(); c.arc(xn, y, r + 4, 0, TAU); c.setLineDash([2, 3]); c.stroke(); c.setLineDash([]); }
+  const dx = xn + rr * r * Math.cos(a), dy = y - rr * r * Math.sin(a);
+  c.strokeStyle = C.p[j]; c.globalAlpha *= .35; c.lineWidth = 1; c.setLineDash([2, 3]); c.beginPath(); c.moveTo(dx, dy); c.lineTo(x0, dy); c.stroke(); c.setLineDash([]); c.globalAlpha = apart ? .55 : 1;
+  c.fillStyle = C.p[j]; c.beginPath(); c.arc(dx, dy, Math.max(3.5, r * .13), 0, TAU); c.fill();
+  c.font = 'italic ' + fs + 'px Newsreader, Georgia, serif'; c.textAlign = 'right'; c.fillStyle = C.p[j];
+  c.fillText(NAME[j] + (j === S.sp ? ' · speaks' : ' · ' + (p.st === 'apart' ? 'apart' : stance(j) === 'against' ? 'against, ' : '') + (p.st === 'apart' ? '' : SW[p.sh - 1])), xn - r - 6, LY[j]);
+  c.globalAlpha = 1;
+ }
+}
+let mirGeo = {cx: 0, cy: 0, R: 10};
+function drawMir(){
+ const f = fit(mir); if (!f) return;
+ const {w, h, dpr} = f, c = mx; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+ const R = Math.min(w, h) * .4, cx = w / 2, cy = h / 2 + Math.min(w, h) * .02; mirGeo = {cx, cy, R};
+ for (let k = 1; k <= 4; k++){ c.strokeStyle = C.q[k - 1]; c.globalAlpha = .75; c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, R * k / 4, 0, TAU); c.stroke(); }
+ c.globalAlpha = 1; c.strokeStyle = C.gold; c.lineWidth = 1.6; c.beginPath(); c.arc(cx, cy, R / 2, 0, TAU); c.stroke();
+ c.strokeStyle = C.line; c.lineWidth = 1; c.beginPath(); c.moveTo(cx - R * 1.06, cy); c.lineTo(cx + R * 1.06, cy); c.moveTo(cx, cy - R * 1.06); c.lineTo(cx, cy + R * 1.06); c.stroke();
+ c.font = 'italic ' + Math.round(clamp(R * .13, 10, 13)) + 'px Newsreader, Georgia, serif'; c.textAlign = 'center';
+ QN.forEach((q, k) => { const a = PI / 4 + k * PI / 2; c.fillStyle = C.q[k]; c.fillText(q, cx + R * 1.12 * Math.cos(a), cy - R * 1.12 * Math.sin(a) + 4); });
+ let sx = 0, sy = 0;
+ for (let j = 0; j < S.n; j++){
+  const hh = H[j], m = Math.min(hh.n, 24), apart = S.ppl[j].st === 'apart' && j !== S.sp;
+  c.strokeStyle = C.p[j]; c.lineWidth = 1.6; c.globalAlpha = apart ? .3 : .5; c.beginPath();
+  for (let k = 0; k < m; k++){ const x = cx + R * hh.r[k] * Math.cos(hh.a[k]), y = cy - R * hh.r[k] * Math.sin(hh.a[k]); if (k) c.lineTo(x, y); else c.moveTo(x, y); }
+  c.stroke(); c.globalAlpha = apart ? .55 : 1;
+  c.fillStyle = C.p[j]; c.beginPath(); c.arc(cx + R * lr[j] * Math.cos(th[j]), cy - R * lr[j] * Math.sin(th[j]), j === S.sel ? 6.5 : 5, 0, TAU); c.fill();
+  if (j === S.sel){ c.strokeStyle = C.ink; c.lineWidth = 1.2; c.stroke(); }
+  c.globalAlpha = 1; sx += Math.cos(th[j]); sy += Math.sin(th[j]);
+ }
+ const Rm = Math.hypot(sx, sy) / S.n, psi = Math.atan2(sy, sx), ex = cx + R * Rm * Math.cos(psi), ey = cy - R * Rm * Math.sin(psi);
+ c.strokeStyle = C.gold; c.fillStyle = C.gold; c.lineWidth = 2.4; c.beginPath(); c.moveTo(cx, cy); c.lineTo(ex, ey); c.stroke();
+ if (Rm > .08){ const ah = 7, an = Math.atan2(ey - cy, ex - cx); c.beginPath(); c.moveTo(ex, ey); c.lineTo(ex - ah * Math.cos(an - .45), ey - ah * Math.sin(an - .45)); c.lineTo(ex - ah * Math.cos(an + .45), ey - ah * Math.sin(an + .45)); c.closePath(); c.fill(); }
+ return Rm;
+}
+
+// ---- the controls
+function pressAll(sel, attr, val){ document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute(attr) === String(val)))); }
+function renderPeople(){
+ $('cur').innerHTML = '<span class="sw" style="background:var(--' + COL[S.sel] + ')"></span>' + NAME[S.sel];
+ $('count').textContent = S.n + ' people';
+ $('more').disabled = S.n >= 7; $('less').disabled = S.n <= 2;
+}
+$('prev').addEventListener('click', () => { S.sel = (S.sel + S.n - 1) % S.n; save(); renderControls(); });
+$('nxt').addEventListener('click', () => { S.sel = (S.sel + 1) % S.n; save(); renderControls(); });
+$('cur').addEventListener('click', () => { S.sel = (S.sel + 1) % S.n; save(); renderControls(); });
+$('more').addEventListener('click', () => { if (S.n >= 7) return; const j = S.n; S.n++; S.ppl[j] = {sh: [4, 3, 2, 1][j % 4], st: 'with'}; th[j] = th[S.sp] + 1.2; ly[j] = base(j); lr[j] = RB(S.ppl[j].sh); H[j].n = 0; S.sel = j; save(); renderControls(); hint(NAME[j] + ' joins the room.', true); });
+$('less').addEventListener('click', () => { if (S.n <= 2) return; S.n--; if (S.sp >= S.n){ S.sp = 0; S.ppl[0] = {sh: 4, st: 'with'}; } if (S.sel >= S.n) S.sel = S.n - 1; save(); renderControls(); });
+function renderControls(){
+ renderPeople();
+ const j = S.sel, p = S.ppl[j], isS = j === S.sp;
+ pressAll('#shells button', 'data-sh', isS ? 4 : p.sh);
+ document.querySelectorAll('#shells button').forEach(b => b.disabled = isS);
+ pressAll('#stances button[data-st]', 'data-st', isS ? '' : (p.st === 'apart' ? 'apart' : stance(j)));
+ document.querySelectorAll('#stances button[data-st]').forEach(b => b.disabled = isS);
+ $('speaks').setAttribute('aria-pressed', String(isS)); $('speaks').disabled = isS;
+ $('who').textContent = isS ? NAME[j] + ' speaks, in words' : NAME[j] + ' listens at ' + p.sh + ', ' + SW[p.sh - 1];
+ $('syn').setAttribute('aria-pressed', String(S.syn)); $('nobody').setAttribute('aria-pressed', String(S.nob));
+ $('heed').value = S.heed; $('tempo').value = S.tempo;
+}
+document.querySelectorAll('#shells button').forEach(b => b.addEventListener('click', () => { const j = S.sel; if (j === S.sp) { hint('The one speaking is in words, at 4.', true); return; } S.ppl[j].sh = +b.dataset.sh; save(); renderControls(); }));
+document.querySelectorAll('#stances button[data-st]').forEach(b => b.addEventListener('click', () => {
+ const j = S.sel; if (j === S.sp) return; const st = b.dataset.st; S.ppl[j].st = st;
+ if (st === 'with') th[j] = th[S.sp] + .5; if (st === 'against') th[j] = th[S.sp] + PI + .5;
+ if (st === 'against' && bOf() < .25) hint('At this tempo against cannot hold: watch ' + NAME[j] + ' fall into step.', true);
+ settledAt[j] = performance.now(); save(); renderControls();
+}));
+$('speaks').addEventListener('click', () => { const j = S.sel; if (j === S.sp) return; const old = S.sp; S.sp = j; S.ppl[old] = {sh: 4, st: 'with'}; S.ppl[j].sh = 4; S.ppl[j].st = 'with'; save(); renderControls(); hint(NAME[j] + ' speaks now; ' + NAME[old] + ' listens.', true); });
+$('syn').addEventListener('click', () => { S.syn = !S.syn; save(); renderControls(); });
+$('nobody').addEventListener('click', () => { S.nob = !S.nob; save(); renderControls(); hint(S.nob ? 'Nobody leads: the speaker heeds the others too.' : NAME[S.sp] + ' leads again.', true); });
+$('heed').addEventListener('input', e => { S.heed = +e.target.value; save(); });
+$('tempo').addEventListener('input', e => { const before = bOf(); S.tempo = +e.target.value; save(); if (before >= .25 && bOf() < .25) hint('Past this tempo, against can no longer hold.', true); });
+$('pause').addEventListener('click', () => { running = !running; $('pause').textContent = running ? 'pause' : 'play'; $('pause').setAttribute('aria-pressed', String(!running)); $('dot').classList.toggle('on', running); });
+$('reset').addEventListener('click', () => { S = fresh(); save(); [0, .3, -.4, PI + .2, .5, -.6, 1.9].forEach((a, j) => { th[j] = a; H[j].n = 0; }); renderControls(); hint('A new room of five.', true); });
+$('btn-words').addEventListener('click', () => {
+ if (window.siteWords && document.documentElement.hasAttribute('data-words-site')) return;
+ const on = document.documentElement.getAttribute('data-words') === 'all';
+ document.documentElement.setAttribute('data-words', on ? 'few' : 'all'); $('btn-words').setAttribute('aria-pressed', String(!on)); layout();
+});
+let open = {}; try { open = JSON.parse(localStorage.getItem(OPEN) || '{}') || {}; } catch (_) {}
+document.querySelectorAll('.deep details').forEach(d => { if (open[d.id]) d.open = true; d.addEventListener('toggle', () => { open[d.id] = d.open; try { localStorage.setItem(OPEN, JSON.stringify(open)); } catch (_) {} }); });
+function layout(){ const s = $('stage'), r = s.getBoundingClientRect(); s.classList.toggle('wide', r.width >= r.height * 1.05 || (document.documentElement.getAttribute('data-words') === 'all' && innerWidth >= 900)); }
+new ResizeObserver(layout).observe($('stage')); layout();
+new MutationObserver(layout).observe(document.documentElement, {attributes: true, attributeFilter: ['data-words']});
+
+// ---- touch: choose a person, turn their moment by hand
+let drag = null;
+function pick(cv, e){ const b = cv.getBoundingClientRect(); return {x: e.clientX - b.left, y: e.clientY - b.top}; }
+function unwrapTo(j, a){ th[j] = th[j] + sgn(a - th[j]); }
+room.addEventListener('pointerdown', e => {
+ const p = pick(room, e), {r, xn, pad, h} = geo; let best = -1, bd = 1e9;
+ for (let j = 0; j < S.n; j++){ const y = pad + ly[j] * (h - 2 * pad), d = Math.hypot(p.x - xn, p.y - y); if (d < r + 14 && d < bd){ bd = d; best = j; } }
+ if (best < 0) return;
+ S.sel = best; save(); renderControls();
+ drag = {cv: room, j: best, moved: false, x: p.x, y: p.y}; try { room.setPointerCapture(e.pointerId); } catch (_) {}
+});
+mir.addEventListener('pointerdown', e => {
+ const p = pick(mir, e), {cx, cy, R} = mirGeo; let best = -1, bd = 1e9;
+ for (let j = 0; j < S.n; j++){ const x = cx + R * lr[j] * Math.cos(th[j]), y = cy - R * lr[j] * Math.sin(th[j]), d = Math.hypot(p.x - x, p.y - y); if (d < 22 && d < bd){ bd = d; best = j; } }
+ if (best < 0) return;
+ S.sel = best; save(); renderControls();
+ drag = {cv: mir, j: best, moved: false, x: p.x, y: p.y}; try { mir.setPointerCapture(e.pointerId); } catch (_) {}
+});
+function move(e){
+ if (!drag) return; const p = pick(drag.cv, e);
+ if (!drag.moved && Math.hypot(p.x - drag.x, p.y - drag.y) < 5) return;
+ drag.moved = true; held = drag.j;
+ if (drag.cv === room){ const {xn, pad, h} = geo, y = pad + ly[drag.j] * (h - 2 * pad); unwrapTo(drag.j, Math.atan2(-(p.y - y), p.x - xn)); }
+ else { const {cx, cy} = mirGeo; unwrapTo(drag.j, Math.atan2(-(p.y - cy), p.x - cx)); }
+}
+function up(){ if (drag && drag.moved){ settledAt[drag.j] = performance.now(); if (drag.j !== S.sp && S.ppl[drag.j].st !== 'apart' && S.heed > .05) hint('Let go: watch ' + NAME[drag.j] + ' find the rhythm again.'); } drag = null; held = -1; }
+[room, mir].forEach(cv => { cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('lostpointercapture', () => { if (drag && drag.cv === cv) up(); }); });
+room.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ th[S.sel] += e.key === 'ArrowLeft' ? .3 : -.3; e.preventDefault(); } if (e.key === 'ArrowUp' || e.key === 'ArrowDown'){ S.sel = (S.sel + (e.key === 'ArrowDown' ? 1 : S.n - 1)) % S.n; save(); renderControls(); e.preventDefault(); } });
+
+// ---- the loop
+let last = performance.now(), lastUI = 0;
+function frame(now){
+ requestAnimationFrame(frame);
+ const dt = Math.min(.05, (now - last) / 1000); last = now;
+ if (document.hidden) return;
+ if (running){ T += dt; let left = dt; while (left > 1e-6){ const h = Math.min(left, 1 / 120); dyn(h); left -= h; } sampT += dt; while (sampT >= 1 / HZ){ sampT -= 1 / HZ; sample(); } }
+ const tg = laneTargets(), k = 1 - Math.exp(-2.2 * dt);
+ for (let j = 0; j < S.n; j++){ ly[j] += (tg[j] - ly[j]) * (running ? k : 1); const rt = RB(j === S.sp ? 4 : S.ppl[j].sh); lr[j] += (rt - lr[j]) * (running ? k * 1.4 : 1); }
+ // a stance the dynamics overturn is said, and kept
+ if (running) for (let j = 0; j < S.n; j++){
+  if (j === S.sp || j === held || S.ppl[j].st === 'apart') continue;
+  const d = stance(j); if (d !== S.ppl[j].st && errOf(j) < .2 && now - settledAt[j] > 900){ const was = S.ppl[j].st; S.ppl[j].st = d; save(); renderControls(); hint(was === 'against' ? NAME[j] + ' could not hold against, and fell into step.' : NAME[j] + ' settles against, half a turn away.', true); }
+ }
+ drawRoom(); const Rm = drawMir();
+ if (now - lastUI > 250){ lastUI = now; status(Rm); }
+}
+function status(Rm){
+ const n = S.n, s = S.sp;
+ let inStep = 0, against = 0, apart = 0, one = 1, out = 0;
+ for (let j = 0; j < n; j++){ if (j === s) continue; const p = S.ppl[j]; if (p.st === 'apart'){ apart++; continue; } const st = stance(j), e = errOf(j); if (e < .35) inStep++; if (st === 'against') against++; if (Math.abs(ly[j] - ly[s]) < .02) one++; else if (st === 'against' && p.sh <= 2 && !S.syn && e < .35) out++; }
+ let fr;
+ if (one === n) fr = n + '/' + n + ' = 1, one sphere';
+ else if (one > 1) fr = one + '/' + n + ' as one' + (out ? ' · ' + out + '/' + n + ' against, apart' : '');
+ else fr = against ? against + '/' + n + ' against' : n + ' spheres';
+ $('frac').textContent = fr;
+ $('rr').textContent = 'together ' + Rm.toFixed(2);
+ $('state').textContent = 'in step ' + inStep + '/' + (n - 1) + (apart ? ' · ' + apart + ' apart' : '') + (running ? '' : ' · paused');
+}
+renderControls();
+if (RM){ running = false; $('pause').textContent = 'play'; $('pause').setAttribute('aria-pressed', 'true'); $('dot').classList.remove('on'); for (let i = 0; i < HN; i++){ dyn(1 / HZ); sample(); } }
+requestAnimationFrame(frame);
+try { if (!localStorage.getItem(SEEN)){ setTimeout(() => hint('Tap a sphere to choose a person; drag round it to turn their moment.', true), 1400); localStorage.setItem(SEEN, '1'); } } catch (_) {}
+window.__sync = {S: () => S, th, set: (j, a) => { th[j] = a; }, sel: j => { S.sel = j; renderControls(); }, stance: st => document.querySelector('#stances button[data-st="' + st + '"]').click(), shell: k => document.querySelector('#shells button[data-sh="' + k + '"]').click(), syn: () => $('syn').click(), nob: () => $('nobody').click(), tempo: v => { S.tempo = v; renderControls(); }, heed: v => { S.heed = v; renderControls(); }};
+}
+</script>
+<script src="/theme.js" defer></script>
+</body>
+</html>

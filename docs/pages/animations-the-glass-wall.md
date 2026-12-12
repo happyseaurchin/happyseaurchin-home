@@ -11,3 +11,5 @@ The glass wall (12 Dec 2026, lane xq-glass.1), at `/animations/the-glass-wall` (
 **First look** (12 Dec 2026, lane xq-glass.1): carries `premiere.js` (`premiere-js.md`), one line before `</body>`, so a viewer can record their face and voice as they watch, on their own device, with a link back to the moment; the page stands at `spine:world-premiere` 1, and its first looks at `/world-premiere/the-glass-wall`.
 
 **Film four** (12 Dec 2026, lane minds-eye.1): a line in the footer, before the line home, points to *the mind's eye* at `/animations/the-minds-eye` (`animations-the-minds-eye.md`), which turns the glass round.
+
+**The sphere of mind** (12 Dec 2026, lane xq-glass.1): a line after it in the footer points to *the sphere of mind* at `/animations/the-sphere-of-mind` (`animations-the-sphere-of-mind.md`), which starts from the forms floating round the head here, and to *In sync* at `/in-sync` (`in-sync.md`).
