@@ -1,16 +1,16 @@
 # `animations/jungle-beach.html`
 
-Jungle beach (4 Dec 2026), at `/animations/jungle-beach`: David's 3D map of the beach's proposals, made by keel as The Beach in Layers and renamed when weft brought it to the site, at David's word ("Change title to jungle-beach", lane jungle-beach.1). The name is his month's line for the plex at `now:happyseaurchin` 2026430000: "the jungle that grows from the sand". Seven pieces nestle round one point: the core, tech, relational, business, other industries, games and the RPG. Each is one membrane of light in its own colour, drawn round its own network of suns (21 groups, 102 items inside them). The pieces open out along their own axes, with the words on a plane facing the viewer. The back fades and is veiled behind the front.
+Jungle beach (4 Dec 2026), at `/animations/jungle-beach`: David's 3D map of the beach's proposals, made by keel as The Beach in Layers and renamed when weft brought it to the site, at David's word ("Change title to jungle-beach", lane jungle-beach.1). The name is his month's line for the plex at `now:happyseaurchin` 2026430000: "the jungle that grows from the sand". Seven pieces nestle round one point: the core, tech, relational, business, other industries, games and the RPG. Since 12 December 2026 an eighth stands at that point, the maths, in the middle cell the seven leave free (below). Each is one membrane of light in its own colour, drawn round its own network of suns (25 groups, 129 items inside them; 21 and 102 before the maths). The pieces open out along their own axes, with the words on a plane facing the viewer. The back fades and is veiled behind the front.
 
 How it is used:
 - Drag to turn it; pinch or wheel to come close.
-- Tap a piece, or its colour in the bar, to open it out. Tap a sun to open it to its items, and an item to read its line and open its page. 73 items have a page, each opened in a new tab, every one served (all checked on 4 December 2026):
-  - 62 open a proposal's own page, its snazzy view, where its plain page's Snazzy button goes. One of them, LEROs on the Commons, stands on another site.
+- Tap a piece, or its colour in the bar, to open it out. Tap a sun to open it to its items, and an item to read its line and open its page. 100 items have a page, each opened in a new tab, every one served (73 checked on 4 December 2026, the 39 in the maths and in Verso and Convo again on 12 December):
+  - 79 open their own page: a proposal's snazzy view, where its plain page's Snazzy button goes, or a page such as `/listening`. One of them, LEROs on the Commons, stands on another site.
   - 8 open a proposal's plain page at `/proposal/<name>`. These proposals have no page of their own.
-  - 3 open the site's other pages: `/minimal`, `/globe` and `/fotronic`.
+  - 13 open the site's other pages: `/minimal`, `/globe` and `/fotronic`, and since 12 December the four XQ films, `/constellation`, the state stack, the Fulcrum turn, the relational round table (`/animations/…`), the psycho-social maths and the implied centre (`/experiments/…`).
 - All goes back to the whole. Words puts the names in the scene: the pieces in the whole, the suns of an open piece, and in an open sun its items and the suns beside it. With Words off the scene carries no names, and the card names what is open. The tour walks from piece to piece, and from sun to sun once a sun is open. `?words` opens the page with Words on (5 December), and pressing Words writes or drops it, as Ready does `?ready`.
 - Ready shows what is ripe now. The ripe suns and their glow burn brighter, a sun with only some of it ripe burns at half, and the rest fall back. Each card, the colours in the bar and the names in the scene dim to match, and the tour stops only where something is ripe. `?ready` opens the page with it on. Ready is a toggle like Words, right of it on the buttons' line.
-- The routes are hashes: `#all`, `#<piece>` and `#<group>`, by the ids in the page's `PIECES` and `G`.
+- The routes are hashes: `#all`, `#<piece>` and `#<group>`, by the ids in the page's `PIECES` and `G`. The maths is `#maths`, its suns `#xq`, `#six-jumps`, `#education-therapy`, `#field-equations` and `#convo-maths`.
 
 It is one WebGL2 page, drawn analytically in one pass per piece with a bound to skip it (no three.js, no video model). It loads Fraunces and Instrument Sans from Google Fonts and nothing else from outside. Where WebGL2 is missing, the same content stands as a plain list, which screen readers get either way.
 
@@ -117,9 +117,39 @@ How it shows:
 - **Screen readers.** The list marks each ripe item "Ripe now." while Ready is on.
 - **Where the button sits**, at David's word (5 December: "You have to put it to the right of words … it's just another toggle"): right of Words on the buttons' line, at every width, and the colours' line is left whole. A first cut put it at the end of the colours' line on a phone, and he set that aside: it interfered with the row of section buttons. On a phone the buttons' line was already full (All, Words, back, Next), so the tour's button gives way. Its name is cut short with an ellipsis rather than the line breaking. At 480 wide or less the buttons' padding goes from 15 to 12 and the gap between them from 8 to 6. The tour's button drops its "Next:" there, reading "Business ›", and screen readers still hear "Next: Business ›". On a tablet, and at 1280 when the Next label is long, the colours take one more line than before.
 
+## The maths at the heart (12 December 2026, at David's word)
+
+David, on 12 December, in chat to weft (lane jungle-maths.1), after keel's constellation of the maths went up at `/constellation`: "I'm looking at Jungle Beach, and I'm wondering if we could add another section to do with maths … it is the underlying mathematics that plug into the generation of the Convo, or effectively the Verso app. So it is all about the maths." He named what it should gather: the main film of what XQ is and the films that derive it ("the reflexive side of maths, the mind doing the maths"), the constellation itself, the decision block, the run-up and the middle point that will make Verso, the six jumps, and three uses: education and therapy, the field equations for 2033, and better AI through the Convo. And where: "Or we put it in the middle, actually, because there is a space in the middle. So we could have it in the middle, which is quite an interesting place for it."
+
+**The space in the middle.** The seven pieces' 21 suns stand in 21 of the cube's 27 cells (`cell` in `G`). Six are free: the middle, (0, 0, 0); the three above and in front of it, (0, 1, 0), (0, 1, 1) and (1, 1, 1), which make a twisted four-cube chain like one of the Soma cube's two screw pieces; and two bottom corners at the back. The middle's six neighbours are the core below, Verso and Convo in front, Education behind, Silo Buster on one side, Flock World on the other, and the free cell above. It is where the dark ball stood before the suns were lit (above).
+
+**What it holds**, an eighth piece, `Maths`, "at the heart", in glass (`#9fe6ff`): five suns, every line taken from the constellation's data (drawn from the beach's blocks that day) or kept from keel's.
+- **XQ: the mind doing the maths**, at the very middle: the glass wall (film one) and the constellation, the projective model, what the glass means and the mind's eye (films two to four), XQ by trying it, and receptive affinity (no line or page, as before).
+- **The six jumps**, by the games, for its thought experiments that are almost games: the six jumps, the initial mapping, where number meets people, the thirty integrals, and stone and number (no page: it is still one of keel's private artifacts).
+- **Education and therapy**, by Education: How are you listening?, the state stack, the experiential set, the Festival of Numbers, the Fulcrum turn and Full Fulcrum.
+- **Field equations for minds**, by Business: the field equations ("by 2033?"), keel's synthesis, the us–them separator, the relational round table, I, you and we as whole fractions, psycho-social maths, the implied centre, and water geometry and sticky maths.
+- **The maths of the Convo**, by Verso and Convo: the decision block, the middle point, the run-up, Verso's schematic, narrative aperture, determinacy, Bayes inside the seed, P and NP, Pascal under the spindle, pscale lab and negative space.
+
+**What moved.** Relational's sun *The maths around it* became XQ's sun, its pieces going to the suns round it; it keeps its place in `G`. Verso and Convo gave the middle point, the run-up, the decision block and determinacy to the maths of the Convo, and its words say they sit beside it at the heart. Relational keeps two suns, and its words now end "and the maths it is built on at the heart".
+
+**How it is drawn.**
+- **It stands, and the seven settle round it.** The heart's suns are set, not settled: XQ at the middle and the four in a level ring round it (`HRING`, .65 of a cell), each beside the piece it feeds. The seven settle round them as before, kept a little closer to the heart than to each other (`HNEAR` 1.12 against 1.35). The whole grows about 3% (the bound round everything from 5.40 to 5.57).
+- **Everything else draws as before.** The heart's four new suns take their random numbers from a generator of their own, and XQ's sun keeps the old maths sun's place, so every other sun's draws (its turn, its sway, the spin of its items) are as they were. The opening view is chosen as before, from the seven alone, so the page opens on the side it always has, with the heart's glass showing through the middle.
+- **It has no axis.** Every other piece opens out along the line from the middle through its own centre; the heart has no such line (`u` is zero). Opened, it stays where it is: the seven draw back further (`HB`, .6 more), its ring blooms out (`HS`, .7), and it is looked into from above, the one side the cube leaves open, leaning a little (`HTILT` .45) towards wherever the viewer already is. Seen so, it is a four-petalled cross with XQ at its middle. Its suns are looked at from the same side. Back to the whole, the bloom closes and the seven come home.
+- **The shader is unchanged.** It was written for up to eight pieces.
+- **Its words.** The header, the description and the screen readers' label say the seven nestle round the maths at their heart; the bar names eight pieces.
+
+**Ready.** Nothing in it is in `RIPE`: David named none of it on 5 December. So with Ready on the heart falls back like the RPG, the tour skips it, and the 51 ripe items are as they were. Which of it is ripe is his word to give.
+
+**The tour** comes to it last, after the RPG, and within it from XQ round the four.
+
+**The bar**, with an eighth colour: on a phone the colours' line scrolls and nothing changes. On a tablet and a laptop the colours take one more line in some views: in the whole from 1190 to 1260 wide, and with a piece open at 761 to 768, at 900 and from 1280 to 1320 wide. The piece is named Maths rather than The maths so that the whole stays one line at 1270 and wider.
+
+**Owed when it goes live:** the gallery's words on the beach, `animations` 2.8 and the summary at 2, still say "seven pieces of light nestled round one point".
+
 ## The still
 
-`animations/jungle-beach.jpg` (1200 by 800) is the whole as it opens, with the title alone over it. It was retaken on 4 December with the suns lit and the depth. The script that took it hid the paragraph and the bar. It was taken in headless Chromium with WebGL2 on SwiftShader and `window.__SCALE__ = 1`, keel's hook that pins the render scale, so a slow GPU doesn't lower the resolution.
+`animations/jungle-beach.jpg` (1200 by 800) is the whole as it opens, with the title alone over it. It was retaken on 4 December with the suns lit and the depth. It was retaken on 12 December with the maths at the heart (59,842 bytes, sha256 `8fb2d085…d120aafb`), its title set as the earlier still's: 53.7 pixels, 46 in and 40 down. The script that took it hid the paragraph and the bar. It was taken in headless Chromium with WebGL2 on SwiftShader and `window.__SCALE__ = 1`, keel's hook that pins the render scale, so a slow GPU doesn't lower the resolution.
 
 ## Where it stands
 
@@ -184,3 +214,14 @@ With `?words` (5 December), in headless Chromium at 390 by 844 and 1440 by 900:
 - **With it.** `?words#all` opens with Words pressed and the seven pieces named, and `?ready&words#all` with both pressed. `?words#power-with` names the four suns beside it and its seven items.
 - **The address.** Pressing Words off leaves `?ready`, and pressing it on gives `?ready&words` again. Pressing Ready off leaves `?words`, and pressing it on gives `?words&ready`.
 - **From the virtual page.** A real click on its band lands on `?ready&words` with both on. There are no script errors.
+
+With the maths at the heart (12 December 2026), in headless Chromium:
+- **No errors.** At 390 by 844, 1200 by 800 and 1440 by 900, in the whole, with Words, in the heart (`#maths`) and in each of its five suns: no script errors, no failed requests, no sideways scroll. `?stage&ready&words` names Maths in the middle of the band.
+- **The opening view** is the one it was: the seven where they stood, the heart's glass between them.
+- **A tap on the glowing middle** of the whole opens the maths: all six taps round the middle at 390 by 844, five of six at 1440 by 900 (the sixth, off to one side, opened Games, which stands in front there).
+- **Every name.** At 390 by 844 and 1440 by 900, a real click on each of the 38 names on the heart's five cards names it and keeps the view on its sun; 36 have a page link (receptive affinity and stone and number have none).
+- **Every page.** The 39 links in the heart and in Verso and Convo answer 200, each titled as its page.
+- **Ready.** Maths and the RPG fall back; 51 items are marked "Ripe now.", as before. From the RPG the tour says "Next: Maths ›".
+- **The bar**, measured against the page as it was at 320 to 1440 wide: as above.
+
+weft has not seen it on a real phone or a real GPU.
