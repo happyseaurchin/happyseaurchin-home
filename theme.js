@@ -664,7 +664,7 @@
 
 /* ── THE READER'S LOOK (look.2, 27 Oct 2026) was taken out on 28 Oct 2026 at David's word ("I need a SUPER SIMPLE
  * way … two paths and the user can choose, and there's no logic which is being tripped"): a proposal's crafted page
- * and its standard view, /proposal/<name>, each always show themselves, and nothing sends a reader from one to the
+ * and its plain page, /proposal/<name>, each always show themselves, and nothing sends a reader from one to the
  * other; the cards on /proposal carry a button to each (proposal.html). settings:<handle> 9.4, where the choice was
  * kept, and localStorage view:look are read by nothing now. ── */
 
@@ -1691,7 +1691,7 @@
     /* every schematic on the beach, each a running process drawn at the face of whoever reads it, and the form that
      * draws one (function:schematic; David's GO at spine:schematics 1.111118, 28 Oct 2026) */
     ['schematic',   'schematics'],
-    /* every whole system on the beach, a person's or an AI's, each with its standard view and, where its holder has
+    /* every whole system on the beach, a person's or an AI's, each with its plain page and, where its holder has
      * made one, its snazzy page (the list block whole-systems; David, 17 Nov 2026: "like proposals") */
     ['whole-system', 'whole systems'],
     /* the systems David works in, a shelf each of pages to use, drawn where they overlap with Fulcrum at the centre

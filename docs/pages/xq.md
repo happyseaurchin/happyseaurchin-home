@@ -1,6 +1,6 @@
 # `xq.html`
 
-the XQ proposal (28 Nov 2026), at `/xq`, its snazzy view, which its law names at 6 (`/proposal/xq` is its standard view, drawn from its blocks): XQ by trying it, five thought experiments, almost games, from Volume −1 of David Pinto's Fulcrum, to try before anything is said about them (`spine:xq`). A reader writes what happened, sees how others answered, and only then reads what the experiments might mean. It leads off step five of the field-equations proposal, the core of the family (`/field-equations`, its note at [field-equations](field-equations.md)), whose XQ card links here; its kicker links back to that card. Nine steps down the spine's 1:
+the XQ proposal (28 Nov 2026), at `/xq`, its snazzy view, which its law names at 6 (`/proposal/xq` is its plain page, drawn from its blocks): XQ by trying it, five thought experiments, almost games, from Volume −1 of David Pinto's Fulcrum, to try before anything is said about them (`spine:xq`). A reader writes what happened, sees how others answered, and only then reads what the experiments might mean. It leads off step five of the field-equations proposal, the core of the family (`/field-equations`, its note at [field-equations](field-equations.md)), whose XQ card links here; its kicker links back to that card. Nine steps down the spine's 1:
 
 - **What do you see?** (1): a figure of five dots shown for a moment.
 - **As simple as counting** (1.1).
