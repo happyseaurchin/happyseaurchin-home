@@ -7,3 +7,5 @@ The projective model (12 Dec 2026, lane xq-glass.1), at `/animations/the-project
 **Checked** as film one was, at 1280 dark, 768 light and 390 light and dark: draws, no script error, no failed request, nothing wider than the screen, every link resolving. In the sitemap. Its tile is the second of *XQ, the glass wall* (`animations` 6.32).
 
 **First look** (12 Dec 2026, lane xq-glass.1): carries `premiere.js` (`premiere-js.md`), one line before `</body>`, so a viewer can record their face and voice as they watch, on their own device, with a link back to the moment; the page stands at `spine:world-premiere` 2, and its first looks at `/world-premiere/the-projective-model`.
+
+**Film four** (12 Dec 2026, lane minds-eye.1): a line in the footer, before the line home, points to *the mind's eye* at `/animations/the-minds-eye` (`animations-the-minds-eye.md`), which turns the glass round.
