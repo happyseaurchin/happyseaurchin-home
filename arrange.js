@@ -327,7 +327,7 @@
       return '<button type="button" class="arr-grip" data-grip="' + esc(id) + '" aria-label="Move ' + esc(label(id)) +
         ': drag it, tap it to hold it, or use the arrow keys">' + GRIP + '</button>';
     }
-    /* a proposal's name goes to its standard view, and a Snazzy button beside it to its page where it has one: two
+    /* a proposal's name goes to its plain page, and a Snazzy button beside it to its page where it has one: two
        addresses, each always itself (David, 28 Oct 2026); while arranging, the name is the tap way's target */
     function nameOf(r, p) {
       var std = '/proposal/' + r.id, listed = lst.some(function (x) { return x.id === r.id; });

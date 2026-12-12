@@ -5,8 +5,8 @@ Jungle beach (4 Dec 2026), at `/animations/jungle-beach`: David's 3D map of the 
 How it is used:
 - Drag to turn it; pinch or wheel to come close.
 - Tap a piece, or its colour in the bar, to open it out. Tap a sun to open it to its items, and an item to read its line and open its page. 73 items have a page, each opened in a new tab, every one served (all checked on 4 December 2026):
-  - 62 open a proposal's own page, its snazzy view, where its standard view's Snazzy button goes. One of them, LEROs on the Commons, stands on another site.
-  - 8 open a proposal's standard view at `/proposal/<name>`. These proposals have no page of their own.
+  - 62 open a proposal's own page, its snazzy view, where its plain page's Snazzy button goes. One of them, LEROs on the Commons, stands on another site.
+  - 8 open a proposal's plain page at `/proposal/<name>`. These proposals have no page of their own.
   - 3 open the site's other pages: `/minimal`, `/globe` and `/fotronic`.
 - All goes back to the whole. Words puts the names in the scene: the pieces in the whole, the suns of an open piece, and in an open sun its items and the suns beside it. With Words off the scene carries no names, and the card names what is open. The tour walks from piece to piece, and from sun to sun once a sun is open. `?words` opens the page with Words on (5 December), and pressing Words writes or drops it, as Ready does `?ready`.
 - Ready shows what is ripe now. The ripe suns and their glow burn brighter, a sun with only some of it ripe burns at half, and the rest fall back. Each card, the colours in the bar and the names in the scene dim to match, and the tour stops only where something is ripe. `?ready` opens the page with it on. Ready is a toggle like Words, right of it on the buttons' line.
@@ -81,7 +81,7 @@ The cause was the card itself. It scrolled when its words ran long (`overflow: a
 
 Now the card is a frame: its border, rounding, background and shadow, with nothing clipped. The box inside it (`#card > .in`) holds the words and scrolls. It takes the height the card had, less the frame's two border pixels. The fading copy keeps that box's scroll.
 
-Each item's link is now its proposal's own page wherever it has one: 57 links moved there from the standard view, the sea's to `/the-sea`. The names, their lines and their order are unchanged.
+Each item's link is now its proposal's own page wherever it has one: 57 links moved there from the plain page, the sea's to `/the-sea`. The names, their lines and their order are unchanged.
 
 A version listing each sun's proposals as rows on its card, each with its page, was set aside at David's word. The links were already there, behind each name.
 
@@ -158,7 +158,7 @@ With the card taking every tap (4 December), in headless Chromium:
 - **The look.** Before and after, in five views at three sizes, no pixel differs by more than 8 levels in 255.
 - **Real clicks.** At 390 by 844 and 1440 by 900, a real click on each of the 102 names on its sun's card names it in the note and keeps the view on its sun. A real click on its "Open its page" opens a tab at the page in the page's data, for all 73.
 - **Before.** The same clicks on the live page at 390 by 844 failed on 23 names, in five suns' cards: Power-with, Silo Buster, Flock World, Coil–Fotronic and Open KV beach. The tap fell through to the scene. There it opened nothing, opened another piece, or named another proposal.
-- **The pages.** All 73 pages answer 200, each titled as its name. Each proposal's own page is where its standard view's Snazzy button goes (read live on 4 December).
+- **The pages.** All 73 pages answer 200, each titled as its name. Each proposal's own page is where its plain page's Snazzy button goes (read live on 4 December).
 
 With Words governing every name (4 December), in headless Chromium at 390 by 844 and 1440 by 900, in all 29 views (the whole, 7 pieces and 21 suns):
 - With Words off, no name stands in the scene.

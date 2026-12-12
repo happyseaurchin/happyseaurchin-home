@@ -1,6 +1,6 @@
 # `factory.html`
 
-the Factory explainer (27 Nov 2026), at `/factory` since 28 Nov 2026, its snazzy view, which its law names at 6 (`/proposal/factory` is its standard view, drawn from its blocks): a CRM on a server that your own AI works with you, and how anyone runs one, the traditional way or as a bridge into the beach (`spine:factory`). It is the first of the four bridges at `bridge.html` (`spine:bridge` 1.1). Until 28 Nov 2026 `/factory` was the first factory's own list, which now stands at `/factory/keel` (`factory/keel.html`, its note `factory-keel.md`).
+the Factory explainer (27 Nov 2026), at `/factory` since 28 Nov 2026, its snazzy view, which its law names at 6 (`/proposal/factory` is its plain page, drawn from its blocks): a CRM on a server that your own AI works with you, and how anyone runs one, the traditional way or as a bridge into the beach (`spine:factory`). It is the first of the four bridges at `bridge.html` (`spine:bridge` 1.1). Until 28 Nov 2026 `/factory` was the first factory's own list, which now stands at `/factory/keel` (`factory/keel.html`, its note `factory-keel.md`).
 
 Six steps down the spine's 1:
 

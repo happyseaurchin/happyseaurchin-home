@@ -901,7 +901,7 @@
      live end closing ' · complete' is complete, one still waiting names whom, any other is under way. A keeper's
      ladder carries no endings, so it says nothing of a step's state. Where no registry thread serves a step, a
      STATE line at its 9 is read, the legacy the threads replace, for as long as any still stand. One rule for
-     every page: the standard view, the loom and each crafted page read a step's state here.
+     every page: the plain page, the loom and each crafted page read a step's state here.
      stepStateOf(threads, addr) is the threads' answer alone, or null; stepStates(family[, spine]) resolves to
      { <address>: { say, word, label, title, level, all, legacy } } for every step either says something of. */
   var LEVELS = ['NOT STARTED', 'SCOPED', 'SPECIFIED', 'BUILDING', 'BUILT', 'LIVE'];

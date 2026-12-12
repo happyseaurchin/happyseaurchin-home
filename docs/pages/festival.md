@@ -8,7 +8,7 @@ The Festival of Numbers (8 Dec 2026, lane festival.1, at David's word: "can you 
 - **The law, `function:festival-of-numbers`.** 'mode: document'; its 6 names this page and its 7 reads 'phase: proposal'.
 - **The room, `pool:festival-of-numbers`.**
 
-The battery passes WELL FORMED. keel lists it at `proposed:keel` 24, so `/proposal` shows it: 'Snazzy' is this page and 'Standard' is `/proposal/festival-of-numbers`. The family names the register only as sealed.
+The battery passes WELL FORMED. keel lists it at `proposed:keel` 24, so `/proposal` shows it: 'Snazzy' is this page and 'Plain' is `/proposal/festival-of-numbers`. The family names the register only as sealed.
 
 Apart from the family stands its register, `festival-of-maths:keel`, the people David and keel are inviting, in seven branches (champions, anchors, voices, learning, policy, festival makers, funders). The register is latched to keel, with happyseaurchin as its keeper. Each row is sealed in `colour:festival-of-maths`, whose holders are happyseaurchin, keel and weft, while its factory law at 8 and its packet at 9, what every festival email carries, stand open. David settled the name as the Festival of Numbers on 8 December 2026; the register and its colour keep the earlier name, festival-of-maths.
 

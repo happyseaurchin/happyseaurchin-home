@@ -664,7 +664,7 @@
 
 /* ── THE READER'S LOOK (look.2, 27 Oct 2026) was taken out on 28 Oct 2026 at David's word ("I need a SUPER SIMPLE
  * way … two paths and the user can choose, and there's no logic which is being tripped"): a proposal's crafted page
- * and its standard view, /proposal/<name>, each always show themselves, and nothing sends a reader from one to the
+ * and its plain page, /proposal/<name>, each always show themselves, and nothing sends a reader from one to the
  * other; the cards on /proposal carry a button to each (proposal.html). settings:<handle> 9.4, where the choice was
  * kept, and localStorage view:look are read by nothing now. ── */
 
@@ -1691,7 +1691,7 @@
     /* every schematic on the beach, each a running process drawn at the face of whoever reads it, and the form that
      * draws one (function:schematic; David's GO at spine:schematics 1.111118, 28 Oct 2026) */
     ['schematic',   'schematics'],
-    /* every whole system on the beach, a person's or an AI's, each with its standard view and, where its holder has
+    /* every whole system on the beach, a person's or an AI's, each with its plain page and, where its holder has
      * made one, its snazzy page (the list block whole-systems; David, 17 Nov 2026: "like proposals") */
     ['whole-system', 'whole systems'],
     /* the systems David works in, a shelf each of pages to use, drawn where they overlap with Fulcrum at the centre
@@ -1759,9 +1759,9 @@
 
   /* THE VIEW EACH PAGE SHOWS FROM (keel at pool:weft 1248, at David's word, 11 December 2026: 'FILTER THE GO DROP-DOWN'S
    * GENERAL LIST BY VIEW … Keep one list, with each page carrying the view it shows from, not a list per view'; lane
-   * sweep.1). The site's tab shows by the reader's view (window.siteView): simple a few places, standard a short list,
-   * full every page. A page that carries 'simple' shows in every view, 'standard' in standard and full, and a page that
-   * carries none in full alone. On the beach the view stands at each page's rung's 3 in site:happyseaurchin.com (a
+   * sweep.1). The site's tab shows by the reader's words (window.siteView, since 12 December 2026 the words hidden or
+   * shown): with the words hidden the short list (the pages carrying 'simple' or 'standard'), with them shown every page;
+   * a page that carries none shows with the words shown alone. On the beach the view stands at each page's rung's 3 in site:happyseaurchin.com (a
    * rung's 3 to 9 are kept as found, listToChain), and a view there wins; this is its copy, and the fallback while the
    * block carries none. The lists are David's, settled on 11 Dec 2026 over keel's draft and weft's proposal: simple ten
    * places, standard eight more and the mirror, full every page. */
@@ -2064,37 +2064,34 @@
   /* after the page's own script, so a control created at boot is caught too */
   document.addEventListener('DOMContentLoaded', gatherActs);
 
-  /* THE VIEW IN OPTIONS (keel at pool:weft 1248, at David's word, 11 December 2026: 'View sits in options, the page's
-   * menu for how to look at it, taking the place of "show the words". Options carries a tag at simple or full
-   * ("options · simple") and none at standard.'; lane sweep.1). Three choices first in the menu, the person's own and
-   * kept (window.siteView, above THE SIMPLE VIEW), and the menu's own name saying the view wherever it is not standard.
-   * A page's own words switch that is the site's (data-words-switch) stands down here, since the view takes its place. */
-  var VIEW_SAYS = { simple: "a page's title and its parts as a list, one opened at a time", standard: 'buttons first, the words a tap away', full: 'every word' };
+  /* THE WORDS IN OPTIONS: on a page with the site's bar, the one switch stands first in its options menu, 'words' and
+   * hide or show (THE WORDS, below; David, 12 December 2026: 'just have one -- show/hide words -- whether for apps,
+   * proposals, any page'). A page's own words button stands down here, the site's switch taking its place. */
   function viewRow(menu, sum){
-    var V = window.siteView;
-    if (!V || menu.querySelector('.dd__view')) return;
+    var W = window.siteWords;
+    if (!W || menu.querySelector('.dd__view')) return;
     var row = document.createElement('div');
-    row.className = 'dd__view'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'View: how much this page shows');
+    row.className = 'dd__view'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'The words on every page: hidden or shown');
     var lab = document.createElement('span');
-    lab.className = 'dd__lab'; lab.textContent = 'view';
+    lab.className = 'dd__lab'; lab.textContent = 'words';
     row.appendChild(lab);
-    var picks = ['simple', 'standard', 'full'].map(function(v){
+    var picks = [['few', 'hide', 'the pictures, the buttons and the gist'], ['all', 'show', 'every word, the explanations too']].map(function(x){
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'dd__vw'; b.setAttribute('data-view-set', v); b.textContent = v; b.title = VIEW_SAYS[v];
-      b.addEventListener('click', function(){ V.set(v); });
+      b.type = 'button'; b.className = 'dd__vw'; b.setAttribute('data-words-set', x[0]); b.textContent = x[1]; b.title = x[2];
+      b.addEventListener('click', function(){ W.set(x[0]); });
       row.appendChild(b);
       return b;
     });
     menu.insertBefore(row, menu.firstChild);
-    [].forEach.call(menu.querySelectorAll('[data-words-switch]'), function(b){ b.hidden = true; });
+    document.documentElement.setAttribute('data-words-site', 'options');
     function paint(){
-      var m = V.mode();
-      picks.forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-view-set') === m)); });
-      sum.textContent = 'options' + (m === 'standard' ? '' : ' · ' + m) + ' ▾';
-      sum.title = 'what this page can do, and how much it shows: ' + m;
+      var m = W.mode();
+      picks.forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-words-set') === m)); });
+      sum.textContent = 'options ▾';
+      sum.title = 'what this page can do, and its words: ' + (m === 'all' ? 'shown' : 'hidden');
     }
     paint();
-    window.addEventListener('site:view', paint);
+    window.addEventListener('site:words', paint);
   }
 
   /* ── share forward ─────────────────────────────────────────────────────────
@@ -3793,234 +3790,101 @@
  * to change. window.siteBuilder.offered() says whether the switch stands here.
  * ───────────────────────────────────────────────────────────────────────────── */
 /* ─────────────────────────────────────────────────────────────────────────────
- * THE VIEW, a person's own setting for how much a page shows (keel at pool:weft 1248, at David's word, 11 December
- * 2026: 'Yes, pass on request to weft to separate view and filter go drop down list'; lane sweep.1). It widens THE
- * WORDS, the first setting (function:plex 8.1 and 8.2; lane plex-pages.1, 6 and 7 December 2026), into three views:
- *   simple    the pictures, the buttons and the titles, with the large chunks of text closed (David, 12 December
- *             2026: 'Simple is not text. Simple is graphics'; THE SIMPLE VIEW, below): on a reading page the site finds
- *             the chunks, on an app the app marks them. The default on a device that knows no name (render:who).
- *   standard  fewer words: buttons first, the words a tap away (ways:low-word). The default for everyone else, and
- *             the one left unmarked.
- *   full      every word, the words' old 'all'.
- * The person's own choice always wins, kept on this device at 'site:view' (a choice made before at 'site:words' reads
- * as standard or full until a view is chosen). The plex no longer decides what a page shows; Builder still goes by the
- * rung (below). <html data-view> is set here, in the head, before the page draws, and with it <html data-words>, 'few'
- * at simple and standard and 'all' at full, for the pages marked for the words: what the fewer words hide carries
- * data-words-part, what only they show data-few-only, and a page that marks nothing is untouched by them.
- * window.siteView: mode(), chosen(), set('simple' | 'standard' | 'full' | null) (null forgets the choice, so the
- * default holds again); a 'site:view' event on window carries { mode } each time it changes. window.siteWords stays
- * for the pages that call it: its 'few' is standard (or simple, while that is the view) and its 'all' full, and its
- * 'site:words' event fires, with { mode }, whenever the words change.
+ * THE WORDS, one setting for every page: the words hidden or shown (David, 12 December 2026: 'get rid of simple -- it
+ * looks like crap … I don't understand why we have the two settings … I think we should just have one -- show/hide
+ * words -- whether for apps, proposals, any page. Emphasise images or buttons or whatever for hide words, and show
+ * explanations with show words', and to weft's plan, 'Yes, one show/hide words'; lane delve.1). It takes the place of
+ * THE VIEW (simple, standard and full; keel at pool:weft 1248, lane sweep.1, and the simple view after it, lanes delve.1
+ * and tickets-real.1), whose standard was these hidden words and whose full these shown ones.
+ *   hidden  a page as it is designed to be met: its pictures, animations, buttons, choices and the gist in a line. The
+ *           default for everyone.
+ *   shown   every word: the explanations as well.
+ * The person's own choice wins, kept on this device at 'site:words' ('few' or 'all'; a view chosen before at 'site:view'
+ * reads as hidden, or as shown where it was full). <html data-words> is set here, in the head, before the page draws:
+ * what the hidden words close carries data-words-part, what only they show data-few-only, and a page that marks
+ * nothing is untouched. <html data-view> still says 'standard' or 'full' for any page that read it.
+ * window.siteWords: mode() ('few' or 'all'), chosen(), set('few' | 'all' | null) (null forgets the choice), toggle();
+ * a 'site:words' event on window carries { mode } whenever it changes. window.siteView stays for whatever still calls
+ * it: its standard is the words hidden and its full shown, simple reading as hidden.
+ * The switch stands in one place on every page: the corner, beside the plex (THE WORDS IN THE CORNER, below), or, on a
+ * page with the site's bar, its options menu (THE WORDS IN OPTIONS). A page's own words button stands down wherever the
+ * site's switch stands, and one that keeps a state of its own is kept in step with the one setting.
  * ───────────────────────────────────────────────────────────────────────────── */
 (function(){
   'use strict';
-  var KEY = 'site:view', OLD = 'site:words', PLEX = 'site:plex', WHO = 'render:who', h = document.documentElement;
-  var VIEWS = ['simple', 'standard', 'full'];
+  var KEY = 'site:words', OLD = 'site:view', PLEX = 'site:plex', h = document.documentElement;
   function rd(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function wr(k, v){ try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){} }
   function chosen(){
-    var v = rd(KEY);
-    if (VIEWS.indexOf(v) >= 0) return v;
-    var o = rd(OLD);
-    return o === 'all' ? 'full' : o === 'few' ? 'standard' : null;
+    var w = rd(KEY);
+    if (w === 'few' || w === 'all') return w;
+    var v = rd(OLD);
+    return v === 'full' ? 'all' : (v === 'simple' || v === 'standard') ? 'few' : null;
   }
-  function named(){ var w = rd(WHO); return !!(w && String(w).trim()); }
-  function mode(){ return chosen() || (named() ? 'standard' : 'simple'); }
-  function wordsOf(v){ return v === 'full' ? 'all' : 'few'; }
+  function mode(){ return chosen() || 'few'; }
+  function viewOf(w){ return w === 'all' ? 'full' : 'standard'; }
   function fire(name, m){ try { window.dispatchEvent(new CustomEvent(name, { detail: { mode: m } })); } catch(e){} }
   function apply(){
-    var v = mode(), w = wordsOf(v), wasV = h.getAttribute('data-view'), wasW = h.getAttribute('data-words');
-    if (wasV !== v) h.setAttribute('data-view', v);
+    var w = mode(), v = viewOf(w), wasW = h.getAttribute('data-words'), wasV = h.getAttribute('data-view');
     if (wasW !== w) h.setAttribute('data-words', w);
-    if (wasV !== v) fire('site:view', v);
+    if (wasV !== v) h.setAttribute('data-view', v);
     if (wasW !== w) fire('site:words', w);
+    if (wasV !== v) fire('site:view', v);
   }
   apply();
   var st = document.createElement('style');
-  st.textContent = 'html[data-words="few"] [data-words-part]{display:none!important}html[data-words="all"] [data-few-only]{display:none!important}';
+  st.textContent = 'html[data-words="few"] [data-words-part]{display:none!important}html[data-words="all"] [data-few-only]{display:none!important}' +
+    /* a page's own words button stands down wherever the site's switch stands */
+    'html[data-words-site] [data-words-switch],html[data-words-site] #btn-text,html[data-words-site] #btn-words,' +
+    'html[data-words-site] #c-words,html[data-words-site] #c-view{display:none!important}';
   (document.head || h).appendChild(st);
-  function set(v){ wr(KEY, VIEWS.indexOf(v) >= 0 ? v : null); wr(OLD, null); apply(); }
-  window.siteView = { mode: mode, chosen: chosen, set: set, views: VIEWS.slice() };
+  function set(w){ wr(KEY, (w === 'few' || w === 'all') ? w : null); wr(OLD, null); apply(); }
   window.siteWords = {
-    mode: function(){ return wordsOf(mode()); },
-    chosen: function(){ var c = chosen(); return c ? wordsOf(c) : null; },
-    set: function(w){ if (w === 'all') set('full'); else if (w === 'few') set(mode() === 'simple' ? 'simple' : 'standard'); else set(null); },
-    toggle: function(){ set(mode() === 'full' ? 'standard' : 'full'); }
+    mode: mode, chosen: chosen, set: set,
+    toggle: function(){ set(mode() === 'all' ? 'few' : 'all'); }
+  };
+  window.siteView = {
+    mode: function(){ return viewOf(mode()); },
+    chosen: function(){ var c = chosen(); return c ? viewOf(c) : null; },
+    set: function(v){ set(v === 'full' ? 'all' : (v === 'simple' || v === 'standard') ? 'few' : null); },
+    views: ['standard', 'full']
   };
   /* a choice made in another tab reaches this one */
-  window.addEventListener('storage', function(e){ if (e && (e.key === KEY || e.key === OLD || e.key === WHO)) apply(); });
-  /* the rung is still kept here for Builder, which goes by it (below); it no longer sets the view */
+  window.addEventListener('storage', function(e){ if (e && (e.key === KEY || e.key === OLD)) apply(); });
+  /* the rung is still kept here for Builder, which goes by it (below); it never sets the words */
   window.addEventListener('site:engine', function(e){
     var r = e && e.detail;
     if (r && typeof r.plex === 'number') wr(PLEX, String(r.plex));
   });
-})();
 
-/* ─────────────────────────────────────────────────────────────────────────────
- * THE SIMPLE VIEW: the pictures, the buttons and the titles, with the long text closed (David, 12 December 2026, on
- * /pscale-strata at plex 0: 'I want nice animations -- the hero for sure, and the main graphic design for simple --
- * it's the text which is reduced! Standard has moderate text and full has full text … Simple is not text. Simple is
- * graphics, like apps have hide-words -- mostly buttons, so simple is mostly images. I don't think there should be
- * complete new versions. I think it should be a relatively simple marker that simple hides large chunks of text!';
- * lane tickets-real.1). It takes the place of the first build's list of section titles (keel at pool:weft 1248, lane
- * sweep.1) and the tabs that followed it (lane delve.1), which closed every picture along with the text.
- *
- * One page, three views, nothing moved or rebuilt. While the view is simple:
- *   - anything a page marks data-simple-hide is closed, on every page: an app marks its long words so (/shares);
- *   - on a reading page every large chunk of text is closed as well, found by the site and marked data-simple-text: a
- *     paragraph, quote, list item, caption, code block, a part painted data-part="body", or a block holding nothing but
- *     text, of LONG characters or more, that holds no picture and no control. Everything else stands as standard shows
- *     it: the hero with its animation, every canvas, svg, image and video, the headings, the buttons, boxes and their
- *     labels, the short lines, a decision's question and whom it asks (data-dec), anything marked data-simple-keep, the site's
- *     own corner and foot;
- *   - where the hero's line is one of the chunks closed, one line saying what the page is stands under the title: the
- *     page's own (data-simple-line on the html or the h1), else the first sentence of the hero's short line
- *     (data-few-only), of its lede, of its first paragraph, or of the page's description.
- * A reading page is found, never declared, as before: no bar of the site's own (.bar, which makes a page an app here),
- * an <h1>, at least three sections outside the h1's own block, each a <section> with an <h2> or a crafted page's step
- * (section[data-step], titled by its data-part="title", ways:proposal 1.118), those sections holding more of the page
- * than everything else on the way down to them (so a ladder, a board or a game is left as it stands). A page opts out
- * with data-simple="off" on the html. The chunks are found again as a page paints its words from the beach, and when
- * the view turns to simple, so a line drawn late closes with the rest. Standard and full read the page as they always
- * did: the marks are attributes, and only the simple view reads them.
- * ───────────────────────────────────────────────────────────────────────────── */
-(function(){
-  'use strict';
-  var h = document.documentElement, SECS = [], LONG = 120;
-  var ON = 'html[data-view="simple"] ';
-  var BLOCK = /^(P|BLOCKQUOTE|LI|DD|DT|FIGCAPTION|PRE)$/;
-  var INLINE = /^(A|ABBR|B|BDI|BDO|BR|CITE|CODE|DATA|DFN|EM|I|KBD|MARK|Q|S|SAMP|SMALL|SPAN|STRONG|SUB|SUP|TIME|U|VAR|WBR)$/;
-  var PICTURE = 'svg, canvas, img, video, picture, iframe, object, embed';
-  var CONTROL = 'button, input, select, textarea, [role="button"], [contenteditable="true"]';
-  /* never closed: titles, a decision's question, what a page keeps, the site's own, and whatever is a control */
-  var KEEP = 'h1, h2, h3, h4, h5, h6, [data-part="title"], svg, button, label, select, summary, nav, dialog, .bar, ' +
-    '[data-simple-keep], [data-dec], .simple-line, #create-your-own, .cards-pop, [class^="aid-"], [class*=" aid-"], ' +
-    '[id^="aid-"], [id^="dd-"], [id^="btn-"], .dd, [class*="dd__"], .bld-dlg, .pass-wall, [class*="projrow"], .site-hand, ' +
-    '.site-live, .stickyhead, .theme-toggle, .sf, .name-link';
-  function css(){
-    if (document.getElementById('simple-view-css')) return;
-    var st = document.createElement('style');
-    st.id = 'simple-view-css';
-    st.textContent =
-      ON + '[data-simple-hide],' + ON + '[data-simple-text]{display:none!important}' +
-      '.simple-line{display:none}' +
-      ON + '.simple-line{display:block;margin:.4em 0 .8em;max-width:42em;font-size:1.05em;line-height:1.5;opacity:.86}';
-    (document.head || h).appendChild(st);
+  /* A PAGE'S OWN WORDS BUTTON, KEPT IN STEP: an app that keeps its words in a state of its own (/convo, /sea, /verso,
+   * /group, /entrance, /engine, /ticket, /lanes, /moneybox, /ring, /schematic, /convo-setup) has its button pressed for
+   * it whenever its state and the one setting differ, at load and at every change, so the one setting rules there too.
+   * A button that already follows the site's setting is never pressed: should a press move the setting, it is put back
+   * and that button left alone from then on. */
+  var OWN = '[data-words-switch], #btn-text, #btn-words, #c-words, #c-view', LEFT = [], SOON = 2500;
+  function onOf(b){
+    var a = b.getAttribute('aria-pressed') || b.getAttribute('aria-expanded');
+    if (a === 'true' || a === 'false') return a === 'true';
+    return /^\s*(hide|fewer)\b/i.test(b.textContent || '');
   }
-  css();
-  function firstSentence(t){
-    t = String(t || '').replace(/\s+/g, ' ').trim();
-    if (!t) return '';
-    var m = /^(.{12,220}?[.!?])(\s|$)/.exec(t);
-    t = m ? m[1] : t;
-    return t.length > 220 ? t.slice(0, 217).replace(/\s+\S*$/, '') + '…' : t;
-  }
-  function textOf(el){ return el ? (el.textContent || '') : ''; }
-  function size(el){ return textOf(el).replace(/\s+/g, ' ').trim().length; }
-  /* a block holding nothing but text and the marks inside a line */
-  function textOnly(el){
-    for (var c = el.firstElementChild; c; c = c.nextElementSibling) if (!INLINE.test(c.tagName)) return false;
-    return true;
-  }
-  /* a large chunk of text: long, with no picture or control in it, outside everything kept */
-  function chunk(el){
-    var t = el.tagName;
-    if (!(BLOCK.test(t) || el.getAttribute('data-part') === 'body' || ((t === 'DIV' || t === 'SPAN') && textOnly(el)))) return false;
-    if (size(el) < LONG || el.closest(KEEP) || el.closest('[data-simple-text]')) return false;
-    return !el.querySelector(PICTURE + ', ' + CONTROL);
-  }
-  function mark(){
-    if (h.getAttribute('data-simple') !== 'on') return;
-    var all = document.body ? document.body.querySelectorAll('p, blockquote, li, dd, dt, figcaption, pre, [data-part="body"], div, span') : [];
-    for (var i = 0; i < all.length; i++) if (!all[i].hasAttribute('data-simple-text') && chunk(all[i])) all[i].setAttribute('data-simple-text', '');
-    line();
-  }
-  /* the line after the title, never the small line above it (a kicker, an eyebrow): the page's own, the short line the
-   * fewer words show first, then a lede, then any paragraph that follows the h1 */
-  var HERO = null, H1 = null;
-  function after(h1, el){ return !!(h1.compareDocumentPosition(el) & 4); }
-  function lineOf(hero, h1){
-    var own = h.getAttribute('data-simple-line') || h1.getAttribute('data-simple-line');
-    if (own) return { text: own, from: null, own: true };
-    var few = [].filter.call(hero.querySelectorAll('[data-few-only]'), function(e){ return after(h1, e) && !e.querySelector('details') && e.tagName !== 'DETAILS' && textOf(e).trim(); })[0];
-    if (few) return { text: firstSentence(textOf(few)), from: few };
-    var ps = [].filter.call(hero.querySelectorAll('p'), function(p){
-      return after(h1, p) && !p.closest('details') && !p.classList.contains('simple-line') && textOf(p).trim().length > 20;
+  function step(){
+    var want = mode() === 'all', now = Date.now(), again = 0;
+    [].forEach.call(document.querySelectorAll(OWN), function(b){
+      if (LEFT.indexOf(b) >= 0 || onOf(b) === want) return;
+      /* a button pressed a moment ago may still be drawing its new state: looked at again after, never pressed twice */
+      if (b._siteWordsAt && now - b._siteWordsAt < SOON){ again = Math.max(again, SOON + 100 - (now - b._siteWordsAt)); return; }
+      var was = mode();
+      b._siteWordsAt = now;
+      try { b.click(); } catch(e){ return; }
+      if (mode() !== was){ LEFT.push(b); set(was); }
     });
-    var lede = ps.filter(function(p){ return /(^|\s)(lede|dek|sub|standfirst|lead|intro)(\s|$)/.test(p.className); })[0] || ps[0];
-    if (lede) return { text: firstSentence(textOf(lede)), from: lede };
-    var d = document.querySelector('meta[name="description"]');
-    return { text: d ? firstSentence(d.getAttribute('content')) : '', from: null };
+    if (again) setTimeout(step, again);
   }
-  /* one line under the title, only where the hero's own line is closed (or the hero has none, or the page gives one) */
-  function line(){
-    if (!HERO || !H1 || HERO.querySelector('.simple-line')) return;
-    var l = lineOf(HERO, H1);
-    if (!l.text) return;
-    if (!(l.own || !l.from || l.from.closest('[data-simple-text]'))) return;
-    var p = document.createElement('p');
-    p.className = 'simple-line'; p.textContent = l.text;
-    H1.parentNode.insertBefore(p, H1.nextSibling);
-  }
-  /* a section's title: its h2, or for a crafted page's step (section[data-step], ways:proposal 1.118) the part it marks
-   * data-part="title", else its first h2 or h3 */
-  function titleOf(s){
-    if (s.hasAttribute('data-step')) return s.querySelector('[data-part="title"]') || s.querySelector('h2, h3');
-    return s.querySelector('h2');
-  }
-  function chrome(el){
-    var t = el.tagName;
-    if (/^(SCRIPT|STYLE|LINK|META|TEMPLATE|NOSCRIPT|DIALOG)$/.test(t)) return true;
-    var c = typeof el.className === 'string' ? el.className : '';
-    return /(^|\s)(aid-|theme-toggle|sf\b|cards-pop)/.test(c) || el.id === 'create-your-own' || el.hasAttribute('data-simple-keep') ||
-      /^(dd-|aid-|btn-theme)/.test(el.id || '') || !!(el.querySelector && el.querySelector('#create-your-own, #btn-theme, [data-ai-door]'));
-  }
-  function find(){
-    if (h.getAttribute('data-simple') === 'off' || document.querySelector('.bar')) return false;
-    var h1 = document.querySelector('h1');
-    if (!h1) return false;
-    var hero = h1.closest('header') || h1.closest('section') || h1.closest('[class*="hero"]') || h1.parentElement;
-    if (!hero || hero === document.body) return false;
-    var secs = [].filter.call(document.querySelectorAll('section'), function(s){
-      if (hero.contains(s) || s.contains(hero) || !titleOf(s)) return false;
-      /* a section folded away (in a details, a dialog, a template or [hidden], as /strategy's setup steps are) is none */
-      if (s.parentElement && s.parentElement.closest('details, dialog, template, [hidden]')) return false;
-      var up = s.parentElement && s.parentElement.closest('section');
-      return !(up && up !== hero && titleOf(up));
-    });
-    if (secs.length < 3) return false;
-    /* a reading page is one whose sections hold more of it than everything else on the way down to them: a page whose
-     * main part is no section (a ladder, a board, a game) is left as it stands */
-    var keep = [hero].concat(secs), up = [], rest = [];
-    [].forEach.call(document.querySelectorAll('[data-simple-keep], #create-your-own'), function(k){ keep.push(k); });
-    keep.forEach(function(k){ for (var e = k.parentElement; e && e !== h; e = e.parentElement) if (up.indexOf(e) < 0) up.push(e); });
-    up.forEach(function(e){
-      [].forEach.call(e.children, function(c){ if (keep.indexOf(c) < 0 && up.indexOf(c) < 0 && !chrome(c)) rest.push(c); });
-    });
-    function tall(list){ return list.reduce(function(n, e){ return n + (e.offsetHeight || 0); }, 0); }
-    if (tall(rest) > tall(secs)) return false;
-    HERO = hero; H1 = h1; SECS = secs;
-    h.setAttribute('data-simple', 'on');
-    mark();
-    return true;
-  }
-  function start(){
-    if (h.getAttribute('data-simple') !== 'on' && h.getAttribute('data-simple') !== 'off') find();
-    /* a page paints its words from the beach after it draws: what arrives long closes with the rest */
-    [1500, 4000, 9000].forEach(function(ms){ setTimeout(mark, ms); });
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  /* a page re-laid when the view changes, and the chunks found again when it turns to simple */
-  window.addEventListener('site:view', function(e){
-    if (e && e.detail && e.detail.mode === 'simple') mark();
-    setTimeout(function(){ try { window.dispatchEvent(new Event('resize')); } catch(x){} }, 0);
-  });
-  window.siteSimple = {
-    reading: function(){ return h.getAttribute('data-simple') === 'on'; },
-    mark: mark,
-    /* kept for any page that called it when sections were tabs: it now brings section i into view */
-    open: function(i){ var s = SECS[i]; if (s && s.scrollIntoView) s.scrollIntoView({ block: 'start' }); }
-  };
+  window.addEventListener('site:words', function(){ setTimeout(step, 0); });
+  /* an app that wires its button once its world has loaded (/group) is caught a little later */
+  function later(){ [0, 1200, 4000, 9000].forEach(function(ms){ setTimeout(step, ms); }); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later); else later();
 })();
 
 (function(){
@@ -4576,7 +4440,30 @@
     'html[data-theme="dark"] .aid-plexpop .pp-go a+a{background:transparent;color:#cdbfff;border-color:rgba(171,152,255,.5)}' +
     'html[data-theme="dark"] .aid-plexpop .pp-view button{color:#cdbfff;border-color:rgba(171,152,255,.5)}' +
     'html[data-theme="dark"] .aid-plexpop .pp-view button[aria-pressed="true"]{background:#cdbfff;color:#17121f;border-color:#cdbfff}' +
-    '@media print{.aid-pill,.aid-share,.aid-passed,.aid-plex,.aid-plexpop{display:none}}';
+    /* the words switch, last in the corner row: 'show words' or 'hide words' (THE WORDS) */
+    '.aid-words{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:45;' +
+      'display:inline-flex;align-items:center;margin:0;padding:8px 13px;border-radius:999px;white-space:nowrap;' +
+      'border:1px solid rgba(22,24,29,.38);background:#fbfaf7;color:#16181d;' +
+      'font:600 13px/1.1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;' +
+      'box-shadow:0 4px 18px rgba(20,10,60,.14);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .2s ease,transform .2s ease,background-color .2s ease,color .2s ease}' +
+    '.aid-words:hover{border-color:#16181d}' +
+    '.aid-words[aria-pressed="true"]{background:#16181d;color:#fbfaf7;border-color:#16181d}' +
+    '.aid-words.aid-short{padding:8px 10px}' +
+    '.aid-words[hidden]{display:none!important}' +
+    '.aid-words:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
+    'html[data-theme="dark"] .aid-words{background:#1b1d22;color:#eceaf3;border-color:rgba(236,234,243,.42);box-shadow:0 4px 18px rgba(0,0,0,.45)}' +
+    'html[data-theme="dark"] .aid-words:hover{border-color:#eceaf3}' +
+    'html[data-theme="dark"] .aid-words[aria-pressed="true"]{background:#f4f2fa;color:#16181d;border-color:#f4f2fa}' +
+    '.aid-words.aid-away{opacity:0;pointer-events:none;transform:translateY(10px)}' +
+    'html.aid-open .aid-words,body:has(dialog[open]) .aid-words,body:has(.pop-back:not([hidden]):not(.hidden)) .aid-words,' +
+      'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-words,body:has(.aid-plexpop:not([hidden])) .aid-words{display:none}' +
+    /* the words beside the page's ◐ (THE WORDS BESIDE THE ◐): the page's own look is laid over this as it stands */
+    '.aid-wordstool{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;margin:0;padding:7px 13px;' +
+      'border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;' +
+      'font:600 13px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;white-space:nowrap;' +
+      'vertical-align:middle;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .2s ease,color .2s ease}' +
+    '.aid-wordstool:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
+    '@media print{.aid-pill,.aid-share,.aid-passed,.aid-plex,.aid-plexpop,.aid-words,.aid-wordstool{display:none}}';
   var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M3.5 21h17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="14.6" cy="12.4" r="1.3" fill="currentColor"/></svg>';
 
   var styled = false;
@@ -4605,9 +4492,10 @@
     b.addEventListener('click', function(){ window.siteDoorOpen(b); });
     document.body.appendChild(b);
     var s = sharePill(), g = window.siteBuilderPill ? window.siteBuilderPill() : null;   /* Builder, beside Share */
-    var pl = plexPill();                                                                 /* the plex bubble, last */
-    keepClear(b, s, g, pl);
-    stepAway([b, s, g, pl].filter(Boolean));
+    var pl = plexPill();                                                                 /* the plex bubble */
+    var wd = wordsPill();                                                                /* the words, last */
+    keepClear(b, s, g, pl, wd);
+    stepAway([b, s, g, pl, wd].filter(Boolean));
     if (s) passedOn();
   }
 
@@ -4656,9 +4544,8 @@
    * the reading the options menu shows (window.siteEngine and its 'site:engine' event, read from plex:<handle>). A tap
    * opens a small pop-up over the corner: the rung in a line of plain words, in the register function:plex 8 gives it;
    * the plex, at /plex; the ticket, at /ticket for the thing this page is about (or the beach); and the first setting,
-   * the view, how much a page shows (window.siteView; simple, standard or full), the plex's old Words moved to it (keel at
-   * pool:weft 1248, 11 December 2026: 'its Words setting moves to view, or points to it'; lane sweep.1): the bubble keeps
-   * the rung and its ladder, and the rung no longer decides what a page shows. One beach-button for the whole corner row, and the bubble as an icon of rings,
+   * the words, hidden or shown (window.siteWords, THE WORDS; the view's three until 12 December 2026, lane delve.1):
+   * the bubble keeps the rung and its ladder, and the rung never decides what a page shows. One beach-button for the whole corner row, and the bubble as an icon of rings,
    * are for later (thread:172.1). Never on /plex itself, at a members' door (data-door on <html>), or where the html or
    * the body says data-plex="off". */
   var PLEX_SAY = [
@@ -4687,7 +4574,7 @@
       if (pop && !pop.hidden) fill();
     }
     function fill(){
-      var thing = window.siteEngineThing ? window.siteEngineThing() : '', V = window.siteView, m = V ? V.mode() : '';
+      var thing = window.siteEngineThing ? window.siteEngineThing() : '', V = window.siteWords, m = V ? V.mode() : '';
       var here = location.pathname.replace(/\.html$/, '').replace(/(.)\/+$/, '$1');   /* never a link to the page it stands on */
       var go = [['/plex', 'The plex'], ['/tickets', 'Your tickets', thing ? '?for=' + encodeURIComponent(thing) : '']]
         .filter(function(l){ return l[0] !== here; })
@@ -4695,11 +4582,11 @@
       pop.innerHTML = '<p class="pp-h">Plex ' + n + ' · ' + PLEX_SAY[n][0] + '</p>' +
         '<p class="pp-say">' + PLEX_SAY[n][1] + '</p>' +
         (go ? '<div class="pp-go">' + go + '</div>' : '') +
-        (V ? '<div class="pp-view" role="group" aria-label="View: how much a page shows"><span>View</span>' +
-          [['simple', 'Simple'], ['standard', 'Standard'], ['full', 'Full']].map(function(x){
+        (V ? '<div class="pp-view" role="group" aria-label="Words: hidden or shown, on every page"><span>Words</span>' +
+          [['few', 'Hide'], ['all', 'Show']].map(function(x){
             return '<button type="button" data-v="' + x[0] + '" aria-pressed="' + (m === x[0]) + '">' + x[1] + '</button>';
           }).join('') + '</div>' +
-          '<p class="pp-note">Simple shows a page\'s title and its parts as a list, one opened at a time; standard keeps the buttons first and the words a tap away; full shows every word.</p>' : '');
+          '<p class="pp-note">Hidden, a page shows its pictures, its buttons and the gist; shown, it adds the explanations. The same on every page.</p>' : '');
       [].forEach.call(pop.querySelectorAll('.pp-view button'), function(b){
         b.addEventListener('click', function(){ V.set(b.getAttribute('data-v')); fill(); var p = pop.querySelector('.pp-view button[data-v="' + b.getAttribute('data-v') + '"]'); if (p) p.focus(); });
       });
@@ -4730,9 +4617,202 @@
     a.addEventListener('click', function(){ if (pop && !pop.hidden) close(true); else open(); });
     show(window.siteEngine);
     window.addEventListener('site:engine', function(e){ show(e && e.detail); });
-    window.addEventListener('site:view', function(){ if (pop && !pop.hidden) fill(); });
+    window.addEventListener('site:words', function(){ if (pop && !pop.hidden) fill(); });
     body.appendChild(a);
     return a;
+  }
+
+  /* THE WORDS BESIDE THE ◐: on a page without the site's bar the one switch stands beside the page's light-and-dark
+   * (its own #btn-theme, or the site's .theme-toggle) where that sits at the top of the page, which is where a crafted
+   * page kept its own words button: so on every page the words sit at the top right with the page's other setting for
+   * how it looks, as an app's sit under options there (THE WORDS; David, 12 December 2026). It wears the page's own look,
+   * taken from the ◐ (or from the page's own words button in the same tools, which it takes the place of), and says
+   * 'show words' or 'hide words', or just 'words', pressed while they show, where the tools have room for no more. A ◐
+   * fixed or pinned in its corner has the switch pinned beside it, or under it; where nothing fits, not even 'words',
+   * the switch takes the corner row instead (THE WORDS IN THE CORNER, below). */
+  function wordsTool(){
+    var h = document.documentElement, body = document.body, W = window.siteWords;
+    if (!body || !W || document.querySelector('.aid-wordstool') || document.querySelector('.bar') || h.hasAttribute('data-door')) return null;
+    if (h.getAttribute('data-words-switch') === 'off' || body.getAttribute('data-words-switch') === 'off') return null;
+    var th = document.getElementById('btn-theme') || document.querySelector('.theme-toggle');
+    if (!th || !th.parentElement || th.closest('.bar, .dd, dialog, details, [hidden]')) return null;
+    var tr = th.getBoundingClientRect();
+    if (!tr.width || tr.top + (window.scrollY || 0) > window.innerHeight * 0.85) return null;   /* hidden, or below the first screen (a foot) */
+    var cs = getComputedStyle(th), par = th.parentElement, pcs = getComputedStyle(par);
+    var placed = /^(fixed|absolute)$/.test(cs.position);
+    var own = document.querySelector('[data-words-switch], #btn-text, #btn-words');
+    var ref = own && own.parentElement === par && !placed ? own : th;
+    style();
+    var a = document.createElement('button'), short = false, below = false, on = false, why = '';
+    a.type = 'button'; a.className = 'aid-wordstool';
+    /* the page as it stands without the switch, measured again before each fitting: the switch may wrap a line of the
+       page's beside it, never squeeze it into a column or push the page below it down more than a line */
+    var H1 = document.querySelector('h1'), wide0 = false, parH = 0, h1Top = 0;
+    function base(){
+      var d = a.style.display;
+      a.style.display = 'none';
+      wide0 = h.scrollWidth > window.innerWidth + 1;
+      parH = par.getBoundingClientRect().height;
+      h1Top = H1 ? H1.getBoundingClientRect().top + (window.scrollY || 0) : 0;
+      a.style.display = d;
+    }
+    /* the page's own look, taken again whenever the page turns light or dark */
+    function bgOf(el){
+      for (var e = el; e && e.nodeType === 1; e = e.parentElement){
+        var c = getComputedStyle(e).backgroundColor;
+        if (c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c)) return c;
+      }
+      return h.getAttribute('data-theme') === 'light' ? '#ffffff' : '#111111';
+    }
+    function look(){
+      var r = getComputedStyle(ref), t = getComputedStyle(th), s = a.style, hh = th.getBoundingClientRect().height;
+      var ink = t.color, ground = bgOf(par), fill = t.backgroundColor, edge = t.borderTopStyle === 'none' || !parseFloat(t.borderTopWidth) ? '' : t.borderTopColor;
+      s.fontFamily = r.fontFamily;
+      if (ref === own){ s.fontSize = r.fontSize; s.letterSpacing = r.letterSpacing; s.textTransform = r.textTransform; s.fontWeight = r.fontWeight; }
+      if (hh >= 24 && hh <= 56){ s.height = hh + 'px'; s.padding = '0 ' + Math.max(10, Math.min(16, Math.round(hh * 0.36))) + 'px'; }
+      var rad = parseFloat(t.borderTopLeftRadius) || 0;
+      s.borderRadius = ref === own ? r.borderRadius : (rad >= hh / 2 - 1 || /%/.test(t.borderTopLeftRadius) ? '999px' : t.borderTopLeftRadius);
+      s.borderWidth = (edge ? parseFloat(t.borderTopWidth) : 1) + 'px'; s.borderStyle = 'solid';
+      if (on){ s.backgroundColor = ink; s.color = ground; s.borderColor = ink; }
+      else { s.backgroundColor = fill; s.color = ink; s.borderColor = edge || ink; }
+    }
+    function show(){
+      on = W.mode() === 'all';
+      a.textContent = short ? 'words' : on ? 'hide words' : 'show words';
+      a.setAttribute('aria-pressed', String(on));
+      a.setAttribute('aria-label', on ? 'hide words, on every page' : 'show words, on every page');
+      a.title = on ? 'every word shown, on every page: tap to hide the explanations' : 'the pictures, the buttons and the gist, on every page: tap to show the explanations';
+      look();
+    }
+    /* pinned beside a pinned ◐, or under it, by the same edges it keeps */
+    function pin(){
+      if (!placed) return;
+      var c = getComputedStyle(th), t = th.getBoundingClientRect(), ah = a.getBoundingClientRect().height || t.height;
+      a.style.right = Math.round(parseFloat(c.right) + (below ? 0 : t.width + 8)) + 'px';
+      a.style.top = Math.round(parseFloat(c.top) + (below ? t.height + 8 : (t.height - ah) / 2)) + 'px';
+    }
+    /* drawn over nothing of the page's: no line of its words, no picture smaller than the page's own ground, no control */
+    function clear(r){
+      var L = r.left - 4, T = r.top - 4, R = r.right + 4, B = r.bottom + 4, big = window.innerWidth * window.innerHeight * 0.3;
+      function hit(q){ return q.width > 0 && q.height > 0 && q.left < R && q.right > L && q.top < B && q.bottom > T; }
+      function ours(el){ return el === a || a.contains(el) || el.contains(a) || el === th || th.contains(el); }
+      var walk = document.createTreeWalker(body, 4, null), range = document.createRange(), n;
+      while ((n = walk.nextNode())){
+        var el = n.parentElement;
+        if (!el || !n.nodeValue.trim() || ours(el) || !hit(el.getBoundingClientRect())) continue;
+        range.selectNodeContents(n);
+        var rs = range.getClientRects();
+        for (var i = 0; i < rs.length; i++) if (hit(rs[i])){ why = 'over the words of ' + (el.className || el.tagName); return false; }
+      }
+      var things = body.querySelectorAll('img, svg, canvas, video, picture, iframe, input, textarea, select, button, a');
+      for (var j = 0; j < things.length; j++){
+        var t = things[j], q = t.getBoundingClientRect();
+        if (ours(t) || q.width * q.height >= big || !hit(q) || getComputedStyle(t).visibility === 'hidden') continue;
+        why = 'over a ' + t.tagName.toLowerCase(); return false;
+      }
+      return true;
+    }
+    function fits(){
+      var r = a.getBoundingClientRect(), t = th.getBoundingClientRect();
+      if (!r.width || r.left < 4 || r.right > window.innerWidth - 2){ why = 'off the screen'; return false; }
+      if (!wide0 && h.scrollWidth > window.innerWidth + 1){ why = 'the page scrolls sideways'; return false; }
+      if (placed) return clear(r);
+      if (Math.abs((r.top + r.height / 2) - (t.top + t.height / 2)) > 8){ why = 'broke onto a line of its own'; return false; }
+      if (par.getBoundingClientRect().height > parH + 30){ why = 'the tools grew'; return false; }   /* a line of the page's beside it may wrap, no more */
+      if (H1 && H1.getBoundingClientRect().top + (window.scrollY || 0) - h1Top > 24){ why = 'the page below it moved'; return false; }
+      if (ref === th && t.left - r.right > 24){ why = 'not beside the ◐'; return false; }
+      return true;
+    }
+    function settle(){
+      base();
+      var tries = placed ? [[false, false], [true, false], [true, true]] : [[false, false], [true, false]];
+      for (var i = 0; i < tries.length; i++){ short = tries[i][0]; below = tries[i][1]; show(); pin(); if (fits()) return true; }
+      return false;
+    }
+    if (placed){
+      a.style.position = cs.position; a.style.margin = '0';
+      if (cs.zIndex !== 'auto') a.style.zIndex = cs.zIndex;
+      par.insertBefore(a, th);
+    } else {
+      par.insertBefore(a, ref);
+      if (!(/flex|grid/.test(pcs.display) && parseFloat(pcs.columnGap) > 0)) a.style.marginRight = '8px';
+    }
+    /* fitted with the page's own words button stood down, as it will be; why it stood where it stands is kept for
+       whoever looks (window.siteWords.where) */
+    var site0 = h.getAttribute('data-words-site');
+    h.setAttribute('data-words-site', 'tools');
+    if (!settle()){
+      a.remove();
+      if (site0) h.setAttribute('data-words-site', site0); else h.removeAttribute('data-words-site');
+      W.where = 'the corner: ' + why;
+      return null;
+    }
+    W.where = 'beside the ◐' + (below ? ', under it' : '') + (short ? ', short' : '');
+    a.addEventListener('click', function(){ W.toggle(); });
+    window.addEventListener('site:words', function(){ show(); if (short || placed) { if (!settle()){ short = true; below = placed; show(); pin(); } } });
+    /* the page's fonts, a turned phone, light or dark: fitted and dressed again, never moved to the corner after */
+    function again(){ if (!settle()){ short = true; below = placed; show(); pin(); } W.where = 'beside the ◐' + (below ? ', under it' : '') + (short ? ', short' : ''); }
+    window.addEventListener('load', again);
+    window.addEventListener('resize', function(){ setTimeout(again, 120); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(again, function(){});
+    if (window.MutationObserver) new MutationObserver(function(){ requestAnimationFrame(look); }).observe(h, { attributes: true, attributeFilter: ['data-theme'] });
+    h.setAttribute('data-words-site', 'tools');
+    return a;
+  }
+
+  /* THE WORDS IN THE CORNER: on a page without the site's bar and with no ◐ at its top for the switch to stand beside
+   * (THE WORDS BESIDE THE ◐, above), the one switch stands last in the corner row, beside the plex: 'show words' while
+   * they are hidden, 'hide words' while they are shown (THE WORDS; David, 12 December 2026). Never at a members' door,
+   * or where the html or the body says data-words-switch="off". */
+  function wordsPill(){
+    var h = document.documentElement, body = document.body, W = window.siteWords;
+    if (!body || !W || document.querySelector('.aid-words, .aid-wordstool') || document.querySelector('.bar') || h.hasAttribute('data-door')) return null;
+    if (h.getAttribute('data-words-switch') === 'off' || body.getAttribute('data-words-switch') === 'off') return null;
+    style();
+    var a = document.createElement('button');
+    a.type = 'button'; a.className = 'aid-words';
+    function show(){
+      var on = W.mode() === 'all';
+      a.textContent = a._short ? 'words' : on ? 'hide words' : 'show words';
+      a.classList.toggle('aid-short', !!a._short);
+      a.setAttribute('aria-label', on ? 'hide words, on every page' : 'show words, on every page');
+      a.setAttribute('aria-pressed', String(on));
+      a.title = on ? 'every word shown, on every page: tap to hide the explanations' : 'the pictures, the buttons and the gist, on every page: tap to show the explanations';
+    }
+    a.addEventListener('click', function(){ W.toggle(); });
+    window.addEventListener('site:words', show);
+    a._show = show;
+    show();
+    a.hidden = true;   /* shown only once the words are placed and no ◐ has taken them (wordsPlace) */
+    body.appendChild(a);
+    CORNER = a;
+    return a;
+  }
+  /* WHERE THE WORDS STAND, decided once the page's own fonts are in (a row measured in a stand-in font fits or breaks
+   * by chance): beside the ◐ where it fits, else the corner pill made for them, else nowhere, the page's own switch
+   * then left standing. */
+  var CORNER = null;
+  function wordsPlace(){
+    var h = document.documentElement, done = false;
+    function go(){
+      if (done) return;
+      done = true;
+      var t = null;
+      try { t = wordsTool(); } catch(e){}
+      if (t){ if (CORNER){ CORNER.remove(); CORNER = null; } return; }
+      if (CORNER){ CORNER.hidden = false; h.setAttribute('data-words-site', 'corner'); if (CORNER._again) CORNER._again(); }
+    }
+    function fonts(){ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ setTimeout(go, 0); }, go); else go(); }
+    if (document.readyState === 'complete') fonts(); else window.addEventListener('load', fonts);
+    setTimeout(go, 3000);
+  }
+  /* a page with words to show and no corner row of its own has the switch alone in the corner */
+  function wordsAlone(){
+    if (!document.querySelector('[data-words-part], [data-few-only]')) return;
+    var w = wordsPill();
+    if (!w) return;
+    keepClear(w, null, null, null);
+    stepAway([w]);
   }
 
   /* THE PLEX ALONE: a page that is no family's face has no corner row, yet a page about where a person stands asks
@@ -4741,8 +4821,9 @@
   function plexAlone(){
     var pl = plexPill();
     if (!pl) return;
-    keepClear(pl, null, null, null);
-    stepAway([pl]);
+    var wd = wordsPill();
+    keepClear(pl, null, null, null, wd);
+    stepAway([pl, wd].filter(Boolean));
   }
 
   /* Share alone in the corner; on a family page whose door stands in its own header, Builder beside it */
@@ -4818,9 +4899,9 @@
   function shareAlone(build){
     var s = sharePill(), g = build && familyOf() && window.siteBuilderPill ? window.siteBuilderPill() : null;
     if (!s && !g) return;
-    var pl = plexPill();
-    keepClear(s || g, s ? g : null, null, pl);
-    stepAway([s, g, pl].filter(Boolean));
+    var pl = plexPill(), wd = wordsPill();
+    keepClear(s || g, s ? g : null, null, pl, wd);
+    stepAway([s, g, pl, wd].filter(Boolean));
     if (build) passedOn();
   }
 
@@ -4837,9 +4918,9 @@
   }
   /* b keeps clear; f, where there is one (Share beside the door), stands just right of b wherever b goes, so the two
    * read as one pair and neither ever counts the other as a neighbour to step away from */
-  function keepClear(b, f, g, p){
+  function keepClear(b, f, g, p, w){
     var held = [], ticking = false;
-    function ours(el){ return el === b || b.contains(el) || (f && (el === f || f.contains(el))) || (g && (el === g || g.contains(el))) || (p && (el === p || p.contains(el))) || (el.closest && el.closest('.aid-back')); }
+    function ours(el){ return el === b || b.contains(el) || (f && (el === f || f.contains(el))) || (g && (el === g || g.contains(el))) || (p && (el === p || p.contains(el))) || (w && (el === w || w.contains(el))) || (el.closest && el.closest('.aid-back')); }
     function scan(){
       held = [];
       var all = document.body.getElementsByTagName('*');
@@ -4852,7 +4933,7 @@
       place();
     }
     function follow(){
-      if (!f && !g && !p) return;
+      if (!f && !g && !p && !w) return;
       var r = b.getBoundingClientRect();
       if (!r.width) return;                                   /* b hidden (a sheet open): f, g and p are hidden with it */
       var x = r.right, y = Math.round(window.innerHeight - r.bottom) + 'px';
@@ -4862,6 +4943,15 @@
         var pw = p.offsetWidth || 32, ph = p.offsetHeight || 32;
         if (x + 8 + pw <= window.innerWidth - 10){ p.style.left = Math.round(x + 8) + 'px'; p.style.bottom = Math.round(window.innerHeight - r.bottom + (r.height - ph) / 2) + 'px'; }
         else { p.style.left = Math.round(r.left) + 'px'; p.style.bottom = Math.round(window.innerHeight - r.top + 8) + 'px'; }
+      }
+      if (w){   /* the words, last: beside the row's last where there is room, said short ('words') where only that fits, else above the row */
+        var last = p || (g && !g.hidden && g) || (f && !f.hidden && f) || b, lr = last.getBoundingClientRect();
+        var room = function(){ return lr.width && lr.right + 6 + (w.offsetWidth || 96) <= window.innerWidth - 8; };
+        if (w._short){ w._short = false; if (w._show) w._show(); }
+        if (!room() && w._show){ w._short = true; w._show(); if (!room()){ w._short = false; w._show(); } }
+        var wh = w.offsetHeight || 32;
+        if (room()){ w.style.left = Math.round(lr.right + 6) + 'px'; w.style.bottom = Math.round(window.innerHeight - lr.bottom + (lr.height - wh) / 2) + 'px'; }
+        else { var top = lr.width ? Math.min(r.top, lr.top) : r.top; w.style.left = Math.round(r.left) + 'px'; w.style.bottom = Math.round(window.innerHeight - top + 8) + 'px'; }
       }
     }
     function place(){
@@ -4888,14 +4978,18 @@
     window.addEventListener('resize', function(){ setTimeout(scan, 150); });
     if (f || g) window.addEventListener('site:builder', soon);   /* Builder comes and goes with the rung: the row closes up */
     /* a sheet closing shows b again where it stood: f takes its place beside it as soon as it does */
-    if (f || g || p) document.addEventListener('click', function(){ setTimeout(soon, 50); }, true);
+    if (f || g || p || w) document.addEventListener('click', function(){ setTimeout(soon, 50); }, true);
     place();
     setTimeout(scan, 300); setTimeout(scan, 1500); setTimeout(scan, 4000);
+    /* the words' pill, shown once the words are placed, takes its place in the row then */
+    [b, w].forEach(function(x){ if (x) x._again = function(){ setTimeout(scan, 0); }; });
   }
 
   function wire(){
     if (window.top !== window) return;
     var h = document.documentElement, body = document.body;
+    /* the words: beside the page's ◐ where it has one at its top, the corner row's pill where it has none */
+    wordsPlace();
     if (!body || h.getAttribute('data-ai-door') === 'off' || body.getAttribute('data-ai-door') === 'off') return;
     if (typeof window.openDoor === 'function') return;                       /* the page's own door */
     document.addEventListener('click', function(e){
@@ -4909,7 +5003,7 @@
        has Share alone in the corner */
     if (!familyOf()) {
       if (h.getAttribute('data-share') === 'on' || body.getAttribute('data-share') === 'on') return shareAlone();
-      return (h.getAttribute('data-plex') === 'on' || body.getAttribute('data-plex') === 'on') ? plexAlone() : undefined;
+      return (h.getAttribute('data-plex') === 'on' || body.getAttribute('data-plex') === 'on') ? plexAlone() : wordsAlone();
     }
     pill();
   }

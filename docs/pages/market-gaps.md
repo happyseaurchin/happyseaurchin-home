@@ -9,7 +9,7 @@ This is the crafted view of the family `spine:market-gaps`:
 - the room is `pool:market-gaps`;
 - listed in keel's own list `proposed:keel`.
 
-`/proposal/market-gaps` is its standard view, and the footer links it.
+`/proposal/market-gaps` is its plain page, and the footer links it.
 
 The proposal is Matthew Bushell's map of every door into the beach, set against what the world already sells and scored. Claude made it at Matthew's request and keel carried it onto the beach: 114 tools, apps, games and ways of working, placed on the plex's six columns and five rungs. There are six decisions, plus one at every door.
 
