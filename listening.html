@@ -48,17 +48,27 @@ html[data-words=all] .plate{overflow:visible}
 html[data-words=all] [data-words-part]{display:block}
 .wp{margin:0;font-size:15px;color:var(--soft);max-width:60ch}
 #pl-l{grid-area:l}#pl-t{grid-area:t}#pl-o{grid-area:o}#pl-p{grid-area:p}#pl-r{grid-area:r}
-.ringbox{flex:1;min-height:0;display:grid;place-items:center}
+.ringbox{flex:1;min-height:0;position:relative;display:grid;place-items:center}
 html[data-words=all] .ringbox{min-height:300px}
-#ring{width:100%;height:100%;display:block}
-#ring .arc{cursor:pointer;transition:fill .25s,stroke-width .25s}
-#ring .lab{font-style:italic;font-size:.135px;pointer-events:none;text-anchor:middle;dominant-baseline:middle;fill:var(--ink)}
-#ring .sub{font-style:italic;font-size:.07px;pointer-events:none;text-anchor:middle;dominant-baseline:middle;fill:var(--soft)}
-#ring .cen{font-style:italic;pointer-events:none;text-anchor:middle;dominant-baseline:middle;fill:var(--ink)}
-#ring .side{font-style:italic;font-size:.075px;fill:var(--soft);pointer-events:none;text-anchor:middle}
-.trail{flex:none;display:flex;gap:4px;align-items:center;min-height:12px;overflow:hidden}
+.ring{position:relative;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px;width:200px;height:200px}
+.ring .qd{position:relative;border:1px solid var(--qc);background:var(--qw);color:var(--ink);cursor:pointer;padding:0;margin:0;font:inherit;-webkit-tap-highlight-color:transparent}
+.ring .qd[aria-pressed=true]{border:3px solid var(--qc);background:color-mix(in srgb,var(--qc) 45%,var(--plate))}
+.ring .q1{grid-area:1/2;border-radius:0 100% 0 0;--qc:var(--q1);--qw:var(--w1)}
+.ring .q2{grid-area:1/1;border-radius:100% 0 0 0;--qc:var(--q2);--qw:var(--w2)}
+.ring .q3{grid-area:2/1;border-radius:0 0 0 100%;--qc:var(--q3);--qw:var(--w3)}
+.ring .q4{grid-area:2/2;border-radius:0 0 100% 0;--qc:var(--q4);--qw:var(--w4)}
+.ring .qd span{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;line-height:1.05;pointer-events:none;font-style:italic;font-size:var(--fs,16px);white-space:nowrap}
+.ring .qd span small{font-size:.55em;color:var(--soft)}
+.ring .q1 span{left:56%;top:44%}.ring .q2 span{left:44%;top:44%}.ring .q3 span{left:44%;top:56%}.ring .q4 span{left:56%;top:56%}
+.ring .hz{position:absolute;left:-7%;right:-7%;top:50%;height:2px;margin-top:-1px;background:var(--gold);pointer-events:none}
+.ring .hole{position:absolute;left:22%;top:22%;width:56%;height:56%;border-radius:50%;background:var(--plate);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4%}
+.ring .hole b{font-weight:400;font-style:italic;font-size:var(--fc,15px);line-height:1.15}
+.ring .hole small{font-style:italic;font-size:calc(var(--fc,15px) * .72);color:var(--soft)}
+.ringbox .side{position:absolute;left:0;font-style:italic;font-size:12px;line-height:14px;color:var(--soft);pointer-events:none;max-width:22%}
+.ringbox .side.top{top:2px}.ringbox .side.bot{bottom:2px}
+.trail{flex:none;height:14px;display:flex;gap:4px;align-items:center;overflow:hidden;white-space:nowrap}
 .trail i{flex:none;width:9px;height:9px;border-radius:50%}
-.trail span{font-style:italic;font-size:12px;color:var(--soft);margin-right:4px;white-space:nowrap}
+.trail span{flex:none;font-style:italic;font-size:12px;line-height:14px;color:var(--soft);margin-right:4px}
 .seg{display:flex;gap:6px;flex:1;min-height:0}
 .seg button{flex:1;min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--foam);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:clamp(.95rem,3vmin,1.4rem);font-style:italic;line-height:1.1;padding:2px 4px;text-align:center}
 .seg button small{font-size:.62em;color:var(--soft)}
@@ -102,7 +112,7 @@ html[data-words=all] .ringbox{min-height:300px}
  <main class="stage" id="stage">
   <section class="plate" id="pl-l" aria-labelledby="h-l">
    <h2 id="h-l">How am I listening? <span class="tag">psychological</span></h2>
-   <div class="ringbox"><svg id="ring" viewBox="-1.32 -1.2 2.64 2.4" role="group" aria-label="How I am listening: four buttons round a ring"></svg></div>
+   <div class="ringbox" id="ringbox"><span class="side top">before I know it</span><div class="ring" id="ring" role="group" aria-label="How I am listening: four buttons round a ring"></div><span class="side bot">aware</span></div>
    <div class="trail" id="trail" aria-hidden="true"></div>
    <p class="wp" data-words-part>Tap where your listening is now, and again whenever it moves: with <b>the body</b> (sense: the voice, the rhythm, the presence), with <b>the feeling</b> (perception: what it means to you, its values), with <b>the thinking</b> behind the words (thought), or with <b>the words</b> themselves (expression). Above the gold line is what happens before you know it; below it, what you know you are doing. The dots underneath are your listening so far, oldest first.</p>
   </section>
@@ -162,24 +172,18 @@ let hintTO = 0;
 function hint(s){ const h = $('hint'); h.textContent = s; h.classList.add('on'); clearTimeout(hintTO); hintTO = setTimeout(() => h.classList.remove('on'), 2400); }
 function mark(k, v, extra){ log.push(Object.assign({t: Date.now(), k, v}, extra || {})); save(); const d = $('dot'); d.classList.add('on'); setTimeout(() => d.classList.remove('on'), 600); render(); }
 
-// the ring: four buttons, the moment's quadrants, the horizon between what comes before you know it and what you know
-const NS = 'http://www.w3.org/2000/svg', ring = $('ring');
-const mk = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); ring.appendChild(e); return e; };
-const P = (r, a) => [r * Math.cos(a * Math.PI / 180), -r * Math.sin(a * Math.PI / 180)];
-function sector(a0, a1, r0, r1){ const [x0, y0] = P(r1, a0), [x1, y1] = P(r1, a1), [x2, y2] = P(r0, a1), [x3, y3] = P(r0, a0); return `M${x0} ${y0}A${r1} ${r1} 0 0 0 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 0 1 ${x3} ${y3}Z`; }
-const arcs = {};
+// the ring: four ordinary buttons, each a quarter circle, the moment's quadrants; the horizon between what comes before you know it and what you know
+const ring = $('ring'), qd = {};
 for (let q = 1; q <= 4; q++){
- const d = Q[q];
- const el = mk('path', {d: sector(d.a0 + 1.6, d.a0 + 90 - 1.6, .56, 1), class: 'arc', role: 'button', tabindex: '0', 'aria-label': 'I am listening ' + d.n + ' (' + d.q + ')', 'aria-pressed': 'false'});
- const go = () => { mark('listen', q); hint('Listening ' + d.n + '.'); };
- el.addEventListener('click', go); el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
- arcs[q] = el;
- const [lx, ly] = P(.79, d.a0 + 45); mk('text', {x: lx, y: ly - .03, class: 'lab'}).textContent = d.k; mk('text', {x: lx, y: ly + .1, class: 'sub'}).textContent = d.q;
+ const d = Q[q], b = document.createElement('button');
+ b.className = 'qd q' + q; b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', 'I am listening ' + d.n + ' (' + d.q + ')');
+ b.innerHTML = '<span>' + d.k + '<small>' + d.q + '</small></span>';
+ b.addEventListener('click', () => { mark('listen', q); hint('Listening ' + d.n + '.'); });
+ ring.appendChild(b); qd[q] = b;
 }
-mk('line', {x1: -1.24, x2: 1.24, y1: 0, y2: 0, 'stroke-width': '.012', 'pointer-events': 'none', stroke: 'var(--gold)'});
-mk('text', {x: 0, y: -1.08, class: 'side'}).textContent = 'before I know it';
-mk('text', {x: 0, y: 1.14, class: 'side'}).textContent = 'aware';
-const c1 = mk('text', {x: 0, y: -.05, class: 'cen', 'font-size': '.11'}), c2 = mk('text', {x: 0, y: .11, class: 'cen', 'font-size': '.07'}); c2.style.fill = 'var(--soft)';
+{ const hz = document.createElement('i'); hz.className = 'hz'; ring.appendChild(hz); const hole = document.createElement('div'); hole.className = 'hole'; hole.innerHTML = '<b id="c1"></b><small id="c2"></small>'; ring.appendChild(hole); }
+function sizeRing(){ const r = $('ringbox').getBoundingClientRect(), sz = Math.max(120, Math.floor(Math.min(r.width * .7, r.height - 6))); ring.style.width = ring.style.height = sz + 'px'; ring.style.setProperty('--fs', Math.max(12, sz * .078).toFixed(1) + 'px'); ring.style.setProperty('--fc', Math.max(11, sz * .062).toFixed(1) + 'px'); }
+new ResizeObserver(sizeRing).observe($('ringbox')); sizeRing();
 
 // the relation with the one speaking, in either wording
 const powEl = $('pow');
@@ -213,12 +217,13 @@ const powWord = e => e.k === 'pow' ? POW[e.f || 'I'][e.v] : e.k === 'me' ? POW.I
 
 function render(){
  const L = last('listen');
- for (let q = 1; q <= 4; q++){ const on = !!L && L.v === q, d = Q[q]; arcs[q].style.fill = on ? 'color-mix(in srgb, var(--' + d.c + ') 55%, var(--plate))' : 'var(--' + d.w + ')'; arcs[q].style.stroke = 'var(--' + d.c + ')'; arcs[q].style.strokeWidth = on ? '.03' : '.012'; arcs[q].setAttribute('aria-pressed', String(on)); }
- c1.textContent = L ? Q[L.v].n : 'tap where it is'; c2.textContent = L ? ago(L.t) : 'and again as it moves';
+ for (let q = 1; q <= 4; q++) qd[q].setAttribute('aria-pressed', String(!!L && L.v === q));
+ $('c1').textContent = L ? Q[L.v].n : 'tap where it is'; $('c2').textContent = L ? ago(L.t) : 'and again as it moves';
  const tr = $('trail'); tr.innerHTML = '';
  const ls = log.filter(e => e.k === 'listen');
  if (ls.length){ const s = document.createElement('span'); s.textContent = 'so far'; tr.appendChild(s); }
- ls.slice(-36).forEach(e => { const i = document.createElement('i'); i.style.background = 'var(--' + Q[e.v].c + ')'; i.title = hm(e.t) + ' ' + Q[e.v].n; tr.appendChild(i); });
+ const fit = Math.max(4, Math.floor((tr.clientWidth - 56) / 13));
+ ls.slice(-fit).forEach(e => { const i = document.createElement('i'); i.style.background = 'var(--' + Q[e.v].c + ')'; i.title = hm(e.t) + ' ' + Q[e.v].n; tr.appendChild(i); });
  const R = last('room'); $('room').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(!!R && R.v === b.dataset.v))); $('st-r').textContent = R ? ROOM[R.v] + ', ' + ago(R.t) : 'not marked'; birdState = R ? R.v : null;
  const pw = last('pow', 'me');
  powEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(!!pw && pw.v === b.dataset.v && (pw.f || 'I') === form)));
@@ -271,16 +276,16 @@ new MutationObserver(layout).observe(document.documentElement, {attributes: true
 // the room as birds: on the wires (C), in groups (B), one murmuration (A)
 const cv = $('birds'), ctx = cv.getContext('2d');
 let birdState = null;
-const NB = 22, birds = Array.from({length: NB}, (_, i) => ({x: Math.random(), y: .6 + Math.random() * .3, vx: 0, vy: 0, s: (i * 0.618) % 1}));
+const NB = 22, birds = Array.from({length: NB}, (_, i) => ({x: -1, y: -1, vx: 0, vy: 0, s: (i * 0.618) % 1}));
 const probe = document.createElement('i'); probe.style.display = 'none'; document.body.appendChild(probe);
 const css = n => { probe.style.color = 'var(--' + n + ')'; return getComputedStyle(probe).color; };
 let tBird = 0, lastB = performance.now();
-function target(i, t){
- const b = birds[i];
- if (birdState === 'C'){ const row = i % 3, col = Math.floor(i / 3), n = Math.ceil(NB / 3); return [.12 + .76 * (col + .5) / n, .3 + row * .22 - .03]; }
- if (birdState === 'B'){ const g = i % 3, cx = [.22, .52, .8][g], cy = [.42, .62, .38][g], a = t * [.9, -1.2, .7][g] + b.s * 6.283, r = .09 + .04 * b.s; return [cx + r * Math.cos(a), cy + r * .8 * Math.sin(a)]; }
- if (birdState === 'A'){ const cx = .5 + .3 * Math.sin(t * .35), cy = .48 + .16 * Math.sin(t * .6 + 1), a = b.s * 6.283 + t * .5, r = .05 + .16 * b.s; return [cx + r * Math.cos(a) * 1.3, cy + r * .55 * Math.sin(a * 1.3)]; }
- return [.08 + .84 * b.s, .86 + .04 * Math.sin(i)];
+function target(i, t, w, h){
+ const b = birds[i], m = Math.min(w, h);
+ if (birdState === 'C'){ const row = i % 3, col = Math.floor(i / 3), n = Math.ceil(NB / 3); return [w * (.1 + .8 * (col + .5) / n), h * (.3 + row * .22) - m * .05]; }
+ if (birdState === 'B'){ const g = i % 3, cx = w * [.2, .5, .8][g], cy = h * [.44, .58, .42][g], a = t * [.9, -1.2, .7][g] + b.s * 6.283, r = m * (.14 + .1 * b.s); return [cx + r * 1.15 * Math.cos(a), cy + r * .8 * Math.sin(a)]; }
+ if (birdState === 'A'){ const R = m * .42, cx = w / 2 + Math.max(0, w / 2 - R * 1.6) * Math.sin(t * .3), cy = h / 2 + h * .06 * Math.sin(t * .55 + 1), a = b.s * 6.283 + t * .6, r = R * (.25 + .75 * Math.sqrt(b.s)); return [cx + r * 1.35 * Math.cos(a) * (.8 + .2 * Math.sin(t * .9 + b.s * 9)), cy + r * .85 * Math.sin(a * 1.15)]; }
+ return [w * (.08 + .84 * b.s), h * (.86 + .04 * Math.sin(i))];
 }
 function drawBirds(now){
  requestAnimationFrame(drawBirds);
@@ -292,9 +297,10 @@ function drawBirds(now){
  if (birdState === 'C'){ ctx.strokeStyle = soft; ctx.lineWidth = 1; for (let r = 0; r < 3; r++){ const y = (.3 + r * .22) * h; ctx.beginPath(); ctx.moveTo(4, y); ctx.lineTo(w - 4, y); ctx.stroke(); } }
  ctx.fillStyle = ink; ctx.strokeStyle = ink;
  for (let i = 0; i < NB; i++){
-  const b = birds[i], [tx, ty] = target(i, tBird), k = RM ? 1 : 1 - Math.exp(-2.4 * dt);
+  const b = birds[i], [tx, ty] = target(i, tBird, w, h), k = RM ? 1 : 1 - Math.exp(-2.4 * dt);
+  if (b.x < 0){ b.x = tx; b.y = ty; }
   const nx = b.x + (tx - b.x) * k, ny = b.y + (ty - b.y) * k; b.vx = nx - b.x; b.vy = ny - b.y; b.x = nx; b.y = ny;
-  const x = b.x * w, y = b.y * h, sz = Math.max(3, Math.min(w, h) * .028), moving = Math.hypot(b.vx, b.vy) > .0004 && birdState !== 'C';
+  const x = b.x, y = b.y, sz = Math.max(3, Math.min(w, h) * .05), moving = Math.hypot(b.vx, b.vy) > .05 && birdState !== 'C';
   const flap = moving ? Math.sin(tBird * 14 + i) * .5 : 0, ang = moving ? Math.atan2(b.vy, b.vx) : 0;
   ctx.save(); ctx.translate(x, y); ctx.rotate(birdState === 'C' ? 0 : ang * .3);
   ctx.beginPath(); ctx.moveTo(-sz, -sz * (.35 + flap)); ctx.quadraticCurveTo(-sz * .3, 0, 0, sz * .15); ctx.quadraticCurveTo(sz * .3, 0, sz, -sz * (.35 + flap)); ctx.lineWidth = Math.max(1.2, sz * .28); ctx.stroke();
