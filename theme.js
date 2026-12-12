@@ -3853,14 +3853,18 @@
  * (the crafted proposal pages first) it shows the hero, with its title and one line saying what the page is, then the
  * section titles as a list. Each tap opens one section, and everything else stays closed. On an app it shows the app's
  * own few controls.'; lane sweep.1). A reading page is found, never declared: no bar of the site's own (.bar, which
- * makes a page an app here), an <h1>, at least three <section>s with an <h2> each, outside the h1's own block, and those
- * sections holding more of the page than all it would close (a page whose main part is no section, a ladder, a board,
- * a game, is left as it stands). On such a page <html data-simple="on"> is set and, while the view is simple: the hero
- * (the h1's header, else its section, its hero block or its parent) shows the title and one line, the page's own where
- * it gives one (data-simple-line on the html or the h1), else the first sentence of the hero's short line
- * (data-few-only), of its lede, of its first paragraph, or of the page's description, always one that follows the
- * title; every section with an h2 stands as its title alone, the titles a
- * list, and a tap on one opens it and closes the one open before; whatever else the page shows is closed, save the
+ * makes a page an app here), an <h1>, at least three sections outside the h1's own block, each a <section> with an
+ * <h2>, or a crafted page's step, a section[data-step] titled by its data-part="title" (ways:proposal 1.118, so the
+ * crafted proposal pages are found first, as the view was asked for), and those sections holding more of the page than
+ * all it would close (a page whose main part is no section, a ladder, a board, a game, is left as it stands). On such a
+ * page <html data-simple="on"> is set and, while the view is simple: the hero (the h1's header, else its section, its
+ * hero block or its parent) shows its own picture or animation, the title and one line (David, 11 December 2026:
+ * 'View Simple should drastically reduce blurb. The top hero animation. And then section tabs for each section.'; lane
+ * delve.1), the line the page's own where it gives one (data-simple-line on the html or the h1), else the first
+ * sentence of the hero's short line (data-few-only), of its lede, of its first paragraph, or of the page's description,
+ * always one that follows the title; where the hero holds no picture, the first large one above the sections stays
+ * instead; every section stands as its title alone, a tab, and a tap on one opens it and closes the one open before;
+ * whatever else the page shows is closed, save the
  * hero's own buttons and calls (its tools, where the view is changed back, and its .ctas), the page's toolbar (whatever
  * holds the light-and-dark switch or the AI door), anything marked data-simple-keep, the site's foot (#create-your-own)
  * and its corner. A link to a place
@@ -3877,13 +3881,19 @@
     st.id = 'simple-view-css';
     st.textContent =
       ON + '[data-simple-hide]{display:none!important}' +
-      ON + '[data-simple-hero] :not([data-simple-path]):not(h1):not(h1 *):not(.simple-line):not([data-simple-tools]):not([data-simple-tools] *){display:none!important}' +
+      ON + '[data-simple-hero] :not([data-simple-path]):not(h1):not(h1 *):not(.simple-line):not([data-simple-tools]):not([data-simple-tools] *):not([data-simple-pic]):not([data-simple-pic] *){display:none!important}' +
       ON + '[data-simple-sec]:not([data-simple-open]) :not([data-simple-path]):not([data-simple-title]):not([data-simple-title] *){display:none!important}' +
       /* a closed section is one row of the list: no height of its own beyond its title */
       ON + '[data-simple-sec]:not([data-simple-open]),' + ON + '[data-simple-sec]:not([data-simple-open]) [data-simple-path]{' +
         'min-height:0!important;height:auto!important;padding-top:0!important;padding-bottom:0!important;margin-top:0!important;margin-bottom:0!important;border-top:0!important;border-bottom:0!important}' +
+      /* a closed tab spans the page whatever grid or flex the section lays out when open (a step's jack column, say),
+       * its section's own display untouched, so whatever hides a section (Builder's layer, the words, [hidden]) still does */
+      ON + '[data-simple-sec]:not([data-simple-open])>[data-simple-path],' + ON + '[data-simple-sec]:not([data-simple-open])>[data-simple-title]{grid-column:1/-1;flex:1 1 100%}' +
       ON + '[data-simple-sec]{scroll-margin-top:12px}' +
-      ON + '[data-simple-title]{cursor:pointer;margin-top:0!important;margin-bottom:0!important;padding:12px 4px!important;border-bottom:1px solid rgba(127,127,127,.28)}' +
+      /* each title a tab: a full-width button to tap, the open one marked; a border alone, so a title's own background
+       * (a gradient clipped to its letters, as /meet-scan-talk's) is never covered */
+      ON + '[data-simple-title]{cursor:pointer;margin:6px 0!important;padding:12px 14px!important;border:1px solid rgba(127,127,127,.4);border-radius:12px}' +
+      ON + '[data-simple-open] [data-simple-title]{border-color:rgba(127,127,127,.75);border-width:2px}' +
       ON + '[data-simple-title]::after{content:"\\2009\\25B8";opacity:.55;font-size:.8em}' +
       ON + '[data-simple-open] [data-simple-title]::after{content:"\\2009\\25BE"}' +
       ON + '[data-simple-title]:focus-visible{outline:2px solid currentColor;outline-offset:2px}' +
@@ -3918,6 +3928,14 @@
     return d ? firstSentence(d.getAttribute('content')) : '';
   }
   function path(el, top){ for (var e = el; e && e !== top; e = e.parentElement) e.setAttribute('data-simple-path', ''); }
+  /* a section's title: its h2, or for a crafted page's step (section[data-step], ways:proposal 1.118) the part it marks
+   * data-part="title", else its first h2 or h3 */
+  function titleOf(s){
+    if (s.hasAttribute('data-step')) return s.querySelector('[data-part="title"]') || s.querySelector('h2, h3');
+    return s.querySelector('h2');
+  }
+  /* a picture of some size, never an icon */
+  function big(e){ var r = e.getBoundingClientRect(); return r.width >= 160 && r.height >= 90 && !e.closest('button, a, [data-simple-tools]'); }
   function setOpen(sec, scroll){
     if (OPEN && OPEN !== sec) OPEN.removeAttribute('data-simple-open');
     OPEN = sec;
@@ -3967,13 +3985,24 @@
     var hero = h1.closest('header') || h1.closest('section') || h1.closest('[class*="hero"]') || h1.parentElement;
     if (!hero || hero === document.body) return false;
     var secs = [].filter.call(document.querySelectorAll('section'), function(s){
-      if (hero.contains(s) || s.contains(hero) || !s.querySelector('h2')) return false;
+      if (hero.contains(s) || s.contains(hero) || !titleOf(s)) return false;
+      /* a section folded away (in a details, a dialog, a template or [hidden], as /strategy's setup steps are) is no tab */
+      if (s.parentElement && s.parentElement.closest('details, dialog, template, [hidden]')) return false;
       var up = s.parentElement && s.parentElement.closest('section');
-      return !(up && up !== hero && up.querySelector('h2'));
+      return !(up && up !== hero && titleOf(up));
     });
     if (secs.length < 3) return false;
+    /* the top picture: the hero's own (a canvas, an svg, a video or an image of some size), else the first such above
+     * the sections, which stays where the rest of the top closes */
+    var pics = [].filter.call(hero.querySelectorAll('canvas, svg, video, img'), big), top = null;
+    if (!pics.length){
+      top = [].filter.call(document.querySelectorAll('canvas, svg, video, img'), function(e){
+        return big(e) && !hero.contains(e) && !e.closest('section, details, dialog') && !!(e.compareDocumentPosition(secs[0]) & 4);
+      })[0] || null;
+    }
     /* what the simple view would close, found before anything is marked */
     var keep = [hero].concat(secs), up = [], shut = [];
+    if (top) keep.push(top);
     [].forEach.call(document.querySelectorAll('[data-simple-keep], #create-your-own'), function(k){ keep.push(k); });
     keep.forEach(function(k){ for (var e = k.parentElement; e && e !== h; e = e.parentElement) if (up.indexOf(e) < 0) up.push(e); });
     up.forEach(function(e){
@@ -3993,13 +4022,15 @@
       p.className = 'simple-line'; p.textContent = line;
       h1.parentNode.insertBefore(p, h1.nextSibling);
     }
+    pics.forEach(function(e){ if (!e.parentElement.closest('[data-simple-pic]')){ e.setAttribute('data-simple-pic', ''); path(e.parentElement, hero); } });
+    if (top) top.setAttribute('data-simple-pic', '');
     [].forEach.call(hero.querySelectorAll('.tools, .acts, .toggles, .ctas, .cta, #btn-theme, [data-ai-door], [data-simple-keep]'), function(t){
       if (t.closest('[data-simple-tools]')) return;
       t.setAttribute('data-simple-tools', ''); path(t.parentElement, hero);
     });
     /* the sections: each its title alone, a tap to open */
     secs.forEach(function(s){
-      var t = s.querySelector('h2');
+      var t = titleOf(s);
       s.setAttribute('data-simple-sec', '');
       t.setAttribute('data-simple-title', '');
       path(t.parentElement, s);
