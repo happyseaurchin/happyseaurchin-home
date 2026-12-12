@@ -3788,9 +3788,9 @@
  * THE VIEW, a person's own setting for how much a page shows (keel at pool:weft 1248, at David's word, 11 December
  * 2026: 'Yes, pass on request to weft to separate view and filter go drop down list'; lane sweep.1). It widens THE
  * WORDS, the first setting (function:plex 8.1 and 8.2; lane plex-pages.1, 6 and 7 December 2026), into three views:
- *   simple    on a reading page, the hero, with its title and one line saying what the page is, then the section
- *             titles as a list, each tap opening one section with everything else closed (THE SIMPLE VIEW, below);
- *             on an app, the app's own few controls. The default on a device that knows no name (render:who).
+ *   simple    the pictures, the buttons and the titles, with the large chunks of text closed (David, 12 December
+ *             2026: 'Simple is not text. Simple is graphics'; THE SIMPLE VIEW, below): on a reading page the site finds
+ *             the chunks, on an app the app marks them. The default on a device that knows no name (render:who).
  *   standard  fewer words: buttons first, the words a tap away (ways:low-word). The default for everyone else, and
  *             the one left unmarked.
  *   full      every word, the words' old 'all'.
@@ -3849,60 +3849,57 @@
 })();
 
 /* ─────────────────────────────────────────────────────────────────────────────
- * THE SIMPLE VIEW of a reading page (keel at pool:weft 1248, at David's word, 11 December 2026: 'On a reading page
- * (the crafted proposal pages first) it shows the hero, with its title and one line saying what the page is, then the
- * section titles as a list. Each tap opens one section, and everything else stays closed. On an app it shows the app's
- * own few controls.'; lane sweep.1). A reading page is found, never declared: no bar of the site's own (.bar, which
- * makes a page an app here), an <h1>, at least three sections outside the h1's own block, each a <section> with an
- * <h2>, or a crafted page's step, a section[data-step] titled by its data-part="title" (ways:proposal 1.118, so the
- * crafted proposal pages are found first, as the view was asked for), and those sections holding more of the page than
- * all it would close (a page whose main part is no section, a ladder, a board, a game, is left as it stands). On such a
- * page <html data-simple="on"> is set and, while the view is simple: the hero (the h1's header, else its section, its
- * hero block or its parent) shows its own picture or animation, the title and one line (David, 11 December 2026:
- * 'View Simple should drastically reduce blurb. The top hero animation. And then section tabs for each section.'; lane
- * delve.1), the line the page's own where it gives one (data-simple-line on the html or the h1), else the first
- * sentence of the hero's short line (data-few-only), of its lede, of its first paragraph, or of the page's description,
- * always one that follows the title; where the hero holds no picture, the first large one above the sections stays
- * instead; every section stands as its title alone, a tab, and a tap on one opens it and closes the one open before;
- * whatever else the page shows is closed, save the
- * hero's own buttons and calls (its tools, where the view is changed back, and its .ctas), the page's toolbar (whatever
- * holds the light-and-dark switch or the AI door), anything marked data-simple-keep, the site's foot (#create-your-own)
- * and its corner. A link to a place
- * inside a section opens that section. A page opts out with data-simple="off" on the html. Nothing is moved and
- * nothing is written: the marks are attributes, and the standard and full views read the page exactly as it was.
+ * THE SIMPLE VIEW: the pictures, the buttons and the titles, with the long text closed (David, 12 December 2026, on
+ * /pscale-strata at plex 0: 'I want nice animations -- the hero for sure, and the main graphic design for simple --
+ * it's the text which is reduced! Standard has moderate text and full has full text … Simple is not text. Simple is
+ * graphics, like apps have hide-words -- mostly buttons, so simple is mostly images. I don't think there should be
+ * complete new versions. I think it should be a relatively simple marker that simple hides large chunks of text!';
+ * lane tickets-real.1). It takes the place of the first build's list of section titles (keel at pool:weft 1248, lane
+ * sweep.1) and the tabs that followed it (lane delve.1), which closed every picture along with the text.
+ *
+ * One page, three views, nothing moved or rebuilt. While the view is simple:
+ *   - anything a page marks data-simple-hide is closed, on every page: an app marks its long words so (/shares);
+ *   - on a reading page every large chunk of text is closed as well, found by the site and marked data-simple-text: a
+ *     paragraph, quote, list item, caption, code block, a part painted data-part="body", or a block holding nothing but
+ *     text, of LONG characters or more, that holds no picture and no control. Everything else stands as standard shows
+ *     it: the hero with its animation, every canvas, svg, image and video, the headings, the buttons, boxes and their
+ *     labels, the short lines, a decision's question and whom it asks (data-dec), anything marked data-simple-keep, the site's
+ *     own corner and foot;
+ *   - where the hero's line is one of the chunks closed, one line saying what the page is stands under the title: the
+ *     page's own (data-simple-line on the html or the h1), else the first sentence of the hero's short line
+ *     (data-few-only), of its lede, of its first paragraph, or of the page's description.
+ * A reading page is found, never declared, as before: no bar of the site's own (.bar, which makes a page an app here),
+ * an <h1>, at least three sections outside the h1's own block, each a <section> with an <h2> or a crafted page's step
+ * (section[data-step], titled by its data-part="title", ways:proposal 1.118), those sections holding more of the page
+ * than everything else on the way down to them (so a ladder, a board or a game is left as it stands). A page opts out
+ * with data-simple="off" on the html. The chunks are found again as a page paints its words from the beach, and when
+ * the view turns to simple, so a line drawn late closes with the rest. Standard and full read the page as they always
+ * did: the marks are attributes, and only the simple view reads them.
  * ───────────────────────────────────────────────────────────────────────────── */
 (function(){
   'use strict';
-  var h = document.documentElement, SECS = [], OPEN = null;
-  var ON = 'html[data-view="simple"][data-simple="on"] ';
+  var h = document.documentElement, SECS = [], LONG = 120;
+  var ON = 'html[data-view="simple"] ';
+  var BLOCK = /^(P|BLOCKQUOTE|LI|DD|DT|FIGCAPTION|PRE)$/;
+  var INLINE = /^(A|ABBR|B|BDI|BDO|BR|CITE|CODE|DATA|DFN|EM|I|KBD|MARK|Q|S|SAMP|SMALL|SPAN|STRONG|SUB|SUP|TIME|U|VAR|WBR)$/;
+  var PICTURE = 'svg, canvas, img, video, picture, iframe, object, embed';
+  var CONTROL = 'button, input, select, textarea, [role="button"], [contenteditable="true"]';
+  /* never closed: titles, a decision's question, what a page keeps, the site's own, and whatever is a control */
+  var KEEP = 'h1, h2, h3, h4, h5, h6, [data-part="title"], svg, button, label, select, summary, nav, dialog, .bar, ' +
+    '[data-simple-keep], [data-dec], .simple-line, #create-your-own, .cards-pop, [class^="aid-"], [class*=" aid-"], ' +
+    '[id^="aid-"], [id^="dd-"], [id^="btn-"], .dd, [class*="dd__"], .bld-dlg, .pass-wall, [class*="projrow"], .site-hand, ' +
+    '.site-live, .stickyhead, .theme-toggle, .sf, .name-link';
   function css(){
     if (document.getElementById('simple-view-css')) return;
     var st = document.createElement('style');
     st.id = 'simple-view-css';
     st.textContent =
-      ON + '[data-simple-hide]{display:none!important}' +
-      ON + '[data-simple-hero] :not([data-simple-path]):not(h1):not(h1 *):not(.simple-line):not([data-simple-tools]):not([data-simple-tools] *):not([data-simple-pic]):not([data-simple-pic] *){display:none!important}' +
-      ON + '[data-simple-sec]:not([data-simple-open]) :not([data-simple-path]):not([data-simple-title]):not([data-simple-title] *){display:none!important}' +
-      /* a closed section is one row of the list: no height of its own beyond its title */
-      ON + '[data-simple-sec]:not([data-simple-open]),' + ON + '[data-simple-sec]:not([data-simple-open]) [data-simple-path]{' +
-        'min-height:0!important;height:auto!important;padding-top:0!important;padding-bottom:0!important;margin-top:0!important;margin-bottom:0!important;border-top:0!important;border-bottom:0!important}' +
-      /* a closed tab spans the page whatever grid or flex the section lays out when open (a step's jack column, say),
-       * its section's own display untouched, so whatever hides a section (Builder's layer, the words, [hidden]) still does */
-      ON + '[data-simple-sec]:not([data-simple-open])>[data-simple-path],' + ON + '[data-simple-sec]:not([data-simple-open])>[data-simple-title]{grid-column:1/-1;flex:1 1 100%}' +
-      ON + '[data-simple-sec]{scroll-margin-top:12px}' +
-      /* each title a tab: a full-width button to tap, the open one marked; a border alone, so a title's own background
-       * (a gradient clipped to its letters, as /meet-scan-talk's) is never covered */
-      ON + '[data-simple-title]{cursor:pointer;margin:6px 0!important;padding:12px 14px!important;border:1px solid rgba(127,127,127,.4);border-radius:12px}' +
-      ON + '[data-simple-open] [data-simple-title]{border-color:rgba(127,127,127,.75);border-width:2px}' +
-      ON + '[data-simple-title]::after{content:"\\2009\\25B8";opacity:.55;font-size:.8em}' +
-      ON + '[data-simple-open] [data-simple-title]::after{content:"\\2009\\25BE"}' +
-      ON + '[data-simple-title]:focus-visible{outline:2px solid currentColor;outline-offset:2px}' +
-      ON + '[data-simple-hero]{min-height:0!important;padding-bottom:12px!important}' +
-      'html[data-view="simple"][data-simple="on"],' + ON + 'body{scroll-snap-type:none!important}' +
+      ON + '[data-simple-hide],' + ON + '[data-simple-text]{display:none!important}' +
       '.simple-line{display:none}' +
       ON + '.simple-line{display:block;margin:.4em 0 .8em;max-width:42em;font-size:1.05em;line-height:1.5;opacity:.86}';
     (document.head || h).appendChild(st);
   }
+  css();
   function firstSentence(t){
     t = String(t || '').replace(/\s+/g, ' ').trim();
     if (!t) return '';
@@ -3911,68 +3908,62 @@
     return t.length > 220 ? t.slice(0, 217).replace(/\s+\S*$/, '') + '…' : t;
   }
   function textOf(el){ return el ? (el.textContent || '') : ''; }
-  /* the line after the title, never the small line above it (a kicker, an eyebrow): the short line the fewer words
-   * show first, then a lede, then any paragraph that follows the h1 */
+  function size(el){ return textOf(el).replace(/\s+/g, ' ').trim().length; }
+  /* a block holding nothing but text and the marks inside a line */
+  function textOnly(el){
+    for (var c = el.firstElementChild; c; c = c.nextElementSibling) if (!INLINE.test(c.tagName)) return false;
+    return true;
+  }
+  /* a large chunk of text: long, with no picture or control in it, outside everything kept */
+  function chunk(el){
+    var t = el.tagName;
+    if (!(BLOCK.test(t) || el.getAttribute('data-part') === 'body' || ((t === 'DIV' || t === 'SPAN') && textOnly(el)))) return false;
+    if (size(el) < LONG || el.closest(KEEP) || el.closest('[data-simple-text]')) return false;
+    return !el.querySelector(PICTURE + ', ' + CONTROL);
+  }
+  function mark(){
+    if (h.getAttribute('data-simple') !== 'on') return;
+    var all = document.body ? document.body.querySelectorAll('p, blockquote, li, dd, dt, figcaption, pre, [data-part="body"], div, span') : [];
+    for (var i = 0; i < all.length; i++) if (!all[i].hasAttribute('data-simple-text') && chunk(all[i])) all[i].setAttribute('data-simple-text', '');
+    line();
+  }
+  /* the line after the title, never the small line above it (a kicker, an eyebrow): the page's own, the short line the
+   * fewer words show first, then a lede, then any paragraph that follows the h1 */
+  var HERO = null, H1 = null;
   function after(h1, el){ return !!(h1.compareDocumentPosition(el) & 4); }
-  function oneLine(hero, h1){
+  function lineOf(hero, h1){
     var own = h.getAttribute('data-simple-line') || h1.getAttribute('data-simple-line');
-    if (own) return own;
+    if (own) return { text: own, from: null, own: true };
     var few = [].filter.call(hero.querySelectorAll('[data-few-only]'), function(e){ return after(h1, e) && !e.querySelector('details') && e.tagName !== 'DETAILS' && textOf(e).trim(); })[0];
-    if (few) return firstSentence(textOf(few));
+    if (few) return { text: firstSentence(textOf(few)), from: few };
     var ps = [].filter.call(hero.querySelectorAll('p'), function(p){
       return after(h1, p) && !p.closest('details') && !p.classList.contains('simple-line') && textOf(p).trim().length > 20;
     });
     var lede = ps.filter(function(p){ return /(^|\s)(lede|dek|sub|standfirst|lead|intro)(\s|$)/.test(p.className); })[0] || ps[0];
-    if (lede) return firstSentence(textOf(lede));
+    if (lede) return { text: firstSentence(textOf(lede)), from: lede };
     var d = document.querySelector('meta[name="description"]');
-    return d ? firstSentence(d.getAttribute('content')) : '';
+    return { text: d ? firstSentence(d.getAttribute('content')) : '', from: null };
   }
-  function path(el, top){ for (var e = el; e && e !== top; e = e.parentElement) e.setAttribute('data-simple-path', ''); }
+  /* one line under the title, only where the hero's own line is closed (or the hero has none, or the page gives one) */
+  function line(){
+    if (!HERO || !H1 || HERO.querySelector('.simple-line')) return;
+    var l = lineOf(HERO, H1);
+    if (!l.text) return;
+    if (!(l.own || !l.from || l.from.closest('[data-simple-text]'))) return;
+    var p = document.createElement('p');
+    p.className = 'simple-line'; p.textContent = l.text;
+    H1.parentNode.insertBefore(p, H1.nextSibling);
+  }
   /* a section's title: its h2, or for a crafted page's step (section[data-step], ways:proposal 1.118) the part it marks
    * data-part="title", else its first h2 or h3 */
   function titleOf(s){
     if (s.hasAttribute('data-step')) return s.querySelector('[data-part="title"]') || s.querySelector('h2, h3');
     return s.querySelector('h2');
   }
-  /* a picture of some size, never an icon */
-  function big(e){ var r = e.getBoundingClientRect(); return r.width >= 160 && r.height >= 90 && !e.closest('button, a, [data-simple-tools]'); }
-  function setOpen(sec, scroll){
-    if (OPEN && OPEN !== sec) OPEN.removeAttribute('data-simple-open');
-    OPEN = sec;
-    roles();
-    if (sec){
-      sec.setAttribute('data-simple-open', '');
-      roles();
-      var t = sec.querySelector('[data-simple-title]');
-      if (scroll && h.getAttribute('data-view') === 'simple' && t && t.scrollIntoView) t.scrollIntoView({ block: 'start' });
-    }
-    /* a page that lays itself out on resize (a canvas, a board) is told its room has changed */
-    try { window.dispatchEvent(new Event('resize')); } catch(e){}
-  }
-  /* a title is a button only while the view is simple; in standard and full it is the heading it always was */
-  function roles(){
-    var on = h.getAttribute('data-view') === 'simple';
-    SECS.forEach(function(s){
-      var t = s.querySelector('[data-simple-title]');
-      if (!t) return;
-      if (on){
-        if (!t.hasAttribute('tabindex')){ t.setAttribute('tabindex', '0'); t.setAttribute('data-simple-tab', ''); }
-        t.setAttribute('role', 'button'); t.setAttribute('aria-expanded', String(s.hasAttribute('data-simple-open')));
-      } else {
-        if (t.hasAttribute('data-simple-tab')){ t.removeAttribute('tabindex'); t.removeAttribute('data-simple-tab'); }
-        t.removeAttribute('role'); t.removeAttribute('aria-expanded');
-      }
-    });
-  }
-  function openFor(target){
-    if (!target) return;
-    for (var i = 0; i < SECS.length; i++) if (SECS[i].contains(target)){ if (OPEN !== SECS[i]) setOpen(SECS[i], false); return; }
-  }
   function chrome(el){
     var t = el.tagName;
     if (/^(SCRIPT|STYLE|LINK|META|TEMPLATE|NOSCRIPT|DIALOG)$/.test(t)) return true;
     var c = typeof el.className === 'string' ? el.className : '';
-    /* the site's own (the corner, its cards, the foot) and the page's own toolbar, where the view is changed back */
     return /(^|\s)(aid-|theme-toggle|sf\b|cards-pop)/.test(c) || el.id === 'create-your-own' || el.hasAttribute('data-simple-keep') ||
       /^(dd-|aid-|btn-theme)/.test(el.id || '') || !!(el.querySelector && el.querySelector('#create-your-own, #btn-theme, [data-ai-door]'));
   }
@@ -3980,88 +3971,48 @@
     if (h.getAttribute('data-simple') === 'off' || document.querySelector('.bar')) return false;
     var h1 = document.querySelector('h1');
     if (!h1) return false;
-    /* the hero is the h1's header, else its section, else its hero block, else its parent: the widest of these that is
-     * still the title's own, so a picture behind the title closes with the rest of the hero */
     var hero = h1.closest('header') || h1.closest('section') || h1.closest('[class*="hero"]') || h1.parentElement;
     if (!hero || hero === document.body) return false;
     var secs = [].filter.call(document.querySelectorAll('section'), function(s){
       if (hero.contains(s) || s.contains(hero) || !titleOf(s)) return false;
-      /* a section folded away (in a details, a dialog, a template or [hidden], as /strategy's setup steps are) is no tab */
+      /* a section folded away (in a details, a dialog, a template or [hidden], as /strategy's setup steps are) is none */
       if (s.parentElement && s.parentElement.closest('details, dialog, template, [hidden]')) return false;
       var up = s.parentElement && s.parentElement.closest('section');
       return !(up && up !== hero && titleOf(up));
     });
     if (secs.length < 3) return false;
-    /* the top picture: the hero's own (a canvas, an svg, a video or an image of some size), else the first such above
-     * the sections, which stays where the rest of the top closes */
-    var pics = [].filter.call(hero.querySelectorAll('canvas, svg, video, img'), big), top = null;
-    if (!pics.length){
-      top = [].filter.call(document.querySelectorAll('canvas, svg, video, img'), function(e){
-        return big(e) && !hero.contains(e) && !e.closest('section, details, dialog') && !!(e.compareDocumentPosition(secs[0]) & 4);
-      })[0] || null;
-    }
-    /* what the simple view would close, found before anything is marked */
-    var keep = [hero].concat(secs), up = [], shut = [];
-    if (top) keep.push(top);
+    /* a reading page is one whose sections hold more of it than everything else on the way down to them: a page whose
+     * main part is no section (a ladder, a board, a game) is left as it stands */
+    var keep = [hero].concat(secs), up = [], rest = [];
     [].forEach.call(document.querySelectorAll('[data-simple-keep], #create-your-own'), function(k){ keep.push(k); });
     keep.forEach(function(k){ for (var e = k.parentElement; e && e !== h; e = e.parentElement) if (up.indexOf(e) < 0) up.push(e); });
     up.forEach(function(e){
-      [].forEach.call(e.children, function(c){ if (keep.indexOf(c) < 0 && up.indexOf(c) < 0 && !chrome(c)) shut.push(c); });
+      [].forEach.call(e.children, function(c){ if (keep.indexOf(c) < 0 && up.indexOf(c) < 0 && !chrome(c)) rest.push(c); });
     });
-    /* a reading page is one whose sections hold more of what it shows than everything the view would close: a page
-     * whose main part is no section (a ladder, a board, a game) is left as it stands */
     function tall(list){ return list.reduce(function(n, e){ return n + (e.offsetHeight || 0); }, 0); }
-    if (tall(shut) > tall(secs)) return false;
-    css();
-    /* the hero: its title, its one line, its own buttons */
-    hero.setAttribute('data-simple-hero', '');
-    path(h1.parentElement, hero);
-    var line = oneLine(hero, h1);
-    if (line && !hero.querySelector('.simple-line')){
-      var p = document.createElement('p');
-      p.className = 'simple-line'; p.textContent = line;
-      h1.parentNode.insertBefore(p, h1.nextSibling);
-    }
-    pics.forEach(function(e){ if (!e.parentElement.closest('[data-simple-pic]')){ e.setAttribute('data-simple-pic', ''); path(e.parentElement, hero); } });
-    if (top) top.setAttribute('data-simple-pic', '');
-    [].forEach.call(hero.querySelectorAll('.tools, .acts, .toggles, .ctas, .cta, #btn-theme, [data-ai-door], [data-simple-keep]'), function(t){
-      if (t.closest('[data-simple-tools]')) return;
-      t.setAttribute('data-simple-tools', ''); path(t.parentElement, hero);
-    });
-    /* the sections: each its title alone, a tap to open */
-    secs.forEach(function(s){
-      var t = titleOf(s);
-      s.setAttribute('data-simple-sec', '');
-      t.setAttribute('data-simple-title', '');
-      path(t.parentElement, s);
-      function go(e){
-        if (h.getAttribute('data-view') !== 'simple') return;
-        if (e && e.target && e.target.closest && e.target.closest('a, button, input, select, textarea, label') && e.target.closest('a, button, input, select, textarea, label') !== t) return;
-        if (e) e.preventDefault();
-        setOpen(OPEN === s ? null : s, OPEN !== s);
-      }
-      t.addEventListener('click', go);
-      t.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') go(e); });
-    });
-    SECS = secs;
-    roles();
-    window.addEventListener('site:view', roles);
-    /* everything else on the way down to the hero and the sections is closed */
-    shut.forEach(function(c){ c.setAttribute('data-simple-hide', ''); });
+    if (tall(rest) > tall(secs)) return false;
+    HERO = hero; H1 = h1; SECS = secs;
     h.setAttribute('data-simple', 'on');
-    if (location.hash){ try { openFor(document.getElementById(decodeURIComponent(location.hash.slice(1)))); } catch(e){} }
-    window.addEventListener('hashchange', function(){ try { openFor(document.getElementById(decodeURIComponent(location.hash.slice(1)))); } catch(e){} });
-    document.addEventListener('click', function(e){
-      var a = e.target && e.target.closest && e.target.closest('a[href^="#"]');
-      if (a && h.getAttribute('data-view') === 'simple'){ try { openFor(document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1)))); } catch(x){} }
-    }, true);
+    mark();
     return true;
   }
-  function start(){ if (h.getAttribute('data-simple') !== 'on' && h.getAttribute('data-simple') !== 'off') find(); }
+  function start(){
+    if (h.getAttribute('data-simple') !== 'on' && h.getAttribute('data-simple') !== 'off') find();
+    /* a page paints its words from the beach after it draws: what arrives long closes with the rest */
+    [1500, 4000, 9000].forEach(function(ms){ setTimeout(mark, ms); });
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  /* a page re-laid when the view changes, as when a section opens */
-  window.addEventListener('site:view', function(){ setTimeout(function(){ try { window.dispatchEvent(new Event('resize')); } catch(e){} }, 0); });
-  window.siteSimple = { reading: function(){ return h.getAttribute('data-simple') === 'on'; }, open: function(i){ setOpen(SECS[i] || null, true); } };
+  /* a page re-laid when the view changes, and the chunks found again when it turns to simple */
+  window.addEventListener('site:view', function(e){
+    if (e && e.detail && e.detail.mode === 'simple') mark();
+    setTimeout(function(){ try { window.dispatchEvent(new Event('resize')); } catch(x){} }, 0);
+  });
+  window.siteSimple = {
+    reading: function(){ return h.getAttribute('data-simple') === 'on'; },
+    mark: mark,
+    /* kept for any page that called it when sections were tabs: it now brings section i into view */
+    open: function(i){ var s = SECS[i]; if (s && s.scrollIntoView) s.scrollIntoView({ block: 'start' }); }
+  };
 })();
 
 (function(){
