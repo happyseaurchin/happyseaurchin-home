@@ -76,6 +76,9 @@
 <script>
 (function(){
   'use strict';
+  /* the world premiere's link pages (function:world-premiere 4.4): a first look, a person's first looks, everyone's at a
+   * thing or a page, and the things offered; read live from spine:world-premiere and each person's own mirror,
+   * world-premiere:<handle> (a film's record at its spine address, any other page's at 9.1 to 9.9 with its page at 6) */
   var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
   var VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
   var FIELD = 'world-premiere';
@@ -84,194 +87,215 @@
   function lineOf(n){ while (n && typeof n === 'object') n = n._; return typeof n === 'string' ? n.trim() : ''; }
   function read(name){ return fetch(BEACH + '?block=' + encodeURIComponent(name), { headers:{Accept:'application/json'}, cache:'no-store' }).then(function(r){ return r.status === 404 ? null : r.ok ? r.json() : Promise.reject(new Error('the beach answered ' + r.status)); }); }
   function who(){ try { return (localStorage.getItem('render:who') || '').replace(/[^A-Za-z0-9_-]/g, ''); } catch(e){ return ''; } }
+  function A(d){ d = String(d); return d.length > 1 ? d[0] + '.' + d.slice(1) : d; }
+  function slugOf(u){ try { return new URL(u, location.href).pathname.replace(/\.html$/, '').replace(/\/index$/, '').replace(/\/+$/, '').split('/').pop() || ''; } catch(e){ return ''; } }
+  function clock(s){ s = Math.max(0, Math.round(s)); var m = Math.floor(s / 60), x = s % 60; return m + ':' + (x < 10 ? '0' : '') + x; }
   var parts = location.pathname.replace(/\.html$/, '').replace(/\/+$/, '').split('/').slice(2).map(decodeURIComponent);
-  var NAME = parts.length > 1 ? parts[0] : '', SLUG = parts.length > 1 ? parts[1] : parts[0] || '';
+  var NAME = parts.length > 1 ? parts[0] : '', SLUG = parts.length > 1 ? parts[1] : parts[0] || '', N = parts[2] || '';
+  var T = Math.max(0, parseInt(new URLSearchParams(location.search).get('t') || '0', 10) || 0);
 
-  /* the things offered, from the spine: address, title, line, page */
-  function items(sp){
+  /* the things offered, from the spine: digit, title, line, page */
+  function places(sp){
     var out = [];
     for (var d = 1; d <= 9; d++){
       var n = sp && sp[String(d)]; if (!n || typeof n !== 'object') continue;
       var line = lineOf(n), cut = line.indexOf(' — '), url = typeof n['1'] === 'string' ? n['1'] : lineOf(n['1']);
-      var slug = ''; try { slug = new URL(url).pathname.replace(/\/+$/, '').split('/').pop(); } catch(e){}
-      out.push({ at: String(d), title: cut > 0 ? line.slice(0, cut) : line, line: cut > 0 ? line.slice(cut + 3) : '', url: url, slug: slug });
+      out.push({ at: String(d), title: cut > 0 ? line.slice(0, cut) : line, line: cut > 0 ? line.slice(cut + 3) : '', url: url, slug: slugOf(url) });
     }
     return out;
   }
-  function recordAt(mirror, at){ var n = mirror && mirror[at]; return n && typeof n === 'object' ? n : typeof n === 'string' ? { _: n } : null; }
+  function node(n){ return n && typeof n === 'object' && lineOf(n) ? n : null; }
+  /* every record in one person's mirror: a film's at its place, any other page's at 9.1 to 9.9 */
+  function recordsOf(name, mirror, list){
+    var out = [];
+    list.forEach(function(it){ var r = node(mirror && mirror[it.at]); if (r) out.push({ name: name, d: it.at, rec: r, page: it, link: '/world-premiere/' + name + '/' + it.slug }); });
+    var nine = mirror && mirror['9'];
+    if (nine && typeof nine === 'object') for (var k = 1; k <= 9; k++){
+      var r = node(nine[String(k)]); if (!r) continue;
+      var url = lineOf(r['6']), m = /^First look at (.+?), \d{1,2} \w+ \d{4} at/.exec(lineOf(r));
+      var page = { at: '9' + k, title: m ? m[1] : slugOf(url), line: '', url: url, slug: slugOf(url) };
+      out.push({ name: name, d: '9' + k, rec: r, page: page, link: '/world-premiere/' + name + '/' + page.slug + '/' + k });
+    }
+    return out;
+  }
   function fields(rec){
-    var f = { line: lineOf(rec), lives: lineOf(rec['1']), fp: lineOf(rec['2']), how: lineOf(rec['4']), began: lineOf(rec['5']), chapters: [] };
+    var f = { line: lineOf(rec), lives: lineOf(rec['1']), fp: lineOf(rec['2']), how: lineOf(rec['4']), began: lineOf(rec['5']), from: lineOf(rec['7']), chapters: [] };
     var ch = rec['3'];
     if (ch && typeof ch === 'object') for (var d = 1; d <= 9; d++){ var c = lineOf(ch[String(d)]); if (c) f.chapters.push(c); }
     var m = /^sha256:([0-9a-f]{64})/.exec(f.fp); f.hex = m ? m[1] : '';
     var k = /:\s*(video|voice),\s*([^,]+),/.exec(f.line); f.kind = k ? k[1] : ''; f.length = k ? k[2] : '';
     return f;
   }
-  /* a Drive file or a YouTube video, played on the page: Drive's preview, YouTube's privacy-enhanced embed */
-  function embedOf(u){
+  /* a Drive file or a YouTube video, played on the page: Drive's preview, YouTube's privacy-enhanced embed from ?t= */
+  function embedOf(u, t){
     try {
       var x = new URL(u), id = '';
       if (/(^|\.)drive\.google\.com$/.test(x.hostname)){ id = (/\/file\/d\/([^/]+)/.exec(x.pathname) || [])[1] || x.searchParams.get('id') || ''; return id ? 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview' : ''; }
       if (/(^|\.)youtube\.com$/.test(x.hostname)){ id = x.searchParams.get('v') || (/^\/(?:shorts|embed|live)\/([^/?]+)/.exec(x.pathname) || [])[1] || ''; }
       else if (x.hostname === 'youtu.be') id = x.pathname.slice(1).split('/')[0];
-      return id ? 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) : '';
+      return id ? 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + (t ? '?start=' + t : '') : '';
     } catch(e){ return ''; }
   }
-  function player(u, kind){ var e = embedOf(u); return e ? '<iframe class="play' + (kind === 'voice' && /drive\.google/.test(e) ? ' voice' : '') + '" src="' + esc(e) + '" title="the recording" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' : ''; }
+  function player(u, kind, t){ var e = embedOf(u, t); return e ? '<iframe class="play' + (kind === 'voice' && /drive\.google/.test(e) ? ' voice' : '') + '" src="' + esc(e) + '" title="the recording" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' : ''; }
   var HOWTO = 'In Google Drive: ⋮ → Share → General access: Anyone with the link → Copy link. On YouTube: Unlisted or Public, then Share → Copy link.';
   function when(iso){ if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return ''; return d.toLocaleString(undefined, { day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' }); }
-
   var voiceP = null;
   function voice(){
     if (voiceP) return voiceP;
     voiceP = new Promise(function(done){ if (window.beachVoice){ done(window.beachVoice); return; } var s = document.createElement('script'); s.src = VOICE; s.async = true; s.onload = function(){ done(window.beachVoice || null); }; s.onerror = function(){ done(null); }; document.head.appendChild(s); });
     return voiceP;
   }
-
   function hexOf(file){
     return file.arrayBuffer().then(function(b){ return crypto.subtle.digest('SHA-256', b); }).then(function(d){ return Array.prototype.map.call(new Uint8Array(d), function(x){ return (x < 16 ? '0' : '') + x.toString(16); }).join(''); });
   }
+  function say(name, at, text, msg){
+    msg.className = 's'; msg.textContent = 'Saying it…';
+    return voice().then(function(v){
+      if (!v || !v.say) return { ok:false, error:'the beach can’t be reached just now' };
+      return v.say({ field: FIELD, at: A(at), text: text, name: name });
+    }).then(function(r){ msg.className = r && r.ok ? 's ok' : 's err'; msg.textContent = r && r.ok ? 'Said.' : 'Not said: ' + ((r && r.error) || 'the beach did not answer'); return r; });
+  }
+  function isLink(u){ try { return /^https?:$/.test(new URL(u).protocol); } catch(e){ return false; } }
 
   /* ── one first look ── */
-  function one(it, mirror){
-    var rec = recordAt(mirror, it.at);
-    document.title = NAME + '’s first look at ' + it.title + ' — world premiere';
-    if (!rec){
-      main.innerHTML = '<p class="ey">World premiere</p><h1>' + esc(NAME) + '’s first look at ' + esc(it.title) + '</h1>' +
-        '<p class="lede">No first look stands here yet. If you have just recorded it, its note is written when you stop; if you recorded it without its link, there is none.</p>' +
-        '<p><a href="' + esc(it.url) + '">Watch ' + esc(it.title) + '</a> · <a href="/world-premiere/' + esc(it.slug) + '">everyone’s first looks at it</a></p>';
-      return;
-    }
-    var f = fields(rec), mine = who() === NAME;
+  function one(x){
+    var f = fields(x.rec), mine = who() === x.name, it = x.page;
+    document.title = x.name + '’s first look at ' + it.title + ' — world premiere';
     var ch = f.chapters.map(function(c){
-      var m = /^(\d+:\d\d(?::\d\d)?)\s+—\s+(.*?)(?:\s+·\s+#(\S+))?$/.exec(c);
+      var m = /^(\d+(?::\d\d)+)\s+—\s+(.*?)((?:\s+·\s+[@#]\S+)*)$/.exec(c);
       if (!m) return '<li><span>' + esc(c) + '</span></li>';
-      var href = it.url + (m[3] ? '#' + m[3] : '');
-      return '<li><span class="t">' + esc(m[1]) + '</span><a href="' + esc(href) + '">' + esc(m[2]) + '</a></li>';
+      var hash = (/·\s+#(\S+)/.exec(m[3]) || [])[1] || '', point = (/·\s+@(\S+)/.exec(m[3]) || [])[1] || '';
+      return '<li><span class="t">' + esc(m[1]) + '</span><a href="' + esc(it.url + (hash ? '#' + hash : '')) + '">' + esc(m[2]) + '</a>' + (point ? '<span class="s" style="margin-left:auto">' + esc(point) + '</span>' : '') + '</li>';
     }).join('');
     main.innerHTML =
       '<p class="ey">World premiere</p>' +
-      '<h1>' + esc(NAME) + '’s first look at ' + esc(it.title) + '</h1>' +
-      '<p class="meta"><span>' + esc(when(f.began)) + '</span>' + (f.kind ? '<span>' + esc(f.kind) + '</span>' : '') + (f.length ? '<span>' + esc(f.length) + '</span>' : '') + (f.how ? '<span>' + esc(f.how) + '</span>' : '') + '</p>' +
-      '<p class="lede">Recorded on ' + esc(NAME) + '’s own device as they watched. The recording itself was never sent here: this is its link.</p>' +
-      '<div class="card"><h2>Where it lives</h2>' + (f.lives ? player(f.lives, f.kind) + '<p><a href="' + esc(f.lives) + '" rel="noopener" target="_blank">' + esc(f.lives) + '</a></p>' : '<p class="s">Not posted yet' + (mine ? '' : ', or not said here yet') + '.</p>') +
-        (mine ? '<div class="row"><input type="url" id="lives" placeholder="Paste where you posted it" value="' + esc(f.lives) + '"><button class="btn go" id="say-lives" type="button">Add</button></div><p class="s">' + esc(HOWTO) + '</p><p class="s" id="lives-msg"></p>' : '') + '</div>' +
-      '<div class="card"><h2>' + esc(it.title) + '</h2><p class="s">' + esc(it.line) + '</p><p><a class="btn" href="' + esc(it.url) + '">Watch it</a></p>' +
+      '<h1>' + esc(x.name) + '’s first look at ' + esc(it.title) + '</h1>' +
+      '<p class="meta"><span>' + esc(when(f.began)) + '</span>' + (f.kind ? '<span>' + esc(f.kind) + '</span>' : '') + (f.length ? '<span>' + esc(f.length) + '</span>' : '') + (f.how ? '<span>' + esc(f.how) + '</span>' : '') + (T ? '<span>from ' + clock(T) + '</span>' : '') + '</p>' +
+      '<p class="lede">Recorded on ' + esc(x.name) + '’s own device as they ' + (f.from ? 'read' : 'watched') + (f.from ? ', from ' + esc(f.from.replace(/^began at \S+ — /, '')) : '') + '. The recording itself was never sent here: this is its link.</p>' +
+      '<div class="card"><h2>Where it lives</h2>' + (f.lives ? player(f.lives, f.kind, T) + '<p><a href="' + esc(f.lives) + '" rel="noopener" target="_blank">' + esc(f.lives) + '</a></p>' : '<p class="s">Not posted yet' + (mine ? '' : ', or not said here yet') + '.</p>') +
+        (mine ? '<div class="row"><input type="url" id="lives" placeholder="Paste where you posted it" value="' + esc(f.lives) + '"><button class="btn go" id="say-lives" type="button">' + (f.lives ? 'Change' : 'Add') + '</button></div><p class="s">' + esc(HOWTO) + '</p><p class="s" id="lives-msg"></p>' : '') + '</div>' +
+      '<div class="card"><h2>' + esc(it.title) + '</h2>' + (it.line ? '<p class="s">' + esc(it.line) + '</p>' : '') + '<p><a class="btn" href="' + esc(it.url) + '">' + (/animations|constellation/.test(it.url) ? 'Watch it' : 'Open it') + '</a></p>' +
         (ch ? '<p class="s" style="margin-top:12px">What was on screen as it was recorded:</p><ol class="ch">' + ch + '</ol>' : '') + '</div>' +
       (mine ? '<div class="card"><h2>How new was it, for you?</h2>' +
-        ['new to me', 'new between us', 'new to everyone'].map(function(w, i){ return '<label class="opt"><input type="radio" name="how" value="' + w + '"' + (f.how === w ? ' checked' : '') + '> ' + w + '</label>'; }).join('') +
+        ['new to me', 'new between us', 'new to everyone'].map(function(w){ return '<label class="opt"><input type="radio" name="how" value="' + w + '"' + (f.how === w ? ' checked' : '') + '> ' + w + '</label>'; }).join('') +
         '<p class="s" id="how-msg"></p></div>' : '') +
       '<div class="card"><h2>Is this file the recording?</h2><p class="s">Choose or drop a file: it is checked here, in your browser, against the fingerprint taken when it was made. A copy a site has re-encoded (YouTube’s, for one) won’t match; the original will.</p>' +
         '<label class="drop" id="drop"><input type="file" id="file" accept="video/*,audio/*" class="hidden">Choose or drop a file</label><p id="check" class="s"></p>' +
         (f.hex ? '<p class="fp">sha256 ' + esc(f.hex) + '</p>' : '<p class="s">No fingerprint stands for this one.</p>') + '</div>' +
       '<details><summary>show the words</summary><div class="how"><p>A world premiere is the moment something is new for someone: new to the one watching; new between them and whoever made it, when what they say is new to the maker; or new to everyone. This first look was recorded at the first of those, and may reach the others.</p><p>The link travels inside the recording, drawn into its opening and closing cards and its corner, so wherever it is posted it leads back here. Its holder adds where it lives.</p></div></details>' +
-      '<p class="s"><a href="/world-premiere/' + esc(it.slug) + '">Everyone’s first looks at ' + esc(it.title) + '</a> · <a href="/world-premiere">every world premiere</a></p>';
-    /* the check, anyone's */
+      '<p class="s"><a href="/world-premiere/' + esc(x.name) + '">' + esc(x.name) + '’s first looks</a> · <a href="/world-premiere/' + esc(it.slug) + '">everyone’s here</a> · <a href="/world-premiere">every world premiere</a></p>';
     var drop = document.getElementById('drop'), file = document.getElementById('file'), out = document.getElementById('check');
     function check(fl){
       if (!fl) return;
       if (!f.hex){ out.textContent = 'No fingerprint stands here to check against.'; return; }
       out.className = 's'; out.textContent = 'Checking ' + fl.name + '…';
-      hexOf(fl).then(function(h){
-        out.className = h === f.hex ? 'ok' : 'err';
-        out.textContent = h === f.hex ? 'Yes: ' + fl.name + ' is the recording made here.' : 'No: ' + fl.name + ' is not the file made here (it may be a re-encoded copy).';
-      }, function(){ out.className = 'err'; out.textContent = 'This browser could not read the file.'; });
+      hexOf(fl).then(function(h){ out.className = h === f.hex ? 'ok' : 'err'; out.textContent = h === f.hex ? 'Yes: ' + fl.name + ' is the recording made here.' : 'No: ' + fl.name + ' is not the file made here (it may be a re-encoded copy).'; },
+        function(){ out.className = 'err'; out.textContent = 'This browser could not read the file.'; });
     }
     file.onchange = function(){ check(file.files[0]); };
     drop.addEventListener('dragover', function(e){ e.preventDefault(); drop.classList.add('on'); });
     drop.addEventListener('dragleave', function(){ drop.classList.remove('on'); });
     drop.addEventListener('drop', function(e){ e.preventDefault(); drop.classList.remove('on'); check(e.dataTransfer.files[0]); });
     if (!mine) return;
-    /* the holder's own words, through the beach's voice: where it lives at the record's 1, how new at its 4 */
-    function say(at, text, msg){
-      msg.className = 's'; msg.textContent = 'Saying it…';
-      return voice().then(function(v){
-        if (!v || !v.say) return { ok:false, error:'the beach can’t be reached just now' };
-        return v.say({ field: FIELD, at: it.at + '.' + at, text: text, name: NAME });
-      }).then(function(r){ msg.className = r && r.ok ? 's ok' : 's err'; msg.textContent = r && r.ok ? 'Said.' : 'Not said: ' + ((r && r.error) || 'the beach did not answer'); return r; });
-    }
     var lv = document.getElementById('lives'), lm = document.getElementById('lives-msg');
     document.getElementById('say-lives').onclick = function(){
-      var u = lv.value.trim(), ok = false; try { ok = /^https?:$/.test(new URL(u).protocol); } catch(e){}
-      if (!ok){ lm.className = 's err'; lm.textContent = 'That isn’t a link: paste the address where you posted it.'; return; }
-      say('1', u, lm).then(function(r){ if (r && r.ok) setTimeout(go, 600); });
+      var u = lv.value.trim();
+      if (!isLink(u)){ lm.className = 's err'; lm.textContent = 'That isn’t a link: paste the address where you posted it.'; return; }
+      say(x.name, x.d + '1', u, lm).then(function(r){ if (r && r.ok) setTimeout(go, 700); });
     };
     var hm = document.getElementById('how-msg');
-    main.querySelectorAll('input[name=how]').forEach(function(x){ x.onchange = function(){ say('4', x.value, hm); }; });
+    main.querySelectorAll('input[name=how]').forEach(function(i){ i.onchange = function(){ say(x.name, x.d + '4', i.value, hm); }; });
   }
 
-  /* ── one person's first looks, everything they have recorded, with where each lives ── */
-  function person(name, mirror, list){
-    var mine = who() === name;
-    document.title = name + '’s first looks — world premiere';
-    var rows = list.map(function(it){ var r = recordAt(mirror, it.at); return r ? { it: it, f: fields(r) } : null; }).filter(Boolean);
-    main.innerHTML = '<p class="ey">World premiere</p><h1>' + esc(name) + '’s first looks</h1>' +
-      '<p class="lede">' + (mine ? 'Your first looks, recorded on your own device. Once one is posted, paste where it lives and it plays beside it for everyone.' : 'Each recorded on ' + esc(name) + '’s own device as they watched.') + '</p>' +
-      (rows.length ? rows.map(function(x){
-        var f = x.f, it = x.it;
-        return '<div class="card"><h2><a href="/world-premiere/' + esc(name) + '/' + esc(it.slug) + '">' + esc(it.title) + '</a></h2>' +
-          '<p class="meta"><span>' + esc(when(f.began)) + '</span>' + (f.kind ? '<span>' + esc(f.kind) + '</span>' : '') + (f.length ? '<span>' + esc(f.length) + '</span>' : '') + (f.how ? '<span>' + esc(f.how) + '</span>' : '') + '</p>' +
-          (f.lives ? player(f.lives, f.kind) + '<p><a href="' + esc(f.lives) + '" target="_blank" rel="noopener">' + esc(f.lives) + '</a></p>' : '<p class="s">Not posted yet.</p>') +
-          (mine ? '<div class="row"><input type="url" data-at="' + esc(it.at) + '" placeholder="Paste where you put it" value="' + esc(f.lives) + '"><button class="btn go" type="button" data-say="' + esc(it.at) + '">' + (f.lives ? 'Change' : 'Add') + '</button></div><p class="s" data-msg="' + esc(it.at) + '"></p>' : '') +
-          '<p class="s"><a href="/world-premiere/' + esc(name) + '/' + esc(it.slug) + '">its page, its chapters and its fingerprint</a></p></div>';
-      }).join('') + (mine ? '<p class="s">' + esc(HOWTO) + ' Or hand it to your AI: the corner button, with your AI.</p>' : '')
-        : '<p class="s">No first looks here yet.</p>') +
-      '<p class="s"><a href="/world-premiere">every world premiere</a></p>';
-    if (!mine) return;
+  /* ── a list of first looks, as cards, a box each for its holder ── */
+  function cards(list, byPerson){
+    return list.map(function(x){
+      var f = fields(x.rec), mine = who() === x.name;
+      return '<div class="card"><h2><a href="' + esc(x.link) + '">' + esc(byPerson ? x.page.title : x.name) + '</a></h2>' +
+        '<p class="meta"><span>' + esc(when(f.began)) + '</span>' + (byPerson ? '' : '<span>' + esc(x.name) + '</span>') + (f.kind ? '<span>' + esc(f.kind) + '</span>' : '') + (f.length ? '<span>' + esc(f.length) + '</span>' : '') + (f.how ? '<span>' + esc(f.how) + '</span>' : '') + '</p>' +
+        (f.lives ? player(f.lives, f.kind, 0) + '<p><a href="' + esc(f.lives) + '" target="_blank" rel="noopener">' + esc(f.lives) + '</a></p>' : '<p class="s">Not posted yet.</p>') +
+        (mine ? '<div class="row"><input type="url" data-at="' + esc(x.d) + '" placeholder="Paste where you put it" value="' + esc(f.lives) + '"><button class="btn go" type="button" data-say="' + esc(x.d) + '" data-name="' + esc(x.name) + '">' + (f.lives ? 'Change' : 'Add') + '</button></div><p class="s" data-msg="' + esc(x.d) + '"></p>' : '') +
+        '<p class="s"><a href="' + esc(x.link) + '">its page, its chapters and its fingerprint</a></p></div>';
+    }).join('');
+  }
+  function wire(){
     main.querySelectorAll('button[data-say]').forEach(function(b){
       b.onclick = function(){
-        var at = b.getAttribute('data-say'), inp = main.querySelector('input[data-at="' + at + '"]'), msg = main.querySelector('[data-msg="' + at + '"]');
-        var u = inp.value.trim(), ok = false; try { ok = /^https?:$/.test(new URL(u).protocol); } catch(e){}
-        if (!ok){ msg.className = 's err'; msg.textContent = 'That isn’t a link: paste the address where you put it.'; return; }
-        msg.className = 's'; msg.textContent = 'Adding it…'; b.disabled = true;
-        voice().then(function(v){ return v && v.say ? v.say({ field: FIELD, at: at + '.1', text: u, name: name }) : { ok:false, error:'the beach can’t be reached just now' }; })
-          .then(function(r){ b.disabled = false; msg.className = r && r.ok ? 's ok' : 's err'; msg.textContent = r && r.ok ? 'Added.' : 'Not added: ' + ((r && r.error) || 'the beach did not answer'); if (r && r.ok) setTimeout(go, 700); });
+        var at = b.getAttribute('data-say'), name = b.getAttribute('data-name'), inp = main.querySelector('input[data-at="' + at + '"]'), msg = main.querySelector('[data-msg="' + at + '"]');
+        var u = inp.value.trim();
+        if (!isLink(u)){ msg.className = 's err'; msg.textContent = 'That isn’t a link: paste the address where you put it.'; return; }
+        b.disabled = true;
+        say(name, at + '1', u, msg).then(function(r){ b.disabled = false; if (r && r.ok) setTimeout(go, 700); });
       };
     });
   }
-
-  /* ── everyone's first looks at one thing ── */
-  function many(it, mirrors){
-    document.title = 'First looks at ' + it.title + ' — world premiere';
-    var rows = Object.keys(mirrors || {}).map(function(h){ var r = recordAt(mirrors[h], it.at); return r ? { h: h, f: fields(r) } : null; })
-      .filter(Boolean).sort(function(a, b){ return String(a.f.began).localeCompare(String(b.f.began)); });
-    main.innerHTML = '<p class="ey">World premiere</p><h1>First looks at ' + esc(it.title) + '</h1>' +
-      '<p class="lede">' + esc(it.line) + '</p><p><a class="btn" href="' + esc(it.url) + '">Watch it, and record your own</a></p>' +
-      (rows.length ? '<div class="list">' + rows.map(function(x){
-        return '<a class="item" href="/world-premiere/' + esc(x.h) + '/' + esc(it.slug) + '"><b>' + esc(x.h) + '</b><span>' + esc(when(x.f.began)) + '</span><span>' + esc([x.f.kind, x.f.length, x.f.how].filter(Boolean).join(' · ')) + '</span>' + (x.f.lives ? '<em>posted ↗</em>' : '') + '</a>';
-      }).join('') + '</div>' : '<p class="s">No first looks yet. The first is yours.</p>') +
+  function person(name, mirror, list){
+    var mine = who() === name, recs = recordsOf(name, mirror, list).sort(function(a, b){ return String(fields(b.rec).began).localeCompare(String(fields(a.rec).began)); });
+    document.title = name + '’s first looks — world premiere';
+    main.innerHTML = '<p class="ey">World premiere</p><h1>' + esc(name) + '’s first looks</h1>' +
+      '<p class="lede">' + (mine ? 'Your first looks, recorded on your own device. Once one is posted, its link here makes it play beside it for everyone.' : 'Each recorded on ' + esc(name) + '’s own device as they watched or read.') + '</p>' +
+      (recs.length ? cards(recs, true) + (mine ? '<p class="s">' + esc(HOWTO) + ' Or hand it to your AI: the corner button, with your AI.</p>' : '') : '<p class="s">No first looks here yet.</p>') +
       '<p class="s"><a href="/world-premiere">every world premiere</a></p>';
+    wire();
   }
-
-  /* ── the things offered ── */
-  function all(list, mirrors){
+  /* everyone's first looks at one thing offered, or at one page beyond the films */
+  function many(title, line, url, slug, recs){
+    document.title = 'First looks at ' + title + ' — world premiere';
+    recs.sort(function(a, b){ return String(fields(a.rec).began).localeCompare(String(fields(b.rec).began)); });
+    main.innerHTML = '<p class="ey">World premiere</p><h1>First looks at ' + esc(title) + '</h1>' +
+      (line ? '<p class="lede">' + esc(line) + '</p>' : '') + '<p><a class="btn" href="' + esc(url) + '">' + (/animations|constellation/.test(url) ? 'Watch it' : 'Open it') + ', and record your own</a></p>' +
+      (recs.length ? cards(recs, false) : '<p class="s">No first looks yet. The first is yours.</p>') +
+      '<p class="s"><a href="/world-premiere">every world premiere</a></p>';
+    wire();
+  }
+  function all(list, everyone){
+    var bySlug = {};
+    everyone.forEach(function(x){ (bySlug[x.page.slug] = bySlug[x.page.slug] || { page: x.page, n: 0 }).n++; });
+    var beyond = Object.keys(bySlug).filter(function(s){ return !list.some(function(it){ return it.slug === s; }); });
     main.innerHTML = '<p class="ey">World premiere</p><h1>A first look, recorded</h1>' +
-      '<p class="lede">Watch one of these and press <b>First look</b>: your face and voice are recorded on your own device as you watch, and a link leads back to the moment from wherever you post it.</p>' +
+      '<p class="lede">Watch or read any page and press <b>First look</b> (on the films) or <b>Record your first look</b> under the Plex button: your face and voice are recorded on your own device as you go, and once you save it to your Drive or post it anywhere, it plays beside that point for everyone.</p>' +
       (who() ? '<p><a class="btn" href="/world-premiere/' + esc(who()) + '">Your first looks</a></p>' : '') +
       '<div class="list">' + list.map(function(it){
-        var n = Object.keys(mirrors || {}).filter(function(h){ return recordAt(mirrors[h], it.at); }).length;
+        var n = (bySlug[it.slug] || {}).n || 0;
         return '<a class="item" href="/world-premiere/' + esc(it.slug) + '"><b>' + esc(it.title) + '</b><span>' + esc(it.line) + '</span><em>' + (n ? n + (n === 1 ? ' first look' : ' first looks') : 'no first looks yet') + '</em></a>';
+      }).join('') + beyond.map(function(s){
+        var x = bySlug[s];
+        return '<a class="item" href="/world-premiere/' + esc(s) + '"><b>' + esc(x.page.title) + '</b><span>' + esc(x.page.url) + '</span><em>' + x.n + (x.n === 1 ? ' first look' : ' first looks') + '</em></a>';
       }).join('') + '</div>';
   }
 
+  function everyone(list){
+    return fetch('/api/mirrors?family=' + FIELD, { headers:{Accept:'application/json'} }).then(function(r){ return r.ok ? r.json() : { mirrors:{} }; }, function(){ return { mirrors:{} }; })
+      .then(function(d){ var out = []; Object.keys(d.mirrors || {}).forEach(function(h){ out = out.concat(recordsOf(h, d.mirrors[h], list)); }); return out; });
+  }
   function go(){
     read('spine:' + FIELD).then(function(sp){
-      var list = items(sp), it = list.filter(function(x){ return x.slug === SLUG; })[0];
-      if (NAME && !it){ main.innerHTML = '<p class="ey">World premiere</p><h1>Nothing offered as ' + esc(SLUG) + '</h1><p><a href="/world-premiere">every world premiere</a></p>'; return; }
-      if (NAME) return read(FIELD + ':' + NAME).then(function(m){ one(it, m); });
-      /* a single word that names no thing offered is a person: their own first looks */
-      if (SLUG && !it) return read(FIELD + ':' + SLUG).then(function(m){
-        if (!m){ main.innerHTML = '<p class="ey">World premiere</p><h1>No first looks under ' + esc(SLUG) + '</h1><p><a href="/world-premiere">every world premiere</a></p>'; return; }
-        person(SLUG, m, list);
+      var list = places(sp), it = list.filter(function(x){ return x.slug === SLUG; })[0];
+      if (NAME) return read(FIELD + ':' + NAME).then(function(m){
+        var recs = recordsOf(NAME, m, list).filter(function(x){ return x.page.slug === SLUG && (!N || x.d === '9' + N); });
+        if (it && !N) recs = recs.filter(function(x){ return x.d === it.at; });
+        if (recs.length === 1) return one(recs[0]);
+        if (recs.length > 1) return many(recs[0].page.title, '', recs[0].page.url, SLUG, recs);
+        main.innerHTML = '<p class="ey">World premiere</p><h1>' + esc(NAME) + '’s first look' + (it ? ' at ' + esc(it.title) : '') + '</h1>' +
+          '<p class="lede">No first look stands here yet. If it was just recorded, its note is written when it stops; if it was recorded without its link, there is none.</p>' +
+          '<p><a href="/world-premiere/' + esc(NAME) + '">' + esc(NAME) + '’s first looks</a> · <a href="/world-premiere">every world premiere</a></p>';
       });
-      return fetch('/api/mirrors?family=' + FIELD, { headers:{Accept:'application/json'} }).then(function(r){ return r.ok ? r.json() : { mirrors:{} }; }, function(){ return { mirrors:{} }; })
-        .then(function(d){ if (it) many(it, d.mirrors); else all(list, d.mirrors); });
+      if (it) return everyone(list).then(function(e){ many(it.title, it.line, it.url, it.slug, e.filter(function(x){ return x.page.slug === it.slug; })); });
+      if (SLUG) return read(FIELD + ':' + SLUG).then(function(m){
+        if (m) return person(SLUG, m, list);
+        return everyone(list).then(function(e){
+          var here = e.filter(function(x){ return x.page.slug === SLUG; });
+          if (!here.length){ main.innerHTML = '<p class="ey">World premiere</p><h1>No first looks under ' + esc(SLUG) + '</h1><p><a href="/world-premiere">every world premiere</a></p>'; return; }
+          many(here[0].page.title, '', here[0].page.url, SLUG, here);
+        });
+      });
+      return everyone(list).then(function(e){ all(list, e); });
     }).catch(function(e){ main.innerHTML = '<p class="err">The beach could not be read just now: ' + esc(e.message) + '.</p>'; });
   }
   /* the corner door, with your AI: the person's own AI asked to link their posted recordings (function:world-premiere 6) */
   window.siteDoorMessage = function(){
     var me = who() || NAME || (parts.length === 1 && SLUG) || '<my name>';
-    return 'I recorded my world premiere first looks on happyseaurchin.com and have posted them (Google Drive, YouTube or elsewhere). ' +
+    return 'I recorded my world premiere first looks on happyseaurchin.com and have saved or posted them (Google Drive, YouTube or elsewhere). ' +
       'Please link them for me, as the law function:world-premiere 6 says at https://beach.happyseaurchin.com: read my records at world-premiere:' + me +
       ', find each posted file (in my Drive, or from the links I give you), match it to its record by its size or fingerprint, or by the link in its words, ' +
       'ask me before making anything viewable by link, and say each file\'s link at its record\'s 1, writing as ' + me + '. Then show me my page, https://happyseaurchin.com/world-premiere/' + me + '.';
