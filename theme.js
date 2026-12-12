@@ -1697,6 +1697,12 @@
     /* the systems David works in, a shelf each of pages to use, drawn where they overlap with Fulcrum at the centre
      * (the block systems; David, 9 Dec 2026: 'Perhaps we should create a new url -- /systems ?') */
     ['systems',     'systems'],
+    /* keel's star map of David's mathematics: XQ at the centre, true maths on a glass sphere, every piece outside by its own
+     * picture; then the three XQ films of the glass wall, entered at the first by a short address (/the-glass-wall, a
+     * redirect), so the gallery at /animations is never marked as here for it (lane xq-glass.1, 12 Dec 2026, at David's word:
+     * 'I need to be able to find them, and so you have to put them in the drop-down Go list') */
+    ['constellation', 'constellation of the maths'],
+    ['the-glass-wall', 'XQ, the glass wall'],
     /* keel's navigator: any block walked on two axes, Iris and Magic Eye, and at page size the site's own pages framed
      * like a browser; every place in it a link, /eye/<block>/<address> (pool:weft 526, lane eye.1, 16 Nov 2026) */
     ['eye',         'the eye'],
@@ -1763,7 +1769,9 @@
     arcade: 'simple', 'make-plug-play': 'simple', convo: 'simple', 'meet-scan-talk': 'simple', string: 'simple',
     eye: 'simple', globe: 'simple', recency: 'simple', 'connect-your-ai': 'simple', welcome: 'simple',
     proposal: 'standard', systems: 'standard', 'proposed-meetings': 'standard', sea: 'standard',
-    availability: 'standard', webllm: 'standard', news: 'standard'
+    availability: 'standard', webllm: 'standard', news: 'standard',
+    /* at David's word of 12 Dec 2026 (lane xq-glass.1): 'I need to be able to find them' */
+    constellation: 'standard', 'the-glass-wall': 'standard'
   };
   /* the two doors after the list's rule carry their views too: the mirror from standard (David's list), the tables in full */
   var SITE_AFTER = [['the mirror ↗', 'https://mirror.onen.ai/', 'standard'], ['the tables', '/rpg', 'full']];

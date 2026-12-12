@@ -8,7 +8,7 @@ Systems, two by two (9 Dec 2026, lane systems.1), at `/systems`: the systems Dav
 2. **LLM**: Clocks of Completion and the Middle Point.
 3. **World history and finance**: *World history*, the Observer's River and Beachheads of Change; *Finance*, Tech-finance evolution and the AI Churn.
 4. **Whole systems**: the mind meld and every whole system (`/whole-system`); below them *Systems thinking*, the Systems Atlas and the Systems Lens.
-9. **Fulcrum**, the whole, a group of four: *Experience and mathematics*, the experiential set and the field equations, and below them *Read two ways*, Fulcrum (`/systemic-fulcrum`) and Full Fulcrum (`/full-fulcrum`).
+9. **Fulcrum**, the whole, a group of four: *Experience and mathematics*, the experiential set and the Constellation of the maths (`/constellation`, `constellation-index.md`), and below them *Read two ways*, Fulcrum (`/systemic-fulcrum`) and Full Fulcrum (`/full-fulcrum`). The constellation took the field equations' place on 12 December 2026 (lane xq-glass.1) at David's word, putting it up: 'Might be in systems. Maths has to oust one of the others regarding XQ and mathematics'; the field equations stay a piece of its map, and the pair's line and Fulcrum's were re-voiced to say so. To put the field equations back, or to give the constellation a shelf of its own (the next free digit, 5), is one write to the block.
 
 To change a pair is one write to the block; nothing here rebuilds. The stills of the pscale ecology and of every whole system, which had none, are their pages' openings taken at 1200 by 630 for this page (`animations/pscale-ecology.jpg`, `animations/whole-system.jpg`); neither page names them as its own share image.
 
