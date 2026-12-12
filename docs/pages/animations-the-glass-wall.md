@@ -7,3 +7,5 @@ The glass wall (12 Dec 2026, lane xq-glass.1), at `/animations/the-glass-wall` (
 **Checked** in headless Chromium at 1280 dark, 768 light, 390 light and 390 dark, served as Vercel serves the site: WebGL draws (the loading line gone), no script error, no failed request, nothing wider than the screen, every link that stays on the site resolving. In the sitemap. Its tile is the first of the shelf *XQ, the glass wall* within Psycho-social modelling (`animations` 6.31), written once the page is live.
 
 **Next, at David's word.** The three films are 'the first raw version' (David, 12 December 2026): he means to change them, film three above all, once they are up; weft's observations on the mind's eye stand in that lane's record.
+
+**First look** (12 Dec 2026, lane xq-glass.1): carries `premiere.js` (`premiere-js.md`), one line before `</body>`, so a viewer can record their face and voice as they watch, on their own device, with a link back to the moment; the page stands at `spine:world-premiere` 1, and its first looks at `/world-premiere/the-glass-wall`.
