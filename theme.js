@@ -4437,6 +4437,12 @@
     '.aid-plexpop .pp-view button{min-height:34px;padding:0 11px;border-radius:999px;border:1px solid rgba(91,63,207,.42);background:transparent;color:#3d2a96;font:inherit;font-size:13px;font-weight:600;cursor:pointer}' +
     '.aid-plexpop .pp-view button[aria-pressed="true"]{background:#3d2a96;color:#fff;border-color:#3d2a96}' +
     '.aid-plexpop .pp-note{margin:8px 0 0;font-size:12px;opacity:.72}' +
+    /* a world premiere, from any page (premiere.js, loaded on the press) */
+    '.aid-plexpop .pp-rec{margin:0 0 12px}' +
+    '.aid-plexpop .pp-rec button{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 15px;border-radius:999px;border:1px solid rgba(91,63,207,.42);background:transparent;color:#3d2a96;font:inherit;font-weight:600;cursor:pointer}' +
+    '.aid-plexpop .pp-rec button i{width:10px;height:10px;border-radius:50%;background:#e5484d;display:inline-block}' +
+    '.aid-plexpop .pp-rec button:focus-visible{outline:2px solid #5b3fcf;outline-offset:2px}' +
+    'html[data-theme="dark"] .aid-plexpop .pp-rec button{color:#d8cfff;border-color:rgba(171,152,255,.45)}' +
     'html[data-theme="dark"] .aid-plexpop{background:#201d29;color:#ece8f6;border-color:rgba(171,152,255,.35);box-shadow:0 10px 34px rgba(0,0,0,.5)}' +
     'html[data-theme="dark"] .aid-plexpop .pp-h{color:#cdbfff}' +
     'html[data-theme="dark"] .aid-plexpop .pp-go a{background:#ab98ff;border-color:#ab98ff;color:#17121f}' +
@@ -4558,6 +4564,35 @@
     ['the system', 'You work with the system whole, and can see how it works when that helps.'],
     ['the ecosystem', 'Everything is open to you, a beach of your own among it.']
   ];
+  /* A WORLD PREMIERE FROM ANY PAGE (12 Dec 2026, lane xq-glass.1, at David's 'set this up for the Plex button … a user
+   * can just simply choose to do a world premiere response to any point'): premiere.js, fetched on the press and never
+   * before, with no button of its own (WP_NO_PILL), opens its sheet; the recording is made on the person's own device
+   * and its note stands in their own mirror, world-premiere:<handle> (function:world-premiere). And on a page that marks
+   * its steps, once the page is quiet, the same script reads everyone's first looks and puts each beside the step its
+   * moment passed (worldPremiere.markHere), so the voices and faces stand by the words. */
+  function sitePremiere(){
+    if (window.worldPremiere) return Promise.resolve(window.worldPremiere);
+    if (!sitePremiere.p) sitePremiere.p = new Promise(function(ok){
+      window.WP_NO_PILL = true;
+      var s = document.createElement('script');
+      s.src = '/premiere.js'; s.async = true;
+      s.onload = function(){ ok(window.worldPremiere || null); };
+      s.onerror = function(){ sitePremiere.p = null; ok(null); };
+      document.head.appendChild(s);
+    });
+    return sitePremiere.p;
+  }
+  window.sitePremiere = sitePremiere;
+  function premiereMarks(){
+    if (premiereMarks.done || window.self !== window.top) return;
+    premiereMarks.done = true;
+    function go(){
+      if (!document.querySelector('section[data-step], [data-sp][data-part="title"]')) return;
+      sitePremiere().then(function(w){ if (w && w.markHere) w.markHere(); });
+    }
+    var later = function(){ (window.requestIdleCallback || function(f){ setTimeout(f, 1500); })(go, { timeout: 4000 }); };
+    if (document.readyState === 'complete') later(); else window.addEventListener('load', later);
+  }
   function plexPill(){
     var h = document.documentElement, body = document.body;
     if (!body || document.querySelector('.aid-plex') || h.hasAttribute('data-door')) return null;
@@ -4585,11 +4620,15 @@
       pop.innerHTML = '<p class="pp-h">Plex ' + n + ' · ' + PLEX_SAY[n][0] + '</p>' +
         '<p class="pp-say">' + PLEX_SAY[n][1] + '</p>' +
         (go ? '<div class="pp-go">' + go + '</div>' : '') +
+        '<div class="pp-rec"><button type="button" data-wp><i></i>Record your first look</button>' +
+          '<p class="pp-note">Your face and voice as you read or watch, kept on your own device, with a link back to this point: a world premiere.</p></div>' +
         (V ? '<div class="pp-view" role="group" aria-label="Words: hidden or shown, on every page"><span>Words</span>' +
           [['few', 'Hide'], ['all', 'Show']].map(function(x){
             return '<button type="button" data-v="' + x[0] + '" aria-pressed="' + (m === x[0]) + '">' + x[1] + '</button>';
           }).join('') + '</div>' +
           '<p class="pp-note">Hidden, a page shows its pictures, its buttons and the gist; shown, it adds the explanations. The same on every page.</p>' : '');
+      var rec = pop.querySelector('[data-wp]');
+      if (rec) rec.addEventListener('click', function(){ close(false); sitePremiere().then(function(w){ if (w) w.open(); }); });
       [].forEach.call(pop.querySelectorAll('.pp-view button'), function(b){
         b.addEventListener('click', function(){ V.set(b.getAttribute('data-v')); fill(); var p = pop.querySelector('.pp-view button[data-v="' + b.getAttribute('data-v') + '"]'); if (p) p.focus(); });
       });
@@ -4618,6 +4657,7 @@
       var first = pop.querySelector('a, button'); if (first) first.focus();
     }
     a.addEventListener('click', function(){ if (pop && !pop.hidden) close(true); else open(); });
+    premiereMarks();
     show(window.siteEngine);
     window.addEventListener('site:engine', function(e){ show(e && e.detail); });
     window.addEventListener('site:words', function(){ if (pop && !pop.hidden) fill(); });

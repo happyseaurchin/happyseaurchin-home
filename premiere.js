@@ -19,8 +19,20 @@
  * The note is written through the beach's voice (button/voice.js): a newcomer is given a name and a key in one tap.
  *
  * What was on screen: the films and the constellation keep their title in #ct (the constellation's open card, its
- * piece's id in the hash); any other page its <title>. A page may say it itself: window.premiereNow() returning
- * { title, hash }. Hidden in a frame (html.framed). window.worldPremiere.open() opens the sheet. */
+ * piece's id in the hash); a crafted page its step, section[data-step] (a plain page its [data-sp] title), the one whose
+ * top has passed two fifths of the screen, its address said '@1.111'; any other page its <title>. A page may say it
+ * itself: window.premiereNow() returning { title, hash, at }. Hidden in a frame (html.framed).
+ *
+ * FROM ANY PAGE (12 Dec 2026, afternoon, at David's 'set this up for the Plex button … a world premiere response to any
+ * point'): theme.js's plex pop-up loads this with window.WP_NO_PILL set and calls worldPremiere.open(). A page with no
+ * position in the spine keeps its first looks beyond the films, at 9.1 to 9.9 of the person's mirror, each with its
+ * page at 6 and where it began at 7; its link is /world-premiere/<name>/<slug>/<n>. On a page that marks its steps,
+ * worldPremiere.markHere() puts everyone's first looks beside the steps their moments passed.
+ *
+ * ONE PRESS (function:world-premiere 8): where the law names a Google OAuth client at 8.1, the sheet offers 'Save to my
+ * Google Drive': Google's own sign-in (drive.file, so the site sees only what it saves), the recording uploaded from
+ * the device into the person's own Drive, in a folder 'World premieres', made viewable by anyone with the link, and
+ * that link said at the record's 1, so it plays for everyone with no copying or pasting. */
 (function () {
   'use strict';
   if (window.worldPremiere) return;
@@ -30,6 +42,8 @@
   var HOST = 'happyseaurchin.com';
   var KEEP_MS = 24 * 3600e3;
   var MAX_S = 20 * 60;
+  /* loaded by theme.js's plex button, or to mark responses on a page that marks its steps: no button of its own */
+  var PILL = !window.WP_NO_PILL;
 
   /* ── small things ── */
   var store = {
@@ -45,6 +59,10 @@
   function day(d) { return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); }
   function hm(d) { return (d.getUTCHours() < 10 ? '0' : '') + d.getUTCHours() + ':' + (d.getUTCMinutes() < 10 ? '0' : '') + d.getUTCMinutes(); }
   function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+  /* an address from its digits, the one decimal point after the first: '931' is 9.31 (whetstone 2) */
+  function A(d) { d = String(d); return d.length > 1 ? d[0] + '.' + d.slice(1) : d; }
+  function secs(c) { var p = String(c).split(':').map(Number), s = 0; p.forEach(function (x) { s = s * 60 + (x || 0); }); return s; }
+  function pathOf(u) { try { return new URL(u, location.href).pathname.replace(/\.html$/, '').replace(/\/index$/, '').replace(/\/+$/, '') || '/'; } catch (e) { return ''; } }
 
   /* ── this page ── */
   var PATH = location.pathname.replace(/\.html$/, '').replace(/\/index$/, '').replace(/\/+$/, '') || '/';
@@ -75,16 +93,40 @@
     return itemP;
   }
   function pageTitle() { return (ITEM && ITEM.title) || (document.querySelector('h1') || {}).textContent || document.title || SLUG; }
-  function linkPath(name) { return '/world-premiere/' + name + '/' + SLUG; }
+  function linkPath(name, n) { return '/world-premiere/' + name + '/' + SLUG + (n ? '/' + n : ''); }
 
-  /* what is on screen now: the page's own word, the constellation's open card, a film's step, else the page */
+  /* the point a reader stands at, on a page that marks its steps: the step whose top has passed two fifths of the
+   * screen (section[data-step] on a crafted page, a [data-sp] title on a plain one), as the door finds the place */
+  function pointNow() {
+    /* a crafted page's steps where it has them, else a plain page's titles: never a comment point's title inside a step */
+    var els = document.querySelectorAll('section[data-step]');
+    if (!els.length) els = document.querySelectorAll('[data-sp][data-part="title"]');
+    var line = window.innerHeight * 0.4, best = null, first = null;
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i], r = e.getBoundingClientRect();
+      if (!r.width && !r.height) continue;
+      if (e.closest('[hidden], dialog:not([open])')) continue;
+      var pos = getComputedStyle(e).position; if (pos === 'fixed' || pos === 'sticky') continue;
+      if (!first) first = e;
+      if (r.top <= line) best = e;
+    }
+    best = best || first;
+    if (!best) return null;
+    var at = best.getAttribute('data-step') || best.getAttribute('data-sp') || '';
+    var h = best.matches('[data-part="title"]') ? best : best.querySelector('h1, h2, h3, [data-part="title"]');
+    var title = ((h && h.textContent) || '').replace(/▶[^▶]*$/, '').replace(/\s+/g, ' ').trim().slice(0, 90) || 'step ' + at;
+    return { at: at, title: title, id: best.id || '' };
+  }
+  /* what is on screen now: the page's own word, the constellation's open card, a film's step, a page's step, else the page */
   function onScreen() {
-    try { if (typeof window.premiereNow === 'function') { var o = window.premiereNow(); if (o && o.title) return { title: String(o.title), hash: o.hash || '' }; } } catch (e) {}
+    try { if (typeof window.premiereNow === 'function') { var o = window.premiereNow(); if (o && o.title) return { title: String(o.title), hash: o.hash || '', at: o.at || '' }; } } catch (e) {}
     var card = document.getElementById('card'), ct = document.getElementById('ct');
     if (card && ct) return card.classList.contains('on') && ct.textContent.trim()
-      ? { title: ct.textContent.trim(), hash: location.hash.slice(1) } : { title: 'The whole map', hash: '' };
-    if (ct && ct.textContent.trim()) return { title: ct.textContent.trim(), hash: '' };
-    return { title: pageTitle(), hash: '' };
+      ? { title: ct.textContent.trim(), hash: location.hash.slice(1), at: '' } : { title: 'The whole map', hash: '', at: '' };
+    if (ct && ct.textContent.trim()) return { title: ct.textContent.trim(), hash: '', at: '' };
+    var p = pointNow();
+    if (p) return { title: p.title, hash: p.id, at: p.at };
+    return { title: pageTitle(), hash: '', at: '' };
   }
 
   /* ── the device's own keeping: a day, then gone unless saved ── */
@@ -168,7 +210,10 @@
     '.wp-pill:focus-visible,.wp-sheet button:focus-visible,.wp-bar button:focus-visible{outline:3px solid #7fd4ff;outline-offset:2px}',
     'html.framed .wp-pill{display:none}',
     /* the beach button keeps the bottom right where the person has it on: the pill and the bar step to the left */
-    '.wp-left.wp-pill,.wp-left.wp-bar{right:auto;left:max(14px,env(safe-area-inset-left))}',
+    '.wp-up.wp-pill,.wp-up.wp-bar{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 70px)}',
+    '.wp-here{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}',
+    '.wp-here a{font:600 12px/1 system-ui,-apple-system,"Segoe UI",sans-serif;padding:6px 10px;border-radius:999px;border:1px solid currentColor;color:inherit;opacity:.78;text-decoration:none;white-space:nowrap}',
+    '.wp-here a:hover,.wp-here a:focus-visible{opacity:1}',
     '@media (max-width:899px){body.carded .wp-pill{bottom:calc(54vh + 12px)}}',
     '.wp-shade{position:fixed;inset:0;z-index:2147483001;background:rgba(3,8,14,.55);display:flex;align-items:flex-end;justify-content:center}',
     '@media (min-width:700px){.wp-shade{align-items:center}}',
@@ -238,6 +283,7 @@
   /* ── the pill ── */
   var pill = null;
   function paintPill(waiting) {
+    if (!PILL) return;
     if (!pill) {
       pill = el('button', 'wp-pill');
       pill.type = 'button';
@@ -249,7 +295,7 @@
     pill.hidden = !!rec;
     side(pill);
   }
-  function side(e) { var v = window.beachVoice; if (e) e.classList.toggle('wp-left', !!(v && v.button && v.button.shown && v.button.shown())); }
+  function side(e) { var v = window.beachVoice; if (e) e.classList.toggle('wp-up', !!(v && v.button && v.button.shown && v.button.shown())); }
   var WAITING = [];
   function refreshWaiting() {
     return sweep().then(function (left) {
@@ -270,7 +316,7 @@
       s.insertAdjacentHTML('beforeend',
         '<p class="wp-ey">World premiere</p>' +
         '<h2>Record your first look</h2>' +
-        '<p>Your face and voice as you watch' + (ITEM ? ' <i>' + esc(ITEM.title) + '</i>' : '') + '. It stays on your own device.</p>');
+        '<p>Your face and voice as you ' + (ITEM ? 'watch <i>' + esc(ITEM.title) + '</i>' : 'read or watch <i>' + esc(pageTitle()) + '</i>' + (pointNow() ? ', from where you are' : '')) + '. It stays on your own device.</p>');
       if (!CAN) {
         s.insertAdjacentHTML('beforeend', '<p class="wp-err">This browser can’t record here. Open the page in Safari or Chrome itself (not inside another app) and try again.</p>');
         return;
@@ -278,8 +324,8 @@
       var known = clean(store.get('render:who'));
       var form = el('div');
       form.innerHTML =
-        (ITEM ? '<label><input type="checkbox" id="wp-link" checked> Make it a link that leads back here</label>' +
-          '<div id="wp-named"><p class="wp-s">Your name on the link</p><input type="text" id="wp-name" autocomplete="nickname" maxlength="32" value="' + esc(known) + '" placeholder="a name"></div>' : '') +
+        '<label><input type="checkbox" id="wp-link" checked> Make it a link that leads back here</label>' +
+          '<div id="wp-named"><p class="wp-s">Your name on the link</p><input type="text" id="wp-name" autocomplete="nickname" maxlength="32" value="' + esc(known) + '" placeholder="a name"></div>' +
         '<div class="wp-row"><button type="button" class="wp-go wp-rec" data-kind="video"><i></i> Video</button>' +
         '<button type="button" class="wp-rec" data-kind="voice"><i></i> Voice only</button></div>' +
         '<p class="wp-s" id="wp-msg"></p>' +
@@ -287,7 +333,7 @@
         '<details><summary>show the words</summary>' +
         '<p>A world premiere is the moment something is new for someone. It can be new to you; new between you and whoever made it, when what you say is new to them; or new to everyone. Your face and voice as you meet it carry that moment better than words written afterwards.</p>' +
         '<p>The recording is made in this browser and never sent anywhere. Save it to your phone or computer when you stop; if you don’t, it is deleted from this device after a day.</p>' +
-        (ITEM ? '<p>The link (happyseaurchin.com/world-premiere/your-name/' + esc(SLUG) + ') is drawn into the video at its start, its end and in its corner, so wherever you post it, it leads back here. When you stop, a small public note stands at that link: what you watched, when, for how long, what was on screen when, and a fingerprint that proves your file is the one you made. Never the recording. Later you can add where you posted it.</p>' : '') +
+        '<p>The link (happyseaurchin.com/world-premiere/your-name/' + esc(SLUG) + ') is drawn into the video at its start, its end and in its corner, so wherever you post it, it leads back here. When you stop, a small public note stands at that link: what you watched, when, for how long, what was on screen when, and a fingerprint that proves your file is the one you made. Never the recording. Saved to your Google Drive or anywhere else, it then plays beside this point for everyone.</p>' +
         '</details>';
       s.appendChild(form);
       var msg = form.querySelector('#wp-msg'), box = form.querySelector('#wp-link'), named = form.querySelector('#wp-named'), nm = form.querySelector('#wp-name');
@@ -326,6 +372,14 @@
           store.set('render:who', who);
           return { name: who, made: r.made || r.born };
         });
+    }).then(function (who) {
+      if (ITEM) return who;
+      /* beyond the spine: the first free of the person's 9.1 to 9.9 (function:world-premiere 9) */
+      return readBlock(FIELD + ':' + who.name).then(function (own) {
+        var nine = own && own['9'] && typeof own['9'] === 'object' ? own['9'] : {};
+        for (var k = 1; k <= 9; k++) if (!nine[String(k)]) { who.n = String(k); return who; }
+        throw new Error('Your nine first looks beyond the films are all noted. Untick the link to record this one anyway.');
+      });
     });
   }
 
@@ -350,8 +404,9 @@
         : n === 'NotFoundError' ? 'No ' + (kind === 'video' ? 'camera' : 'microphone') + ' was found on this device.'
         : 'The ' + (kind === 'video' ? 'camera' : 'microphone') + ' couldn’t be started: ' + (e && e.message || n || 'unknown') + '.');
     }).then(function (cam) {
-      var title = pageTitle(), began = new Date(), link = who && ITEM ? HOST + linkPath(who.name) : '';
-      var r = rec = { kind: kind, who: who, title: title, began: began, link: link, cam: cam, chunks: [], chapters: [], t0: 0, ending: 0, stopped: false };
+      var title = pageTitle(), began = new Date(), link = who ? HOST + linkPath(who.name, ITEM ? '' : who.n) : '';
+      var r = rec = { kind: kind, who: who, title: title, began: began, link: link, cam: cam, chunks: [], chapters: [], t0: 0, ending: 0, stopped: false,
+        at: who ? (ITEM ? ITEM.at : '9' + who.n) : '', point: pointNow() };
       var stream = cam, setup = Promise.resolve();
       if (kind === 'video') setup = composite(r).then(function (s) { if (s) stream = s; });
       return setup.then(function () {
@@ -374,7 +429,7 @@
   }
   function chapterTick(r) {
     var now = onScreen(), last = r.chapters[r.chapters.length - 1];
-    if (!last || last.title !== now.title) r.chapters.push({ t: r.t0 ? (performance.now() - r.t0) / 1000 : 0, title: now.title, hash: now.hash });
+    if (!last || last.title !== now.title) r.chapters.push({ t: r.t0 ? (performance.now() - r.t0) / 1000 : 0, title: now.title, hash: now.hash, at: now.at || '' });
   }
 
   /* the camera drawn into a canvas with the link around it: an opening card, a corner code and the moment's title,
@@ -507,9 +562,10 @@
     var take = {
       id: 'wp-' + r.began.getTime() + '-' + Math.random().toString(36).slice(2, 7),
       made: Date.now(), saved: false, blob: blob,
-      meta: { slug: SLUG, path: PATH, title: r.title, at: ITEM ? ITEM.at : '', name: r.who ? r.who.name : '', made: !!(r.who && r.who.made), link: r.link,
+      meta: { slug: SLUG, path: PATH, title: r.title, at: r.at, name: r.who ? r.who.name : '', made: !!(r.who && r.who.made), link: r.link,
+        point: r.point ? { at: r.point.at, title: r.point.title } : null,
         kind: r.kind, mime: blob.type, size: blob.size, duration: r.duration, began: r.began.toISOString(),
-        chapters: r.chapters.map(function (c) { return { t: Math.round(c.t), title: c.title, hash: c.hash }; }),
+        chapters: r.chapters.map(function (c) { return { t: Math.round(c.t), title: c.title, hash: c.hash, at: c.at }; }),
         file: 'world-premiere-' + SLUG + '-' + who + '-' + when + '.' + ext, sha256: '' }
     };
     var shown = keepSheet(take, 'Finishing…');
@@ -534,12 +590,14 @@
     var d = new Date(m.began), rec = {
       _: 'First look at ' + m.title + ', ' + day(d) + ' at ' + hm(d) + ' UTC: ' + (m.kind === 'video' ? 'video' : 'voice') + ', ' + spoken(m.duration) + ', kept on ' + m.name + '’s own device.',
       '2': m.sha256 ? 'sha256:' + m.sha256 + ' · ' + m.size + ' bytes · ' + m.mime : 'no fingerprint: this device could not make one · ' + m.size + ' bytes · ' + m.mime,
-      '5': m.began
+      '5': m.began,
+      '6': 'https://' + HOST + m.path
     };
+    if (m.point && m.point.at) rec['7'] = 'began at ' + m.point.at + ' — ' + m.point.title;
     var ch = m.chapters.slice(0, 9);
     if (ch.length) {
       rec['3'] = { _: 'Chapters — what was on screen as it was recorded' + (m.chapters.length > 9 ? ' (the first nine of ' + m.chapters.length + ')' : '') };
-      ch.forEach(function (c, i) { rec['3'][String(i + 1)] = clock(c.t) + ' — ' + c.title + (c.hash ? ' · #' + c.hash : ''); });
+      ch.forEach(function (c, i) { rec['3'][String(i + 1)] = clock(c.t) + ' — ' + c.title + (c.at ? ' · @' + c.at : '') + (c.hash ? ' · #' + c.hash : ''); });
     }
     return rec;
   }
@@ -548,7 +606,11 @@
     take.noted = 'writing'; paintNote(take);
     return readBlock(FIELD + ':' + m.name).then(function (own) {
       var tree = own && typeof own === 'object' ? JSON.parse(JSON.stringify(own)) : {};
-      tree[m.at] = recordOf(m);
+      if (m.at.length > 1) {
+        var top = m.at[0];
+        if (!tree[top] || typeof tree[top] !== 'object') tree[top] = { _: 'ELSEWHERE — first looks at pages beyond spine:world-premiere, one a digit, each with its page at 6 and where it began at 7 (function:world-premiere 9).' };
+        tree[top][m.at.slice(1)] = recordOf(m);
+      } else tree[m.at] = recordOf(m);
       return voice().then(function (v) {
         if (!v || !v.keep) return { ok: false, error: 'the beach can’t be reached just now' };
         return v.keep({ field: FIELD, content: tree, name: m.name });
@@ -591,6 +653,7 @@
       var media = el(m.kind === 'video' ? 'video' : 'audio'); media.controls = true; media.src = url; media.setAttribute('playsinline', ''); media.preload = 'metadata';
       s.appendChild(media);
       if (busy) { s.appendChild(el('p', 'wp-s', busy)); return; }
+      var driveHolder = el('div'); s.appendChild(driveHolder); driveButton(take, driveHolder);
       var row = el('div', 'wp-row');
       var save = el('button', 'wp-go', 'Save to this device'); save.type = 'button';
       save.onclick = function () {
@@ -639,13 +702,19 @@
       var again = el('button', 'wp-quiet', 'Record another'); again.type = 'button';
       again.onclick = function () { startSheet(); };
       row2.appendChild(del); row2.appendChild(again);
-      if (ITEM) { var all = el('a', null, 'Everyone’s first looks at this'); all.href = '/world-premiere/' + SLUG; all.style.cssText = 'color:#9fb0c2;align-self:center;font-size:14px'; row2.appendChild(all); }
+      var all = el('a', null, 'Everyone’s first looks here'); all.href = '/world-premiere/' + (m.slug || SLUG); all.style.cssText = 'color:#9fb0c2;align-self:center;font-size:14px'; row2.appendChild(all);
       s.appendChild(row2);
     });
   }
 
   /* where the recording lives once it is posted: said at the record's 1 through the beach's voice, so the link page
    * plays it and everyone's first looks show it (function:world-premiere 3.1 and 6) */
+  function sayLives(m, u) {
+    return voice().then(function (v) {
+      if (!v || !v.say) return { ok: false, error: 'the beach can’t be reached just now' };
+      return v.say({ field: FIELD, at: A(m.at + '1'), text: u, name: m.name });
+    });
+  }
   var HOWTO = 'In Google Drive: ⋮ → Share → General access: Anyone with the link → Copy link. On YouTube: Unlisted or Public, then Share → Copy link.';
   function livesBox(m) {
     var box = el('div');
@@ -660,10 +729,7 @@
       try { ok = /^https?:$/.test(new URL(u).protocol); } catch (e) {}
       if (!ok) { msg.className = 'wp-s wp-err'; msg.textContent = 'That isn’t a link: paste the address where you put it.'; inp.focus(); return; }
       btn.disabled = true; msg.className = 'wp-s'; msg.textContent = 'Adding it…';
-      voice().then(function (v) {
-        if (!v || !v.say) return { ok: false, error: 'the beach can’t be reached just now' };
-        return v.say({ field: FIELD, at: m.at + '.1', text: u, name: m.name });
-      }).then(function (r) {
+      sayLives(m, u).then(function (r) {
         btn.disabled = false;
         msg.className = r && r.ok ? 'wp-s wp-ok' : 'wp-s wp-err';
         msg.innerHTML = r && r.ok ? 'Added. It plays at <a href="https://' + esc(m.link) + '" target="_blank" rel="noopener" style="color:inherit">its link</a>.' : 'Not added: ' + esc((r && r.error) || 'the beach did not answer') + '.';
@@ -672,14 +738,193 @@
     return box;
   }
 
+
+  /* ── one press: Save to my Google Drive (function:world-premiere 8) ── */
+  var driveP = null;
+  function driveClient() {
+    if (driveP) return driveP;
+    driveP = readBlock('function:' + FIELD).then(function (law) {
+      var id = law && law['8'] && typeof law['8'] === 'object' ? lineOf(law['8']['1']) : '';
+      return /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(id) ? id : '';
+    }, function () { return ''; });
+    return driveP;
+  }
+  var gisP = null;
+  function gis() {
+    if (gisP) return gisP;
+    gisP = new Promise(function (ok, no) {
+      if (window.google && google.accounts && google.accounts.oauth2) { ok(); return; }
+      var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+      s.onload = function () { window.google && google.accounts && google.accounts.oauth2 ? ok() : no(new Error('Google’s sign-in did not load')); };
+      s.onerror = function () { gisP = null; no(new Error('Google’s sign-in could not be reached')); };
+      document.head.appendChild(s);
+    });
+    return gisP;
+  }
+  /* the token is asked for inside the press itself, so the browser lets Google's window open: the client is made first */
+  var tokenClient = null, tokenWait = null;
+  function driveReady(id) {
+    return gis().then(function () {
+      if (!tokenClient) tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: id, scope: 'https://www.googleapis.com/auth/drive.file',
+        callback: function (r) { var w = tokenWait; tokenWait = null; if (!w) return; if (r && r.access_token) w.ok(r.access_token); else w.no(new Error((r && (r.error_description || r.error)) || 'Google said no')); },
+        error_callback: function (e) { var w = tokenWait; tokenWait = null; if (w) w.no(new Error(e && e.type === 'popup_closed' ? 'the Google window was closed before it finished' : 'Google’s window could not open (' + ((e && e.type) || 'blocked') + ')')); }
+      });
+      return true;
+    });
+  }
+  function askToken() { return new Promise(function (ok, no) { tokenWait = { ok: ok, no: no }; tokenClient.requestAccessToken({ prompt: '' }); }); }
+  var DRIVE = 'https://www.googleapis.com/drive/v3', UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
+  function gapi(token, url, opts) {
+    opts = opts || {}; opts.headers = Object.assign({ Authorization: 'Bearer ' + token }, opts.headers || {});
+    return fetch(url, opts).then(function (r) {
+      if (r.ok) return r;
+      return r.text().then(function (x) { throw new Error('Google Drive answered ' + r.status + (x ? ': ' + x.replace(/\s+/g, ' ').slice(0, 160) : '')); });
+    });
+  }
+  /* the person's own folder for them, made once by this site (drive.file sees only what the site itself made) */
+  function folder(token) {
+    var kept = store.get('wp-drive-folder');
+    var check = kept ? gapi(token, DRIVE + '/files/' + encodeURIComponent(kept) + '?fields=id,trashed').then(function (r) { return r.json(); }).then(function (f) { return f && !f.trashed ? f.id : ''; }, function () { return ''; }) : Promise.resolve('');
+    return check.then(function (id) {
+      if (id) return id;
+      var q = "name = 'World premieres' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+      return gapi(token, DRIVE + '/files?fields=files(id)&q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (l) {
+        if (l && l.files && l.files[0]) return l.files[0].id;
+        return gapi(token, DRIVE + '/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: 'World premieres', mimeType: 'application/vnd.google-apps.folder', description: 'First looks recorded on happyseaurchin.com, each with its link back: https://happyseaurchin.com/world-premiere' }) })
+          .then(function (r) { return r.json(); }).then(function (f) { return f.id; });
+      });
+    }).then(function (id) { if (id) store.set('wp-drive-folder', id); return id; });
+  }
+  /* a resumable upload, the whole file in one go, its progress shown */
+  function upload(token, take, folderId, progress) {
+    var m = take.meta, type = m.mime;
+    var meta = { name: m.file, mimeType: type, description: description(m) };
+    if (folderId) meta.parents = [folderId];
+    return gapi(token, UPLOAD + '/files?uploadType=resumable&fields=id,webViewLink', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': type, 'X-Upload-Content-Length': String(take.blob.size) },
+      body: JSON.stringify(meta)
+    }).then(function (r) {
+      var where = r.headers.get('Location') || r.headers.get('location');
+      return new Promise(function (ok, no) {
+        var x = new XMLHttpRequest();
+        if (where) { x.open('PUT', where); x.setRequestHeader('Content-Type', type); }
+        else {
+          /* where the browser is not shown the upload's address, the file and its name in one multipart request */
+          x.open('POST', UPLOAD + '/files?uploadType=multipart&fields=id,webViewLink');
+          x.setRequestHeader('Authorization', 'Bearer ' + token);
+          var cut = 'wp' + Math.random().toString(36).slice(2);
+          x.setRequestHeader('Content-Type', 'multipart/related; boundary=' + cut);
+          var body = new Blob(['--' + cut + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + cut + '\r\nContent-Type: ' + type + '\r\n\r\n', take.blob, '\r\n--' + cut + '--']);
+        }
+        x.upload.onprogress = function (e) { if (e.lengthComputable) progress(e.loaded / e.total); };
+        x.onload = function () {
+          if (x.status >= 200 && x.status < 300) { try { ok(JSON.parse(x.responseText)); } catch (e) { no(new Error('Google Drive’s answer could not be read')); } }
+          else no(new Error('Google Drive answered ' + x.status));
+        };
+        x.onerror = function () { no(new Error('the upload was cut off: try again')); };
+        x.send(where ? take.blob : body);
+      });
+    });
+  }
+  function viewable(token, id) {
+    return gapi(token, DRIVE + '/files/' + encodeURIComponent(id) + '/permissions?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'anyone' }) });
+  }
+  function driveButton(take, holder) {
+    var m = take.meta;
+    driveClient().then(function (id) {
+      if (!id) return;
+      return driveReady(id).then(function () {
+        if (!holder.isConnected) return;
+        var b = el('button', 'wp-go', 'Save to my Google Drive'); b.type = 'button';
+        var msg = el('p', 'wp-s', m.link ? 'One press: into your own Drive, viewable by link, and linked here so it plays for everyone.' : 'One press: into your own Drive, viewable by link.');
+        b.onclick = function () {
+          b.disabled = true; msg.className = 'wp-s'; msg.textContent = 'Asking Google…';
+          askToken().then(function (token) {
+            msg.textContent = 'Saving to your Google Drive…';
+            return folder(token).then(function (fid) {
+              return upload(token, take, fid, function (f) { msg.textContent = 'Saving to your Google Drive… ' + Math.round(f * 100) + '%'; });
+            }).then(function (f) {
+              msg.textContent = 'Making it viewable by link…';
+              return viewable(token, f.id).then(function () { return f; });
+            });
+          }).then(function (f) {
+            var u = f.webViewLink || 'https://drive.google.com/file/d/' + f.id + '/view';
+            take.saved = true; take.drive = u; putTake(take); refreshWaiting();
+            if (!m.link || !m.at) { msg.className = 'wp-s wp-ok'; msg.innerHTML = 'Saved to your Google Drive: <a href="' + esc(u) + '" target="_blank" rel="noopener" style="color:inherit">open it</a>.'; return; }
+            msg.textContent = 'Linking it here…';
+            return sayLives(m, u).then(function (r) {
+              msg.className = r && r.ok ? 'wp-s wp-ok' : 'wp-s wp-err';
+              msg.innerHTML = r && r.ok ? 'Saved to your Google Drive and linked: it plays at <a href="https://' + esc(m.link) + '" target="_blank" rel="noopener" style="color:inherit">its link</a> for everyone.'
+                : 'Saved to your Google Drive (<a href="' + esc(u) + '" target="_blank" rel="noopener" style="color:inherit">open it</a>), but not linked here: ' + esc((r && r.error) || 'the beach did not answer') + '. Paste that link below.';
+            });
+          }).catch(function (e) { b.disabled = false; msg.className = 'wp-s wp-err'; msg.textContent = 'Not saved to your Drive: ' + (e && e.message || e) + '.'; });
+        };
+        holder.appendChild(b); holder.appendChild(msg);
+      });
+    }).catch(function () {});
+  }
+
+  /* ── everyone's first looks on this page, each beside the step its moment passed ── */
+  function markHere() {
+    var steps = document.querySelectorAll('section[data-step]');
+    if (!steps.length) steps = document.querySelectorAll('[data-sp][data-part="title"]');
+    if (!steps.length) return Promise.resolve(0);
+    style();
+    return item().then(function () {
+      return fetch('/api/mirrors?family=' + FIELD, { headers: { Accept: 'application/json' } }).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; });
+    }).then(function (d) {
+      var mirrors = (d && d.mirrors) || {}, at = {};
+      Object.keys(mirrors).forEach(function (h) {
+        var mir = mirrors[h], recs = [];
+        if (ITEM && mir && typeof mir[ITEM.at] === 'object') recs.push({ d: ITEM.at, r: mir[ITEM.at] });
+        var nine = mir && mir['9'];
+        if (nine && typeof nine === 'object') for (var k = 1; k <= 9; k++) {
+          var r9 = nine[String(k)];
+          if (r9 && typeof r9 === 'object' && pathOf(lineOf(r9['6'])) === PATH) recs.push({ d: '9' + k, r: r9 });
+        }
+        recs.forEach(function (x) {
+          var line = lineOf(x.r), kind = (/:\s*(video|voice),/.exec(line) || [])[1] || '', lives = lineOf(x.r['1']);
+          var link = '/world-premiere/' + encodeURIComponent(h) + '/' + SLUG + (x.d.length > 1 ? '/' + x.d.slice(1) : '');
+          var seen = {}, ch = x.r['3'];
+          function add(point, t) { if (!point || seen[point]) return; seen[point] = 1; (at[point] = at[point] || []).push({ who: h, t: t, kind: kind, lives: lives, link: link }); }
+          if (ch && typeof ch === 'object') for (var c = 1; c <= 9; c++) {
+            var mm = /^(\d+(?::\d\d)+)\s+—\s+.*?·\s*@(\S+)/.exec(lineOf(ch[String(c)]));
+            if (mm) add(mm[2], mm[1]);
+          }
+          add((/^began at (\S+)/.exec(lineOf(x.r['7'])) || [])[1], '0:00');
+        });
+      });
+      var n = 0;
+      [].forEach.call(steps, function (s) {
+        var a = s.getAttribute('data-step') || s.getAttribute('data-sp'), list = at[a];
+        if (!list) return;
+        var host = s.matches('[data-part="title"]') ? s : (s.querySelector('h1, h2, h3') || s.firstElementChild);
+        if (!host || (host.nextElementSibling && host.nextElementSibling.classList.contains('wp-here'))) return;
+        var box = el('div', 'wp-here'); box.setAttribute('aria-label', 'First looks recorded at this point');
+        list.forEach(function (x) {
+          var a2 = el('a', null, '▶ ' + x.who + ' ' + x.t);
+          a2.href = x.link + '?t=' + secs(x.t);
+          a2.title = (x.kind === 'voice' ? 'A voice' : x.kind === 'video' ? 'A video' : 'A') + ' first look by ' + x.who + ', at ' + x.t + (x.lives ? '' : ' (not posted yet)');
+          box.appendChild(a2); n++;
+        });
+        host.insertAdjacentElement('afterend', box);
+      });
+      return n;
+    });
+  }
+
   /* ── start ── */
   function boot() {
     if (document.documentElement.classList.contains('framed') || window.self !== window.top) return;
     style();
+    if (!PILL) { refreshWaiting(); return; }
     paintPill(0);
     item().then(function () { if (pill) pill.title = ITEM ? 'Record your first look at ' + ITEM.title : 'Record your first look'; });
     refreshWaiting();
   }
-  window.worldPremiere = { open: function () { return item().then(openFirst); }, takes: allTakes, now: onScreen, stop: stop };
+  window.worldPremiere = { open: function () { return item().then(openFirst); }, takes: allTakes, now: onScreen, point: pointNow, stop: stop, markHere: markHere };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
