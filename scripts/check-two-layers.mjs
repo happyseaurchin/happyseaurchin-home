@@ -183,7 +183,11 @@ for (const path of pages) {
     if (plain) {
       const one = await o.page.evaluate(() => [...document.querySelectorAll('.build-under.one-entry')].map((p) => ({ at: p.getAttribute('data-build-at'),
         shown: p.getBoundingClientRect().height > 0, lines: p.querySelectorAll('.bu-lines li').length })));
-      if (!one.length) probs.push('the plain page draws no comment point');
+      /* every step answers on its card or, with none (its own or a side-room's), on one comment point; never both, never neither */
+      const per = await o.page.evaluate(() => [...document.querySelectorAll('section.step[data-at]')].map((s) => ({ at: s.getAttribute('data-at'),
+        cards: s.querySelectorAll('.decide').length, points: s.querySelectorAll('.build-under.one-entry').length })));
+      if (!per.length) probs.push('the plain page drew no steps');
+      for (const s of per) if ((s.cards ? 0 : 1) !== s.points) probs.push('plain page step ' + s.at + ': ' + s.cards + ' card(s) and ' + s.points + ' comment point(s)');
       if (one.some((p) => !p.shown)) probs.push('a comment point is hidden with builder off');
       if (path === '/proposal/field-equations') {
         const ats = one.map((p) => p.at).join(' ');
