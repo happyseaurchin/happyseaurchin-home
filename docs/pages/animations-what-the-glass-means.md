@@ -9,3 +9,5 @@ What the glass means (12 Dec 2026, lane xq-glass.1), at `/animations/what-the-gl
 **The step David means to change.** On 12 December 2026, putting it up, David named this film as the one that may have to change: the fixed point objectifies the mind holding the thought, drawing it as one more thing on the glass, where he wants the folding-in kept as influence on the projecting, magnified at the apex of the projective point, and turned (a Möbius twist) into the psychosocial: people looking at each other in time rather than at triangles and bridges. weft's observations on it stand in that lane's record.
 
 **First look** (12 Dec 2026, lane xq-glass.1): carries `premiere.js` (`premiere-js.md`), one line before `</body>`, so a viewer can record their face and voice as they watch, on their own device, with a link back to the moment; the page stands at `spine:world-premiere` 3, and its first looks at `/world-premiere/what-the-glass-means`.
+
+**Film four** (12 Dec 2026, lane minds-eye.1): a line in the footer, before the line home, points to *the mind's eye* at `/animations/the-minds-eye` (`animations-the-minds-eye.md`), which turns the glass round.
