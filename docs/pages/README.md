@@ -4,6 +4,7 @@ Each note is what a session needs before it touches that file: what the page is,
 
 | note | file | what it is |
 |---|---|---|
+| [3-step-startup](3-step-startup.md) | `3-step-startup.html` | the 3-step startup (14 Dec 2026, lane parlour-sweep.1), at `/3-step-startup`: every three-word page on one page, so David can find them, with Connect. Settle. Ask. as coming |
 | [abc-state](abc-state.md) | `abc-state.html` | the ABC State proposal (28 Oct 2026), at `/abc-state`, its snazzy view, which its law names at 6 (`/proposal/abc-state` is its plain page, drawn fr… |
 | [ai-churn](ai-churn.md) | `ai-churn.html` | the AI churn explainer (18 Nov 2026; |
 | [ai-inoculation](ai-inoculation.md) | `ai-inoculation.html` | the AI Inoculation proposal (27 Oct 2026), at `/ai-inoculation`: |

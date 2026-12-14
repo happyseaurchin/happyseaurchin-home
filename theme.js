@@ -1752,6 +1752,9 @@
      * its film at /animations/meet-scan-talk (lane the-sea.3, 7 Dec 2026); after the sea, at David's word (9 Dec 2026, lane
      * convo-guide.1: 'there's no links in GO drop down … I can't find it') */
     ['meet-scan-talk', 'meet, scan, talk'],
+    /* every three-word way onto the beach on one page, so David can find them (pool:weft 1263 and 1266, lane
+     * parlour-sweep.1, 14 Dec 2026: 'call it the 3-step startup… we can put all of them into the same page') */
+    ['3-step-startup', 'the 3-step startup'],
     /* an open model in the visitor's own browser (WebLLM), with the beach as its memory, its knowledge and its company
      * (lane web-llm.1, 6 Nov 2026, at David's GO) */
     ['webllm',      'a mind in your browser'],
@@ -1774,7 +1777,9 @@
     proposal: 'standard', systems: 'standard', 'proposed-meetings': 'standard', sea: 'standard',
     availability: 'standard', webllm: 'standard', news: 'standard',
     /* at David's word of 12 Dec 2026 (lane xq-glass.1): 'I need to be able to find them' */
-    constellation: 'standard', 'the-glass-wall': 'standard', 'world-premiere': 'standard'
+    constellation: 'standard', 'the-glass-wall': 'standard', 'world-premiere': 'standard',
+    /* at David's word of 14 Dec 2026 (pool:weft 1263): 'so I can easily find them' */
+    '3-step-startup': 'standard'
   };
   /* the two doors after the list's rule carry their views too: the mirror from standard (David's list), the tables in full */
   var SITE_AFTER = [['the mirror ↗', 'https://mirror.onen.ai/', 'standard'], ['the tables', '/rpg', 'full']];
