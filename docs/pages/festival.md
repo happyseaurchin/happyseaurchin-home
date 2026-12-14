@@ -110,3 +110,16 @@ Checked by weft from the working tree served locally, in headless Chromium at 39
 - no sideways scroll, and the three fonts loaded;
 - every phase of the slider, the dial carried to its gathering, and the share (the link copied, `https://happyseaurchin.com/festival`);
 - the real map with 'Days to the festival, Sunday 14 March 2027' at 093.
+
+**The signal at the top, and a newcomer let in without a key** (14 Dec 2026, lane festival-phase-two.1, at David's word: 'put your city on the map at the top so that the person can immediately do it. And of course have the repeater maybe the same question lower down'). Six days after the page went up, nobody but David had signalled. On a phone the signal box stood about 23,000 pixels down a 27,000-pixel page, the buttons at the top were Share and Offer, and a first-time reader who pressed the button met the browser asking them to choose a key.
+
+- **The top.** Under the 'when' line, `aside.decide.sigtop#put-city` (`data-at="1.11118" data-set="signal" data-quick`) reads 'Put your city on the map, one mark, no account and no promise': the city and the name in one row, and one red button, 'Put my city on the map'. It is the signal card's own entry repeated, as David asked, so the decision keeps its one entry (`ways:proposal` 1.113): the same answer at `festival-of-numbers:<handle>` 1.11118, with SIGNAL already chosen, and a signal changed from the top keeps the offer line it had. On a 390 by 844 phone the whole box stands on the first screen, its button's foot at 706 pixels. At 1280 by 800 the city box shows at load and the button sits 20 pixels under the fold. When the signal lands, the box says so and links to the card below to add an offer or stay in touch. The counters' 'Put your signal on the map ↓' became 'Put your city on the map ↑', pointing at the top box.
+- **The card below.** On a phone the form now comes before the list of signals: the card's grid areas run question, form, list, stay in touch. A reader arriving at `#d-1-11118` meets the form first. On a wide screen the form stays on the right.
+- **A newcomer comes in by the beach's one tap.** The page called `beachVoice.say` straight away, so for a name this device had never signed with, the browser asked the reader to choose a key. It now calls `beachVoice.enter` first for such a name: this is voice.js's door for newcomers, where a name new to the beach is given its key on the device and kept there. Then it says the line. A name already on the beach still has its key asked for. Every card on the page shares the form, so all of them gain this.
+
+Checked by weft from the working tree served locally, in headless Chromium at 390 dark, 1280 light and 390 light with motion reduced, with every write blocked and recorded:
+
+- no script error, and no sideways scroll;
+- the top box asks for the city, then the name;
+- with both given, no browser dialog opened, and the one write attempted was the founding of the reader's own mirror with a key made on the device (blocked);
+- on the phone the card's form stands above its list.
