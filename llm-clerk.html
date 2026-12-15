@@ -136,6 +136,8 @@ details.room p { margin: .4rem 0 .2rem; color: var(--ink); }
 .decide .as input { font: 500 .9rem var(--mono); padding: .3rem .5rem; border-radius: 6px; border: 1px solid var(--rule-2); background: var(--paper); color: var(--ink); margin: .4rem 0; }
 .decide .send { margin-top: .5rem; border: 0; background: var(--solid); color: var(--on-accent); border-radius: 8px; padding: .45rem .9rem; font-weight: 700; cursor: pointer; }
 .hint { font-size: .88rem; color: var(--muted); margin: .4rem 0 0; min-height: 1.1em; }
+.pub { font: 500 .76rem var(--mono); color: var(--muted); margin-left: .55rem; letter-spacing: .03em; }
+.decide .as .note { margin: .45rem 0 .1rem; }
 .hint.err { color: var(--wait); } .hint.ok { color: var(--go); }
 .answers { list-style: none; padding: 0; margin: .7rem 0 0; display: grid; gap: .35rem; }
 .answers li { font-size: .94rem; border-top: 1px dashed var(--rule); padding-top: .35rem; }
@@ -287,7 +289,7 @@ footer p { font-size: .92rem; color: var(--muted); max-width: 64rem; }
 </section>
 
 <!-- STEP 1 -->
-<section class="step wrap" id="s-1">
+<section class="step wrap" id="s-1" data-step="1">
   <div class="words">
     <p class="kicker">Step 1 · what we are building <span data-addr>· spine:llm-clerk 1</span></p>
     <h2 data-sp="1" data-part="title">What we are building</h2>
@@ -312,7 +314,7 @@ footer p { font-size: .92rem; color: var(--muted); max-width: 64rem; }
 </section>
 
 <!-- STEP 2 -->
-<section class="step wrap" id="s-11">
+<section class="step wrap" id="s-11" data-step="1.1">
   <div class="words">
     <p class="kicker">Step 2 · how a section runs <span data-addr>· spine:llm-clerk 1.1</span></p>
     <h2 data-sp="1.1" data-part="title">How a section runs</h2>
@@ -337,7 +339,7 @@ footer p { font-size: .92rem; color: var(--muted); max-width: 64rem; }
 </section>
 
 <!-- STEP 3 -->
-<section class="step wrap" id="s-111">
+<section class="step wrap" id="s-111" data-step="1.11">
   <div class="words">
     <p class="kicker">Step 3 · the clerk section <span data-addr>· spine:llm-clerk 1.11</span></p>
     <h2 data-sp="1.11" data-part="title">The clerk section</h2>
@@ -362,7 +364,7 @@ footer p { font-size: .92rem; color: var(--muted); max-width: 64rem; }
 </section>
 
 <!-- STEP 4 -->
-<section class="step wrap" id="s-1111">
+<section class="step wrap" id="s-1111" data-step="1.111">
   <div class="words">
     <p class="kicker">Step 4 · the product <span data-addr>· spine:llm-clerk 1.111</span></p>
     <h2 data-sp="1.111" data-part="title">The product</h2>
@@ -388,7 +390,7 @@ footer p { font-size: .92rem; color: var(--muted); max-width: 64rem; }
 </section>
 
 <!-- STEP 5 -->
-<section class="step wrap" id="s-11111">
+<section class="step wrap" id="s-11111" data-step="1.1111">
   <div class="words">
     <p class="kicker">Step 5 · the build, and trying it <span data-addr>· spine:llm-clerk 1.1111</span></p>
     <h2 data-sp="1.1111" data-part="title">The build</h2>
@@ -543,6 +545,7 @@ footer p { font-size: .92rem; color: var(--muted); max-width: 64rem; }
       var shared = FOLD ? voiceOf(nodeAt(FOLD, at)) : '';
       list.innerHTML = a.map(function (x) { return '<li><span class="w" style="color:var(--' + (KINDS[x.word] || 'muted') + ')">' + esc(x.word) + '</span><span class="nm">' + esc(x.who) + '</span>' + esc(x.line) + '</li>'; }).join('') +
         (shared ? '<li><span class="nm">shared reading</span>' + esc(shared) + '</li>' : '');
+      if (card._mine) card._mine(ME ? a.filter(function (x) { return x.who === ME && !/^Encrypted \(gray\)/.test(x.line); })[0] || null : null);
     });
     var whole = FOLD ? voiceOf(nodeAt(FOLD, '1')) : '';
     if (whole) $('sharedWhole').innerHTML = '<b>The shared reading:</b> ' + esc(whole);
@@ -555,12 +558,35 @@ footer p { font-size: .92rem; color: var(--muted); max-width: 64rem; }
     var meanLine = means || words.map(function (w) { return w + ': ' + (MEANS[w] || ''); }).join(' · ');
     card.insertAdjacentHTML('beforeend', '<div class="choices">' + words.map(function (w) { return '<button type="button" data-tok="' + esc(w) + '" aria-pressed="false">' + esc(w) + '</button>'; }).join('') + '</div>' +
       '<p class="means">' + esc(meanLine) + '</p><textarea placeholder="A line in your own words (optional)" aria-label="Your line"></textarea>' +
-      '<div class="as"></div><button type="button" class="send">Answer</button><p class="hint" aria-live="polite"></p>');
-    var box = card.querySelector('textarea'), hint = card.querySelector('.hint'), send = card.querySelector('.send'), token = '';
+      '<div class="as"></div><button type="button" class="send">Answer</button><span class="pub">public</span><p class="hint" aria-live="polite"></p>');
+    var box = card.querySelector('textarea'), hint = card.querySelector('.hint'), send = card.querySelector('.send'), token = '', given = '';
     function say(cls, t) { hint.className = 'hint' + (cls ? ' ' + cls : ''); hint.textContent = t || ''; }
     var clear = window.keepDraft ? window.keepDraft(box, FAM + ':' + at) : function () { box.value = ''; };
     if (window.dictate) window.dictate(box);
-    if (!ME && !buttonShown()) card.querySelector('.as').innerHTML = '<input type="text" placeholder="your name on the beach" aria-label="Your name on the beach">';
+    function pick(w) { token = w; card.querySelectorAll('.choices button').forEach(function (x) { x.setAttribute('aria-pressed', String(!!w && x.getAttribute('data-tok') === w)); }); }
+    /* who is answering: a name typed once, or the one this device signs with, and 'not you?' to hand the device on */
+    function asLine() {
+      var as = card.querySelector('.as');
+      if (buttonShown()) { as.innerHTML = ''; return; }
+      if (as.querySelector('input') && !ME) return;
+      as.innerHTML = ME ? '<p class="note">Answering as <b>' + esc(ME) + '</b> · <button type="button" class="linkish" data-notyou>not you?</button></p>' : '<input type="text" placeholder="your name on the beach" aria-label="Your name on the beach">';
+      var n = as.querySelector('[data-notyou]');
+      if (n) n.addEventListener('click', function () { ME = ''; store.set('render:who', ''); document.querySelectorAll('.decide').forEach(function (c) { if (c._mine) c._mine(null); }); });
+    }
+    /* the reader's own answer given back (ways:proposal 1.114): the box starts from what they said here, its word
+       chosen, unless they have begun a draft of their own; a line given back that they never touched goes with them */
+    card._mine = function (m) {
+      if (m) {
+        if (!box.value.trim() || box.value === given) { box.value = m.line; given = m.line; }
+        if (words.indexOf(m.word) >= 0) pick(m.word);
+        send.textContent = 'Change my answer';
+      } else {
+        if (given && box.value === given) { box.value = ''; pick(''); }
+        given = ''; send.textContent = 'Answer';
+      }
+      asLine();
+    };
+    asLine();
     card.querySelectorAll('.choices button').forEach(function (b) {
       b.addEventListener('click', function () { token = b.getAttribute('data-tok'); card.querySelectorAll('.choices button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); });
     });
