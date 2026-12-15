@@ -3,10 +3,10 @@
  * lane show-words.1, 15 December 2026, at David's word: 'review proposals so that the hide/show words is actually
  * useful. For snazzy pages, we want image rich with most text under more/read drop down headings').
  *
- * The switch hides only what a page marks (data-words-part, and data-few-only for the one-line stand-ins), so a page
- * made before it, or made without marking, wears the switch and cuts nothing: /llm-clerk showed the same 22,469
- * characters and scrolled the same length either way. This check finds such pages by measuring them, never by
- * reading their markup alone (ways:low-word 8).
+ * Until the site's fold (theme.js, THE FOLD, the same evening) the switch hid only what a page marked
+ * (data-words-part, and data-few-only for the one-line stand-ins), so a page made without marking wore the switch and
+ * cut nothing: /llm-clerk showed the same 22,469 characters and scrolled the same length either way. This check finds
+ * such pages by measuring them, never by reading their markup alone (ways:low-word 8).
  *
  * Serves this repo as Vercel serves it (smoke-door.mjs's server), lets the pages read the live beach and refuses every
  * write, and loads each crafted page (an <html> naming data-proposal or data-family) twice at each width, once with
@@ -162,6 +162,8 @@ async function measure(path, view, words) {
   try {
     await page.goto(ORIGIN + path, { waitUntil: 'domcontentloaded', timeout: 45000 });
     await page.waitForTimeout(2200);
+    /* the site's fold runs as the page paints; asked once more here, so a page that painted late is measured folded */
+    await page.evaluate(() => { try { if (window.siteWords && window.siteWords.fold) window.siteWords.fold(); } catch (e) {} });
     const m = await page.evaluate(MEASURE);
     if (SHOTS) await page.screenshot({ path: join(SHOTS, path.slice(1).replace(/\//g, '_') + '-' + view.name + '-' + (words === 'few' ? 'hidden' : 'shown') + '.png') });
     return { ...m, errors };

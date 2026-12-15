@@ -3895,6 +3895,227 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later); else later();
 })();
 
+/* ─────────────────────────────────────────────────────────────────────────────
+ * THE FOLD: what hiding the words does to any page's text, found by the site, the page left as it is (David, 15
+ * December 2026, lane show-words.1: 'all it does is it replaces big chunks of text with read more … it just hides
+ * them. That's all … where the graphics remain and the structure remains. And if they want to, they can actually
+ * unfold the big chunks of text', then 'the subheadings are also folded in and disappear … with the hidden words, all
+ * the subheadings and the big paragraph text that usually precedes it are folded away … So it's a cleaner surface
+ * textually. So we don't have subheadings just interfering with images and decisions'; and to keel the same evening,
+ * 'less words is a simple edit -- hide the blurb paragraphs').
+ *
+ * While the words are hidden (html[data-words="few"]), each run of text on a page folds away behind one 'Read more',
+ * which opens the run in place, as the page has it ('Read less' folds it again): its big paragraphs, and its
+ * drop-downs, whose titles are the subheadings. The titles of the page and its sections, its pictures and animations,
+ * its buttons, boxes and decisions stand where they are, and so does a short line before a run (a kicker, an 'In
+ * short'). With the words shown nothing is folded: the text and its drop-downs, tapped for detail, as designed.
+ * Nothing is written, moved or rebuilt; the one thing added is the 'Read more'. This is not the simple view of 12
+ * December (#1020), which closed every text of 120 characters with no way to open it where it stood.
+ *
+ * A RUN is the blocks of text that stand side by side in one parent: paragraphs, quotes, code, captions, a list whose
+ * items are only text, a block holding nothing but text, and drop-downs (details). It folds from its first drop-down
+ * or its first big block (BIG characters and more than LINES lines on the screen it is read on), or whole where it is
+ * all short blocks yet long (more than RUN_LINES lines); what stands before that point stands. Never folded, and a
+ * break in a run: a heading or a title (data-part="title"), a decision's question (data-dec), a picture or a control
+ * or anything holding one, a label, a table, a dialog, a live line (aria-live), anything fixed or sticky, a run whose
+ * parent is a grid or a row (folding it would move its neighbours), the site's own corner, door, builder and foot,
+ * and what a page marks data-words-keep, data-few-only or data-fold (a fold of the page's own), and their insides. An
+ * app (one screen that never scrolls, its html or body with overflow hidden, ways:low-word 1) keeps its own words and
+ * is left as it is; any page opts out with data-words-fold="off" on the html. Runs are found once the page has drawn, again when its fonts are in, again as
+ * it paints its words from the beach, and on every turn of the words to hidden. window.siteWords.fold() finds them
+ * at once, for a page that draws late.
+ * ───────────────────────────────────────────────────────────────────────────── */
+(function(){
+  'use strict';
+  var h = document.documentElement, BIG = 200, LINES = 3, RUN_LINES = 8, RUN_BIG = 500;
+  var UNIT = 'p, blockquote, pre, figcaption, ul, ol, dl, details, div';
+  var INLINE = /^(A|ABBR|B|BDI|BDO|BR|CITE|CODE|DATA|DFN|EM|I|KBD|MARK|Q|S|SAMP|SMALL|SPAN|STRONG|SUB|SUP|TIME|U|VAR|WBR)$/;
+  var PICTURE = 'svg, canvas, img, video, picture, iframe, object, embed';
+  var CONTROL = 'button, input, select, textarea, [role="button"], [contenteditable="true"]';
+  /* a live line (a hint saying what a press did) never folds; a live list of everyone's answers is words like any other */
+  var NEVER = 'h1, h2, h3, h4, h5, h6, [data-part="title"], [data-dec], label, table, nav, dialog, [role="dialog"], ' +
+    '[aria-live]:not(ul):not(ol):not(dl), form, [data-words-keep], [data-few-only], [data-fold], [data-build-part], #create-your-own, ' +
+    '[class^="aid-"], [class*=" aid-"], [id^="aid-"], [id^="dd-"], .dd, .bld-dlg, .pass-wall, .site-hand, .site-live, ' +
+    '.sb-in, .sb-hint, .cards-pop, .stickyhead, .theme-toggle, .wf-more';
+  var st = document.createElement('style');
+  st.textContent = 'html[data-words="few"] [data-wf]:not([data-wf-open]):not([data-wf-host]){display:none!important}' +
+    '.wf-more{display:none}' +
+    'html[data-words="few"] .wf-more{display:flex;align-items:center;gap:.35em;width:max-content;max-width:100%;' +
+    'font:inherit;font-size:.92em;font-weight:600;line-height:1.3;color:inherit;opacity:.78;background:none;border:0;' +
+    'padding:.35em 0;margin:.1em 0 .7em;min-height:36px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}' +
+    'html[data-words="few"] .wf-more:hover{opacity:1}' +
+    '.wf-more:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:3px}' +
+    '.wf-more::after{content:"\\2193";text-decoration:none}' +
+    '.wf-more[aria-expanded="true"]::after{content:"\\2191"}' +
+    /* a fold held inside its first block (its parent places it by area): the words go to nothing, its box stays */
+    'html[data-words="few"] [data-wf-host]:not([data-wf-open]){font-size:0!important;line-height:0!important;letter-spacing:0!important;word-spacing:0!important}' +
+    'html[data-words="few"] [data-wf-host]:not([data-wf-open])>:not(.wf-more){display:none!important}' +
+    'html[data-words="few"] [data-wf-host]:not([data-wf-open])::before,html[data-words="few"] [data-wf-host]:not([data-wf-open])::after{content:none!important;display:none!important}' +
+    'html[data-words="few"] [data-wf-host]>.wf-more{font-size:var(--wf-fs,16px)!important;line-height:1.3!important;letter-spacing:normal!important;word-spacing:normal!important}' +
+    'html[data-words="few"] [data-wf-host][data-wf-open]>.wf-more{margin:0 0 .4em}';
+  (document.head || h).appendChild(st);
+
+  /* an app is one screen that never scrolls (ways:low-word 1: html and body with overflow hidden) and keeps its own words */
+  function app(){ var a = getComputedStyle(h).overflowY, b = getComputedStyle(document.body).overflowY; return a === 'hidden' || b === 'hidden'; }
+  function off(){ return h.getAttribute('data-words-fold') === 'off' || h.getAttribute('data-words') !== 'few' || !document.body || app(); }
+  function seen(el){ return el.getClientRects().length > 0; }
+  /* a block of text holds nothing but text and the marks inside a line; a div counts only where words stand in it */
+  function textOnly(el){
+    for (var c = el.firstElementChild; c; c = c.nextElementSibling) if (!INLINE.test(c.tagName)) return false;
+    return true;
+  }
+  function ownWords(el){
+    var n = 0;
+    for (var c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) n += c.nodeValue.replace(/\s+/g, ' ').trim().length;
+    return n;
+  }
+  function listOfText(el){
+    if (!el.firstElementChild) return false;
+    for (var c = el.firstElementChild; c; c = c.nextElementSibling) if (!/^(LI|DT|DD)$/.test(c.tagName) || !textOnly(c)) return false;
+    return true;
+  }
+  var still = new WeakMap();
+  function pinned(el){
+    for (var e = el; e && e !== document.body && e !== h; e = e.parentElement){
+      var k = still.get(e);
+      if (k === undefined){ var p = getComputedStyle(e).position; k = p === 'fixed' || p === 'sticky'; still.set(e, k); }
+      if (k) return true;
+    }
+    return false;
+  }
+  /* what may fold: judged once for each element and length of its text, since a page repaints its words */
+  var judged = new WeakMap();
+  function unit(el){
+    var len = (el.textContent || '').length, j = judged.get(el);
+    if (j && j.len === len) return j.ok;
+    var ok = judge(el);
+    judged.set(el, { len: len, ok: ok });
+    return ok;
+  }
+  function judge(el){
+    var t = el.tagName;
+    if (el.closest(NEVER) || (el.parentElement && el.parentElement.closest('details'))) return false;
+    /* a drop-down folds unless a picture or a box to type in stands in it; a read-only box of words to copy is neither */
+    if (t === 'DETAILS') return !el.querySelector(PICTURE + ', textarea:not([readonly]), input:not([type="hidden"]), select');
+    if (el.querySelector(PICTURE + ', ' + CONTROL) || el.closest('a')) return false;
+    if (t === 'UL' || t === 'OL' || t === 'DL') { if (!listOfText(el)) return false; }
+    else if (t === 'DIV') { if (!textOnly(el) || ownWords(el) < 20) return false; }
+    else if (!textOnly(el)) return false;
+    var d = getComputedStyle(el).display;
+    if (!/^(block|list-item|flow-root|grid|flex)$/.test(d)) return false;
+    return !pinned(el);
+  }
+  function lineOf(el){ var cs = getComputedStyle(el), lh = parseFloat(cs.lineHeight); return lh > 0 ? lh : (parseFloat(cs.fontSize) || 16) * 1.3; }
+  function words(el){ return (el.textContent || '').replace(/\s+/g, ' ').trim().length; }
+  function big(el){ return words(el) >= BIG && el.getBoundingClientRect().height > LINES * lineOf(el); }
+  /* a parent that lays out its children itself would put the 'Read more' in a cell or a column of its own */
+  function laysOut(p, run){
+    /* a wrapper with display: contents hands its children to the layout around it: that layout is the one judged */
+    while (p && p !== h && getComputedStyle(p).display === 'contents') p = p.parentElement;
+    if (!p || p === h) return true;
+    var cs = getComputedStyle(p), d = cs.display;
+    if (d.indexOf('flex') >= 0) return cs.flexDirection.indexOf('row') === 0;
+    if (d.indexOf('grid') < 0) return false;
+    /* a grid of one column that flows its children in order takes a 'Read more' as one more row */
+    var cols = cs.gridTemplateColumns.split(/\s+(?![^(]*\))/).filter(function(x){ return x && x.charAt(0) !== '['; }).length;
+    if (cols > 1 || (cs.gridTemplateAreas && cs.gridTemplateAreas !== 'none')) return true;
+    return run.some(function(e){ var c = getComputedStyle(e); return c.gridColumnStart !== 'auto' || c.gridRowStart !== 'auto'; });
+  }
+  var HOST = /^(P|DIV|FIGCAPTION|BLOCKQUOTE|PRE)$/;
+  var buttons = [];
+  function fold(run, host){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'wf-more'; b.setAttribute('aria-expanded', 'false'); b.textContent = 'Read more';
+    run.forEach(function(e){ e.setAttribute('data-wf', ''); });
+    b._wf = run;
+    if (host){
+      var first = run[0];
+      first.style.setProperty('--wf-fs', getComputedStyle(first).fontSize);
+      first.setAttribute('data-wf-host', '');
+    }
+    b.addEventListener('click', function(){
+      var open = b.getAttribute('aria-expanded') !== 'true';
+      run.forEach(function(e){ if (open) e.setAttribute('data-wf-open', ''); else e.removeAttribute('data-wf-open'); });
+      b.setAttribute('aria-expanded', String(open)); b.textContent = open ? 'Read less' : 'Read more';
+    });
+    if (host) run[0].insertBefore(b, run[0].firstChild);
+    else {
+      var last = run[run.length - 1];
+      last.parentNode.insertBefore(b, last.nextSibling);
+      /* in a column of flex or a grid that orders its items, the 'Read more' takes the order of the text it stands for */
+      var o = getComputedStyle(last).order;
+      if (o && o !== '0') b.style.order = o;
+    }
+    buttons.push(b);
+  }
+  function consider(run, p){
+    if (!run.length || run.some(function(e){ return e.hasAttribute('data-wf'); })) return;
+    var k = -1;
+    for (var i = 0; i < run.length; i++) if (run[i].tagName === 'DETAILS' || big(run[i])) { k = i; break; }
+    if (k < 0){
+      var top = run[0].getBoundingClientRect().top, end = run[run.length - 1].getBoundingClientRect().bottom, n = 0;
+      run.forEach(function(e){ n += words(e); });
+      if (n >= RUN_BIG && end - top > RUN_LINES * lineOf(run[0])) k = 0; else return;
+    }
+    var part = run.slice(k), placed = laysOut(p, part);
+    if (placed && !HOST.test(part[0].tagName)) return;
+    fold(part, placed);
+  }
+  var busy = false;
+  function pass(){
+    if (off() || busy) return;
+    busy = true;
+    try {
+      /* a 'Read more' whose text is gone (a page drew it again) goes with it */
+      buttons = buttons.filter(function(b){
+        if (b.isConnected && b._wf.some(function(e){ return e.isConnected; })) return true;
+        if (b.parentNode) b.parentNode.removeChild(b);
+        b._wf.forEach(function(e){ e.removeAttribute('data-wf'); e.removeAttribute('data-wf-host'); e.removeAttribute('data-wf-open'); });
+        return false;
+      });
+      var all = document.body.querySelectorAll(UNIT), units = new Set(), parents = new Set();
+      for (var i = 0; i < all.length; i++){
+        var el = all[i];
+        if (!unit(el)) continue;
+        units.add(el);
+        parents.add(el.parentElement);
+      }
+      parents.forEach(function(p){
+        if (!p || (!seen(p) && getComputedStyle(p).display !== 'contents')) return;
+        var run = [];
+        for (var c = p.firstElementChild; c; c = c.nextElementSibling){
+          if (c.classList.contains('wf-more') || /^(SCRIPT|STYLE|TEMPLATE|LINK|META|NOSCRIPT|BR)$/.test(c.tagName)) continue;
+          if (units.has(c) && (seen(c) || c.hasAttribute('data-wf'))) { run.push(c); continue; }
+          if (!seen(c)) continue;
+          consider(run, p); run = [];
+        }
+        consider(run, p);
+      });
+    } finally { busy = false; }
+  }
+  /* at most one pass waiting: a page whose words change all the time (a clock, a readout) never starves it */
+  var timer = 0;
+  function soon(ms){ if (timer) return; timer = setTimeout(function(){ timer = 0; pass(); }, ms == null ? 300 : ms); }
+  function start(){
+    pass();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ soon(0); });
+    window.addEventListener('load', function(){ soon(0); });
+    /* the page paints its words from the beach after it draws: what arrives folds with the rest */
+    if (window.MutationObserver){
+      new MutationObserver(function(recs){
+        for (var i = 0; i < recs.length; i++){
+          var a = recs[i].addedNodes, ours = a.length > 0;
+          for (var j = 0; j < a.length; j++) if (!(a[j].classList && a[j].classList.contains('wf-more'))) { ours = false; break; }
+          if (!ours) { soon(); return; }
+        }
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    }
+  }
+  window.addEventListener('site:words', function(){ soon(0); });
+  if (window.siteWords) window.siteWords.fold = pass;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
 (function(){
   'use strict';
   var KEY = 'site:builder', TOLD = 'site:builder:told', PLEX = 'site:plex', RUNG = 3, h = document.documentElement;
