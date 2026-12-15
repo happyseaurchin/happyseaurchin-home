@@ -767,8 +767,11 @@
       }
       el.innerHTML = list.length
         ? '<div class="th-list">' + list.map(function (th) { return threadHTML(th, opts); }).join('') + '</div>' +
-          '<p class="th-foot">A thread in the registry is a number; each hand ties its own knot in its own mirror at the option it takes, so the address is the record and an option no one took stays readable. A thread tied before 29 October is a keeper’s ladder, each rung an address where one act stands. Both are read live where they were made. <a href="/explain?block=function:thread">How a thread works</a>.</p>'
-        : '<p class="th-empty">' + (opts.empty || 'Nothing is tied yet. As the work begins, each piece of it is carried here as a thread: a ladder of addresses on the beach, each where one act stands — a build’s record, a working document, a live site — read live, so this page grows with the work.') +
+          '<p class="th-foot"><span data-words-part>A thread in the registry is a number; each hand ties its own knot in its own mirror at the option it takes, so the address is the record and an option no one took stays readable. A thread tied before 29 October is a keeper’s ladder, each rung an address where one act stands. Both are read live where they were made. </span><a href="/explain?block=function:thread">How a thread works</a>.</p>'
+        /* the explanations stand behind the site's words switch (data-words-part, ways:proposal 1.1191): with the words
+           hidden a reader meets 'Nothing is tied yet' and the link, the same sentence split so nothing shows twice where no
+           theme.js hides it */
+        : '<p class="th-empty">' + (opts.empty || 'Nothing is tied yet.<span data-words-part> As the work begins, each piece of it is carried here as a thread: a ladder of addresses on the beach, each where one act stands — a build’s record, a working document, a live site — read live, so this page grows with the work.</span>') +
           ' <a href="/explain?block=function:thread">How a thread works</a>.</p>';
       return got;
     }, function () {
