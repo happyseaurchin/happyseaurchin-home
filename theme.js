@@ -3919,9 +3919,11 @@
  * break in a run: a heading or a title (data-part="title"), a decision's question (data-dec), a picture or a control
  * or anything holding one, a label, a table, a dialog, a live line (aria-live), anything fixed or sticky, a run whose
  * parent is a grid or a row (folding it would move its neighbours), the site's own corner, door, builder and foot,
- * and what a page marks data-words-keep, data-few-only or data-fold (a fold of the page's own), and their insides. An
- * app (one screen that never scrolls, its html or body with overflow hidden, ways:low-word 1) keeps its own words and
- * is left as it is; any page opts out with data-words-fold="off" on the html. Runs are found once the page has drawn, again when its fonts are in, again as
+ * and what a page marks data-words-keep, and its insides. A page that marks its own words (a data-few-only stand-in,
+ * a data-fold of its own, or data-words-part outside the threads module) has made its own cut by hand, and the fold
+ * stands aside there, so one page never wears two cuts (/field-equations and its lead-offs, /sent-or-set-down and the
+ * other pages cut before the fold). An app (one screen that never scrolls, its html or body with overflow hidden,
+ * ways:low-word 1) keeps its own words and is left as it is; any page opts out with data-words-fold="off" on the html. Runs are found once the page has drawn, again when its fonts are in, again as
  * it paints its words from the beach, and on every turn of the words to hidden. window.siteWords.fold() finds them
  * at once, for a page that draws late.
  * ───────────────────────────────────────────────────────────────────────────── */
@@ -3957,7 +3959,10 @@
 
   /* an app is one screen that never scrolls (ways:low-word 1: html and body with overflow hidden) and keeps its own words */
   function app(){ var a = getComputedStyle(h).overflowY, b = getComputedStyle(document.body).overflowY; return a === 'hidden' || b === 'hidden'; }
-  function off(){ return h.getAttribute('data-words-fold') === 'off' || h.getAttribute('data-words') !== 'few' || !document.body || app(); }
+  /* a page that marks its own words has made its own cut (a stand-in, a fold of its own, what its hidden words close):
+     the fold stands aside there; the threads module's own marks are not the page's */
+  function marked(){ return !!document.querySelector('[data-few-only], [data-fold], [data-words-part]:not([data-threads] [data-words-part])'); }
+  function off(){ return h.getAttribute('data-words-fold') === 'off' || h.getAttribute('data-words') !== 'few' || !document.body || app() || marked(); }
   function seen(el){ return el.getClientRects().length > 0; }
   /* a block of text holds nothing but text and the marks inside a line; a div counts only where words stand in it */
   function textOnly(el){
