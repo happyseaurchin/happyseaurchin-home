@@ -8,6 +8,7 @@ How it is used:
   - 65 open their own page: a proposal's snazzy view, where its plain page's Snazzy button goes, or a page such as `/listening`. One of them, LEROs on the Commons, stands on another site.
   - 8 open a proposal's plain page at `/proposal/<name>`. These proposals have no page of their own.
   - 5 open the site's other pages: `/minimal`, `/globe` and `/fotronic`, and since 12 December `/constellation` and the first XQ film, `/animations/the-glass-wall`, which leads to the other three.
+- A piece's card ends its first line with *Two-pager ↗*, the PDF David made for that piece, opened in a new tab (15 December 2026, below).
 - All goes back to the whole. Words puts the names in the scene: the pieces in the whole, the suns of an open piece, and in an open sun its items and the suns beside it. With Words off the scene carries no names, and the card names what is open. The tour walks from piece to piece, and from sun to sun once a sun is open. `?words` opens the page with Words on (5 December), and pressing Words writes or drops it, as Ready does `?ready`.
 - Ready shows what is ripe now. The ripe suns and their glow burn brighter, a sun with only some of it ripe burns at half, and the rest fall back. Each card, the colours in the bar and the names in the scene dim to match, and the tour stops only where something is ripe. `?ready` opens the page with it on. Ready is a toggle like Words, right of it on the buttons' line.
 - The routes are hashes: `#all`, `#<piece>` and `#<group>`, by the ids in the page's `PIECES` and `G`. The maths is `#maths`, its one sun `#xq`. The games and the RPG are `#games`; `#rpg`, the RPG's own piece until 12 December, opens them too.
@@ -156,6 +157,25 @@ The detail the first cut added (films two to four, the initial mapping, the thir
 
 Tech, the piece above the base, is AI Upgrade, at David's word in keel's chat that morning ("this might be better in the tech -- which should be changed to AI Upgrade"), handed to weft at `pool:weft` 1261 and done by lane parlour-sweep.1. Its title in `PIECES` reads AI Upgrade, and its card opens "What the beach adds to an AI, above the base" where it read "The tech above the base". Relational's tag reads "Off the AI Upgrade", the Shore's card opens "The economic part of the AI Upgrade", and the page's description, `/virtual-ai-agents` and the gallery's words at `animations` 2.8 name it so. Its id stays `tech`, so `#tech` still opens it. David also wondered whether the maths items that improve AI (meaning held in coordinates, Bayes from inside, self-composing intention, A2A) belong in it. That is not ruled, so the suns stay where they are until he says. The still names no piece, so it stands as it was.
 
+## The two-pagers (15 December 2026, at David's word)
+
+David made a two-pager for each piece, PDFs in his Drive's Beach 2-pagers folder (14 December), and asked weft in chat (lane jungle-links.1): "there are no links to them from each blob, core, AI Upgrade etc. Can you please add them discretely?"
+
+Each sheet prints this page at its own piece's hash under ECOSYSTEM, and that is the pairing:
+- the core (`#core`): *The pscale block and the beach*;
+- AI Upgrade (`#tech`): *Your AI, upgraded*;
+- Relational (`#relational`): *Convo*;
+- Business (`#business`): *Silo Buster*;
+- Other industries (`#industries`): *The RC app*;
+- Games and the RPG (`#games`): *The arcade*;
+- Maths (`#maths`): *XQ Maths*.
+
+Each piece in `PIECES` carries `two`, its sheet's title and Drive file id. The piece's card ends its first line, where the piece sits ("The base"), with *Two-pager ↗* at the right, in the card's muted grey, faintly underlined, brightening on hover. It opens the sheet in Drive's viewer (`drive.google.com/file/d/<id>/view`, as `/funnel-and-door` links its one-pagers) in a new tab, and the page stays on the piece. Screen readers hear the sheet named ("Two-pager: The pscale block and the beach, a PDF on Google Drive"), and a pointer resting on it shows the sheet's title.
+- **Why the first line.** On a phone five of the seven cards scroll (all but Relational and Maths), so their foot is out of sight until scrolled; the first line is always in view. The link takes no line of its own, so no card changes size. Its padding gives a finger room to tap it, about 92 by 33, without moving the line.
+- **A sun's card** names its piece and carries no link: the two-pager belongs to the piece.
+- **The list**, for screen readers and devices without WebGL2, has each piece's link under its words, in the green of the cards' links.
+- **The sheets are open to anyone with the link**: the folder is shared so, and each sheet with it (read 15 December). A new version uploaded to the same file in Drive (Manage versions) keeps its link; a new file needs its id here.
+
 ## The still
 
 `animations/jungle-beach.jpg` (1200 by 800) is the whole as it opens, with the title alone over it. It was retaken on 4 December with the suns lit and the depth. It was retaken on 12 December with the maths at the heart and the games and the RPG as one (59,737 bytes, sha256 `e4ce075d…c4247cd1`), its title set as the earlier still's: 53.7 pixels, 46 in and 40 down. The script that took it hid the paragraph and the bar. It was taken in headless Chromium with WebGL2 on SwiftShader and `window.__SCALE__ = 1`, keel's hook that pins the render scale, so a slow GPU doesn't lower the resolution.
@@ -232,5 +252,14 @@ With the maths at the heart and the games and the RPG as one (12 December 2026),
 - **Every page.** The 17 links in the maths and in Verso and Convo answer 200.
 - **Ready.** Maths falls back, the games and the RPG stay lit, and 51 items are marked "Ripe now.", as before. From the games and the RPG the tour says "Next: Maths ›".
 - **The bar**, measured against the page as it was: as above.
+
+weft has not seen it on a real phone or a real GPU.
+
+With the two-pagers (15 December 2026), in headless Chromium at 390 by 844 and 1440 by 900, each piece opened by its hash with Ready on:
+- **Every card** carries its own sheet's link, and the point at the link's middle is the link. No script errors, no failed requests, no sideways scroll.
+- **The same size.** Every card is as wide and as tall as on `main` before it (`bbe2a1d`), to the pixel.
+- **Real clicks.** A tap at 390 by 844 and a mouse click at 1440 by 900 on each of the seven opens a new tab at its sheet's address (Drive stubbed), and the page stays on the piece. On a laptop the click is made once the card has stopped moving; a click while the view still turns can miss, as for anything on the card. Playwright's own `click()` times out on every element of the card at 1440 by 900, the rows and the notes' links as much as this, so the clicks are made with the mouse at the link's place.
+- **The list** carries all seven links.
+- **The sheets.** Each address answers 200 without signing in, titled as its PDF.
 
 weft has not seen it on a real phone or a real GPU.
