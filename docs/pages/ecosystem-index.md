@@ -1,0 +1,57 @@
+# `ecosystem/index.html`
+
+Ecosystem constellation (16 December 2026, lane ecosystem-constellation.1), at `/ecosystem`: every proposal on the beach as a turning star map, drawn after keel's constellation of the maths (`constellation-index.md`). The closer to the centre, the closer to the ground the beach stands on: the physics at the centre, the systems on a glass sphere round it, and the apps, games and products at the rim. Each sector of the rim is one piece of the jungle beach (`animations-jungle-beach.md`) in that piece's colour, its suns side by side. 187 cards: 10 at the centre, 56 on the sphere, 121 at the rim, 118 drawn by their own still and the rest by a drawn card in their colour.
+
+David asked for it on 15 December 2026, of the proposals: "I am wondering if we can do a similar thing with the proposals? So that I can navigate between them? As I add proposals, they should be tied to other proposals." The rings are his: "the closer to the centre, the closer to the ecosystem or physics, and then around it the systemic shell or chemistry, and then outside of that apps/games/products etc." It was a private claude.ai artifact that night, and on seeing it: "it definitely should show the complexity of what we're dealing with", then walking along the links ("I wonder if we can create a way of navigating around it so I can go from one to another using left, right, up, down. So by the links"), the name ("maybe ecosystem proposal, ecosystem constellation or something") and "Then pr and merge".
+
+## Its files
+
+- `index.html`, the page: three.js r128 from cdnjs, Cormorant Garamond and Inter from Google Fonts, a night ground in both themes; no `theme.js`, and it reads nothing from the beach.
+- `data.json`, what it draws: the seven pieces and 21 suns as the jungle beach has them, each card (its ring, its piece and sun, its line, its page and plain page, whether it is ripe and whether the jungle beach holds it yet) and the lines between them. The page fetches it at `/ecosystem/data.json`.
+- `stills/<id>.jpg`, 380 by 200: keel's maths stills from `constellation/imgs.js` where a card is one of his, else the card's share still from `animations/` cut to that size.
+- `animations/ecosystem.jpg`, its share still: the whole at 1200 by 800 in headless Chromium, the title and filters above.
+- `scripts/build-ecosystem.py` makes `data.json` and the stills.
+
+## How it is drawn
+
+- **The rim.** The pieces go round counterclockwise from the top: the maths, relational, business, other industries, AI Upgrade, the core, the games and the RPG. Each takes a sector in proportion to its cards. Inside a sector the cards are laid in rows from the inside out and taken in angle order, so each sun stands as a sub-sector. A sector's name stands outside it (tap it for the piece's words, its two-pager and its place in the jungle beach), and each sun's name inside the rim (tap it for its cards).
+- **The sphere.** Each system stands on the glass sphere in the direction of the products that link to it, so it lies under what it carries.
+- **The centre.** The pscale block is at the middle, and nine round it: seals, the open server, time nesting, code as blocks, pscale-native, host-proof, who answers, the four strata and, at the top towards the maths' sector, the constellation of the maths.
+- **The lines.** A line is a link a proposal's own blocks make: one names the other, or both are named on one thread. Each card keeps its three strongest, and any pair named three or more times. Lines to threads and to now, and from the maths at the centre to its pieces, show only when one of those is chosen, since nearly everything names them. Two dashed lines are links David drew in words that no block makes yet: the LLM clerk to the spine, mirror and tree (a card of its own, marked as not yet a proposal), and the greeting system to the sea.
+- **Filters** fade all but the ground, the systems, the apps and products, what is ripe (the jungle beach's own ripe list) or what the jungle beach doesn't hold yet.
+- **The card** opens the proposal's page, its plain page and its place in the jungle beach (its sun, or its piece when it is not there yet), and lists every card it links to.
+- **Routes are hashes:** `#<card>` (a family's name), `#<piece>` and `#<sun>`, the jungle beach's own ids.
+
+## Walking it
+
+- **On the screen.** Tap a card, and the cards it links to stand round it as buttons, each in the direction its line goes on the screen: up to eight, the strongest first, placed by the arrangement that turns the lines least in all. Tap one to walk there; the camera carries you along the line.
+- **On a keyboard.** The arrow keys walk the four straight ways, taking the diagonal beside one that has no link, and Q W E, A D, Z X C or the number pad walk all eight. Each button shows its key. S, Backspace or the number pad's 5 goes back the way you came, also a Back button on the card. Escape steps out to the whole.
+- **With nothing chosen,** a key starts the walk at the pscale block.
+- **Counts.** Counted on 16 December, 51 cards have more than four links and 12 more than eight, so those 12 show their eight strongest and keep the rest in their card. 30 cards have no line yet, 23 counting threads and now.
+- **On a phone** the card stands compact at the bottom: its name, its meta, Open its page and More. More opens the whole card, and Less closes it, so the map keeps room to walk.
+
+## What it isn't yet
+
+It is a snapshot: the families, their links and the jungle beach were read on 15 December 2026. A family added since stands nowhere until `data.json` is made again. Which ring and which sector each card sits in is weft's first reading, to be moved at David's word. Kept as one block on the beach that this page and the jungle beach both read when they open, a change made once would show in both. That is the next step David named ("updating one updates the other?"), and it is not built.
+
+## Making it again
+
+1. Run bsp-mcp-server's `scripts/families/gather.py <out.json>`, which only reads.
+2. Run `python3 scripts/build-ecosystem.py <out.json>` from this repo. It uses macOS `sips` for the stills.
+3. To move a card, change its ring in `CENTRE` or `SYSTEMS`, or its sun in `NEW`, in the script, then run it again.
+
+A still is cut only once, so delete a card's still to cut it again. A page a family's law names that the site doesn't serve goes in `PAGE`: on 16 December one did not answer, `/tango`, so the tango card opens `/proposal/tango`.
+
+## Where it is linked
+
+- **From the jungle beach:** a second link beside "All the animations" under its header's words.
+- **From its own About:** the jungle beach, the constellation of the maths, `/systems` and `/animations`.
+- **In the sitemap.** It isn't in the go menu, which waits on David's word.
+
+## Checked
+
+All checked on 16 December 2026, served from this repo at `/ecosystem/`:
+- **Laptop and phone.** In the Claude app's browser pane at its own laptop width and at 375 by 812, it draws with no script error.
+- **Walking.** Choosing the LLM clerk stands its six links round it: threads, the plex, the spine, mirror and tree (to the right, along its dashed line), the sonar blip, the clerk trial and the first meeting. D walked to the spine, mirror and tree, S came back, the left arrow walked to the first meeting, and Escape stepped out.
+- **The phone card.** On a phone the greeting system stands centred above its compact card with five links round it.
+- **The links.** Every page and plain page a card links to answered 200, 287 in all, once `/tango` was put to its plain page.
