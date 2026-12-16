@@ -100,7 +100,7 @@ h1{font-size:clamp(28px,5.2vw,44px)}
 .go.back{background:transparent}
 .go.tog{display:none}
 @media(max-width:899px){
-  .cp{max-width:130px;font-size:12.5px}
+  .cp{max-width:114px;font-size:12.5px;padding:6px 9px 6px 7px;gap:5px}
   .go.tog{display:inline-flex}
   #card.compact{padding-top:12px}
   #card.compact #cimg,#card.compact #cband,#card.compact #cline,#card.compact #cnh,#card.compact #cnb,#card.compact #cmore,#card.compact .go.x{display:none}
@@ -270,7 +270,7 @@ function shown(n){const f=FIL.find(f=>f[0]===fil);return !f[2]||f[2](n)}
 function paint(){
   const nbs=sel?new Set([sel,...by[sel].nb.map(z=>z[0])]):null;
   const gset=selG?new Set(selG.ids):null;
-  D.nodes.forEach(n=>{if(!n.spr)return;let a=shown(n)?1:.1;if(nbs)a=nbs.has(n.id)?1:Math.min(a,.08);else if(gset)a=gset.has(n.id)?1:Math.min(a,.12);if(n.id===hoverId)a=1;n.spr.material.opacity=a;n.glo.material.opacity=a*(n.id===sel?.75:n.id===hoverId?.95:.28)});
+  D.nodes.forEach(n=>{if(!n.spr)return;let a=shown(n)?1:.1;if(nbs)a=n.id===sel?1:nbs.has(n.id)?.55:Math.min(a,.08);else if(gset)a=gset.has(n.id)?1:Math.min(a,.12);if(n.id===hoverId)a=1;n.spr.material.opacity=a;n.spr.renderOrder=n.id===sel?4:2;n.glo.material.opacity=a*(n.id===sel?.75:n.id===hoverId?.95:.28)});
   D.solid.forEach(([a,b,k],i)=>{const A=by[a],B=by[b];let f=KB[k];const sa=shown(A),sb=shown(B);f*=sa&&sb?1:sa||sb?.25:.04;if(sel)f=(a===sel||b===sel)?(k==='u'?.45:Math.max(KB[k],.6)*1.35):.025;else if(gset)f=(gset.has(a)||gset.has(b))&&k!=='u'?KB[k]*1.2:.04;const ca=new THREE.Color(col(A)).multiplyScalar(f),cb=new THREE.Color(col(B)).multiplyScalar(f);EC.set([ca.r,ca.g,ca.b,cb.r,cb.g,cb.b],i*6)});
   eg.attributes.color.needsUpdate=true;
   dashed.forEach(({e,m})=>{m.opacity=sel?(e[0]===sel||e[1]===sel?1:.06):(shown(by[e[0]])||shown(by[e[1]])?.95:.15)});
@@ -282,7 +282,7 @@ function paint(){
 const OV=()=>{const f=(innerWidth<innerHeight?64:52)*Math.PI/360,asp=innerWidth/innerHeight,t=Math.tan(f),hb=$('#top').getBoundingClientRect().bottom,fr=Math.max(.6,(innerHeight-hb*.9)/innerHeight);return Math.max(60,Math.min(230,Math.max((ROUT+7)*SX/(t*asp),(ROUT+8)*SY/(t*fr))))};
 let offY=0,t0=0,yaw=.2,pitch=.12,dist=120,goalD=120,vy=0,vp=0,auto=!RM,last=performance.now();const tgt=V(0,0,0),goalT=V(0,0,0);
 function size(){if(!renderer)return;const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?64:52;cam.updateProjectionMatrix()}
-addEventListener('resize',()=>{size();needSlots=true;compact()});size();
+addEventListener('resize',()=>{size();needSlots=true;compact();if(sel&&by[sel])goalD=fitDist(by[sel])});size();
 const ptr=new Map();let down=null,pinch0=0,d0=0;
 stage.addEventListener('pointerdown',e=>{stage.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===1)down={x:e.clientX,y:e.clientY,t:performance.now(),m:0};if(ptr.size===2){const [p,q]=[...ptr.values()];pinch0=Math.hypot(p[0]-q[0],p[1]-q[1]);d0=goalD}auto=false;$('#hint').style.opacity=0});
 stage.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const o=ptr.get(e.pointerId);const dx=e.clientX-o[0],dy=e.clientY-o[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===1){vy=-dx*.0052;vp=dy*.0042;yaw+=vy;pitch=Math.max(-1.45,Math.min(1.45,pitch+vp));if(down)down.m+=Math.abs(dx)+Math.abs(dy)}else if(ptr.size===2){const [p,q]=[...ptr.values()];const d=Math.hypot(p[0]-q[0],p[1]-q[1]);goalD=Math.max(8,Math.min(230,d0*pinch0/Math.max(d,1)));if(down)down.m+=99}});
@@ -291,7 +291,7 @@ stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up
 stage.addEventListener('wheel',e=>{e.preventDefault();goalD=Math.max(8,Math.min(230,goalD*Math.exp(e.deltaY*.0012)));auto=false},{passive:false});
 const ray=new THREE.Raycaster(),mv=new THREE.Vector2();
 function pick(cx,cy){mv.set(cx/innerWidth*2-1,-(cy/innerHeight)*2+1);ray.setFromCamera(mv,cam);const hits=ray.intersectObjects(sprites,false);const hit=hits.find(h=>h.object.material.opacity>.5)||hits[0];if(hit){go(hit.object.userData.id);return}const lh=ray.intersectObjects(labels,false)[0];if(lh){group(lh.object.userData.kind,lh.object.userData.id);return}if(sel||selG)clear();else{goalT.set(0,0,0);goalD=OV()}}
-function tick(now){const dt=Math.min(50,now-last);last=now;t0+=dt;if(auto){yaw=.2+.42*Math.sin(t0*.00015);pitch=.12+.1*Math.sin(t0*.0001)}if(!ptr.size){yaw+=vy;pitch=Math.max(-1.45,Math.min(1.45,pitch+vp));vy*=.92;vp*=.92}const k=RM?1:1-Math.pow(.0028,dt/1000);dist+=(goalD-dist)*k;tgt.lerp(goalT,k);cam.position.set(tgt.x+dist*Math.cos(pitch)*Math.sin(yaw),tgt.y+dist*Math.sin(pitch),tgt.z+dist*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(tgt);const tb=$('#top').getBoundingClientRect().bottom,cd=$('#card'),con=cd.classList.contains('on'),cr=cd.getBoundingClientRect(),cb=con&&innerWidth<900?cr.top:innerHeight,want=innerHeight/2-(tb*.85+cb)/2,wantX=con&&innerWidth>=900?innerWidth/2-cr.left/2:0;offY+=(want-offY)*(RM?1:.12);offX+=(wantX-offX)*(RM?1:.12);cam.setViewOffset(innerWidth,innerHeight,offX,offY,innerWidth,innerHeight);renderer.render(scene,cam);
+function tick(now){const dt=Math.min(50,now-last);last=now;t0+=dt;if(auto){yaw=.2+.42*Math.sin(t0*.00015);pitch=.12+.1*Math.sin(t0*.0001)}if(!ptr.size){yaw+=vy;pitch=Math.max(-1.45,Math.min(1.45,pitch+vp));vy*=.92;vp*=.92}const k=RM?1:1-Math.pow(.0028,dt/1000);dist+=(goalD+tgt.distanceTo(goalT)*.6-dist)*k;tgt.lerp(goalT,k);cam.position.set(tgt.x+dist*Math.cos(pitch)*Math.sin(yaw),tgt.y+dist*Math.sin(pitch),tgt.z+dist*Math.cos(pitch)*Math.cos(yaw));cam.lookAt(tgt);const tb=$('#top').getBoundingClientRect().bottom,cd=$('#card'),con=cd.classList.contains('on'),cr=cd.getBoundingClientRect(),cb=con&&innerWidth<900?cr.top:innerHeight,want=innerHeight/2-((sel?tb:tb*.85)+cb)/2,wantX=con&&innerWidth>=900?innerWidth/2-cr.left/2:0;offY+=(want-offY)*(RM?1:.12);offX+=(wantX-offX)*(RM?1:.12);cam.setViewOffset(innerWidth,innerHeight,offX,offY,innerWidth,innerHeight);renderer.render(scene,cam);
   if(needSlots&&!ptr.size&&Math.abs(vy)+Math.abs(vp)<3e-4){needSlots=false;computeSlots()}placeCompass();requestAnimationFrame(tick)}
 
 /* ---------- walking: the links round the chosen one, each in the direction its line goes ---------- */
@@ -314,8 +314,11 @@ function placeCompass(){
   const show=!!(sel&&by[sel]&&!ptr.size&&!document.querySelector('.sheet.on')&&slots.some(Boolean));cmp.classList.toggle('off',!show);if(!show)return;
   const [cx,cy,cz]=scr(by[sel].pos,cam);if(cz>1)return;
   const PH=innerWidth<900,cd=$('#card'),con=cd.classList.contains('on'),r=cd.getBoundingClientRect(),top=$('#top').getBoundingClientRect().bottom+4,bot=(con&&PH?r.top:innerHeight)-6,right=(con&&!PH?r.left:innerWidth)-6,left=6;
-  const rx=PH?Math.min(135,Math.max(80,(right-left)/2-64)):Math.min(220,Math.max(120,Math.min(right-cx,cx-left)-96)),ry=Math.min(PH?165:180,Math.max(70,(bot-top)/2-26));
-  cbtn.forEach((b,i)=>{if(b.hidden)return;if(!b._w){b._w=b.offsetWidth;b._h=b.offsetHeight}const a=DIRS[i].a*Math.PI/180;let x=cx+rx*Math.cos(a)-b._w/2,y=cy-ry*Math.sin(a)-b._h/2;x=Math.max(left,Math.min(right-b._w,x));y=Math.max(top,Math.min(bot-b._h,y));b.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)'})}
+  const n=by[sel],ppu=innerHeight/(2*cam.position.distanceTo(n.pos)*Math.tan(cam.fov*Math.PI/360)),hw=n.spr.scale.x/2*ppu,hh=n.spr.scale.y/2*ppu,g=8;
+  cbtn.forEach((b,i)=>{if(b.hidden)return;if(!b._w){b._w=b.offsetWidth;b._h=b.offsetHeight}const bw=b._w,bh=b._h,a=DIRS[i].a*Math.PI/180,dx=Math.round(Math.cos(a)),dy=-Math.round(Math.sin(a));
+    let x=dx>0?cx+hw+g:dx<0?cx-hw-g-bw:cx-bw/2,y=dy>0?cy+hh+g:dy<0?cy-hh-g-bh:cy-bh/2;
+    if(dx&&dy)x=dx>0?cx+hw+g-bw*.3:cx-hw-g-bw*.7;   // a corner's tag in the row above or below, out past the corner
+    x=Math.max(left,Math.min(right-bw,x));y=Math.max(top,Math.min(bot-bh,y));b.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px)'})}
 function step(i){const s=slots[i];if(s)go(s.id)}
 function back(){const id=hist.pop();if(id)go(id,true,false)}
 addEventListener('keydown',e=>{
@@ -334,7 +337,7 @@ function thumb(n){return n.img?'/ecosystem/stills/'+n.id+'.jpg':thumbs[n.id]||''
 function link(g,u,txt,main,cls){const x=el('a','go'+(main?' main':'')+(cls?' '+cls:''),txt);x.href=u;x.target='_blank';x.rel='noopener';g.append(x)}
 function compact(){$('#card').classList.toggle('compact',innerWidth<900&&!full)}
 function lead(g){if(sel&&hist.length){const p=by[hist[hist.length-1]];const b=el('button','go back','← Back');b.setAttribute('aria-label','Back to '+p.t);b.title=p.t;b.onclick=back;g.append(b)}}
-function tog(g){const b=el('button','go tog',full?'Less':'More');b.onclick=()=>{full=!full;b.textContent=full?'Less':'More';compact();$('#card').scrollTop=0};g.append(b)}
+function tog(g){const b=el('button','go tog',full?'Less':'More');b.onclick=()=>{full=!full;b.textContent=full?'Less':'More';compact();$('#card').scrollTop=0;if(sel){goalD=fitDist(by[sel]);needSlots=true}};g.append(b)}
 const TAG={h:'David’s link, in no block yet',s:'on a thread together',u:''};
 function openCard(n){
   const im=$('#cimg');im.src=thumb(n);im.className=n.r==='T'?'round':'';$('#cband').className='';
@@ -347,7 +350,15 @@ function openCard(n){
   list.slice(0,cap).forEach(([id,k])=>{const o=by[id];const b=el('button','nb');b.append(dot(col(o)),el('span',null,o.t));if(TAG[k])b.append(el('i',null,TAG[k]));b.onclick=()=>go(id);nb.append(b)});
   $('#cmore').textContent=list.length>cap?'and '+(list.length-cap)+' more, all lit on the map':list.length?'':'No block names it yet, and it names none here.';
   $('#card').classList.add('on');document.body.classList.add('carded');$('#card').scrollTop=0}
-function go(id,fly=true,push=true){const n=by[id];if(!n)return;if(push&&sel&&sel!==id){hist.push(sel);if(hist.length>60)hist.shift()}sel=id;selG=null;hoverId=null;paint();openCard(n);if(fly){goalT.copy(n.pos);goalD=n.r==='C'?40:n.r==='T'?20:19}auto=false;needSlots=true;if(location.hash.slice(1)!==id)location.hash=id}
+function go(id,fly=true,push=true){const n=by[id];if(!n)return;if(push&&sel&&sel!==id){hist.push(sel);if(hist.length>60)hist.shift()}sel=id;selG=null;hoverId=null;paint();openCard(n);if(fly){goalT.copy(n.pos);goalD=fitDist(n)}auto=false;needSlots=true;if(location.hash.slice(1)!==id)location.hash=id}
+// how far the camera stands from a chosen card so it fills the same share of the room it has: on a phone most of the
+// width between the header and the card at the foot, on a laptop a good share of what the side card leaves
+function fitDist(n){
+  if(!n.spr)return 19;const w=n.spr.scale.x,h=n.spr.scale.y,PH=innerWidth<900,T=Math.tan(cam.fov*Math.PI/360);
+  const top=$('#top').getBoundingClientRect().bottom,cd=$('#card');
+  const aw=PH?innerWidth:Math.max(320,innerWidth-cd.offsetWidth-32),ah=Math.max(200,innerHeight-top-(PH?cd.offsetHeight:0));
+  const fw=PH?.72:.36,fh=PH?.46:.42;
+  return Math.max(3,w*innerHeight/(2*T*fw*aw),h*innerHeight/(2*T*fh*ah))}
 function group(kind,id){
   sel=null;hoverId=null;slots=DIRS.map(()=>null);needSlots=true;let ids,title,line,band,meta=[],go2,center,dd;
   if(kind==='piece'){const p=D.pieces.find(x=>x.id===id),pc=PC[id];ids=D.nodes.filter(n=>D.pieces[n.p].id===id).map(n=>n.id);title=p.t;line=p.b;band=p.col;const cnt=r=>ids.filter(i=>by[i].r===r).length;meta=[p.where,cnt('C')?cnt('C')+' at the centre':'',cnt('T')+' on the sphere',cnt('K')+' at the rim'].filter(Boolean);const r=(R0+ROUT)/2;center=V(r*SX*Math.cos(pc.mid),r*SY*Math.sin(pc.mid),0);dd=Math.max(34,(ROUT-R0)*3.2);go2=g=>{link(g,'https://drive.google.com/file/d/'+p.two.id+'/view','Two-pager: '+p.two.t+' ↗',true);link(g,JB+p.id,'In the jungle beach ↗')}}
