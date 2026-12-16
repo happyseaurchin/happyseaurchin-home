@@ -29,6 +29,9 @@ David asked for it on 15 December 2026, of the proposals: "I am wondering if we 
 - **With nothing chosen,** a key starts the walk at the pscale block.
 - **Counts.** Counted on 16 December, 51 cards have more than four links and 12 more than eight, so those 12 show their eight strongest and keep the rest in their card. 30 cards have no line yet, 23 counting threads and now.
 - **On a phone** the card stands compact at the bottom: its name, its meta, Open its page and More. More opens the whole card, and Less closes it, so the map keeps room to walk.
+- **The close-up** (16 December 2026, at David's word on his phone: "the actual image is too far in the distance ... when I tap on it, it needs to have the same proximity, which takes up most of the screen, and the links ... need to be around that"). A chosen card comes up to the same share of the room it has, whatever its ring (`fitDist`). On a phone that is about three-quarters of the width between the header and the compact card; on a laptop, about a third of what the side card leaves. It stands in the middle of that room and in front of the rest. Its links are dimmed a little and everything else much more.
+- **The tags stand off the card's own edges:** a row of three above (up-left, up, up-right), a row of three below, and one at each side. On a phone the side ones sit over the card's edge.
+- **A long walk rises over the map and settles onto the card** (the camera's distance carries six tenths of the way still to go), so it never brushes past the cards between. How high it rises shows how far the walk went. More, Less and turning the phone size the close-up again.
 
 ## What it isn't yet
 
