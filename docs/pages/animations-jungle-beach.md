@@ -176,6 +176,10 @@ Each piece in `PIECES` carries `two`, its sheet's title and Drive file id. The p
 - **The list**, for screen readers and devices without WebGL2, has each piece's link under its words, in the green of the cards' links.
 - **The sheets are open to anyone with the link**: the folder is shared so, and each sheet with it (read 15 December). A new version uploaded to the same file in Drive (Manage versions) keeps its link; a new file needs its id here.
 
+## The way across (16 December 2026, lane ecosystem-constellation.1)
+
+Beside "All the animations" under the header's words stands a second link, *Ecosystem constellation*, opening `/ecosystem` (`ecosystem-index.md`): the same proposals drawn as cards in rings, the ground at the centre, the systems round it and the apps, games and products at the rim, each sector in its piece's colour here. Its cards link back to their sun here by hash (`#<group>`), and a proposal this page doesn't hold yet links to its piece (`#<piece>`). David, 15 December, of the two: "jungle-beach is the blobby version of a constellation version which shows the pages as cards ... we could flip between them". The line is the same one as before, hidden in a frame and inert while a piece is open; nothing else on the page changed.
+
 ## The still
 
 `animations/jungle-beach.jpg` (1200 by 800) is the whole as it opens, with the title alone over it. It was retaken on 4 December with the suns lit and the depth. It was retaken on 12 December with the maths at the heart and the games and the RPG as one (59,737 bytes, sha256 `e4ce075d…c4247cd1`), its title set as the earlier still's: 53.7 pixels, 46 in and 40 down. The script that took it hid the paragraph and the bar. It was taken in headless Chromium with WebGL2 on SwiftShader and `window.__SCALE__ = 1`, keel's hook that pins the render scale, so a slow GPU doesn't lower the resolution.
