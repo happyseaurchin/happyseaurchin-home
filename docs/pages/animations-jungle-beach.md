@@ -176,6 +176,13 @@ Each piece in `PIECES` carries `two`, its sheet's title and Drive file id. The p
 - **The list**, for screen readers and devices without WebGL2, has each piece's link under its words, in the green of the cards' links.
 - **The sheets are open to anyone with the link**: the folder is shared so, and each sheet with it (read 15 December). A new version uploaded to the same file in Drive (Manage versions) keeps its link; a new file needs its id here.
 
+## The next-phase set, and the whole (16 December 2026, at David's word)
+
+Since 16 December 2026 each piece's *Two-pager ↗* opens its sheet in the next-phase set, at David's word in chat with weft (lane two-pager-growth.1): "Go for it". Each of the seven now shows what it grows into: a next-phase card under the ask on its front, and the return a month by adoption on its back. They are new files in Drive's *Beach 2-pagers, next phase*, made from a new Design canvas beside the first, and each is open to anyone with the link, as the first seven are. The first seven still stand in *Beach 2-pagers* with their own links, unchanged. The new ids are in `PIECES`, where the old ones were.
+
+**The whole.** With All in view and the zoom at either end (wheel or pinch out to 90, or in to 2), a quiet *the whole* fades in at the top right, in the title's Fraunces at 14px and the cards' muted grey. It fades out as soon as the zoom leaves the end or a piece opens, and never shows in `?stage` or where WebGL2 is missing. It opens a further sheet in Drive, kept in a private folder of its own that inherits no sharing, so only those David shares it with can read it; anyone else is asked by Drive to sign in. The check runs once a frame (`atEdge` in `frame()`), so the wheel and a pinch both reach it.
+- **Where it sits.** Top 10px, right 16px. On a phone it stands to the right of *Jungle beach*, above the paragraph, clear of the title's words at 390 wide.
+
 ## The way across (16 December 2026, lane ecosystem-constellation.1)
 
 Beside "All the animations" under the header's words stands a second link, *Ecosystem constellation*, opening `/ecosystem` (`ecosystem-index.md`): the same proposals drawn as cards in rings, the ground at the centre, the systems round it and the apps, games and products at the rim, each sector in its piece's colour here. Its cards link back to their sun here by hash (`#<group>`), and a proposal this page doesn't hold yet links to its piece (`#<piece>`). David, 15 December, of the two: "jungle-beach is the blobby version of a constellation version which shows the pages as cards ... we could flip between them". The line is the same one as before, hidden in a frame and inert while a piece is open; nothing else on the page changed.
@@ -265,5 +272,12 @@ With the two-pagers (15 December 2026), in headless Chromium at 390 by 844 and 1
 - **Real clicks.** A tap at 390 by 844 and a mouse click at 1440 by 900 on each of the seven opens a new tab at its sheet's address (Drive stubbed), and the page stays on the piece. On a laptop the click is made once the card has stopped moving; a click while the view still turns can miss, as for anything on the card. Playwright's own `click()` times out on every element of the card at 1440 by 900, the rows and the notes' links as much as this, so the clicks are made with the mouse at the link's place.
 - **The list** carries all seven links.
 - **The sheets.** Each address answers 200 without signing in, titled as its PDF.
+
+weft has not seen it on a real phone or a real GPU.
+
+With the next-phase set and the whole (16 December 2026), in headless Chromium with WebGL2 on SwiftShader at 1440 by 900 and 390 by 844:
+- **Every card** links its next-phase sheet by its new id, all seven, and each sheet answers an anonymous request as its PDF.
+- **The whole** is hidden at the opening view, shown with All at the zoom's far end and at its near end, hidden again in the middle and with a piece open, never shown in `?stage`, and clear of the title's words at both widths. Its sheet answers an anonymous request with Google's sign-in.
+- No script errors.
 
 weft has not seen it on a real phone or a real GPU.
