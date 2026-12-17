@@ -138,6 +138,12 @@
       <button type="button" data-opens="colour">a colour's key</button>
     </div>
     <div class="mrow hidden" id="m-colour-row"><span>colour:</span><input id="m-colour" placeholder="its name" autocomplete="off" spellcheck="false" autocapitalize="none" aria-label="the colour a ticket opens"></div>
+    <div class="seg" id="m-direct" role="group" aria-label="whom its tickets pay">
+      <button type="button" data-direct="pot">shared as its law shares</button>
+      <button type="button" data-direct="me">paid to me directly</button>
+      <button type="button" data-direct="other" class="hidden" id="m-direct-other"></button>
+    </div>
+    <p id="m-conn" class="hidden"></p>
     <div class="mrow hidden" id="m-key-row"><input id="m-key" type="password" placeholder="your beach key, kept on this device once given" autocomplete="off" aria-label="your beach key"></div>
     <button type="button" class="take" id="m-save">set it in its law</button>
     <div class="said" id="m-said"></div>
@@ -187,7 +193,7 @@
    * the entry its maker set. Each writes its line as the gate does: '· a cup', '· cup <name>' */
   var KIND = THING && Q.get('kind') === 'cup' ? 'cup' : '';
   var CUPN = THING && !KIND ? String(Q.get('cup') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32) : '';
-  var state = { door: F === 'anything' ? 'everything' : THING ? (AS || 'this') : 'beach', price: Math.round(+Q.get('amount')) || 0, r: null,
+  var state = { door: F === 'anything' ? 'everything' : THING ? (AS || 'this') : 'beach', price: Math.round(+Q.get('amount')) || 0, r: null, conns: {},
     gift: clean(Q.get('held_by')) && clean(Q.get('held_by')) !== ME ? clean(Q.get('held_by')) : '' };
 
   $('bar-handle').textContent = ME || 'visitor';
@@ -201,7 +207,7 @@
     if (KIND || CUPN) return [['this', KIND ? 'a cup of ' + THING : 'a place in ' + CUPN]];
     if (hasThing()) d.push(['this', 'pay for ' + THING]);
     d.push(['beach', 'keep the beach live']);
-    if (hasThing() && plex() >= 2) ['makers', 'players', 'bringers'].forEach(function(l){ d.push([l, LAYERS[l] + ' its ' + NAMES[l]]); });
+    if (hasThing() && plex() >= 2 && !directTo()) ['makers', 'players', 'bringers'].forEach(function(l){ d.push([l, LAYERS[l] + ' its ' + NAMES[l]]); });
     if (plex() >= 3 || state.door === 'everything') d.push(['everything', 'everything']);
     return d;
   }
@@ -223,6 +229,21 @@
     if (CUPN) return { ticketDays: 30, ticketPrices: [Math.max(100, Math.round(+Q.get('amount')) || 100)], machine: beach.machine, opens: { kind: 'entry' } };
     if (state.door !== 'everything' && hasThing()) return r.thing.ticket;
     return beach;
+  }
+  /* PAID DIRECT (brief:paid-direct 2.5): the maker a thing's own ticket is paid to directly, its line '· paid to <maker>',
+   * shown before anyone pays with what the beach takes; it is on sale only once that maker has connected their own
+   * account at the ticket machine and Stripe has finished setting it up, which the machine says openly */
+  function directTo(){ var r = state.r || {}; return THING && !KIND && !CUPN && r.thing && r.thing.ticket && r.thing.ticket.payee || ''; }
+  function feeOf(price){ var law = (state.r || {}).law || {}, sh = law.directShare != null ? law.directShare : law.share != null ? law.share : 5; return Math.round(price * sh / 100); }
+  function connRead(machine, handle, then){
+    var key = machine + '|' + handle;
+    if (state.conns[key] !== undefined) return then(state.conns[key]);
+    state.conns[key] = null;
+    var o; try { o = new URL(machine).origin; } catch(e){ return then(null); }
+    fetch(o + '/connect/' + encodeURIComponent(handle), { headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(function(res){ return res.ok ? res.json() : null; }, function(){ return null; })
+      .then(function(c){ state.conns[key] = c || { failed: true }; draw(); });
+    return then(null);
   }
   function scopeLine(){
     if (state.door === 'beach') return 'for the beach';
@@ -270,10 +291,23 @@
     $('ask').classList.toggle('hidden', !!ME);
     $('who-row').classList.toggle('hidden', !ME || !$('gift-row').classList.contains('hidden'));
     var test = t.machine === 'test';
-    $('take').disabled = !holder();
-    $('take').textContent = !holder() ? 'say who you are first' : (test ? 'take it · ' : 'pay ') + pounds(state.price) + (test ? ' · a test' : '');
+    var to = state.door === 'this' ? directTo() : '', conn = null, why = '';
+    if (to){
+      if (t.notOnSale) why = t.notOnSale + '.';
+      else if (!test){
+        conn = connRead(t.machine, to, function(c){ return c; });
+        why = !conn ? 'Checking that ' + to + ' can be paid…' : conn.failed ? 'The ticket machine did not answer, so it cannot be paid just now.'
+          : !conn.connected ? to + ' has not connected their own account yet, so it is not yet on sale.'
+          : !conn.ready ? 'Stripe has not yet finished setting up ' + to + '’s account, so it is not yet on sale.' : '';
+      }
+    }
+    $('take').disabled = !holder() || !!why;
+    $('take').textContent = why ? (to && !t.notOnSale && !conn ? 'checking…' : 'not yet on sale')
+      : !holder() ? 'say who you are first' : (test ? 'take it · ' : 'pay ') + pounds(state.price) + (test ? ' · a test' : '');
     $('note').textContent = (state.door === 'beach' && plex() <= 1 ? 'Your ticket to the beach is free either way; this keeps it live for everyone. ' : '') +
-      (test ? 'A test: nothing is charged, and it counts while the engine is being tried.' : 'Paid through the ticket machine, by card; written at the shore the moment it is paid.');
+      (to ? 'Paid to ' + to + ' directly; the beach takes ' + (feeOf(state.price) ? pounds(feeOf(state.price)) : 'nothing') + '. ' : '') +
+      (why ? why : test ? 'A test: nothing is charged, and it counts while the engine is being tried.'
+        : conn && conn.test ? 'A test: Stripe’s test mode, so no real money moves.' : 'Paid through the ticket machine, by card; written at the shore the moment it is paid.');
 
     drawMaker();
     var runs = r.runs || {}, tk = (r.tickets || []).filter(function(x){ return x.for === 'the beach' || x.for === 'anything'; })[0] || (r.tickets || [])[0];
@@ -293,8 +327,8 @@
   /* THE TICKET'S LINE (the block financial-engine 1.1 and 1.12): one IN line at the shore, what it is for after 'for',
    * its holder and its while; in test the till's open test ledger takes it and nothing is charged */
   function take(){
-    var t = terms(), btn = $('take'), said = $('said');
-    if (!holder() || !ME) return;
+    var t = terms(), btn = $('take'), said = $('said'), to = state.door === 'this' ? directTo() : '';
+    if (!holder() || !ME || (to && t.notOnSale)) return;
     if (t.machine !== 'test'){
       var u = new URL(t.machine);
       u.searchParams.set('for', state.door === 'beach' ? 'beach' : state.door === 'everything' ? 'anything' : THING);
@@ -308,7 +342,8 @@
     }
     btn.disabled = true; said.textContent = 'Writing it at the shore…';
     var until = t.until || new Date(Date.now() + t.ticketDays * 864e5).toISOString().slice(0, 10);
-    var line = 'IN — ' + pounds(state.price) + ' · from ' + ME + ' · ' + scopeLine() + ' · held by ' + holder() + ' · until ' + until + ' · a test, nothing charged';
+    var line = 'IN — ' + pounds(state.price) + ' · from ' + ME + ' · ' + scopeLine() + ' · held by ' + holder() + ' · until ' + until +
+      (to ? ' · paid direct to ' + to + ' · beach ' + pounds(feeOf(state.price)) : '') + ' · a test, nothing charged';
     var entry = { _: line, 1: ME, 2: '', 3: new Date().toISOString(), 4: state.door === 'beach' ? 'the beach' : state.door === 'everything' ? 'anything' : THING, 5: String(state.price / 100), 6: holder() };
     fetch(BEACH, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ block: 'ledger:test-till', append: true, content: entry }) })
@@ -330,7 +365,7 @@
    * the engine names with the key that holds the law (the one this device keeps for it, else the maker's own). The
    * beach takes it from that key alone, so a maker whose law another hand keeps is given the line to hand on. Where no
    * maker is named, whoever holds the law names them first: a thing takes money once it says who made it. ── */
-  var mk = { opens: 'live', drawn: '', seats: null };
+  var mk = { opens: 'live', drawn: '', seats: null, direct: 'pot' };
   function opensLine(o){
     return !o || o.kind === 'live' ? 'opens its pages and live play' : o.kind === 'seat' ? 'opens a seat on its list of seats'
       : 'opens colour:' + o.colour + '’s key, once its keeper lets you in';
@@ -369,17 +404,38 @@
     $('m-now').textContent = th.own
       ? 'It sells at ' + t.ticketPrices.map(pounds).join(', ') + ' for ' + t.ticketDays + ' days, and ' + opensLine(t.opens) + '.'
       : 'It sells at the beach’s own terms until you set its own: ' + t.ticketPrices.map(pounds).join(', ') + ' for ' + t.ticketDays + ' days, opening its pages and live play.';
+    if (th.own && t.payee) $('m-now').textContent += ' It is paid to ' + t.payee + ' directly' + (t.notOnSale ? ', and ' + t.notOnSale : '') + '.';
     if (mk.drawn !== THING){
       mk.drawn = THING;
       $('m-prices').value = t.ticketPrices.map(pounds).join(', ');
       $('m-days').value = t.ticketDays;
       mk.opens = (t.opens && t.opens.kind) || 'live';
       if (t.opens && t.opens.colour) $('m-colour').value = t.opens.colour;
+      mk.direct = !th.own || !t.payee ? 'pot' : t.payee.toLowerCase() === me.toLowerCase() ? 'me' : 'other';
     }
     Array.prototype.forEach.call($('m-opens').querySelectorAll('button'), function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-opens') === mk.opens)); });
+    var other = th.own && t.payee && t.payee.toLowerCase() !== me.toLowerCase() ? t.payee : '';
+    $('m-direct-other').classList.toggle('hidden', !other);
+    $('m-direct-other').textContent = other ? 'paid to ' + other + ' directly' : '';
+    Array.prototype.forEach.call($('m-direct').querySelectorAll('button'), function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-direct') === mk.direct)); });
+    drawConn(me);
     $('m-colour-row').classList.toggle('hidden', mk.opens !== 'colour');
     $('m-key-row').classList.toggle('hidden', !!lawKey());
     drawAfter(th);
+  }
+  /* PAID DIRECT on the maker's side: whether the maker can be paid directly yet, as the ticket machine the law names says */
+  function drawConn(me){
+    var box = $('m-conn'), law = (state.r || {}).law || {}, machine = law.machineNamed;
+    box.classList.toggle('hidden', mk.direct !== 'me');
+    if (mk.direct !== 'me') return;
+    if (!machine || machine === 'test'){ box.textContent = 'No ticket machine is named in the beach’s law yet, so nobody can be paid directly; it stays shared as its law shares until one is.'; return; }
+    var c = connRead(machine, me, function(x){ return x; });
+    box.innerHTML = '';
+    box.appendChild(document.createTextNode(!c ? 'Checking your own account at the ticket machine…' : c.failed ? 'The ticket machine did not answer just now. '
+      : c.connected && c.ready ? 'Your own Stripe account is connected: its tickets go straight into it, the beach taking ' + (law.directShare != null ? law.directShare : law.share != null ? law.share : 5) + '%. '
+      : c.connected ? 'Stripe is still setting up your account: until it is done, this ticket is not on sale. '
+      : 'Connect your own Stripe account first: until then, this ticket is not on sale. '));
+    if (!c || !(c.connected && c.ready)){ var a = document.createElement('a'); a.href = '/tickets#made'; a.textContent = 'get paid directly →'; box.appendChild(a); }
   }
   /* what its ticket opens, as it stands: who waits for its colour's key, and the one call that lets them in; its seats */
   function drawAfter(th){
@@ -415,6 +471,9 @@
   Array.prototype.forEach.call($('m-opens').querySelectorAll('button'), function(b){
     b.addEventListener('click', function(){ mk.opens = b.getAttribute('data-opens'); drawMaker(); });
   });
+  Array.prototype.forEach.call($('m-direct').querySelectorAll('button'), function(b){
+    b.addEventListener('click', function(){ mk.direct = b.getAttribute('data-direct'); drawMaker(); });
+  });
   $('m-save').addEventListener('click', function(){
     var th = (state.r || {}).thing, me = signer(), said = $('m-said'), btn = $('m-save');
     if (!th || !th.ticket || !isMaker(th, me)) return;
@@ -424,8 +483,10 @@
     if (mk.opens === 'colour' && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(colour)){ said.textContent = 'Name the colour its ticket opens.'; return; }
     if (!th.place){ said.textContent = 'Its money line has no free place beneath it: whoever keeps its law makes one.'; return; }
     var law = (state.r || {}).law || {}, own = th.own && th.ticket.machine && th.ticket.machine !== law.machine ? ' · ' + th.ticket.machine : '';
+    var payee = mk.direct === 'me' ? me : mk.direct === 'other' && th.ticket.payee ? th.ticket.payee : '';
     var line = 'ticket: ' + days + ' days · ' + ps.map(pounds).join(', ') + ' · opens ' +
-      (mk.opens === 'colour' ? 'colour:' + colour : mk.opens === 'seat' ? 'a seat' : 'its pages and live play') + own + ' — set by ' + me + ', ' + today();
+      (mk.opens === 'colour' ? 'colour:' + colour : mk.opens === 'seat' ? 'a seat' : 'its pages and live play') + own +
+      (payee ? ' · paid to ' + payee : '') + ' — set by ' + me + ', ' + today();
     var typed = String($('m-key').value || '').trim(), key = lawKey() || typed;
     if (!key){ $('m-key-row').classList.remove('hidden'); said.textContent = 'Your beach key is needed to write in its law; this device keeps it once it works.'; $('m-key').focus(); return; }
     btn.disabled = true; said.textContent = 'Writing it in ' + THING + '’s law…';
@@ -433,7 +494,7 @@
       if (typed) keepLawKey(typed);
       $('m-key').value = ''; mk.seats = null;
       said.innerHTML = '<b>Set.</b> ';
-      said.appendChild(document.createTextNode(THING + '’s ticket is ' + ps.map(pounds).join(', ') + ' for ' + days + ' days, at ' + th.place + ' in its law.'));
+      said.appendChild(document.createTextNode(THING + '’s ticket is ' + ps.map(pounds).join(', ') + ' for ' + days + ' days' + (payee ? ', paid to ' + payee + ' directly' : '') + ', at ' + th.place + ' in its law.'));
       return read();
     }, function(e){
       said.textContent = 'The beach did not take it (' + (e && e.message ? e.message : e) + '). If ' + THING + '’s law is kept under another key, whoever keeps it can write this line at ' + th.place + ' in function:' + THING + ':';

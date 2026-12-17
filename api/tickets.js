@@ -3,7 +3,7 @@
  *
  *   GET /api/tickets?by=<handle>[,<handle>…]   up to six handles, the first the person's own
  *
- * { at, law: { switch, keeper, money, machine }, by: [{ handle, things: [{ name, kind, what, page, makers, ticket,
+ * { at, law: { switch, keeper, money, machine, machineNamed, share, directShare? }, by: [{ handle, things: [{ name, kind, what, page, makers, ticket,
  *     cup, own, setBy, setOn, why, place, supportPlace }] }] }
  *
  * A handle's things are the ones on its own lists, the lists a maker already keeps under their own key: games:<handle>
@@ -74,7 +74,9 @@ export async function ticketsOf(handles) {
   }));
   return {
     at: new Date().toISOString(),
-    law: { switch: law.switch, keeper: law.keeper, money: law.money || (law.machine === 'test' ? 'test' : 'real'), machine: law.machine },
+    law: { switch: law.switch, keeper: law.keeper, money: law.money || (law.machine === 'test' ? 'test' : 'real'), machine: law.machine,
+      // where a maker connects their own account, even while money is a test (brief:paid-direct 2.1)
+      machineNamed: law.machineNamed || law.machine, share: law.share, ...(law.directShare != null ? { directShare: law.directShare } : {}) },
     by: handles.map((h, i) => ({ handle: h, things: mine[i].map((t) => ({ ...t, ...(read[t.name] || {}), name: t.name })) })),
   };
 }
