@@ -24,3 +24,5 @@ NOT YET: the family is not on `proposed:weft`, since its battery (`pscale://prop
 **Points meets its page** (11 Dec 2026, lane tickets-real.1): the Points step's 'Your own page: to build' is gone and 'Your shares →' leads its links, to `/shares` (`shares.md`); its 2 names that page first, on the spine at 1.111112 once it is live.
 
 STEPS COUNTED BY TYPE (12 Dec 2026, lane two-layers.1): the steps alternate sides by `.step:nth-of-type(even)`, where `:nth-child(even)` stood, the same layout while the steps are a column's only children, and the same still once Builder's layer stands a place between them (`theme.js` BUILDER'S PLACES, `ways:proposal` 1.118 and 1.1181).
+
+BACK TO THE 3-STEP STARTUP (17 Dec 2026, lane tidying.1, at David's 'Add the three links'): the footer row (`#create-your-own`) carries 'the 3-step startups', to `/3-step-startup`, just before 'every proposal', as `/connect-settle-ask`'s has since it went up, so each of the four three-word pages leads back to the page that gathers them (`3-step-startup.md`).

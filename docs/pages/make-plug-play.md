@@ -25,3 +25,5 @@ ONE TEXT ENTRY A STEP (12 Dec 2026, later, at David's 'THERE IS ONLY ONE TEXT EN
 STEPS COUNTED BY TYPE (12 Dec 2026, lane two-layers.1): the steps alternate sides by `.step:nth-of-type(even)`, where `:nth-child(even)` stood, the same layout while the steps are a column's only children, and the same still once Builder's layer stands a place between them (`theme.js` BUILDER'S PLACES, `ways:proposal` 1.118 and 1.1181).
 
 THE WORDS (12 Dec 2026, lane delve.1, `theme-js-words.md`): the site has one switch now, the words hidden (the default) or shown, pinned at the top right beside the page's ◐ ('show words', on a phone too); the simple view the notes above speak of is gone.
+
+BACK TO THE 3-STEP STARTUP (17 Dec 2026, lane tidying.1, at David's 'Add the three links'): the footer row (`#create-your-own`) carries 'the 3-step startups', to `/3-step-startup`, just before 'every proposal', as `/connect-settle-ask`'s has since it went up, so each of the four three-word pages leads back to the page that gathers them (`3-step-startup.md`).
