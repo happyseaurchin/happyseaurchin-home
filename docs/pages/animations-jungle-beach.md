@@ -183,6 +183,14 @@ Since 16 December 2026 each piece's *Two-pager ↗* opens its sheet in the next-
 **The whole.** With All in view and the zoom at either end (wheel or pinch out to 90, or in to 2), a quiet *the whole* fades in at the top right, in the title's Fraunces at 14px and the cards' muted grey. It fades out as soon as the zoom leaves the end or a piece opens, and never shows in `?stage` or where WebGL2 is missing. It opens a further sheet in Drive, kept in a private folder of its own that inherits no sharing, so only those David shares it with can read it; anyone else is asked by Drive to sign in. The check runs once a frame (`atEdge` in `frame()`), so the wheel and a pinch both reach it.
 - **Where it sits.** Top 10px, right 16px. On a phone it stands to the right of *Jungle beach*, above the paragraph, clear of the title's words at 390 wide.
 
+## Real estate's own two-pagers (17 December 2026, at David's word)
+
+The Real estate sun, in Other industries, has two-pagers of its own since 17 December 2026, at David's word in chat with weft (lane two-pager-growth.1): "Yes, link them on jungle-beach, PR and merge". *Sundial House* is for construction, and *The house chain*, Common Ground's home sale, is for estate agents and conveyancers. Both are in the next-phase set in Drive, open to anyone with the link.
+- **The sun's card** names both at the end of its first line, *Sundial House ↗* and *House chain ↗*, in the quiet grey of the piece card's *Two-pager ↗*. Where the card is too narrow to hold the piece's name and both, as on a phone, the two take a second line at the right, and the piece's name keeps its own.
+- **Each item's note** carries its own sheet. *Sundial House* gives its line and *Two-pager ↗*; *Common Ground* gives its line, *Open its page ↗* and *Two-pager ↗*, which opens The house chain. An item's sheet is the fifth field of its row in the group's `it`, and a sun's sheets are `two` on the group.
+- **The list** for screen readers carries both under the sun's words.
+- The piece's own card is unchanged: its *Two-pager ↗* still opens The RC app.
+
 ## The way across (16 December 2026, lane ecosystem-constellation.1)
 
 Beside "All the animations" under the header's words stands a second link, *Ecosystem constellation*, opening `/ecosystem` (`ecosystem-index.md`): the same proposals drawn as cards in rings, the ground at the centre, the systems round it and the apps, games and products at the rim, each sector in its piece's colour here. Its cards link back to their sun here by hash (`#<group>`), and a proposal this page doesn't hold yet links to its piece (`#<piece>`). David, 15 December, of the two: "jungle-beach is the blobby version of a constellation version which shows the pages as cards ... we could flip between them". The line is the same one as before, hidden in a frame and inert while a piece is open; nothing else on the page changed.
@@ -279,5 +287,12 @@ With the next-phase set and the whole (16 December 2026), in headless Chromium w
 - **Every card** links its next-phase sheet by its new id, all seven, and each sheet answers an anonymous request as its PDF.
 - **The whole** is hidden at the opening view, shown with All at the zoom's far end and at its near end, hidden again in the middle and with a piece open, never shown in `?stage`, and clear of the title's words at both widths. Its sheet answers an anonymous request with Google's sign-in.
 - No script errors.
+
+weft has not seen it on a real phone or a real GPU.
+
+With Real estate's two-pagers (17 December 2026), in headless Chromium with WebGL2 at 1440 by 900 and 390 by 844, opened at `#real-estate`:
+- **The sun's card** names both sheets, each linking its own file. On a laptop they share the first line; on a phone they take a second line at the right, with the piece's name on one line and nothing past the card's edge.
+- **The notes.** Sundial House's note opens its sheet; Common Ground's keeps *Open its page ↗* and adds *Two-pager ↗* for The house chain. Both sheets answer an anonymous request as their PDF.
+- Other industries' card still links The RC app, the list carries both, and there are no script errors. The earlier checks (the seven cards' links, and the whole at the zoom's ends) pass again.
 
 weft has not seen it on a real phone or a real GPU.
