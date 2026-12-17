@@ -51,6 +51,10 @@ button{font:inherit;color:inherit}
    its padding gives a finger room to tap it without moving the line */
 #card .tag .two{margin:-6px 0 -6px auto;padding:6px 0 6px 10px;white-space:nowrap;color:var(--mute);text-decoration:underline;text-decoration-color:rgba(169,196,193,.35);text-underline-offset:3px}
 #card .tag .two:hover{color:var(--ink);text-decoration-color:currentColor}
+/* where a narrow card cannot hold the piece's name and both sheets, the sheets take a second line, at the right */
+#card .tag.wrap{flex-wrap:wrap;row-gap:0}
+#card .tag .twos{margin:-6px 0 -6px auto;display:flex;gap:2px;white-space:nowrap}
+#card .tag .twos .two{margin:0;padding:6px 0 6px 8px}
 /* the whole: a quiet link, top right, shown only with All in view and the zoom at either end (David, 16 December 2026) */
 #whole{position:fixed;right:16px;top:10px;z-index:5;padding:6px 10px;font:500 14px/1.2 Fraunces,Georgia,serif;color:var(--mute);text-decoration:none;text-shadow:0 0 12px rgba(0,6,10,.95);opacity:0;visibility:hidden;transition:opacity .8s,visibility 0s .8s}
 #whole.on{opacity:.8;visibility:visible;transition:opacity .8s}
@@ -273,10 +277,12 @@ const G = [
  ["bridge",2,"How the beach keeps one foot in the legacy world: four bridges to organisations.",H+"bridge"],
  ["tranche",1,"Five or six ventures built on the beach go to investors together.",H+"tranche"],
  ["factory CRM",1,"A CRM on a server that your own AI works with you; one of the four bridges.",H+"factory"]]},
-{id:"real-estate", t:"Real estate", pc:4, cell:[0,-1,-1], line:"Sundial House and Common Ground.",
+// two: its own two-pagers, Sundial House for construction and The house chain for estate agents (17 December 2026), each
+// item carrying its own as a fifth field
+{id:"real-estate", t:"Real estate", pc:4, cell:[0,-1,-1], line:"Sundial House and Common Ground.", two:[{t:"Sundial House", id:"1rYtYMBMgLN5Hm0seYwBaInYgo6yWh9rp"}, {t:"The house chain", id:"1ufwoUP6G8Rn-u1n7Kwq1BrQ5Rw1Maex8"}],
  b:"Property. Sundial House sits with Common Ground, where the jobs that matter most, such as a home sale, are shared by firms that answer to nobody in common.",
- it:[["Sundial House",3,"Real estate, beside Common Ground.",""],
- ["Common Ground",3,"The firms that share one job, a home sale among them, working on one ground.",H+"common-ground"]]},
+ it:[["Sundial House",3,"Real estate, beside Common Ground.","",{t:"Sundial House", id:"1rYtYMBMgLN5Hm0seYwBaInYgo6yWh9rp"}],
+ ["Common Ground",3,"The firms that share one job, a home sale among them, working on one ground.",H+"common-ground",{t:"The house chain", id:"1ufwoUP6G8Rn-u1n7Kwq1BrQ5Rw1Maex8"}]]},
 {id:"education", t:"Education", pc:4, cell:[0,0,-1], line:"ABC State in schools.",
  b:"Schools. ABC State gives a class a state, C, B or A, and Classroom Coordinators carry it person to person, from one class to every school.",
  it:[["ABC State in schools",3,"A class has a state, C, B or A; Classroom Coordinators carry it from one class to every school.",H+"abc-state"],
@@ -386,7 +392,7 @@ const RALL = Math.max(...G.map(g => len(g.home) + g.Rn * 1.7 + .05)), RH = Math.
 const fib = (n, i) => { const y = n < 2 ? 0 : 1 - 2 * (i + .5) / n, r = Math.sqrt(Math.max(0, 1 - y * y)), th = i * 2.39996 + .7; return [Math.cos(th) * r, y, Math.sin(th) * r]; };
 const IT = [];
 G.forEach((g, gi) => {
-  g.B = g.it.map((x, k) => ({name: x[0], sz: x[1], line: x[2] || "", link: x[3] || "", gi, k, I: 0, T: 0}));
+  g.B = g.it.map((x, k) => ({name: x[0], sz: x[1], line: x[2] || "", link: x[3] || "", two: x[4] || null, gi, k, I: 0, T: 0}));
   [3, 2, 1].forEach(sz => { const bs = g.B.filter(b => b.sz === sz), spin = rnd() * 6.283, c = Math.cos(spin), s = Math.sin(spin);
     bs.forEach((b, k) => { const one = bs.length === 1 && sz === 3, v = one ? [0, 0, 0] : fib(bs.length, k);
       b.dir = [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c];
@@ -405,12 +411,15 @@ PIECES.forEach(p => { p.rp = p.gs.some(g => g.rp > 0); });
 // a piece's two-pager, opened in a new tab: on its card, and in the list below
 const twoLink = p => { const a = mk("a", "two", "Two-pager ↗"); a.href = "https://drive.google.com/file/d/" + p.two.id + "/view"; a.target = "_blank"; a.rel = "noopener";
   a.title = p.two.t + ", a PDF"; a.setAttribute("aria-label", "Two-pager: " + p.two.t + ", a PDF on Google Drive"); return a; };
+// a sun with two-pagers of its own names each, quietly at the end of its card's first line (17 December 2026)
+const twoNamed = (w, label) => { const a = twoLink({two: w}); a.textContent = (label || w.t) + " ↗"; return a; };
+const twosOf = g => { const sp = mk("span", "twos"); g.two.forEach(w => sp.append(twoNamed(w, w.t.replace(/^The (\w)/, (m, c) => c.toUpperCase())))); return sp; };
 
 // words for screen readers, and for devices without WebGL2
 const list = $("#list");
 PIECES.forEach(p => { const s = mk("section"); s.append(mk("h2", "", p.t), mk("p", "", p.b));
   if (p.two) { const q = mk("p"); q.append(twoLink(p)); s.append(q); }
-  p.gs.forEach(g => { s.append(mk("h3", "", g.t), mk("p", "", g.b)); const u = mk("ul");
+  p.gs.forEach(g => { s.append(mk("h3", "", g.t), mk("p", "", g.b)); if (g.two) { const q = mk("p"); g.two.forEach(w => q.append(twoNamed(w), tx(" "))); s.append(q); } const u = mk("ul");
     g.B.forEach(b => { const li = mk("li", "", b.name + (b.line ? ": " + b.line : "")); if (b.rp) li.append(mk("span", "rpn", " Ripe now.")); u.append(li); }); s.append(u); });
   list.append(s); });
 
@@ -620,7 +629,7 @@ function run() {
   }
   function fillGroup(gi) {
     const g = G[gi], p = PIECES[g.pc]; cin.textContent = "";
-    const tg = mk("p", "tag"), i = mk("i"); i.style.background = g.col; tg.append(i, tx(p.t)); cin.append(tg, mk("h2", "", g.t), mk("p", "blurb", g.b));
+    const tg = mk("p", "tag"), i = mk("i"); i.style.background = g.col; tg.append(i, tx(p.t)); if (g.two) { tg.classList.add("wrap"); tg.append(twosOf(g)); } cin.append(tg, mk("h2", "", g.t), mk("p", "blurb", g.b));
     const chips = mk("div", "chips"), also = mk("p", "also");
     g.B.forEach(b => { if (b.sz > 1) { const c = mk("button", "chip " + (b.rp ? "rp" : "un")); c.type = "button"; c.style.setProperty("--cc", g.col); const d = mk("i"); d.style.background = g.col; c.append(d, tx(b.name)); c.onclick = () => select(b.ix); b.btn = c; chips.append(c); } });
     const small = g.B.filter(b => b.sz === 1);
@@ -636,7 +645,8 @@ function run() {
     nt.append(mk("b", "", b.name));
     if (b.line) nt.append(tx(b.line + " "));
     if (b.link) { const a = mk("a", "", "Open its page ↗"); a.href = b.link; a.target = "_blank"; a.rel = "noopener"; nt.append(a); }
-    if (!b.line && !b.link) nt.append(mk("span", "hint", "No line or page for this one yet."));
+    if (b.two) { const a = twoLink({two: b.two}); a.className = ""; if (b.link) nt.append(tx(" · ")); nt.append(a); }
+    if (!b.line && !b.link && !b.two) nt.append(mk("span", "hint", "No line or page for this one yet."));
   }
   function itemLabels() {
     ilabs.forEach(l => l.el.remove()); ilabs = [];
