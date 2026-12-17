@@ -49,7 +49,7 @@ A still is cut only once, so delete a card's still to cut it again. A page a fam
 
 - **From the jungle beach:** a second link beside "All the animations" under its header's words.
 - **From its own About:** the jungle beach, the constellation of the maths, `/systems` and `/animations`.
-- **In the sitemap.** It isn't in the go menu, which waits on David's word.
+- **In the sitemap, and in the go menu** since 17 December 2026, at David's word ('Put it in the go menu beside the maths constellation'): 'ecosystem constellation', the 16th of the site's pages, right after 'constellation of the maths', shown from standard like it, so in the short list with the words hidden (`theme-js-site-pages.md`).
 
 ## Checked
 

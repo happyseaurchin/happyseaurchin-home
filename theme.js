@@ -1702,6 +1702,10 @@
      * redirect), so the gallery at /animations is never marked as here for it (lane xq-glass.1, 12 Dec 2026, at David's word:
      * 'I need to be able to find them, and so you have to put them in the drop-down Go list') */
     ['constellation', 'constellation of the maths'],
+    /* every proposal on the beach as the same kind of star map, beside the maths': the ground at the centre, the systems
+     * on a glass sphere, the apps, games and products at the rim (lane ecosystem-constellation.1, 17 Dec 2026, at David's
+     * word: 'Put it in the go menu beside the maths constellation') */
+    ['ecosystem', 'ecosystem constellation'],
     ['the-glass-wall', 'XQ, the glass wall'],
     /* every first look recorded on the viewer's own device, each with the link drawn into it, and a person's own at
      * /world-premiere/<name> (lane xq-glass.1, 12 Dec 2026, at David's 'How can I see these links? Where are they?') */
@@ -1778,6 +1782,8 @@
     availability: 'standard', webllm: 'standard', news: 'standard',
     /* at David's word of 12 Dec 2026 (lane xq-glass.1): 'I need to be able to find them' */
     constellation: 'standard', 'the-glass-wall': 'standard', 'world-premiere': 'standard',
+    /* at David's word of 17 Dec 2026 (lane ecosystem-constellation.1): 'beside the maths constellation' */
+    ecosystem: 'standard',
     /* at David's word of 14 Dec 2026 (pool:weft 1263): 'so I can easily find them' */
     '3-step-startup': 'standard'
   };
