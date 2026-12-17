@@ -137,6 +137,17 @@
   </section>
 
   <section id="made" role="tabpanel" aria-labelledby="tab-made" hidden>
+  <!-- PAID DIRECT (brief:paid-direct 2.1 and 2.5): a maker connects their own Stripe account once, signing with the key their
+       passport publishes; the ticket machine keeps the account and says openly only whether they are connected -->
+  <section class="panel hidden" id="paid" aria-live="polite">
+    <div class="k">paid directly</div>
+    <h2>get paid straight into your own account</h2>
+    <p class="empty" id="paid-now">reading…</p>
+    <div class="row hidden" id="paid-key-row"><input id="paid-key" type="password" placeholder="your beach key, kept on this device once it works" autocomplete="off" aria-label="your beach key"></div>
+    <div class="row"><button type="button" class="btn main" id="paid-go">get paid directly</button><a class="btn hidden" id="paid-dash" target="_blank" rel="noopener">your Stripe dashboard</a><button type="button" class="btn hidden" id="paid-stop">stop being paid directly</button></div>
+    <p class="said" id="paid-said"></p>
+  </section>
+
   <section class="hands" id="hands" aria-label="whose tickets">
     <div class="k">whose tickets</div>
     <div class="chips" id="chips"></div>
@@ -186,7 +197,7 @@
   var pounds = function(p){ return '£' + (p / 100).toLocaleString('en-GB', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
   var signer = function(){ try { return clean(localStorage.getItem('render:who')); } catch(e){ return ''; } };
   var KEEP = 'tickets:hands', SUGGEST = ['weft', 'keel'], MOST = 6;
-  var ME = signer(), state = { r: null, way: null, held: null };
+  var ME = signer(), state = { r: null, way: null, held: null, paid: null };
   var Q = new URLSearchParams(location.search), FOR = thingOf(Q.get('for'));
 
   function hands(){
@@ -247,6 +258,7 @@
     var meta = [];
     if ((t.makers || []).length) meta.push('makers ' + t.makers.join(', '));
     if (own && t.setBy) meta.push('set by ' + t.setBy + (t.setOn ? ', ' + t.setOn : ''));
+    if (tk && tk.payee) meta.push('paid to ' + tk.payee + ' directly' + (tk.notOnSale ? ': not yet on sale, ' + tk.notOnSale.replace(/^.*?: /, '') : ''));
     if (tk && tk.machine === 'test') meta.push('a test: nothing is charged');
     if (meta.length) a.appendChild(el('div', 'meta', meta.join(' · ')));
     var acts = el('div', 'acts');
@@ -347,7 +359,7 @@
         if (!r){ $('now').textContent = 'the tickets could not be read just now'; return; }
         state.r = r;
         $('now').textContent = r.law && r.law.money === 'real' ? 'real money: every ticket is paid through the ticket machine' : 'a test: every ticket here is tried with nothing charged';
-        drawLists();
+        drawLists(); readPaid();
       }, function(){ $('now').textContent = 'the tickets could not be read just now'; });
   }
   function readWay(){
@@ -393,6 +405,7 @@
       a.appendChild(el('div', 'terms', 'until ' + dayOf(t.until)));
       var meta = [];
       if (t.from && t.from.toLowerCase() !== ME.toLowerCase()) meta.push('given by ' + t.from);
+      if (t.direct) meta.push('paid to ' + t.direct + ' directly');
       if (t.landed) meta.push('from ' + dayOf(t.landed));
       if (test) meta.push('a test, nothing charged');
       if (meta.length) a.appendChild(el('div', 'meta', meta.join(' · ')));
@@ -409,6 +422,90 @@
       .then(function(res){ return res.ok ? res.json() : null; })
       .then(function(r){ state.held = r || { tickets: [], plex: 0, law: {} }; drawHeld(); }, function(){ state.held = { tickets: [], plex: 0, law: {} }; drawHeld(); });
   }
+
+  /* ── PAID DIRECT (brief:paid-direct 2.1): connect once. The ticket machine the beach's law names (law.machineNamed, named
+   * even while money is a test) keeps the maker's Stripe account and answers openly, GET <machine>/connect/<handle>, only
+   * whether they are connected, ready and in Stripe's test mode. To connect or stop, this page signs
+   * 'ticket-connect:<machine>:<handle>:<when>:<nonce>' with the Ed25519 half the maker's passport publishes at 9.1,
+   * derived here from their word as the router derives it (Argon2id salted with the handle; tweetnacl and hash-wasm
+   * vendored at /vendor/, as stack.html loads them), so the word never leaves this device and no other hand can bind,
+   * change or stop their account. ── */
+  var LIBS = null;
+  function libs(){
+    if (LIBS) return LIBS;
+    LIBS = new Promise(function(ok, no){
+      var want = [['nacl', '/vendor/nacl-fast.min.js'], ['hashwasm', '/vendor/argon2.umd.min.js']], left = want.length;
+      var done = function(){ ok({ nacl: window.nacl, argon2id: window.hashwasm.argon2id }); };
+      want.forEach(function(w){
+        if (window[w[0]]){ if (!--left) done(); return; }
+        var sc = document.createElement('script'); sc.src = w[1]; sc.async = true;
+        sc.onload = function(){ if (!--left) done(); };
+        sc.onerror = function(){ LIBS = null; no(new Error('could not load ' + w[1])); };
+        document.head.appendChild(sc);
+      });
+    });
+    return LIBS;
+  }
+  var b64 = function(u8){ var x = ''; for (var i = 0; i < u8.length; i++) x += String.fromCharCode(u8[i]); return btoa(x); };
+  function machine(){ var law = (state.r && state.r.law) || {}, m = law.machineNamed; try { return m && m !== 'test' ? new URL(m).origin : ''; } catch(e){ return ''; } }
+  function shareWord(){ var law = (state.r && state.r.law) || {}, sh = law.directShare != null ? law.directShare : law.share != null ? law.share : 5; return sh ? sh + '%' : 'nothing'; }
+  function readPaid(){
+    $('paid').classList.toggle('hidden', !ME);
+    if (!ME) return;
+    var m = machine();
+    if (!m){ state.paid = { none: true }; drawPaid(); return; }
+    fetch(m + '/connect/' + encodeURIComponent(ME), { headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(function(res){ return res.ok ? res.json() : null; }, function(){ return null; })
+      .then(function(c){ state.paid = c || { failed: true }; drawPaid(); });
+  }
+  function drawPaid(){
+    var c = state.paid || {}, now = $('paid-now'), back = Q.get('connect');
+    var test = c.test ? ' Stripe’s test mode: no real money moves.' : '';
+    now.textContent = c.none ? 'No ticket machine is named in the beach’s law yet, so nobody can be paid directly until one is.'
+      : c.failed ? 'The ticket machine did not answer just now.'
+      : c.connected && c.ready ? 'Connected: a ticket you set as paid to you goes straight into your own Stripe account, the beach taking ' + shareWord() + ' as its fee. Your sales, refunds and payouts are on your own Stripe dashboard.' + test
+      : c.connected ? 'Connected, and Stripe is still setting up your account: carry on there, and until it is done a ticket paid to you is not on sale.' + test
+      : 'Connect your own Stripe account once, and a ticket you set as paid to you goes straight into it; the beach takes ' + shareWord() + ' as its fee. Stripe asks who you are and for your bank, on its own pages.' + test;
+    if (back === 'back' && !state.paidSaid){ state.paidSaid = true; $('paid-said').textContent = c.ready ? 'Back from Stripe: your account takes payments now.' : 'Back from Stripe: it is still checking your account.'; }
+    if (back === 'again' && !state.paidSaid){ state.paidSaid = true; $('paid-said').textContent = 'Stripe’s link ran out: press again to carry on.'; }
+    $('paid-go').classList.toggle('hidden', !!(c.none || c.failed || (c.connected && c.ready)));
+    $('paid-go').textContent = c.connected ? 'carry on at Stripe' : 'get paid directly';
+    $('paid-dash').classList.toggle('hidden', !(c.connected && c.dashboard)); if (c.dashboard) $('paid-dash').href = c.dashboard;
+    $('paid-stop').classList.toggle('hidden', !c.connected);
+  }
+  function paidKey(){ var S = window.siteKeys; return (S && S.forName && S.forName(ME)) || ''; }
+  /* sign one request with the key the passport publishes, and send it */
+  function signed(stop){
+    var said = $('paid-said'), typed = String($('paid-key').value || '').trim(), key = typed || paidKey(), m = machine();
+    if (!key){ $('paid-key-row').classList.remove('hidden'); $('paid-key').focus(); said.textContent = 'Your beach key signs it, here on this device; it is never sent.'; return; }
+    said.textContent = 'Signing with your key…';
+    var salt = ME.length >= 8 ? ME : ME + '\u0000'.repeat(8 - ME.length);
+    return Promise.all([libs(), fetch(BEACH + '?block=' + encodeURIComponent('passport:' + ME), { headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(function(res){ return res.ok ? res.json() : null; }, function(){ return null; })])
+      .then(function(got){
+        var L = got[0], nine = got[1] && got[1]['9'], pub = nine && (typeof nine['1'] === 'string' ? nine['1'] : nine.ed25519);
+        if (!pub) throw new Error('your passport publishes no signing key yet: publish your keys once (your own AI, with the beach connected as you: pscale_key_publish), then connect');
+        return L.argon2id({ password: key, salt: salt, parallelism: 1, iterations: 3, memorySize: 65536, hashLength: 64, outputType: 'binary' }).then(function(hash){
+          var ed = L.nacl.sign.keyPair.fromSeed(new Uint8Array(hash).slice(32, 64));
+          if (b64(ed.publicKey) !== pub) throw new Error('this key is not the one your passport publishes its signing key from');
+          var at = new Date().toISOString(), nonce = b64(L.nacl.randomBytes(18)).replace(/[+/=]/g, '').slice(0, 24);
+          var msg = (stop ? 'ticket-connect-stop:' : 'ticket-connect:') + m + ':' + ME + ':' + at + ':' + nonce;
+          var sig = b64(L.nacl.sign.detached(new TextEncoder().encode(msg), ed.secretKey));
+          return fetch(m + '/connect', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ handle: ME, issued_at: at, nonce: nonce, signature: sig, stop: !!stop, back: location.origin + '/tickets#made' }) });
+        });
+      })
+      .then(function(res){ return res.json().catch(function(){ return null; }).then(function(d){ if (!res.ok || !d || d.error) throw new Error((d && (d.note || d.reason || d.error)) || 'the ticket machine answered ' + res.status); return d; }); })
+      .then(function(d){
+        if (typed && window.siteKeys && window.siteKeys.set) window.siteKeys.set('beach-key:passport:' + ME, typed);
+        $('paid-key').value = ''; $('paid-key-row').classList.add('hidden');
+        if (stop){ said.textContent = d.stopped ? 'Stopped: tickets set as paid to you are not on sale until you connect again; your Stripe account stays yours.' : 'You were not connected.'; readPaid(); return; }
+        said.textContent = 'Off to Stripe…'; location.href = d.url;
+      }, function(e){ said.textContent = 'Not done: ' + (e && e.message ? e.message : e) + '.'; });
+  }
+  $('paid-go').addEventListener('click', function(){ if (machine()) signed(false); });
+  $('paid-stop').addEventListener('click', function(){ if (machine() && confirm('Stop being paid directly? Tickets set as paid to you will not be on sale until you connect again.')) signed(true); });
+  $('paid-key').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('paid-go').click(); });
 
   $('add-go').addEventListener('click', function(){ add($('add-handle').value); });
   $('add-handle').addEventListener('keydown', function(e){ if (e.key === 'Enter') add(this.value); });

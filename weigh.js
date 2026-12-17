@@ -309,7 +309,7 @@
     if (!m) return { kind: 'note', amount: 0, text: t, when: stamp || '' };
     const K = m[1].toUpperCase();
     const out = { kind: K === 'IN' ? 'in' : K === 'PAID' ? 'paid' : 'cost', amount: parseFloat(m[3].replace(/,/g, '')) * (m[2] ? -1 : 1),
-      to: '', from: '', what: '', family: '', layer: '', surface: false, holder: '', until: '', complimentary: false, use: '', cup: '', text: t, when: stamp || '' };
+      to: '', from: '', what: '', family: '', layer: '', surface: false, holder: '', until: '', complimentary: false, use: '', cup: '', direct: '', fee: 0, text: t, when: stamp || '' };
     for (const p of m[4].replace(/^\s*·\s*/, '').split(/\s+·\s+/)) {
       let q;
       if ((q = /^to\s+(.+)$/i.exec(p))) out.to = q[1].trim();
@@ -328,6 +328,10 @@
       // game; 'cup <name>', a place in that cup; neither, the game itself, its open play and its pages
       else if (/^a\s+cup$/i.test(p.trim())) out.use = 'cup';
       else if ((q = /^cup\s+([a-z0-9][a-z0-9-]{0,31})$/i.exec(p.trim()))) { out.use = 'entry'; out.cup = q[1].toLowerCase(); }
+      // PAID DIRECT (brief:paid-direct 2.4): 'paid direct to <maker>', the sale went straight into its maker's own account,
+      // and 'beach £<fee>', the beach's share of it, the only part of it the beach ever held
+      else if ((q = /^paid\s+direct\s+to\s+([A-Za-z0-9_-]{1,32})$/i.exec(p.trim()))) out.direct = q[1];
+      else if ((q = /^beach\s+£\s*([\d,]+(?:\.\d{1,2})?)$/i.exec(p.trim()))) out.fee = parseFloat(q[1].replace(/,/g, ''));
       else if ((q = /^for\s+([\s\S]+)$/i.exec(p))) out.what = q[1].trim();
       // a POINT names its layer after the thing, 'for reef-run · makers' (spine:value-weightings 1.13)
       else if ((q = /^(?:the\s+)?(players|bringers|makers|beach)$/i.exec(p.trim()))) out.layer = q[1].toLowerCase();
@@ -344,6 +348,7 @@
     // layer after it ('for anything · makers'), one symbol across everything, that column alone in each thing
     out.surface = out.kind === 'in' && /^anything\b/i.test(out.what);
     if (!out.family && !out.surface) out.layer = '';
+    if (!out.direct) out.fee = 0;
     return out;
   }
   function ledgerLines(b) {
@@ -458,9 +463,18 @@
     const trace = opts.trace ? [] : null;
     const addFrom = (h, fr) => { const r = from[h] || (from[h] = zero()); for (const p of POTS) r[p] += fr[p] || 0; };
     const addExact = (h, fr) => { exact[h] = (exact[h] || 0) + fr.players + fr.bringers + fr.makers + fr.beach; addFrom(h, fr); };
-    let given = 0, shared = 0, anything = 0, commons = 0;
+    let given = 0, shared = 0, anything = 0, commons = 0, direct = 0;
     for (const { l, ms } of ins) {
       const pence = Math.round(l.amount * 100);
+      /* PAID DIRECT (brief:paid-direct 2.4): money in no pot — it went straight into its maker's own account — counted
+       * as the thing's income and shared by nobody; its fee alone is the beach's, held as money for anything is */
+      if (l.direct) {
+        const fee = Math.round(l.fee * 100);
+        direct += pence - fee; given += fee; anything += fee;
+        if (l.family) { const f = families[l.family] || (families[l.family] = { sums: 0, pence: 0 }); f.sums++; f.pence += pence; }
+        if (trace) trace.push({ ms, pence, family: l.family || '', direct: l.direct, by: {}, pots: zero(), commons: 0 });
+        continue;
+      }
       given += pence;
       const prep = l.family ? preps[l.family] : null;
       if (!prep) { anything += pence; if (trace) trace.push({ ms, pence, family: '', by: {}, pots: zero(), commons: 0 }); continue; }
@@ -534,6 +548,7 @@
     return {
       unit: 'pence', method: how === 'credits' ? 'credits' : 'weightings', read: readAt ? readAt.toISOString() : 'as each sum landed',
       given, shared, anything, paid: paidOut, held: given - paidOut, families, by, commons, commonsFrom: round(commonsFrom), trace,
+      direct,
     };
   }
 
@@ -557,8 +572,8 @@
     const things = (opts.surface && opts.surface.length ? opts.surface : Object.keys(preps)).filter((f) => preps[f]);
     const cache = {};
     const xpWhen = (f, ms) => cache[f + '@' + ms] || (cache[f + '@' + ms] = xpAt(preps[f], new Date(ms)));
-    const value = {}, from = {}, paidTo = {}, commonsFrom = zero(), pots = { line: {}, point: {}, surface: 0, held: 0, beach: 0 };
-    let given = 0, paidOut = 0;
+    const value = {}, from = {}, paidTo = {}, commonsFrom = zero(), pots = { line: {}, point: {}, surface: 0, held: 0, beach: 0, direct: {} };
+    let given = 0, paidOut = 0, direct = 0;
     const add = (h, pot, x) => { if (h === COMMONS) { commonsFrom[pot] += x; return; } value[h] = (value[h] || 0) + x; (from[h] || (from[h] = zero()))[pot] += x; };
     const share = (xp, pence, layer) => {
       const W = layer ? POTS.map((p) => (p === layer ? 1 : 0)) : xp.law.weights, sumW = W.reduce((a, b) => a + b, 0) || 4;
@@ -575,6 +590,12 @@
       const pence = Math.round(l.amount * 100);
       if (l.kind === 'paid') { paidOut += pence; const h = handleOf(l.to); if (h) paidTo[h.toLowerCase()] = (paidTo[h.toLowerCase()] || 0) + pence; continue; }
       if (l.kind !== 'in') continue;
+      /* PAID DIRECT: the thing's income, paid straight to its maker and in no pot; only the fee is the beach's */
+      if (l.direct) {
+        const fee = Math.round(l.fee * 100), k = l.family || 'anything';
+        pots.direct[k] = (pots.direct[k] || 0) + pence; direct += pence - fee; given += fee; pots.beach += fee;
+        continue;
+      }
       given += pence;
       if (l.beach) { pots.beach += pence; continue; }      // held for the beach's bills and keepers, no thing's
       const ms = read === 'landed' ? (Date.parse(l.when) || now.getTime()) : now.getTime();
@@ -604,7 +625,7 @@
       return { handle: h, value: value[h], paid: p, could: Math.max(0, value[h] - p), from: from[h] || zero() };
     }).sort((a, b) => b.value - a.value || a.handle.localeCompare(b.handle));
     const commons = POTS.reduce((a, p) => a + commonsFrom[p], 0);
-    return { unit: 'pence', read, at: now.toISOString(), things, given, paid: paidOut, held: given - paidOut, pots, by, commons, commonsFrom };
+    return { unit: 'pence', read, at: now.toISOString(), things, given, paid: paidOut, held: given - paidOut, pots, by, commons, commonsFrom, direct };
   }
 
   /* ── THE ENGINE'S OWN READINGS (financial-engine, 5 Dec 2026, lane financial-engine): what a person's tickets open,
@@ -626,7 +647,7 @@
       const until = l.until ? Date.parse(l.until.length === 10 ? l.until + 'T23:59:59Z' : l.until) : (landed ? landed + days * 864e5 : 0);
       if (!until || until < now) return null;
       return { amount: l.amount, complimentary: !!l.complimentary, for: l.beach ? 'the beach' : l.surface ? 'anything' : (l.family || 'anything'), layer: l.layer, holder,
-        from: handleOf(l.from), landed: l.when, until: new Date(until).toISOString(), use: l.use || '', cup: l.cup || '' };
+        from: handleOf(l.from), landed: l.when, until: new Date(until).toISOString(), use: l.use || '', cup: l.cup || '', direct: l.direct || '' };
     }).filter(Boolean);
   }
   /* THE BILLS (financial-engine 3; function:burn 2.1 and 3.1): a burn run's dollars at the parts the engine's law
@@ -660,10 +681,12 @@
     const pence = (x) => Math.round(x * 100);
     const ins = (lines || []).filter((l) => l.kind === 'in' && inMonth(l));
     const inP = ins.reduce((a, l) => a + pence(l.amount), 0), beachP = ins.filter((l) => l.beach).reduce((a, l) => a + pence(l.amount), 0);
+    /* PAID DIRECT: money in at the shore, though it went straight to its maker; the beach's share of it is its fee */
+    const directP = ins.filter((l) => l.direct).reduce((a, l) => a + pence(l.amount), 0), feeP = ins.filter((l) => l.direct).reduce((a, l) => a + pence(l.fee), 0);
     const costP = (lines || []).filter((l) => l.kind === 'cost' && inMonth(l)).reduce((a, l) => a + pence(l.amount), 0);
     const billsP = bills && bills.rate ? Math.round(bills.dollars * bills.rate * 100) : null;
-    const shareP = beachP + Math.round((inP - beachP) * share / 100);
-    return { in: inP, share: shareP, costsPaid: costP, bills: billsP, gift: billsP === null ? null : Math.max(0, billsP - shareP) };
+    const shareP = beachP + Math.round((inP - beachP - directP) * share / 100) + feeP;
+    return { in: inP, direct: directP, share: shareP, costsPaid: costP, bills: billsP, gift: billsP === null ? null : Math.max(0, billsP - shareP) };
   }
   /* COVER (financial-engine 1.1112): the beach's share of everything a handle has put in, the room it buys them; set
    * against their burn once the tally counts it */
@@ -672,7 +695,7 @@
     const share = opts.share >= 0 ? opts.share : 5, h = String(handle || '').toLowerCase();
     if (!h) return 0;
     return (lines || []).filter((l) => l.kind === 'in' && handleOf(l.from).toLowerCase() === h)
-      .reduce((a, l) => a + Math.round(l.amount * 100 * (l.beach ? 100 : share) / 100), 0);
+      .reduce((a, l) => a + (l.direct ? Math.round(l.fee * 100) : Math.round(l.amount * 100 * (l.beach ? 100 : share) / 100)), 0);
   }
 
   return { SITE, COMMONS, POTS, textOf, linesOf, nodeAt, entriesOf, handleOf, lawOf, agentsNamed, bringersOf, chainOf,

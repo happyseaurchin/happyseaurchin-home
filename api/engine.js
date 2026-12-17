@@ -7,7 +7,8 @@
  *                                           them (the tier, how long a page stays live, how often it reads), and the room
  *                                           their own money buys them
  *   GET /api/engine?thing=<t>               a thing's ticket as its law offers it: { name, makers, support, ticket:
- *                                           { ticketDays, ticketPrices, machine, opens, at? } | null, cup: { ticketDays,
+ *                                           { ticketDays, ticketPrices, machine, opens, at?, payee?, notOnSale? } | null,
+ *                                           where payee is the maker its line says it is paid to directly, cup: { ticketDays,
  *                                           ticketPrices, machine, at? } | null, why? }, and for a ticket that opens a
  *                                           colour, who holds one and waits for its key. A game's ticket that opens open
  *                                           play gates its open games, its world and its list of teams (games/lobby.js);
@@ -17,7 +18,8 @@
  *                                           read from the cup's own terms on the beach, so the ticket machine prices an
  *                                           entry from the beach and never from the link (ways:tickets 2.173)
  *
- * { at, beat, law: { switch, keeper, ledgers }, month: { address, in, share, costsPaid, bills, gift, from },
+ * { at, beat, law: { switch, keeper, ledgers, share, directShare?, machine, machineNamed, … }, month: { address, in, direct,
+ *   share, costsPaid, bills, gift, from },
  *   handle?, plex?, tickets?, cover?, runs: { tier, applies, idleMs, everyMs, live } }   (sums in pence)
  *
  * Money is a single number and lives only at the shore (financial-engine 1.1): a ticket is an IN line in the shore's
@@ -105,6 +107,9 @@ export function lawOf(block) {
       if (c) { const ct = ticketTerms(c[1], { ticketDays: law.cupDays, ticketPrices: law.cupPrices, machine: law.machine }); law.cupDays = ct.ticketDays; law.cupPrices = ct.ticketPrices; }
     }
     else if (key === 'beach share') { const p = parseFloat(v); if (p >= 0 && p <= 100) law.share = p; }
+    // PAID DIRECT (brief:paid-direct 2.3 and 4.2): the beach's share of a sale paid straight to its maker, taken as the
+    // machine's fee; where the law names none, its beach share
+    else if (key === 'direct share') { const p = parseFloat(v); if (p >= 0 && p < 100) law.directShare = p; }
     else if (key === 'weights') { const w = v.split(/\s+/).map(Number); if (w.length === 4 && w.every((x) => x >= 0)) law.weights = w; }
     else if (key === 'bills') { const p = /parts\s+([\d.,\s]+)/i.exec(v); if (p) law.billParts = p[1].split(/[\s,]+/).filter(Boolean); }
   }
@@ -121,7 +126,7 @@ export function switchOf(block, law) {
   const p = /^\s*paid by:\s*([A-Za-z0-9_-]{2,64})\b/i.exec(voice(block && block['2']));
   const m = /^\s*money:\s*(test|real)\b/i.exec(voice(block && block['3']));
   const real = !!m && m[1].toLowerCase() === 'real';
-  return { ...law, switch: t ? t[1].toLowerCase() : 'off', paidBy: p && p[1].toLowerCase() !== 'player' ? p[1] : '', machine: real ? law.machine : 'test', money: real ? 'real' : 'test' };
+  return { ...law, switch: t ? t[1].toLowerCase() : 'off', paidBy: p && p[1].toLowerCase() !== 'player' ? p[1] : '', machine: real ? law.machine : 'test', machineNamed: law.machine, money: real ? 'real' : 'test' };
 }
 
 /* ── a ticket's terms, the beach's at function:financial-engine 5 or a thing's own 'ticket:' line: its while in days, the
@@ -136,6 +141,10 @@ export function ticketTerms(v, fallback = {}) {
   // WHAT IT OPENS (financial-engine 1.1113): 'opens a seat', 'opens colour:<name>', else its pages and live play
   const o = /\bopens\s+([^·—]+)/i.exec(v);
   out.opens = opensOf(o ? o[1] : '');
+  // PAID DIRECT (brief:paid-direct 2.2): 'paid to <maker>' — its tickets are sold straight into that maker's own
+  // account, the beach's share taken as a fee, where one of its makers is named and has connected; else the shore's pot
+  const pd = /(?:^|·)\s*paid\s+to\s+([A-Za-z0-9_-]{1,32})\s*(?=·|$)/i.exec(String(v).trim());
+  if (pd) out.payee = pd[1];
   return out;
 }
 export function opensOf(words) {
@@ -179,6 +188,10 @@ export function thingOf(name, lawBlock, law) {
   // A CUP OF IT (ways:tickets 2.17): where its law names a cup ticket, 'cup ticket: £10 a cup', the price of making one
   // cup of it, bought by whoever makes the cup and spent by the cup it makes; where its line names no price, the beach's
   const cup = thingTerms(lawBlock, { ticketDays: law.cupDays, ticketPrices: law.cupPrices, machine: law.machine }, /^cup ticket:\s*([^—]*)/i);
+  // PAID DIRECT: a ticket paid to someone its law does not name as a maker is not yet on sale (brief:paid-direct 2.2);
+  // whether the maker has connected their own account is the machine's to say (GET <machine>/connect/<handle>)
+  if (own && own.payee && !L.makers.some((m) => m.toLowerCase() === own.payee.toLowerCase()))
+    own.notOnSale = own.payee + ' is not one of ' + name + '\'s makers: a ticket paid directly pays one of them, so it is not yet on sale';
   return { ...out, ticket: own || { ticketDays: law.ticketDays, ticketPrices: law.ticketPrices, machine: law.machine, opens: opensOf('') },
     cup: cup ? { ticketDays: cup.ticketDays, ticketPrices: cup.ticketPrices, machine: cup.machine, at: cup.at, line: cup.line } : null };
 }
@@ -250,6 +263,9 @@ export async function engineOf({ handle = '', thing = '', cup = '', now = new Da
     at: now.toISOString(), beat,
     law: { switch: law.switch, keeper: law.keeper, ledgers, share: law.share, weights: law.weights, ticketDays: law.ticketDays,
       ticketPrices: law.ticketPrices, cupPrices: law.cupPrices, machine: law.machine, contribution: law.contribution, money: law.money || (law.machine === 'test' ? 'test' : 'real'),
+      // PAID DIRECT: the beach's share of a direct sale, and the machine the law names even while money is a test, where a
+      // maker connects their own account (brief:paid-direct 2.1)
+      ...(law.directShare != null ? { directShare: law.directShare } : {}), machineNamed: law.machineNamed || law.machine,
       paidBy: law.paidBy || '', ...(law.switchBlock ? { switchBlock: law.switchBlock } : {}) },
     month: { address: month, ...m, from: bills ? bills.from : null, billsDollars: bills ? bills.dollars : null, rate: bills ? bills.rate : null },
   };
