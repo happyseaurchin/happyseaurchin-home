@@ -1945,13 +1945,14 @@ function qrSVG(url){
   if (m && svg.indexOf('viewBox') < 0) svg = svg.replace('<svg ', '<svg viewBox="0 0 ' + m[1] + ' ' + m[1] + '" ');
   return svg.replace(/ width="[^"]*"/, '').replace(/ height="[^"]*"/, '');
 }
-/* the talk this device records (/convo keeps it at convo:current), and whether its stack says it records now */
+/* the talk this device records (/convo keeps it at convo:current), and whether its root says it records now: a talk
+   is one block under its own name since 17 Dec 2026 ('recording since'); one begun before says so in its stack */
 async function myTalk(){
   const fam = store.get('convo:current');
   if (!fam || !FAM_RE.test(fam)) return null;
   try {
-    const t = voiceOf(await readBlock('stack:' + fam, '0')) || '';
-    return t ? { words: fam.slice(6), fam, live: /recording now/.test(t) } : null;
+    const t = voiceOf(await readBlock(fam, '0')) || voiceOf(await readBlock('stack:' + fam, '0')) || '';
+    return t ? { words: fam.slice(6), fam, live: /recording now|^TALK — [^;]*; recording since/.test(t) } : null;
   } catch(e){ return null; }
 }
 let SHOWN = null;   /* the dive the code is shown for: { a, p } */

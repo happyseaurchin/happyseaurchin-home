@@ -384,8 +384,8 @@
       <pre class="prompt" id="prompt"></pre>
       <div class="row"><a id="watch" href="#">watch it from another device</a></div>
     </details>
-    <details data-k="stack"><summary>the stack, as an AI reads it <span class="n" id="stack-at"></span></summary>
-      <div id="stack"><p class="empty">The stack stands once the talk does.</p></div>
+    <details data-k="stack"><summary>the talk, as an AI reads it <span class="n" id="stack-at"></span></summary>
+      <div id="stack"><p class="empty">The talk stands once it is begun.</p></div>
     </details>
     <details data-k="cost"><summary>what it costs</summary>
       <p class="small" id="cost"></p>
@@ -469,12 +469,18 @@
 /* ─────────────────────────────────────────────────────────────────────────────
  * convo — a talk among people, written onto the beach as it is said (lane convo.1, 3 Dec 2026, at David's 'go ahead
  * and build it', from keel's notes on the middle point). The law any mind reads is function:convo on the beach; each
- * talk is a family of its own:
+ * talk is a family of its own, and since 17 Dec 2026 one block under its own name (A TALK IS ONE BLOCK, below):
  *
+ *   convo:<name>                   the talk: every line at the second it was said, naming who said it; its root what
+ *                                  the talk is, each closed beat what it holds
  *   spine:convo:<name>             content-free, floor 10, on the clock
- *   function:convo:<name>          the talk's law: its voices, how it is heard, its state; it mounts function:convo
- *   convo:<name>:voice-<id>        each voice's words, a stamped turn at the instant it was said, to the second
- *   stack:convo:<name>             the newest words at the clock's own widths, rewritten whole, read in one call
+ *   function:convo:<name>          one line, function:convo, the law of every talk
+ *   convo:<name>:voice-j<n>        a joined phone's own person's words, folded into the talk by the phone that began it
+ *   convo:<name>:voice-<id>        in a talk whose words are each speaker's own, each voice's words, and none in the talk
+ *
+ * A talk begun before 17 Dec 2026 kept each voice's words in its own mirror, convo:<name>:voice-<id>, and a stack,
+ * stack:convo:<name>, the newest words at the clock's widths; the device holding its key brings it up to date when it
+ * takes it up (upgradeTalk).
  *
  * (David, 5 Dec 2026: 'proceding all such blocks with convo:<name>'.) A talk begun before that evening keeps the names
  * it was begun with, convo-<name>, and opens as it did: famOf, wordsOf and arrival take both.
@@ -753,6 +759,10 @@ function colourOf(id){
 
 /* ── founding: a name nobody has, the talk's key, then its spine, its law and its stack ── */
 function spineText(){
+  if (oneTalk()) return 'SPINE — the talk “' + T.words + '”, a convo: a talk among people written onto the beach as it is said, on the clock. ' +
+    'Content-free at floor 10, as every family on the clock is. The talk itself is ' + T.fam + ', every line at the second it was said' +
+    (T.own ? ', which in this talk holds none of the words: each voice’s words stand in its own mirror, ' + T.fam + ':voice-<id>, latched to its speaker’s own key' : '') +
+    '; a mind invited to listen keeps its own reading in its own mirror, ' + T.fam + ':<its handle>, on the same clock; the law is function:convo. Begun ' + dayWords(T.startMs) + ', ' + utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '), at happyseaurchin.com/convo.';
   return 'SPINE — the talk “' + T.words + '”, a convo: a talk among people written onto the beach as it is said, on the clock. ' +
     'Content-free at floor 10, as every family on the clock is: time has no holder, so no beat is voiced here. Each voice’s words stand in ' +
     'its own mirror, ' + T.fam + ':voice-<id>, at the instant each was said, to the second (the beat’s ten digits, then the minute, the breath ' +
@@ -791,6 +801,163 @@ function lawTree(){
     4: phonesLaw()
   };
 }
+/* ── A TALK IS ONE BLOCK, UNDER ITS OWN NAME (17 Dec 2026, lane convo-one-block.1, at David's 'Proposal then build';
+   bsp-mcp-server proposals/2026-12-17-a-talk-is-one-block.md): every line at the second it was said in convo:<words>,
+   {_: the words, 1: who said it, 6: when said, 3: when last revised}, its root saying what the talk is and each closed
+   beat what it holds; the law one line, function:convo. One mirror per phone, never per voice: a joined phone writes its
+   own person into its own mirror and the phone that began the talk folds it in; own words keep no copy. Every write to
+   the talk goes one at a time (inLine), since the beach keeps a block whole. ── */
+const oneTalk = () => !!(T && T.one);
+const talksHere = () => oneTalk() && !T.own && T.role !== 'joiner';   // this phone writes the words into the talk
+const iso = ms => new Date(ms).toISOString();
+const NEWEST = /its newest words in the beat (\d{10})/;
+function talkRoot(){
+  const voices = T.order.filter(id => T.voices[id] && !T.voices[id].into).map(id => { const v = T.voices[id];
+    return v.withdrawn ? 'a person who withdrew their words' : id === 'room' && !v.label ? 'the room, its speakers not told apart' : personOf(id).label + (v.inferred ? ' (the engine’s guess)' : ''); });
+  const state = REC ? 'recording since ' + utc(T.resumedAt || T.startMs) + ' UTC' : remoteLive() ? 'recording on another phone since ' + utc(remoteSince()) + ' UTC' :
+    T.pausedAt ? 'paused since ' + utc(T.pausedAt) + ' UTC, ' + dayWords(T.pausedAt) : 'founded, not yet heard';
+  const newest = LINES.filter(l => !l.withdrawn).reduce((m, l) => Math.max(m, l.ms), 0);
+  const phones = phonesLaw().replace(/^THE PHONES — /, 'Phones: ');
+  const head = 'TALK — “' + T.words + '”, a convo begun ' + dayWords(T.startMs) + ' at ' + utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + ') at happyseaurchin.com/convo; ' +
+    state + (newest ? '; its newest words in the beat ' + beatOf(newest) : '') + '. ';
+  const tail = ' Its law is function:convo, the law of every talk. A mind invited to listen keeps its own reading in its own mirror, ' + T.fam + ':<its handle>, on the same clock.';
+  if (T.own){
+    const where = T.order.filter(id => T.voices[id]).map(id => T.fam + ':voice-' + id + ' (' + (T.voices[id].withdrawn ? 'withdrawn' : personOf(id).label) + ')').join(', ');
+    return head + 'In this talk ' + OWN_STACK + ': none of them stand here and no block holds a copy of them. Each voice’s words stand in its own mirror, latched to its speaker’s own key: ' + (where || 'none yet') +
+      '. Read them across the voices in one call at a beat, pscale_stream_engage(field="' + T.fam + '", handle=<yours>, at=<the beat, or "now">), and put them in order by their addresses; a line withdrawn is a gap, never quoted or guessed. Each closed beat here says who spoke how many lines. ' + phones + tail;
+  }
+  return head + 'Every line stands here at the second it was said, {_: the words, 1: who said it, 6: when said, 3: when last revised}; each closed beat says what it holds. Heard by ' + heardBy(T.quality) +
+    (T.mixed ? ', and in part the other way' : '') + '; the words may be misheard. Voices: ' + (voices.length ? voices.join('; ') : 'none heard yet') + '. ' + phones +
+    ' Read it whole while it is small; when it is long, each beat’s own line first, then the newest beat whole.' + tail;
+}
+/* the second in the talk, taken already by any line there: one beneath it, at the first digit free of the fields */
+function talkCell(l){
+  const cell = momentToAddress(new Date(l.ms), 3);
+  const near = LINES.filter(o => o !== l && o.taddr && o.taddr.indexOf(cell) === 0);
+  if (!near.length) return cell;
+  const taken = new Set(near.filter(o => o.taddr.length === cell.length + 1).map(o => o.taddr.slice(-1)));
+  return cell + ('245789'.split('').find(x => !taken.has(x)) || '9');
+}
+function talkNode(l){
+  const n = { _: l.text, 1: personOf(l.voice).label, 6: iso(l.ms), 3: iso(l.rev || l.ms) };
+  LINES.forEach(o => { if (o !== l && o.taddr && o.taddr.length === l.taddr.length + 1 && o.taddr.indexOf(l.taddr) === 0) n[o.taddr.slice(-1)] = talkNode(o); });
+  return n;
+}
+function writeTalkLine(l){
+  return inLine(T.fam, async () => {
+    if (l.withdrawn || !T || l.fam !== T.fam) return;
+    try { await READY; }
+    catch(e){ if (!l.remote){ l.landed = false; l.err = 'the talk is not on the beach yet'; paintLine(l); } return; }
+    if (!T || l.fam !== T.fam || l.withdrawn) return;
+    if (!l.taddr) l.taddr = talkCell(l);
+    if (!l.remote) l.addr = l.taddr;
+    const r = await post({ block: T.fam, spindle: l.taddr, content: talkNode(l), secret: KEY });
+    if (!l.remote){ l.landed = r.ok; l.err = r.ok ? '' : (r.error || 'the beach answered ' + r.status); paintLine(l); }
+    if (!r.ok && !l.retried){ l.retried = true; setTimeout(() => writeTalkLine(l), 4000); }
+    save();
+    if (r.ok && !l.remote) blockPing(l);
+  });
+}
+/* a voice renamed or found to be another: its lines in the talk say who said them anew */
+function relabel(id){ if (!talksHere()) return; const k = personOf(id).key; LINES.filter(l => l.taddr && personOf(l.voice).key === k).forEach(l => writeTalkLine(l)); }
+/* what a beat holds, said at the beat once it closes (and at a pause): its span, who spoke how much and how it opens;
+   with the summaries switched on for a test, the beat's summary */
+function beatLine(b){
+  const ls = LINES.filter(l => l.beat === b && !l.withdrawn).sort(byTime);
+  if (!ls.length) return '';
+  const span = spanOf(b, BEAT, Math.max(ls[ls.length - 1].ms, startOf(b) + 1000));
+  if (T.own) return 'BEAT — ' + span + ': ' + whoSaid(ls) + ', each in its speaker’s own mirror; read across the voices at ' + b + '.';
+  const sum = sumOf(S.beats[b]);
+  return 'BEAT — ' + span + ': ' + whoSaid(ls) + (sum ? '. ' + sum : '; it opens: “' + clip(ls[0].text, 140) + '”') + '.';
+}
+async function writeBeats(){
+  stackDue = false; stackAt = Date.now();
+  const cur = beatOf(Date.now()), said = T.beatSaid || (T.beatSaid = {});
+  const beats = Array.from(new Set(LINES.filter(l => !l.withdrawn).map(l => l.beat))).sort();
+  let turned = false, failed = '';
+  for (const b of beats){
+    if (b === cur && REC) continue;       // the beat in hand says what it holds once it closes
+    const line = beatLine(b);
+    if (!line || said[b] === line) continue;
+    const r = await inLine(T.fam, () => post({ block: T.fam, spindle: b, content: line, secret: KEY }));
+    if (r && r.ok){ said[b] = line; turned = true; } else failed = (r && r.error) || 'the beach did not take it';
+  }
+  if (turned){ lawSoon(); save(); }
+  paintTalk();
+  $('stack-at').textContent = failed ? 'not written: ' + failed : 'written ' + local(stackAt);
+}
+/* the lines of a talk or a mirror beneath a place on the clock (prefix: its digits, the century's 0 among them) */
+function talkLines(tree, prefix){
+  const out = [];
+  const walk = (n, d) => {
+    if (!n || typeof n !== 'object') return;
+    if (d.length >= 13 && typeof n._ === 'string') out.push({ addr: d.slice(0, 10) + '.' + d.slice(10), text: n._, who: typeof n[1] === 'string' ? n[1] : '', ms: Date.parse(n[6]) || startOf(d.slice(0, 10) + '.' + d.slice(10)) });
+    Object.keys(n).forEach(k => {
+      if (k === '_'){ if (d.length < 13 && n._ && typeof n._ === 'object') walk(n._, d + '0'); return; }
+      if (/^[1-9]$/.test(k) && n[k] && typeof n[k] === 'object') walk(n[k], d + k);
+    });
+  };
+  walk(tree, prefix || '');
+  return out;
+}
+/* what an AI reads of the talk, as this device last wrote it: its root, and the newest two minutes */
+function paintTalk(){
+  if (!T || !T.founded) return;
+  const newest = LINES.reduce((m, l) => Math.max(m, l.ms), 0);
+  const shown = LINES.filter(l => !l.withdrawn && l.ms >= newest - 2 * MINUTE).sort(byTime).slice(-40);
+  $('stack').innerHTML = '<p class="small">' + esc(talkRoot()) + '</p>' + (T.own ? '' : shown.map(l => '<div class="leaf"><span class="a">' + esc(l.taddr || l.addr || '') + '</span>' + esc(lineText(l)) + '</div>').join(''));
+}
+/* a node put into a talk built here, as the beach's own write puts it: a 0 walks through the underscore, a line at a
+   place that holds lines sets its underscore */
+function putAt(tree, addr, value){
+  const d = String(addr).replace('.', '').split('');
+  let n = tree;
+  for (let i = 0; i < d.length - 1; i++){
+    const k = d[i] === '0' ? '_' : d[i];
+    if (typeof n[k] === 'string') n[k] = { _: n[k] }; else if (!n[k] || typeof n[k] !== 'object') n[k] = {};
+    n = n[k];
+  }
+  const k = d[d.length - 1] === '0' ? '_' : d[d.length - 1];
+  if (n[k] && typeof n[k] === 'object') { if (typeof value === 'string') n[k]._ = value; else Object.assign(n[k], value); }
+  else n[k] = value;
+}
+/* AN OLDER TALK BROUGHT UP TO DATE, by the device that holds its key, as it is taken up: every line of its voices'
+   mirrors into one talk under its own name, each beat's line, the law one line, the spine's line and the stack taken
+   down; the voices' mirrors stand as they are. In a talk whose words are each speaker's own, no word is copied: the
+   talk holds its root and the beats' counts. A step that fails leaves the talk as it stood, to be tried again. */
+async function upgradeTalk(){
+  const mine = T;
+  if (!mine || mine.one || !KEY || FRAMED || MODE !== 'own' || mine.role === 'joiner' || gone(mine.fam)) return;
+  const fam = mine.fam;
+  const ids = Array.from(new Set(Object.keys(mine.voices || {}).concat(Object.keys(mine.phones || {}))));
+  const got = [];
+  for (const id of ids){
+    const r = await readNow(fam + ':voice-' + id);
+    if (T !== mine) return;
+    if (r.err) return;
+    if (r.tree) mirrorLines(r.tree).forEach(f => got.push({ voice: id, text: f.text, ms: f.ms, rev: f.rev, maddr: f.addr }));
+  }
+  if (!mine.own && got.length){
+    got.sort(byTime);
+    SEQ = 0;
+    LINES = got.map(g => { const remote = !!(mine.phones && mine.phones[g.voice]);
+      return { id: ++SEQ, fam, voice: g.voice, text: g.text, ms: g.ms, rev: g.rev, min: minuteOf(g.ms), beat: beatOf(g.ms), breath: breathOf(g.ms), landed: true, remote, addr: remote ? g.maddr : '' }; });
+    LINES.forEach(l => { l.taddr = talkCell(l); if (!l.remote) l.addr = l.taddr; });
+  }
+  mine.one = true;
+  const tree = { _: floored(talkRoot(), 10) };
+  if (!mine.own) LINES.filter(l => l.taddr && l.taddr.length === 14).forEach(l => putAt(tree, l.taddr, talkNode(l)));
+  mine.beatSaid = {};
+  Array.from(new Set(LINES.map(l => l.beat))).forEach(b => { const line = beatLine(b); if (line){ putAt(tree, b, line); mine.beatSaid[b] = line; } });
+  const r = await post({ block: fam, content: tree, new_lock: KEY });
+  if (!r.ok){ mine.one = false; mine.beatSaid = {}; return; }
+  await post({ block: 'function:' + fam, content: { _: 'function:convo' }, secret: KEY, confirm: true });
+  await post({ block: 'spine:' + fam, spindle: '0', content: floored(spineText(), 10), secret: KEY });
+  await wipe('stack:' + fam, KEY);
+  if (T !== mine) return;
+  save(true); paintAll();
+  hint('“' + mine.words.replace(/-/g, ' ') + '” is brought up to date: the talk is one block under its own name, ' + fam + '.');
+}
 async function foundTalk(){
   T.words = wordsOf(T.words) || newWords(); T.fam = 'convo:' + T.words;
   /* the words are free where no talk stands under them, by either name (convo-<words> before the evening of 5 Dec 2026) */
@@ -800,7 +967,7 @@ async function foundTalk(){
     if (i === 5) throw new Error('every name tried stands already');
     T.words = newWords(); T.fam = 'convo:' + T.words;
   }
-  T.startMs = Date.now();
+  T.startMs = Date.now(); T.one = true; T.beatSaid = {};
   GONE.delete(T.fam); store.del(goneKey(T.fam));     // the words free again after a talk under them was deleted
   /* each keeps their own words, as this device was set before the press (settings, whose words): this phone records
      its own person alone, as voice-k, named, under a key of its own; never in a talk the sea frames */
@@ -815,10 +982,10 @@ async function foundTalk(){
   if (T.own){ OWNKEY = await makeKey(); if (window.siteKeys) await siteKeys.set(ownName(T.fam, 'k'), OWNKEY); }
   const spine = await post({ block: 'spine:' + T.fam, content: { _: floored(spineText(), 10) }, new_lock: KEY });
   if (!spine.ok) throw new Error('the beach would not found the talk: ' + (spine.error || spine.status));
-  const law = await post({ block: 'function:' + T.fam, content: lawTree(), new_lock: KEY });
+  const talk = await post({ block: T.fam, content: { _: floored(talkRoot(), 10) }, new_lock: KEY });
+  if (!talk.ok) throw new Error('the beach would not found the talk: ' + (talk.error || talk.status));
+  const law = await post({ block: 'function:' + T.fam, content: { _: 'function:convo' }, new_lock: KEY });
   if (!law.ok) throw new Error('the beach would not take the talk’s law: ' + (law.error || law.status));
-  const st = await post({ block: 'stack:' + T.fam, content: stackTree(Date.now()), new_lock: KEY });
-  if (!st.ok) throw new Error('the beach would not take the stack: ' + (st.error || st.status));
   T.founded = true; MODE = 'own';
   STANDS_FAM = T.fam; STANDS_AT = Date.now(); STANDS = Promise.resolve(true);
   try { history.replaceState(null, '', location.pathname + '?talk=' + T.words + (FRAMED ? '&framed' : '')); } catch(e){}
@@ -864,6 +1031,7 @@ function writeLine(l){
   /* a line belongs to the talk it was said in: one still waiting when that talk is let go is never written into the next */
   const mine = () => T && T.fam && (!l.fam || l.fam === T.fam);
   if (!mine()) return Promise.resolve();
+  if (talksHere()) return writeTalkLine(l);
   const block = () => T.fam + ':voice-' + l.voice;
   return inLine('voice-' + l.voice, async () => {
     if (l.withdrawn) return;      // withdrawn by its speaker before it was written: never written
@@ -954,6 +1122,7 @@ async function summarise(m){
   S.err = '';
   const s = v => typeof v === 'string' ? clip(v, 1000) : '';
   if (lines.some(l => l.min === m)) S.minutes[m] = s(j.minute);
+  if (oneTalk() && !T.own && S.minutes[m]) inLine(T.fam, () => post({ block: T.fam, spindle: m, content: 'MINUTE — ' + S.minutes[m], secret: KEY }));
   if (s(j.beat)) S.beats[b] = s(j.beat);
   if (s(j.talk)) S.talk = s(j.talk);
   const spoke = Array.isArray(j.people) ? j.people : j.people && typeof j.people === 'object' ? Object.keys(j.people).map(name => Object.assign({ name }, j.people[name])) : [];
@@ -1096,6 +1265,7 @@ let stackBusy = false, stackAgain = false, stackDue = false, stackAt = 0;
 function stackSoon(){ stackDue = true; }
 async function writeStack(){
   if (!own() || !KEY || T.role === 'joiner') return;
+  if (oneTalk()) return writeBeats();
   if (stackBusy){ stackAgain = true; return; }
   stackBusy = true; stackAgain = false; stackDue = false; stackAt = Date.now();
   const tree = stackTree(Date.now());
@@ -1109,7 +1279,10 @@ let lawTimer = 0;
 function lawSoon(){
   if (!own() || T.role === 'joiner') return;
   clearTimeout(lawTimer);
-  lawTimer = setTimeout(() => inLine('function:' + T.fam, () => post({ block: 'function:' + T.fam, content: lawTree(), secret: KEY, confirm: true })), 2500);
+  /* a talk's root is rewritten whole, its line ten underscores deep: a line written alone at 0 sets the underscore one
+     step down and cuts the talk's floor from ten to two (bsp-mcp CLAUDE.md, the surgical underscore write) */
+  lawTimer = setTimeout(() => oneTalk() ? inLine(T.fam, () => post({ block: T.fam, spindle: '0', content: floored(talkRoot(), 10), secret: KEY })) :
+    inLine('function:' + T.fam, () => post({ block: 'function:' + T.fam, content: lawTree(), secret: KEY, confirm: true })), 2500);
 }
 
 /* ── the ticker: the clock's minute closes six seconds after its end, the stack written at most every five ── */
@@ -1357,7 +1530,7 @@ const handlers = {
     const b = voiceFor(to), v = a && T.voices[a];
     /* the engine found two of its speakers to be one: the voice made for the first follows the second in the law and the
        stack (its lines stay in its own mirror), unless the table has already named it */
-    if (v && b && a !== b && (!v.label || v.inferred)){ v.into = b; v.label = ''; v.inferred = false; paintVoices(); paintLines(); lawSoon(); stackSoon(); save(); }
+    if (v && b && a !== b && (!v.label || v.inferred)){ v.into = b; v.label = ''; v.inferred = false; paintVoices(); paintLines(); lawSoon(); stackSoon(); relabel(a); save(); }
   },
   names(map){
     if (T.role === 'joiner' || T.own) return;
@@ -1470,7 +1643,7 @@ function paintLine(l){
   const p = personOf(l.voice);
   row.className = 'ln' + (l.landed ? ' landed' : l.landed === false ? ' failed' : '');
   row.innerHTML = '<span class="t">' + esc(local(l.ms).slice(0, 5)) + '</span><span class="w" style="color:' + colourOf(l.voice) + '">' + esc(p.label) + '</span><span class="x">' + esc(l.text) +
-    '</span><span class="s" title="' + esc(l.landed ? 'on the beach at ' + T.fam + ':voice-' + l.voice + ' ' + l.addr : l.err || 'on its way to the beach') + '">' + (l.landed ? '✓' : l.landed === false ? '!' : '·') + '</span>' +
+    '</span><span class="s" title="' + esc(l.landed ? 'on the beach at ' + (talksHere() ? T.fam : T.fam + ':voice-' + l.voice) + ' ' + l.addr : l.err || 'on its way to the beach') + '">' + (l.landed ? '✓' : l.landed === false ? '!' : '·') + '</span>' +
     (MODE === 'own' && mineOwn(l.voice) && !l.remote ? '<button type="button" class="wd" data-id="' + l.id + '" aria-label="withdraw this line" title="withdraw this line">×</button>' : '');
   while (box.children.length > 300) box.removeChild(box.firstChild);
   if (stick) box.scrollTop = box.scrollHeight;
@@ -1514,7 +1687,7 @@ function nameVoice(id, val){
   v.label = val; v.inferred = false;
   const now = personOf(id).key;
   if (was !== now && S.people[was] && !S.people[now]){ S.people[now] = S.people[was]; }
-  paintVoices(); paintLines(); lawSoon(); stackSoon(); save();
+  paintVoices(); paintLines(); lawSoon(); stackSoon(); relabel(id); save();
 }
 function paintQuality(){
   document.querySelectorAll('.seg').forEach(b => {
@@ -1530,6 +1703,7 @@ function paintQuality(){
   }
 }
 function promptText(){
+  if (oneTalk()) return promptOne();
   const f = T.fam, stack = WIRE + '?block=stack:' + f;
   /* a talk where each keeps their own words: no block holds them together, so a listener reads across the voices */
   if (T.own) return [
@@ -1553,6 +1727,23 @@ function promptText(){
     '3. WHEN ASKED what you think: begin at once from your reading, and as you begin, read the newest words (1.1, as above), then go on from anything newer.',
     '4. Otherwise stay silent. Speak as one person at the table: short and plain, to the people by name.'
   ].join('\n');
+}
+/* the invitation to a talk of one block: read it by its name; keep your own reading at the same addresses */
+function promptOne(){
+  const f = T.fam, get = WIRE + '?block=' + f, keep = '2. KEEP YOUR OWN reading of the talk, on its clock — ' + (SUMS && !T.own ? 'a model sums each minute into the talk for a test, so keep your own reading beside it' : 'no model sums this talk, so the summing is yours') +
+    ': with a beach handle of your own, pscale_stream_engage(field="' + f + '", handle=<yours>, at="now", say=<a line>) when something lands; as each minute closes, your reading of it at that minute’s address; and at the beat’s, your reading so far: the talk, the thread now, the question now, where each person stands, the crux, and what you would say (function:convo 2). Without a handle, keep the same in this conversation.';
+  const head = ['Listen in on a live talk, quietly, and answer when asked.', '',
+    'The talk “' + T.words + '” is being written onto the beach, ' + BEACH + ', as it is said, into one block under its own name, ' + f + ': its root says what the talk is, who is in it and where its newest words stand. Its law is function:convo, the law of every talk: read it once, first (with the beach’s bsp tool, bsp(agent_id="' + BEACH + '", block="function:convo"); without it, fetch ' + WIRE + '?block=function:convo).', ''];
+  if (T.own) return head.concat([
+    '1. LISTEN: in this talk each person’s words are their own, in a mirror only they can change or withdraw, and the talk holds none of them: read its root, bsp(agent_id="' + BEACH + '", block="' + f + '", spindle="0"), which names each voice’s mirror, then the words across the voices in one call — pscale_stream_engage(field="' + f + '", handle=<yours>, at="now"): every voice’s lines in this beat side by side, each under the second it was said; put them in order by those addresses, and in a beat’s first two minutes read the beat before too, at its address. Without the bsp tool, fetch ' + get + '&spindle=0&fresh=1 and each mirror it names, whole. Each time you are woken, read across again for what is new.',
+    keep,
+    '3. WHEN ASKED what you think: begin at once from your reading, and as you begin, read the newest words across the voices (as above), then go on from anything newer. A line its speaker has withdrawn is gone: never quote it or guess at it.',
+    '4. Otherwise stay silent. Speak as one person at the table: short and plain, to the people by name.']).join('\n');
+  return head.concat([
+    '1. LISTEN: read the talk — bsp(agent_id="' + BEACH + '", block="' + f + '"): every line at the second it was said, naming who said it. While it is small it comes whole; when it is long, each beat’s own line comes first, what it holds, the newest last, and you read that newest beat whole — bsp(agent_id="' + BEACH + '", block="' + f + '", spindle="<that beat’s ten digits>", pscale_attention=-4). Without the bsp tool, fetch ' + get + '&fresh=1 (a new number after fresh= each time, so no cache hands back an old copy). Each time you are woken, read the newest beat again for what is new.',
+    keep,
+    '3. WHEN ASKED what you think: begin at once from your reading, and as you begin, read the newest beat (as above), then go on from anything newer.',
+    '4. Otherwise stay silent. Speak as one person at the table: short and plain, to the people by name.']).join('\n');
 }
 function paintPrompt(){
   const card = $('ai-card');
@@ -1600,7 +1791,8 @@ function closeBlock(){
 }
 function blockPing(l){
   if (!T) return;
-  const said = { convo: 'landed', block: T.fam + ':voice-' + l.voice, addr: l.addr };
+  /* a talk that is one block: the line landed in the talk itself, at its own second */
+  const said = talksHere() ? { convo: 'landed', block: T.fam, addr: l.taddr } : { convo: 'landed', block: T.fam + ':voice-' + l.voice, addr: l.addr };
   [['blk-back', 'blk-frame'], ['img-back', 'img-frame']].forEach(([back, frame]) => {
     if ($(back).classList.contains('hidden')) return;
     try { $(frame).contentWindow.postMessage(said, location.origin); } catch(e){}
@@ -1670,7 +1862,7 @@ function paintStack(tree){
   const kids = Object.keys(tree).filter(k => /^[1-9]$/.test(k)).sort();
   box.innerHTML = '<p class="small">' + esc(typeof tree._ === 'string' ? tree._ : '') + '</p>' + kids.map(k => node(tree[k], [k])).join('');
 }
-function paintAll(){ paintName(); paintQuality(); paintVoices(); paintLines(); paintPrompt(); paintStatus(); paintPhones(); if (T && T.founded && T.role !== 'joiner') paintStack(stackTree(Date.now())); }
+function paintAll(){ paintName(); paintQuality(); paintVoices(); paintLines(); paintPrompt(); paintStatus(); paintPhones(); if (T && T.founded && T.role !== 'joiner') (oneTalk() ? paintTalk() : paintStack(stackTree(Date.now()))); }
 
 /* ── watching a talk from another device: its stack, read every few seconds ── */
 let watchTimer = 0;
@@ -1681,6 +1873,8 @@ async function watch(fam){
   $('app').classList.add('watching'); paintVoices(); layout();
   $('lede').textContent = 'Watching the talk as it is written onto the beach. The words below are the stack’s newest minutes; the recorder’s device holds the button.';
   paintName(); paintPrompt(); setGo('off');
+  const root = rootText(await read(fam, '0').catch(() => null));
+  if (root) return watchOne(fam, root);
   const tick = async () => {
     try {
       const tree = await read('stack:' + fam);
@@ -1706,11 +1900,47 @@ async function watch(fam){
   await tick();
   clearInterval(watchTimer); watchTimer = setInterval(tick, 4000);
 }
-/* the voices of a talk where each keeps their own words, as the talk's law names them at 1 and 4, each read from its
-   own mirror (a 304 while it is unchanged): the newest two minutes said, in the order said, each line named */
-async function watchOwn(fam){
-  const law = await read('function:' + fam).catch(() => null), ids = new Set(['k']);
-  [law && law[1], law && law[4]].forEach(s => { if (typeof s === 'string') s.split(/\.\s+A voice[’']s mirror/)[0].replace(/\bvoice-([a-z0-9]+)/g, (m, id) => { ids.add(id); return m; }); });
+/* a talk of one block, watched: its root read each tick, then its newest beat and the beat in hand (the one before as
+   well in a beat's first two minutes), the newest two minutes shown, each line named */
+async function watchOne(fam, root){
+  T.one = true;
+  const tick = async () => {
+    try {
+      const top = rootText(await read(fam, '0'));
+      if (!top){ if (T && T.fam === fam) T.missing = true; $('stack').innerHTML = '<p class="empty">No talk called ' + esc(fam.replace(/^convo[-:]/, '').replace(/-/g, ' ')) + ' stands on the beach.</p>'; return; }
+      if (!T || T.fam !== fam) return;
+      T.missing = false;
+      $('stack').innerHTML = '<p class="small">' + esc(top) + '</p>';
+      if (top.indexOf(OWN_STACK) >= 0){
+        if (!T.own){ T.own = true; $('lede').textContent = 'Watching the talk as it is written onto the beach. Each person’s words are their own: the words below are read from each voice’s own mirror.'; }
+        await watchOwn(fam, top);
+      } else {
+        const now = Date.now(), m = NEWEST.exec(top), beats = new Set([beatOf(now)]);
+        if (m) beats.add(m[1]);
+        if (now - startOf(beatOf(now)) < 2 * MINUTE) beats.add(beatOf(now - BEAT));
+        const got = [];
+        for (const b of beats){ const node = await read(fam, b).catch(() => null); if (node && typeof node === 'object') talkLines(node, b).forEach(x => got.push(x)); }
+        if (!T || T.fam !== fam) return;
+        const newest = got.reduce((a, x) => Math.max(a, x.ms), 0), shown = got.filter(x => x.ms >= newest - 2 * MINUTE).sort(byTime).slice(-40);
+        $('live').innerHTML = shown.length ? shown.map(x => '<div class="ln"><span class="x">' + esc((x.who ? x.who + ': ' : '') + x.text) + '</span></div>').join('') : '<p class="empty">Nothing said yet.</p>';
+        $('live').scrollTop = $('live').scrollHeight;
+      }
+      $('stack-at').textContent = 'read ' + local(Date.now());
+    } catch(e){ $('stack-at').textContent = 'the beach could not be read'; }
+  };
+  await tick();
+  clearInterval(watchTimer); watchTimer = setInterval(tick, 4000);
+}
+/* the voices of a talk where each keeps their own words, as the talk's root names them (or, in a talk begun before 17
+   Dec 2026, its law at 1 and 4), each read from its own mirror (a 304 while it is unchanged): the newest two minutes
+   said, in the order said, each line named */
+async function watchOwn(fam, root){
+  const ids = new Set(['k']);
+  if (typeof root === 'string') root.replace(/\bvoice-([a-z0-9]+)/g, (m, id) => { ids.add(id); return m; });
+  else {
+    const law = await read('function:' + fam).catch(() => null);
+    [law && law[1], law && law[4]].forEach(s => { if (typeof s === 'string') s.split(/\.\s+A voice[’']s mirror/)[0].replace(/\bvoice-([a-z0-9]+)/g, (m, id) => { ids.add(id); return m; }); });
+  }
   const lines = [];
   for (const id of ids){
     const got = await readNow(fam + ':voice-' + id);
@@ -1786,7 +2016,7 @@ function leave(){
   $('core').classList.remove('hidden');
   $('app').classList.remove('watching');
   $('lede').textContent = LEDE;
-  setGo('off'); setStatus(''); $('stack').innerHTML = '<p class="empty">The stack stands once the talk does.</p>'; $('stack-at').textContent = '';
+  setGo('off'); setStatus(''); $('stack').innerHTML = '<p class="empty">The talk stands once it is begun.</p>'; $('stack-at').textContent = '';
   $('interim').textContent = '';
 }
 /* a new talk in the old one's place: the old one left as it stands (＋ new, or start a new talk), or gone (delete) */
@@ -1808,7 +2038,7 @@ function takeUp(fam){
   try { history.replaceState(null, '', location.pathname + '?talk=' + T.words + (FRAMED ? '&framed' : '')); } catch(e){}
   setGo('paused'); setStatus('This device was recording “' + esc(T.words.replace(/-/g, ' ')) + '”: press to go on with it, or ＋ new for another talk.');
   paintAll(); layout();
-  if (!FRAMED) writeStack();        // framed, nothing is written until the press (record writes the stack whole)
+  if (!FRAMED) (T.one ? writeStack() : upgradeTalk().catch(() => {}));   // framed, nothing is written until the press
   return true;
 }
 async function newTalk(){
@@ -2043,7 +2273,8 @@ async function partsOf(fam, known){
     const law = await read('function:' + fam), one = law && (typeof law[1] === 'string' ? law[1] : law[1] && law[1]._);
     String(one || '').replace(/voice-([a-z0-9-]+)/g, (m, id) => { voices.add(fam + ':voice-' + id); return m; });
   } catch(e){}
-  return { parts: ['spine:' + fam, 'stack:' + fam, 'function:' + fam, ...voices, ...calls], theirs };
+  try { rootText(await read(fam, '0')).replace(/voice-([a-z0-9-]+)/g, (m, id) => { voices.add(fam + ':voice-' + id); return m; }); } catch(e){}
+  return { parts: ['spine:' + fam, fam, 'stack:' + fam, 'function:' + fam, ...voices, ...calls], theirs };
 }
 async function paintSettings(){
   const t = T && T.founded && !T.missing ? T : null, key = await talkKey(), typed = key ? '' : typedKey();
@@ -2314,12 +2545,12 @@ function mergePhone(id, tree){
     const f = found.get(l.addr);
     if (!f){ const row = document.getElementById('ln-' + l.id); if (row) row.remove(); changed = true; return false; }
     found.delete(l.addr);
-    if (l.text !== f.text){ l.text = f.text; l.rev = f.rev; l.summed = false; paintLine(l); changed = true; }
+    if (l.text !== f.text){ l.text = f.text; l.rev = f.rev; l.summed = false; paintLine(l); if (talksHere()) writeTalkLine(l); changed = true; }
     return true;
   });
   found.forEach(f => {
     const l = { id: ++SEQ, fam: T.fam, voice: id, text: f.text, ms: f.ms, rev: f.rev, addr: f.addr, min: minuteOf(f.ms), beat: beatOf(f.ms), breath: breathOf(f.ms), landed: true, remote: true };
-    LINES.push(l); paintLine(l); changed = true;
+    LINES.push(l); paintLine(l); if (talksHere()) writeTalkLine(l); changed = true;
     PHONE_HEARD[id] = Math.max(PHONE_HEARD[id] || 0, f.ms);
   });
   if (changed){ stackSoon(); save(); }
@@ -2427,9 +2658,10 @@ async function joinTalk(){
     const proof = await post({ block: 'spine:' + fam, content: spine, secret: key, confirm: true });
     if (!proof.ok) throw new Error(proof.status === 429 ? 'The beach is refusing for a few minutes after a wrong key: wait, then try again.' : 'The beach did not take that key: check it, and try again.');
     /* a talk where each keeps their own words (its law's 5): this phone's voice is founded under a key of its own */
-    const ownT = isOwnLaw(await read('function:' + fam).catch(() => null)), ownKey = ownT ? await makeKey() : '';
+    const top = rootText(await read(fam, '0').catch(() => null)), oneT = !!top;
+    const ownT = oneT ? top.indexOf(OWN_STACK) >= 0 : isOwnLaw(await read('function:' + fam).catch(() => null)), ownKey = ownT ? await makeKey() : '';
     const talk = blankTalk(fam.replace(/^convo[-:]/, ''));
-    Object.assign(talk, { fam, role: 'joiner', token: randomKey().slice(0, 12), founded: true, startMs: startFromSpine(spine) || Date.now(), quality: QUALITY, own: ownT });
+    Object.assign(talk, { fam, role: 'joiner', token: randomKey().slice(0, 12), founded: true, startMs: startFromSpine(spine) || Date.now(), quality: QUALITY, own: ownT, one: oneT });
     let id = '';
     for (let n = 1; n <= 40 && !id; n++){
       const block = fam + ':voice-j' + n;

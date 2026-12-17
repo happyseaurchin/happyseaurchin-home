@@ -371,9 +371,9 @@
       <div class="links" id="links"><span>They stand once the talk does.</span></div>
     </details>
     <details data-k="how"><summary>how a line, and a reading, is written</summary>
-      <p>The recorder at /convo writes each line into its voice’s own block the moment it is heard, at the second it was said: <code>{_: the words, 6: when said, 3: when last revised}</code>. A second line of one voice in the same second stands one digit deeper, beneath the first. A revision rewrites the same place. No model sums it.</p>
+      <p>The recorder at /convo writes each line into the talk the moment it is heard, at the second it was said: <code>{_: the words, 1: who said it, 6: when said, 3: when last revised}</code>; a phone that joins writes its own person into its own block, and the phone that began the talk adds it in; in a talk whose words are each speaker’s own, each voice keeps its own block and the talk holds none. (An older talk, recorded before the talk became one block, wrote each voice into its own block.) A second line of one voice in the same second stands one digit deeper, beneath the first. A revision rewrites the same place. No model sums it.</p>
       <p>An AI invited to listen keeps its own reading in its own mirror, <code>convo:&lt;the words&gt;:&lt;its handle&gt;</code>, under its own key, on the same clock: a note at the second something turns, a reading of each minute at the minute’s address, of the beat at the beat’s, of the day at the day’s, each rung true of everything beneath it. Read across at one address, the words and the readings of them stand side by side, and nobody merges them.</p>
-      <p>Beside them stands the talk’s stack, rewritten whole within seconds of each word with the newest words at the clock’s widths, which an AI reads in one call; and its law, which names the voices. This page finds every mirror of the talk in the beach’s index, reads each as anyone can, again as it changes, and writes nothing.</p>
+      <p>The talk itself is one block under its own name, <code>convo:&lt;the words&gt;</code>: every line at the second it was said, naming who said it, its root saying what the talk is and each closed beat what it holds; this page draws each speaker’s lines from it as that voice’s own column, and its law is one line, <code>function:convo</code>. An older talk keeps a stack beside its mirrors, rewritten whole within seconds of each word, and a law that names the voices, until the device that recorded it opens it again. This page finds every mirror of the talk in the beach’s index, reads each as anyone can, again as it changes, and writes nothing.</p>
       <p><a href="/eye/function:convo">the law of every convo</a> · <a href="/convo">convo</a> · <a href="/convo-app">the proposal</a></p>
     </details>
   </section>
@@ -390,7 +390,9 @@
  * block … can we create a page or an option in the Convo app where I can tap a button and see it as it is being
  * recorded as a p-scale block?', and the same morning: 'enable the possible views of mirrors, live, along side').
  *
- * A talk is a family of mirrors on the clock (function:convo 2 and 5): each voice's words in its own mirror,
+ * Since 17 Dec 2026 a talk is one block under its own name, convo:<words>, every line at the second it was said, naming
+ * who said it (A TALK OF ONE BLOCK, below): this page draws each speaker's lines from it as that voice's own column.
+ * Before, a talk was a family of mirrors on the clock (function:convo 2 and 5): each voice's words in its own mirror,
  * convo:<words>:voice-<id>, every line at the address of the second it was said; and each listener's reading in its
  * own, convo:<words>:<handle>, at the rung it reads (a note at a second, a minute, a beat, the day). This page finds
  * every mirror of the talk in the beach's index, reads each as anyone can, and writes nothing. Live, it reads them
@@ -495,7 +497,7 @@ async function readRaw(block){
 }
 
 /* ── the talk, and every mirror of it ── */
-const TALK = { words: wordsOf(Q.get('talk')), fam: '', law: null, live: false, stateText: '', missing: false, gone: false, err: '' };
+const TALK = { words: wordsOf(Q.get('talk')), fam: '', law: null, live: false, stateText: '', missing: false, gone: false, err: '', one: false, own: false };
 const MIRRORS = new Map();   // the block's last name ('voice-1', 'keel') → { key, block, tree, missing, checkedAt, order, label, into, guess }
 const ITEMS = new Map();     // '<key>|<digits>' → { k, m, digits, addr, rung, words, ms, rev, at, placed, el, cel }
 let FOCUS = null;            // what the address strip stands on: the newest to land
@@ -648,6 +650,8 @@ async function readLaw(){
   }
   if (got.same) return;
   TALK.law = got.tree;
+  /* a talk of one block: its law is one line, function:convo, and the talk's own root says the rest (readTalk) */
+  if (TALK.law && TALK.law._ === 'function:convo'){ TALK.one = true; return; }
   voicesOf(TALK.law).forEach((x, i) => Object.assign(addMirror('voice-' + x.id), { label: x.label, into: x.into, guess: x.guess, order: i }));
   const st = typeof TALK.law[3] === 'string' ? TALK.law[3] : '';
   TALK.live = /recording since/i.test(st);
@@ -679,6 +683,9 @@ function expectListeners(){
   KNOWN.forEach(h => { if (!MIRRORS.has(h)){ const m = addMirror(h); m.missing = true; m.checkedAt = Date.now() - 10000; } });
 }
 async function readMirror(m, force){
+  /* a voice drawn from the talk itself is read with it (readTalk); in a talk of one block a joined phone's own mirror
+     is folded into the talk already, so it is not drawn twice */
+  if (m.virtual || (TALK.one && !TALK.own && isVoice(m.key))) return [];
   if (m.missing && !force && Date.now() - m.checkedAt < (live() ? 15000 : 60000)) return [];
   let got;
   try { got = await readRaw(m.block); } catch(e){ TALK.err = e.message; return []; }
@@ -703,6 +710,59 @@ function absorb(m){
   return fresh;
 }
 
+/* ── A TALK OF ONE BLOCK (17 Dec 2026, lane convo-one-block.1; bsp-mcp-server proposals/2026-12-17-a-talk-is-one-block.md):
+   the words read from the talk itself, convo:<words>, each speaker's lines drawn as that voice's own column as a voice's
+   mirror drew them, its state from the talk's root; in a talk whose words are each speaker's own the talk holds none,
+   and the voices' own mirrors it names are read as before ── */
+function talkRootOf(tree){ let n = tree; for (let i = 0; i < 12 && n && typeof n === 'object'; i++) n = n._; return typeof n === 'string' ? n : ''; }
+function talkLinesOf(tree){
+  const out = [];
+  const walk = (n, d) => {
+    if (!n || typeof n !== 'object') return;
+    if (d.length >= 13 && typeof n._ === 'string') out.push({ addr: d.slice(0, 10) + '.' + d.slice(10), digits: d, text: n._, who: typeof n[1] === 'string' ? n[1] : 'the room', said: n[6], rev: n[3] });
+    Object.keys(n).forEach(k => {
+      if (k === '_'){ if (d.length && d.length < 13 && n._ && typeof n._ === 'object') walk(n._, d + '0'); return; }
+      if (/^[1-9]$/.test(k) && n[k] && typeof n[k] === 'object') walk(n[k], d + k);
+    });
+  };
+  walk(tree, '');
+  return out;
+}
+function putIn(tree, digits, value){
+  let n = tree;
+  for (let i = 0; i < digits.length - 1; i++){ const k = digits[i] === '0' ? '_' : digits[i]; if (!n[k] || typeof n[k] !== 'object') n[k] = {}; n = n[k]; }
+  const k = digits[digits.length - 1];
+  n[k] = Object.assign(n[k] && typeof n[k] === 'object' ? n[k] : {}, value);
+}
+const voiceKeyOf = who => who === 'the room' ? 'voice-room' : 'voice-' + (String(who).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'someone');
+async function readTalk(){
+  let got;
+  try { got = await readRaw(TALK.fam); } catch(e){ TALK.err = e.message; return []; }
+  if (got.missing || got.same) return [];
+  const root = talkRootOf(got.tree);
+  TALK.live = /^TALK — [^;]*; recording/.test(root);
+  const st = /happyseaurchin\.com\/convo; ([^;]+)/.exec(root); TALK.stateText = st ? st[1] : '';
+  TALK.own = root.indexOf('each speaker’s own') >= 0;
+  if (TALK.own){
+    root.replace(/:voice-([a-z0-9]+) \(([^)]+)\)/g, (x, id, name) => { const m = addMirror('voice-' + id); if (name !== 'withdrawn') m.label = name; return x; });
+    relabel(); return [];
+  }
+  const by = new Map();
+  talkLinesOf(got.tree).forEach(l => { const k = voiceKeyOf(l.who); if (!by.has(k)) by.set(k, { who: l.who, lines: [] }); by.get(k).lines.push(l); });
+  const fresh = [];
+  let i = 0;
+  by.forEach((v, k) => {
+    const m = addMirror(k);
+    Object.assign(m, { block: TALK.fam, virtual: true, label: v.who, order: i++, missing: false, checkedAt: Date.now() });
+    const vt = {};
+    v.lines.forEach(l => putIn(vt, l.digits, { _: l.text, 6: l.said, 3: l.rev }));
+    m.tree = vt;
+    fresh.push.apply(fresh, absorb(m));
+  });
+  relabel();
+  return fresh;
+}
+
 let BUSY = false, FIRST = true, LAW_AT = 0, AGAIN = false, HAND_LIVE = false;
 const live = () => TALK.live || HAND_LIVE;
 async function cycle(){
@@ -722,6 +782,7 @@ async function cycle(){
     if (live() && RP.on) replayEnd();   // recording again: the live talk takes the stage back from a replay
     expectListeners();
     const got = await Promise.all(Array.from(MIRRORS.values()).map(m => readMirror(m, FIRST)));
+    if (TALK.one) got.push(await readTalk());
     const fresh = [].concat.apply([], got);
     if (fresh.length) land(fresh, FIRST);
     if (FIRST){
@@ -1430,8 +1491,9 @@ function paintLinks(){
       ' · <a href="' + esc(raw(m.block)) + '" target="_blank" rel="noopener">the block ↗</a> · <a href="/eye/' + esc(m.block) + (first ? '/' + esc(first.digits.slice(0, 10)) : '') + '?axis=eye" target="_blank" rel="noopener">in the Magic Eye ↗</a></span>';
   });
   rows.push('<span><b>every mirror in step</b> · <a href="' + esc(eyeLink() || '/eye') + '" target="_blank" rel="noopener">in the Magic Eye ↗</a></span>');
-  rows.push('<span><b>the stack</b> · stack:' + esc(TALK.fam) + ', the newest words at the clock’s widths, rewritten whole as it records · <a href="' + esc(raw('stack:' + TALK.fam)) + '" target="_blank" rel="noopener">the block ↗</a> · <a href="/eye/stack:' + esc(TALK.fam) + '?axis=eye" target="_blank" rel="noopener">in the Magic Eye ↗</a></span>');
-  rows.push('<span><b>the talk’s law</b> · function:' + esc(TALK.fam) + ', who each voice is, how it is heard, its state · <a href="/eye/function:' + esc(TALK.fam) + '" target="_blank" rel="noopener">in the eye ↗</a></span>');
+  if (TALK.one) rows.push('<span><b>the talk</b> · ' + esc(TALK.fam) + ', every line at the second it was said, naming who said it · <a href="' + esc(raw(TALK.fam)) + '" target="_blank" rel="noopener">the block ↗</a></span>');
+  else rows.push('<span><b>the stack</b> · stack:' + esc(TALK.fam) + ', the newest words at the clock’s widths, rewritten whole as it records · <a href="' + esc(raw('stack:' + TALK.fam)) + '" target="_blank" rel="noopener">the block ↗</a> · <a href="/eye/stack:' + esc(TALK.fam) + '?axis=eye" target="_blank" rel="noopener">in the Magic Eye ↗</a></span>');
+  rows.push('<span><b>the talk’s law</b> · function:' + esc(TALK.fam) + (TALK.one ? ', one line: function:convo, the law of every talk' : ', who each voice is, how it is heard, its state') + ' · <a href="/eye/function:' + esc(TALK.fam) + '" target="_blank" rel="noopener">in the eye ↗</a></span>');
   rows.push('<span><b>the talk itself</b> · <a href="/convo?talk=' + esc(TALK.words) + '">in convo</a>, watched from another device</span>');
   $('links').innerHTML = rows.join('');
 }
