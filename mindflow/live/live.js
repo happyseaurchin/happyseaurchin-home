@@ -498,9 +498,9 @@ function listen() {
 //
 // 11 Dec 2026, lane convo-view.1, at David's word ('I'm wondering if we could hook that up through the Convo. So you
 // could tap on it and then you can see the presentation'): what a talk says, read from its own blocks as each line
-// lands, every voice's mirror convo:<words>:voice-<id> (function:convo 5), the voices as the talk's law names them at
-// 1 and 4, read as anyone reads the beach. No microphone and no key here: the phones of the talk do the hearing, one
-// at a table or several, apart or together (function:convo 5.1). Arriving, the talk's last two minutes seed the
+// lands, the talk itself, convo:<words>, every line at its second (function:convo 5; an older talk, every voice's mirror
+// convo:<words>:voice-<id>, the voices as its law names them at 1 and 4), read as anyone reads the beach. No microphone
+// and no key here: the phones of the talk do the hearing, one at a table or several, apart or together (function:convo 5.1). Arriving, the talk's last two minutes seed the
 // images, and each line after is heard as it lands, once, in the order it was said. &replay plays the talk from its
 // start instead, a silence kept to six seconds at most (&speed=4, four times as fast). Framed in /convo (&framed), a
 // line that phone writes is passed in at once ({convo: 'landed', block}), and Escape closes the frame.
@@ -508,7 +508,7 @@ function listen() {
 const BEACH_WIRE = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
 const TALK = {
   words: String(params.get('talk') || '').toLowerCase().trim().replace(/^convo[-:]/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40),
-  fam: '', live: false, lawText: '', lawAt: 0, voices: new Map(), seen: new Set(), newest: 0, begun: false,
+  fam: '', live: false, one: false, lawText: '', lawAt: 0, voices: new Map(), seen: new Set(), newest: 0, begun: false,
   timer: 0, busy: false, again: false,
 };
 const SEED_MS = 2 * 60 * 1000;   // arriving, the talk's last two minutes seed the images
@@ -542,7 +542,7 @@ function talkLines(tree) {
 }
 
 function addTalkVoice(id) {
-  if (!id || !TALK.fam || TALK.voices.has(id)) return;
+  if (!id || !TALK.fam || TALK.voices.has(id) || TALK.voices.has('talk')) return;   // a talk that is one block holds every phone's lines
   TALK.voices.set(id, { id, block: TALK.fam + ':voice-' + id, last: '', missing: false, checkedAt: 0 });
 }
 
@@ -552,12 +552,34 @@ async function readTalkLaw() {
   TALK.lawAt = Date.now();
   const got = await readTalkBlock('function:' + TALK.fam, TALK.lawText);
   if (got.missing) { TALK.fam = ''; TALK.live = false; return; }   // taken down with its key: wait, as for a talk not yet begun
+  if (got.tree) TALK.one = got.tree._ === 'function:convo';
+  if (TALK.one) { TALK.lawText = got.text || TALK.lawText; return readTalkRoot(); }
   if (got.same) return;
   TALK.lawText = got.text;
   const law = got.tree || {};
   const named = [law[1], law[4]].filter(s => typeof s === 'string').map(s => s.split(/\.\s+A voice[’']s mirror/)[0]).join(' ');
   for (const m of named.matchAll(/\bvoice-([a-z0-9]+(?:-[a-z0-9]+)*)/g)) addTalkVoice(m[1]);
   TALK.live = /recording since/i.test(typeof law[3] === 'string' ? law[3] : '');
+}
+
+// A TALK THAT IS ONE BLOCK under its own name (17 Dec 2026, lane convo-one-block.1; function:convo 5): its law is
+// the one line function:convo, its words stand in the talk itself, each line at its second, and its root says whether
+// it records now. Where each keeps their own words, the talk holds none and its root names each voice's own mirror,
+// read as before; a joined phone's mirror is never read beside the talk, which already holds its lines.
+async function readTalkRoot() {
+  const r = await fetch(BEACH_WIRE + '?block=' + encodeURIComponent(TALK.fam) + '&spindle=0', { cache: 'no-cache', headers: { Accept: 'application/json' } });
+  if (!r.ok) return;
+  let n = await r.json().catch(() => null);
+  for (let i = 0; i < 12 && n && typeof n === 'object'; i++) n = n._;
+  const root = typeof n === 'string' ? n : '';
+  TALK.live = /recording (on another phone )?since/i.test(root);
+  if (/its words each speaker[’']s own/.test(root)) {
+    TALK.voices.delete('talk');
+    for (const m of root.matchAll(/:voice-([a-z0-9]+(?:-[a-z0-9]+)*) \(/g)) addTalkVoice(m[1]);
+  } else if (!TALK.voices.has('talk')) {
+    TALK.voices.clear();
+    TALK.voices.set('talk', { id: 'talk', block: TALK.fam, last: '', missing: false, checkedAt: 0 });
+  }
 }
 
 async function talkCycle() {
@@ -568,7 +590,7 @@ async function talkCycle() {
     if (!TALK.fam) {
       for (const fam of ['convo:' + TALK.words, 'convo-' + TALK.words]) {
         if ((await readTalkBlock('spine:' + fam)).missing) continue;
-        TALK.fam = fam; TALK.lawText = ''; TALK.lawAt = 0; TALK.voices.clear();
+        TALK.fam = fam; TALK.lawText = ''; TALK.lawAt = 0; TALK.one = false; TALK.voices.clear();
         break;
       }
       if (!TALK.fam) { setDot('lost'); if (!TALK.begun) hint('Waiting for the talk “' + talkName() + '” to begin.'); return; }
