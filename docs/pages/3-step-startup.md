@@ -12,7 +12,9 @@ Four cards, in the order the pages were made:
 
 Each card is the page's own still (`/animations/<name>.jpg`, 1200 by 630), which already carries the three words in that page's look, then one line and "start here →". The line is the page's own `og:description`, shortened where it ran long. The three words also stand in each card's heading for a screen reader. They are drawn in the band only on a card marked coming, which has no still yet, in the dusk's own greys and the site's gold and sea; none is coming today, and the style (`.su.coming`, `.tag`) stays for the next. The bands stay dark in either theme, as each page's own hero does. The whole card is the link.
 
-A later 3-step startup joins by adding its card here, in the order it was made.
+Each of the four pages leads back here from its footer row (`#create-your-own`: 'the 3-step startups', just before 'every proposal'): `/connect-settle-ask` from the evening it went up (lane connect-settle-ask.1), `/meet-scan-talk`, `/make-plug-play` and `/make-ticket-flow` since 17 Dec 2026 (lane tidying.1, at David's 'Add the three links').
+
+A later 3-step startup joins by adding its card here, in the order it was made, and the same link back in its own footer row.
 
 ## Look and wiring
 
