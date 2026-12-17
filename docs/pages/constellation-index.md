@@ -13,3 +13,21 @@ Constellation of the maths (12 Dec 2026, lane xq-glass.1), at `/constellation`: 
 **When keel sends a new version.** Replace `index.html` and `constellation.json` together (and `imgs.js` when its pictures change), commit them byte for byte, then wrap again: the head, the absolute `imgs.js`, the films' four addresses and their source, and the home line; check that the page's `D` and the JSON still read the same.
 
 **First look** (12 Dec 2026, lane xq-glass.1): carries `premiere.js` (`premiere-js.md`), one line before `</body>`, so a viewer can record their face and voice as they watch, on their own device, with a link back to the moment; the page stands at `spine:world-premiere` 4, and its first looks at `/world-premiere/constellation`.
+
+And on 15 December 2026 (lane finances.1, at David's 'move the artefacts on awareness-functions … They should be linked from the constellation — if not, when we move them, add them please'), three pieces and their three pictures, the 69th to 71st (994,419 bytes, `c3146165…b387070e`). They are the 4-fold slides' three companions, moved that day to the site (`animations-nested-tori-90.md`, `animations-four-fold-spiral.md`, `animations-em-particle-field.md`):
+- *Nested tori with 90° rotations*, whose code stood only in the awareness-functions database;
+- *The 4-fold spiral generator* and *EM particle field*, which had stood only as artifacts published on claude.ai.
+
+Each still is cut the same way, 380 by 200 at the others' JPEG quality, and appended in that order. Each card opens the moved page and keeps its claude.ai original as an extra link (`x`). All three sit in Sphere and torus after the 4-fold slides, with twelve links:
+- the slides to each of their three companions;
+- the nested tori to the Q-moment's nested tori and to the xi transition;
+- the spiral to the nested tori;
+- six true structures: the torus twice, the quaternions twice, eⁱᶿ and Maxwell's equations.
+
+Four showcase pieces also gain their claude.ai versions on their cards as extra links:
+- the 4-fold slides: `4fold-slideshow`;
+- Riemann psycho-social dynamics: `riemann-sphere-v9` and `riemann-sphere-v10`;
+- Torus R and r: `torus-interactive`;
+- the Q-moment's nested tori: `nested-tori-interactive`.
+
+So every artifact the awareness-functions catalogue linked is reachable from the map. The changes are in `D` and `constellation.json` alike (53,172 bytes, `bd5cd03d…6a915edb`; `index.html` 88,087 bytes, `d9ea0c3a…c6fee2b7`, nothing in it changed beyond `D`): 94 pieces and 261 links. Checked in headless Chromium at 1280 dark and 390 light. The map draws, with no script error and nothing wider than the screen, and all 71 pictures load. `#nested-tori-90`, `#four-fold-spiral`, `#em-particle-field` and `#xq-four-fold` open their cards, each with its new links.
