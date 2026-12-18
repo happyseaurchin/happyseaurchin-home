@@ -191,6 +191,21 @@ The Real estate sun, in Other industries, has two-pagers of its own since 17 Dec
 - **The list** for screen readers carries both under the sun's words.
 - The piece's own card is unchanged: its *Two-pager ↗* still opens The RC app.
 
+## New versions of two sheets, and the colour keys (18 December 2026, at David's word)
+
+Two sheets have new versions since 18 December 2026, at David's word in chat with weft (lane jungle-pdfs.1): "Some of them have been moved to the archive, and new versions have been put into that same folder. So if you could redo that, please". Each new file stands in *Beach 2-pagers, next phase* under the old name, open to anyone with the link. Each old one is in the folder's *Archive*, renamed ", earlier", and still opens. The new ids are in `PIECES`, where the old ones were:
+- **The core**: *The pscale block and the beach*, its colour-key wording tightened, made by keel from the canvas *Jungle Beach two-pagers, next phase* (`pool:weft` 1317).
+- **Other industries**: *The RC app*, rewritten around people, the LEROs and Community Recovery's own app. The earlier one was framed around Common Ground.
+
+The other five pieces, Real estate's two sheets and *the whole* still open the files they opened before.
+
+**The colour keys.** At David's word through keel the same morning (`pool:weft` 1317), the page says what the core sheet says: *colour key* is the noun and *seal* the verb.
+- The core's words: "a colour key that decides who can read each line (coloured stigmergy)".
+- Coloured stigmergy's line, on the core's card: "Colour keys that decide who can read each line, and the beach's promises."
+- Its words open "Cryptographic access control on an open server: a line sealed in a colour is read only by those who hold its key, and the server stores what it cannot read. Pages that seal, a private chat." The sentence after them is unchanged.
+- Its item's note: "A line sealed in a colour is read only by those who hold its key, never by the server: pages that seal, a private chat."
+- Host-proof's note ends "what the latch and the colour keys add."
+
 ## The way across (16 December 2026, lane ecosystem-constellation.1)
 
 Beside "All the animations" under the header's words stands a second link, *Ecosystem constellation*, opening `/ecosystem` (`ecosystem-index.md`): the same proposals drawn as cards in rings, the ground at the centre, the systems round it and the apps, games and products at the rim, each sector in its piece's colour here. Its cards link back to their sun here by hash (`#<group>`), and a proposal this page doesn't hold yet links to its piece (`#<piece>`). David, 15 December, of the two: "jungle-beach is the blobby version of a constellation version which shows the pages as cards ... we could flip between them". The line is the same one as before, hidden in a frame and inert while a piece is open; nothing else on the page changed.
@@ -294,5 +309,14 @@ With Real estate's two-pagers (17 December 2026), in headless Chromium with WebG
 - **The sun's card** names both sheets, each linking its own file. On a laptop they share the first line; on a phone they take a second line at the right, with the piece's name on one line and nothing past the card's edge.
 - **The notes.** Sundial House's note opens its sheet; Common Ground's keeps *Open its page ↗* and adds *Two-pager ↗* for The house chain. Both sheets answer an anonymous request as their PDF.
 - Other industries' card still links The RC app, the list carries both, and there are no script errors. The earlier checks (the seven cards' links, and the whole at the zoom's ends) pass again.
+
+weft has not seen it on a real phone or a real GPU.
+
+With the new versions and the colour keys (18 December 2026), in headless Chromium with WebGL2 at 1440 by 900 and 390 by 844:
+- **The cards.** `#core`'s *Two-pager ↗* opens *The pscale block and the beach* by its new id, and `#industries`'s opens *The RC app* by its new id, each named so for screen readers.
+- **The words.** The core's words and its card's row for Coloured stigmergy, `#coloured-stigmergy`'s words, and the notes of *coloured stigmergy* and *host-proof* read as above.
+- **The list** carries all nine sheets' links, with no old id and none of the old words anywhere on the page.
+- **The sheets.** Both new files answer an anonymous request as their PDF, and so do the two earlier ones in the Archive.
+- No script errors.
 
 weft has not seen it on a real phone or a real GPU.
