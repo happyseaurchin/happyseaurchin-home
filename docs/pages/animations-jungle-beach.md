@@ -264,6 +264,13 @@ At David's word in chat with weft (lane glass.1): "add glass to the jungle beach
 
 Checked in headless Chromium with WebGL on SwiftShader at 1280 by 800 and 390 by 844: 'glass' brings Glass 2 first of four and Enter opens Small products with its line and *Open its page ↗* to `/glass`; 'verso' brings the sun Verso and Convo, then the item Verso, then the piece Relational; the arrows do not move the tour while the sheet is open; / opens it and Escape closes it; no script error (the one failed request is `/api/two-pagers`, a Vercel function the local server does not run). `jungle-beach.html` 95,964 bytes, `2953af52…57b7c30d`, with the base's sheet titled Pscale Beach beside it (#1086).
 
+## Tidied, one way to change a sheet (18 December 2026, at David's word)
+
+That evening every sheet in the set had a new version (the *Built on* line of nine naming Pscale Beach), and David, of the file ids: "Do what is necessary please to tidy things up." Since then:
+- **The ids the page carries are today's files**, all of them: the seven pieces, Real estate's two and Nomad RPG on the RPG's suns and items. They are only the fallback; the folder lookup decides.
+- **The ecosystem constellation finds its sheets by name too** (`ecosystem-index.md`), so neither page needs a change when a sheet changes.
+- **The one way to change a sheet**, for anyone: put the new PDF in *Beach 2-pagers, next phase* under exactly the old file's name, and move the old one into the folder's *Archive*. Both pages open the new one within a minute or two. A sheet given a new *name* is the one case that needs its title changed here, since the name is how it is found.
+
 ## The way across (16 December 2026, lane ecosystem-constellation.1)
 
 Beside "All the animations" under the header's words stands a second link, *Ecosystem constellation*, opening `/ecosystem` (`ecosystem-index.md`): the same proposals drawn as cards in rings, the ground at the centre, the systems round it and the apps, games and products at the rim, each sector in its piece's colour here. Its cards link back to their sun here by hash (`#<group>`), and a proposal this page doesn't hold yet links to its piece (`#<piece>`). David, 15 December, of the two: "jungle-beach is the blobby version of a constellation version which shows the pages as cards ... we could flip between them". The line is the same one as before, hidden in a frame and inert while a piece is open; nothing else on the page changed.
@@ -409,6 +416,13 @@ With the sheet retitled Pscale Beach (18 December 2026), in headless Chromium wi
 - **The card.** `#core`'s *Two-pager ↗* opens *Pscale Beach.pdf* by its id, named "Two-pager: Pscale Beach" for screen readers, and the list carries it.
 - **The lookup**, handed the folder as it stands, keeps that file for the key "pscale beach"; "The pscale beach" stands nowhere on the page.
 - **The constellation's** data names the sheet Pscale Beach with the same id.
+- No script errors.
+
+weft has not seen it on a real phone or a real GPU.
+
+Tidied (18 December 2026), in headless Chromium with WebGL2 at 1440 by 900 and 390 by 844, with the folder lookup unreadable and then handed the folder as it stands:
+- **Every sheet link** on the jungle beach (seven pieces, Real estate's two, Nomad RPG on both suns and three notes) opens today's file either way, and no archived id stands anywhere on the page.
+- **The constellation**, handed the folder's answer, opens each piece's sheet by the folder's id, a card already open included; unreadable, it keeps its data's ids.
 - No script errors.
 
 weft has not seen it on a real phone or a real GPU.
