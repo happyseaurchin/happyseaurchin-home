@@ -8,6 +8,12 @@ Glass 2 (18 Dec 2026, lane glass.1), at `/glass`: David's experiment in walking 
 
 **Put up.** The first commit carries the page byte for byte as David brought it (111,013 bytes, sha256 `66809a9e…ed439`); the next wraps it, so the diff between them is every change: the `claude:search` line become the description, the site's head (canonical, the share tags with `animations/glass.jpg`, the torus icon), and on the start screen, under the keys, one quiet line, *Beside it*, linking the pages it stands among: Iris and Magic Eye (`/eye`), the Hope for Britain slides (`/room-to-century`), the four strata (`/pscale-strata`, which its nine slides climb), the walk-through (`/walkthrough`), explainers and walks (`/proposal`, where they stand as Others), the maths constellation and the ecosystem constellation (each at `#glass`, its own card), and all the animations. Nothing inside the deck was touched. Its `claude:export` and `window.claude.hot` hooks stay as they were and do nothing off claude.ai.
 
+**Where it is listed** (18 Dec 2026, at David's 'Is there another listing where it needs to be so I can find it relatively easily? And it needs to have backlinks to it'):
+- **The go menu**, 'Glass 2', the 20th of the site's pages, right after the eye, shown from standard, so in the short list with the words hidden (`theme-js-site-pages.md`); the eye's drawer, *This site*, reads the same list.
+- **The gallery**, `/animations`, in Decks at 9.22 beside the Hope for Britain slides (`animations-index.md`).
+- **The constellation of the maths** and **the ecosystem constellation**, beside Iris, each opening its card at `#glass` and finding it by a word with *Find* (`constellation-index.md`, `ecosystem-index.md`).
+- **The sitemap.**
+
 **When David sends a new version.** Commit the new file byte for byte over `glass.html`, then wrap it again as above: the head and the *Beside it* line. If its slides change, re-cut the still and its two small copies (`constellation/imgs.js` under `glass`, `ecosystem/stills/glass.jpg`), and change its line on the two maps and in the gallery to match.
 
 **Checked** (18 Dec 2026) served from the working tree with clean URLs, in headless Chromium at 1280 by 800 and 390 by 844, light and dark: no script error and no failed request; nothing on the start screen wider than the screen; *Walk the main line* opens 1.5, the green button goes on to 2.5, `#root` draws the whole shape, home comes back to the start; every link on the *Beside it* line answers.
