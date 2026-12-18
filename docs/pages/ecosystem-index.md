@@ -39,7 +39,7 @@ David asked for it on 15 December 2026, of the proposals: "I am wondering if we 
 
 ## What it isn't yet
 
-It is a snapshot: the families, their links and the jungle beach were read on 15 December 2026. A family added since stands nowhere until `data.json` is made again. Which ring and which sector each card sits in is weft's first reading, to be moved at David's word. Kept as one block on the beach that this page and the jungle beach both read when they open, a change made once would show in both. That is the next step David named ("updating one updates the other?"), and it is not built.
+It is a snapshot: the families, their links and the jungle beach were read on 15 December 2026. Its seven pieces were read again from the jungle beach on 18 December 2026 (lane two-pager-growth.1, at David's word: "Rename the core to Pscale Beach"), by the builder's own pattern and nothing else: the base is named Pscale Beach, and each piece's *Two-pager* opens its sheet in the next-phase set, where the 15 December reading opened the first set. The cards, their lines and the stills are as they were. A family added since stands nowhere until `data.json` is made again. Which ring and which sector each card sits in is weft's first reading, to be moved at David's word. Kept as one block on the beach that this page and the jungle beach both read when they open, a change made once would show in both. That is the next step David named ("updating one updates the other?"), and it is not built.
 
 ## Making it again
 
@@ -47,7 +47,7 @@ It is a snapshot: the families, their links and the jungle beach were read on 15
 2. Run `python3 scripts/build-ecosystem.py <out.json>` from this repo. It uses macOS `sips` for the stills.
 3. To move a card, change its ring in `CENTRE` or `SYSTEMS`, or its sun in `NEW`, in the script, then run it again.
 
-A still is cut only once, so delete a card's still to cut it again. A page a family's law names that the site doesn't serve goes in `PAGE`: on 16 December one did not answer, `/tango`, so the tango card opens `/proposal/tango`. A page that is no family at all, placed by hand, goes in `PAGES`, and its lines in `HAND`.
+Since 18 December 2026 the builder also reads an item that carries a two-pager of its own, a fifth field in its row on the jungle beach (Sundial House, Common Ground, Onen RPG, Nomad and game ecology); until then the next run would have left those five out. A still is cut only once, so delete a card's still to cut it again. A page a family's law names that the site doesn't serve goes in `PAGE`: on 16 December one did not answer, `/tango`, so the tango card opens `/proposal/tango`. A page that is no family at all, placed by hand, goes in `PAGES`, and its lines in `HAND`.
 
 ## Find
 

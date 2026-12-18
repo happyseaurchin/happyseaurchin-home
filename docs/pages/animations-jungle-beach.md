@@ -242,6 +242,13 @@ Four sheets have new versions since the afternoon of 18 December 2026, and the R
 - Onen's words were "Onen, the role-playing world everything can plug into. A drop-in link lands a newcomer in a scene already under way with a ready-made character, voice play lets people play by speaking, and Nomad is the socket the smaller games plug in through." They are "Onen, the role-playing game played in words in David's world of Urb, at mirror.onen.ai or through any AI. A drop-in link lands a newcomer in a scene already under way, voice play lets people play by speaking, and Nomad decides what happens from a character's force, the place and luck."
 - Nomad's line was "The socket the smaller games plug into the RPG through."; it is "The rules that decide what happens: a character's force, the place and luck, read into seven bands."
 
+## Pscale Beach (18 December 2026, at David's word)
+
+The base piece is named *Pscale Beach* since the evening of 18 December 2026, at David's word in chat with weft (lane two-pager-growth.1): "Rename the core to Pscale Beach." Its sheet had been renamed *The pscale beach* that afternoon (above), and the piece now carries the name too: on the bar, its card, the list, the tour and the page's description ("nestled round the maths at their heart: Pscale Beach, the AI Upgrade, …"). It still sits at "The base".
+- **The id stays `core`**, so `#core`, the ecosystem's links to it and the *jungle-beach#core* printed on the sheets all still land.
+- **The ecosystem constellation** reads its pieces from this page, and its `data.json` was read again the same evening, so it names Pscale Beach too (`ecosystem-index.md`).
+- The canvas the sheets are made in names its page *Pscale Beach · The pscale beach*.
+
 ## The way across (16 December 2026, lane ecosystem-constellation.1)
 
 Beside "All the animations" under the header's words stands a second link, *Ecosystem constellation*, opening `/ecosystem` (`ecosystem-index.md`): the same proposals drawn as cards in rings, the ground at the centre, the systems round it and the apps, games and products at the rim, each sector in its piece's colour here. Its cards link back to their sun here by hash (`#<group>`), and a proposal this page doesn't hold yet links to its piece (`#<piece>`). David, 15 December, of the two: "jungle-beach is the blobby version of a constellation version which shows the pages as cards ... we could flip between them". The line is the same one as before, hidden in a frame and inert while a piece is open; nothing else on the page changed.
@@ -373,5 +380,12 @@ With The pscale beach and Nomad RPG (18 December 2026), in headless Chromium wit
 - **The list** carries Nomad RPG, The pscale beach and the arcade, with no old id, no "The pscale block and the beach" and none of the old Onen words anywhere on the page.
 - **The lookup**, handed an answer with a stand-in id for "Nomad RPG.pdf": the sun's card and the list open the stand-in, so the sheet is found by its name.
 - No script errors beyond the lookup's own 404 where a static server has no function.
+
+weft has not seen it on a real phone or a real GPU.
+
+With Pscale Beach (18 December 2026), in headless Chromium with WebGL2:
+- **The name.** At 1440 by 900 and 390 by 844 the bar, `#core`'s card and the list name Pscale Beach, and "The core" stands nowhere on the page; `#core` opens it, and its *Two-pager ↗* still opens *The pscale beach*.
+- **The bar**, measured at every 10px from 600 to 900 and at nine more widths from 320 to 1440, takes as many rows as it did with "The core" everywhere but two narrow ranges, about 770 to 780 and 870 to 880 wide, where the longer name takes the colours to one more row, Maths on a row of its own. Below 600 the colours scroll in one row, as before.
+- No script errors.
 
 weft has not seen it on a real phone or a real GPU.
