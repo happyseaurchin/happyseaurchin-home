@@ -174,7 +174,7 @@ Each piece in `PIECES` carries `two`, its sheet's title and Drive file id. The p
 - **Why the first line.** On a phone five of the seven cards scroll (all but Relational and Maths), so their foot is out of sight until scrolled; the first line is always in view. The link takes no line of its own, so no card changes size. Its padding gives a finger room to tap it, about 92 by 33, without moving the line.
 - **A sun's card** names its piece and carries no link: the two-pager belongs to the piece.
 - **The list**, for screen readers and devices without WebGL2, has each piece's link under its words, in the green of the cards' links.
-- **The sheets are open to anyone with the link**: the folder is shared so, and each sheet with it (read 15 December). A new version uploaded to the same file in Drive (Manage versions) keeps its link; a new file needs its id here.
+- **The sheets are open to anyone with the link**: the folder is shared so, and each sheet with it (read 15 December). A new version uploaded to the same file in Drive (Manage versions) keeps its link. Since 18 December 2026 a new file put in under the old name is found by its name in the next-phase folder, and the page needs nothing (below).
 
 ## The next-phase set, and the whole (16 December 2026, at David's word)
 
@@ -205,6 +205,22 @@ The other five pieces, Real estate's two sheets and *the whole* still open the f
 - Its words open "Cryptographic access control on an open server: a line sealed in a colour is read only by those who hold its key, and the server stores what it cannot read. Pages that seal, a private chat." The sentence after them is unchanged.
 - Its item's note: "A line sealed in a colour is read only by those who hold its key, never by the server: pages that seal, a private chat."
 - Host-proof's note ends "what the latch and the colour keys add."
+
+## The sheets found by name (18 December 2026, at David's word)
+
+Since 18 December 2026 the page finds each sheet in its Drive folder by the file's name. David asked weft in chat (lane jungle-pdfs.1): "whenever I do any changes now to the PDFs, I then have to, it has to signal to you, and then you need to do these changes. Is there a way we can make this a bit more efficient?" Then: "Yes, build the folder lookup".
+
+**How a sheet is changed now.** Put the new PDF in *Beach 2-pagers, next phase* under exactly the old file's name. Then move the old one to the folder's *Archive*, or give it another name. The page opens the new one within a minute or two, and nobody needs to tell weft. Uploading by hand under the same name, Drive offers *Replace existing file*, which keeps the old link and needs nothing either.
+
+**How it works.**
+- On load the page asks `/api/two-pagers` (`api.md`), which reads the folder's own list from Google. Its answer names each PDF standing directly in the folder, by its key, with its id.
+- A key is a name in lower case, with ".pdf" and a copy mark such as " (1)" dropped, and anything but letters and digits made a single space. Each sheet's title, on a piece, on a sun and on an item, is keyed the same way (`sheetKey`, kept the same in both files). So *Your AI, upgraded* finds "Your AI upgraded.pdf".
+- Every sheet whose key the folder holds takes that file's id: in the data, in the list, and on any card or note already open. A file renamed "(superseded)" or ", earlier", or moved into the Archive, stops counting. Where two PDFs share a key, the one changed most recently wins.
+- **The ids in `PIECES` stay as the fallback.** They stand until the answer comes, and wherever the folder can't be read or holds no such sheet. Keeping them current is still good, but nothing breaks while they lag.
+- *The whole* is in the private folder, which the list can't read, so its link stays as it is. A sheet given a new name needs its title changed here, since the title is how it is found.
+- `?stage` doesn't ask, since the band shows no links.
+
+**The one risk.** The list is Google's embeddable view of a shared folder, a page Google doesn't document. If it changes, the function answers 502 and the page quietly keeps the ids it carries. A sheet changed after that day would then open its old version until someone looks. `https://happyseaurchin.com/api/two-pagers` shows at once whether the folder reads.
 
 ## The way across (16 December 2026, lane ecosystem-constellation.1)
 
@@ -318,5 +334,15 @@ With the new versions and the colour keys (18 December 2026), in headless Chromi
 - **The list** carries all nine sheets' links, with no old id and none of the old words anywhere on the page.
 - **The sheets.** Both new files answer an anonymous request as their PDF, and so do the two earlier ones in the Archive.
 - No script errors.
+
+weft has not seen it on a real phone or a real GPU.
+
+With the sheets found by name (18 December 2026), in headless Chromium with WebGL2, the folder's answer handed to the page:
+- **The folder as it stands**, at 1440 by 900 and 390 by 844: every card, the list and the notes open the files the folder holds, the same files the page carried.
+- **A changed folder.** Given new ids for *The RC app* and *Sundial House*, these all open the new ones: Other industries' card (already open by its hash), the list, Real estate's card and Sundial House's note. An id that is not a Drive file id ("javascript:…") is ignored.
+- **An unreadable folder** (a 500): every link stays as the page carries it.
+- **`?stage`** makes no request.
+- No script errors in any.
+- **The function**, run here against Google: the nine PDFs in the folder by name, its Archive and Private folders left out. In made-up lists, a newer same-named PDF wins and " (1)" counts as the same name. "(superseded)" and a file that is not a PDF don't count. Anything but GET answers 405.
 
 weft has not seen it on a real phone or a real GPU.
