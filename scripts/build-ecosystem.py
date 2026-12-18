@@ -38,7 +38,8 @@ for line in gsrc.split('\n'):
     if m:
         SUNS[m[1]] = dict(id=m[1], t=m[2], p=int(m[3]), line=unq(m[4]))
         cur = m[1]
-    for im in re.finditer(r'\["([^"]+)",(\d),"((?:[^"\\]|\\.)*)",(?:H\+"([^"]*)"|P\+"([^"]*)"|"([^"]*)")\]', line):
+    # an item may carry its own two-pager as a fifth field, {t:"...", id:"..."} (since 17 December 2026)
+    for im in re.finditer(r'\["([^"]+)",(\d),"((?:[^"\\]|\\.)*)",(?:H\+"([^"]*)"|P\+"([^"]*)"|"([^"]*)")(?:,\{t:"[^"]*", id:"[^"]*"\})?\]', line):
         url = (H + im[4]) if im[4] is not None else (H + 'proposal/' + im[5]) if im[5] is not None else (im[6] or '')
         ITEMS.append(dict(name=im[1], sun=cur, line=unq(im[3]), url=url))
 rm = re.search(r'const RIPE = (\{[\s\S]*?\});', JB)
