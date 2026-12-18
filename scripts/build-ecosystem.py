@@ -55,7 +55,7 @@ SYSTEMS = {'pscale mod', 'schematics', 'letterbox', 'shell indexes', 'loom', 'ha
            '24-hour network', 'availability', 'power-with', 'Y-ray', 'relay', 'game arcade', 'Nomad', 'game ecology',
            'interplug', 'character block', 'visual consistency', 'the decision block'}
 ITEM_FAM = {'value weighting': 'value-weightings', 'LERO network': 'leros-on-the-commons'}
-ITEM_ID = {'pscale blocks': 'pscale-block', 'the constellation': 'constellation', 'the glass wall': 'the-glass-wall',
+ITEM_ID = {'pscale blocks': 'pscale-block', 'the constellation': 'constellation', 'the glass wall': 'the-glass-wall', 'Glass 2': 'glass',
            'How are you listening?': 'listening', 'XQ, by trying it': 'xq', 'Verso': 'verso', 'RC app': 'rc-app',
            'Sundial House': 'sundial-house', 'Fotronic 3D': 'fotronic-3d', 'state-status': 'state-status'}
 ITEM_TITLE = {'pscale blocks': 'The pscale block', 'the constellation': 'The constellation of the maths',
@@ -153,11 +153,12 @@ PLACEHOLDER = dict(id='spine-mirror-tree', t='Spine, mirror, tree', g='verso-con
                    d="A spine, each hand's own mirror at the same addresses, and a tree read across them: the shape the LLM clerk, "
                      "the Convo and the mirror stand on. It has no proposal of its own yet; the idea stands in the four strata, "
                      "at chemistry.", u=H + 'pscale-strata')
-# pages that are no family, each placed by hand beside the cards it belongs with (glass.1, 18 December 2026, at David's
-# word of Glass 2: 'It goes alongside the eye, the magic eye and iris … also linked to explainers and walkthroughs')
-PAGES = [dict(id='glass', t='Glass 2', g='small-products', r='K', fam='', ph='experiment',
-              d="A talk walked the way a block is walked: nine slides of nine pages each, laid out like a keypad and wrapping "
-                "like a torus, from one person's full day to many minds at once.", u=H + 'glass')]
+# pages that are no family and not on the jungle beach yet, each placed by hand beside the cards it belongs with
+# (glass.1, 18 December 2026); Glass 2 stood here until David's 'add glass to the jungle beach' the same evening, and is an
+# item there now, beside Iris, its phase word kept below
+PAGES = []
+# the phase word of an item that is no family (Glass 2: David, 18 December 2026, 'it is an experiment')
+ITEM_PH = {'Glass 2': 'experiment'}
 # links David drew in words that no block makes yet (15 December 2026; Glass 2's two on 18 December 2026: to Iris, at his
 # word, and to the four strata, the explainer its nine slides climb)
 HAND = [('llm-clerk', 'spine-mirror-tree'), ('greeting-system', 'the-sea'), ('glass', 'iris'), ('glass', 'pscale-strata')]
@@ -204,7 +205,7 @@ for it in ITEMS:
     rp = RIPE.get(sun)
     add(dict(id=ITEM_ID.get(name) or fam or slug(name), t=ITEM_TITLE.get(name) or (name if name.startswith('pscale') else name[:1].upper() + name[1:]),
              r='C' if name in CENTRE else 'T' if name in SYSTEMS else 'K', p=SUNS[sun]['p'], g=sun, fam=fam,
-             ph=phase_word(r.get('phase', '')), d=it['line'] or (first_line(r['root']) if r else SUNS[sun]['line']),
+             ph=phase_word(r.get('phase', '')) or ITEM_PH.get(name, ''), d=it['line'] or (first_line(r['root']) if r else SUNS[sun]['line']),
              u=it['url'] or r.get('page') or (H + 'proposal/' + fam if fam else ''),
              a=(H + 'proposal/' + fam) if fam and r.get('phase') else '', jb=1,
              ripe=1 if (rp is True or (isinstance(rp, list) and name in rp)) else 0))
