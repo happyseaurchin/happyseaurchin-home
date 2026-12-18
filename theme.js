@@ -1713,6 +1713,10 @@
     /* keel's navigator: any block walked on two axes, Iris and Magic Eye, and at page size the site's own pages framed
      * like a browser; every place in it a link, /eye/<block>/<address> (pool:weft 526, lane eye.1, 16 Nov 2026) */
     ['eye',         'the eye'],
+    /* David's Glass 2: a talk walked as a block is walked, nine slides of nine pages wrapping like a torus, beside the eye
+     * (lane glass.1, 18 Dec 2026, at his word: 'It goes alongside the eye, the magic eye and iris … Is there another listing
+     * where it needs to be so I can find it relatively easily?') */
+    ['glass',       'Glass 2'],
     /* the earth as the beach holds it, on the sphere, and every hand's now by how lately it was voiced: a person's glances
      * until 11 Dec 2026, into the site's list then for every view at David's word (lane sweep.1); /recency opens on the
      * now family, everyone's */
@@ -1790,7 +1794,9 @@
     /* at David's word of 14 Dec 2026 (pool:weft 1263): 'so I can easily find them' */
     '3-step-startup': 'standard',
     /* at David's word of 17 Dec 2026 (lane engage.1): 'pages I can send people' */
-    'ai-upgrade': 'standard'
+    'ai-upgrade': 'standard',
+    /* at David's word of 18 Dec 2026 (lane glass.1): 'so I can find it relatively easily' */
+    glass: 'standard'
   };
   /* the two doors after the list's rule carry their views too: the mirror from standard (David's list), the tables in full */
   var SITE_AFTER = [['the mirror ↗', 'https://mirror.onen.ai/', 'standard'], ['the tables', '/rpg', 'full']];

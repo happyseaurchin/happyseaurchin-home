@@ -152,8 +152,14 @@ PLACEHOLDER = dict(id='spine-mirror-tree', t='Spine, mirror, tree', g='verso-con
                    d="A spine, each hand's own mirror at the same addresses, and a tree read across them: the shape the LLM clerk, "
                      "the Convo and the mirror stand on. It has no proposal of its own yet; the idea stands in the four strata, "
                      "at chemistry.", u=H + 'pscale-strata')
-# links David drew in words that no block makes yet (15 December 2026)
-HAND = [('llm-clerk', 'spine-mirror-tree'), ('greeting-system', 'the-sea')]
+# pages that are no family, each placed by hand beside the cards it belongs with (glass.1, 18 December 2026, at David's
+# word of Glass 2: 'It goes alongside the eye, the magic eye and iris … also linked to explainers and walkthroughs')
+PAGES = [dict(id='glass', t='Glass 2', g='small-products', r='K', fam='', ph='experiment',
+              d="A talk walked the way a block is walked: nine slides of nine pages each, laid out like a keypad and wrapping "
+                "like a torus, from one person's full day to many minds at once.", u=H + 'glass')]
+# links David drew in words that no block makes yet (15 December 2026; Glass 2's two on 18 December 2026: to Iris, at his
+# word, and to the four strata, the explainer its nine slides climb)
+HAND = [('llm-clerk', 'spine-mirror-tree'), ('greeting-system', 'the-sea'), ('glass', 'iris'), ('glass', 'pscale-strata')]
 
 
 def phase_word(ph):
@@ -208,6 +214,8 @@ for fam, (title, sun, ring) in NEW.items():
              d=first_line(r['root']), u=page or (H + 'proposal/' + fam),
              a=(H + 'proposal/' + fam) if page and r.get('phase') else '', jb=0, ripe=0))
 add(dict(PLACEHOLDER, p=SUNS['verso-convo']['p'], a='', jb=0, ripe=0))
+for pg in PAGES:
+    add(dict(pg, p=SUNS[pg['g']]['p'], a='', jb=0, ripe=0))
 for n in nodes:  # a plain page that is the page itself is said once
     if n['a'] == n['u']:
         n['a'] = ''
