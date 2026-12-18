@@ -247,7 +247,8 @@ Four sheets have new versions since the afternoon of 18 December 2026, and the R
 The base piece is named *Pscale Beach* since the evening of 18 December 2026, at David's word in chat with weft (lane two-pager-growth.1): "Rename the core to Pscale Beach." Its sheet had been renamed *The pscale beach* that afternoon (above), and the piece now carries the name too: on the bar, its card, the list, the tour and the page's description ("nestled round the maths at their heart: Pscale Beach, the AI Upgrade, …"). It still sits at "The base".
 - **The id stays `core`**, so `#core`, the ecosystem's links to it and the *jungle-beach#core* printed on the sheets all still land.
 - **The ecosystem constellation** reads its pieces from this page, and its `data.json` was read again the same evening, so it names Pscale Beach too (`ecosystem-index.md`).
-- The canvas the sheets are made in names its page *Pscale Beach · The pscale beach*.
+- **The sheet** is titled *Pscale Beach* too since later that evening, at David's word: "Yes, retitle the sheet Pscale Beach too." Its new file, *Pscale Beach.pdf*, stands in the folder, and *The pscale beach* is in its Archive, renamed ", earlier". A sheet is found by its title, so the core's `two` carries *Pscale Beach* and the new file's id.
+- The canvas the sheets are made in names its page *Pscale Beach*.
 
 ## Glass 2, and Find (18 December 2026, at David's word)
 
@@ -261,7 +262,7 @@ At David's word in chat with weft (lane glass.1): "add glass to the jungle beach
 - *The whole* steps left of the button (104 from the right on a laptop, 66 on a phone), and on a phone the header is narrowed to clear it.
 - The `?stage` band hides the button, as it hides the bar.
 
-Checked in headless Chromium with WebGL on SwiftShader at 1280 by 800 and 390 by 844: 'glass' brings Glass 2 first of four and Enter opens Small products with its line and *Open its page ↗* to `/glass`; 'verso' brings the sun Verso and Convo, then the item Verso, then the piece Relational; the arrows do not move the tour while the sheet is open; / opens it and Escape closes it; no script error (the one failed request is `/api/two-pagers`, a Vercel function the local server does not run). `jungle-beach.html` 95,968 bytes, `92dfdb5b…39976699`.
+Checked in headless Chromium with WebGL on SwiftShader at 1280 by 800 and 390 by 844: 'glass' brings Glass 2 first of four and Enter opens Small products with its line and *Open its page ↗* to `/glass`; 'verso' brings the sun Verso and Convo, then the item Verso, then the piece Relational; the arrows do not move the tour while the sheet is open; / opens it and Escape closes it; no script error (the one failed request is `/api/two-pagers`, a Vercel function the local server does not run). `jungle-beach.html` 95,964 bytes, `2953af52…57b7c30d`, with the base's sheet titled Pscale Beach beside it (#1086).
 
 ## The way across (16 December 2026, lane ecosystem-constellation.1)
 
@@ -400,6 +401,14 @@ weft has not seen it on a real phone or a real GPU.
 With Pscale Beach (18 December 2026), in headless Chromium with WebGL2:
 - **The name.** At 1440 by 900 and 390 by 844 the bar, `#core`'s card and the list name Pscale Beach, and "The core" stands nowhere on the page; `#core` opens it, and its *Two-pager ↗* still opens *The pscale beach*.
 - **The bar**, measured at every 10px from 600 to 900 and at nine more widths from 320 to 1440, takes as many rows as it did with "The core" everywhere but two narrow ranges, about 770 to 780 and 870 to 880 wide, where the longer name takes the colours to one more row, Maths on a row of its own. Below 600 the colours scroll in one row, as before.
+- No script errors.
+
+weft has not seen it on a real phone or a real GPU.
+
+With the sheet retitled Pscale Beach (18 December 2026), in headless Chromium with WebGL2 at 1440 by 900 and 390 by 844:
+- **The card.** `#core`'s *Two-pager ↗* opens *Pscale Beach.pdf* by its id, named "Two-pager: Pscale Beach" for screen readers, and the list carries it.
+- **The lookup**, handed the folder as it stands, keeps that file for the key "pscale beach"; "The pscale beach" stands nowhere on the page.
+- **The constellation's** data names the sheet Pscale Beach with the same id.
 - No script errors.
 
 weft has not seen it on a real phone or a real GPU.
