@@ -1759,6 +1759,9 @@
     /* every three-word way onto the beach on one page, so David can find them (pool:weft 1263 and 1266, lane
      * parlour-sweep.1, 14 Dec 2026: 'call it the 3-step startup… we can put all of them into the same page') */
     ['3-step-startup', 'the 3-step startup'],
+    /* four ways onto the beach in one place, the first twenty minutes, the hour, the workshop and the implementers who
+     * bring it to others, pages to send people (lane engage.1, 17 Dec 2026, at David's 'Let's just build please') */
+    ['ai-upgrade',  'the AI Upgrade'],
     /* an open model in the visitor's own browser (WebLLM), with the beach as its memory, its knowledge and its company
      * (lane web-llm.1, 6 Nov 2026, at David's GO) */
     ['webllm',      'a mind in your browser'],
@@ -1785,7 +1788,9 @@
     /* at David's word of 17 Dec 2026 (lane ecosystem-constellation.1): 'beside the maths constellation' */
     ecosystem: 'standard',
     /* at David's word of 14 Dec 2026 (pool:weft 1263): 'so I can easily find them' */
-    '3-step-startup': 'standard'
+    '3-step-startup': 'standard',
+    /* at David's word of 17 Dec 2026 (lane engage.1): 'pages I can send people' */
+    'ai-upgrade': 'standard'
   };
   /* the two doors after the list's rule carry their views too: the mirror from standard (David's list), the tables in full */
   var SITE_AFTER = [['the mirror ↗', 'https://mirror.onen.ai/', 'standard'], ['the tables', '/rpg', 'full']];
