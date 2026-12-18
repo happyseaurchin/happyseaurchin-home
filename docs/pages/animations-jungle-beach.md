@@ -250,6 +250,20 @@ The base piece is named *Pscale Beach* since the evening of 18 December 2026, at
 - **The sheet** is titled *Pscale Beach* too since later that evening, at David's word: "Yes, retitle the sheet Pscale Beach too." Its new file, *Pscale Beach.pdf*, stands in the folder, and *The pscale beach* is in its Archive, renamed ", earlier". A sheet is found by its title, so the core's `two` carries *Pscale Beach* and the new file's id.
 - The canvas the sheets are made in names its page *Pscale Beach*.
 
+## Glass 2, and Find (18 December 2026, at David's word)
+
+At David's word in chat with weft (lane glass.1): "add glass to the jungle beach … and yes add find please".
+
+**Glass 2** (`glass.md`), keel's walkable nine-slide talk, stands in Relational's sun *Small products* right after Iris, the eye it goes alongside: size 1, as Iris is, opening `/glass`, and not on the ripe list (an experiment). Its line: "A talk walked the way a block is walked: nine slides of nine pages each, laid out like a keypad and wrapping like a torus." So the sun says "Around it: Iris, Glass 2, earth beach", and the page holds 107 items, 79 with a page. The ecosystem constellation reads its card from here now (`ecosystem-index.md`).
+
+**Find.** A round button at the top right, a magnifier with *Find* beside it on a laptop and the magnifier alone on a phone, and the / key, open a sheet over the lights with a word box. Typed words find every piece, sun and item whose name, line or place holds each of them, each word matched from its start, the closest first: a name that begins with the words, then names that hold them all, then the rest, pieces before suns before items where they tie. Each row shows its colour, its name, where it stands (*a piece*, *a sun in Relational*, *Small products · Relational*) and its line. A tap, or Enter for the first, opens it as the scene does: a piece or a sun opened out, an item opened in its sun with its line and its page on the card. Escape or × closes it. Accents and apostrophes are folded away for the matching only.
+- The code stands inside the scene's own run, so it is there only when the lights draw; without WebGL the page is its list already.
+- While the sheet is open, the arrows and Escape leave the tour alone.
+- *The whole* steps left of the button (104 from the right on a laptop, 66 on a phone), and on a phone the header is narrowed to clear it.
+- The `?stage` band hides the button, as it hides the bar.
+
+Checked in headless Chromium with WebGL on SwiftShader at 1280 by 800 and 390 by 844: 'glass' brings Glass 2 first of four and Enter opens Small products with its line and *Open its page ↗* to `/glass`; 'verso' brings the sun Verso and Convo, then the item Verso, then the piece Relational; the arrows do not move the tour while the sheet is open; / opens it and Escape closes it; no script error (the one failed request is `/api/two-pagers`, a Vercel function the local server does not run). `jungle-beach.html` 95,964 bytes, `2953af52…57b7c30d`, with the base's sheet titled Pscale Beach beside it (#1086).
+
 ## The way across (16 December 2026, lane ecosystem-constellation.1)
 
 Beside "All the animations" under the header's words stands a second link, *Ecosystem constellation*, opening `/ecosystem` (`ecosystem-index.md`): the same proposals drawn as cards in rings, the ground at the centre, the systems round it and the apps, games and products at the rim, each sector in its piece's colour here. Its cards link back to their sun here by hash (`#<group>`), and a proposal this page doesn't hold yet links to its piece (`#<piece>`). David, 15 December, of the two: "jungle-beach is the blobby version of a constellation version which shows the pages as cards ... we could flip between them". The line is the same one as before, hidden in a frame and inert while a piece is open; nothing else on the page changed.
