@@ -182,7 +182,7 @@ export function thingOf(name, lawBlock, law) {
   // WHERE A MAKER WRITES (the maker's side of /ticket): the ticket line where it stands, else the next free place
   // beneath the money line; and where no money line stands, the place one would take (a free first digit, else the
   // next beneath the last)
-  const out = { name, makers: L.makers, support: L.support ? addressOf(L.support) : null, own: !!own,
+  const out = { name, about: aboutOf(lawBlock), makers: L.makers, support: L.support ? addressOf(L.support) : null, own: !!own,
     place: own ? own.at : L.support ? freeBeneath(lawBlock, L.support) : null, supportPlace: L.support ? null : freeBeneath(lawBlock, '') };
   if (!L.makers.length) return { ...out, ticket: null, cup: null, why: name + '\'s law names no makers yet: a thing takes money once it names who made it' };
   // A CUP OF IT (ways:tickets 2.17): where its law names a cup ticket, 'cup ticket: £10 a cup', the price of making one
@@ -212,6 +212,13 @@ export function entryOf(name, keeper, log, law, now = new Date()) {
   const out = { cup: name, title: T.title || name, final: new Date(T.final).toISOString(), until,
     ticketDays: Math.max(1, Math.ceil((Date.parse(until + 'T23:59:59Z') - t) / 864e5)), ticketPrices: pence > 0 ? [pence] : [], machine: law.machine };
   return pence > 0 ? out : { ...out, why: 'the ' + name + ' cup asks no entry' };
+}
+/* what a thing is, in its law's opening words, 'THE LAW of <name> — <what it is>: …', for the line the door adds to its
+ * maker's list (made:<maker>, read by /tickets); none where the law opens otherwise */
+function aboutOf(block) {
+  const t = typeof block === 'string' ? block : block && typeof block._ === 'string' ? block._ : '';
+  const m = /^[^—]{0,120}—\s*([^:.;—]{3,160})/.exec(t);
+  return m ? m[1].trim() : '';
 }
 function freeBeneath(block, path) {
   let n = block;

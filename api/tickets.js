@@ -7,7 +7,9 @@
  *     cup, own, setBy, setOn, why, place, supportPlace }] }] }
  *
  * A handle's things are the ones on its own lists, the lists a maker already keeps under their own key: games:<handle>
- * (one line a game, ways:game-plug 1.46) and proposed:<handle> (one line a proposal), each line '<name> — what it is'. Each
+ * (one line a game, ways:game-plug 1.46), proposed:<handle> (one line a proposal) and made:<handle> (one line anything
+ * else a maker sells a ticket for, a session or an experience, which the door lists as its maker sets its ticket), each
+ * line '<name> — what it is'. Each
  * thing is then read as the engine reads it (api/engine.js thingOf): its makers, its ticket (its own line in its law,
  * else the beach's terms once its makers are named, else none and why), who set the line and when ('— set by <handle>,
  * <date>'), and the places a maker writes. Nothing is indexed or kept: the lists and the laws are the record, read
@@ -19,7 +21,7 @@ const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
 const HANDLE = /^[A-Za-z0-9_-]{1,32}$/;
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MOST_HANDLES = 6, MOST_THINGS = 40;
-const LISTS = [['games', 'game'], ['proposed', 'proposal']];
+const LISTS = [['games', 'game'], ['proposed', 'proposal'], ['made', 'thing']];
 
 async function readBlock(name) {
   for (let i = 0; i < 3; i++) {
@@ -63,7 +65,7 @@ export async function ticketsOf(handles) {
   let law = lawOf(await readBlock('function:financial-engine'));
   if (law.switchBlock) law = switchOf(await readBlock(law.switchBlock), law);
   const lists = await Promise.all(handles.map((h) => Promise.all(LISTS.map(([role, kind]) => readBlock(`${role}:${h}`).then((b) => thingsOnList(b, kind))))));
-  const mine = lists.map((two) => two.flat().slice(0, MOST_THINGS));
+  const mine = lists.map((three) => three.flat().filter((t, i, all) => all.findIndex((o) => o.name === t.name) === i).slice(0, MOST_THINGS));
   const names = [...new Set(mine.flat().map((t) => t.name))].filter((n) => NAME.test(n)).slice(0, MOST_THINGS * 2);
   const laws = await Promise.all(names.map((n) => readBlock('function:' + n)));
   const read = Object.fromEntries(names.map((n, i) => {
