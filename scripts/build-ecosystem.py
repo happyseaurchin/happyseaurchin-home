@@ -8,9 +8,9 @@ every family on beach.happyseaurchin.com with its phase, its page, the families 
 shares. Beside it this reads, from this repo: the jungle beach's pieces, suns, items and ripe list
 (animations/jungle-beach.html), the constellation of the maths' stills (constellation/imgs.js) and the
 site's share stills (animations/*.jpg). It writes ecosystem/data.json, and cuts each still it has no copy
-of yet to 380 by 200 in ecosystem/stills/ (macOS sips). Where each proposal stands, its ring and its sun,
-is a first reading kept in the tables below: move one there and run this again."""
-import json, re, os, sys, base64, subprocess, collections
+of yet to 380 by 200 in ecosystem/stills/ (macOS sips, or Pillow where there is no sips). Where each proposal
+stands, its ring and its sun, is a first reading kept in the tables below: move one there and run this again."""
+import json, re, os, sys, base64, subprocess, collections, shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'ecosystem')
@@ -137,6 +137,14 @@ NEW = {
  'us-them-separator': ('The us–them separator', 'xq', 'K'),
  'verso-schematic': ("Verso's schematic", 'verso-convo', 'T'),
  'web-llm': ('The beach for WebLLM', 'pocket-beach', 'K'),
+ # made after the snapshot of 15 December, placed on 18 December 2026 (ecosystem-constellation.2)
+ 'bodhi-through-fulcrum': ('Bodhi through Fulcrum', 'xq', 'K'),
+ 'leros-phase-five': ('LEROs, phase five', 'recovery', 'K'),
+ 'room-to-century': ('From this room to the century', 'silo-buster', 'K'),
+ 'shape-of-seeing': ('The shape of seeing', 'small-products', 'K'),
+ 'strategy-directions': ('The third strategy hour', 'garden', 'K'),
+ 'ticket-choices': ('Ticket choices', 'shore', 'T'),
+ 'what-lights-up': ('What lights up', 'xq', 'K'),
  # laws that many proposals stand on, with no phase of their own
  'now': ('Now', 'first-contact', 'T'),
  'genus-one': ('Genus-one, the pulse agent', 'first-contact', 'T'),
@@ -147,7 +155,10 @@ NEW = {
 # a law beside its proposal is drawn as one card; the plex's five rungs as the plex
 MERGE = {'thread': 'threads', 'arcade': 'game-arcade', 'string': 'the-string', 'convo': 'convo-app', 'one-eye': 'iris',
          'plex-0': 'plex', 'plex-1': 'plex', 'plex-2': 'plex', 'plex-3': 'plex', 'plex-4': 'plex'}
-PAGE = {'tango': H + 'proposal/tango'}   # a page its law names that the site doesn't serve (checked 16 December 2026)
+PAGE = {'tango': H + 'proposal/tango',   # a page its law names that the site doesn't serve (checked 16 December 2026)
+        # a crafted page the site serves that its law doesn't name yet (18 December 2026): its law's 6 still names the
+        # plain page, which the card then keeps beside it
+        'room-to-century': H + 'room-to-century'}
 HUBS = {'threads', 'now'}        # named by so many that their lines show only when chosen
 PLACEHOLDER = dict(id='spine-mirror-tree', t='Spine, mirror, tree', g='verso-convo', r='T', fam='', ph='not yet a proposal',
                    d="A spine, each hand's own mirror at the same addresses, and a tree read across them: the shape the LLM clerk, "
@@ -256,6 +267,16 @@ os.makedirs(os.path.join(OUT, 'stills'), exist_ok=True)
 
 
 def cut(src, dst):
+    """The widest 1.9:1 frame at the still's centre, at 380 by 200, JPEG at 72: macOS sips, or Pillow where
+    there is no sips (a Linux seat, 18 December 2026)."""
+    if not shutil.which('sips'):
+        from PIL import Image
+        im = Image.open(src).convert('RGB')
+        w, h = im.size
+        cw, ch = (w, round(w / 1.9)) if w / h < 1.9 else (round(h * 1.9), h)
+        x, y = (w - cw) // 2, (h - ch) // 2
+        im.crop((x, y, x + cw, y + ch)).resize((380, 200), Image.LANCZOS).save(dst, 'JPEG', quality=72)
+        return
     w, h = [int(x) for x in re.findall(r'pixel(?:Width|Height): (\d+)', subprocess.run(
         ['sips', '-g', 'pixelWidth', '-g', 'pixelHeight', src], capture_output=True, text=True).stdout)]
     cw, ch = (w, round(w / 1.9)) if w / h < 1.9 else (round(h * 1.9), h)
@@ -295,3 +316,7 @@ json.dump(dict(made=made, pieces=PIECES, suns=SUNS, nodes=nodes, edges=edges),
 c = collections.Counter(n['r'] for n in nodes)
 print(f"{len(nodes)} cards: {c['C']} at the centre, {c['T']} systems, {c['K']} at the rim; "
       f"{sum(n['img'] for n in nodes)} with a picture; {len(edges)} lines {dict(collections.Counter(e[2] for e in edges))}; read {made}")
+# a family whose law names its kind (function:proposal 7) and that stands nowhere: give it a line in NEW
+unplaced = sorted(f for f, r in FAM.items() if r.get('phase') and f not in f2n)
+if unplaced:
+    print(f"{len(unplaced)} families name their kind and stand nowhere yet (give each a line in NEW):", ', '.join(unplaced))
