@@ -31,3 +31,9 @@ Four showcase pieces also gain their claude.ai versions on their cards as extra 
 - the Q-moment's nested tori: `nested-tori-interactive`.
 
 So every artifact the awareness-functions catalogue linked is reachable from the map. The changes are in `D` and `constellation.json` alike (53,172 bytes, `bd5cd03d…6a915edb`; `index.html` 88,087 bytes, `d9ea0c3a…c6fee2b7`, nothing in it changed beyond `D`): 94 pieces and 261 links. Checked in headless Chromium at 1280 dark and 390 light. The map draws, with no script error and nothing wider than the screen, and all 71 pictures load. `#nested-tori-90`, `#four-fold-spiral`, `#em-particle-field` and `#xq-four-fold` open their cards, each with its new links.
+
+And on 18 December 2026 one more, the 72nd picture (lane glass.1, at David's word putting up Glass 2, `glass.md`: 'It needs to be added to the constellations'): *Glass 2*, a piece in Branching and choosing beside Iris, toward Verso, opening `/glass`. Its picture is the torus from its start screen, cut the same way, 380 by 200 at the others' JPEG quality (80), and appended after them (1,007,609 bytes, `7a9fa2b0…19e46285`). Its five links:
+- four added here: Iris (the eye rebuilt on a torus, at David's word: 'It goes alongside the eye, the magic eye and iris'), time nesting (each block setting its pscale 0 at the size its people live at), and the decision block and the run-up (the two its seventh slide holds back by name);
+- one true structure, the torus it wraps on.
+
+In `D` and `constellation.json` alike (53,812 bytes, `cc59f700…9d3e67a1`; `index.html` 88,581 bytes, `a9e6b282…9c36e9a0`, nothing in it changed beyond `D`): 95 pieces and 266 links. Checked in headless Chromium at 1280 by 800 and 390 by 844: `#glass` opens its card (Toward Verso · Branching and choosing · 18 Dec 2026, *Open the page*, its five links), its picture drawn, no script error.
