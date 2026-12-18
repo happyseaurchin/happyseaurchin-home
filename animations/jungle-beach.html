@@ -409,7 +409,10 @@ G.forEach(g => { const r = RIPE[g.id], main = g.B.filter(b => b.sz === 3);
 PIECES.forEach(p => { p.rp = p.gs.some(g => g.rp > 0); });
 
 // a piece's two-pager, opened in a new tab: on its card, and in the list below
+// each sheet is known by its key, its title as /api/two-pagers keys a file's name: keep the two the same (18 December 2026)
+const sheetKey = s => String(s).toLowerCase().replace(/\.pdf$/, "").replace(/\s*\(\d+\)$/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const twoLink = p => { const a = mk("a", "two", "Two-pager ↗"); a.href = "https://drive.google.com/file/d/" + p.two.id + "/view"; a.target = "_blank"; a.rel = "noopener";
+  a.dataset.two = sheetKey(p.two.t);
   a.title = p.two.t + ", a PDF"; a.setAttribute("aria-label", "Two-pager: " + p.two.t + ", a PDF on Google Drive"); return a; };
 // a sun with two-pagers of its own names each, quietly at the end of its card's first line (17 December 2026)
 const twoNamed = (w, label) => { const a = twoLink({two: w}); a.textContent = (label || w.t) + " ↗"; return a; };
@@ -422,6 +425,16 @@ PIECES.forEach(p => { const s = mk("section"); s.append(mk("h2", "", p.t), mk("p
   p.gs.forEach(g => { s.append(mk("h3", "", g.t), mk("p", "", g.b)); if (g.two) { const q = mk("p"); g.two.forEach(w => q.append(twoNamed(w), tx(" "))); s.append(q); } const u = mk("ul");
     g.B.forEach(b => { const li = mk("li", "", b.name + (b.line ? ": " + b.line : "")); if (b.rp) li.append(mk("span", "rpn", " Ripe now.")); u.append(li); }); s.append(u); });
   list.append(s); });
+
+// the sheets found in their Drive folder by name (David, 18 December 2026: "Yes, build the folder lookup"): /api/two-pagers
+// reads the folder's own list, so a new version put in under the old file's name is the one opened, with no change here.
+// The ids above stand until it answers, and wherever it can't be read or names no such sheet.
+if (!document.documentElement.classList.contains("stage")) fetch("/api/two-pagers").then(r => r.ok ? r.json() : null).then(d => {
+  const sh = d && d.sheets, ok = k => sh && Object.prototype.hasOwnProperty.call(sh, k) && /^[\w-]{20,80}$/.test(sh[k] && sh[k].id) ? sh[k].id : "";
+  if (!sh) return;
+  [...PIECES.map(p => p.two), ...G.flatMap(g => [...(g.two || []), ...g.B.map(b => b.two)])].forEach(w => { const id = w && ok(sheetKey(w.t)); if (id) w.id = id; });
+  document.querySelectorAll("a[data-two]").forEach(a => { const id = ok(a.dataset.two); if (id) a.href = "https://drive.google.com/file/d/" + id + "/view"; });
+}).catch(() => {});
 
 let mode = "all", curP = -1, curG = -1, sel = -1, spreadP = -1;
 let ready = /[?&]ready(&|=|$)/.test(location.search);   // ?ready opens the page with Ready on
