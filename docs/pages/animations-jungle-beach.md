@@ -222,6 +222,26 @@ Since 18 December 2026 the page finds each sheet in its Drive folder by the file
 
 **The one risk.** The list is Google's embeddable view of a shared folder, a page Google doesn't document. If it changes, the function answers 502 and the page quietly keeps the ids it carries. A sheet changed after that day would then open its old version until someone looks. `https://happyseaurchin.com/api/two-pagers` shows at once whether the folder reads.
 
+## The pscale beach, and Nomad RPG (18 December 2026, at David's word)
+
+Four sheets have new versions since the afternoon of 18 December 2026, and the RPG has a sheet of its own, at David's word in chat with weft (lane two-pager-growth.1): "add Matthew Bushell as individual to core (pscale block etc -- i think it should be renamed to pscale beach), convo, arcade, you AI upgraded", "a separate two-pager on Nomad RPG", and "Yes to rename the core card on the beach and add links to Nomad RPG and you may have to change some other text which emphasised Onen."
+
+**The sheets.** Each new file stands in *Beach 2-pagers, next phase* under its name, open to anyone with the link, and each old one is in the folder's *Archive*, renamed ", earlier" (the core's "The pscale block and the beach, 18 December"), and still opens. The ids in `PIECES` are today's files:
+- **The core**: its sheet renamed *The pscale beach*, with Matthew Bushell among the key people. A sheet is found by its title, so the core's `two` carries the new title; the piece itself is still *The core*.
+- **AI Upgrade**: *Your AI, upgraded*; **Relational**: *Convo*. Each with Matthew Bushell among the key people, its back column compressed.
+- **Games and the RPG**: *The arcade*, now led by its own games (Delve, lobbies, teams and cups, chess next), the RPG handed to its own sheet.
+
+**Nomad RPG.** A new sheet in the same folder: Onen, played in words in David's world of Urb, run by the Nomad system, its doors (mirror.onen.ai and the pages), Orik's Backpack as the socket for small games, pictures of play, and what it can grow into.
+- **The RPG's two suns** each name *Nomad RPG ↗* at the end of their card's first line, as Real estate names its two: Onen RPG and Game ecology.
+- **Three notes** carry it as *Two-pager ↗*: *Onen RPG* and *Nomad* on Onen's card, and *game ecology*, after its *Open its page ↗*. The sheet is the fifth field of each item's row, and `two` on each group.
+- **The list** carries it under both suns' words. The piece's own card still opens *The arcade*.
+
+**The words that leaned on Onen.** With the arcade led by its own games and the RPG on a sheet of its own, the page no longer calls Onen the world everything plugs into, and Nomad is its rules: the socket is the game ecology's, where what a character carries opens a game.
+- The games' words were "The arcade, where any game made with an AI plugs into the beach: Flock World for groups playing live, and the light-cycle family of Coil and Fotronic. Beside them the RPG: Onen, the world everything can plug into, with its drop-in and voice play, and the game ecology of small games played inside the story." They are "The arcade, where any game made with an AI plugs into the beach and plays on phones, with lobbies, teams and cups: Delve, Riposte, Football and Tank among eighteen, Flock World for groups playing live, and the light-cycle family of Coil and Fotronic. Beside them the RPG, with a sheet of its own: Onen, played in words and resolved by Nomad, and the game ecology of small games played inside the story."
+- Onen's line was "The world everything plugs into."; it is "Onen in Urb, played in words."
+- Onen's words were "Onen, the role-playing world everything can plug into. A drop-in link lands a newcomer in a scene already under way with a ready-made character, voice play lets people play by speaking, and Nomad is the socket the smaller games plug in through." They are "Onen, the role-playing game played in words in David's world of Urb, at mirror.onen.ai or through any AI. A drop-in link lands a newcomer in a scene already under way, voice play lets people play by speaking, and Nomad decides what happens from a character's force, the place and luck."
+- Nomad's line was "The socket the smaller games plug into the RPG through."; it is "The rules that decide what happens: a character's force, the place and luck, read into seven bands."
+
 ## The way across (16 December 2026, lane ecosystem-constellation.1)
 
 Beside "All the animations" under the header's words stands a second link, *Ecosystem constellation*, opening `/ecosystem` (`ecosystem-index.md`): the same proposals drawn as cards in rings, the ground at the centre, the systems round it and the apps, games and products at the rim, each sector in its piece's colour here. Its cards link back to their sun here by hash (`#<group>`), and a proposal this page doesn't hold yet links to its piece (`#<piece>`). David, 15 December, of the two: "jungle-beach is the blobby version of a constellation version which shows the pages as cards ... we could flip between them". The line is the same one as before, hidden in a frame and inert while a piece is open; nothing else on the page changed.
@@ -344,5 +364,14 @@ With the sheets found by name (18 December 2026), in headless Chromium with WebG
 - **`?stage`** makes no request.
 - No script errors in any.
 - **The function**, run here against Google: the nine PDFs in the folder by name, its Archive and Private folders left out. In made-up lists, a newer same-named PDF wins and " (1)" counts as the same name. "(superseded)" and a file that is not a PDF don't count. Anything but GET answers 405.
+
+weft has not seen it on a real phone or a real GPU.
+
+With The pscale beach and Nomad RPG (18 December 2026), in headless Chromium with WebGL2 at 1440 by 900 and 390 by 844:
+- **The suns.** `#onen` and `#game-ecology` each name *Nomad RPG ↗* on their card's first line, which holds it at both sizes. The notes of *Onen RPG*, *Nomad* and *game ecology* open it, *game ecology*'s keeping *Open its page ↗*. Onen's card reads its new words and none of the old.
+- **The pieces.** `#core`'s *Two-pager ↗* opens *The pscale beach*, named so for screen readers; `#games`, `#relational` and `#tech` open today's *The arcade*, *Convo* and *Your AI, upgraded*. The games' card reads its new words.
+- **The list** carries Nomad RPG, The pscale beach and the arcade, with no old id, no "The pscale block and the beach" and none of the old Onen words anywhere on the page.
+- **The lookup**, handed an answer with a stand-in id for "Nomad RPG.pdf": the sun's card and the list open the stand-in, so the sheet is found by its name.
+- No script errors beyond the lookup's own 404 where a static server has no function.
 
 weft has not seen it on a real phone or a real GPU.
