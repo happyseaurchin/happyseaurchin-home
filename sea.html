@@ -115,6 +115,11 @@
   .where .s{font-family:var(--mono);font-size:clamp(10.5px,1.9vmin,13px);letter-spacing:0.04em;color:var(--vapour-dim)}
   .with{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:clamp(11px,2vmin,13px);color:var(--vapour)}
   .with b{color:var(--foam);font-weight:700}
+  /* whoever brought you here, paid directly: their own ticket's door, beside their name (drawPay) */
+  .with{flex-wrap:wrap}
+  .with .pay{display:inline-flex;align-items:center;gap:5px;margin-left:2px;padding:3px 10px;border-radius:999px;border:1px solid rgba(var(--liquid-rgb),0.7);background:rgba(var(--liquid-rgb),0.14);color:var(--foam);text-decoration:none;white-space:nowrap}
+  .with .pay b{color:var(--foam)}
+  .with .pay:hover,.with .pay:focus-visible{background:rgba(var(--liquid-rgb),0.3)}
   .steps{flex:none;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:0}
   html.wo .steps{display:none}
   .steps button{width:clamp(42px,8vmin,56px);height:clamp(42px,8vmin,56px);flex:none;border-radius:50%;border:1px solid var(--line-strong);background:rgba(var(--well-rgb),0.45);color:var(--foam);font-size:clamp(15px,3vmin,22px);line-height:1;padding:0}
@@ -2077,7 +2082,28 @@ async function drawArrive(){
       (c.talk ? ', and your own AI can listen to the talk and grow your passport from what you say' : '') + '.';
   };
   paint(null);
-  if (c.with) paint(await passportOf(c.with));
+  if (c.with){ drawPay(c.with); paint(await passportOf(c.with)); }
+}
+/* paying whoever brought you here, before you meet or after (David, 18 Dec 2026: 'they can click on it and pay me £50
+   -- before or after my engagement with them'): the first of their tickets paid to them directly, read as /tickets
+   reads them, shown beside their name once the ticket machine says they can take money, and opening its door */
+async function drawPay(h){
+  if (S.who && S.who.toLowerCase() === h.toLowerCase()) return;
+  try {
+    const r = await (await fetch('/api/tickets?by=' + encodeURIComponent(h), { headers: { Accept: 'application/json' } })).json();
+    const law = r.law || {}, hand = (r.by || [])[0] || {};
+    const t = (hand.things || []).find(x => x.own && x.ticket && String(x.ticket.payee || '').toLowerCase() === h.toLowerCase() && !x.ticket.notOnSale && (x.ticket.ticketPrices || []).length);
+    if (!t) return;
+    const m = /^https:/.test(t.ticket.machine || '') ? t.ticket.machine : law.machineNamed;
+    const conn = await (await fetch(new URL(m).origin + '/connect/' + encodeURIComponent(h), { headers: { Accept: 'application/json' }, cache: 'no-store' })).json();
+    if (!conn || !conn.ready || !S.code || S.code.with !== h) return;
+    const p = t.ticket.ticketPrices[0], price = '£' + (p / 100).toLocaleString('en-GB', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
+    const a = document.createElement('a');
+    a.className = 'pay'; a.href = '/ticket?for=' + encodeURIComponent(t.name);
+    a.title = 'pay ' + h + ' directly for ' + (t.about || t.name) + (law.money === 'real' ? '' : ' (a test: nothing is charged)');
+    a.innerHTML = 'pay <b>' + esc(price) + '</b> · ' + esc(t.name.replace(/-/g, ' '));
+    $('with-chip').appendChild(a);
+  } catch(e){}
 }
 
 /* ── the low-word screen (ways:low-word on the beach): buttons first; the words behind 'show the words' under

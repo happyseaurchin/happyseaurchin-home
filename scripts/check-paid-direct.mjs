@@ -5,10 +5,13 @@
  * is not yet on sale; the money law's 'direct share' is the beach's fee on such a sale, else its beach share; the
  * machine the law names is carried even while money is a test, where a maker connects; and at the shore an IN line
  * closing '· paid direct to <maker> · beach £<fee>' is the thing's income, shared by nobody, its fee alone the beach's.
+ * And /tickets shows anything a maker sells a ticket for (David, 18 Dec 2026), its line in made:<maker> beside their
+ * games and proposals, the line the door adds as its ticket is set, its words from the law's own opening.
  *   node scripts/check-paid-direct.mjs
  * Exits 1 on any failure. */
 import { createRequire } from 'node:module';
-import { engineOf, ticketTerms, lawOf } from '../api/engine.js';
+import { engineOf, ticketTerms, lawOf, thingOf } from '../api/engine.js';
+import { ticketsOf } from '../api/tickets.js';
 const require = createRequire(import.meta.url);
 const weigh = require('../weigh.js');
 
@@ -30,6 +33,11 @@ const BLOCKS = {
     2: 'ticket: 7 days · £2 · paid to dee — set by ana, 2026-12-17' } },
   'function:plain': { _: 'THE LAW of plain.', 7: { _: 'SUPPORT — share what is paid for plain', 1: 'makers: ana',
     2: 'ticket: 7 days · £2 — set by ana, 2026-12-17' } },
+  'function:a-session': { _: 'THE LAW of a-session — an hour with ana: a session, booked with its ticket.', 7: { _: 'SUPPORT — share what is paid for a-session',
+    1: 'makers: ana', 2: 'ticket: 30 days · £50 · opens a seat · paid to ana — set by ana, 2026-12-18' } },
+  'games:ana': { _: 'THE LIST of ana\'s games', 1: { _: 'coil — snake in a torus · https://happyseaurchin.com/games/coil' } },
+  'made:ana': { _: 'The things this hand makes and sells a ticket for', 1: 'a-session — an hour with ana · https://happyseaurchin.com/ticket?for=a-session',
+    2: 'coil — listed here too by mistake · x' },
   'ledger:shore-tickets': { _: 'THE SHORE\'S LEDGER',
     1: { _: 'IN — £5 · from cai · for coil · held by cai · until 2027-01-16 · paid direct to ana · beach £0.25', 3: '2026-12-17T21:00:00Z' },
     2: { _: 'IN — £10 · from cai · for plain · held by cai · until 2026-12-24', 3: '2026-12-17T21:10:00Z' } },
@@ -77,6 +85,15 @@ ok('monthOf: in £15, of it £5 paid direct, the beach\'s share 5% of £10 and t
 ok('coverOf: what cai put in buys the beach\'s share of it, the fee where it was paid direct', weigh.coverOf(lines, 'cai', { share: 5 }) === 25 + 50);
 const tk = weigh.ticketsOf(lines, 'cai', { now: NOW });
 ok('ticketsOf: the ticket holds as any other, and says whom it paid', tk.length === 2 && tk.find((t) => t.for === 'coil').direct === 'ana' && tk.find((t) => t.for === 'plain').direct === '', tk);
+
+console.log('\n/tickets: anything a maker sells a ticket for, listed in made:<maker> beside their games and proposals');
+const tr = await ticketsOf(['ana']);
+const things = tr.by[0].things, sess = things.find((t) => t.name === 'a-session');
+ok('a thing on made:ana stands, a thing, paid to ana directly at its own price', sess && sess.kind === 'thing' && sess.ticket.payee === 'ana' && sess.ticket.ticketPrices.join() === '5000' && sess.own, sess);
+ok('…its line\'s words and its door kept as the list gives them', sess && sess.what === 'an hour with ana' && sess.page === 'https://happyseaurchin.com/ticket?for=a-session', sess);
+ok('a name on two of a maker\'s lists is one card, as its first list gives it', things.filter((t) => t.name === 'coil').length === 1 && things.find((t) => t.name === 'coil').kind === 'game', things.map((t) => t.name + ':' + t.kind));
+ok('the engine gives what a thing is from its law\'s opening words, for the line the door adds', thingOf('a-session', BLOCKS['function:a-session'], { ticketDays: 30, ticketPrices: [100], machine: 'test' }).about === 'an hour with ana');
+ok('…and none where the law opens otherwise', thingOf('x', { _: 'Operator for x.' }, {}).about === '');
 
 console.log(fails ? `\ncheck-paid-direct: ${fails} FAILED` : '\ncheck-paid-direct passed');
 process.exit(fails ? 1 : 0);

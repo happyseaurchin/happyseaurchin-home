@@ -382,6 +382,34 @@
       body: JSON.stringify({ block: 'function:' + THING, spindle: spindle, content: content, secret: key }) })
       .then(function(res){ return res.json().catch(function(){ return null; }).then(function(d){ if (!res.ok || (d && d.error)) throw new Error((d && (d.error || d.message)) || 'the beach answered ' + res.status); }); });
   }
+  /* LISTED BESIDE ITS MAKER'S OTHER THINGS: /tickets reads a maker's own lists, games:, proposed: and made:, so a
+     ticket set here for a thing on none of them adds its line to made:<maker>, under the maker's own key, as it is set */
+  var MADE = 'The things this hand makes and sells a ticket for that are neither a game nor a proposal, a session or an experience: one line a thing, \'<name> — what it is · its door\', added by the ticket door (/ticket) as its ticket is set, and read by /tickets beside games: and proposed:.';
+  function namesIn(b){
+    var out = [];
+    (function walk(n){
+      if (n == null) return;
+      var m = /^([a-z0-9][a-z0-9-]{0,63})\s+—/.exec(String(typeof n === 'string' ? n : typeof n._ === 'string' ? n._ : '').trim());
+      if (m) out.push(m[1]);
+      if (typeof n === 'object'){ if (n._ && typeof n._ === 'object') walk(n._); for (var k = 1; k <= 9; k++) walk(n[String(k)]); }
+    })(b);
+    return out;
+  }
+  function getBlock(name){
+    return fetch(BEACH + '?block=' + encodeURIComponent(name), { headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(function(res){ if (res.status === 404) return null; if (!res.ok) throw new Error(res.status); return res.json(); });
+  }
+  function listIt(me, th){
+    var S = window.siteKeys, key = (S && S.forName && S.forName(me)) || '', block = 'made:' + me;
+    if (!key) return Promise.resolve('');
+    return Promise.all(['games:', 'proposed:', 'made:'].map(function(f){ return getBlock(f + me); })).then(function(three){
+      if (three.some(function(b){ return namesIn(b).indexOf(THING) >= 0; })) return '';
+      var line = THING + ' — ' + (th.about || 'a thing ' + me + ' sells a ticket for') + ' · https://happyseaurchin.com/ticket?for=' + THING;
+      var body = three[2] ? { block: block, content: line, append: true, secret: key } : { block: block, content: { _: MADE, 1: line }, new_lock: key };
+      return fetch(BEACH, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) })
+        .then(function(res){ return res.ok ? block : ''; });
+    }).catch(function(){ return ''; });
+  }
   function today(){ return new Date().toISOString().slice(0, 10); }
   function code(text){ var p = document.createElement('div'); p.className = 'code'; p.textContent = text; return p; }
   function isMaker(th, me){ return !!(th && me && (th.makers || []).some(function(m){ return m.toLowerCase() === me.toLowerCase(); })); }
@@ -495,7 +523,10 @@
       $('m-key').value = ''; mk.seats = null;
       said.innerHTML = '<b>Set.</b> ';
       said.appendChild(document.createTextNode(THING + '’s ticket is ' + ps.map(pounds).join(', ') + ' for ' + days + ' days' + (payee ? ', paid to ' + payee + ' directly' : '') + ', at ' + th.place + ' in its law.'));
-      return read();
+      return listIt(me, th).then(function(listed){
+        if (listed) said.appendChild(document.createTextNode(' Listed in ' + listed + ', it stands on /tickets beside your other things.'));
+        return read();
+      });
     }, function(e){
       said.textContent = 'The beach did not take it (' + (e && e.message ? e.message : e) + '). If ' + THING + '’s law is kept under another key, whoever keeps it can write this line at ' + th.place + ' in function:' + THING + ':';
       said.appendChild(code(line));
