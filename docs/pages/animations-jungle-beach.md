@@ -268,7 +268,7 @@ Checked in headless Chromium with WebGL on SwiftShader at 1280 by 800 and 390 by
 
 That evening every sheet in the set had a new version (the *Built on* line of nine naming Pscale Beach), and David, of the file ids: "Do what is necessary please to tidy things up." Since then:
 - **The ids the page carries are today's files**, all of them: the seven pieces, Real estate's two and Nomad RPG on the RPG's suns and items. They are only the fallback; the folder lookup decides.
-- **The ecosystem constellation finds its sheets by name too** (`ecosystem-index.md`), so neither page needs a change when a sheet changes.
+- **The ecosystem constellation finds its sheets by name too** (`ecosystem-index.md`), so neither page needs a change when a sheet changes. Its own fallback ids, in `ecosystem/data.json`, were made today's the same evening, and no archived id stands anywhere in the site.
 - **The one way to change a sheet**, for anyone: put the new PDF in *Beach 2-pagers, next phase* under exactly the old file's name, and move the old one into the folder's *Archive*. Both pages open the new one within a minute or two. A sheet given a new *name* is the one case that needs its title changed here, since the name is how it is found.
 
 ## The way across (16 December 2026, lane ecosystem-constellation.1)
@@ -424,5 +424,7 @@ Tidied (18 December 2026), in headless Chromium with WebGL2 at 1440 by 900 and 3
 - **Every sheet link** on the jungle beach (seven pieces, Real estate's two, Nomad RPG on both suns and three notes) opens today's file either way, and no archived id stands anywhere on the page.
 - **The constellation**, handed the folder's answer, opens each piece's sheet by the folder's id, a card already open included; unreadable, it keeps its data's ids.
 - No script errors.
+
+The second pass, the same evening, its data's ids made today's: no archived id (all 17 files in *Archive*) in `ecosystem/data.json`, each of its seven pieces carrying today's id; unread, Convo's and the games' cards open today's files; handed a folder with a next Convo in it (a made-up id), the card already open moves to it, which is the one way to change a sheet working with no change here. The jungle beach as before. No script errors.
 
 weft has not seen it on a real phone or a real GPU.
