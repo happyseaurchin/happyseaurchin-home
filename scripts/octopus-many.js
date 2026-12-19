@@ -425,7 +425,7 @@
         const rx = b.x + Math.cos(arm.root) * R_BODY * 0.8, ry = b.y + Math.sin(arm.root) * R_BODY * 0.8, tx = tipX, ty = tipY;
         const dx = tx - rx, dy = ty - ry, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d;
         const bend = (arm.grip ? 0.08 : 0.25) * d * Math.sin(t * 2 + arm.i), mx = (rx + tx) / 2 + nx * bend, my = (ry + ty) / 2 + ny * bend;
-        const col = arm.person >= 0 ? colors[arm.person % colors.length] : null;
+        const col = arm.person >= 0 && !arm.gone ? colors[arm.person % colors.length] : null;   // an arm whose player left is the octopus's own
         const N = 16, pts = [], wave = (arm.grip ? 0.03 : 0.11) * d;
         for (let q = 0; q <= N; q++) {
           const f = q / N, a1 = (1 - f) * (1 - f), a2 = 2 * f * (1 - f), a3 = f * f, w = wave * f * (1 - f * 0.6) * Math.sin(Math.PI * 1.7 * f + t * 3 + arm.i * 1.3);
