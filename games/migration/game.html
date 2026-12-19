@@ -2365,13 +2365,14 @@ function dayLine() {   // the end sheet in the open world: today's points, and t
   if (sc) {
     const days = run.days + (S.dayDone ? 0 : 1), tot = run.pts + (S.dayDone ? 0 : sc.pts);
     $('eNum').textContent = fmtPts(sc.pts); S.shownN = sc.pts;
-    $('eWhat').textContent = (sc.pts === 1 ? 'point' : 'points') + ' today: ' + sc.n + ' home together at ' + P.names.roost + (sc.players > 1 ? ', shared by ' + sc.players + ' players' : '') + ' · day ' + days + ' of your run, ' + fmtPts(tot / Math.max(1, days)) + ' a day';
+    $('eWhat').textContent = (sc.pts === 1 ? 'point' : 'points') + ' today: ' + sc.n + ' home together at ' + P.names.roost + (sc.players > 1 ? ', shared by ' + sc.players + ' players' : '') + ' · day ' + days + ' of your run, ' + fmtPts(tot / Math.max(1, days)) + ' a day' + (inOpenWorld() ? '' : ' · practice, not on the board');
   } else {
     const last = S.lastRun;
     $('eNum').textContent = '0'; S.shownN = 0;
     $('eWhat').textContent = (E && E.km ? 'Night fell ' + E.km + ' km short of ' + P.names.roost : 'You came down short of ' + P.names.roost) + (last && last.days ? ' · your run ends at ' + last.days + (last.days === 1 ? ' day, ' : ' days, ') + fmtPts(last.pts / last.days) + ' a day' : '');
   }
 }
+function inOpenWorld() { return LOBBY ? LOBBY.kind() === 'drop' : !FRIENDS; }   // the open world's skies, not a group's own (A GROUP'S OWN SKY)
 function finishDay() {   // nightfall in the open world: the day's points into the run, and the run on the board
   if (S.dayDone || !W.live || !W.routes) return; S.dayDone = true;
   const sc = dayScore(), run = S.run || (S.run = { days: 0, pts: 0, mates: [] });
@@ -2380,7 +2381,7 @@ function finishDay() {   // nightfall in the open world: the day's points into t
   store.d.mates = run.mates.slice(-12); store.save();
   const line = 'Days ' + run.days + ' · ' + fmtPts(run.pts / run.days) + ' a day · ' + fmtPts(run.pts) + ' points' + (run.mates.length ? ' · with ' + run.mates.slice(0, 4).join(', ') : '');
   S.runLine = line;
-  if (Board.ok()) Board.post(line, '').then(() => Board.top(20)).then((list) => { if (list) { W.board = list; renderBoard(); } });
+  if (Board.ok() && inOpenWorld()) Board.post(line, '').then(() => Board.top(20)).then((list) => { if (list) { W.board = list; renderBoard(); } });   // a group's own sky is practice: not posted
   if (S.endShown) dayLine();
 }
 function postResult() {
@@ -3470,7 +3471,7 @@ function start(data) {
   requestAnimationFrame((t) => { lastT = t; frame(t); });
   const hot = window.claude && window.claude.hot;
   if (hot && typeof hot.snapshot === 'function') { try { hot.snapshot(() => ({ view: cam.mode, muted: Sound.muted, rm: S.rmUser })); } catch (e) {} }
-  window.__migration = { W, cam, S, Net, enterWait, drawWait, waitGo, planDay, flockFor, seatGroups, routeF, roostOf, nearRoost, viewP, dayScore, finishDay, renderBoard, intoWorld, goWorld, skyNow, COLS, COL_SP, hostAssign, playersFront, seatTogether, flockNow, playersWith, friends: () => FRIENDS, lobby: () => LOBBY, sim: simFor, tick, newTrainingRun, spawnFlock, setCountry, makeParams, encodeProof, decodeProof, skyToWorld, Census, Elsewhere, startFly, myBird, setView, myFollow, myTakeFront, myUp, myPeel, setPace, cyclePace, spareOf, yoursWith, yoursHome, drawNow: () => draw(performance.now()) };
+  window.__migration = { W, cam, S, Net, enterWait, drawWait, waitGo, inOpenWorld, planDay, flockFor, seatGroups, routeF, roostOf, nearRoost, viewP, dayScore, finishDay, renderBoard, intoWorld, goWorld, skyNow, COLS, COL_SP, hostAssign, playersFront, seatTogether, flockNow, playersWith, friends: () => FRIENDS, lobby: () => LOBBY, sim: simFor, tick, newTrainingRun, spawnFlock, setCountry, makeParams, encodeProof, decodeProof, skyToWorld, Census, Elsewhere, startFly, myBird, setView, myFollow, myTakeFront, myUp, myPeel, setPace, cyclePace, spareOf, yoursWith, yoursHome, drawNow: () => draw(performance.now()) };
 }
 function makeLobby() {
   if (!window.GameLobby || LOBBY) return;
@@ -3486,12 +3487,14 @@ function makeLobby() {
     status: () => {
       if (S.waitGo) { const left = Math.max(0, Math.ceil((S.waitGo - performance.now()) / 1000)); return S.waitJoin ? { line: 'Dawn in ' + fmtT(left) + ' · then you rise beside them, with a flock of your own', play: 'Waiting', playLine: 'for the next dawn', busy: 'Waiting for the dawn…' } : { line: (S.waitBy || 'Someone') + ' started the sky' + (left ? ' · ' + left : ''), play: 'Starting', playLine: 'at dawn, together', busy: 'Starting…' }; }
       if (S.wait && skyFlying()) { const fl = [...Net.peers.values()].filter((p) => !p.wait && !Net.silent.has(p.id)).map((p) => p.name).filter(Boolean); return { line: (fl.length ? listNames(fl) + (fl.length === 1 ? ' is' : ' are') : 'a sky is') + ' flying', play: 'Join them', playLine: 'fly in their flock' }; }
+      if (LOBBY && LOBBY.kind() !== 'drop') return { play: 'Fly', playLine: 'your own sky, to practise' };   // A GROUP'S OWN SKY
       return null;
     },
-    onPlay: () => {
-      if (LOBBY && LOBBY.kind() !== 'drop' && Net.on) { intoWorld(); return; }   // THE OPEN WORLD: a group's Fly takes everyone here into an open sky together
+    onPlay: () => {   // Fly: here, in this game; in a game of one's own, the group's own sky to practise in (A GROUP'S OWN SKY), the open world being Join
       if (S.wait && Net.on) { waitGo(); return; } S.wait = false; enterWait().then(() => { if (S.wait && Net.on) waitGo(); });
     },
+    join: { label: 'Join', small: 'the open world, together', words: 'Join takes everyone here into the open world together: an open sky where other groups fly, your group rising in a flock of its own beside theirs, its run on today’s board.',
+      act: () => { if (Net.on) intoWorld(); else if (LOBBY) LOBBY.dropIn(); } },   // THE OPEN WORLD: everyone in a game of one's own goes in together
     onPhase: (p) => {
       const t = $('title');
       if (p === 'invite') { if (t) t.classList.add('lb-on'); return; }
@@ -3501,7 +3504,7 @@ function makeLobby() {
     onChange: () => {
       if (!LOBBY) return;
       const me = LOBBY.joined() ? LOBBY.me() : null;
-      if (LOBBY.joined() && LOBBY.kind() !== 'drop' && LOBBY.code()) S.lastCode = LOBBY.code();   // THE OPEN WORLD: one dropping in alone from a game of its own is its group
+      if (LOBBY.joined() && LOBBY.kind() !== 'drop' && LOBBY.code()) S.lastCode = S.gid = LOBBY.code();   // THE OPEN WORLD: one dropping in alone from a game of its own is its group
       if (LOBBY.joined() && LOBBY.kind() === 'drop' && !S.gid) S.gid = S.lastCode || '';
       if (me && me !== lobbyMe) { lobbyMe = me; Net.reset(); if (S.mode === 'title') { S.wait = false; enterWait(); } }
       if (!me) lobbyMe = null;
