@@ -409,6 +409,30 @@ const ADDRESS = /^\d{10}(\.\d+)?$/;
 let VIEW = { kind: 'feed' }, TAB = store.get(DOOR + ':tab') === 'following' ? 'following' : 'everyone';
 /* at a members' beach the reader is the member the device's pass is for, and nobody until one is held */
 const memberName = () => { const p = GATED ? beachVoice.pass() : null; return p ? clean(p.name) : ''; };
+/* THE MONTH AT A MEMBERS' DOOR (19 Dec 2026, lane salt-tools.2, thread:16.31; David's 'Yes' to joining Stripe to SALT: a
+   payment gives a member the crystal, and a stopped month ends it): a crystal is a month that runs. The door's beach says
+   whether a member's month runs (its /api/month, which asks Stripe), asked at most once a minute as the page reads, the
+   answer kept on this device under the beach's name, as SALT's app keeps it; where the beach keeps no month (it answers
+   404), the pass alone is the crystal, as it was. */
+const MONTH_KEY = 'month:' + ROOT;
+let MONTH = (() => { try { return JSON.parse(localStorage.getItem(MONTH_KEY) || 'null'); } catch(e){ return null; } })(), MONTH_ASKED = 0;
+const memberRung = () => {
+  const me = memberName(), m = me && MONTH && MONTH.name === me && !MONTH.absent ? MONTH : null;
+  return !me ? 0 : m ? (m.crystal ? 1 : 0) : 1;
+};
+async function askMonth(){
+  const p = GATED ? beachVoice.pass() : null;
+  if (!p || !p.pass || Date.now() - MONTH_ASKED < 60000) return;
+  MONTH_ASKED = Date.now();
+  try {
+    const r = await fetch(ROOT + '/api/month', { headers: { Accept: 'application/json', Authorization: 'Bearer ' + p.pass }, cache: 'no-store' });
+    const d = (await r.json().catch(() => null)) || {};
+    if (r.status === 200 && d.name === p.name) MONTH = { name: d.name, crystal: !!d.crystal, keeper: !!d.keeper, until: d.until || null, stopping: !!d.stopping, absent: false };
+    else if (r.status === 404 && d.check) MONTH = { name: p.name, absent: true };
+    else return;   // a pass run out, or Stripe away: the last answer stands
+    try { localStorage.setItem(MONTH_KEY, JSON.stringify(MONTH)); } catch(e){}
+  } catch(e){}
+}
 let ME = MEMBERS ? memberName() : clean(store.get('render:who') || ''), ROOM = null, READ_AT = 0, BUSY = false, SHOW = 30, FOLLOWS = [], JUST = '', POP = '';
 let READ = { shares: [], at: new Map(), answers: new Map(), gone: new Set() };
 const EDITING = {};   // the reader's own shares open to change, by address; a re-read leaves them be
@@ -1432,6 +1456,7 @@ function install(){ if (!INSTALL) return; const p = INSTALL; INSTALL = null; p.p
 /* ── reading, and reading again ── */
 async function refresh(force){
   if (!force && (Object.keys(EDITING).length || BUSY)) return;
+  if (MEMBERS) askMonth();
   try {
     ROOM = await readRoom(); READ_AT = Date.now();
     digest(); paint();
@@ -1467,13 +1492,13 @@ async function init(){
     $('how-members').hidden = false;
     $('how-cards').hidden = true;
   }
-  /* THE RUNG AT THE DOOR (19 Dec 2026, lane salt-tools.2; spine:salt-tools 1.14, thread:16.31): a reader holding a member's
-     pass stands at a crystal, plex 1, and anyone else at a taste, plex 0, so go shows their rung and below and the next as
-     what it would open (theme.js, a members' door by rung). The crystal asks a first month too (spine:salt-tools 1.1114):
-     until the month is built, the pass alone is the crystal. */
+  /* THE RUNG AT THE DOOR (19 Dec 2026, lane salt-tools.2; spine:salt-tools 1.14, thread:16.31): a member whose month runs
+     (a keeper's always does) stands at a crystal, plex 1, and anyone else at a taste, plex 0, a member whose month has
+     stopped among them, so go shows their rung and below and the next as what it would open (theme.js, a members' door by
+     rung). Where the door's beach keeps no month, the pass alone is the crystal (THE MONTH AT A MEMBERS' DOOR, above). */
   if (window.siteDoors) siteDoors(MEMBERS
     ? { here: 'string', door: { name: WHOSE, beach: ROOT, site: new URL(DOORS[DOOR].front || HOME).hostname.replace(/^www\./, ''),
-        rung: () => (memberName() ? 1 : 0),
+        rung: memberRung,
         pages: [[DOORS[DOOR].front || HOME, WHOSE, WHOSE + '’s front page'], [HOME, 'the string', 'what ' + WHOSE + '’s members are sharing']] } }
     : { handle: null, here: 'string', site: true });
   try { history.scrollRestoration = 'manual'; } catch(e){}

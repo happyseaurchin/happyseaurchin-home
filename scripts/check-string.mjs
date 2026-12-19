@@ -136,7 +136,14 @@ ok('theme.js lays neither ＋card nor share forward at a members’ door, and it
 ok('at a members’ door go reads a lighthouse laid out by rung, and the String says the rung its reader stands on',
   /if \(cfg\.door\)\{[\s\S]{0,9000}DOOR_RUNGS = got\.rungs[\s\S]{0,400}DOOR_LIST = got\.list/.test(THEME)
   && /var doorRung = function\(\)\{[\s\S]{0,200}cfg\.door\.rung/.test(THEME)
-  && r.body.includes('rung: () => (memberName() ? 1 : 0),'));
+  && r.body.includes('rung: memberRung,'));
+/* the month (lane salt-tools.2, 19 Dec 2026; thread:16.31): at a members' door the crystal is a month that runs, asked of the
+   door's beach with the member's pass and kept on the device; where the beach keeps no month, the pass alone */
+ok('at a members’ door the crystal is a month that runs, asked of the door’s beach, the pass alone where it keeps none',
+  /const memberRung = \(\) => \{[\s\S]{0,200}!me \? 0 : m \? \(m\.crystal \? 1 : 0\) : 1/.test(r.body)
+  && /fetch\(ROOT \+ '\/api\/month', \{ headers: \{ Accept: 'application\/json', Authorization: 'Bearer ' \+ p\.pass \}/.test(r.body)
+  && /r\.status === 404 && d\.check\) MONTH = \{ name: p\.name, absent: true \}/.test(r.body)
+  && /if \(MEMBERS\) askMonth\(\);/.test(r.body));
 /* nor Share beside the door (lane share-string.1, 23 Nov 2026): a member's share goes on their own beach's string */
 ok('theme.js lays no Share at a members’ door, and Share opens this String’s box with the page’s own address',
   /function sharePill\(\)\{[\s\S]{0,300}hasAttribute\('data-door'\)\) return null;/.test(THEME)
