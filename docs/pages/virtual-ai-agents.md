@@ -2,22 +2,23 @@
 
 The virtual page, at `/virtual-ai-agents`: the hub behind the front page's "virtual" panel, in the site's torus palette (`style/hub.css`, dark only). It reads no family on the beach apart from the census in its stats band; the pages it leads to do. It loads neither `theme.css` nor `theme.js`. The pscale ecology's top bar (and its older sibling `/walkthrough`'s) leads back here as "← home".
 
-## What it carries, top to bottom (since 29 November 2026; the trajectory added 2 December, the jungle beach 4 December and moved below the fork 5 December)
+## What it carries, top to bottom (since 29 November 2026; the trajectory added 2 December, the jungle beach 4 December and moved below the fork 5 December, the Christmas band 19 December until 2 January 2027)
 
 1. The masthead: the torus, happyseaurchin, the wisdom of not knowing, and "organic →". It is short (34vh on a laptop, fitted to its content on a phone).
-2. The fork: **the experiences** (`/experiences`) on the left, **the pscale ecology** (`/pscale-ecology/`) on the right. On a phone the experiences come first.
-3. Jungle beach (since 4 December 2026, here since 5 December): David's 3D map of the beach's proposals playing in its own stage, `/animations/jungle-beach?stage` (the lights alone, turning slowly, resting while out of view; see `animations-jungle-beach.md`). Its words are beneath it, under the eyebrow "the beach · the jungle that grows from the sand". Since 12 December 2026 (lane jungle-maths.1) they say six pieces nestle round the maths at their heart, the games and the RPG one of them, as the page now draws them. The whole band opens `/animations/jungle-beach?ready&words`, the page with Ready and Words on: what is ripe now lit and the pieces named. It wears the animations band's form (`.an-stage`, `.an-text`, `.an-cover`; the stage `aria-hidden`, its frame out of the tab order and lazy, now that it no longer stands at the top). Its accent is the page's own mint, `#9ff0dd`, and the page's night sea, `#02080b`, stands behind the frame until it paints (`.jb-stage`). The stage is 16 by 9 on a laptop, where the whole fills its height, and 4 by 3 on a phone. Its row (`section.jungle-row`, .5rem above and .75rem below) takes the fork's own padding above it, and the three pages stand under it at the grids' gap of 1.25rem, so the band and the three read as one: the big thing, and the three below it.
-4. **Three pages side by side**, each its own hero (the page's share still) with its title beneath, each opening its page:
+2. **Christmas 2026** (19 December 2026 to 1 January 2027, lane christmas-game.1): the Christmas game challenge, keel's crafted page (`christmas-game.md`), first under the masthead for the season. Its stage is the page's own still, `/animations/christmas-game.jpg` (the snowy village at night), at its own shape, 40 by 21, at every width, with two layers of snow falling over it in CSS (`.xm-snow.far` and `.near`, still under reduced motion), and the page's night behind it until it paints (`.xm-stage`). Its words beneath are the spine root's own, under the eyebrow 'christmas 2026 · a challenge for anyone', in the page's candle-light, `#ffd98a`; the whole band opens `/christmas-game`. It wears the animations band's form (`.an-stage`, `.an-text`, `.an-cover`). The section carries `data-until="2027-01-02T00:00:00Z"`, and the one-line script beneath it takes the band away from then, so the page stands as it stood before with nothing to undo; moving the date, or the section whole, is all it takes to change either.
+3. The fork: **the experiences** (`/experiences`) on the left, **the pscale ecology** (`/pscale-ecology/`) on the right. On a phone the experiences come first.
+4. Jungle beach (since 4 December 2026, here since 5 December): David's 3D map of the beach's proposals playing in its own stage, `/animations/jungle-beach?stage` (the lights alone, turning slowly, resting while out of view; see `animations-jungle-beach.md`). Its words are beneath it, under the eyebrow "the beach · the jungle that grows from the sand". Since 12 December 2026 (lane jungle-maths.1) they say six pieces nestle round the maths at their heart, the games and the RPG one of them, as the page now draws them. The whole band opens `/animations/jungle-beach?ready&words`, the page with Ready and Words on: what is ripe now lit and the pieces named. It wears the animations band's form (`.an-stage`, `.an-text`, `.an-cover`; the stage `aria-hidden`, its frame out of the tab order and lazy, now that it no longer stands at the top). Its accent is the page's own mint, `#9ff0dd`, and the page's night sea, `#02080b`, stands behind the frame until it paints (`.jb-stage`). The stage is 16 by 9 on a laptop, where the whole fills its height, and 4 by 3 on a phone. Its row (`section.jungle-row`, .5rem above and .75rem below) takes the fork's own padding above it, and the three pages stand under it at the grids' gap of 1.25rem, so the band and the three read as one: the big thing, and the three below it.
+5. **Three pages side by side**, each its own hero (the page's share still) with its title beneath, each opening its page:
    - The AI wave (`/the-ai-wave`, `/animations/the-ai-wave.jpg`);
    - Nearly Here (`/nearly-here`, `/animations/nearly-here.jpg`);
    - The garden (`/garden`, `/animations/garden.jpg`).
-5. Weave with us, or face Machus alone (fund the social weave, `/services`).
-6. Animations (`/animations`), its stage playing `/animations/nine-hands?solo=seaglass`.
-7. The web keeps building walls. We built none. (`/open-commons`.)
-8. The beach, from blocks to tables (since 2 December 2026): the beach's trajectory playing in its own stage, `/animations/beach-trajectory?stage&theme=light` (the canvas alone, opening on the record and replaying; see `animations-beach-trajectory.md`), its words beneath, the whole band opening `/animations/beach-trajectory`. It wears the animations band's form (`.an-stage`, `.an-text`, `.an-cover`, the stage `aria-hidden` and its frame lazy and out of the tab order) in an accent of its own, bronze sand `#d09a5c`, with the chart's sand and sea behind the frame until it paints (`.tr-stage`).
-9. The beach, right now: the stats, the census read live from the beach, to `/dashboard`.
-10. The old page, one dashed band linking `/virtual-ai-agents/old` (`virtual-ai-agents-old.md`).
-11. The footer.
+6. Weave with us, or face Machus alone (fund the social weave, `/services`).
+7. Animations (`/animations`), its stage playing `/animations/nine-hands?solo=seaglass`.
+8. The web keeps building walls. We built none. (`/open-commons`.)
+9. The beach, from blocks to tables (since 2 December 2026): the beach's trajectory playing in its own stage, `/animations/beach-trajectory?stage&theme=light` (the canvas alone, opening on the record and replaying; see `animations-beach-trajectory.md`), its words beneath, the whole band opening `/animations/beach-trajectory`. It wears the animations band's form (`.an-stage`, `.an-text`, `.an-cover`, the stage `aria-hidden` and its frame lazy and out of the tab order) in an accent of its own, bronze sand `#d09a5c`, with the chart's sand and sea behind the frame until it paints (`.tr-stage`).
+10. The beach, right now: the stats, the census read live from the beach, to `/dashboard`.
+11. The old page, one dashed band linking `/virtual-ai-agents/old` (`virtual-ai-agents-old.md`).
+12. The footer.
 
 The bands' markup and styles are the page's own from before 29 November, moved as wholes.
 
@@ -46,6 +47,11 @@ The bands' markup and styles are the page's own from before 29 November, moved a
 - "On my happyseaurchin.com, the virtual AI page, the card, I think, that is there, can you make sure that it is the animation of the jungle beach? I'm just wondering if it's in the right place, because it's I think it's quite prominent, but I don't know how useful it is. Actually, could you move it below the experiences and p-scale ecology section and above the 3? So basically it's a big thing, and then we have the wave nearly here and the garden below it. That makes a bit more sense."
 - "And then when I click on it and I go to the animation, can you please enable it with ready being switched on? That would be useful. And maybe with words switched on automatically. Is that possible?"
 - Read as: the band moved whole from under the masthead to between the fork and the three pages, and its link carries `?ready&words`. The jungle page gained `?words` to match its `?ready`. The band's own stage stays `?stage`, the lights alone, with neither on.
+
+## David's word (19 December 2026, in chat to weft, lane christmas-game.1)
+
+- With keel's Make the Christmas game up at `/christmas-game`: "Where is an appropriate place? Is it in animations pages, or is it a separate page completely? I'm not sure where this goes. Maybe we should also put it into the front page. A Christmas theme into the AI page, a virtual AI page."
+- Read as: a crafted proposal page is a page of its own, not an animation, listed where every proposal is (`/proposal`, the corkboard); for the season, a band of its own first under this page's masthead, the Christmas theme in the page's own still with snow over it, taking itself away on 2 January 2027. The root page's two panels are left as they are; a link beside them, as the urchin stands, is one move if he wants it there too.
 
 ## The three pages side by side
 
@@ -84,3 +90,7 @@ Headless from the branch, through a static server with Vercel's clean URLs, at 1
 - The band's top at 1026px on a laptop and 1477px on a phone, its stage 904 by 509 and 334 by 251 as before. The frame is lazy and in stage mode (`framed stage`, its header and bar hidden). It draws while in view, makes no draws while scrolled to the foot, and draws again on return.
 - A real click on the band opens `/animations/jungle-beach?ready&words`, with Ready and Words pressed, the header saying what Ready shows, and the seven pieces named in the scene.
 - No script error, no failed request from the site, and no sideways scroll.
+
+## Checked (19 December 2026, the Christmas band)
+
+Headless from the branch, served as Vercel serves it, at 1440 by 900 and 390 wide, dark: the band first under the masthead at both, its still loaded, no script error, no sideways scroll; with the clock set to 2 January 2027 the band is gone and the fork stands first again.
