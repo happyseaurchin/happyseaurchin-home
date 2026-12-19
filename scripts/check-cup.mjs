@@ -182,5 +182,77 @@ console.log('\nTHE TICKETS: AN ENTRY IN POUNDS, AND THE CUP TICKET A MADE CUP SP
   check('the list carries the ticket a cup spent, so the next cup asks another', listed.length === 1 && listed[0].ticket === P.ticket, JSON.stringify(listed.map((x) => x.ticket)));
 }
 
+console.log('\nA RACE CUP: EVERY RIDER IN ONE RACE, HEATS PAST ITS SIZE, PRIZES BY PLACE (19 Dec 2026, lane peloton.1)');
+{
+  const RT = C.parseTerms('sunday-race · Sunday Race · final 2026-12-20T21:00:00Z · race of up to 12 riders · on city full · 1 a side · 7 min matches · every 15 min · entry £1 a player · weights 70 15 10 5');
+  const F2 = Date.parse('2026-12-20T21:00:00Z'), r0 = Date.parse('2026-12-20T12:00:00Z');
+  check('a race cup reads as a race of up to 12 riders, each a team of one, its course and its length', RT && RT.race && RT.field === 12 && RT.size === 1 && RT.course === 'city' && RT.length === 'full' && RT.entry === 1, RT && JSON.stringify({ f: RT.field, s: RT.size, c: RT.course, l: RT.length }));
+  check('a cup with no race in its line is a knockout as before', !T.race && T.size === 2);
+  check('the rounds: one race up to 12, two for 13 to 24, three for 25 to 48', C.raceRounds(1, 12) === 1 && C.raceRounds(12, 12) === 1 && C.raceRounds(13, 12) === 2 && C.raceRounds(24, 12) === 2 && C.raceRounds(25, 12) === 3 && C.raceRounds(48, 12) === 3 && C.raceRounds(49, 12) === 4);
+  check('one race while the field fits: the start list closes five minutes before it', hm(RT.deadline(2)) === '20:55' && hm(RT.deadline(12)) === '20:55', hm(RT.deadline(12)));
+  check('past 12 riders the heats come first, a round every 15 minutes back from the race', hm(RT.deadline(13)) === '20:40' && hm(RT.deadline(24)) === '20:40' && hm(RT.deadline(25)) === '20:25' && hm(RT.deadline(48)) === '20:25', hm(RT.deadline(13)) + ' ' + hm(RT.deadline(25)));
+  check('an odd size is taken down to an even one, so heats halve cleanly', C.parseTerms('a · A · final 2026-12-20T21:00:00Z · race of up to 11 riders').field === 10);
+
+  let RL = [];
+  const rider = (n, at) => RL.push({ kind: 'team', team: n.toLowerCase(), teamName: n, name: n, at, slot: String(RL.length) });
+  const won = (match, order, at) => RL.push({ kind: 'result', match, team: order[0].toLowerCase(), detail: order.map((x) => x.toLowerCase()).join(' '), at, slot: String(RL.length), words: match });
+  ['Ann', 'Bob', 'Cy', 'Di', 'Ed'].forEach((n, i) => rider(n, r0 + i * MIN));
+  RL.push({ kind: 'join', team: 'ann', name: 'Zed', at: r0 + 9 * MIN, slot: 'j' });
+  let S = C.fold(RT, RL, 'Cy', F2 - 30 * MIN);
+  check('five riders: one race of all five, each a team of one (a join takes nobody into a team of one)', S.R === 1 && S.rounds[0].matches.length === 1 && S.rounds[0].matches[0].riders.length === 5 && S.teams.every((x) => x.members.length === 1) && S.rounds[0].matches[0].name === 'The race');
+  check('before the close nothing is due: no next race named', !S.closed && !S.next);
+  S = C.fold(RT, RL, 'Cy', F2 + MIN);
+  check('at its time: Cy\'s next race is the race, and it is live', S.closed && S.next && S.next.code === 'sunday-race-r1m1' && S.next.live);
+  won('sunday-race-r1m1', ['Bob', 'Ann'], F2 - 5 * MIN);
+  won('sunday-race-r1m1', ['Di', 'Cy', 'Ann', 'Ed'], F2 + 7 * MIN);
+  won('sunday-race-r1m1', ['Ann', 'Di'], F2 + 8 * MIN);
+  RL.push({ kind: 'result', match: 'sunday-race-r1m1', team: 'cy', detail: 'di cy', at: F2 + 6 * MIN, slot: 'bad', words: '' });
+  S = C.fold(RT, RL, 'Cy', F2 + 9 * MIN);
+  check('a result written before the race is ignored, one whose winner is not first in its order is ignored, and the first good one stands', S.champion && S.champion.name === 'Di' && S.final.order.map((x) => x.name).join(' ') === 'Di Cy Ann Ed', S.final.order && S.final.order.map((x) => x.name).join(' '));
+  check('Cy placed second; Bob, missing from the order, did not ride', S.place === 2 && C.fold(RT, RL, 'Bob', F2 + 9 * MIN).place === 0);
+  const W5 = C.winnings(RT, 5), set5 = C.settle(RT, S);
+  check('five riders pay four places, the winner twice the second, third and fourth half the second', W5.race && W5.paid === 4 && W5.value(1) === 2 && W5.value(2) === 1 && W5.value(3) === 0.5 && W5.value(4) === 0.5 && W5.value(5) === 0);
+  const sum = (o) => Object.keys(o).reduce((a, k) => a + o[k], 0);
+  check('the prizes add up exactly to the riders\' part, £3.50 of the £5 pot', set5 && Math.abs(sum(set5.prize) - 3.5) < 1e-9 && Math.abs(set5.prize.di - 1.75) < 1e-9 && Math.abs(set5.prize.cy - 0.875) < 1e-9 && !set5.prize.bob, set5 && JSON.stringify(set5.prize));
+  check('the places paid: two for up to four riders, four for up to sixteen, eight for up to sixty-four, no more than a race holds', [2, 4, 5, 16, 17, 64, 65, 1000].map((n) => C.winnings(RT, n).paid).join(' ') === '2 2 4 4 8 8 12 12', [2, 4, 5, 16, 17, 64, 65, 1000].map((n) => C.winnings(RT, n).paid).join(' '));
+  const two = C.parseTerms('duel · Duel · final 2026-12-20T21:00:00Z · race of up to 12 riders · entry £1 a player');
+  const L2 = [{ kind: 'team', team: 'ann', teamName: 'Ann', name: 'Ann', at: r0, slot: '1' }, { kind: 'team', team: 'bob', teamName: 'Bob', name: 'Bob', at: r0 + MIN, slot: '2' }, { kind: 'result', match: 'duel-r1m1', team: 'bob', detail: 'bob', at: F2 + 7 * MIN, slot: '3' }];
+  const S2 = C.fold(two, L2, 'Ann', F2 + 8 * MIN), set2 = C.settle(two, S2);
+  check('two entered and one rode: the one who rode takes the riders\' part', S2.champion && S2.champion.name === 'Bob' && set2 && Math.abs(set2.prize.bob - 1.4) < 1e-9 && !set2.prize.ann, set2 && JSON.stringify(set2.prize));
+  const one = C.fold(two, L2.slice(0, 1), 'Ann', F2 + MIN);
+  check('one rider is not enough: the cup is not ridden and nothing is due', one.closed && !one.enough && !one.next);
+
+  /* thirty riders: four heats of seven or eight at 20:30, two semi-finals at 20:45, the race at 21:00 */
+  let HL = [];
+  const names = Array.from({ length: 30 }, (_, i) => 'R' + (i + 1));
+  names.forEach((n, i) => HL.push({ kind: 'team', team: n.toLowerCase(), teamName: n, name: n, at: r0 + i * 1000, slot: String(i) }));
+  let H = C.fold(RT, HL, 'R5', Date.parse('2026-12-20T20:20:00Z'));
+  check('thirty riders: four heats, two semi-finals and the race, counted back 15 minutes a round', H.R === 3 && H.rounds[0].matches.length === 4 && H.rounds[1].matches.length === 2 && H.rounds[2].matches.length === 1 && H.times.map(hm).join(' ') === '20:30 20:45 21:00', H.times.map(hm).join(' '));
+  check('the heats dealt in turn, the earliest entrants one to a heat: 8, 8, 7 and 7 riders', H.rounds[0].matches.map((m) => m.riders.length).join(' ') === '8 8 7 7' && H.rounds[0].matches.map((m) => m.riders[0].name).join(' ') === 'R1 R2 R3 R4' && H.rounds[0].matches[0].name === 'Heat 1' && H.rounds[1].matches[1].name === 'Semi-final 2');
+  check('the start list closes at 20:25, before the heats; then R5 rides heat 1 next', !H.closed && hm(H.close) === '20:25' && (() => { const c = C.fold(RT, HL, 'R5', Date.parse('2026-12-20T20:26:00Z')); return c.closed && c.next && c.next.code === 'sunday-race-r1m1'; })(), hm(H.close));
+  const heat = (i) => H.rounds[0].matches[i].riders.map((x) => x.name);
+  won('sunday-race-r1m1', heat(0), Date.parse('2026-12-20T20:37:00Z'));
+  won('sunday-race-r1m2', heat(1).slice().reverse(), Date.parse('2026-12-20T20:37:00Z'));
+  won('sunday-race-r1m3', heat(2), Date.parse('2026-12-20T20:43:30Z'));
+  won('sunday-race-r1m4', heat(3), Date.parse('2026-12-20T20:46:00Z'));
+  HL = HL.concat(RL.slice(-4)); RL.splice(-4);
+  H = C.fold(RT, HL, 'R5', Date.parse('2026-12-20T20:45:00Z'));
+  const semi = H.rounds[1].matches;
+  check('the first half of each heat goes on: four of eight from heats 1 and 2 into semi-final 1', semi[0].known && semi[0].riders.map((x) => x.name).join(' ') === 'R1 R5 R9 R13 R30 R26 R22 R18', semi[0].riders.map((x) => x.name).join(' '));
+  check('a heat\'s result written after the next round\'s time counts for nothing: heat 4 sends nobody on', semi[1].known && semi[1].riders.map((x) => x.name).join(' ') === 'R3 R7 R11 R15', semi[1].riders.map((x) => x.name).join(' '));
+  check('R5, through, rides semi-final 1 next; R17, fifth in heat 1, is out', H.next && H.next.code === 'sunday-race-r2m1' && C.fold(RT, HL, 'R17', Date.parse('2026-12-20T20:45:00Z')).out && C.fold(RT, HL, 'R17', Date.parse('2026-12-20T20:45:00Z')).out.name === 'Heat 1');
+  won('sunday-race-r2m1', semi[0].riders.map((x) => x.name), Date.parse('2026-12-20T20:52:00Z'));
+  won('sunday-race-r2m2', semi[1].riders.map((x) => x.name), Date.parse('2026-12-20T20:52:00Z'));
+  HL = HL.concat(RL.slice(-2)); RL.splice(-2);
+  H = C.fold(RT, HL, 'R5', Date.parse('2026-12-20T21:00:00Z'));
+  check('the race: four from each semi-final, six in all (semi-final 2 had four riders, two go on)', H.final.name === 'Final' && H.final.known && H.final.riders.map((x) => x.name).join(' ') === 'R1 R5 R9 R13 R3 R7', H.final.riders.map((x) => x.name).join(' '));
+  won('sunday-race-r3m1', ['R9', 'R1', 'R5', 'R3', 'R13', 'R7'], Date.parse('2026-12-20T21:07:00Z'));
+  HL = HL.concat(RL.slice(-1)); RL.splice(-1);
+  H = C.fold(RT, HL, 'R5', Date.parse('2026-12-20T21:08:00Z'));
+  const set30 = C.settle(RT, H), W30 = C.winnings(RT, 30);
+  check('thirty riders pay eight places, but six rode the race: all six are paid, the prizes adding up to £21', W30.paid === 8 && set30 && set30.paid === 6 && Math.abs(sum(set30.prize) - 21) < 1e-9 && H.place === 3 && H.champion.name === 'R9', set30 && JSON.stringify(set30.prize));
+  check('the winner\'s prize shown before the race is never more than the one settled when fewer ride', W30.at(1) <= set30.prize.r9 + 1e-9, W30.at(1).toFixed(2) + ' ≤ ' + set30.prize.r9.toFixed(2));
+}
+
 console.log('\n' + (failed ? failed + ' of ' + (passed + failed) + ' checks failed' : passed + ' checks pass') + '\n');
 process.exit(failed ? 1 : 0);
