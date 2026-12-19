@@ -35,6 +35,8 @@
  *     onPlay({ players, settings, groups }),   the game starts its round (and calls beachRoom.start)
  *     status() → { line, play },          the game's word on the lobby (a round on, a sky flying)
  *     onLeave(), onChange(), front: { into: element, extras: [{ label, small, act, pressed }] }, theme: { … }
+ *     join: { label, small, words, act() },   what Join does from a game of one's own, where it is not the drop-in
+ *                                         (Migration: everyone here into the open world together)
  *   });
  *   lobby.online(code?) · lobby.dropIn(op?) · lobby.leave() · lobby.show() · lobby.hide() · lobby.phase(p)
  *   (dropIn({ group: true }): a group going into an open game together, on any one of its players' tickets)
@@ -888,8 +890,9 @@
         jb.disabled = S.joining || !S.joined || (!S.visit && !!them);
       } else {
         jb.removeAttribute('aria-pressed');
-        setText(jb.querySelector('b'), S.kind === 'drop' ? 'Own game' : 'Join');
-        setText(jb.querySelector('small'), S.kind === 'drop' ? 'friends only' : cfg.world ? 'open game' : 'an open game');
+        var J = S.kind !== 'drop' && cfg.join ? cfg.join : null;   // a game may say what its Join does from a game of its own (Migration: the whole group into the open world)
+        setText(jb.querySelector('b'), S.kind === 'drop' ? 'Own game' : (J && J.label) || 'Join');
+        setText(jb.querySelector('small'), S.kind === 'drop' ? 'friends only' : (J && J.small) || (cfg.world ? 'open game' : 'an open game'));
         jb.disabled = S.joining;
       }
       // the words, shown
@@ -901,7 +904,7 @@
       setText(q('[data-w=sets]'), shown.map(function (d) { var c = (d.choices.filter(function (x) { return x[0] === S.sets[d.id]; })[0] || [])[1]; return c + ': ' + (typeof d.note === 'function' ? d.note(S.sets[d.id]) : d.note || ''); }).join(' ') + (shown.length ? ' Tap to change it, for everyone here.' : ''));
       setText(q('[data-w=play]'), (st.play || PLAY) + ' starts the round on every phone here at once. '
         + (team ? (S.visit ? 'Home takes your whole team back to your own game.' : 'Find a team lists your team on the beach, by its name and your first names, for any team to see and come to play you; tap it again to stop.')
-          : 'Join leaves this game for an open one, with whoever drops in' + (S.kind === 'drop' ? '; Own game makes you a game of your own again.' : '.'))
+          : S.kind !== 'drop' && cfg.join && cfg.join.words ? cfg.join.words : 'Join leaves this game for an open one, with whoever drops in' + (S.kind === 'drop' ? '; Own game makes you a game of your own again.' : '.'))
         + (cfg.world ? ' World takes all of you into the shared world: one world for everyone who plays ' + TITLE + ' there, a tile for each group, growing as groups come (1×1, 2×1, 2×2, 3×2 …); you play your own tile and see the others on its map. Created by the first group in it, joined by the rest.' : ''));
       drawMore(ps);
       if (n !== S.lastCount) { S.lastCount = n; changed(); }
@@ -1108,7 +1111,7 @@
       else if (a === 'join') {
         if (S.match) { var back = S.match.back; leave(); if (back) back(); }
         else if (TEAMS && S.sets.vs === 'team') { if (S.visit) goHome(true); else findTeam(); }
-        else if (S.kind === 'drop') online(); else dropIn();
+        else if (S.kind === 'drop') online(); else if (cfg.join && typeof cfg.join.act === 'function') cfg.join.act(); else dropIn();
       }
       else if (a === 'world') { if (inWorld()) { setSetting('place', 'own'); readWorld(true); tend(); } else openGate('world', function () { setSetting('place', 'world'); readWorld(true); tend(); }); }
       else if (a === 'tk-take') takeTicket();
