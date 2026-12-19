@@ -343,6 +343,13 @@
     var low = function (v) { return String(v || '').trim().toLowerCase().replace(/\s+/g, ' '); };
     function matchGroups(ps) {
       var M = S.match, sorted = ps.slice().sort(byId);
+      if (M.race) {   // A RACE (19 Dec 2026, lane peloton.1): every registered rider here rides, on one side; everyone else watches
+        var reg = {}; (M.race.riders || []).forEach(function (r) { (r.names || []).forEach(function (n) { reg[n] = r; }); });
+        var gr = [{ key: 'c0', side: 0, team: 0, name: M.name || 'The race', color: null, ids: sorted.filter(function (p) { return reg[low(p.name)]; }).map(function (p) { return p.id; }) }];
+        var wr = sorted.filter(function (p) { return !reg[low(p.name)]; });
+        if (wr.length) gr.push({ key: 'w', side: null, team: null, name: 'Watching', color: null, watch: true, ids: wr.map(function (p) { return p.id; }) });
+        return gr;
+      }
       var sideOfP = function (p) { var n = low(p.name); return M.a && M.a.names.indexOf(n) >= 0 ? 0 : M.b && M.b.names.indexOf(n) >= 0 ? 1 : -1; };
       var col = function (i) { return TEAMS ? sideOf(i).color : null; };
       var g = [M.a, M.b].map(function (t, i) { return { key: 'c' + i, side: i, team: i, name: t ? t.name : '?', color: col(i), ids: sorted.filter(function (p) { return sideOfP(p) === i; }).map(function (p) { return p.id; }) }; });
@@ -360,6 +367,16 @@
       float(t.name + ' go through', 4000);
     }
     function matchDrawn() { var M = S.match; if (!M) return; M.started = 0; M.endedAt = Date.now(); float('A draw: Again plays it again', 6000); }
+    /* a race's end: the order its registered riders finished in, by the codes they entered under, the winner first; written
+       to the cup once, by the race's host */
+    function raceOrder(codes) {
+      var M = S.match; if (!M || !M.race || M.reported || !Array.isArray(codes)) return;
+      var by = {}; (M.race.riders || []).forEach(function (r) { by[r.code] = r; });
+      var ord = codes.filter(function (c, i) { return by[c] && codes.indexOf(c) === i; }); if (!ord.length) return;
+      M.reported = true;
+      if (M.report) M.report(M.code, by[ord[0]], ord.join(' '));
+      float(by[ord[0]].name + ' won', 4000);
+    }
     function tendMatch() {   // at its time, the lowest id among the registered players here kicks it off once both teams are here
       var M = S.match; if (!M || !S.joined || S.moving || S.phase !== 'invite' || S.waiting || M.reported) return;
       var gs = groups(), ps = players(), byIdMap = {}; ps.forEach(function (p) { byIdMap[p.id] = p; });
@@ -367,6 +384,10 @@
       var regs = ps.filter(function (p) { return gs.some(function (g) { return g.side != null && g.ids.indexOf(p.id) >= 0; }); }).sort(byId);
       if (!regs[0] || !regs[0].me) return;
       var t = beachNow(), st = cfg.status ? cfg.status() || {} : {};
+      if (M.race) {   // a race starts by itself at its time with whoever of its riders is here; nobody here, it isn't ridden
+        if (t >= M.time && here(gs[0]) && !M.started && !st.busy) { M.started = Date.now(); float(PLAY + ': ' + (M.name || 'the race'), 3000); play(); }
+        return;
+      }
       if (t >= M.time && here(gs[0]) && here(gs[1]) && !M.started && Date.now() - M.endedAt > 15000 && !st.busy) { M.started = Date.now(); float(PLAY + ': ' + gs[0].name + ' v ' + gs[1].name, 3000); play(); return; }   // the game's own word for it: Football's Kick off, Riposte's Fight
       if (t >= M.time + 300000 && !M.started && here(gs[0]) !== here(gs[1])) matchResult(here(gs[0]) ? 0 : 1, 'w/o');   // nobody of the other team five minutes on: a walkover
     }
@@ -852,7 +873,7 @@
       pb.disabled = !S.joined || !!S.waiting;
       if (S.match && S.joined) {   // a cup's match: its two teams play, everyone else watches; it kicks off by itself at its time
         var M = S.match, watching = matchMine() < 0, tnow = beachNow();
-        setText(pb.querySelector('small'), watching ? 'you’re watching' : tnow < M.time ? 'by itself at ' + new Date(M.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : (M.a ? M.a.name : '?') + ' v ' + (M.b ? M.b.name : '?'));
+        setText(pb.querySelector('small'), watching ? 'you’re watching' : tnow < M.time ? 'by itself at ' + new Date(M.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : M.race ? (M.name || 'the race') : (M.a ? M.a.name : '?') + ' v ' + (M.b ? M.b.name : '?'));
         pb.disabled = pb.disabled || watching || M.reported;
       }
       drawWorld();
@@ -1116,7 +1137,7 @@
       tell: function () { hello(); draw(); }, choose: choose, findTeam: findTeam, challenge: challenge, home: function () { return goHome(true); },
       visiting: function () { return S.visit ? { n: S.visit.n, h: S.visit.h } : null; }, teamName: ourName, readTeams: readTeams,
       /* a cup's match (games/cup.js): set it before online(code, { keepMatch: true }); the game reports its end */
-      cupMatch: cupMatch, match: function () { return S.match; }, matchMine: matchMine, matchResult: matchResult, matchDrawn: matchDrawn,
+      cupMatch: cupMatch, match: function () { return S.match; }, matchMine: matchMine, matchResult: matchResult, matchDrawn: matchDrawn, raceOrder: raceOrder,
       /* the ticket for open play: what this phone holds, and the gate itself, for a game's own open door */
       ticket: function () { return { held: S.tk.held, until: S.tk.until, name: S.tk.name, asking: !!S.ask }; }, gate: openGate,
       state: S
