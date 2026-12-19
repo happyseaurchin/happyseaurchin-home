@@ -1,0 +1,878 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/games/bridge.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Go</title>
+<meta name="description" content="Go in rounds for two to eight colours: everyone plays at once, in secret, and when the round's time is up the stones go down in the order they were played, the quicker first.">
+<style>
+:root{color-scheme:dark;--bg:#15191d;--ink:#f2eee6;--dim:#a8b0b7;--accent:#e9b44c;--alert:#ff7a5c;--line:rgba(242,238,230,.16);--wood:#d8b06a;--wood2:#c7984f}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hud{position:fixed;left:0;right:0;top:0;display:none;flex-direction:column;gap:4px;padding:calc(env(safe-area-inset-top) + 8px) 12px 0;pointer-events:none}
+#hud .bar{display:flex;align-items:center;gap:8px;font-weight:650;min-height:30px}
+#turnDot{width:18px;height:18px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(242,238,230,.55)}
+#turnTxt{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#clock{font-variant-numeric:tabular-nums;font-size:24px;font-weight:750;min-width:3.4em;text-align:right}
+#clock.low{color:var(--alert)}
+#tbar.low i{background:var(--alert)}
+#tbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+#tbar i{display:block;height:100%;width:0;background:var(--accent)}
+#legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--dim);min-height:18px}
+#legend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+#legend i{width:10px;height:10px;border-radius:50%;display:inline-block;box-shadow:0 0 0 1px rgba(242,238,230,.5)}
+#legend b{color:var(--accent);font-weight:750;min-width:1em}
+#legend .on{color:var(--ink);font-weight:650}
+#said{font-size:13px;color:var(--accent);height:36px;overflow:hidden}
+#tools{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:center;gap:10px;padding:0 12px calc(env(safe-area-inset-bottom) + 10px)}
+#front{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:24px;text-align:center;background:var(--bg);overflow:auto;box-sizing:border-box}
+#front h1{margin:0;font-size:52px;letter-spacing:.04em}
+#front>p{margin:0;color:var(--dim);max-width:22em}
+#slot{width:min(100%,420px)}
+#how{max-width:26em;color:var(--dim);font-size:14px;text-align:left}
+#how summary{cursor:pointer;text-align:center;color:var(--dim)}
+#how p{margin:8px 0 0}
+.sheet{position:fixed;inset:0;display:none;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:24px;text-align:center;background:rgba(21,25,29,.94);box-sizing:border-box;overflow:auto}
+.sheet h2{margin:0;font-size:30px}
+.sheet p{margin:0;color:var(--dim);max-width:24em}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.go{font:inherit;font-weight:700;min-height:48px;padding:0 22px;border-radius:14px;border:0;background:var(--accent);color:#231a05}
+.go:disabled{opacity:.45}
+.alt{font:inherit;min-height:48px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:rgba(21,25,29,.6);color:var(--ink)}
+.alt[aria-pressed=true]{border-color:var(--accent)}
+#tools .alt,#tools .go{min-height:44px}
+#mapBox{width:min(100%,420px)}
+#endBoard{width:min(100%,420px);max-height:42vh;overflow:auto;text-align:left;font-size:14px;color:var(--dim)}
+#endBoard p{margin:4px 0}
+#endBoard h3{margin:6px 0 4px;font-size:15px;color:var(--ink)}
+#endBoard ol{margin:0;padding:0 0 0 1.6em}
+#endBoard li{padding:2px 0;overflow-wrap:anywhere}
+#endBoard .you{color:var(--accent);font-weight:700}
+#endBoard .mate{color:var(--ink)}
+#endBoard .mate::after{content:' · played with you';color:var(--dim);font-weight:400}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="The board"></canvas>
+<div id="hud"><div class="bar"><span id="turnDot"></span><span id="turnTxt"></span><span id="clock" aria-label="Time left in the round"></span></div><div id="tbar"><i></i></div><div id="legend"></div><div id="said" aria-live="polite"></div></div>
+<div id="tools"><button class="go" id="pass">Pass</button><button class="alt" id="worldBtn" hidden>World</button><button class="alt" id="leave">Leave</button></div>
+<div id="front"><h1>Go</h1><p>Many colours, one board, everyone at once.</p><div id="slot"></div><details id="how" data-words-part><summary>How to play</summary><p>Everyone plays at once, in rounds. In a round, tap a point to mark it and tap it again to play there: once played it stays, and the others see only a tick by your colour, never where. When the round's time is up, or everyone has played, the stones go down one by one in the order they were played. Two on one point: the quicker takes it and the other is lost for that round. A stone takes any group of another colour it leaves with no empty point beside it; a stone left with none itself is lost; and no stone may bring back a board that stood before. Play nothing, or press Pass, and you pass the round. The people of one colour see each other's marks and stones, faint, with their initials. Two rounds in a row with no stone end the game, and the colour holding the most of the board wins: its stones, and the empty points only it surrounds; colours level at the top share the win.</p><p>Play online is a game of your own with friends by its link: a board of 9, 13 or 19, and 20, 40 or 90 seconds a round. The world is the open boards, 19 across, where anyone drops in: a group of friends goes in as one colour and each of them places a stone a round, a newcomer takes a colour at the next round, a full board opens the next beside it, and every game there counts on the day's board. A game of your own, and one phone against the computer's colours, are practice.</p></details></div>
+<div class="sheet" id="local"><h2>One phone</h2><p>You against the computer, in rounds.</p><div class="row"><button class="alt" id="lSize"></button><button class="alt" id="lCols"></button><button class="alt" id="lTime"></button></div><div class="row"><button class="go" id="lGo">Play</button><button class="alt" id="lBack">Back</button></div></div>
+<div class="sheet" id="end"><h2 id="endHead"></h2><p id="endLine"></p><div id="endBoard"></div><div class="row"><button class="go" id="again">Again</button><button class="alt" id="players">Players</button></div></div>
+<div class="sheet" id="map"><h2>The world</h2><p id="mapLine"></p><div id="mapBox"></div><div class="row"><button class="alt" id="mapBack">Back to the board</button></div></div>
+<script src="https://beach.happyseaurchin.com/button/voice.js"></script>
+<script src="https://beach.happyseaurchin.com/button/game.js" data-game="go"></script>
+<script src="https://beach.happyseaurchin.com/button/room.js" data-game="go"></script>
+<script src="/games/lobby.js"></script>
+<script src="/games/patchwork.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var room = function () { return window.beachRoom || null; };
+  var COLOURS = 8, MAX = 8, WORLD_SIZE = 19, WORLD_RT = 40, HEART = 1000, QUIET = 5, TICK = 100, REGRACE = 3000;
+  /* the colours, each with a mark of its own so no colour is told by its hue alone */
+  var PAL = [['Black', '#15171b', '#000000', ''], ['White', '#f4f2ec', '#8d8a84', ''], ['Red', '#d7263d', '#6e0d19', 'dot'], ['Blue', '#2e6fdc', '#13377a', 'ring'],
+    ['Green', '#1f9d55', '#0b4a27', 'bar'], ['Gold', '#f0b400', '#7d5c00', 'cross'], ['Violet', '#8e4fd6', '#46207c', 'dots'], ['Orange', '#f2711c', '#7f3806', 'tri']];
+
+  /* GO RULES BEGIN — what decides a game, pure: no page, no clock, no chance. A board is an array, 0 empty, 1 to 8 a colour */
+  var Go = (function () {
+    function nb(n, i) { var x = i % n, o = []; if (x > 0) o.push(i - 1); if (x < n - 1) o.push(i + 1); if (i >= n) o.push(i - n); if (i < n * n - n) o.push(i + n); return o; }
+    function chain(n, b, i) {
+      var c = b[i], seen = {}, st = [i], s = [], libs = {}, nl = 0; seen[i] = 1;
+      while (st.length) {
+        var j = st.pop(); s.push(j);
+        var a = nb(n, j);
+        for (var k = 0; k < a.length; k++) { var q = a[k]; if (b[q] === 0) { if (!libs[q]) { libs[q] = 1; nl++; } } else if (b[q] === c && !seen[q]) { seen[q] = 1; st.push(q); } }
+      }
+      return { s: s, l: nl };
+    }
+    /* a stone of colour c at i: every touching group of any other colour left with no empty point is taken off; then a
+       stone left with none itself is refused, the board as it was */
+    function place(n, b, i, c) {
+      if (!(i >= 0 && i < n * n) || b[i] !== 0) return { ok: false, why: 'taken' };
+      var o = b.slice(), caps = 0, done = {}, a = nb(n, i);
+      o[i] = c;
+      for (var k = 0; k < a.length; k++) {
+        var q = a[k];
+        if (o[q] !== 0 && o[q] !== c && !done[q]) {
+          var g = chain(n, o, q), t;
+          for (t = 0; t < g.s.length; t++) done[g.s[t]] = 1;
+          if (g.l === 0) { for (t = 0; t < g.s.length; t++) o[g.s[t]] = 0; caps += g.s.length; }
+        }
+      }
+      var me = chain(n, o, i);
+      if (me.l === 0) return { ok: false, why: 'none' };
+      return { ok: true, b: o, caps: caps, libs: me.l, size: me.s.length };
+    }
+    function hash(b) { var h = 2166136261; for (var i = 0; i < b.length; i++) { h ^= b[i] + 1; h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); }
+    /* area: each colour's stones, and every empty region whose edge touches that colour alone */
+    function areas(n, b, ncol) {
+      var st = [], te = [], seen = {}, c, i;
+      for (c = 0; c < ncol; c++) { st.push(0); te.push(0); }
+      for (i = 0; i < n * n; i++) {
+        if (b[i] > 0) { st[b[i] - 1]++; continue; }
+        if (seen[i]) continue;
+        var q = [i], reg = 0, border = {}, nbd = 0, only = 0; seen[i] = 1;
+        while (q.length) {
+          var j = q.pop(), a = nb(n, j); reg++;
+          for (var k = 0; k < a.length; k++) { var p = a[k]; if (b[p] === 0) { if (!seen[p]) { seen[p] = 1; q.push(p); } } else if (!border[b[p]]) { border[b[p]] = 1; nbd++; only = b[p]; } }
+        }
+        if (nbd === 1) te[only - 1] += reg;
+      }
+      return { stones: st, terr: te };
+    }
+    function eye(n, b, i, c) { var a = nb(n, i); for (var k = 0; k < a.length; k++) if (b[a[k]] !== c) return false; return true; }
+    function stars(n) { var e = n < 13 ? 2 : 3, m = (n - 1) / 2, f = n - 1 - e, o = [[e, e], [f, e], [e, f], [f, f], [m, m]]; if (n >= 19) o.push([m, e], [m, f], [e, m], [f, m]); return o; }
+    return { nb: nb, chain: chain, place: place, hash: hash, areas: areas, eye: eye, stars: stars };
+  })();
+  /* GO RULES END */
+
+  /* THE WORLD, run on the host's phone alone, in rounds on the host's clock (milliseconds): the board, the colours and
+     who holds each, the round (its number, when it opens and when it closes), each person's stone this round kept in
+     secret with the moment it was played, every board that has stood (no stone may bring one back), the rounds in a
+     row with no stone, and the last round's reveal. Nothing here reads a clock: whoever calls it says the time */
+  var REVEAL = 3000, SLACK = 300, END_ROUNDS = 2, LETTERS = 'ABCDEFGHJKLMNOPQRST';
+  var PLACED = 0, CLASH = 1, SAME = 2, NONE = 3, EARLIER = 4;   /* what became of each stone in a reveal */
+  function makeWorld(b) {
+    var n = b.size, w = { n: n, b: [], cols: [], v: 0, r: 1, rs: 0, re: 0, rl: b.rt || 40, cm: {}, mk: {}, plan: {}, q: 0, quiet: 0, hist: {}, hl: [], rv: null, over: null, open: !!b.open, said: '' };
+    for (var i = 0; i < n * n; i++) w.b.push(0);
+    b.seats.forEach(function (s, j) { w.cols.push({ k: j, key: s[0], name: s[1], ids: (s[2] || []).slice(), ai: !!s[3], caps: 0 }); });
+    var h = Go.hash(w.b); w.hist[h] = 1; w.hl.push(h);
+    return w;
+  }
+  function colIndex(w, id) { for (var j = 0; j < w.cols.length; j++) if (w.cols[j].ids.indexOf(id) >= 0) return j; return -1; }
+  function colOf(w, k) { for (var j = 0; j < w.cols.length; j++) if (w.cols[j].k === k) return w.cols[j]; return null; }
+  function persons(w) { var o = []; w.cols.forEach(function (c) { if (!c.ai) o = o.concat(c.ids); }); return o; }
+  function pointName(n, i) { return LETTERS.charAt(i % n) + (n - Math.floor(i / n)); }
+  function openRound(w, at, rnd) {
+    w.rs = at; w.re = at + w.rl * 1000; w.cm = {}; w.mk = {}; w.plan = {}; rnd = rnd || Math.random;
+    w.cols.forEach(function (c) { if (c.ai) planAi(w, c.k, at, rnd); });
+    w.v++;
+  }
+  /* a computer colour's moment, drawn as the round opens, from one second in to three fifths of the round; a colour the
+     computer takes mid-round draws from that moment on */
+  function planAi(w, k, now, rnd) { var lo = Math.max(now, w.rs + 1000), hi = Math.max(lo, w.rs + 0.6 * (w.re - w.rs)); w.plan['cpu:' + k] = lo + rnd() * (hi - lo); }
+  /* a stone of colour c at i as the board stands: refused where the point is taken, where it would have no empty point,
+     or where it would bring back an earlier board (the stones before it in the round may still change that) */
+  function legal(w, i, c) {
+    var r = Go.place(w.n, w.b, i, c);
+    if (!r.ok) return r.why === 'taken' ? 'That point is taken.' : 'A stone there would have no empty point beside it.';
+    return w.hist[Go.hash(r.b)] ? 'That would bring back an earlier board.' : '';
+  }
+  /* the moment a stone was played, on the host's clock: a phone's own reading, held to the round and to no earlier than
+     SLACK before it reached the host, so a fiddled clock gains at most that; or, after the board changed hands, the
+     moment the last keeper had already given it */
+  function stampOf(w, t, now, kept) {
+    if (kept != null && isFinite(+kept)) return Math.min(now, Math.max(+kept, w.rs));
+    t = +t; if (!isFinite(t)) t = now;
+    return Math.min(now, Math.max(t, w.rs, now - SLACK));
+  }
+  /* a person's stone (or pass) for this round, checked first: a seated person, this round, while it is open, once */
+  function commitTo(w, id, m, now, kept) {
+    if (w.over) return 'The game is over.';
+    var j = colIndex(w, id);
+    if (j < 0) return 'You are watching this game.';
+    if (!m || +m.r !== w.r) return '';   /* a round already closed: nothing */
+    if (now < w.rs) return 'The stones are going down: the next round opens in a moment.';
+    if (now > w.re) return 'Too late: the round had closed.';
+    if (w.cm[id]) return 'You have played this round.';
+    var i = -1, k = w.cols[j].k;
+    if (!m.pass) {
+      var x = Math.floor(+m.x), y = Math.floor(+m.y);
+      if (!(x >= 0 && y >= 0 && x < w.n && y < w.n)) return '';
+      i = y * w.n + x;
+      var why = legal(w, i, k + 1); if (why) return why;
+    }
+    w.cm[id] = { i: i, k: k, t: stampOf(w, m.t, now, kept), q: ++w.q, a: now };
+    if (w.mk) delete w.mk[id];
+    w.v++;
+    return '';
+  }
+  function played(w, k) { for (var id in w.cm) if (w.cm[id].k === k) return true; return false; }
+  /* the host's clock moves on: each computer colour plays at the moment it drew as the round opened, on the point its
+     play chooses from the board as the round began (which no stone changes until the reveal), stamped with that moment
+     even when the round closes sooner; it passes where its play would, or where the last round's reveal showed every
+     person playing nothing, which everyone saw. The round closes at its end, or as soon as every person has played or
+     passed */
+  function tickWorld(w, now, rnd) {
+    if (w.over || now < w.rs) return;
+    var ps = persons(w), done = ps.every(function (id) { return !!w.cm[id]; });
+    var follow = ps.length > 0 && !!w.rv && w.rv.r === w.r - 1 && !w.rv.s.some(function (e) { var c = colOf(w, e[1]); return c && !c.ai; });
+    w.cols.forEach(function (c) {
+      if (!c.ai) return;
+      var key = 'cpu:' + c.k;
+      if (w.cm[key] || played(w, c.k)) return;
+      if (w.plan[key] == null) planAi(w, c.k, now, rnd);
+      var at = w.plan[key];
+      if (!done && now < at && now < w.re) return;
+      w.cm[key] = { i: follow ? -1 : aiMove(w, c.k), k: c.k, t: Math.min(at, w.re), q: ++w.q, a: now };
+      w.v++;
+    });
+    if (done || now >= w.re) closeRound(w, now, rnd);
+  }
+  /* THE REVEAL: every stone of the round in the order it was played (the moment, then the order it reached the host);
+     two or more on one point, the first takes it and the rest are lost (one of its own colour makes one stone with it);
+     each placed under Go's rules, taking first, then lost if left with no empty point, or if it brings back a board */
+  function closeRound(w, now, rnd) {
+    var all = Object.keys(w.cm).map(function (id) { return w.cm[id]; }).filter(function (c) { return c.i >= 0; });
+    all.sort(function (a, b) { return a.t - b.t || a.q - b.q; });
+    var pb = w.b.join(''), first = {}, s = [];
+    all.forEach(function (c) {
+      var e = [c.i, c.k, Math.round(c.t - w.rs), PLACED, -1, 0], f = first[c.i];
+      if (f) { e[3] = f.k === c.k ? SAME : CLASH; e[4] = f.k; }
+      else {
+        first[c.i] = c;
+        var r = Go.place(w.n, w.b, c.i, c.k + 1), h = r.ok ? Go.hash(r.b) : '';
+        if (!r.ok) e[3] = NONE;
+        else if (w.hist[h]) e[3] = EARLIER;
+        else { w.b = r.b; w.hist[h] = 1; w.hl.push(h); e[5] = r.caps; colOf(w, c.k).caps += r.caps; }
+      }
+      s.push(e);
+    });
+    w.quiet = all.length ? 0 : w.quiet + 1;
+    w.rv = { r: w.r, at: Math.round(now), rs: Math.round(w.rs), pb: pb, s: s };
+    w.said = revealWords(w);
+    if (w.quiet >= END_ROUNDS) { w.cm = {}; w.mk = {}; w.plan = {}; endWorld(w); w.v++; }
+    else { w.r++; openRound(w, now + REVEAL, rnd); }
+  }
+  function revealWords(w) {
+    var rv = w.rv, out = [], seen = {}, nm = function (k) { return PAL[k][0]; }, placed = 0;
+    if (!rv.s.length) return 'Round ' + rv.r + ': no stone.' + (w.quiet === END_ROUNDS - 1 ? ' One more round like it ends the game.' : '');
+    rv.s.forEach(function (e) {
+      var at = pointName(w.n, e[0]);
+      if (e[3] === PLACED) { placed++; if (e[5]) out.push(nm(e[1]) + ' takes ' + e[5]); }
+      else if (e[3] === CLASH && !seen[e[0]]) { seen[e[0]] = 1; out.push('a clash at ' + at + ': ' + nm(e[4]) + ' first'); }
+      else if (e[3] === NONE) out.push(nm(e[1]) + ' at ' + at + ' had no empty point');
+      else if (e[3] === EARLIER) out.push(nm(e[1]) + ' at ' + at + ' would bring back a board');
+    });
+    return 'Round ' + rv.r + ': ' + placed + (placed === 1 ? ' stone' : ' stones') + (out.length ? ' · ' + out.join(' · ') : '');
+  }
+  /* the count, by area and with no komi (no colour moves first in a round): colours level at the top share the win */
+  function endWorld(w) {
+    var a = Go.areas(w.n, w.b, COLOURS);
+    var top = w.cols.map(function (c) { return [c.k, c.name, a.stones[c.k] + a.terr[c.k], a.stones[c.k], a.terr[c.k]]; });
+    top.sort(function (p, q) { return q[2] - p[2] || p[0] - q[0]; });
+    var win = top.filter(function (t) { return t[2] === top[0][2]; }).map(function (t) { return t[0]; }), nm = win.map(function (k) { return PAL[k][0]; });
+    w.over = { top: top, win: win, draw: win.length > 1 ? 'A draw: ' + nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] + ', ' + top[0][2] + ' each' : '' };
+    w.said = (END_ROUNDS === 1 ? 'A round' : 'Two rounds') + ' with no stone: the count';
+  }
+  /* the computer, for a colour no person holds: takes, saves, threatens, keeps off the first line, never fills its own
+     eye or walks into a capture for nothing, and passes when the board is settled */
+  function aiMove(w, k) {
+    var n = w.n, c = k + 1, best = -1, bestS = -1e9, stones = 0, i;
+    for (i = 0; i < n * n; i++) if (w.b[i]) stones++;
+    for (i = 0; i < n * n; i++) {
+      if (w.b[i] !== 0 || Go.eye(n, w.b, i, c)) continue;
+      var r = Go.place(n, w.b, i, c); if (!r.ok || w.hist[Go.hash(r.b)]) continue;
+      var s = r.caps * 12, a = Go.nb(n, i), seen = {};
+      for (var q2 = 0; q2 < a.length; q2++) {
+        var q = a[q2]; if (!w.b[q] || seen[q]) continue;
+        var g = Go.chain(n, w.b, q); g.s.forEach(function (t) { seen[t] = 1; });
+        if (w.b[q] === c) { if (g.l === 1 && r.libs >= 2) s += 8 * g.s.length; }
+        else if (r.b[q]) { var g2 = Go.chain(n, r.b, q); if (g2.l === 1) s += 2 + g2.s.length; }
+      }
+      if (r.libs === 1 && !r.caps) s -= 6 * r.size;
+      s += Math.min(r.libs, 4) * 0.5;
+      var x = i % n, y = (i - x) / n, d = Math.min(x, y, n - 1 - x, n - 1 - y);
+      s += d === 0 ? -2.5 : d === 1 ? -0.8 : d <= 3 ? 1 : 0.4;
+      s += Math.random();
+      if (s > bestS) { bestS = s; best = i; }
+    }
+    if (best < 0 || (bestS < 0.5 && stones > n * n / 2)) return -1;
+    return best;
+  }
+
+  /* THE SNAPSHOT: the whole board, small (a string of digits, the colours as arrays), stamped with the host's clock so a
+     guest can read it; sent when it changes and once a second besides. It carries everything that decides but where
+     this round's stones are: of those only who has played, when, and in which colour (the ticks), so no phone can see
+     another's stone before the reveal; a phone that keeps the board next asks each player for their own again */
+  function snapOf(w, n, t) {
+    var dn = {}, rv = w.rv;
+    Object.keys(w.cm).forEach(function (id) { dn[id] = [Math.round(w.cm[id].t), w.cm[id].k]; });
+    if (rv && t >= w.rs) rv = { r: rv.r, at: rv.at, rs: rv.rs, s: rv.s };   /* the board before a round, only while its stones go down */
+    return { n: n, v: w.v, s: w.n, b: w.b.join(''), c: w.cols.map(function (c) { return [c.k, c.name, c.ids.join(' '), c.ai ? 1 : 0, c.caps, c.key]; }),
+      t: Math.round(t), r: w.r, rs: Math.round(w.rs), re: Math.round(w.re), rl: w.rl, dn: dn, qt: w.quiet, rv: rv || null, o: w.over, d: w.said, h: w.hl.join('.'), op: w.open ? 1 : 0 };
+  }
+  function worldOf(s) {
+    var w = { n: s.s, b: String(s.b).split('').map(Number), cols: s.c.map(function (c) { return { k: c[0], name: c[1], ids: c[2] ? String(c[2]).split(' ') : [], ai: !!c[3], caps: c[4], key: c[5] }; }),
+      v: s.v, r: s.r, rs: s.rs, re: s.re, rl: s.rl, cm: {}, mk: {}, plan: {}, q: 0, quiet: s.qt || 0, hist: {}, hl: s.h ? String(s.h).split('.') : [], rv: s.rv || null, over: s.o || null, open: !!s.op, said: s.d || '', dn: s.dn || {} };
+    w.hl.forEach(function (h) { w.hist[h] = 1; });
+    return w;
+  }
+  function doneOf(w) { if (w.dn) return w.dn; var o = {}; Object.keys(w.cm).forEach(function (id) { o[id] = [w.cm[id].t, w.cm[id].k]; }); return o; }
+
+  /* WHO PLAYS WHICH COLOUR: in a game of one's own, a player a colour, in turn by id; in the world, a group a colour, the
+     players who came in together (their game's code in their hello) sharing it, a player alone a group of one */
+  var byId = function (a, b) { return String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0; };
+  function groupsOf(ps, world) {
+    var by = {}, out = [];
+    ps.slice().sort(byId).forEach(function (p) {
+      var g = world && p.x && typeof p.x.g === 'string' && p.x.g ? 'g:' + p.x.g : 'p:' + p.id;
+      if (!by[g]) { by[g] = { key: g, ids: [], names: [] }; out.push(by[g]); }
+      by[g].ids.push(String(p.id)); by[g].names.push(p.name);
+    });
+    out.forEach(function (g) { g.name = g.names.slice(0, 2).join(' & ') + (g.names.length > 2 ? ' +' + (g.names.length - 2) : ''); });
+    return out;
+  }
+  function inWorld() { return !!(lobby && lobby.kind() === 'drop'); }
+
+  /* A GROUP INTO THE WORLD TOGETHER: the phone that taps tells the others first, they go, and it goes last; each carries
+     its game's code as its group in its hello, kept through a reload (a phone opened by a link reaches the open boards by
+     opening the address afresh) */
+  var GROUP = '';
+  try { var kept = String(localStorage.getItem('go:group') || '').split('|'); if (kept[0] && Date.now() - (+kept[1] || 0) < 120000 && /[?&]join=1/.test(location.search)) GROUP = kept[0]; } catch (e) { /* no storage */ }
+  function setGroup(g) { GROUP = g || ''; try { if (GROUP) localStorage.setItem('go:group', GROUP + '|' + Date.now()); else localStorage.removeItem('go:group'); } catch (e) { /* no storage */ } }
+  function togetherToWorld() {
+    var h = room(); if (!h || !lobby || inWorld()) return;
+    var g = lobby.code(); setGroup(g);
+    var others = function () { return h.peers().filter(function (p) { return p.status !== 'gone'; }).length; };
+    if (others()) h.send('go-world', { g: g }, {});
+    lobby.float('Into the world, all of you as one colour…', 3000);
+    var t0 = Date.now();
+    (function wait() { if (!others() || Date.now() - t0 > 4000) { lobby.dropIn({ group: true }); return; } setTimeout(wait, 200); })();
+  }
+
+  /* THE LOBBY, the site's: online, invite, play; it hands the game its players and settings in onPlay */
+  var RD = null;   /* the game on this phone: { n, host, isHost, local, b, at, waiting, done, world | view, snap, heard, sentAt, base, offs, offset, mine, ghost, handing } */
+  var lobby = window.GameLobby ? window.GameLobby.make({
+    game: 'go', title: 'Go', thing: 'colour', play: 'Play', max: MAX,
+    settings: [{ id: 'size', label: 'Board', choices: [[9, '9×9 board'], [13, '13×13 board'], [19, '19×19 board']], def: 9, show: function () { return !inWorld(); } },
+      { id: 'rt', label: 'A round', choices: [[20, '20 s a round'], [40, '40 s a round'], [90, '90 s a round']], def: 40, show: function () { return !inWorld(); } }],
+    groups: function (ps) {
+      return groupsOf(ps, inWorld()).map(function (g, j) { return { key: g.key, name: j < COLOURS ? PAL[j][0] : 'Watching', color: j < COLOURS ? PAL[j][1] : '#777', ids: g.ids, watch: j >= COLOURS }; });
+    },
+    front: { into: $('#slot'), label: 'Play online', small: 'with friends, each on your own phone',
+      extras: [{ label: 'The world', small: 'open boards, anyone drops in', act: function () { setGroup(''); lobby.dropIn(); } },
+        { label: 'One phone', small: 'you against the computer', act: function () { openLocal(); } }] },
+    join: { label: 'The world', small: 'all of you, as one colour', words: 'The world takes everyone here into the open boards together, as one colour, beside whoever else is there.', act: togetherToWorld },
+    mine: function () { return GROUP ? { g: GROUP } : {}; },
+    inviteText: 'Play Go with me, each on our own phone: everyone at once, in rounds.',
+    theme: { '--lb-bg': '#15191d', '--lb-accent': '#e9b44c' },
+    status: function () { return RD && !RD.done && !RD.local ? { line: 'a game is on', busy: RD.b && RD.b.open ? 'A game is on here: you take a colour at the next round.' : 'A game is on: you play the next one.' } : null; },
+    onPlay: function (ctx) { startRound(ctx); },
+    onPhase: function (p) { if (p === 'front') { if (RD) RD.done = true; setGroup(''); show('front'); } else if (p === 'invite') show(null); }
+  }) : null;
+
+  /* THE START: whoever presses Play hosts; the colours, the board and the round's length ride the room plug's start, and
+     every phone begins at the same moment; two starts crossing in their countdown, the lower id's stands */
+  function startRound(ctx) {
+    var h = room(); if (!h || !lobby || !lobby.joined()) return;
+    var world = inWorld(), gs = groupsOf(ctx.players, world).slice(0, COLOURS);
+    var seats = gs.map(function (g) { return [g.key, g.name, g.ids, 0]; });
+    if (seats.length < 2) seats.push(['cpu', 'Computer', [], 1]);
+    h.start({ in: 3000, body: { go: 2, n: Date.now() * 10 + Math.floor(Math.random() * 10), size: world ? WORLD_SIZE : (+ctx.settings.size || 9), rt: world ? WORLD_RT : (+ctx.settings.rt || 40), open: world ? 1 : 0, seats: seats } });
+  }
+  function onStart(x) {
+    var b = x && x.body; if (!b || b.go !== 2 || !lobby || !lobby.joined()) return;
+    var me = String(lobby.me()), from = String(x.from);
+    if (b.resume) {   /* the board handed on: the next phone keeps it from the snapshot it carries; this phone's stone goes to it again */
+      if (!RD || RD.n !== b.n || from === me) return;
+      RD.host = from; RD.isHost = false; RD.world = null; RD.handing = null; RD.b = Object.assign({}, b, { resume: null }); RD.heard = performance.now() / 1000; RD.offs = []; RD.offset = null; RD.mates = null; RD.markSent = '';
+      guestSnap(from, b.resume, true); resendMine(); return;
+    }
+    if (RD && !RD.done) { if (RD.waiting && from < RD.host) RD.done = true; else return; }
+    begin(b, from, x.at, false, null);
+  }
+  function begin(b, from, at, late, snap) {
+    var me = String(lobby.me());
+    RD = { n: b.n, host: from, isHost: from === me, local: false, b: b, at: at, waiting: !late, done: false, snap: null, heard: 0, sentAt: 0, base: performance.now(), offs: [], offset: null, mine: null, ghost: null, handing: null, mates: null, mq: 0, markSent: '' };
+    if (RD.isHost) RD.world = makeWorld(b); else RD.view = makeWorld(b);   /* a guest's copy, overwritten by the host's snapshots */
+    if (snap) guestSnap(from, snap, true);
+    lobby.phase('play'); show('play');
+  }
+  function myId() { return !RD ? '' : RD.local ? 'me' : lobby ? String(lobby.me()) : ''; }
+  function clk() { return performance.now() - RD.base; }   /* the host's clock for this game, carried on by whoever keeps the board next */
+  function hostNow() { if (!RD) return null; if (RD.isHost) return clk(); return RD.offset == null ? null : performance.now() - RD.offset; }
+
+  /* THE HOST: keeps the board and the round's clock, takes each stone in (its moment held to the round), plays the
+     computer's colours, closes the round and places its stones, seats newcomers to an open board at the turn of a round,
+     sends the board out when it changes and once a second besides (ordered when it changes, unordered otherwise), says
+     the end to everyone, and hands a game under way to a phone that arrives */
+  function hostTick() {
+    if (!RD || RD.done || !RD.isHost || RD.waiting) return;
+    var w = RD.world, v0 = w.v, r0 = w.r;
+    tickWorld(w, clk(), Math.random);
+    if (w.r !== r0 && !w.over) seatNewcomers(w);
+    changed(v0);
+    if (!RD.local && performance.now() - RD.sentAt >= HEART) { sendSnap(false); keepLine(); }   /* the register's own pace holds the line to every fifteen seconds */
+  }
+  function changed(v0) {
+    var w = RD.world; if (w.v === v0) return;
+    sendSnap(true); keepLine(); dirty = true;
+    if (w.over) hostEnd();
+  }
+  function sendSnap(changedNow) {
+    RD.sentAt = performance.now();
+    var h = room(); if (!h || RD.local) return;
+    var s = snapOf(RD.world, RD.n, clk());
+    h.peers().forEach(function (p) { if (p.direct) h.send('go-ws', s, changedNow ? { to: p.id } : { to: p.id, reliable: false }); });
+  }
+  function hostMove(from, m) {
+    if (!RD || !RD.isHost || RD.done || !m || m.n !== RD.n) return;
+    var w = RD.world, v0 = w.v, kept = m.re && w.kept && w.kept.r === w.r ? w.kept.by[from] : undefined;   /* a moment kept from the last keeper: its round only, once */
+    if (kept != null) delete w.kept.by[from];
+    var said = commitTo(w, from, m, clk(), kept), j = colIndex(w, from);
+    if (said) { var h = room(); if (h) h.send('go-say', { n: RD.n, t: said, r: m.r, no: 1 }, { to: from }); }
+    else if (j >= 0) sendMates(w.cols[j].k);
+    changed(v0);
+  }
+  function hostMark(from, b) {   /* a point a player marked, kept for their colour's other phones */
+    if (!RD || !RD.isHost || RD.done || !b || b.n !== RD.n) return;
+    var w = RD.world, j = colIndex(w, from), i = Math.floor(+b.i);
+    if (j < 0 || +b.r !== w.r || w.cm[from] || w.over) return;
+    if (i >= 0 && i < w.n * w.n && w.b[i] === 0) w.mk[from] = i; else delete w.mk[from];
+    sendMates(w.cols[j].k);
+  }
+  /* COLOUR-MATES: each person of a colour sees the points its other people have marked or played this round, faint, with
+     their initials; the keeper sends them to that colour's phones alone, so every other phone sees only the ticks */
+  function initialOf(id) { var nm = lobby && lobby.nameOf ? String(lobby.nameOf(id) || '') : ''; return (nm.replace(/[^A-Za-z0-9]/g, '').charAt(0) || '?').toUpperCase(); }
+  function matesOf(w, k) {   /* [point, played 1 | marked 0, initial, id] for each person of colour k */
+    var c = colOf(w, k), out = [];
+    if (!c || c.ai) return out;
+    c.ids.forEach(function (id) { var p = w.cm[id], m = w.mk[id]; if (p && p.i >= 0) out.push([p.i, 1, initialOf(id), id]); else if (!p && m != null && m >= 0) out.push([m, 0, initialOf(id), id]); });
+    return out;
+  }
+  function sendMates(k) {
+    var h = room(), w = RD.world, c = colOf(w, k), me = myId(); dirty = true;
+    if (!h || RD.local || !c || c.ai || c.ids.length < 2) return;
+    var body = { n: RD.n, r: w.r, q: ++RD.mq, m: matesOf(w, k) }, direct = {};
+    h.peers().forEach(function (p) { if (p.direct) direct[String(p.id)] = 1; });
+    c.ids.forEach(function (id) { if (id !== me && direct[id]) h.send('go-mates', body, { to: id }); });
+  }
+  function shownMates(w) {   /* what this phone draws of its colour-mates' points */
+    var me = myId(), j = colIndex(w, me); if (j < 0 || RD.local) return [];
+    var list = RD.isHost ? matesOf(w, w.cols[j].k) : RD.mates && RD.mates.r === w.r ? RD.mates.m : [];
+    return list.filter(function (e) { return e[3] !== me && w.b[e[0]] === 0; });
+  }
+  function shareMark() {   /* this phone's marked point, told to the keeper for its colour's other phones (none for a colour of one) */
+    var w = RD.world || RD.view, me = myId(), j = colIndex(w, me);
+    if (j < 0 || RD.local || w.cols[j].ids.length < 2) return;
+    var i = RD.ghost == null ? -1 : RD.ghost, key = w.r + ':' + i;
+    if (RD.markSent === key) return; RD.markSent = key;
+    if (RD.isHost) { if (w.cm[me]) return; if (i < 0) delete w.mk[me]; else w.mk[me] = i; sendMates(w.cols[j].k); return; }
+    var h = hostPeer(); if (h) h.send('go-mark', { n: RD.n, r: w.r, i: i }, { to: RD.host });
+  }
+  function seatNewcomers(w) {   /* an open board: whoever came since the last round takes a colour no person holds, else a new one */
+    if (!w.open || !lobby) return;
+    var ps = lobby.players().filter(function (p) { return p.ready && colIndex(w, String(p.id)) < 0; }), word = [];
+    groupsOf(ps, true).forEach(function (g) {
+      var j = -1, q;
+      for (q = 0; q < w.cols.length; q++) if (w.cols[q].key === g.key && !w.cols[q].ai) { w.cols[q].ids = w.cols[q].ids.concat(g.ids); word.push(g.name + ' joins ' + PAL[w.cols[q].k][0]); return; }
+      for (q = 0; q < w.cols.length; q++) if (w.cols[q].ai) { j = q; break; }
+      if (j >= 0) { var c = w.cols[j]; c.ids = g.ids.slice(); c.ai = false; c.name = g.name; c.key = g.key; word.push(g.name + ' takes ' + PAL[c.k][0]); }
+      else if (w.cols.length < COLOURS) {
+        var used = w.cols.map(function (c2) { return c2.k; }), k = 0; while (used.indexOf(k) >= 0) k++;
+        w.cols.push({ k: k, key: g.key, name: g.name, ids: g.ids.slice(), ai: false, caps: 0 }); word.push(g.name + ' joins as ' + PAL[k][0]);
+      }
+    });
+    if (word.length) { w.said += ' · ' + word.join(' · '); w.v++; }
+  }
+  function dropPlayer(id) {   /* a player gone: a stone they played this round stands; their colour goes on with whoever else holds it, else the computer's */
+    var w = RD.world, moved = false;
+    w.cols.forEach(function (c) { var k = c.ids.indexOf(id); if (k >= 0) { moved = true; c.ids.splice(k, 1); if (!c.ids.length && !c.ai) { c.ai = true; w.said = c.name + ' left: the computer plays ' + PAL[c.k][0]; } } });
+    if (moved) { w.v++; sendSnap(true); keepLine(); dirty = true; }
+  }
+  function hostEnd() {
+    var h = room(); if (h && !RD.local) h.send('go-end', { n: RD.n, o: RD.world.over });
+    if (keeper) { try { keeper.leave(); } catch (e) { /* the register's */ } keeper = null; }
+    showEnd(RD.world.over);
+  }
+  function hostLate(pid) { if (RD && RD.isHost && !RD.done && !RD.local) { var h = room(); if (h) h.send('go-late', { b: RD.b, s: snapOf(RD.world, RD.n, clk()) }, { to: pid }); } }
+
+  /* THE WORLD'S LINE: an open board's host keeps its line in the register of boards, patchwork:go, one tile a board, so
+     every phone can see the world's boards on one map */
+  var keeper = null;
+  function keepLine() {
+    if (!RD || !RD.isHost || RD.local || !RD.world.open || !window.Patchwork) return;
+    var h = room(), w = RD.world, people = w.cols.filter(function (c) { return !c.ai; });
+    var info = { room: h ? h.room() : '', players: people.reduce(function (s, c) { return s + c.ids.length; }, 0), names: people.map(function (c) { return c.name; }).join(', '),
+      state: w.cols.length + ' colours · round ' + w.r, words: people.map(function (c) { return c.name; }).join(', ') + ' · ' + w.n + '×' + w.n + ' · round ' + w.r };
+    if (!keeper) { keeper = window.Patchwork.keeper('go'); keeper.claim(info); } else keeper.put(info);
+  }
+  function showMap() {
+    var P = window.Patchwork; show('map');
+    if (!P) { $('#mapLine').textContent = 'The world’s map can’t be drawn here.'; return; }
+    $('#mapLine').textContent = 'Looking…';
+    P.read('go').then(function (wd) {
+      var people = wd.groups.reduce(function (s, g) { return s + g.players; }, 0), mine = keeper ? keeper.tile() : -1;
+      $('#mapLine').textContent = wd.groups.length ? 'Now: ' + wd.groups.length + (wd.groups.length === 1 ? ' board, ' : ' boards, ') + people + (people === 1 ? ' player' : ' players') + '.' : 'No board is playing just now.';
+      P.style(); P.drawMap($('#mapBox'), wd, mine);
+    });
+  }
+
+  /* A GUEST: keeps the newest board, never an older one over it; reads the host's clock from the snapshots (the lowest
+     offset of the last sixty, ways:game-plug 2.236), so its stones carry the host's time as it read it; sends its own
+     stone to the host alone, direct or not at all; the host silent five seconds, the board is kept by the next phone
+     (2.217's shape) */
+  function guestSnap(from, s, force) {
+    if (!RD || RD.isHost || RD.done || (!force && from !== RD.host) || !s || s.n !== RD.n) return;
+    var now = performance.now();
+    if (typeof s.t === 'number') { RD.offs.push(now - s.t); if (RD.offs.length > 60) RD.offs.shift(); RD.offset = Math.min.apply(null, RD.offs); }
+    RD.heard = now / 1000;
+    if (RD.snap && s.v < RD.snap.v) return;
+    var moved = !RD.snap || s.v !== RD.snap.v;
+    RD.snap = s; RD.view = worldOf(s);
+    if (moved) dirty = true;
+    if (s.o && moved) showEnd(s.o);
+  }
+  function hostPeer() { var h = room(), p = h && h.peers().filter(function (x) { return String(x.id) === RD.host; })[0]; return p && p.direct ? h : null; }
+  function sendMove(m) {
+    var w = RD.world || RD.view, me = myId();
+    m.n = RD.n; m.r = w.r;
+    if (RD.isHost) {
+      var v0 = w.v, now = clk(); m.t = now;   /* the host's own stone, stamped as it is tapped */
+      var said = commitTo(w, me, m, now), j = colIndex(w, me);
+      if (said) say(said); else { RD.mine = { r: w.r, m: m }; if (j >= 0) sendMates(w.cols[j].k); }
+      changed(v0); return;
+    }
+    var t = hostNow(), h = hostPeer();
+    if (t == null || !h) { say('Not reaching the board’s keeper just now.'); return; }
+    m.t = Math.round(t);
+    h.send('go-in', m, { to: RD.host });
+    RD.mine = { r: w.r, m: m };
+  }
+  function resendMine() {   /* the board changed hands mid-round: this phone's stone, with the moment it was played, to the new keeper */
+    var w = RD.view, h = hostPeer();
+    if (RD.mine && w && RD.mine.r === w.r && h) h.send('go-in', Object.assign({}, RD.mine.m, { re: 1 }), { to: RD.host });
+  }
+  function handOn() {
+    if (!RD || RD.done || RD.isHost || RD.handing || RD.local) return;
+    var s = RD.snap, me = String(lobby.me()), h = room();
+    if (!s || RD.offset == null) { RD.done = true; toLobby('The host’s phone was never heard, so the game ended.'); return; }
+    var live = {}; (h ? h.peers() : []).forEach(function (p) { if (p.direct && p.status !== 'gone') live[String(p.id)] = 1; });
+    live[me] = 1; delete live[RD.host];
+    var w = worldOf(s), ids = [];
+    w.cols.forEach(function (c) { if (!c.ai) c.ids.forEach(function (id) { if (live[id] && ids.indexOf(id) < 0) ids.push(id); }); });
+    ids.sort();
+    if (!ids.length) { RD.done = true; toLobby('The board’s keeper left and nobody else is playing, so the game ended.'); return; }
+    var old = RD.host; RD.handing = { to: ids[0], at: performance.now() };
+    if (ids[0] !== me) return;   /* the next keeper takes it up; this phone waits for its start */
+    w.cols.forEach(function (c) { var k = c.ids.indexOf(old); if (k >= 0) { c.ids.splice(k, 1); if (!c.ids.length && !c.ai) { c.ai = true; w.said = c.name + ' left: the computer plays ' + PAL[c.k][0]; } } });
+    /* the game's clock carries on from the last keeper's, as this phone read it; the moments already given are kept,
+       and the round left open long enough for every player's stone to come again */
+    RD.base = RD.offset; RD.isHost = true; RD.host = me; RD.world = w; RD.view = null; RD.handing = null;
+    var now = clk(), by = {}; Object.keys(w.dn).forEach(function (id) { if (id !== old) by[id] = w.dn[id][0]; }); delete w.dn; w.kept = { r: w.r, by: by };
+    if (!w.over && now >= w.rs) w.re = Math.max(w.re, now + REGRACE);
+    if (RD.mine && RD.mine.r === w.r) commitTo(w, me, RD.mine.m, now, by[me]);
+    w.cols.forEach(function (c) { var key = 'cpu:' + c.k; if (c.ai && by[key] != null && now >= w.rs && !w.cm[key]) w.cm[key] = { i: aiMove(w, c.k), k: c.k, t: by[key], q: ++w.q, a: now }; });
+    w.v++;
+    RD.b = Object.assign({}, RD.b, { host: me, resume: null });
+    if (h) h.start({ in: 0, body: Object.assign({}, RD.b, { resume: snapOf(w, RD.n, now) }) });
+    say('You keep the board now.');
+    keeper = null; keepLine(); sendSnap(true); dirty = true;
+  }
+
+  /* ONE PHONE: no room and no beach, this phone the host; you and the computer's colours, in rounds */
+  var L = { size: 9, cols: 2, rt: 40 };
+  function drawLocal() {
+    $('#lSize').textContent = 'Board ' + L.size + '×' + L.size;
+    $('#lCols').textContent = L.cols === 2 ? 'You and the computer' : 'You and ' + (L.cols - 1) + ' computers';
+    $('#lTime').textContent = L.rt + ' s a round';
+  }
+  function openLocal() { drawLocal(); show('local'); }
+  $('#lSize').addEventListener('click', function () { L.size = L.size === 9 ? 13 : L.size === 13 ? 19 : 9; drawLocal(); });
+  $('#lCols').addEventListener('click', function () { L.cols = L.cols >= COLOURS ? 2 : L.cols + 1; drawLocal(); });
+  $('#lTime').addEventListener('click', function () { L.rt = L.rt === 20 ? 40 : L.rt === 40 ? 90 : 20; drawLocal(); });
+  $('#lBack').addEventListener('click', function () { show('front'); });
+  $('#lGo').addEventListener('click', startLocal);
+  function startLocal() {
+    var seats = []; for (var j = 0; j < L.cols; j++) seats.push(j === 0 ? ['p0', 'You', ['me'], 0] : ['cpu' + j, 'Computer', [], 1]);
+    var b = { go: 2, n: 1, size: L.size, rt: L.rt, open: 0, seats: seats };
+    RD = { n: 1, host: 'me', isHost: true, local: true, b: b, at: Date.now(), waiting: false, done: false, snap: null, heard: 0, sentAt: 0, base: performance.now(), offs: [], offset: null, mine: null, ghost: null, handing: null, world: makeWorld(b) };
+    openRound(RD.world, clk());
+    show('play'); dirty = true;
+  }
+
+  /* DRAWING: the board fitted to the screen, its lines and points, each stone in its colour with its mark; your own stone
+     this round shown faint with a tick until the reveal (no other phone sees it), the point you tapped once fainter; in
+     the reveal the round's stones go down one by one in their order, each clash ringed with the stones it cost beside it,
+     each stone lost to a rule crossed out; through the next round the last round's stones keep a small ring */
+  var cv = $('#cv'), g = cv.getContext('2d'), F = { x: 0, y: 0, s: 1 }, dirty = true, steps = null;
+  function layout() {
+    var dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight, top = Math.max(96, ($('#hud').offsetHeight || 0) + 8), bot = 70, s = Math.max(120, Math.min(W - 16, H - top - bot - 8));
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    F = { x: (W - s) / 2, y: top + Math.max(0, (H - top - bot - s) / 2), s: s }; dirty = true;
+  }
+  addEventListener('resize', layout); layout();
+  function stone(x, y, r, k, alpha) {
+    var p = PAL[k];
+    g.globalAlpha = alpha; g.fillStyle = p[1]; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
+    g.lineWidth = Math.max(1, r * 0.12); g.strokeStyle = p[2]; g.stroke();
+    var m = p[3], ink = k === 5 || k === 1 ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.7)', u = r * 0.36;
+    g.fillStyle = ink; g.strokeStyle = ink; g.lineWidth = Math.max(1, r * 0.14);
+    if (m === 'dot') { g.beginPath(); g.arc(x, y, u * 0.6, 0, 6.2832); g.fill(); }
+    else if (m === 'ring') { g.beginPath(); g.arc(x, y, u, 0, 6.2832); g.stroke(); }
+    else if (m === 'bar') { g.beginPath(); g.moveTo(x - u, y); g.lineTo(x + u, y); g.stroke(); }
+    else if (m === 'cross') { g.beginPath(); g.moveTo(x - u, y - u); g.lineTo(x + u, y + u); g.moveTo(x + u, y - u); g.lineTo(x - u, y + u); g.stroke(); }
+    else if (m === 'dots') { g.beginPath(); g.arc(x - u * 0.6, y, u * 0.38, 0, 6.2832); g.arc(x + u * 0.6, y, u * 0.38, 0, 6.2832); g.fill(); }
+    else if (m === 'tri') { g.beginPath(); g.moveTo(x, y - u); g.lineTo(x + u, y + u * 0.8); g.lineTo(x - u, y + u * 0.8); g.closePath(); g.fill(); }
+    g.globalAlpha = 1;
+  }
+  function mateStone(x, y, r, k, alpha, ch) {   /* a colour-mate's point: faint, a plain disc, their initial on it */
+    var p = PAL[k];
+    g.globalAlpha = alpha; g.fillStyle = p[1]; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); g.globalAlpha = Math.min(1, alpha + 0.3);
+    g.lineWidth = Math.max(1, r * 0.1); g.strokeStyle = p[2]; g.setLineDash([r * 0.3, r * 0.2]); g.stroke(); g.setLineDash([]);
+    g.globalAlpha = 1; g.fillStyle = k === 5 || k === 1 ? '#1d1a14' : '#fff'; g.font = '700 ' + Math.round(r * 1.05) + 'px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(ch, x, y + r * 0.05);
+  }
+  function ring(x, y, r, col, wd) { g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.stroke(); }
+  function crossOut(x, y, u, wd) { g.strokeStyle = '#ff7a5c'; g.lineWidth = wd; g.beginPath(); g.moveTo(x - u, y - u); g.lineTo(x + u, y + u); g.moveTo(x + u, y - u); g.lineTo(x - u, y + u); g.stroke(); }
+  function revealing(w, now) { return !!(now != null && !w.over && w.rv && w.rv.pb && w.rv.r === w.r - 1 && now < w.rs); }
+  function revealSteps(w) {   /* the boards of a reveal, one after each stone, replayed from the board before it */
+    var rv = w.rv, key = rv.r + ':' + rv.at;
+    if (steps && steps.key === key) return steps;
+    var pb = String(rv.pb).split('').map(Number), b = pb, boards = [];
+    rv.s.forEach(function (e) { if (e[3] === PLACED) { var r = Go.place(w.n, b, e[0], e[1] + 1); if (r.ok) b = r.b; } boards.push(b); });
+    return (steps = { key: key, pb: pb, boards: boards, every: Math.min(450, 1800 / Math.max(1, rv.s.length)) });
+  }
+  function draw(w, now) {
+    var n = w.n, c = F.s / n, ox = F.x + c / 2, oy = F.y + c / 2, i, P = function (j) { return [ox + (j % n) * c, oy + Math.floor(j / n) * c]; };
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    g.fillStyle = '#d8b06a'; g.fillRect(F.x, F.y, F.s, F.s);
+    g.strokeStyle = 'rgba(40,26,8,.75)'; g.lineWidth = 1;
+    g.beginPath();
+    for (i = 0; i < n; i++) { g.moveTo(ox, oy + i * c); g.lineTo(ox + (n - 1) * c, oy + i * c); g.moveTo(ox + i * c, oy); g.lineTo(ox + i * c, oy + (n - 1) * c); }
+    g.stroke();
+    g.fillStyle = 'rgba(40,26,8,.85)';
+    Go.stars(n).forEach(function (p) { g.beginPath(); g.arc(ox + p[0] * c, oy + p[1] * c, Math.max(2, c * 0.09), 0, 6.2832); g.fill(); });
+    var rv = w.rv, rev = revealing(w, now), bd = w.b, upto = -1, st, p, e;
+    if (rev) { st = revealSteps(w); upto = Math.min(rv.s.length - 1, Math.floor((now - rv.at) / st.every)); bd = upto < 0 ? st.pb : st.boards[upto]; }
+    for (i = 0; i < n * n; i++) if (bd[i]) { p = P(i); stone(p[0], p[1], c * 0.46, bd[i] - 1, 1); }
+    if (rev) {
+      var lost = {};
+      for (i = 0; i <= upto; i++) {
+        e = rv.s[i]; p = P(e[0]);
+        if (e[3] === PLACED) ring(p[0], p[1], c * 0.5, 'rgba(233,180,76,.95)', Math.max(2, c * 0.08));
+        else if (e[3] === CLASH || e[3] === SAME) {
+          var m = lost[e[0]] = (lost[e[0]] || 0) + 1, a = -0.785 + (m - 1) * 1.05, px = p[0] + Math.cos(a) * c * 0.5, py = p[1] + Math.sin(a) * c * 0.5;
+          ring(p[0], p[1], c * 0.56, '#ff7a5c', Math.max(2, c * 0.1));
+          stone(px, py, c * 0.2, e[1], 1);
+          if (e[3] === CLASH) crossOut(px, py, c * 0.14, Math.max(1.5, c * 0.06));
+        } else { stone(p[0], p[1], c * 0.46, e[1], 0.35); crossOut(p[0], p[1], c * 0.3, Math.max(2, c * 0.09)); }
+      }
+    } else if (rv && rv.r === w.r - 1) rv.s.forEach(function (e2) { if (e2[3] === PLACED && w.b[e2[0]] === e2[1] + 1) { var q = P(e2[0]); ring(q[0], q[1], c * 0.2, '#e9b44c', Math.max(2, c * 0.08)); } });
+    var j = colIndex(w, myId()), mine = RD.mine && RD.mine.r === w.r && !rev ? RD.mine.m : null;
+    if (j < 0 || w.over) return;
+    if (!rev) shownMates(w).forEach(function (e2) { var q = P(e2[0]); mateStone(q[0], q[1], c * 0.46, w.cols[j].k, e2[1] ? 0.5 : 0.28, e2[2]); });
+    if (mine && !mine.pass) { p = P(mine.y * n + mine.x); stone(p[0], p[1], c * 0.46, w.cols[j].k, 0.55); g.strokeStyle = '#e9b44c'; g.lineWidth = Math.max(2, c * 0.09); g.beginPath(); g.moveTo(p[0] - c * 0.18, p[1]); g.lineTo(p[0] - c * 0.04, p[1] + c * 0.14); g.lineTo(p[0] + c * 0.2, p[1] - c * 0.14); g.stroke(); }
+    else if (!mine && RD.ghost != null && w.b[RD.ghost] === 0) { p = P(RD.ghost); stone(p[0], p[1], c * 0.46, w.cols[j].k, 0.4); }
+  }
+  function hud(w, now) {
+    var me = myId(), j = colIndex(w, me), watching = j < 0, rev = !w.over && now != null && now < w.rs, mine = RD.mine && RD.mine.r === w.r ? RD.mine.m : null, txt;
+    $('#turnDot').style.background = j >= 0 ? PAL[w.cols[j].k][1] : 'transparent';
+    if (RD.waiting) txt = watching ? 'Watching' : 'Get ready';
+    else if (w.over) txt = 'The count';
+    else if (now == null) txt = 'Waiting for the board';
+    else if (rev) txt = 'Round ' + (w.r - 1) + ': the stones go down';
+    else if (now > w.re) txt = 'Round ' + w.r + ' closing';
+    else txt = 'Round ' + w.r + ' · ' + (watching ? 'watching' : mine ? (mine.pass ? 'you passed' : 'played, waiting') : 'your move');
+    $('#turnTxt').textContent = txt;
+    var playing = !RD.waiting && !w.over && now != null && !rev, left = RD.waiting ? RD.at - Date.now() : playing ? w.re - now : 0, frac = playing ? Math.max(0, Math.min(1, left / (w.rl * 1000))) : 0;
+    $('#clock').textContent = RD.waiting ? 'in ' + Math.ceil(Math.max(0, left) / 1000) : playing ? fmt(left) : '';
+    var low = playing && left < 5000;
+    $('#clock').className = low ? 'low' : ''; $('#tbar').className = low ? 'low' : '';
+    $('#tbar i').style.width = (frac * 100).toFixed(1) + '%';
+    var dn = doneOf(w), leg = w.cols.map(function (c, q) {
+      var size = c.ai ? 1 : Math.max(1, c.ids.length), got = 0;
+      for (var id in dn) if (dn[id][1] === c.k) got++;
+      var tick = playing && got ? (size > 1 ? '✓' + Math.min(got, size) + '/' + size : '✓') : '';
+      return '<span class="' + (q === j ? 'on' : '') + '"><i style="background:' + PAL[c.k][1] + '"></i>' + esc(c.ai ? 'Computer' : c.name) + (c.caps ? ' ·' + c.caps : '') + (q === j && !RD.local ? ' (you)' : '') + '<b>' + tick + '</b></span>';
+    }).join('');
+    if (hud.leg !== leg) { $('#legend').innerHTML = leg; hud.leg = leg; if (Math.abs(($('#hud').offsetHeight || 0) + 8 - F.y) > 1 && F.y < ($('#hud').offsetHeight || 0) + 8) layout(); }
+    var said = RD.word && performance.now() < RD.wordUntil ? RD.word : w.said;
+    $('#said').textContent = said || (w.open ? 'An open board: newcomers take a colour at the next round.' : '');
+    $('#worldBtn').hidden = !w.open || RD.local;
+    $('#pass').disabled = !playing || watching || !!mine || now > w.re;
+  }
+  function fmt(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function say(t) { if (!RD) return; RD.word = t; RD.wordUntil = performance.now() + 3500; }
+
+  /* TOUCH AND THE LOOP: a tap marks a point, a second tap on it plays it, in secret, while the round is open; Pass plays
+     nothing; the host's clock ticks ten times a second whether or not the page draws; a host silent five seconds hands
+     the board on */
+  function canPlay(w) {   /* the word why this phone cannot play just now, or '' */
+    var now = hostNow(), me = myId();
+    if (!RD || RD.done || RD.waiting || w.over) return 'x';
+    if (colIndex(w, me) < 0) return 'You are watching this game' + (w.open ? ': you take a colour at the next round.' : '.');
+    if (now == null) return 'Waiting for the board’s keeper…';
+    if (now < w.rs) return 'The stones are going down: the next round opens in a moment.';
+    if (now > w.re) return 'This round has closed.';
+    if (RD.mine && RD.mine.r === w.r) return RD.mine.m.pass ? 'You passed this round.' : 'You have played this round: it stays.';
+    return '';
+  }
+  cv.addEventListener('pointerdown', function (e) {
+    if (!RD || RD.done || RD.waiting) return;
+    var w = RD.world || RD.view, why = canPlay(w);
+    if (why) { if (why !== 'x') say(why); return; }
+    var c = F.s / w.n, x = Math.floor((e.clientX - F.x) / c), y = Math.floor((e.clientY - F.y) / c);
+    if (x < 0 || y < 0 || x >= w.n || y >= w.n) return;
+    var i = y * w.n + x;
+    if (w.b[i] !== 0) { say('That point is taken.'); return; }
+    if (RD.ghost === i) {
+      RD.ghost = null;
+      var no = legal(w, i, w.cols[colIndex(w, myId())].k + 1);
+      if (no) { say(no); shareMark(); } else sendMove({ x: x, y: y });
+    } else { RD.ghost = i; shareMark(); }
+    dirty = true;
+  });
+  $('#pass').addEventListener('click', function () { if (!RD || RD.done || RD.waiting) return; var w = RD.world || RD.view, why = canPlay(w); if (why) { if (why !== 'x') say(why); return; } RD.ghost = null; sendMove({ pass: 1 }); dirty = true; });
+  $('#leave').addEventListener('click', function () { if (!RD) return; if (RD.local) { RD.done = true; show('front'); return; } RD.done = true; if (lobby) lobby.leave(); });
+  $('#worldBtn').addEventListener('click', showMap);
+  $('#mapBack').addEventListener('click', function () { show('play'); dirty = true; });
+  function countdown() {   /* the countdown done: the host's clock opens the first round and the board goes out; a guest starts listening */
+    if (!RD || !RD.waiting || RD.at - Date.now() > 0) return !!(RD && RD.waiting);
+    RD.waiting = false;
+    if (RD.isHost) { openRound(RD.world, clk()); sendSnap(true); keepLine(); }
+    else RD.heard = performance.now() / 1000;
+    dirty = true; return false;
+  }
+  setInterval(function () { if (RD && !RD.done && RD.isHost && !countdown()) hostTick(); }, TICK);
+  var phaseKey = '';
+  function frame() {
+    requestAnimationFrame(frame);
+    if (!RD || RD.done) return;
+    var w = RD.world || RD.view;
+    if (countdown()) { hud(w, null); if (dirty) { draw(w, null); dirty = false; } return; }
+    if (!RD.isHost && !RD.local) {
+      var quiet = performance.now() / 1000 - (RD.heard || performance.now() / 1000);
+      if (RD.handing && performance.now() - RD.handing.at > 6000) { RD.done = true; toLobby('The board was not taken up, so the game ended.'); return; }
+      if (quiet > QUIET && !RD.handing) handOn();
+      if (!RD || RD.done) return;
+    }
+    w = RD.world || RD.view;
+    var now = hostNow(), rev = revealing(w, now), key = w.r + (rev ? 'r' : 'p') + (w.over ? 'o' : '');
+    if (RD.mine && RD.mine.r !== w.r) RD.mine = null;
+    if (key !== phaseKey) { phaseKey = key; RD.ghost = null; dirty = true; }
+    hud(w, now);
+    if (dirty || rev) { draw(w, now); dirty = false; }
+  }
+  requestAnimationFrame(frame);
+
+  /* THE END AND THE SCREENS: every phone shows the host's count; Again plays the next game with everyone here, whoever
+     presses it hosting; Players goes back to the lobby, still in the game */
+  function showEnd(o) {
+    if (!RD || !o) return;
+    RD.done = true;
+    var me = RD.local ? 'me' : String(lobby.me()), w = RD.world || RD.view, top = o.top || [], first = top[0], second = top[1];
+    var mineK = -1; w.cols.forEach(function (c) { if (me && c.ids.indexOf(me) >= 0) mineK = c.k; });
+    $('#endHead').textContent = !first ? 'The count' : o.draw ? o.draw : first[0] === mineK ? 'You win' : PAL[first[0]][0] + ' wins';
+    $('#endLine').textContent = top.map(function (t) { return PAL[t[0]][0] + (t[1] && t[1] !== PAL[t[0]][0] ? ' (' + t[1] + ')' : '') + ' ' + t[2]; }).join(' · ');
+    var box = $('#endBoard'); box.innerHTML = '';
+    if (!w.open || RD.local) box.innerHTML = '<p>Practice: not on the board.</p>';
+    else if (mineK >= 0 && !RD.posted) { RD.posted = true; toBoard(o, w, mineK); }
+    else readBoard(null, '');
+    if (RD) { draw(w, null); }
+    show('end');
+  }
+
+  /* THE BOARD, the open boards' alone: at each game's end every person's phone adds the game to its own tally for the day
+     (the beach's day): wins (a top shared counts for each colour in it), points (its colour's count), games, and the people
+     it played with; it posts the tally as its line, 'Wins W · P points · G games · with A, B, C' (at most four names), and
+     shows today's top ten, its own line and the lines of the people it played with picked out */
+  var TALLY = 'go:tally';
+  function dayNow() {
+    try { var G = window.beachGame; if (G && typeof G.today === 'function') { var t = String(G.today()); if (/^\d{10}$/.test(t)) return t; } } catch (e) { /* the device's clock */ }
+    var d = new Date(), m0 = d.getUTCMonth(), dd = d.getUTCDate();
+    return String(d.getUTCFullYear()) + (Math.floor(m0 / 3) + 1) + (m0 % 3 + 1) + (Math.floor((dd - 1) / 7) + 1) + ((dd - 1) % 7 + 1) + '00';
+  }
+  function tallyAdd(o, w, k) {
+    var day = dayNow(), me = myId(), t = null, met = [];
+    try { t = JSON.parse(localStorage.getItem(TALLY) || 'null'); } catch (e) { t = null; }
+    if (!t || t.day !== day || !Array.isArray(t.with)) t = { day: day, wins: 0, points: 0, games: 0, with: [] };
+    var mine = (o.top || []).filter(function (x) { return x[0] === k; })[0];
+    t.games++; t.points += mine ? mine[2] : 0; if ((o.win || []).indexOf(k) >= 0) t.wins++;
+    w.cols.forEach(function (c) { if (!c.ai) c.ids.forEach(function (id) { var nm = id !== me && lobby ? String(lobby.nameOf(id) || '') : ''; if (nm && nm !== 'someone' && met.indexOf(nm) < 0) met.push(nm); }); });
+    t.with = met.concat(t.with.filter(function (nm) { return met.indexOf(nm) < 0; })).slice(0, 40);
+    try { localStorage.setItem(TALLY, JSON.stringify(t)); } catch (e) { /* no storage: this game alone */ }
+    return t;
+  }
+  function tallyLine(t) { var who = t.with.slice(0, 4); return 'Wins ' + t.wins + ' · ' + t.points + (t.points === 1 ? ' point · ' : ' points · ') + t.games + (t.games === 1 ? ' game' : ' games') + (who.length ? ' · with ' + who.join(', ') : ''); }
+  function boardWord(t) { var p = document.createElement('p'); p.textContent = t; $('#endBoard').appendChild(p); }
+  function toBoard(o, w, k) {
+    var t = tallyAdd(o, w, k), line = tallyLine(t), G = window.beachGame, n0 = RD.n;
+    $('#endBoard').innerHTML = ''; boardWord('Today: ' + line);
+    if (!G || typeof G.result !== 'function') { boardWord('The board can’t be reached here.'); return; }
+    RD.line = line;
+    G.result({ at: t.day, line: line, proof: '' }).then(function (r) {
+      if (!RD || RD.n !== n0) return;
+      if (!r || !r.ok) { boardWord('Not on the board just now: ' + ((r && r.error) || 'the beach did not answer') + '.'); return; }
+      readBoard(t, r.name || ''); setTimeout(function () { if (RD && RD.n === n0) readBoard(t, r.name || ''); }, 4000);   /* again, once the others at this board have posted */
+    }, function (e) { if (RD && RD.n === n0) boardWord('Not on the board just now: ' + ((e && e.message) || e) + '.'); });
+  }
+  function readBoard(t, myName) {
+    var G = window.beachGame, n0 = RD.n, day = t ? t.day : dayNow(), mine = lobby ? String(lobby.name() || '') : '', mates = t ? t.with : [];
+    if (!G || typeof G.top !== 'function') return;
+    Promise.race([Promise.resolve(G.top({ at: day, n: 10, fresh: true })), new Promise(function (ok) { setTimeout(function () { ok(null); }, 6000); })]).then(function (b) {
+      if (!RD || RD.n !== n0) return;
+      var box = $('#endTop'); if (!box) { box = document.createElement('div'); box.id = 'endTop'; $('#endBoard').appendChild(box); }
+      box.innerHTML = '';
+      if (!b || !b.ok) { box.textContent = 'The day’s board can’t be read just now' + (b && b.error ? ': ' + b.error : '') + '.'; return; }
+      var h = document.createElement('h3'); h.textContent = 'Today’s board'; box.appendChild(h);
+      if (!b.top.length) { var none = document.createElement('p'); none.textContent = 'No line on it yet.'; box.appendChild(none); return; }
+      var ol = document.createElement('ol'), esc2 = function (x) { return String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+      b.top.forEach(function (e) {
+        var li = document.createElement('li'), line = String(e.line).replace(/\s*·\s*proof\s+pool:[a-z0-9:-]+\s+\d+\s*$/i, ''), withPart = ((/· with ([^·]*)$/.exec(line) || [, ''])[1] || '').trim();   /* the plug names its proof's slot after the line */
+        li.textContent = e.name + ' · ' + line;
+        if (myName && e.name === myName) li.className = 'you';
+        else if (mates.indexOf(e.name) >= 0 || (mine && new RegExp('(^|, )' + esc2(mine) + '(,|$)').test(withPart))) li.className = 'mate';
+        ol.appendChild(li);
+      });
+      box.appendChild(ol);
+    });
+  }
+  function toLobby(word) { show(null); if (lobby) { lobby.show(); if (word) lobby.float(word, 4500); } else show('front'); }
+  function show(which) {
+    $('#front').style.display = which === 'front' ? 'flex' : 'none';
+    $('#hud').style.display = which === 'play' || which === 'end' || which === 'map' ? 'flex' : 'none';
+    $('#tools').style.display = which === 'play' ? 'flex' : 'none';
+    $('#end').style.display = which === 'end' ? 'flex' : 'none';
+    $('#local').style.display = which === 'local' ? 'flex' : 'none';
+    $('#map').style.display = which === 'map' ? 'flex' : 'none';
+    if (which !== 'play' && which !== 'end' && which !== 'map') g.clearRect(0, 0, innerWidth, innerHeight);
+    if (which === 'play') layout();
+    dirty = true;
+  }
+  $('#again').addEventListener('click', function () { if (RD && RD.local) { startLocal(); return; } toLobby(); if (lobby) lobby.play(); });
+  $('#players').addEventListener('click', function () { if (RD && RD.local) { RD.done = true; show('front'); return; } toLobby(); });
+
+  /* THE WIRES: the room plug's start and messages, a phone joined directly while a game is on (handed the game), and a
+     phone gone (the board's keeper: the next phone keeps it; anyone else: their colour to whoever else holds it, else the
+     computer) */
+  (function wire() {
+    var h = room(); if (!h) { if (lobby) setTimeout(wire, 200); return; }
+    h.on('start', onStart);
+    h.on('message', function (m) {
+      if (!m || !m.kind) return;
+      var from = String(m.from), b = m.body;
+      if (m.kind === 'go-ws') guestSnap(from, b, false);
+      else if (m.kind === 'go-in') hostMove(from, b);
+      else if (m.kind === 'go-mark') hostMark(from, b);
+      else if (m.kind === 'go-mates') { if (RD && !RD.done && !RD.isHost && b && b.n === RD.n && from === RD.host && Array.isArray(b.m) && (!RD.mates || b.r > RD.mates.r || (b.r === RD.mates.r && b.q > RD.mates.q))) { RD.mates = b; dirty = true; } }
+      else if (m.kind === 'go-say') { if (RD && !RD.done && b && b.n === RD.n) { say(String(b.t || '')); if (b.no && RD.mine && RD.mine.r === b.r) { RD.mine = null; dirty = true; } } }
+      else if (m.kind === 'go-end') { if (RD && !RD.isHost && b && b.n === RD.n && from === RD.host && !(RD.snap && RD.snap.o)) { if (RD.done) return; showEnd(b.o); } }
+      else if (m.kind === 'go-late') { if ((!RD || RD.done) && b && b.b && b.b.go === 2 && lobby && lobby.joined()) begin(b.b, from, Date.now(), true, b.s); }
+      else if (m.kind === 'go-world') { if (lobby && !inWorld() && b && b.g && b.g === lobby.code()) { setGroup(b.g); lobby.dropIn({ group: true }); } }
+    });
+    h.on('direct', function (p) { if (p && p.direct) hostLate(String(p.id)); });
+    h.on('gone', function (p) {
+      if (!p || !RD || RD.done || RD.local) return;
+      var id = String(p.id);
+      if (id === RD.host) handOn();
+      else if (RD.isHost) dropPlayer(id);
+    });
+  })();
+  if (!lobby) {   /* the site's lobby out of reach: this phone still plays, against the computer */
+    $('#slot').innerHTML = '<div class="row"><button class="go" id="solo">One phone</button></div><p>Playing online needs the beach; this phone plays the computer on its own.</p>';
+    $('#solo').addEventListener('click', openLocal);
+  }
+  show('front');
+  window.__go = { get RD() { return RD; }, lobby: lobby, rules: Go, now: hostNow, mates: function () { var w = RD && (RD.world || RD.view); return w ? shownMates(w) : []; },
+    world: { make: makeWorld, open: openRound, commit: commitTo, tick: tickWorld, close: closeRound, ai: aiMove, legal: legal, snap: snapOf, of: worldOf },
+    at: function (x, y) { var w = RD && (RD.world || RD.view), c = F.s / (w ? w.n : 9); return { x: F.x + c * (x + 0.5), y: F.y + c * (y + 0.5) }; }, group: function () { return GROUP; } };
+})();
+</script>
+</body>
+</html>
