@@ -271,6 +271,12 @@ That evening every sheet in the set had a new version (the *Built on* line of ni
 - **The ecosystem constellation finds its sheets by name too** (`ecosystem-index.md`), so neither page needs a change when a sheet changes. Its own fallback ids, in `ecosystem/data.json`, were made today's the same evening, and no archived id stands anywhere in the site.
 - **The one way to change a sheet**, for anyone: put the new PDF in *Beach 2-pagers, next phase* under exactly the old file's name, and move the old one into the folder's *Archive*. Both pages open the new one within a minute or two. A sheet given a new *name* is the one case that needs its title changed here, since the name is how it is found.
 
+## The whole, in line with the ten sheets (19 December 2026, at David's word)
+
+David, the next morning: "Just update the whole sheet, please, to get in line with all the sheets that we've got so far." The private sheet behind *the whole* was made on 16 December over the first seven; it now names Pscale Beach, lists all ten sheets (Sundial House, The house chain and Nomad RPG added), counts their next phase together at about £27m a month (it was £20m over seven, and the RC app's members never pay), notes the RC app's own trial as asked for separately, and has Matthew Bushell among its key people. It is a new file, so the link changed once more, and this time to something that stays:
+- **The link opens the whole's private folder**, *Private* in *Beach 2-pagers, next phase*, rather than one file. Its sheet is *The whole jungle beach (private).pdf*; the earlier one is in the *Archive* inside it, private like the folder, never in the set's own *Archive*, which anyone with a link can open. Only David, and those he shares it with, can open any of it.
+- **Its next version needs no change here**: put the new PDF in *Private* under the same name, and move the old one into the *Archive* beside it.
+
 ## The way across (16 December 2026, lane ecosystem-constellation.1)
 
 Beside "All the animations" under the header's words stands a second link, *Ecosystem constellation*, opening `/ecosystem` (`ecosystem-index.md`): the same proposals drawn as cards in rings, the ground at the centre, the systems round it and the apps, games and products at the rim, each sector in its piece's colour here. Its cards link back to their sun here by hash (`#<group>`), and a proposal this page doesn't hold yet links to its piece (`#<piece>`). David, 15 December, of the two: "jungle-beach is the blobby version of a constellation version which shows the pages as cards ... we could flip between them". The line is the same one as before, hidden in a frame and inert while a piece is open; nothing else on the page changed.
@@ -426,5 +432,7 @@ Tidied (18 December 2026), in headless Chromium with WebGL2 at 1440 by 900 and 3
 - No script errors.
 
 The second pass, the same evening, its data's ids made today's: no archived id (all 17 files in *Archive*) in `ecosystem/data.json`, each of its seven pieces carrying today's id; unread, Convo's and the games' cards open today's files; handed a folder with a next Convo in it (a made-up id), the card already open moves to it, which is the one way to change a sheet working with no change here. The jungle beach as before. No script errors.
+
+The whole in its folder (19 December 2026), at 1440 by 900 and 390 by 844 with WebGL2: *the whole* is hidden as the page opens, shows with All at either end of the zoom and hides between, never with a piece open or in `?stage`, and stays clear of the title's words; it opens the private folder, and the earlier file's id is named nowhere on the page. The sheet links as before: no archived id, all ten of today's sheets in the list. No script errors.
 
 weft has not seen it on a real phone or a real GPU.
