@@ -15,6 +15,15 @@ Glass 2 (18 Dec 2026, lane glass.1), at `/glass`: David's experiment in walking 
 - **The jungle beach**, in Relational's *Small products* right after Iris, and found by its *Find* (`animations-jungle-beach.md`).
 - **The sitemap.**
 
-**When David sends a new version.** Commit the new file byte for byte over `glass.html`, then wrap it again as above: the head and the *Beside it* line. If its slides change, re-cut the still and its two small copies (`constellation/imgs.js` under `glass`, `ecosystem/stills/glass.jpg`), and change its line on the two maps and in the gallery to match.
+**Voices** (18 Dec 2026, at David's word: 'Want to give it a go? I think it is just creating a function block and obviously an additional function to the html page'). Anyone can leave a voice on any of the 81 pages: one line, in their own mirror of the family `glass` (`glass:<handle>`) at the page's address, read beside everyone else's and never merged. The family stands on the beach (`function:glass`, `spine:glass`, the deck's own words at its own addresses), and the panel is `glass-voices.js` (`glass-voices-js.md`). The patch in this page, every line of it marked:
+- the button `#vB`, its count `#vN`, in the bar between the little map and the page's number;
+- the bar's `max-height` 260 (from 200), and `COL` 242 (from 198), so the bar opens downward in time when the button sits near the top;
+- `glassVoices.paint()` at the end of `chrome()`, so the count and the map's marks follow every page;
+- the hook `window.glass = { family, at(), where(at), go(at) }`, before the routes;
+- `data-beach-button="off"` on the body;
+- `<script src="/glass-voices.js" defer>` before `</body>`;
+- in the start screen's words, the bar now slides out with 'everyone's voices on this page' among its parts.
+
+**When David sends a new version.** Commit the new file byte for byte over `glass.html`, then wrap it again as above: the head, the *Beside it* line and the voices' patch (above). If its slides or pages move, write `spine:glass` again from its data, so the voices' addresses keep their words. If its slides change, re-cut the still and its two small copies (`constellation/imgs.js` under `glass`, `ecosystem/stills/glass.jpg`), and change its line on the two maps and in the gallery to match.
 
 **Checked** (18 Dec 2026) served from the working tree with clean URLs, in headless Chromium at 1280 by 800 and 390 by 844, light and dark: no script error and no failed request; nothing on the start screen wider than the screen; *Walk the main line* opens 1.5, the green button goes on to 2.5, `#root` draws the whole shape, home comes back to the start; every link on the *Beside it* line answers.
