@@ -4,7 +4,7 @@
  * issuer, arcade-plug-tickets, read here as the payway's own verifier reads one (pscale://payway 5.4): the grain stands,
  * its issuer's side was reached by the issuer and holds a [ticket …] envelope for this product's scope, not run out,
  * with no [ticket-revoked …] beneath it (a refund writes one). The shelf, games/list.json, binds each ticket to the one
- * game it plugged, so one ticket plugs one game. Shared by scripts/plug-game.mjs, which plugs nothing without a ticket
+ * game it plugged, so one ticket plugs one game. Shared by scripts/plug-game.mjs and scripts/plug-live.mjs, which plug nothing without a ticket
  * or David's word that a game is free, and scripts/check-plug-ticket.mjs, which checks this offline.
  *
  *   ticketFor(maker, now)      → { ok, grain, side, nonce, expires } or { ok: false, grain, side, why }
