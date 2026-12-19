@@ -3047,9 +3047,11 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
  *
  * THE WORLD, the road (the same evening, at David's 'What about the world option? … it is like a kind of peloton of
  * stages … A live global scoreboard -- behind the £1 entry'; function:peloton 8): Ride the world, behind the ticket for
- * open play, puts a rider on an endless road of stages ridden in bunches of up to twelve, each bunch starting its stages by
- * itself, new riders joining the bunch furthest back, small bunches merging, a stage paying 100 down to 1, and today's live
- * board of runs folded from the day's log. And THE BOARD of rides alone (David's 'Add leader board'): keel's Keep this
+ * open play, puts a rider on an endless road of stages, ridden in groups of up to twelve that stand one behind another and
+ * move on together every seven minutes (David's own shape, the same evening: 'I think my version sounds better'): new
+ * riders join the group at the back, or start a group behind it on the stage it has just ridden; a group past twelve
+ * sends its newest riders back the same way; a group of three or fewer merges into a neighbour; a stage pays 100 down to
+ * 1; and today's live board of runs is folded from the day's log. And THE BOARD of rides alone (David's 'Add leader board'): keel's Keep this
  * ride, for a ride alone at the standard settings. */
 (function () {
   'use strict';
@@ -3147,7 +3149,7 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     begin(spec, driver) {
       const R = NET.round, full = (R && R.spec) || spec;   // keel hands the page a spec of its own making: his round holds the whole one (ids, cup)
       RACE = { spec: full, me: spec.me, cup: full.cup || '', world: +full.world || 0, host: !!(R && R.host), riders: R && R.riderOf ? R.riderOf : null, match: lobby.match && lobby.match(), at: Date.now() };
-      if (RACE.world) { hideWorld(); WD.racing = true; if (!WD.run) newRun(); }
+      if (RACE.world) { hideWorld(); WD.racing = true; WD.rode = (full.ids || []).slice(0, 40); if (!WD.run) newRun(); }   // who rides this stage, known on every phone of the group: a split keeps them
       lobby.phase('play');
       showRide(false);
       PG.hooks.begin(spec, driver);
@@ -3157,7 +3159,9 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
       PG.hooks.end(msg);
       setTimeout(() => {
         RACE = null;
-        if (WD.on) { WD.racing = false; WD.nextAt = wnow() + T('FIRST'); WD.note = 'That stage stopped for you: you ride the next'; showWorld(); }   // the host's phone went, or this one fell behind: the bunch's host starts the next
+        /* the host's phone went, or this one fell behind: the next stage on the next beat, unless the host has already said
+           it (its word after the stage moves the beat on; moving it again here would put this phone a beat behind its group) */
+        if (WD.on) { WD.racing = false; if (WD.nextAt <= wnow()) WD.nextAt = beatAfter(WD.nextAt); WD.note = 'That stage stopped for you: you ride the next'; showWorld(); }
         else if (lobby.joined()) lobby.show();
       }, 1700);
     }
@@ -3264,7 +3268,7 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
       if (NET.round) LEFT.add(NET.round.r);   // finished: never taken up again
       const W = PG.W, sp = RACE.spec;
       showRide(true, RACE.match && RACE.match.race, !!RACE.world);
-      if (RACE.world && W) {   // a stage of the world: your points and your run; the host writes the stage to the day's log and moves the bunch on
+      if (RACE.world && W) {   // a stage of the world: your points and your run; the host writes the stage to the day's log
         const n = RACE.world, of = W.n, myI = window.__pelotonDebug ? window.__pelotonDebug.myI : -1;
         const mine = myI >= 0 ? E.results(W).find((r) => r.i === myI) : null;
         if (mine) {
@@ -3273,8 +3277,10 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
           WD.run.stages++; WD.run.points += pts; WD.run.last = n; if (!WD.run.first) WD.run.first = n; WD.run.places.push(mine.pos);
           $('rNote').textContent += ' On the road: +' + pts + ' points; your run ' + WD.run.stages + (WD.run.stages === 1 ? ' stage, ' : ' stages, ') + WD.run.points + ' points, ' + (WD.run.points / WD.run.stages).toFixed(1) + ' a stage.';
         }
-        if (RACE.host && WD.on) { logStage(n, W, sp).then(() => { WD.boardAt = 0; }); WD.stage = n + 1; WD.nextAt = wnow() + T('BREAK'); WD.racing = false; WD.note = ''; sayState(); keepReg(true); }
-        else { WD.racing = false; WD.note = ''; }
+        /* the stage ridden: every phone of the group moves itself on, the next stage on the next beat (the host's word says
+           the same; a phone that missed it, or takes the host over, knows it anyway); its host logs the stage */
+        if (WD.on) { WD.stage = Math.max(WD.stage, n + 1); if (WD.nextAt <= wnow()) WD.nextAt = beatAfter(WD.nextAt); WD.racing = false; WD.note = ''; }
+        if (RACE.host && WD.on) { logStage(n, W, sp).then(() => { WD.boardAt = 0; }); sayState(); keepReg(true); }
         setTimeout(() => { if (WD.on && !worldShown() && window.__pelotonDebug && window.__pelotonDebug.shown === 'results') toRoad(); }, T('AFTER'));
       }
       if (RACE.me < 0 && W) {   // a watcher's results: who won, never 'you'
@@ -3292,26 +3298,41 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     }
   });
 
-  /* ---------- THE WORLD: an endless road of stages, ridden in bunches (19 Dec 2026, David: 'What about the world option? Can
+  /* ---------- THE WORLD: an endless road of stages, ridden in groups one behind another (19 Dec 2026, David: 'What about the world option? Can
      there be an ongoing game? People join at stages? … it is like a kind of peloton of stages. Where added stages are for the
      leaders, players can see the next stage, and new players join the oldest stage. When there's not enough players, the
      stages merge, are pruned … the run of stages, and points collected per stage, and average per stage. A live global
      scoreboard -- behind the £1 entry')
 
-     THE ROAD: stages 1, 2, 3 … for ever, stage n the same course for everyone (keel's four in turn from River road, its
-     seed the world's and n's), short, 96 riders, each rider leading a team of their own and the computer riding the rest.
-     A BUNCH: a room of up to twelve riders riding the road stage after stage, half a minute between to see the results and
-     the next stage, its host (the room's lowest id) starting each by itself. Each bunch keeps a line in the world's
-     register, bunches:peloton, its stage, riders and next start, so every phone sees the road; a bunch nobody rides lapses.
-     RIDE THE WORLD asks the £1 ticket for open play, then joins the bunch furthest back on the road that has room (new
-     riders join the oldest stage); none with room, it starts a new bunch at that stage, or at stage 1 on an empty road.
-     MERGING: at its break, a bunch of three or fewer moves into another bunch about to start that has room for them all,
-     riding on from that bunch's stage. POINTS: a stage pays 100 for a win down to 1 for last (your share of the field you
-     beat); a run is the stages you ride in one visit; its points and its points a stage stand on today's board, folded
-     from the world's log, stages:peloton:<day>, one line a stage a bunch, written by its host. ---------- */
-  const WL = { REG: 'bunches:peloton', SEED: 0x5e1070, MAX: 12, FIELD: 2, SCALE: 0.65, BREAK: 30000, FIRST: 20000, FRESH: 45000, KEEP: 10000, SAY: 2000, MERGE: 3, CATCH: 60000, BOARD: 15000, AFTER: 9000 };
-  const FAST = { BREAK: 18000, FIRST: 12000, CATCH: 30000, AFTER: 5000 };   // a rig's clock (window.__pelotonWorldFast), never a player's
+     THE ROAD, as David set it the same evening ('I think my version sounds better': stages that jump forward together, a
+     chain of them, one after the other): stages 1, 2, 3 … for ever, stage n the same course for everyone (keel's four in
+     turn from River road, its seed the world's and n's), short, 96 riders, each rider leading a team of their own. A
+     GROUP of up to twelve rides one stage of the road; the groups stand one behind another, the leaders furthest on, and
+     every seven minutes the road moves on: every group starts its next stage at the same moment (a group carries the beat
+     on: its next start is its last start and seven minutes), so a shorter stage leaves a longer break. Each group keeps a
+     line in the road's register, bunches:peloton (its stage, riders and next start), kept by its host, the room's lowest
+     id; a group nobody rides lapses. RIDE THE WORLD asks the £1 ticket for open play, then joins the group at the back if
+     it has room; if not, the newcomer starts a group behind it, on the stage the group at the back has just ridden, so the
+     road grows a stage longer; on an empty road, stage 1, its first start twenty seconds on. MORE THAN TWELVE in a group,
+     and at its break those who rode no stage with it go back to start a group on the stage it has just ridden. THREE OR
+     FEWER in a group, and at its break it moves into its neighbour ahead or behind on the same beat that has room for them
+     all (the smaller of the two, the one ahead on a tie, and never into a smaller group): the stages merge, and the road
+     grows and shrinks with how many ride it. POINTS: a stage pays 100 for a win down to 1 for last (the share of the field
+     beaten); a run is the stages ridden on one visit, for as long as you keep riding; its points and points a stage stand
+     on today's board, folded from the road's log, stages:peloton:<day>, a line a stage a group, written by its host. ---------- */
+  const WL = { REG: 'bunches:peloton', SEED: 0x5e1070, MAX: 12, FIELD: 2, SCALE: 0.65, SLOT: 7 * 60000, LEAD: 15000, FIRST: 20000, FRESH: 45000, KEEP: 10000, SAY: 2000, MERGE: 3, MOVE: 20000, WAIT: 5000, BOARD: 15000, AFTER: 9000 };
+  /* the beat: the longest short stage of the road runs 6.2 minutes (Over the downs, measured over 48 of its stages), so the
+     road moves on every seven; a stage that runs past the beat's lead (a slow host) waits one beat, and its group is in step
+     with the rest again at the next. A rig runs the race faster and the beat shorter (window.__pelotonWorldFast), two and a
+     half minutes, which a rig's slowest stage, five phones racing on one machine, fits */
+  const FAST = { SLOT: 150000, LEAD: 8000, FIRST: 12000, MOVE: 12000, AFTER: 5000 };
+  /* a rig may make groups small (window.__pelotonWorldMax, __pelotonWorldMerge) to show the road growing and shrinking with
+     a handful of phones; never a player's */
+  const MAXN = () => (window.__pelotonWorldFast && +window.__pelotonWorldMax) || WL.MAX;
+  const MERGEN = () => (window.__pelotonWorldFast && window.__pelotonWorldMerge != null ? +window.__pelotonWorldMerge : WL.MERGE);
   const T = (k) => (window.__pelotonWorldFast && FAST[k]) || WL[k];
+  /* the next beat after a start: seven minutes on, and the beat after that where it is too near to reach */
+  function beatAfter(start) { let x = (start || wnow()) + T('SLOT'); const min = wnow() + T('LEAD'); while (x < min) x += T('SLOT'); return x; }
   const logOf = (day) => 'stages:peloton:' + day;
   const kindOf = (n) => E.TOUR[(n - 1) % E.TOUR.length];
   const idxOf = (n) => (n - 1) % E.TOUR.length;
@@ -3328,9 +3349,9 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
   const wday = () => new Date(wnow()).toISOString().slice(0, 10);
   function wget(name) { return fetch(WBEACH + '?block=' + encodeURIComponent(name), { cache: 'no-store', headers: { Accept: 'application/json' } }).then((r) => { wstamp(r); if (r.status === 404) return null; if (!r.ok) throw new Error('the beach answered ' + r.status); return r.json(); }); }
   function wpost(body) { return fetch(WBEACH, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) }).then((r) => { wstamp(r); return r.json().catch(() => null).then((d) => ({ ok: r.ok && !(d && d.error), slot: d && d.slot, status: r.status })); }); }
-  const WD = { on: false, code: '', stage: 0, nextAt: 0, racing: false, host: false, run: null, reg: [], regAt: 0, board: [], boardAt: 0, slot: '', said: '', keptAt: 0, saidAt: 0, merged: 0, sort: 'points', note: '', shownStage: 0 };
+  const WD = { on: false, code: '', stage: 0, nextAt: 0, racing: false, host: false, run: null, reg: [], regAt: 0, board: [], boardAt: 0, slot: '', said: '', keptAt: 0, saidAt: 0, merged: 0, split: 0, rode: [], sort: 'points', note: '', shownStage: 0 };
 
-  /* the register: every bunch's slot, however deep the beach has nested it; a slot unwritten for 45 seconds is a bunch gone */
+  /* the register: every group's slot, however deep the beach has nested it; a slot unwritten for 45 seconds is a group gone */
   function regSlots(b) {
     const out = [];
     (function walk(node, path) {
@@ -3355,7 +3376,7 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     return Object.keys(seen).map((k) => seen[k]).sort((a, c) => a.stage - c.stage || a.nextAt - c.nextAt || (a.code < c.code ? -1 : 1));
   }
   function readReg() { WD.regAt = Date.now(); return wget(WL.REG).then((b) => { WD.reg = bunchesOf(b); return WD.reg; }, () => WD.reg); }
-  /* the bunch's own line, kept by its host: when what it says changes, and every ten seconds while it stands */
+  /* the group's own line, kept by its host: when what it says changes, and every ten seconds while it stands */
   let regBusy = null;
   function regLine() {
     const ps = lobby.players(), n = WD.stage || 1, st = E.STAGES[kindOf(n)];
@@ -3381,26 +3402,30 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     return (regBusy || Promise.resolve()).then(() => wpost({ block: WL.REG, spindle: s, content: { _: '', 1: 'pool:peloton:' + code, 3: new Date(wnow()).toISOString() } })).catch(() => {});
   }
 
-  /* ---------- in the bunch: its host starts each stage at its time, and says where the bunch is ---------- */
-  function sayState() { const h = room(); if (!h || !WD.host) return; try { h.send('pw', { s: WD.stage, at: WD.nextAt, r: WD.racing ? 1 : 0, c: WD.code }, { reliable: false }); } catch (e) { /* the room is changing */ } }
+  /* ---------- in the group: its host starts each stage on the beat, and says where the group is ---------- */
+  function sayState() { const h = room(); if (!h || !WD.host) return; try { h.send('pw', { s: WD.stage, at: WD.nextAt, r: WD.racing ? 1 : 0, c: WD.code, rd: (WD.rode || []).slice(0, 40) }, { reliable: false }); } catch (e) { /* the room is changing */ } }
   let heard = false;
   function hearWorld() {
     const h = room(); if (heard || !h || typeof h.on !== 'function') return; heard = true;
     h.on('message', (m) => {
       if (!m || !WD.on || !m.body) return;
-      if (m.kind === 'pw' && !WD.host && m.body.c === WD.code) { WD.stage = Math.max(1, +m.body.s || WD.stage || 1); WD.nextAt = +m.body.at || WD.nextAt; WD.racing = !!m.body.r; }
+      if (m.kind === 'pw' && !WD.host && m.body.c === WD.code) {
+        const s = Math.max(1, +m.body.s || 1), at = +m.body.at || 0;
+        if (s < WD.stage || (s === WD.stage && at && at < WD.nextAt - 2000)) return;   // older than what this phone knows: a word from before the stage ended
+        WD.stage = s; if (at) WD.nextAt = at; WD.racing = !!m.body.r; if (Array.isArray(m.body.rd)) WD.rode = m.body.rd.map(String).slice(0, 40);
+      }
       else if (m.kind === 'pw-go' && String(m.body.c || '') !== WD.code) moveTo(m.body);
     });
   }
   function startStage() {
     if (!opened || !TT || NET.round) return;
-    const me = lobby.me(), ids = lobby.players().slice().sort(byId).filter((p) => p.me || TT.has(p.id)).map((p) => p.id).slice(0, WL.MAX);
+    const me = lobby.me(), ids = lobby.players().slice().sort(byId).filter((p) => p.me || TT.has(p.id)).map((p) => p.id).slice(0, MAXN());
     if (!ids.length || ids.indexOf(me) < 0) return;
     const teams = {}; ids.forEach((id, i) => { teams[id] = i; });
     const n = WD.stage || 1;
-    WD.racing = true; sayState(); keepReg(true);
+    WD.racing = true; WD.rode = ids.slice(); sayState(); keepReg(true);
     NET.start({ ids, teams, idx: idxOf(n), field: WL.FIELD, scale: WL.SCALE, seed: seedFor(n), world: n });
-    if (!NET.round) { WD.racing = false; WD.nextAt = wnow() + T('FIRST'); }
+    if (!NET.round) { WD.racing = false; WD.nextAt = beatAfter(WD.nextAt); }
   }
   function worldTick() {
     if (!WD.on) return;
@@ -3411,36 +3436,57 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
       if (WD.host) {
         if (!WD.stage) WD.stage = 1;
         if (!WD.nextAt) WD.nextAt = t + T('FIRST');
-        if (WD.racing && !NET.round && t > WD.nextAt + 12 * 60000) { WD.racing = false; WD.nextAt = t + T('FIRST'); }   // a race that never ended here: ride it again
-        if (!WD.racing && !NET.round && t >= WD.nextAt) startStage();
+        if (WD.racing && !NET.round && t > WD.nextAt + T('SLOT')) { WD.racing = false; WD.nextAt = beatAfter(WD.nextAt); }   // a race that never ended here: ride it again on the next beat
+        if (!WD.racing && !NET.round && t > WD.nextAt + 15000) WD.nextAt = beatAfter(WD.nextAt);   // a beat long past, the last word of a host now gone: the next beat of the road
+        if (!WD.racing && !NET.round && t >= WD.nextAt) {   // on the beat; a rider whose state is still on its way is waited for a few seconds
+          const coming = lobby.players().some((p) => !p.me && !(TT && TT.has(p.id)));
+          if (!coming || t >= WD.nextAt + WL.WAIT) startStage();
+        }
         if (Date.now() - WD.saidAt > WL.SAY) { WD.saidAt = Date.now(); sayState(); }
         keepReg();
-        if (!WD.racing && !NET.round) tryMerge(t);
+        if (!WD.racing && !NET.round) { trySplit(); tryMerge(t); }
       }
     }
     if (worldShown()) { drawWorld(); if (Date.now() - WD.boardAt > T('BOARD')) readBoard(); if (Date.now() - WD.regAt > 8000) readReg().then(drawWorld); }
   }
   setInterval(worldTick, 1000);
 
-  /* MERGING: a bunch of three or fewer, at its break, moves into another bunch about to start that has room for them all
-     (the larger takes the smaller; between two the same size, the later code moves), the host telling its riders first */
+  /* a group's next start, from its line: a group riding now starts again a beat after the start it is riding */
+  const nextOf = (b) => (b.racing ? b.nextAt + T('SLOT') : b.nextAt);
+  /* MERGING, at the break: a group of three or fewer moves into its neighbour ahead or behind on the road that starts on
+     the same beat and has room for them all, the smaller of the two, the one ahead on a tie, never into a smaller group
+     (between two the same size, the later code moves), its host telling its riders first and going last */
   function tryMerge(t) {
-    if (Date.now() - WD.merged < 20000) return;
-    const n = lobby.players().length; if (n > WL.MERGE || WD.nextAt - t < 3000) return;
-    if (Date.now() - WD.regAt > 3000) { readReg(); return; }   // a small bunch at its break reads the road every few seconds
-    const to = WD.reg.filter((b) => b.code !== WD.code && !b.racing && b.riders + n <= WL.MAX && b.nextAt - t > 5000 && b.nextAt - t < T('CATCH') && (b.riders > n || (b.riders === n && b.code < WD.code)))
-      .sort((a, c) => c.riders - a.riders || a.nextAt - c.nextAt)[0];
+    if (Date.now() - WD.merged < 20000 || Date.now() - WD.split < 20000) return;
+    const n = lobby.players().length; if (n > MERGEN() || WD.nextAt - t < T('MOVE')) return;   // time enough for its riders to settle in before the beat
+    if (Date.now() - WD.regAt > 3000) { readReg(); return; }   // a small group at its break reads the road every few seconds
+    const same = WD.reg.filter((b) => b.code !== WD.code && !b.racing && Math.abs(b.nextAt - WD.nextAt) < 15000 && b.riders + n <= MAXN() && (b.riders > n || (b.riders === n && b.code < WD.code)));   // at its break too: never into a stage being ridden
+    const ahead = same.filter((b) => b.stage >= WD.stage).sort((a, c) => (a.stage - c.stage) || (a.riders - c.riders))[0];
+    const behind = same.filter((b) => b.stage < WD.stage).sort((a, c) => (c.stage - a.stage) || (a.riders - c.riders))[0];
+    const to = ahead && behind ? (behind.riders < ahead.riders ? behind : ahead) : ahead || behind;
     if (!to) return;
     WD.merged = Date.now();
     const go = { c: to.code, s: to.stage, at: to.nextAt };
     try { room().send('pw-go', go, { reliable: true }); } catch (e) { /* they will find it on the road */ }
     setTimeout(() => moveTo(go), 600);
   }
+  /* SPLITTING, at the break: past twelve, those who rode no stage with this group (else the last by id) go back to start a
+     group on the stage it has just ridden, on the same beat: the road a stage longer */
+  function trySplit() {
+    const ps = lobby.players(); if (ps.length <= MAXN() || Date.now() - WD.split < 20000 || WD.nextAt - wnow() < T('MOVE')) return;
+    const rode = new Set(WD.rode || []), mine = ps.filter((p) => rode.has(p.id)).sort(byId), fresh = ps.filter((p) => !rode.has(p.id)).sort(byId);
+    const stay = mine.concat(fresh).slice(0, MAXN()).map((p) => p.id), go = ps.filter((p) => stay.indexOf(p.id) < 0 && !p.me);
+    if (!go.length) return;
+    WD.split = Date.now();
+    const body = { c: 'road-' + LB.code(), s: Math.max(1, (WD.stage || 1) - 1), at: WD.nextAt, split: 1 };
+    go.forEach((p) => { try { room().send('pw-go', body, { to: p.id, reliable: true }); } catch (e) { /* the next break tries again */ } });
+    WD.note = go.length + (go.length === 1 ? ' rider' : ' riders') + ' over twelve: a group starts behind on stage ' + body.s;
+  }
   function moveTo(b) {
     if (!WD.on || !b || !b.c || String(b.c) === WD.code || NET.round) return;
     if (WD.host) blankReg();
-    WD.code = String(b.c); WD.stage = Math.max(1, +b.s || WD.stage || 1); WD.nextAt = +b.at || WD.nextAt; WD.racing = false; WD.slot = ''; WD.said = ''; WD.merged = Date.now();
-    WD.note = 'Your bunch joined another: on to stage ' + WD.stage;
+    WD.code = String(b.c); WD.stage = Math.max(1, +b.s || WD.stage || 1); WD.nextAt = +b.at || WD.nextAt; WD.racing = false; WD.slot = ''; WD.said = ''; WD.merged = Date.now(); WD.rode = [];
+    WD.note = b.split ? 'Your group was over twelve: you start a group behind it, on stage ' + WD.stage : 'Your group was small: it joined its neighbour, on to stage ' + WD.stage;
     lobby.hide();
     Promise.resolve(lobby.online(WD.code)).then(() => { lobby.hide(); if (lobby.tell) lobby.tell(); drawWorld(); });
   }
@@ -3455,9 +3501,13 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     WD.on = true; WD.code = ''; WD.stage = 0; WD.nextAt = 0; WD.racing = false; WD.slot = ''; WD.said = ''; WD.note = 'Finding your place on the road…';
     newRun(); lobby.hide(); showWorld();
     readReg().then((bs) => {
-      const open = bs.filter((b) => b.riders < WL.MAX)[0];   // the bunch furthest back with room: new riders join the oldest stage
-      if (open) { WD.code = open.code; WD.stage = open.stage; WD.nextAt = open.nextAt; WD.racing = open.racing; WD.note = ''; }
-      else { WD.code = 'road-' + LB.code(); WD.stage = bs.length ? bs[0].stage : 1; WD.nextAt = wnow() + T('FIRST'); WD.racing = false; WD.note = bs.length ? 'Every bunch was full: yours starts beside the last' : 'The road was empty: yours starts it'; }
+      const back = bs[0];   // the group at the back of the road (the register sorts the road from its back)
+      if (back && back.riders < MAXN()) { WD.code = back.code; WD.stage = back.stage; WD.nextAt = back.nextAt; WD.racing = back.racing; WD.note = ''; }
+      else if (back) {   // the back is full: a group behind it, on the stage it has just ridden, on the same beat
+        WD.code = 'road-' + LB.code(); WD.stage = Math.max(1, back.racing ? back.stage : back.stage - 1); WD.racing = false;
+        WD.nextAt = nextOf(back); if (WD.nextAt < wnow() + T('LEAD')) WD.nextAt += T('SLOT');
+        WD.note = 'The group at the back is full: yours starts behind it, on stage ' + WD.stage;
+      } else { WD.code = 'road-' + LB.code(); WD.stage = 1; WD.nextAt = wnow() + T('FIRST'); WD.racing = false; WD.note = 'The road was empty: yours starts it'; }
       return lobby.online(WD.code);
     }).then(() => { lobby.hide(); if (lobby.tell) lobby.tell(); drawWorld(); });
   }
@@ -3479,7 +3529,7 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
   }
 
   /* ---------- the log and today's board ---------- */
-  /* the host's line for a stage its bunch rode: every rider's run, place and points, the run the id each phone says */
+  /* the host's line for a stage its group rode: every rider's run, place and points, the run the id each phone says */
   function logStage(n, W, sp) {
     const of = W.n, byIdP = {}; lobby.players().forEach((p) => { byIdP[p.id] = p; });
     const rows = [];
@@ -3493,7 +3543,7 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     const words = 'Stage ' + n + ' · ' + E.STAGES[kindOf(n)].name + ' · ' + rows.map((x) => x.name + ' ' + ordOf(x.pos) + ' ' + x.pts).join(', ');
     return wpost({ block: logOf(wday()), append: true, content: { _: words.slice(0, 600), 1: 'stage', 2: WD.code, 3: new Date(wnow()).toISOString(), 4: String(n), 5: kindOf(n), 6: rows.map((x) => [x.run, x.pos, x.pts, x.name].join('~')).join(' | ') } }).catch(() => null);
   }
-  /* TODAY'S BOARD: the day's log folded by run, each stage of a bunch counted once: stages, points, points a stage */
+  /* TODAY'S BOARD: the day's log folded by run, each stage of a group counted once: stages, points, points a stage */
   function foldBoard(b) {
     const runs = {};
     (function walk(node) {
@@ -3516,7 +3566,7 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
   }
   function readBoard() { WD.boardAt = Date.now(); return wget(logOf(wday())).then((b) => { WD.board = foldBoard(b); drawWorld(); }, () => {}); }
 
-  /* ---------- THE WORLD'S SCREEN: your next stage and its profile, your bunch, your run, the road and today's board ---------- */
+  /* ---------- THE WORLD'S SCREEN: your next stage and its profile, your group, your run, the road and today's board ---------- */
   const wcss = document.createElement('style');
   wcss.textContent = [
     '#plWorld{position:fixed;inset:0;z-index:32;overflow:auto;background:rgba(12,14,18,.97);color:var(--ink);padding:max(12px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));display:none}',
@@ -3550,7 +3600,7 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     + '<div class="lab">Your run</div><div class="run"><div><b data-w="rs">0</b>stages</div><div><b data-w="rp">0</b>points</div><div><b data-w="ra">–</b>a stage</div></div>'
     + '<div class="lab">The road <span data-w="roadn"></span></div><ol class="road" data-w="road"></ol>'
     + '<div class="lab">Today <span><button type="button" data-w="points" class="on">Points</button> <button type="button" data-w="avg">Average</button></span></div><ol class="board" data-w="board"></ol>'
-    + '<details><summary>How the road works</summary><p>An endless road of stages, the same course at each stage for everyone: River road, Over the downs, Round the town and Up the col, then again. You ride in a bunch of up to twelve, each of you leading a team of your own, the computer riding the rest of the 96. A stage starts by itself; between stages, half a minute to see your result and the next stage.</p><p>New riders join the bunch furthest back on the road that has room, so the leaders are further along. A bunch of three or fewer joins another bunch about to start when there is room, riding on from its stage. A stage pays 100 for a win, down to 1 for last. Your run is the stages you ride on one visit; today\'s board shows every run of the day, by points or by points a stage (three stages or more). Riding the world asks the £1 ticket for open play, complimentary while the beach\'s money is a test.</p></details></div>';
+    + '<details><summary>How the road works</summary><p>An endless road of stages, one after another: River road, Over the downs, Round the town and Up the col, then again, each stage the same course for everyone. The stage numbers only count along the road; it never ends. You ride in a group of up to twelve, each of you leading a team of your own, the computer riding the rest of the 96, and every seven minutes the road moves on: every group starts its next stage at the same moment.</p><p>The groups stand one behind another, the leaders furthest on. New riders join the group at the back; when it is full, they start a group behind it on the stage it has just ridden, so the road grows as more ride. A group of three or fewer joins its neighbour ahead or behind, so the road shrinks again. A stage pays 100 for a win, down to 1 for last. Your run is every stage you ride, for as long as you keep riding; today\'s board shows every run of the day, by points or by points a stage (three stages or more). Riding the world asks the £1 ticket for open play, complimentary while the beach\'s money is a test.</p></details></div>';
   const wq = (k) => wel.querySelector('[data-w="' + k + '"]');
   const worldShown = () => wel.classList.contains('on');
   function showWorld() { wel.classList.add('on'); WD.shownStage = 0; drawWorld(); if (Date.now() - WD.boardAt > 3000) readBoard(); if (Date.now() - WD.regAt > 3000) readReg().then(drawWorld); }
@@ -3579,19 +3629,19 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     if (!worldShown()) return;
     const t = wnow(), n = WD.stage || 1, st = E.STAGES[kindOf(n)], ps = lobby.joined() ? lobby.players() : [];
     wq('note').textContent = WD.note || '';
-    wq('kick').textContent = !WD.code ? 'The world' : 'Your bunch · ' + ps.length + (ps.length === 1 ? ' rider' : ' riders') + (WD.host ? ' · you set the pace' : '');
+    wq('kick').textContent = !WD.code ? 'The world' : 'Your group · ' + ps.length + (ps.length === 1 ? ' rider' : ' riders') + (WD.host ? ' · you set the pace' : '');
     wq('name').textContent = 'Stage ' + n + ' · ' + st.name;
     if (WD.shownStage !== n) { WD.shownStage = n; const c = drawProfile(wq('prof'), n); wq('facts').textContent = st.type + ' · ' + (c.L / 1e7).toFixed(1) + ' km' + (c.laps > 1 ? ' · ' + c.laps + ' laps' : '') + (c.climbs.length ? ' · ' + c.climbs.length + (c.climbs.length === 1 ? ' climb' : ' climbs') : '') + ' · ' + (st.fin === 'summit' ? 'a summit finish' : 'a sprint at the line'); }
     const racing = WD.racing || !!NET.round;
     wq('when').textContent = !WD.code ? '…' : racing ? 'Racing' : mmss((WD.nextAt || t) - t);
-    wq('whenw').textContent = !WD.code ? '' : racing ? (NET.round ? 'you are in it' : 'your bunch is riding it: you ride the next') : 'until it starts, by itself';
+    wq('whenw').textContent = !WD.code ? '' : racing ? (NET.round ? 'you are in it' : 'your group is riding it: you ride the next') : 'until the road moves on';
     wq('who').textContent = ps.map((p) => p.name + (p.me ? ' (you)' : '')).join(', ');
     const R = WD.run || { stages: 0, points: 0 };
     wq('rs').textContent = R.stages; wq('rp').textContent = R.points; wq('ra').textContent = R.stages ? (R.points / R.stages).toFixed(1) : '–';
     const road = (WD.reg || []).slice().sort((a, c) => c.stage - a.stage), mineIn = road.some((b) => b.code === WD.code);
     if (!mineIn && WD.code) road.push({ code: WD.code, stage: n, riders: ps.length, racing: WD.racing, nextAt: WD.nextAt, mine: true });
     road.sort((a, c) => c.stage - a.stage || (a.code < c.code ? -1 : 1));
-    wq('roadn').textContent = road.length ? road.length + (road.length === 1 ? ' bunch' : ' bunches') : '';
+    wq('roadn').textContent = road.length ? road.length + (road.length === 1 ? ' group' : ' groups') : '';
     wq('road').innerHTML = road.slice(0, 12).map((b) => '<li class="' + (b.code === WD.code ? 'me' : '') + '"><b>' + b.stage + '</b><span>' + esc(E.STAGES[kindOf(b.stage)].name) + (b.code === WD.code ? ' · yours' : '') + '</span><em>' + b.riders + ' · ' + (b.racing ? 'riding' : mmss(b.nextAt - t)) + '</em></li>').join('');
     const live = (r) => t - r.last < 10 * 60000;
     let rows = (WD.board || []).slice();
@@ -3607,7 +3657,7 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     game: GAME, title: 'Peloton', thing: 'rider', play: 'Ride', max: MAX_ROOM,
     settings: SETTINGS, groups: teamsOf, pick: true, nameGroups: false, needReady: true, theme: THEME,
     inviteText: 'Ride Peloton with me: the same race, each of us on our own phone.',
-    mine: () => (WD.on && WD.run ? { run: WD.run.id } : undefined),   // the world: each phone's run, so its bunch's host logs its stages under it
+    mine: () => (WD.on && WD.run ? { run: WD.run.id } : undefined),   // the world: each phone's run, so its group's host logs its stages under it
     front: { into: frontBox, label: 'Ride online', small: 'with friends, each on your own phone', theme: THEME, extras: [
       { label: 'Ride the world', small: 'an endless road, a live board', act: () => enterWorld() },
       { label: 'Ride alone', small: 'the tour, or one stage', act: () => { alone = !alone; menu.hidden = !alone; }, pressed: () => alone },
@@ -3631,7 +3681,7 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     onClose: () => { PG.toTitle(); } }) : null;
   window.PelotonSite.lobby = lobby; window.PelotonSite.cup = CUP;
   window.PelotonSite.world = { enter: enterWorld, leave: leaveWorld, state: () => ({ on: WD.on, code: WD.code, stage: WD.stage, nextAt: WD.nextAt, racing: WD.racing, host: WD.host, run: WD.run ? Object.assign({}, WD.run) : null, board: (WD.board || []).map((r) => ({ id: r.id, name: r.name, stages: r.stages, points: r.points })), reg: WD.reg.slice() }), now: wnow };
-  /* a reload, or a link copied from the address bar, inside a bunch of the world lands back on the road in that bunch */
+  /* a reload, or a link copied from the address bar, inside a group of the world lands back on the road in that group */
   (function () {
     const w = String(QS.get('with') || ''); if (!/^road-[a-z0-9-]+$/.test(w)) return;
     WD.on = true; WD.code = w; WD.stage = 0; newRun(); WD.note = ''; lobby.hide(); showWorld();
