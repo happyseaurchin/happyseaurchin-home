@@ -151,6 +151,8 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
 
 <script src="https://beach.happyseaurchin.com/button/voice.js"></script>
 <script src="https://beach.happyseaurchin.com/button/game.js" data-game="octopus"></script>
+<script src="https://beach.happyseaurchin.com/button/room.js" data-game="octopus"></script>
+<script src="/games/lobby.js"></script>
 <script>/* Octopus: one body, eight arms, an arm each. Your stick says where your arm's tip should
    be, from the middle of the body; Grip takes hold of what is under the tip, the seabed or
    a thing. Holding on, the arm pulls the grip towards where your stick says, and every pull
@@ -682,6 +684,1187 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
 })();
 </script>
 <script>
+/* OCTOPUS, MANY — keel's octopus world forked to hold one to four octopuses on one seabed, each a team of arms
+ * (lane octopus-carry.1, 19 Dec 2026, at David's word to weft: 'put these games up online … plugged in properly with
+ * multiplayer and scalability'; the decision spine:game-universe 1.8, GO from David, keel and weft: 'an arm or an ant a
+ * phone and the world on the host's'; and David on 6 Dec 2026: 'The multiplayer is also for each entity, or different
+ * teams as colonies or octopus'). Inlined by scripts/build-pull-together.mjs after keel's scripts; keel's page and its
+ * world (window.OCTO) stand as built, and this reads only what they export (KINDS, World, L).
+ *
+ * KEEL'S PHYSICS, PER BODY: each arm's stick says where its tip should be from the middle of its own octopus; Grip takes
+ * hold of what is under the tip; holding, the arm pulls the grip towards the stick and the body the other way, so a light
+ * thing comes to the mouth, a heavy one or the seabed draws the body to it unless its other arms hold it, sand gives under
+ * a hard pull and rock holds. His numbers are kept as his world states them (its constants are not exported). What is
+ * new is only what several bodies need: a seabed that grows with them (200 across for one, 260 for two, 300 for three or
+ * four, its rocks and food in proportion), the octopuses shouldering each other apart, a crab fleeing whichever is
+ * nearest, a thing eaten by the octopus whose mouth it reaches while one of that octopus's arms holds it (a tug of war
+ * between two octopuses is the strongest haul's), and each body's own lead for the arms nobody holds.
+ *
+ * ACROSS PHONES (ways:game-plug 2.21): the host's phone steps this world; snap() is what it sends twenty times a second,
+ * small (the bodies, every arm packed seven bytes, the things that moved, the gulps); roster() is the things themselves,
+ * sent on the ordered channel when one is eaten or born; every other phone builds the same world from the same seed and
+ * seating (the rocks and the first things the same), never steps it, and overwrites it with setView() between two
+ * snapshots. draw() is keel's drawing for several bodies, each in its team's colour, the arm this phone holds marked.
+ * Pure world and drawing; the page is scripts/pull-together-phones.js. */
+(function () {
+  'use strict';
+  const O = window.OCTO;
+  if (!O || !O.World || !O.KINDS) return;
+  const KINDS = O.KINDS, L = O.L || 15, TAU = Math.PI * 2;
+  /* keel's numbers (his world's own constants, not exported): arm stiffness and strength, what sand and rock hold before
+     they give, the body's weight, drag and seabed friction, its radius */
+  const K_ARM = 7, F_MAX = 36, SAND = 28, ROCK = 200, M_BODY = 2, DRAG = 0.28, FRIC = 8, R_BODY = 3.2;
+  const ORDER = [0, 4, 2, 6, 1, 5, 3, 7];   // keel's deal of arms round the body, the people's first
+  const KIND_LIST = ['shell', 'crab', 'clam'];
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const wrap = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
+  const r2 = (v) => Math.round(v * 100) / 100;
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  const unb64 = (s) => { const t = atob(String(s || '')), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; };
+
+  /* the teams: keel's coral octopus first, then three more, each its body's two tones and its arms' colour */
+  const TEAMS = [
+    { name: 'Coral', ink: '#ff8a6a', hi: '#ff9a7e', lo: '#b8503a', arm: '#c9583f' },
+    { name: 'Violet', ink: '#b9a3ff', hi: '#cdbbff', lo: '#5b45a6', arm: '#7a61c2' },
+    { name: 'Teal', ink: '#5fe0cf', hi: '#93f2e5', lo: '#1b7d76', arm: '#27958b' },
+    { name: 'Amber', ink: '#ffcf5a', hi: '#ffe293', lo: '#a3701c', arm: '#bf8a2a' }
+  ];
+  const SIZES = [200, 200, 260, 300, 300];
+  const SPOTS = [[[0, 0]], [[-0.2, 0], [0.2, 0]], [[-0.2, -0.2], [0.2, 0.2], [0.2, -0.2]], [[-0.2, -0.2], [0.2, 0.2], [0.2, -0.2], [-0.2, 0.2]]];
+
+  /* spec: [{ team, people: [p, …] }], one to four bodies, each its players' person numbers in seat order; opt: { spare:
+     'follow' | 'help' | 'limp', limit: seconds }. The same seed and spec make the same seabed on every phone. */
+  function World(opt, seed, spec) {
+    const rng = this.rng = mulberry32((seed >>> 0) || 1);
+    spec = (spec && spec.length ? spec : [{ team: 0, people: [] }]).slice(0, 4);
+    this.opt = Object.assign({ spare: 'follow', limit: 120 }, opt || {});
+    const B = spec.length, S = this.S = SIZES[B], c = S / 2, k = (S * S) / 40000;
+    this.k = k; this.t = 0; this.over = false; this.limit = this.opt.limit; this.score = 0; this.nextId = 1;
+    this.bodies = spec.map((s, j) => ({ j, team: s.team | 0, x: c + SPOTS[B - 1][j][0] * S, y: c + SPOTS[B - 1][j][1] * S, vx: 0, vy: 0, a: -Math.PI / 2, score: 0, eaten: [0, 0, 0], lead: null, leadT: -9, fx: 0, fy: 0, arms: [] }));
+    this.rocks = [];
+    const nRocks = Math.round(26 * k);
+    for (let n = 0; n < 600 * k && this.rocks.length < nRocks; n++) {
+      const r = 3 + rng() * 7, x = r + rng() * (S - 2 * r), y = r + rng() * (S - 2 * r);
+      if (this.bodies.some((b) => Math.hypot(x - b.x, y - b.y) < r + 14)) continue;
+      if (this.rocks.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + r + 8)) continue;
+      this.rocks.push({ x, y, r, seed: Math.floor(rng() * 1e6) });
+    }
+    this.items = [];
+    const ns = Math.round(26 * k), nc = Math.round(12 * k), nk = Math.round(8 * k);
+    this.clams0 = nk; this.minFood = Math.round(32 * k);
+    for (let i = 0; i < ns + nc + nk; i++) this.spawn(i < ns ? 'shell' : i < ns + nc ? 'crab' : 'clam');
+    this.arms = [];
+    this.bodies.forEach((b, j) => {
+      for (let q = 0; q < 8; q++) {
+        const root = -Math.PI / 2 + q * TAU / 8;
+        const arm = { i: j * 8 + q, q, body: j, root, tip: [b.x + Math.cos(root) * R_BODY * 2, b.y + Math.sin(root) * R_BODY * 2], ctl: [Math.cos(root) * 0.25, Math.sin(root) * 0.25], want: false, grip: null, person: -1, phase: q / 8, slip: 0, snapTo: null, stats: { grips: 0, gripT: 0, hauled: 0, brought: 0, pts: 0 } };
+        this.arms.push(arm); b.arms.push(arm);
+      }
+      (spec[j].people || []).slice(0, 8).forEach((p, n) => { b.arms[ORDER[n]].person = p; });
+    });
+    this.events = []; this.fx = []; this.rosterV = 1;
+  }
+  World.prototype.spawn = function (kind) {
+    const rng = this.rng, K = KINDS[kind], S = this.S;
+    for (let n = 0; n < 200; n++) {
+      const x = 6 + rng() * (S - 12), y = 6 + rng() * (S - 12);
+      if (this.bodies.some((b) => Math.hypot(x - b.x, y - b.y) < 20)) continue;
+      if (this.rocks.some((q) => Math.hypot(q.x - x, q.y - y) < q.r + K.r + 2)) continue;
+      const it = { id: this.nextId++, kind, x, y, vx: 0, vy: 0, r: K.r, m: K.m, held: 0, a: rng() * TAU, seed: Math.floor(rng() * 1e6), scare: 0 };
+      this.items.push(it); this.rosterV = (this.rosterV || 0) + 1;
+      return it;
+    }
+  };
+  World.prototype.onRock = function (x, y) { for (const q of this.rocks) if (Math.hypot(x - q.x, y - q.y) < q.r) return true; return false; };
+  World.prototype.itemAt = function (x, y) {
+    let best = null, bd = Infinity;
+    for (const it of this.items) { const d = Math.hypot(it.x - x, it.y - y); if (d < it.r + 1.6 && d - it.r < bd) { bd = d - it.r; best = it; } }
+    return best;
+  };
+  World.prototype.gripPoint = function (g) { return g.item ? [g.item.x + g.off[0], g.item.y + g.off[1]] : [g.x, g.y]; };
+  World.prototype.armOf = function (p) { return this.arms.find((a) => a.person === p) || null; };
+  /* a player's control: where their arm's tip should be (a stick up to one), whether to hold on, and, as Grip goes down
+     on a phone that drew its own tip ahead of the host, where that phone saw the tip, so the grip lands where it was
+     seen (within eight units of the host's tip: no further) */
+  World.prototype.control = function (p, stick, want, at) {
+    const arm = this.armOf(p); if (!arm) return;
+    if (stick && isFinite(stick[0]) && isFinite(stick[1])) { const m = Math.hypot(stick[0], stick[1]); arm.ctl = m > 1 ? [stick[0] / m, stick[1] / m] : [stick[0], stick[1]]; }
+    if (want && !arm.want && !arm.grip && at && isFinite(at[0]) && isFinite(at[1])) arm.snapTo = [at[0], at[1]];
+    arm.want = !!want;
+  };
+  /* the arms nobody holds, keel's helper for each body: take what comes in reach, or walk the body (following its
+     players' lead, or towards the nearest food), each arm a step behind the last */
+  World.prototype.helper = function (arm) {
+    const b = this.bodies[arm.body];
+    if (this.opt.spare === 'limp') { arm.want = false; const sw = 0.25 * Math.sin(this.t * 0.7 + arm.i * 1.7); arm.ctl = [Math.cos(arm.root + sw) * 0.55, Math.sin(arm.root + sw) * 0.55]; return; }
+    const follow = this.opt.spare === 'follow';
+    if (arm.grip && arm.grip.item) {
+      arm.want = true;
+      const g = this.gripPoint(arm.grip), dx = g[0] - b.x, dy = g[1] - b.y, d = Math.hypot(dx, dy) || 1, pull = Math.max(0, d / L - 0.45);
+      arm.ctl = [dx / d * pull, dy / d * pull];
+      return;
+    }
+    if (arm.claim && (arm.claim.gone || arm.claim.held)) { arm.claim.claimBy = null; arm.claim = null; }
+    if (!arm.claim && !follow) {
+      let best = null, bd = Infinity;
+      for (const it of this.items) {
+        if (it.held || it.claimBy != null) continue;
+        const d = Math.hypot(it.x - b.x, it.y - b.y); if (d > L * 0.95) continue;
+        const da = Math.abs(wrap(Math.atan2(it.y - b.y, it.x - b.x) - arm.root));
+        if (da < bd) { bd = da; best = it; }
+      }
+      if (best && bd < 1.2) { arm.claim = best; best.claimBy = arm.i; }
+    }
+    if (arm.claim) {
+      const it = arm.claim;
+      if (arm.grip) { arm.want = false; return; }
+      arm.ctl = [(it.x - b.x) / L, (it.y - b.y) / L];
+      arm.want = Math.hypot(arm.tip[0] - it.x, arm.tip[1] - it.y) < it.r + 0.8;
+      if (Math.hypot(it.x - b.x, it.y - b.y) > L * 1.05) { it.claimBy = null; arm.claim = null; }
+      return;
+    }
+    let ga;
+    if (follow) {
+      if (b.lead == null || this.t - b.leadT > 2.5) { arm.want = !!arm.grip && !arm.grip.item; arm.ctl = arm.grip ? arm.ctl : [Math.cos(arm.root) * 0.5, Math.sin(arm.root) * 0.5]; return; }
+      ga = b.lead;
+    } else {
+      const spare = b.arms.filter((a) => a.person < 0 || a.gone).length;
+      let goal = null, gd = Infinity;
+      for (const it of this.items) { if (it.kind === 'clam' && it.held === 0 && spare < 4) continue; const d = Math.hypot(it.x - b.x, it.y - b.y); if (d < gd) { gd = d; goal = it; } }
+      if (!goal) { arm.want = false; return; }
+      ga = Math.atan2(goal.y - b.y, goal.x - b.x);
+    }
+    const a = ga + clamp(wrap(arm.root - ga) * 0.35, -0.7, 0.7);
+    const ph = ((this.t / 1.5 + arm.phase) % 1 + 1) % 1;
+    if (ph < 0.3) { arm.want = false; arm.ctl = [Math.cos(a) * 0.95, Math.sin(a) * 0.95]; }
+    else if (ph < 0.85) { arm.want = true; const f = (ph - 0.3) / 0.55, reach = 0.95 - 1.3 * f; arm.ctl = [Math.cos(a) * reach, Math.sin(a) * reach]; }
+    else { arm.want = false; arm.ctl = [Math.cos(a) * -0.2, Math.sin(a) * -0.2]; }
+  };
+  World.prototype.step = function (dt) {
+    if (this.over) { this.t += dt; return; }
+    let left = dt;
+    while (left > 1e-9) { const h = Math.min(1 / 120, left); left -= h; this.sub(h); }
+    const before = this.items.length;
+    this.items = this.items.filter((it) => !it.gone);
+    if (this.items.length !== before) this.rosterV++;
+    while (this.items.filter((i) => i.kind !== 'clam').length < this.minFood) { if (!this.spawn(this.rng() < 0.6 ? 'shell' : 'crab')) break; }
+    this.fx = this.fx.filter((f) => this.t - f.t < f.life);
+    if (this.t >= this.limit) { this.over = true; this.events.push({ t: this.t, kind: 'end' }); }
+  };
+  World.prototype.sub = function (h) {
+    this.t += h;
+    const rng = this.rng;
+    for (const b of this.bodies) {
+      let lx = 0, ly = 0;
+      for (const arm of b.arms) if (arm.person >= 0 && !arm.gone) { const m = Math.hypot(arm.ctl[0], arm.ctl[1]); if (m > 0.45) { lx += arm.ctl[0] / m; ly += arm.ctl[1] / m; } }
+      if (Math.hypot(lx, ly) > 0.3) { b.lead = Math.atan2(ly, lx); b.leadT = this.t; }
+      b.fx = 0; b.fy = 0;
+    }
+    for (const arm of this.arms) if (arm.person < 0 || arm.gone) this.helper(arm);   // an arm whose player left is the octopus's own again
+    for (const it of this.items) { it.fx = 0; it.fy = 0; }
+    for (const arm of this.arms) {
+      const b = this.bodies[arm.body];
+      arm.slip = Math.max(0, (arm.slip || 0) - h);
+      const cm = Math.hypot(arm.ctl[0], arm.ctl[1]), cx = cm > 1 ? arm.ctl[0] / cm : arm.ctl[0], cy = cm > 1 ? arm.ctl[1] / cm : arm.ctl[1];
+      const want = [b.x + cx * L, b.y + cy * L];
+      if (arm.grip && !arm.want) { if (arm.grip.item) arm.grip.item.held--; arm.grip = null; }
+      if (!arm.grip) {
+        const dx = want[0] - arm.tip[0], dy = want[1] - arm.tip[1], d = Math.hypot(dx, dy), sp = 38 * h;
+        if (d > sp) { arm.tip[0] += dx / d * sp; arm.tip[1] += dy / d * sp; } else { arm.tip[0] = want[0]; arm.tip[1] = want[1]; }
+        if (arm.want && arm.snapTo) {   // the grip lands where its phone saw the tip, within eight units of this one
+          const sx = b.x + arm.snapTo[0], sy = b.y + arm.snapTo[1];
+          if (Math.hypot(sx - arm.tip[0], sy - arm.tip[1]) < 8 && Math.hypot(arm.snapTo[0], arm.snapTo[1]) <= L + 0.01) { arm.tip[0] = sx; arm.tip[1] = sy; }
+        }
+        arm.snapTo = null;
+        const rx = arm.tip[0] - b.x, ry = arm.tip[1] - b.y, rd = Math.hypot(rx, ry);
+        if (rd > L) { arm.tip[0] = b.x + rx / rd * L; arm.tip[1] = b.y + ry / rd * L; }
+        if (arm.want) {
+          const it = this.itemAt(arm.tip[0], arm.tip[1]);
+          if (it) { arm.grip = { item: it, off: [arm.tip[0] - it.x, arm.tip[1] - it.y] }; it.held++; }
+          else arm.grip = { x: arm.tip[0], y: arm.tip[1], rock: this.onRock(arm.tip[0], arm.tip[1]) };
+          arm.stats.grips++;
+        }
+        continue;
+      }
+      const g = this.gripPoint(arm.grip);
+      let Fx = K_ARM * (g[0] - want[0]), Fy = K_ARM * (g[1] - want[1]);
+      const Fm = Math.hypot(Fx, Fy);
+      if (Fm > F_MAX) { Fx *= F_MAX / Fm; Fy *= F_MAX / Fm; }
+      if (Math.hypot(g[0] - b.x, g[1] - b.y) > L * 1.25) { if (arm.grip.item) arm.grip.item.held--; arm.grip = null; continue; }
+      if (arm.grip.item) { arm.grip.item.fx -= Fx; arm.grip.item.fy -= Fy; }
+      else {
+        const lim = arm.grip.rock ? ROCK : SAND, f = Math.hypot(Fx, Fy);
+        if (f > lim) { const s = (f - lim) / K_ARM * 4 * h; arm.grip.x -= Fx / f * s; arm.grip.y -= Fy / f * s; Fx *= lim / f; Fy *= lim / f; arm.slip = 0.2; }
+        arm.stats.hauled += Math.max(0, (b.vx * Fx + b.vy * Fy) / (Math.hypot(Fx, Fy) || 1)) * h;
+      }
+      b.fx += Fx; b.fy += Fy;
+      arm.stats.gripT += h;
+      arm.tip = this.gripPoint(arm.grip);
+    }
+    for (const b of this.bodies) {
+      const F = Math.hypot(b.fx, b.fy), sp = Math.hypot(b.vx, b.vy);
+      if (sp < 0.3 && F < FRIC * M_BODY) { b.vx = 0; b.vy = 0; }
+      else {
+        const ux = sp > 1e-6 ? b.vx / sp : 0, uy = sp > 1e-6 ? b.vy / sp : 0, dec = DRAG * sp * sp + FRIC;
+        b.vx += (b.fx / M_BODY - ux * dec) * h; b.vy += (b.fy / M_BODY - uy * dec) * h;
+        if (sp > 1e-6 && b.vx * ux + b.vy * uy <= 0 && F < FRIC * M_BODY) { b.vx = 0; b.vy = 0; }
+      }
+      b.x += b.vx * h; b.y += b.vy * h;
+      if (Math.hypot(b.vx, b.vy) > 0.5) b.a = Math.atan2(b.vy, b.vx);
+      this.collide(b, R_BODY);
+    }
+    /* the octopuses shoulder each other apart */
+    for (let i = 0; i < this.bodies.length; i++) for (let j = i + 1; j < this.bodies.length; j++) {
+      const p = this.bodies[i], q = this.bodies[j], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy), m = R_BODY * 2.2;
+      if (d < m && d > 1e-6) { const s = (m - d) / 2, ux = dx / d, uy = dy / d; p.x -= ux * s; p.y -= uy * s; q.x += ux * s; q.y += uy * s; }
+    }
+    for (const it of this.items) {
+      const K = KINDS[it.kind];
+      let ax = it.fx, ay = it.fy;
+      if (it.kind === 'crab') {
+        let nb = null, nd = Infinity;
+        for (const b of this.bodies) { const d = Math.hypot(it.x - b.x, it.y - b.y); if (d < nd) { nd = d; nb = b; } }
+        if (nb && nd < 18) { const dx = it.x - nb.x, dy = it.y - nb.y, d = nd || 1, side = (it.seed % 2) ? 1 : -1; ax += (dx / d * 0.6 - dy / d * side) * 9; ay += (dy / d * 0.6 + dx / d * side) * 9; it.scare += h; }
+        if (it.held) { ax += (rng() - 0.5) * 30; ay += (rng() - 0.5) * 30; }
+      }
+      if (it.held) {
+        let ate = null;
+        for (const b of this.bodies) {
+          if (Math.hypot(it.x - b.x, it.y - b.y) < R_BODY + it.r * 0.6 && b.arms.some((a) => a.grip && a.grip.item === it)) { ate = b; break; }
+        }
+        if (ate) { this.eat(it, ate); continue; }
+      }
+      const f = Math.hypot(ax, ay), hold = K.stick;
+      if (f <= hold && Math.hypot(it.vx, it.vy) < 0.3) { it.vx = 0; it.vy = 0; continue; }
+      const sc = f > 0 ? Math.max(0, f - hold) / f : 0;
+      it.vx += (ax * sc / it.m - 2.5 * it.vx) * h; it.vy += (ay * sc / it.m - 2.5 * it.vy) * h;
+      it.x += it.vx * h; it.y += it.vy * h;
+      this.collide(it, it.r);
+    }
+  };
+  World.prototype.collide = function (o, r) {
+    for (const q of this.rocks) {
+      const dx = o.x - q.x, dy = o.y - q.y, d = Math.hypot(dx, dy), m = q.r + r * 0.6;
+      if (d < m && d > 1e-6) { o.x = q.x + dx / d * m; o.y = q.y + dy / d * m; const vn = o.vx * dx / d + o.vy * dy / d; if (vn < 0) { o.vx -= vn * dx / d; o.vy -= vn * dy / d; } }
+    }
+    o.x = clamp(o.x, r, this.S - r); o.y = clamp(o.y, r, this.S - r);
+  };
+  /* eaten by the octopus whose mouth it reached: its points that octopus's, credited to its own arms that held it */
+  World.prototype.eat = function (it, b) {
+    const K = KINDS[it.kind], ki = KIND_LIST.indexOf(it.kind);
+    it.gone = true; this.score += K.pts; b.score += K.pts; if (ki >= 0) b.eaten[ki]++;
+    const holders = this.arms.filter((a) => a.grip && a.grip.item === it);
+    for (const a of holders) { a.grip = null; if (a.body === b.j) { a.stats.brought++; a.stats.pts += K.pts; } }
+    const mine = holders.filter((a) => a.body === b.j);
+    this.events.push({ t: this.t, kind: 'eat', item: it.kind, pts: K.pts, body: b.j, arms: mine.map((a) => a.i), people: mine.filter((a) => a.person >= 0).map((a) => a.person) });
+    this.fx.push({ kind: 'gulp', x: it.x, y: it.y, t: this.t, life: 0.5 });
+  };
+  World.prototype.hud = function (me) {
+    const arm = me == null ? null : this.armOf(me), mine = arm ? this.bodies[arm.body] : null;
+    const others = this.bodies.filter((b) => b !== mine).map((b) => TEAMS[b.team].name + ' ' + b.score);
+    return { left: (mine ? 'Points ' + mine.score : 'Points ' + this.score) + (others.length && mine ? ' · ' + others.join(' · ') : ''), right: Math.max(0, Math.ceil(this.limit - this.t)) + ' s', bar: 1 - this.t / this.limit };
+  };
+  /* what each octopus and each arm did: the host's count, sent to every phone at the end */
+  World.prototype.outcome = function () {
+    return {
+      bodies: this.bodies.map((b) => ({ j: b.j, team: b.team, score: b.score, eaten: b.eaten.slice() })),
+      arms: this.arms.filter((a) => a.person >= 0).map((a) => ({ person: a.person, body: a.body, q: a.q, brought: a.stats.brought, pts: a.stats.pts, grips: a.stats.grips, gripT: Math.round(a.stats.gripT), hauled: Math.round(a.stats.hauled / 6.4 * 10) / 10 })),
+      spare: (() => { const s = this.arms.filter((a) => a.person < 0); return { n: s.length, brought: s.reduce((x, a) => x + a.stats.brought, 0), pts: s.reduce((x, a) => x + a.stats.pts, 0) }; })()
+    };
+  };
+
+  /* ---------- across phones: what the host sends, and the copy every other phone draws ---------- */
+  /* the arms, seven bytes each: the tip (a two-hundredth of a unit), the stick (to a hundred and twenty-seventh), and
+     whether it holds, holds rock, slips, holds a thing */
+  function packArms(w) {
+    const u = new Uint8Array(w.arms.length * 7);
+    w.arms.forEach((a, i) => {
+      const o = i * 7, tx = clamp(Math.round(a.tip[0] * 200), 0, 65535), ty = clamp(Math.round(a.tip[1] * 200), 0, 65535);
+      u[o] = tx >> 8; u[o + 1] = tx & 255; u[o + 2] = ty >> 8; u[o + 3] = ty & 255;
+      u[o + 4] = clamp(Math.round(a.ctl[0] * 127), -127, 127) & 255; u[o + 5] = clamp(Math.round(a.ctl[1] * 127), -127, 127) & 255;
+      u[o + 6] = (a.grip ? 1 : 0) | (a.grip && a.grip.rock ? 2 : 0) | (a.slip > 0 ? 4 : 0) | (a.grip && a.grip.item ? 8 : 0) | (a.want ? 16 : 0);
+    });
+    return b64(u);
+  }
+  function unpackArms(s, n) {
+    const u = unb64(s), out = [];
+    for (let i = 0; i < n && (i + 1) * 7 <= u.length; i++) {
+      const o = i * 7, i8 = (v) => (v > 127 ? v - 256 : v);
+      out.push([((u[o] << 8) | u[o + 1]) / 200, ((u[o + 2] << 8) | u[o + 3]) / 200, i8(u[o + 4]) / 127, i8(u[o + 5]) / 127, u[o + 6]]);
+    }
+    return out;
+  }
+  /* twenty times a second: the bodies, the arms, the things that moved in the last second (all of them every second
+     snapshot in forty), the gulps. Small: about 420 characters for one octopus, 1.1 KB for four. */
+  World.prototype.snap = function () {
+    this._sn = (this._sn || 0) + 1;
+    const all = this._sn % 40 === 1, moved = [];
+    for (const it of this.items) {
+      const was = it._sx == null ? null : [it._sx, it._sy];
+      if (!was || Math.abs(was[0] - it.x) > 0.01 || Math.abs(was[1] - it.y) > 0.01) it._mt = this.t;
+      it._sx = it.x; it._sy = it.y;
+      if (all || this.t - (it._mt == null ? -9 : it._mt) < 1) moved.push([it.id, r2(it.x), r2(it.y)]);
+    }
+    return {
+      t: r2(this.t), o: this.over ? 1 : 0, v: this.rosterV,
+      b: this.bodies.map((b) => [r2(b.x), r2(b.y), r2(b.a), b.score]),
+      a: packArms(this), m: moved,
+      f: this.fx.map((f) => [r2(f.x), r2(f.y), r2(f.t)])
+    };
+  };
+  /* the things themselves, on the ordered channel whenever one is eaten or born: id, kind, place, turn, seed */
+  World.prototype.roster = function () { return { v: this.rosterV, i: this.items.map((it) => [it.id, KIND_LIST.indexOf(it.kind), r2(it.x), r2(it.y), r2(it.a), it.seed]) }; };
+  function applyRoster(v, ro) {
+    if (!ro || !ro.i || (v._rv != null && ro.v < v._rv)) return;
+    v._rv = ro.v;
+    const had = new Map(v.items.map((it) => [it.id, it]));
+    v.items = ro.i.map((e) => {
+      const kind = KIND_LIST[e[1]] || 'shell', K = KINDS[kind], o = had.get(e[0]);
+      if (o) { o.kind = kind; return o; }
+      return { id: e[0], kind, x: e[2], y: e[3], vx: 0, vy: 0, r: K.r, m: K.m, held: 0, a: e[4], seed: e[5], scare: 0 };
+    });
+  }
+  /* the copy a phone draws: the same seabed from the same seed and seating, never stepped */
+  function view(opt, seed, spec) { const v = new World(opt, seed, spec); v.isView = true; v._rv = v.rosterV; return v; }
+  const lerp = (a, b, u) => a + (b - a) * u, lerpA = (a, b, u) => a + wrap(b - a) * u;
+  /* the view at the host's moment rt, between snapshots a and b (b may be a) */
+  function setView(v, a, b, rt) {
+    const u = b === a || b.t <= a.t ? 0 : clamp((rt - a.t) / (b.t - a.t), 0, 1);
+    v.t = rt; v.over = !!b.o;
+    v.bodies.forEach((bd, j) => {
+      const x = a.b[j], y = b.b[j] || x; if (!x) return;
+      bd.x = lerp(x[0], y[0], u); bd.y = lerp(x[1], y[1], u); bd.a = lerpA(x[2], y[2], u); bd.score = y[3];
+    });
+    if (!a._arms) a._arms = unpackArms(a.a, v.arms.length);
+    if (!b._arms) b._arms = unpackArms(b.a, v.arms.length);
+    v.arms.forEach((arm, i) => {
+      const x = a._arms[i], y = b._arms[i] || x; if (!x) return;
+      const jump = (x[4] & 1) !== (y[4] & 1);
+      arm.tip = jump ? [y[0], y[1]] : [lerp(x[0], y[0], u), lerp(x[1], y[1], u)];
+      arm.ctl = [lerp(x[2], y[2], u), lerp(x[3], y[3], u)];
+      const fl = y[4];
+      arm.grip = fl & 1 ? (fl & 8 ? { item: true, x: arm.tip[0], y: arm.tip[1] } : { x: arm.tip[0], y: arm.tip[1], rock: !!(fl & 2) }) : null;
+      arm.slip = fl & 4 ? 0.2 : 0; arm.want = !!(fl & 16);
+    });
+    const byId = new Map(v.items.map((it) => [it.id, it]));
+    const pa = new Map((a.m || []).map((e) => [e[0], e])), pb = new Map((b.m || []).map((e) => [e[0], e]));
+    for (const [id, e] of pb) {
+      const it = byId.get(id); if (!it) continue;
+      const o = pa.get(id) || e;
+      it.x = lerp(o[1], e[1], u); it.y = lerp(o[2], e[2], u);
+    }
+    v.fx = (b.f || []).map((f) => ({ kind: 'gulp', x: f[0], y: f[1], t: f[2], life: 0.5 })).filter((f) => rt - f.t < f.life && rt >= f.t - 0.05);
+  }
+
+  /* ---------- drawing: keel's seabed and octopus, for several octopuses ---------- */
+  function seabed(S, k) {
+    const c = document.createElement('canvas'); c.width = Math.ceil(S * k); c.height = Math.ceil(S * k);
+    const g = c.getContext('2d'), rng = mulberry32(11);
+    g.fillStyle = '#c9b48a'; g.fillRect(0, 0, c.width, c.height);
+    for (let i = 0; i < S * S * 0.35; i++) {
+      const x = rng() * c.width, y = rng() * c.height, r = (0.2 + rng() * 0.5) * k;
+      g.fillStyle = `hsla(${38 + rng() * 14},${25 + rng() * 20}%,${55 + rng() * 22}%,${0.25 + rng() * 0.3})`;
+      g.beginPath(); g.ellipse(x, y, r * 1.5, r, rng() * 3, 0, TAU); g.fill();
+    }
+    g.strokeStyle = 'rgba(120,100,70,.12)'; g.lineWidth = Math.max(1, k * 0.3);
+    for (let y = 0; y < c.height; y += k * 5) { g.beginPath(); for (let x = 0; x <= c.width; x += k * 2) g.lineTo(x, y + Math.sin(x / (k * 7) + y) * k * 1.2); g.stroke(); }
+    return c;
+  }
+  /* view: { x0, y0 } the world's corner at ox, oy; k pixels a unit; colors the people's; me the person this phone is,
+     whose arm is marked and whose tip and stick may be drawn ahead of the host's (own: { tip, ctl }) */
+  World.prototype.draw = function (ctx, ox, oy, k, view, colors, me, own) {
+    const X = (x) => ox + (x - view.x0) * k, Y = (y) => oy + (y - view.y0) * k, t = this.t;
+    const gk = Math.min(k, 2400 / this.S);
+    if (!this._g || this._gk !== gk) { this._g = seabed(this.S, gk); this._gk = gk; }
+    ctx.drawImage(this._g, X(0), Y(0), this.S * k, this.S * k);
+    ctx.save(); ctx.globalAlpha = 0.12;
+    for (let i = 0; i < Math.round(6 * this.S / 200); i++) { const x = X((i * 37 + t * 3) % this.S); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(x, Y(this.S / 2), 6 * k, this.S * k, 0.3, 0, TAU); ctx.fill(); }
+    ctx.restore();
+    const vw = ctx.canvas.width, vh = ctx.canvas.height, off = (x, y, r) => x + r < -20 || y + r < -20 || x - r > vw + 20 || y - r > vh + 20;
+    for (const q of this.rocks) {
+      if (off(X(q.x), Y(q.y), q.r * k * 1.2)) continue;
+      const rng = mulberry32(q.seed), pts = [];
+      for (let i = 0; i < 9; i++) { const a = i * TAU / 9; pts.push([X(q.x) + Math.cos(a) * q.r * k * (0.85 + rng() * 0.3), Y(q.y) + Math.sin(a) * q.r * k * (0.85 + rng() * 0.3)]); }
+      ctx.beginPath(); pts.forEach((p, i) => { const n = pts[(i + 1) % 9], mx = (p[0] + n[0]) / 2, my = (p[1] + n[1]) / 2; if (!i) ctx.moveTo(mx, my); else ctx.quadraticCurveTo(p[0], p[1], mx, my); });
+      const p0 = pts[0], p1 = pts[1]; ctx.quadraticCurveTo(p0[0], p0[1], (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2); ctx.closePath();
+      ctx.fillStyle = '#6f7a74'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = 'rgba(120,170,110,.35)'; ctx.beginPath(); ctx.arc(X(q.x) - q.r * k * 0.3, Y(q.y) - q.r * k * 0.25, q.r * k * 0.35, 0, TAU); ctx.fill();
+    }
+    for (const it of this.items) {
+      const x = X(it.x), y = Y(it.y), r = it.r * k, K = KINDS[it.kind];
+      if (off(x, y, r * 2)) continue;
+      if (it.kind === 'shell') { ctx.fillStyle = K.col; ctx.beginPath(); ctx.moveTo(x, y + r * 0.6); ctx.arc(x, y + r * 0.6, r * 1.2, -Math.PI * 0.85, -Math.PI * 0.15); ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(140,100,60,.6)'; ctx.lineWidth = 1; for (let q = -2; q <= 2; q++) { const a = -Math.PI / 2 + q * 0.3; ctx.beginPath(); ctx.moveTo(x, y + r * 0.6); ctx.lineTo(x + Math.cos(a) * r * 1.15, y + r * 0.6 + Math.sin(a) * r * 1.15); ctx.stroke(); } }
+      else if (it.kind === 'crab') {
+        ctx.strokeStyle = '#a8442a'; ctx.lineWidth = Math.max(1, k * 0.25);
+        for (let q = -1; q <= 1; q++) for (const sd of [-1, 1]) { const w = Math.sin(t * 14 + q + it.seed) * 0.2; ctx.beginPath(); ctx.moveTo(x + sd * r * 0.5, y + q * r * 0.35); ctx.lineTo(x + sd * r * 1.4, y + q * r * 0.55 + w * r); ctx.stroke(); }
+        ctx.fillStyle = K.col; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.75, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#1a1210'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.55, Math.max(1, r * 0.13), 0, TAU); ctx.arc(x + r * 0.3, y - r * 0.55, Math.max(1, r * 0.13), 0, TAU); ctx.fill();
+      } else { ctx.fillStyle = K.col; ctx.beginPath(); ctx.ellipse(x, y, r * 1.2, r * 0.85, it.a, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(40,30,60,.5)'; ctx.lineWidth = 1.2; for (let q = 1; q <= 3; q++) { ctx.beginPath(); ctx.ellipse(x, y, r * 1.2 * q / 3.4, r * 0.85 * q / 3.4, it.a, 0, TAU); ctx.stroke(); } }
+    }
+    const rings = [];
+    for (const b of this.bodies) {
+      const T = TEAMS[b.team] || TEAMS[0];
+      for (const arm of b.arms) {
+        const isMe = me != null && arm.person === me, useOwn = isMe && own && own.tip;
+        const tipX = useOwn ? own.tip[0] : arm.tip[0], tipY = useOwn ? own.tip[1] : arm.tip[1];
+        const rx = b.x + Math.cos(arm.root) * R_BODY * 0.8, ry = b.y + Math.sin(arm.root) * R_BODY * 0.8, tx = tipX, ty = tipY;
+        const dx = tx - rx, dy = ty - ry, d = Math.hypot(dx, dy) || 1, nx = -dy / d, ny = dx / d;
+        const bend = (arm.grip ? 0.08 : 0.25) * d * Math.sin(t * 2 + arm.i), mx = (rx + tx) / 2 + nx * bend, my = (ry + ty) / 2 + ny * bend;
+        const col = arm.person >= 0 ? colors[arm.person % colors.length] : null;
+        const N = 16, pts = [], wave = (arm.grip ? 0.03 : 0.11) * d;
+        for (let q = 0; q <= N; q++) {
+          const f = q / N, a1 = (1 - f) * (1 - f), a2 = 2 * f * (1 - f), a3 = f * f, w = wave * f * (1 - f * 0.6) * Math.sin(Math.PI * 1.7 * f + t * 3 + arm.i * 1.3);
+          pts.push([a1 * rx + a2 * mx + a3 * tx + nx * w, a1 * ry + a2 * my + a3 * ty + ny * w]);
+        }
+        for (let q = 0; q < N; q++) { const f = q / N; ctx.strokeStyle = T.arm; ctx.lineWidth = Math.max(1.5, (1.2 - 0.95 * f) * k); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X(pts[q][0]), Y(pts[q][1])); ctx.lineTo(X(pts[q + 1][0]), Y(pts[q + 1][1])); ctx.stroke(); }
+        if (col) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.2, (isMe ? 0.4 : 0.28) * k); ctx.beginPath(); for (let q = 1; q <= N; q++) { const P = pts[q]; if (q === 1) ctx.moveTo(X(P[0]), Y(P[1])); else ctx.lineTo(X(P[0]), Y(P[1])); } ctx.stroke(); }
+        ctx.fillStyle = 'rgba(255,228,205,.6)';
+        for (let q = 3; q < N; q += 2) { ctx.beginPath(); ctx.arc(X(pts[q][0]), Y(pts[q][1]), Math.max(0.8, 0.18 * k), 0, TAU); ctx.fill(); }
+        if (arm.grip) { ctx.strokeStyle = arm.slip > 0 && arm.person >= 0 ? '#ff4a3a' : (arm.grip.rock ? '#ffffff' : 'rgba(255,255,255,.8)'); ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(X(tx), Y(ty), 0.9 * k, 0, TAU); ctx.stroke(); }
+        if (col) {
+          const c0 = isMe && own && own.ctl ? own.ctl : arm.ctl, cm = Math.hypot(c0[0], c0[1]), cx = cm > 1 ? c0[0] / cm : c0[0], cy = cm > 1 ? c0[1] / cm : c0[1];
+          if (isMe || arm.person >= 0) rings.push([col, X(b.x + cx * L), Y(b.y + cy * L), 1.1 * k, 1.8, true, isMe], [col, X(tx), Y(ty), 1.5 * k, isMe ? 3.4 : 2.6, false, isMe]);
+        }
+      }
+    }
+    for (const b of this.bodies) {
+      const T = TEAMS[b.team] || TEAMS[0];
+      ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X(b.x), Y(b.y), L * k, 0, TAU); ctx.stroke();
+      const g = ctx.createRadialGradient(X(b.x) - k, Y(b.y) - k * 1.5, k * 0.5, X(b.x), Y(b.y), R_BODY * k * 1.3);
+      g.addColorStop(0, T.hi); g.addColorStop(1, T.lo);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(X(b.x), Y(b.y), R_BODY * k, R_BODY * k * 1.1, 0, 0, TAU); ctx.fill();
+      for (const s of [-1, 1]) { const ex = X(b.x) + s * R_BODY * k * 0.4, ey = Y(b.y) - R_BODY * k * 0.1; ctx.fillStyle = '#fff6ea'; ctx.beginPath(); ctx.ellipse(ex, ey, R_BODY * k * 0.24, R_BODY * k * 0.28, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#1b1410'; ctx.beginPath(); ctx.arc(ex + Math.cos(b.a) * R_BODY * k * 0.08, ey + Math.sin(b.a) * R_BODY * k * 0.1, R_BODY * k * 0.12, 0, TAU); ctx.fill(); }
+      if (this.bodies.length > 1) { ctx.font = '600 ' + Math.max(11, Math.round(k * 1.6)) + 'px Inter,system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(10,14,24,.55)'; ctx.fillText(String(b.score), X(b.x) + 1, Y(b.y) - R_BODY * k * 1.5 + 1); ctx.fillStyle = T.ink; ctx.fillText(String(b.score), X(b.x), Y(b.y) - R_BODY * k * 1.5); }
+    }
+    for (const [col, x, y, r, w, dash, isMe] of rings) {
+      ctx.globalAlpha = dash ? (isMe ? 0.85 : 0.6) : 1; ctx.setLineDash(dash ? [3, 4] : []);
+      ctx.strokeStyle = 'rgba(10,14,24,.55)'; ctx.lineWidth = w + 2.4; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.setLineDash([]);
+    for (const f of this.fx) { const a = (t - f.t) / f.life; if (a < 0 || a > 1) continue; ctx.strokeStyle = `rgba(255,255,255,${1 - a})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(f.x), Y(f.y), (1 + a * 4) * k, 0, TAU); ctx.stroke(); }
+  };
+  /* the small map in the corner: the rocks, the things, every octopus in its colour, this phone's ringed */
+  World.prototype.minimap = function (ctx, x, y, m, mineBody) {
+    const kk = m / this.S;
+    ctx.fillStyle = 'rgba(30,40,50,.7)'; ctx.fillRect(x, y, m, m); ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1; ctx.strokeRect(x, y, m, m);
+    ctx.fillStyle = 'rgba(160,170,165,.8)'; for (const q of this.rocks) { ctx.beginPath(); ctx.arc(x + q.x * kk, y + q.y * kk, Math.max(1, q.r * kk), 0, TAU); ctx.fill(); }
+    for (const it of this.items) { ctx.fillStyle = it.kind === 'crab' ? '#d9603b' : it.kind === 'clam' ? '#b9b3d0' : '#f1dfbd'; ctx.fillRect(x + it.x * kk - 1, y + it.y * kk - 1, 2, 2); }
+    for (const b of this.bodies) {
+      ctx.fillStyle = (TEAMS[b.team] || TEAMS[0]).ink; ctx.beginPath(); ctx.arc(x + b.x * kk, y + b.y * kk, 3.2, 0, TAU); ctx.fill();
+      if (b.j === mineBody) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x + b.x * kk, y + b.y * kk, 5, 0, TAU); ctx.stroke(); }
+    }
+  };
+
+  window.OCTO_MANY = { id: 'octopus', TEAMS, World, view, setView, applyRoster, L, R_BODY, ORDER, KIND_LIST, perBody: 8, maxBodies: 4, snapEvery: 3 };
+})();
+</script>
+<script>
+/* OWN PHONES — Octopus and Carry played across phones, an arm or an ant a phone (lane octopus-carry.1, 19 Dec 2026, at
+ * David's word to weft: 'put these games up online. Make sure they're plugged in properly with multiplayer and
+ * scalability'; the decision spine:game-universe 1.8, GO from David ('a speculative exploration to evaluate the work
+ * needed to enable this inter-plug gaming environment'), keel ('Carry first … Octopus is the harder build and the truer
+ * test of feel: a grip that lands late loses the clam') and weft ('its build moves each phone's own arm ahead of the
+ * host and leaves only the other arms late'); and David on 6 Dec 2026: 'The multiplayer is also for each entity, or
+ * different teams as colonies or octopus'). Inlined by scripts/build-pull-together.mjs after keel's scripts and the
+ * game's many-body world (window.OCTO_MANY, scripts/octopus-many.js; window.CARRY_MANY, scripts/carry-many.js); keel's
+ * one-screen game stands as built, and this reads only what his page offers (window.__octo, window.__ants).
+ *
+ * THE WAY IN is the site's lobby, three phases, online, invite, play (games/lobby.js), as Tank's and Warlock's: Play
+ * online on the front, keel's one-screen set-up folded behind One screen beside it; in the lobby, who is here grouped
+ * by the octopus or colony they share, the crew cycling One octopus (eight arms each, a second octopus past eight), Two
+ * octopuses (side against side, a tap moving you across) or An octopus each (up to four; past four, sharing), the same
+ * for colonies; Octopus's other arms (follow your lead, hunt too, hang limp), Carry's rival colony and its scent shown
+ * or hidden; Invite, Code, Join (twelve a game, the next opened beside it) and Play are the lobby's.
+ *
+ * THE ROUND (ways:game-plug 2.21): whoever presses Play hosts; everyone here is seated by the lobby's groups, each
+ * group one octopus or one colony, a person number each in seat order; the host's phone steps the one world sixty times
+ * a second and sends what moves to every phone joined directly (STATE, unordered: Octopus twenty times a second, Carry
+ * twelve), the things themselves when one is eaten, born or taken home, and Carry's scent four times a second as what
+ * rose (EVENTS, ordered). Every other phone sends its own stick (STATE, the newest winning, again every fifth of a
+ * second) and its Grip, Bite and Call (EVENTS), and draws the host's world a tenth of a second behind; its own arm's tip
+ * and its own ant are drawn ahead of the host, from its own stick, so what it steers answers at once, and a grip goes to
+ * the host with where its phone saw the tip, which the host honours within eight units. A phone that arrives while a
+ * round is on is handed it and watches, and is in the next round. Afterwards every phone shows what each octopus or
+ * colony and each hand did, from the host's count; a round may be kept on the board at its stop where the law's line
+ * fits it (an octopus's arms; one colony together), by any of its players under their own name. */
+(function () {
+  'use strict';
+  const GAME = window.__octo ? 'octopus' : window.__ants ? 'carry' : '';
+  const LB = window.GameLobby, NET = GAME === 'octopus' ? window.OCTO_MANY : GAME === 'carry' ? window.CARRY_MANY : null;
+  if (!GAME || !LB || !NET) return;
+  const OCT = GAME === 'octopus';
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const QS = (() => { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
+  const room = () => window.beachRoom || null;
+  const STEP = 1 / 60, DELAY = 0.1, MAX_ROOM = 12;
+  /* keel's people's colours, as each page of his draws them */
+  const COLORS = OCT ? ['#ffd23f', '#3ee0cf', '#a98bff', '#a5e85a', '#5aa9ff', '#ff6fd8', '#f4f4f4', '#4be38a'] : ['#ffcf7a', '#79e3d6', '#ff8a7a', '#b9a3ff', '#b6e36b', '#7ab8ff'];
+  const W = OCT
+    ? { title: 'Octopus', body: 'octopus', bodies: 'octopuses', Body: 'Octopus', thing: 'arm', things: 'arms', per: 8 }
+    : { title: 'Carry', body: 'colony', bodies: 'colonies', Body: 'Colony', thing: 'ant', things: 'ants', per: 99 };
+  const T = (i) => NET.TEAMS[i] || NET.TEAMS[0];
+  const defName = (team) => T(team).name + (OCT ? ' octopus' : '');
+
+  /* ---------- the page's own pieces, made here so keel's markup stands as built ---------- */
+  const css = document.createElement('style');
+  css.textContent = [
+    '#phCv{position:fixed;inset:0;width:100%;height:100%;display:none;z-index:6;background:#0b1220;touch-action:none}',
+    '#phHud{position:fixed;top:0;left:0;right:0;height:50px;display:none;align-items:center;gap:10px;padding:max(6px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left));z-index:10;pointer-events:none}',
+    '#phHud.on{display:flex}',
+    '#phHudL,#phHudR{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}',
+    '#phHudL{flex:1 1 auto}#phHudR{flex:none;font-weight:600}',
+    '#phBar{flex:0 1 110px;height:8px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}',
+    '#phBar i{display:block;height:100%;width:100%;background:#7fd88f;transition:width .2s}',
+    '#phDock{position:fixed;inset:0;pointer-events:none;z-index:8}',
+    '#phDock .zone>small{left:auto;right:12px}',   /* the site\'s drawer handle stands on the left edge */
+    '#phDock .phBtns{display:flex;flex-direction:column;gap:8px;flex:1 1 auto;max-width:150px;align-self:stretch;justify-content:center}',
+    '#phToast{position:fixed;left:50%;top:36%;transform:translate(-50%,-50%);font-family:"Josefin Sans",Inter,sans-serif;font-weight:600;font-size:36px;text-align:center;pointer-events:none;opacity:0;transition:opacity .3s;z-index:12;text-shadow:0 2px 10px rgba(0,0,0,.7);max-width:92vw}',
+    '#phToast.on{opacity:1}',
+    '#phToast small{display:block;font-family:Inter,system-ui,sans-serif;font-weight:500;font-size:16px;margin-top:8px}',
+    '.tb tr.me td{color:var(--gold)}',
+    '#phOne[hidden]{display:none}',
+    '#phCam{display:none}#phHud.on #phCam.on{display:grid}'
+  ].join('\n');
+  document.head.appendChild(css);
+  const home = $('#home');
+  if (!home) return;
+
+  /* keel's one-screen set-up, folded behind One screen on the front: his settings, his Go and the Board, untouched */
+  const one = document.createElement('div'); one.id = 'phOne';
+  while (home.firstChild) one.appendChild(home.firstChild);
+  home.appendChild(one);
+  let oneOpen = !!(QS.get('track') || QS.get('people'));
+  one.hidden = !oneOpen;
+
+  const res = document.createElement('div');
+  res.id = 'phRes'; res.className = 'panel off'; res.setAttribute('role', 'dialog'); res.setAttribute('aria-label', 'How it went');
+  res.innerHTML = '<div class="sheetHead"><h2 id="phResHead">How it went</h2><button class="x" id="phResX" aria-label="Back to the game’s players">×</button></div>'
+    + '<p class="lede" id="phResLine"></p><table class="tb" id="phResBodies"></table>'
+    + '<h3 class="disp" style="font-size:20px;margin:14px 0 0">Each of you</h3><table class="tb" id="phResHands"></table>'
+    + '<p class="note" id="phResNote"></p><div id="phKeep"></div>'
+    + '<div class="row"><button class="btn main wide" id="phAgain">Again</button><button class="btn" id="phBack">Players</button></div>';
+  const cv = document.createElement('canvas'); cv.id = 'phCv'; cv.setAttribute('aria-label', OCT ? 'The seabed, as the host’s phone holds it' : 'The forest floor, as the host’s phone holds it');
+  const hud = document.createElement('div'); hud.id = 'phHud';
+  hud.innerHTML = '<span id="phHudL"></span><div id="phBar" aria-hidden="true"><i></i></div><span id="phHudR"></span>'
+    + (OCT ? '' : '<button id="phCam" class="hb" aria-label="Whole ground or follow me" title="Whole ground or follow me">◎</button>')
+    + '<button id="phStop" class="hb" aria-label="Leave the round">×</button>';
+  const dock = document.createElement('div'); dock.id = 'phDock';
+  const toast = document.createElement('div'); toast.id = 'phToast'; toast.setAttribute('aria-live', 'polite');
+  [res, cv, hud, dock, toast].forEach((el) => document.body.appendChild(el));
+  const ctx = cv.getContext('2d');
+
+  const KEEL = ['home', 'results', 'boardSheet'], MINE = ['phRes'];
+  function showPanel(id) {
+    if (id && id !== 'phRes') cv.style.display = 'none';
+    KEEL.concat(MINE).forEach((p) => { const el = $('#' + p); if (el) el.classList.toggle('off', p !== id); });
+    const t = $('#title'); if (t) t.style.display = id === 'home' ? '' : 'none';
+  }
+  function toLobby(word) { showPanel(null); cv.style.display = 'none'; lobby.show(); if (word) lobby.float(word, 4500); }
+  function flash(html, ms) { toast.innerHTML = html || ''; toast.classList.toggle('on', !!html); if (ms) { clearTimeout(flash.t); flash.t = setTimeout(() => flash(''), ms); } }
+
+  /* ---------- who plays with whom: the lobby's groups, each one octopus or one colony ---------- */
+  function groupsOf(players, s) {
+    const ps = players.slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)), P = ps.length;
+    const n = Math.max(1, Math.min(NET.maxBodies, s.crew === 'one' ? Math.ceil(P / W.per) : s.crew === 'two' ? Math.min(2, P) : P));
+    const at = {};
+    ps.forEach((p, i) => { at[p.id] = s.crew === 'one' ? Math.min(n - 1, Math.floor(i / W.per)) : i % n; });
+    if (s.crew === 'two') ps.forEach((p) => { const k = p.pick == null ? -1 : +p.pick; if (k >= 0 && k < n) at[p.id] = k; });
+    if (OCT) {   // eight arms an octopus: a ninth on one moves to the next with room
+      for (let j = 0; j < n; j++) {
+        const over = ps.filter((p) => at[p.id] === j).slice(W.per);
+        over.forEach((p) => { const k = [...Array(n).keys()].find((i) => ps.filter((q) => at[q.id] === i).length < W.per); if (k != null) at[p.id] = k; });
+      }
+    }
+    const names = s.names || {};
+    return Array.from({ length: n }, (_, i) => ({ key: String(i), team: i, ids: ps.filter((p) => at[p.id] === i).map((p) => p.id), color: T(i).ink, name: names[String(i)] || defName(i) }));
+  }
+  const crewNote = (v) => OCT
+    ? (v === 'one' ? 'all of you arms of one octopus, eight at most; past eight, a second octopus.' : v === 'two' ? 'two octopuses on one seabed, side against side, each eating what its arms bring in.' : 'an octopus each, up to four, the other seven arms following your lead; past four, you share.')
+    : (v === 'one' ? 'all of you ants of one colony, carrying home together.' : v === 'two' ? 'two colonies, side against side, each carrying to its own nest.' : 'a colony each, up to four; past four, you share.');
+  const SETTINGS = [
+    { id: 'crew', label: W.Body + (OCT ? 'es' : 'ies').replace(/^ies$/, ''), choices: OCT ? [['one', 'One octopus'], ['two', 'Two octopuses'], ['each', 'An octopus each']] : [['one', 'One colony'], ['two', 'Two colonies'], ['each', 'A colony each']], def: 'one', note: crewNote }
+  ].concat(OCT
+    ? [{ id: 'spare', label: 'The other arms', choices: [['follow', 'Follow your lead'], ['help', 'Hunt too'], ['limp', 'Hang limp']], def: 'follow', note: (v) => v === 'follow' ? 'the arms nobody holds walk the way your arms last reached, and keep still when nobody leads.' : v === 'help' ? 'the arms nobody holds walk to the nearest food and grab what comes in reach: easy.' : 'the arms nobody holds do nothing: the walking is yours, so take turns to reach, grip and haul.' }]
+    : [{ id: 'rival', label: 'A rival colony', choices: [['on', 'A rival colony'], ['off', 'No rival']], def: 'on', note: (v) => v === 'on' ? 'grey ants with a nest of their own, pulling the other way.' : 'no grey rivals: the ground is yours.' },
+      { id: 'scent', label: 'Scent on the ground', choices: [['show', 'Scent shown'], ['hide', 'Scent hidden']], def: 'show', hidden: true, note: (v) => v === 'show' ? 'each colony’s trails drawn on the ground in its colour, calls white, no-entry red.' : 'the ground plain: the ants still follow their scent.' }]);
+  SETTINGS[0].label = OCT ? 'Octopuses' : 'Colonies';
+
+  /* ---------- the round's state, and what the lobby is told of it ---------- */
+  const NETS = { pending: null, seen: null };
+  let RD = null, camWhole = false;
+  const roundOn = () => !!(RD && !RD.done);
+  const seenOn = () => !!(NETS.seen && Date.now() - NETS.seen.at < 2500);
+  const home0 = $('#title p') ? $('#title p').textContent : '';
+  const lobby = LB.make({
+    game: GAME, title: W.title, thing: W.thing, play: 'Play', max: MAX_ROOM,
+    settings: SETTINGS, groups: groupsOf, pick: (s) => s.crew === 'two', nameGroups: true, needReady: true,
+    inviteText: OCT ? 'Play Octopus with me: each of us an arm of one octopus, on our own phones.' : 'Play Carry with me: each of us an ant of one colony, on our own phones.',
+    front: { into: home, label: 'Play online', small: OCT ? 'an arm each, on your own phones' : 'an ant each, on your own phones', extras: [{ label: 'One screen', small: 'pass this phone round', act: () => { oneOpen = !oneOpen; one.hidden = !oneOpen; }, pressed: () => oneOpen }] },
+    status: () => {
+      if (seenOn() && !roundOn()) return { line: 'a round is on', play: 'Watch', playLine: 'and play the next round' };
+      return null;
+    },
+    onPlay: (c) => {
+      if (seenOn() && !roundOn()) { const h = room(); if (h) h.send('watch', { n: NETS.seen.n }, { to: NETS.seen.from }); lobby.float('Joining the round, to watch'); return; }
+      startRound(c);
+    },
+    onPhase: (p) => { if (p === 'invite') showPanel(null); if (p === 'front') { endLocal(true); leavePlay(); showPanel('home'); } }
+  });
+  const meId = () => lobby.me();
+
+  /* ---------- a start: whoever presses Play hosts ---------- */
+  function startRound(c) {
+    const h = room(); if (!h || !lobby.joined()) return;
+    const groups = (c && c.groups ? c.groups : lobby.groups()).filter((g) => g.ids.length);
+    if (!groups.length) return;
+    const s = (c && c.settings) || lobby.settings(), names = {};
+    ((c && c.players) || lobby.players()).forEach((p) => { names[p.id] = p.name; });
+    let p = 0;
+    const bodies = groups.slice(0, NET.maxBodies).map((g) => ({ team: g.team, name: g.name, members: g.ids.slice(0, W.per).map((id) => ({ id, name: names[id] || lobby.nameOf(id), p: p++ })) }));
+    const opt = OCT ? { spare: s.spare || 'follow', limit: 120 } : { rival: s.rival !== 'off', scent: s.scent !== 'hide', limit: 150 };
+    const seed = (Math.random() * 2 ** 31) >>> 0, n = Date.now() * 10 + Math.floor(Math.random() * 10);
+    NETS.pending = { n, world: makeWorld(opt, seed, bodies, false) };
+    h.start({ in: 3000, body: { pt: 1, game: GAME, n, opt, seed, bodies } });
+  }
+  const specOf = (bodies) => bodies.map((bd) => ({ team: bd.team, people: bd.members.map((m) => m.p) }));
+  function makeWorld(opt, seed, bodies, isView) {
+    const spec = specOf(bodies);
+    if (OCT) return isView ? NET.view(opt, seed, spec) : new NET.World(opt, seed, spec);
+    return isView ? NET.view(opt, seed, spec) : NET.make(opt, seed, spec);
+  }
+
+  /* ---------- the round ---------- */
+  const VW = () => innerWidth, VH = () => innerHeight;
+  let DPR = 1;
+  const F = { x: 0, y: 0, s: 100 };
+  let dockRect = [];
+  function onStart(x) {
+    const b = x && x.body;
+    if (!b || !b.pt || b.game !== GAME || !meId()) return;
+    if (RD && !RD.done) {   // a start crossing one in its countdown goes to the lower id's; a round under way stands
+      if (RD.phase === 'count' && String(x.from) < String(RD.host)) endLocal(true); else return;
+    }
+    begin(b, x.from, x.at, 'count');
+  }
+  function begin(b, from, at, ph) {
+    const me = meId();
+    let mine = -1, p = null;
+    b.bodies.forEach((bd, j) => { const m = bd.members.find((x) => x.id === me); if (m) { mine = j; p = m.p; } });
+    RD = { n: b.n, host: from, isHost: from === me, b, mine, p, at, phase: ph, done: false, snaps: [], offs: [], offset: null, view: null, world: null, acc: 0, steps: 0, last: 0,
+      stick: [0, 0], grip: false, sentStick: null, stickSeq: 0, stickAt: 0, seq: {}, inRound: new Set(), rosterSent: -1, rosterAt: 0, own: null, ownOff: [0, 0], scent: null, scentIn: null, askedKey: 0, askedRoster: 0 };
+    if (RD.mine >= 0 && OCT) { const arm = NET.ORDER, mem = b.bodies[mine].members, n = mem.findIndex((x) => x.id === me); RD.armQ = arm[n]; RD.stick = (() => { const r = -Math.PI / 2 + RD.armQ * Math.PI * 2 / 8; return [Math.cos(r) * 0.35, Math.sin(r) * 0.35]; })(); }
+    if (RD.isHost) {
+      RD.world = NETS.pending && NETS.pending.n === b.n ? NETS.pending.world : makeWorld(b.opt, b.seed, b.bodies, false);
+      b.bodies.forEach((bd) => bd.members.forEach((m) => RD.inRound.add(m.id)));
+      if (!OCT && b.opt.scent) RD.scent = NET.scentOut(RD.world);
+      if (OCT && RD.mine >= 0) RD.world.control(RD.p, RD.stick, false);
+    } else {
+      RD.view = makeWorld(b.opt, b.seed, b.bodies, true);
+      if (!OCT && b.opt.scent) RD.scentIn = NET.scentIn(RD.view);
+    }
+    NETS.seen = null;
+    lobby.phase('play');
+    enterPlay();
+    if (ph === 'watch') { flash('Watching<small>A round was on as you arrived: you’re in the next one</small>', 4000); return; }
+    const tick = () => {
+      if (!RD || RD.done || RD.n !== b.n) return;
+      const left = RD.at - Date.now();
+      if (left > 0) { flash(String(Math.ceil(left / 1000)) + '<small>' + esc(heldWords()) + '</small>'); setTimeout(tick, Math.min(250, left)); return; }
+      flash(OCT ? 'Reach · Grip · Haul' : 'Go', OCT ? 1200 : 600); RD.phase = 'play'; RD.last = performance.now() / 1000;
+    };
+    tick();
+  }
+  function bodyName(j) { const bd = RD && RD.b.bodies[j]; return bd ? (bd.name || defName(bd.team)) : defName(j); }
+  function heldWords() {
+    if (!RD) return '';
+    if (RD.mine < 0) return RD.phase === 'watch' ? 'You’re watching this round, and in the next one' : 'You watch this one.';
+    const bd = RD.b.bodies[RD.mine], k = bd.members.length;
+    if (OCT) return bodyName(RD.mine) + ' · your arm is ringed in your colour' + (k > 1 ? ', ' + k + ' of you on its arms' : ', the other seven ' + ({ follow: 'following your lead', help: 'hunting too', limp: 'hanging limp' }[RD.b.opt.spare] || 'following'));
+    return bodyName(RD.mine) + ' · your ant is ringed in your colour' + (k > 1 ? ', ' + k + ' of you in this colony' : '');
+  }
+  function enterPlay() {
+    showPanel(null);
+    cv.style.display = 'block'; hud.classList.add('on');
+    const cam = $('#phCam'); if (cam) cam.classList.toggle('on', RD && RD.mine >= 0);
+    layout();
+  }
+  function leavePlay(keepField) {
+    if (!keepField) cv.style.display = 'none';
+    hud.classList.remove('on'); dock.innerHTML = ''; flash('');
+  }
+  function layout() {
+    DPR = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(VW() * DPR); cv.height = Math.round(VH() * DPR);
+    const top = 50, bottom = 6, vw = VW(), vh = VH();
+    if (vh >= vw * 1.05) {
+      const S = Math.floor(Math.min(vw - 8, (vh - top) * 0.6));
+      F.x = (vw - S) / 2; F.y = top; F.s = S;
+      dockRect = [{ x: 4, y: top + S + 6, w: vw - 8, h: vh - top - S - 6 - bottom }];
+    } else {
+      const S = Math.floor(Math.min(vh - top - 6, vw * 0.56));
+      F.x = (vw - S) / 2; F.y = top + Math.max(0, (vh - top - 6 - S) / 2); F.s = S;
+      dockRect = [{ x: 4, y: top, w: F.x - 8, h: vh - top - bottom }, { x: F.x + S + 4, y: top, w: vw - F.x - S - 8, h: vh - top - bottom }];
+    }
+    buildDock();
+  }
+  addEventListener('resize', () => { if (RD && !RD.done) layout(); });
+
+  /* ---------- this phone's own controls, in a box of its colour: keel's stick and Grip, or stick, Bite and Call ---------- */
+  function zone(box, label, col) {
+    const z = document.createElement('div'); z.className = 'zone'; z.style.setProperty('--c', col);
+    Object.assign(z.style, { left: box.x + 3 + 'px', top: box.y + 3 + 'px', width: box.w - 6 + 'px', height: box.h - 6 + 'px', padding: '16px 8px 8px' });
+    z.innerHTML = '<small>' + esc(label) + '</small>';
+    dock.appendChild(z);
+    return z;
+  }
+  /* Octopus's stick is a map of the arm's reach (keel's): where you touch is where the tip goes, and it stays where you
+     leave it. Carry's walks the ant and comes back to the middle when let go. */
+  function stickEl(pad, col) {
+    const stick = document.createElement('div');
+    Object.assign(stick.style, { width: pad + 'px', height: pad + 'px', borderRadius: '50%', border: '2px dashed ' + col, position: 'relative', flex: 'none', touchAction: 'none', background: OCT ? 'radial-gradient(circle, rgba(255,140,110,.35) 0 9%, transparent 10%)' : 'none' });
+    const knob = document.createElement('i');
+    Object.assign(knob.style, { position: 'absolute', left: '50%', top: '50%', width: pad * 0.3 + 'px', height: pad * 0.3 + 'px', margin: -pad * 0.15 + 'px 0 0 ' + -pad * 0.15 + 'px', borderRadius: '50%', background: col, opacity: '.9', pointerEvents: 'none' });
+    stick.appendChild(knob);
+    let pid = null;
+    const place = () => { const r = pad / 2; knob.style.transform = 'translate(' + (RD ? RD.stick[0] : 0) * r * 0.85 + 'px,' + (RD ? RD.stick[1] : 0) * r * 0.85 + 'px)'; };
+    const move = (e) => {
+      const r = stick.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), R0 = r.width / 2 * 0.85, d = Math.hypot(dx, dy) || 1, m = Math.min(1, d / R0);
+      setStick([dx / d * m, dy / d * m]); place();
+    };
+    stick.addEventListener('pointerdown', (e) => { e.preventDefault(); try { stick.setPointerCapture(e.pointerId); } catch (_) { /* fine */ } pid = e.pointerId; move(e); });
+    stick.addEventListener('pointermove', (e) => { if (e.pointerId === pid) move(e); });
+    const up = (e) => { if (e.pointerId !== pid) return; pid = null; if (!OCT) { setStick([0, 0]); place(); } };
+    stick.addEventListener('pointerup', up); stick.addEventListener('pointercancel', up); stick.addEventListener('lostpointercapture', up);
+    stickEl.place = place; place();
+    return stick;
+  }
+  function keyEl(label, w, h, down, upFn) {
+    const k = document.createElement('button'); k.className = 'key txt'; k.textContent = label;
+    Object.assign(k.style, { width: Math.round(w) + 'px', height: Math.round(h) + 'px', fontSize: Math.round(Math.max(14, Math.min(22, Math.min(w, h) * 0.28))) + 'px', flex: 'none' });
+    const downs = new Set();
+    k.addEventListener('pointerdown', (e) => { e.preventDefault(); try { k.setPointerCapture(e.pointerId); } catch (_) { /* fine */ } const was = downs.size; downs.add(e.pointerId); k.classList.add('on'); if (!was) down(); });
+    const off = (e) => { if (!downs.delete(e.pointerId)) return; if (!downs.size) { k.classList.remove('on'); if (upFn) upFn(); } };
+    k.addEventListener('pointerup', off); k.addEventListener('pointercancel', off); k.addEventListener('lostpointercapture', off);
+    k.addEventListener('contextmenu', (e) => e.preventDefault());
+    return k;
+  }
+  let biteKey = null;
+  function buildDock() {
+    dock.innerHTML = ''; biteKey = null;
+    if (!RD || RD.mine < 0) return;
+    const col = COLORS[RD.p % COLORS.length], who = lobby.name() || 'You';
+    if (dockRect.length === 2) {
+      const [Lb, Rb] = dockRect, za = zone(Lb, OCT ? 'Reach' : 'Walk', col), zb = zone(Rb, OCT ? 'Grip' : who, col);
+      za.appendChild(stickEl(Math.max(90, Math.min(Lb.w - 18, Lb.h - 40, 250)), col));
+      if (OCT) zb.appendChild(keyEl('Grip', Math.max(80, Math.min(Rb.w - 24, 200)), Math.max(80, Math.min(Rb.h - 40, 200)), () => setGrip(true), () => setGrip(false)));
+      else carryKeys(zb, Math.max(80, Math.min(Rb.w - 24, 180)), Math.max(56, Math.min(90, (Rb.h - 60) / 2)));
+      return;
+    }
+    const b = dockRect[0], z = zone(b, who + ' · ' + bodyName(RD.mine), col);
+    const pad = Math.max(64, Math.min(b.h - 26, b.w * 0.55, 240));
+    Object.assign(z.style, { flexDirection: 'row', gap: '12px' });
+    z.appendChild(stickEl(pad, col));
+    if (OCT) z.appendChild(keyEl('Grip', Math.max(56, Math.min(b.w - pad - 32, 170)), Math.max(56, Math.min(b.h - 30, pad)), () => setGrip(true), () => setGrip(false)));
+    else carryKeys(z, Math.max(56, Math.min(b.w - pad - 32, 150)), Math.max(48, Math.min(90, (b.h - 40) / 2)));
+  }
+  function carryKeys(z, w, h) {
+    const col = document.createElement('div'); col.className = 'phBtns';
+    biteKey = keyEl('Bite', w, h, () => doBite());
+    col.appendChild(biteKey);
+    col.appendChild(keyEl('Call', w, h, () => doCall()));
+    z.appendChild(col);
+  }
+
+  /* ---------- this phone's moves: to the host (or, hosting, straight in) ---------- */
+  const hostPeer = () => { const h = room(); return h && RD ? h.peers().find((x) => x.id === RD.host) : null; };
+  function setStick(s) {
+    if (!RD || RD.done || RD.mine < 0) return;
+    RD.stick = [Math.round(s[0] * 100) / 100, Math.round(s[1] * 100) / 100];
+    if (RD.isHost) { hostControl(RD.p, { s: RD.stick }); return; }
+    sendStick(false);
+  }
+  function sendStick(again) {
+    const now = performance.now();
+    if (!again && now - RD.stickAt < 33) { clearTimeout(sendStick.t); sendStick.t = setTimeout(() => { if (RD && !RD.done) sendStick(true); }, 34); return; }
+    const h = room(), p = hostPeer();
+    if (!h || !p || !p.direct) return;   // a move goes direct or not at all: over the wire it would land seconds late
+    RD.stickAt = now; RD.stickSeq++;
+    h.send('st', { n: RD.n, s: RD.stick, q: RD.stickSeq }, { to: RD.host, reliable: false });
+  }
+  function ownRel() {   // where this phone draws its own arm's tip, from the middle of its octopus
+    return RD && RD.own && RD.own.rel ? [Math.round(RD.own.rel[0] * 100) / 100, Math.round(RD.own.rel[1] * 100) / 100] : null;
+  }
+  function setGrip(on) {
+    if (!RD || RD.done || RD.mine < 0 || !OCT || RD.grip === on) return;
+    RD.grip = on;
+    if (RD.isHost) { hostControl(RD.p, { s: RD.stick, g: on ? 1 : 0 }); return; }
+    const h = room(), p = hostPeer();
+    if (h && p && p.direct) h.send('gp', { n: RD.n, g: on ? 1 : 0, s: RD.stick, at: on ? ownRel() : null }, { to: RD.host });
+  }
+  function doBite() {
+    if (!RD || RD.done || RD.mine < 0 || OCT || RD.phase !== 'play') return;
+    if (RD.isHost) { hostControl(RD.p, { bite: 1 }); return; }
+    const h = room(), p = hostPeer();
+    if (h && p && p.direct) h.send('bt', { n: RD.n, s: RD.stick }, { to: RD.host });
+  }
+  function doCall() {
+    if (!RD || RD.done || RD.mine < 0 || OCT || RD.phase !== 'play') return;
+    if (RD.isHost) { hostControl(RD.p, { call: 1 }); return; }
+    const h = room(), p = hostPeer();
+    if (h && p && p.direct) h.send('cl', { n: RD.n }, { to: RD.host });
+  }
+  /* desk keys: W A S D or the arrows steer, space grips or bites, C calls */
+  const held = new Set();
+  function keyStick() {
+    if (!RD || RD.done || RD.mine < 0) return;
+    const x = (held.has('d') || held.has('arrowright') ? 1 : 0) - (held.has('a') || held.has('arrowleft') ? 1 : 0), y = (held.has('s') || held.has('arrowdown') ? 1 : 0) - (held.has('w') || held.has('arrowup') ? 1 : 0), m = Math.hypot(x, y);
+    setStick(m ? [x / m * 0.95, y / m * 0.95] : (OCT ? [RD.stick[0] * 0.2, RD.stick[1] * 0.2] : [0, 0]));
+    if (stickEl.place) stickEl.place();
+  }
+  const typing = (e) => { const t = e.target; return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); };
+  addEventListener('keydown', (e) => {
+    if (!RD || RD.done || RD.mine < 0 || typing(e)) return;
+    const k = String(e.key).toLowerCase();
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); if (!held.has(k)) { held.add(k); keyStick(); } }
+    else if (k === ' ') { e.preventDefault(); if (e.repeat) return; if (OCT) setGrip(true); else doBite(); }
+    else if (k === 'c' && !OCT && !e.repeat) doCall();
+  });
+  addEventListener('keyup', (e) => { const k = String(e.key).toLowerCase(); if (held.delete(k)) keyStick(); if (k === ' ' && OCT && RD) setGrip(false); });
+
+  /* ---------- the host: the one world, everyone's moves, its count ---------- */
+  function hostControl(p, c) {
+    if (!RD || !RD.isHost || RD.done || p == null) return;
+    const w = RD.world;
+    if (OCT) {
+      const arm = w.armOf(p); if (!arm) return;
+      w.control(p, c.s || arm.ctl, c.g == null ? arm.want : !!c.g, c.g ? c.at : null);
+      return;
+    }
+    const pp = w.people[p]; if (!pp) return;
+    if (c.s) pp.stick = [Math.max(-1, Math.min(1, +c.s[0] || 0)), Math.max(-1, Math.min(1, +c.s[1] || 0))];
+    if (RD.phase !== 'play') return;
+    if (c.bite) w.bite(p);
+    if (c.call) w.call(p);
+  }
+  function personOf(id) { if (!RD) return null; for (const bd of RD.b.bodies) { const m = bd.members.find((x) => x.id === id); if (m) return m.p; } return null; }
+  function hostHeard(m) {
+    if (!RD || !RD.isHost || RD.done || !m.body || (m.body.n && m.body.n !== RD.n)) return;
+    const p = personOf(m.from); if (p == null) return;
+    const b = m.body;
+    if (m.kind === 'st') { const q = +b.q || 0; if (q && RD.seq[m.from] && q <= RD.seq[m.from]) return; RD.seq[m.from] = q; hostControl(p, { s: b.s }); return; }
+    if (m.kind === 'gp') { hostControl(p, { s: b.s, g: b.g ? 1 : 0, at: b.at }); return; }
+    if (m.kind === 'bt') { if (b.s) hostControl(p, { s: b.s }); hostControl(p, { bite: 1 }); return; }
+    if (m.kind === 'cl') { hostControl(p, { call: 1 }); return; }
+  }
+  /* a player gone hands their arm to the octopus's own (it follows, hunts or hangs as the others nobody holds), or their
+     ant to the colony, which forages on with it */
+  function hostBye(id) {
+    if (!RD || !RD.isHost || RD.done) return;
+    const p = personOf(id), w = RD.world;
+    if (p != null) {
+      if (OCT) { const arm = w.armOf(p); if (arm) { arm.gone = true; arm.want = false; } }
+      else if (w.people[p]) { w.people[p].stick = [0, 0]; if (!w.people[p].ant.hold) w.people[p].ant.person = -1; w.people[p].gone = true; }
+    }
+    RD.inRound.delete(id);
+  }
+  /* a phone that arrives, or asks, while a round is on is handed the round to watch, with the food and the scent */
+  function hostLate(pid) {
+    if (!RD || !RD.isHost || RD.done || !pid) return;
+    const h = room(); if (!h) return;
+    if (personOf(pid) == null) h.send('late', { b: RD.b }, { to: pid });
+    RD.inRound.add(pid);
+    h.send('ir', NET === window.OCTO_MANY ? RD.world.roster() : NET.roster(RD.world), { to: pid });
+    if (RD.scent) sendKey(pid);
+  }
+  function sendKey(pid) {
+    const h = room(); if (!h || !RD || !RD.scent) return;
+    const k = RD.scent.key();
+    k.parts.forEach((d, n) => h.send('sk', { n: RD.n, q: k.q, n_: n, of: k.parts.length, d }, { to: pid }));
+  }
+  const directIn = () => { const h = room(); return h ? h.peers().filter((p) => p.direct && RD.inRound.has(p.id)) : []; };
+  function hostTick(now) {
+    RD.acc += Math.min(0.1, Math.max(0, now - RD.last)); RD.last = now;
+    let n = 0;
+    while (RD.acc >= STEP && n < 8) { RD.acc -= STEP; n++; hostStep(); if (!RD || RD.done) return; }
+    if (RD.acc > 0.1) RD.acc = 0.1;
+  }
+  function hostStep() {
+    const w = RD.world, h = room();
+    w.step(STEP);
+    if (!OCT) NET.touched(w);
+    RD.steps++;
+    if (!h) return;
+    const peers = directIn();
+    if (RD.steps % NET.snapEvery === 0 && peers.length) {   // to the phones joined directly, never over the beach's wire
+      const snap = Object.assign({ n: RD.n }, OCT ? w.snap() : NET.snap(w));
+      peers.forEach((p) => h.send('ws', snap, { to: p.id, reliable: false }));
+    }
+    const rv = w.rosterV, t = w.t;
+    if (rv !== RD.rosterSent && t - RD.rosterAt >= 0.25) {
+      RD.rosterSent = rv; RD.rosterAt = t;
+      const ro = Object.assign({ n: RD.n }, OCT ? w.roster() : NET.roster(w));
+      peers.forEach((p) => h.send('ir', ro, { to: p.id }));
+    }
+    if (RD.scent && RD.steps % 15 === 0) {
+      const d = Object.assign({ n: RD.n }, RD.scent.tick());
+      peers.forEach((p) => h.send('sd', d, { to: p.id }));
+    }
+    if (w.over && !RD.ending) { RD.ending = true; RD.endT = w.limit; setTimeout(() => hostFinish(''), 1300); }
+  }
+  function hostFinish(why) {
+    if (!RD || !RD.isHost || RD.done) return;
+    const w = RD.world, tEnd = RD.endT != null ? RD.endT : w.t;   // the round's length is at the bell, or where it stopped
+    const out = { n: RD.n, why, t: Math.round(tEnd), steps: Math.max(1, Math.round(tEnd * 60)), end: RD.endT != null ? 'e' : 's', opt: RD.b.opt,
+      bodies: RD.b.bodies.map((bd) => ({ team: bd.team, name: bd.name || defName(bd.team), members: bd.members })),
+      outcome: OCT ? w.outcome() : NET.outcome(w) };
+    const h = room(); if (h) h.send('end', out);
+    showEnd(out);
+  }
+
+  /* ---------- every other phone: the snapshots, drawn a tenth of a second behind the host's clock ---------- */
+  function clientSnap(s, from) {
+    if (!s) return;
+    if (!RD || RD.done) { NETS.seen = { from, n: s.n, at: Date.now() }; return; }   // a round on in this game, not this phone's
+    if (RD.isHost || s.n !== RD.n || !RD.view) return;
+    const arrive = performance.now() / 1000, off = arrive - s.t;
+    s._at = arrive;
+    RD.offs.push(off); if (RD.offs.length > 90) RD.offs.shift();
+    RD.offset = Math.min.apply(null, RD.offs);
+    const at = RD.snaps.findIndex((x) => x.t >= s.t);
+    if (at >= 0 && RD.snaps[at].t === s.t) return;
+    if (at < 0) RD.snaps.push(s); else RD.snaps.splice(at, 0, s);
+    while (RD.snaps.length > 2 && RD.snaps[1].t < s.t - 2) RD.snaps.shift();
+    RD.lastHeard = arrive;
+    if (RD.phase === 'count') RD.phase = 'play';
+    /* a snapshot that names food this phone has not been sent: ask again, once a second at most */
+    if (s.v != null && (RD.view._rv == null || RD.view._rv < s.v) && arrive - (RD.askedRoster || 0) > 1.5 && RD.snaps.length > 6) { RD.askedRoster = arrive; const h = room(); if (h) h.send('ir?', { n: RD.n }, { to: RD.host }); }
+  }
+  function clientView(now) {
+    if (!RD.snaps.length || RD.offset == null) return false;
+    const rt = now - RD.offset - DELAY;
+    let a = RD.snaps[0], b = a;
+    for (let i = 0; i < RD.snaps.length; i++) { if (RD.snaps[i].t <= rt) { a = RD.snaps[i]; b = RD.snaps[i + 1] || a; } }
+    if (rt < RD.snaps[0].t) { a = b = RD.snaps[0]; }
+    NET.setView(RD.view, a, b, Math.max(a.t, Math.min(rt, b.t + 0.25)));
+    return true;
+  }
+  /* how far ahead of the host this phone draws what it steers: the delay it draws at, and the round trip to the host */
+  function lead() {
+    const p = hostPeer(), ping = p && p.ping && (p.ping.direct || p.ping.relayed);
+    return Math.max(0.05, Math.min(0.3, DELAY + (ping ? ping / 1000 : 0.1)));
+  }
+  /* this phone's own arm or ant, drawn ahead of the host from its own stick (weft at spine:game-universe 1.8) */
+  function predictOwn(w, now) {
+    if (!RD || RD.mine < 0 || RD.isHost || !RD.snaps.length) { if (RD) RD.own = null; return; }
+    const newest = RD.snaps[RD.snaps.length - 1], dt = Math.min(0.35, lead() + Math.max(0, now - (newest._at || now)));
+    if (OCT) {
+      const arm = w.armOf(RD.p); if (!arm) { RD.own = null; return; }
+      const b = w.bodies[arm.body];
+      /* held, as the host has it: the tip is where the host holds it */
+      if (arm.grip) { RD.own = { tip: null, ctl: RD.stick, rel: [arm.tip[0] - b.x, arm.tip[1] - b.y] }; return; }
+      /* gripped here and not yet heard there: the tip stays where it was gripped, which the host is told */
+      if (RD.grip && RD.own && RD.own.rel) { RD.own = { tip: [b.x + RD.own.rel[0], b.y + RD.own.rel[1]], ctl: RD.stick, rel: RD.own.rel }; return; }
+      /* free: from where the host's tip is drawn, swim towards this phone's stick at keel's 38 units a second, for as long
+         as this phone draws behind the host and its stick takes to reach it, within the arm's reach */
+      const want = [RD.stick[0] * NET.L, RD.stick[1] * NET.L];
+      let rx = arm.tip[0] - b.x, ry = arm.tip[1] - b.y;
+      const dx = want[0] - rx, dy = want[1] - ry, d = Math.hypot(dx, dy), sp = 38 * dt;
+      if (d > sp) { rx += dx / d * sp; ry += dy / d * sp; } else { rx = want[0]; ry = want[1]; }
+      const rd = Math.hypot(rx, ry); if (rd > NET.L) { rx = rx / rd * NET.L; ry = ry / rd * NET.L; }
+      RD.own = { tip: [b.x + rx, b.y + ry], ctl: RD.stick, rel: [rx, ry] };
+      return;
+    }
+    const pp = w.people[RD.p]; if (!pp) { RD.own = null; return; }
+    const ant = pp.ant, m = Math.hypot(RD.stick[0], RD.stick[1]);
+    let ox = 0, oy = 0;
+    if (!ant.hold && m > 0.15) { const v = 12 * 1.1 * Math.min(1, m), a = Math.atan2(RD.stick[1], RD.stick[0]); ox = Math.cos(a) * v * dt; oy = Math.sin(a) * v * dt; ant.a = a; }
+    RD.ownOff = [RD.ownOff[0] + (ox - RD.ownOff[0]) * 0.25, RD.ownOff[1] + (oy - RD.ownOff[1]) * 0.25];
+    ant.x = Math.max(0.6, Math.min(w.S - 0.6, ant.x + RD.ownOff[0])); ant.y = Math.max(0.6, Math.min(w.S - 0.6, ant.y + RD.ownOff[1]));
+  }
+  function clientEnd(from, out) {
+    if (!RD || RD.isHost || RD.done || from !== RD.host || !out || out.n !== RD.n) return;
+    showEnd(out);
+  }
+  function clientLate(from, body) {   // handed a round under way: watch it
+    if (!body || !body.b || body.b.game !== GAME || (RD && !RD.done)) return;
+    begin(body.b, from, Date.now(), 'watch');
+  }
+  function clientRoster(from, ro) { if (RD && !RD.isHost && RD.view && from === RD.host && ro && (!ro.n || ro.n === RD.n)) NET.applyRoster(RD.view, ro); }
+  function clientScent(from, d) {
+    if (!RD || RD.isHost || !RD.scentIn || from !== RD.host || !d || d.n !== RD.n) return;
+    if (!RD.scentIn.delta(d)) {
+      const now = performance.now() / 1000;
+      if (now - RD.askedKey > 2) { RD.askedKey = now; const h = room(); if (h) h.send('sk?', { n: RD.n }, { to: RD.host }); }
+    }
+  }
+  function clientKey(from, k) { if (RD && !RD.isHost && RD.scentIn && from === RD.host && k && k.n === RD.n) RD.scentIn.key({ q: k.q, n: k.n_, of: k.of, d: k.d }); }
+  function heard(m) {
+    if (!m || !m.kind) return;
+    const k = m.kind;
+    if (k === 'st' || k === 'gp' || k === 'bt' || k === 'cl') { hostHeard(m); return; }
+    if (k === 'ws') { clientSnap(m.body, m.from); return; }
+    if (k === 'ir') { clientRoster(m.from, m.body); return; }
+    if (k === 'sd') { clientScent(m.from, m.body); return; }
+    if (k === 'sk') { clientKey(m.from, m.body); return; }
+    if (k === 'ir?') { if (RD && RD.isHost && !RD.done) { const h = room(); if (h) h.send('ir', Object.assign({ n: RD.n }, OCT ? RD.world.roster() : NET.roster(RD.world)), { to: m.from }); } return; }
+    if (k === 'sk?') { if (RD && RD.isHost && !RD.done && RD.scent) sendKey(m.from); return; }
+    if (k === 'end') { if (NETS.seen && m.body && m.body.n === NETS.seen.n) NETS.seen = null; clientEnd(m.from, m.body); return; }
+    if (k === 'bye') { hostBye(m.from); return; }
+    if (k === 'late') { clientLate(m.from, m.body); return; }
+    if (k === 'watch') { hostLate(m.from); return; }
+  }
+  function heardGone(p) {
+    if (!RD || RD.done) return;
+    if (RD.isHost) { hostBye(p.id); return; }
+    if (p.id === RD.host) { endLocal(false); toLobby('The host’s phone left, so that round ended.'); }
+  }
+  let wired = false;
+  function wire() {
+    const h = room(); if (!h || wired) return;
+    wired = true;
+    h.on('message', heard);
+    h.on('start', onStart);
+    h.on('gone', heardGone);
+    h.on('direct', (p) => { if (p && p.direct && RD && RD.isHost && !RD.done && !RD.inRound.has(p.id)) hostLate(p.id); });
+  }
+  wire();
+  if (!wired) { let tries = 0; const t = setInterval(() => { wire(); if (wired || ++tries > 40) clearInterval(t); }, 250); }
+
+  /* ---------- the loop ---------- */
+  function frame() {
+    requestAnimationFrame(frame);
+    if (!RD || RD.done) return;
+    const now = performance.now() / 1000;
+    if (RD.isHost && RD.phase === 'play') hostTick(now);
+    if (!RD || RD.done) return;
+    if (!RD.isHost && RD.mine >= 0 && RD.phase === 'play' && now * 1000 - RD.stickAt > 200) sendStick(true);   // the stick again, now and then: a lost one is carried by the next
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = '#0b1220'; ctx.fillRect(0, 0, VW(), VH());
+    const w = RD.isHost ? RD.world : (clientView(now) ? RD.view : null);
+    if (w) {
+      if (!RD.isHost) predictOwn(w, now);
+      drawField(w);
+      const hd = OCT ? w.hud(RD.mine >= 0 ? RD.p : null) : NET.hud(w, RD.mine >= 0 ? RD.p : null);
+      $('#phHudL').textContent = hd.left; $('#phHudR').textContent = RD.mine < 0 ? 'Watching' : hd.right;
+      const bar = $('#phBar i'); bar.style.width = (100 * Math.max(0, Math.min(1, hd.bar))) + '%';
+      bar.style.background = hd.bar > 0.5 ? '#7fd88f' : hd.bar > 0.25 ? '#ffcf7a' : '#ff6a5a';
+      if (biteKey && !OCT) { const pp = w.people[RD.p]; biteKey.textContent = pp && pp.ant.hold ? 'Let go' : 'Bite'; }
+    } else {
+      $('#phHudL').textContent = RD.phase === 'count' ? 'Get ready' : 'Waiting for the host’s ' + (OCT ? 'seabed' : 'ground') + '…';
+      if (!RD.isHost && RD.phase !== 'count' && RD.lastHeard == null && Date.now() - RD.at > 8000) { endLocal(false); toLobby('Nothing reached this phone from the host’s: the two may not be joined directly. Try again, or both on one network.'); }
+    }
+  }
+  function drawField(w) {
+    ctx.save(); ctx.beginPath(); ctx.rect(F.x, F.y, F.s, F.s); ctx.clip();
+    const me = RD.mine >= 0 ? RD.p : null;
+    if (OCT) {
+      const arm = me == null ? null : w.armOf(me), b = arm ? w.bodies[arm.body] : w.bodies[0];
+      const viewW = 66, x0 = Math.max(0, Math.min(w.S - viewW, b.x - viewW / 2)), y0 = Math.max(0, Math.min(w.S - viewW, b.y - viewW / 2));
+      w.draw(ctx, F.x, F.y, F.s / viewW, { x0, y0 }, COLORS, me, RD.isHost ? null : RD.own);
+      ctx.restore();
+      const m = Math.min(92, F.s * 0.25);
+      w.minimap(ctx, F.x + F.s - m - 8, F.y + 8, m, arm ? arm.body : -1);
+      return;
+    }
+    const S = w.S, follow = me != null && !camWhole;
+    let viewW = S, x0 = 0, y0 = 0;
+    if (follow) { viewW = Math.min(S, 52); const a = w.people[me].ant; x0 = Math.max(0, Math.min(S - viewW, a.x - viewW / 2)); y0 = Math.max(0, Math.min(S - viewW, a.y - viewW / 2)); }
+    w.draw(ctx, F.x, F.y, F.s / viewW, { x0, y0 }, !!RD.b.opt.scent, COLORS);
+    ctx.restore();
+    if (follow) { const m = Math.min(96, F.s * 0.26); NET.minimap(w, ctx, F.x + F.s - m - 8, F.y + 8, m, me, COLORS); }
+  }
+  requestAnimationFrame(frame);
+  function endLocal(quietly) {
+    if (!RD) return;
+    if (RD.grip) setGrip(false);
+    if (!RD.done && !RD.isHost && !quietly) { const h = room(); if (h && RD.host) h.send('bye', { n: RD.n }, { to: RD.host }); }
+    RD.done = true; RD.phase = 'over';
+    leavePlay();
+  }
+  $('#phStop').addEventListener('click', () => {
+    if (!RD || RD.done) return;
+    if (RD.isHost) { if (RD.phase === 'count' || RD.world.t < 2) { const h = room(); if (h) h.send('end', { n: RD.n, why: 'stopped', short: true }); endLocal(true); toLobby(); return; } hostFinish('stopped'); return; }
+    endLocal(false); toLobby(RD.mine < 0 ? '' : 'You left the round; the others play on.');
+  });
+  const cam = $('#phCam'); if (cam) cam.addEventListener('click', () => { camWhole = !camWhole; });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !RD || RD.done) return;
+    if (RD.isHost) hostFinish('hidden'); else if (OCT && RD.grip) setGrip(false);
+  });
+
+  /* ---------- afterwards: every octopus or colony and every hand, from the host's count ---------- */
+  const count = (k, one1, many) => k + ' ' + (k === 1 ? one1 : many);
+  function showEnd(out) {
+    if (!RD || (RD.done && RD.shown)) return;
+    const wasMine = RD.mine, myP = RD.p;
+    if (RD.grip) RD.grip = false;
+    RD.done = true; RD.phase = 'over'; RD.shown = true;
+    leavePlay(!out.short);
+    if (out.short) { toLobby('The host stopped that round at its start.'); return; }
+    const o = out.outcome || {}, bodies = out.bodies || [], nm = (j) => (bodies[j] && bodies[j].name) || defName(j);
+    const who = {}; bodies.forEach((bd, j) => (bd.members || []).forEach((m) => { who[m.p] = { name: m.name, id: m.id, body: j }; }));
+    let head = out.why === 'stopped' ? 'Stopped' : out.why === 'hidden' ? 'The host’s phone went to sleep' : '';
+    let bt = '', ht = '';
+    if (OCT) {
+      const bs = (o.bodies || []).slice().sort((a, b) => b.score - a.score), best = bs[0];
+      if (!head) head = bs.length > 1 ? (best && bs[1] && best.score === bs[1].score ? 'A draw at ' + best.score : nm(best.j) + ' ate most') : (best ? best.score + ' points' : 'How it went');
+      const n = Object.keys(who).length;
+      $('#phResLine').textContent = out.t + ' s on the seabed: ' + (n === 1 ? 'you, an arm' : n + ' of you, an arm each') + ' of ' + (bodies.length === 1 ? 'one octopus' : bodies.length + ' octopuses') + '. The arms nobody held ' + ({ follow: 'followed your lead', help: 'hunted too', limp: 'hung limp' }[out.opt && out.opt.spare] || 'followed') + '.';
+      bt = '<tr><th>Octopus</th><th>Points</th><th>Shells</th><th>Crabs</th><th>Clams</th></tr>' + bs.map((b) => '<tr' + (b.j === wasMine ? ' class="me"' : '') + '><td><i style="background:' + T(b.team).ink + '"></i>' + esc(nm(b.j)) + '</td><td>' + b.score + '</td><td>' + b.eaten[0] + '</td><td>' + b.eaten[1] + '</td><td>' + b.eaten[2] + '</td></tr>').join('');
+      ht = '<tr><th>Who</th><th>Ate</th><th>Points</th><th>Grips</th><th>Holding</th><th>Hauled</th></tr>' + (o.arms || []).slice().sort((a, b) => a.body - b.body || b.pts - a.pts).map((a) => { const x = who[a.person] || { name: 'someone' }; return '<tr' + (a.person === myP && wasMine >= 0 ? ' class="me"' : '') + '><td><i style="background:' + COLORS[a.person % COLORS.length] + '"></i>' + esc(x.name) + '<small>' + esc(nm(a.body)) + '</small></td><td>' + a.brought + '</td><td>' + a.pts + '</td><td>' + a.grips + '</td><td>' + a.gripT + ' s</td><td>' + a.hauled + '</td></tr>'; }).join('');
+      if (o.spare && o.spare.n) ht += '<tr><td><i style="background:#9aa6b2"></i>The other ' + o.spare.n + ' arms</td><td>' + o.spare.brought + '</td><td>' + o.spare.pts + '</td><td></td><td></td><td></td></tr>';
+      $('#phResNote').textContent = 'Ate: things your arm was holding when they reached its octopus’s mouth. Hauled: how many body lengths your arm pulled its octopus while holding the seabed.';
+    } else {
+      const cs = (o.colonies || []).slice().sort((a, b) => b.food - a.food), best = cs[0], mine = (o.colonies || [])[wasMine];
+      if (!head) head = cs.filter((c) => !c.ai).length > 1 || cs.some((c) => c.ai) ? (best ? (best.ai ? 'The rivals brought home most' : best.name + ' brought home most') : 'How it went') : (mine ? mine.food + ' points home' : 'How it went');
+      const n = Object.keys(who).length, k = (o.colonies || []).filter((c) => !c.ai).length, rival = (o.colonies || []).some((c) => c.ai);
+      $('#phResLine').textContent = out.t + ' s on the forest floor: ' + (k === 1 ? (n === 1 ? 'you, an ant of ' : n + ' of you, an ant each of ') + nm(0) + (rival ? ', the grey rival colony beside you' : '') : n + ' of you in ' + k + ' colonies' + (rival ? ', the grey rival colony beside you' : '')) + '.';
+      bt = '<tr><th>Colony</th><th>Points</th><th>Loads</th></tr>' + cs.map((c) => '<tr' + (c.id === wasMine ? ' class="me"' : '') + '><td><i style="background:' + (c.ai ? '#6f93b8' : T(c.team).ink) + '"></i>' + esc(c.ai ? 'Rival' : nm(c.id)) + '</td><td>' + c.food + '</td><td>' + c.items + '</td></tr>').join('');
+      ht = '<tr><th>Who</th><th>Home</th><th>Points</th><th>Carrying</th><th>Calls</th><th>Came</th><th>Helped</th></tr>' + (o.people || []).filter((x) => who[x.p]).slice().sort((a, b) => a.colony - b.colony || b.pts - a.pts).map((x) => '<tr' + (x.p === myP && wasMine >= 0 ? ' class="me"' : '') + '><td><i style="background:' + COLORS[x.p % COLORS.length] + '"></i>' + esc(who[x.p].name) + '<small>' + esc(nm(x.colony)) + '</small></td><td>' + x.delivered + '</td><td>' + x.pts + '</td><td>' + x.carry + ' s</td><td>' + x.calls + '</td><td>' + x.answered + '</td><td>' + x.helpers + '</td></tr>').join('');
+      $('#phResNote').textContent = 'Came: nestmates who answered your call and took hold of what you held. Helped: nestmates carrying with you when it reached home.';
+    }
+    $('#phResHead').textContent = head;
+    $('#phResBodies').innerHTML = bt; $('#phResHands').innerHTML = ht;
+    /* the board: this phone's own octopus or colony, where the law's line fits it */
+    const keep = $('#phKeep'); keep.innerHTML = '';
+    const B = window.__beach;
+    if (wasMine >= 0 && B && B.keepFor) {
+      const r = roundFor(out, wasMine);
+      if (r) B.keepFor(keep, r, { name: lobby.name() });
+      else if (!OCT) keep.innerHTML = '<div class="keepB"><p class="note">Colonies against each other are a contest among you, so they keep no line on the board; one colony together does.</p></div>';
+    }
+    showPanel('phRes');
+  }
+  /* this phone's octopus or colony as the law's proof reads a round (function:<game> 5) */
+  function roundFor(out, j) {
+    const o = out.outcome || {}, bd = (out.bodies || [])[j]; if (!bd) return null;
+    const people = (bd.members || []).length, stop = people === 1 ? '2' : '1', steps = out.steps, end = out.end || (out.why ? 's' : 'e');
+    if (OCT) {
+      const b = (o.bodies || [])[j]; if (!b || people > 8) return null;
+      const spare = (out.opt && out.opt.spare) === 'help' ? 'h' : (out.opt && out.opt.spare) === 'limp' ? 'l' : 'f';
+      return { stop, people, spare, steps, n: b.eaten.slice(), end, score: b.score };
+    }
+    if ((out.bodies || []).length !== 1 || people > 12) return null;
+    const c = (o.colonies || [])[0]; if (!c) return null;
+    const n = NET.KIND_LIST.map((kind) => (o.home && o.home['0:' + kind]) || 0);
+    return { stop, people, mode: 't', rival: (out.opt && out.opt.rival) ? 'y' : 'n', steps, n, end, score: c.food };
+  }
+  $('#phAgain').addEventListener('click', () => { toLobby(); lobby.play(); });
+  $('#phBack').addEventListener('click', () => { toLobby(); });
+  $('#phResX').addEventListener('click', () => { toLobby(); });
+
+  /* ---------- the way in: a link to the game (?with=, ?join=1) is the lobby's; ?play=phones goes online ---------- */
+  if (QS.get('play') === 'phones' && !QS.get('with') && QS.get('join') !== '1') lobby.online();
+  void home0;
+
+  /* hooks a test reads */
+  window.__phones = { get RD() { return RD; }, get NET() { return NETS; }, lobby, startRound, setStick, setGrip, doBite, doCall, groupsOf, roundFor };
+})();
+</script>
+<script>
 /* THE BEACH'S SIDE of Carry and Octopus, keel's games from Pull Together, each player one entity of a crowd: an ant
  * of a colony, an arm of an octopus (lane arcade-games.1, 6 Dec 2026, at David's word in chat to weft: 'Please add
  * these games too'). Inlined by scripts/build-pull-together.mjs as the last script of games/<game>/game.html; keel's
@@ -705,8 +1888,8 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
   const count = (k, one, many) => k + ' ' + (k === 1 ? one : many);
   const STOP_NAMES = { 1: 'Many hands', 2: 'Alone' };
   const STOP_WORDS = GAME === 'carry'
-    ? { 1: 'Many hands: two to six of you round one screen, an ant each, one colony together.', 2: 'Alone: one ant, and your colony around you.' }
-    : { 1: 'Many hands: two to eight of you round one screen, an arm of the octopus each.', 2: 'Alone: one arm of the eight is yours.' };
+    ? { 1: 'Many hands: two or more of you, an ant each, one colony together, round one screen or on your own phones.', 2: 'Alone: one ant, and your colony around you.' }
+    : { 1: 'Many hands: two to eight of you, an arm of one octopus each, round one screen or on your own phones.', 2: 'Alone: one arm of the eight is yours.' };
   const stopOfPeople = (people) => (people === 1 ? '2' : '1');
 
   /* ---------- the proof, the line and the check (function:<game> 5) ---------- */
@@ -723,7 +1906,7 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
   function parse(p) {
     const s = String(p || '').trim();
     const m = GAME === 'carry'
-      ? /^ca1\.([12])\.([1-6])(t)\.([yn])\.([0-9a-z]{1,5})\.(\d{1,4})-(\d{1,4})-(\d{1,4})-(\d{1,3})-(\d{1,3})\.([es])$/.exec(s)
+      ? /^ca1\.([12])\.([1-9]|1[0-2])(t)\.([yn])\.([0-9a-z]{1,5})\.(\d{1,4})-(\d{1,4})-(\d{1,4})-(\d{1,3})-(\d{1,3})\.([es])$/.exec(s)
       : /^oc1\.([12])\.([1-8])([fhl])\.([0-9a-z]{1,5})\.(\d{1,4})-(\d{1,4})-(\d{1,3})\.([es])$/.exec(s);
     if (!m) return null;
     const r = GAME === 'carry'
@@ -794,10 +1977,16 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
     const r = roundOf();
     if (!r) return;
     if (r.contest) { host.innerHTML = '<div class="keepB"><p class="note">A colony each is a contest among you, so it keeps no line on the board; one colony together does.</p></div>'; return; }
-    if (!(r.score >= 1)) return;
+    keepFor(host, r, { table: r.people > 1 });
+  }
+  /* the keep for a round, into a box: keel's one screen (a name for the table), or, across phones, this phone's own
+     octopus or colony (scripts/pull-together-phones.js), kept by each of its players under their own name */
+  function keepFor(host, r, opts) {
+    host.innerHTML = '';
+    if (!r || !(r.score >= 1)) return;
     const proof = proofOf(r), back = parse(proof);
     if (!back || back.score !== r.score) return;   // a round the law could not stand behind is not offered
-    const line = lineOf(r), g = plug(), tries = triesAt(r.stop), table = r.people > 1;
+    const line = lineOf(r), g = plug(), tries = triesAt(r.stop), table = !!(opts && opts.table);
     host.innerHTML = '<div class="keepB"><h3>The board · ' + esc(STOP_NAMES[r.stop]) + '</h3>' + (g
       ? '<div class="row" style="margin-top:0"><input class="name" id="keepName" maxlength="32" autocomplete="nickname" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="' + (table ? 'A name for your table' : 'Your name') + ', or one made for you" aria-label="Your name on the board"><button class="btn" id="keepGo">Keep it</button></div>'
         + '<p class="note" id="keepNote">' + esc('Each ' + (table ? 'table' : 'player') + '’s best, kept on the beach for anyone to see: ' + r.score + ' this round.') + '</p>'
@@ -805,7 +1994,7 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
       : '<p class="note">The beach can’t be reached from here, so this round stays on this phone.</p>') + '</div>';
     if (!g) return;
     const inp = $('#keepName'), go = $('#keepGo'), note = $('#keepNote');
-    inp.value = myName(); quiet(inp);
+    inp.value = myName() || nameOk(opts && opts.name); quiet(inp);
     const keep = () => {
       if (go.disabled) return;
       const name = nameOk(inp.value);
@@ -885,7 +2074,7 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
   if (track === '1' || track === '2') toStop(track);
 
   /* hooks a test reads */
-  window.__beach = { parse, roundOf, proofOf, lineOf, check, boardInto, boardOpen, STOP_NAMES };
+  window.__beach = { parse, roundOf, proofOf, lineOf, check, boardInto, boardOpen, keepFor, STOP_NAMES };
 })();
 </script>
 </body>

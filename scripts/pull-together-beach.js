@@ -21,8 +21,8 @@
   const count = (k, one, many) => k + ' ' + (k === 1 ? one : many);
   const STOP_NAMES = { 1: 'Many hands', 2: 'Alone' };
   const STOP_WORDS = GAME === 'carry'
-    ? { 1: 'Many hands: two to six of you round one screen, an ant each, one colony together.', 2: 'Alone: one ant, and your colony around you.' }
-    : { 1: 'Many hands: two to eight of you round one screen, an arm of the octopus each.', 2: 'Alone: one arm of the eight is yours.' };
+    ? { 1: 'Many hands: two or more of you, an ant each, one colony together, round one screen or on your own phones.', 2: 'Alone: one ant, and your colony around you.' }
+    : { 1: 'Many hands: two to eight of you, an arm of one octopus each, round one screen or on your own phones.', 2: 'Alone: one arm of the eight is yours.' };
   const stopOfPeople = (people) => (people === 1 ? '2' : '1');
 
   /* ---------- the proof, the line and the check (function:<game> 5) ---------- */
@@ -39,7 +39,7 @@
   function parse(p) {
     const s = String(p || '').trim();
     const m = GAME === 'carry'
-      ? /^ca1\.([12])\.([1-6])(t)\.([yn])\.([0-9a-z]{1,5})\.(\d{1,4})-(\d{1,4})-(\d{1,4})-(\d{1,3})-(\d{1,3})\.([es])$/.exec(s)
+      ? /^ca1\.([12])\.([1-9]|1[0-2])(t)\.([yn])\.([0-9a-z]{1,5})\.(\d{1,4})-(\d{1,4})-(\d{1,4})-(\d{1,3})-(\d{1,3})\.([es])$/.exec(s)
       : /^oc1\.([12])\.([1-8])([fhl])\.([0-9a-z]{1,5})\.(\d{1,4})-(\d{1,4})-(\d{1,3})\.([es])$/.exec(s);
     if (!m) return null;
     const r = GAME === 'carry'
@@ -110,10 +110,16 @@
     const r = roundOf();
     if (!r) return;
     if (r.contest) { host.innerHTML = '<div class="keepB"><p class="note">A colony each is a contest among you, so it keeps no line on the board; one colony together does.</p></div>'; return; }
-    if (!(r.score >= 1)) return;
+    keepFor(host, r, { table: r.people > 1 });
+  }
+  /* the keep for a round, into a box: keel's one screen (a name for the table), or, across phones, this phone's own
+     octopus or colony (scripts/pull-together-phones.js), kept by each of its players under their own name */
+  function keepFor(host, r, opts) {
+    host.innerHTML = '';
+    if (!r || !(r.score >= 1)) return;
     const proof = proofOf(r), back = parse(proof);
     if (!back || back.score !== r.score) return;   // a round the law could not stand behind is not offered
-    const line = lineOf(r), g = plug(), tries = triesAt(r.stop), table = r.people > 1;
+    const line = lineOf(r), g = plug(), tries = triesAt(r.stop), table = !!(opts && opts.table);
     host.innerHTML = '<div class="keepB"><h3>The board · ' + esc(STOP_NAMES[r.stop]) + '</h3>' + (g
       ? '<div class="row" style="margin-top:0"><input class="name" id="keepName" maxlength="32" autocomplete="nickname" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="' + (table ? 'A name for your table' : 'Your name') + ', or one made for you" aria-label="Your name on the board"><button class="btn" id="keepGo">Keep it</button></div>'
         + '<p class="note" id="keepNote">' + esc('Each ' + (table ? 'table' : 'player') + '’s best, kept on the beach for anyone to see: ' + r.score + ' this round.') + '</p>'
@@ -121,7 +127,7 @@
       : '<p class="note">The beach can’t be reached from here, so this round stays on this phone.</p>') + '</div>';
     if (!g) return;
     const inp = $('#keepName'), go = $('#keepGo'), note = $('#keepNote');
-    inp.value = myName(); quiet(inp);
+    inp.value = myName() || nameOk(opts && opts.name); quiet(inp);
     const keep = () => {
       if (go.disabled) return;
       const name = nameOk(inp.value);
@@ -201,5 +207,5 @@
   if (track === '1' || track === '2') toStop(track);
 
   /* hooks a test reads */
-  window.__beach = { parse, roundOf, proofOf, lineOf, check, boardInto, boardOpen, STOP_NAMES };
+  window.__beach = { parse, roundOf, proofOf, lineOf, check, boardInto, boardOpen, keepFor, STOP_NAMES };
 })();

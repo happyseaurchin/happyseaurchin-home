@@ -16,7 +16,14 @@
  * a game already hosted here; (2) the styles of the beach's side; (3) a Board button beside Go; (4) a place for the
  * keep above the results' buttons; (5) the Board sheet, then the beach's two tags (the voice, then the plug), after
  * the page's markup and before its own scripts; (6) the beach's side, scripts/pull-together-beach.js, as the last
- * script. Prints each file's sha256; nothing is written unless every change applies once. */
+ * script. Prints each file's sha256; nothing is written unless every change applies once.
+ *
+ * OWN PHONES (19 Dec 2026, lane octopus-carry.1, at David's word to weft: 'put these games up online. Make sure they're
+ * plugged in properly with multiplayer and scalability'; spine:game-universe 1.8, GO): change (5) also carries the
+ * beach's room plug (button/room.js, data-game) and the site's lobby (/games/lobby.js, online, invite, play) after the
+ * plug, and change (6) puts the game's many-body world (scripts/<game>-many.js: several octopuses on one seabed, or
+ * keel's colonies seated in teams) and the phones themselves (scripts/pull-together-phones.js) before the beach's side,
+ * keel's world and page script still touched nowhere (ways:game-plug 2). */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -27,17 +34,19 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
 const VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
 const PLUG = 'https://beach.happyseaurchin.com/button/game.js';
-const LANE = 'arcade-games.1';
-const WORD = 'Please add these games too';
+const ROOM = 'https://beach.happyseaurchin.com/button/room.js';   // the room plug: own phones, played live (ways:game-plug 2)
+const LOBBY = '/games/lobby.js';   // the site's three phases, online, invite, play (games-lobby-js.md), loaded as /games/world.js is
+const LANE = 'arcade-games.1', LANE2 = 'octopus-carry.1';
+const WORD = 'Please add these games too', WORD2 = 'put these games up online. Make sure they\'re plugged in properly with multiplayer and scalability';
 
 const GAMES = {
   carry: {
     title: 'Carry', sha: '43137ccda51d32c7ac86d2cf4ad70c7f6d86527db326c8d1e65167236d98637b', bytes: 50286, first: '<script>/* Carry: ants.',
-    what: 'Carry: each of you an ant. Walk with your stick, bite a load and pull it home: a crumb alone, a seed dragged, a beetle with a crowd, and call for help; your colony follows its scent. One to six of you round a phone or tablet, one colony or a colony each. happyseaurchin\'s game, built by keel.'
+    what: 'Carry: each of you an ant. Walk with your stick, bite a load and pull it home: a crumb alone, a seed dragged, a beetle with a crowd, and call for help; your colony follows its scent. Each on your own phone, one colony together or colony against colony, or round one screen. happyseaurchin\'s game, built by keel.'
   },
   octopus: {
     title: 'Octopus', sha: '007f46da0a5b4c6bb2cacad4d686df922d1c7b79513683b4e0bf698239a56dfe', bytes: 47410, first: '<script>/* Octopus: one body, eight arms',
-    what: 'Octopus: one body, eight arms, an arm each. Reach, grip and haul: a shell comes to the mouth, a clam drags the body to it, and walking takes the arms in turn. One to eight of you round a phone or tablet. happyseaurchin\'s game, built by keel.'
+    what: 'Octopus: one body, eight arms, an arm each. Reach, grip and haul: a shell comes to the mouth, a clam drags the body to it, and walking takes the arms in turn. Each on your own phone, one octopus or several on one seabed, or round one screen. happyseaurchin\'s game, built by keel.'
   }
 };
 const FONTS = {   // the decoded woff2 files, as the games hosted here carry them
@@ -82,7 +91,9 @@ const faces = Object.entries(FONTS).map(([family, want]) => {
 
 /* ── the changes, each applied once ── */
 const BEACH_SIDE = readFileSync(join(ROOT, 'scripts', 'pull-together-beach.js'), 'utf8').trim();
-if (/<\/script/i.test(BEACH_SIDE)) fail('scripts/pull-together-beach.js says </script, which would end its own tag');
+const MANY = readFileSync(join(ROOT, 'scripts', GAME + '-many.js'), 'utf8').trim();
+const PHONES = readFileSync(join(ROOT, 'scripts', 'pull-together-phones.js'), 'utf8').trim();
+for (const [f, t] of [['pull-together-beach.js', BEACH_SIDE], [GAME + '-many.js', MANY], ['pull-together-phones.js', PHONES]]) if (/<\/script/i.test(t)) fail('scripts/' + f + ' says </script, which would end its own tag');
 const STYLE = `<style>
 /* the beach's side (lane ${LANE}, scripts/build-pull-together.mjs): the keep, the name, the board */
 .keepB{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
@@ -112,6 +123,8 @@ const SHEET = `<div id="boardSheet" class="panel off" role="dialog" aria-label="
 
 <script src="${VOICE}"></script>
 <script src="${PLUG}" data-game="${GAME}"></script>
+<script src="${ROOM}" data-game="${GAME}"></script>
+<script src="${LOBBY}"></script>
 `;
 const CHANGES = [
   ['the Google Fonts lines, as the two faces inline',
@@ -122,8 +135,8 @@ const CHANGES = [
     '<div class="row"><button id="start" class="btn main wide">Go</button><button id="boardBtn" class="btn">Board</button></div>'],
   ['a place for the keep, above the results\' buttons', '  <div class="row"><button id="again" class="btn main">Again</button>',
     '  <div id="keepBox"></div>\n  <div class="row"><button id="again" class="btn main">Again</button>'],
-  ['the Board sheet and the beach\'s two tags, before the page\'s own scripts', META.first, SHEET + META.first],
-  ['the beach\'s side, the last script on the page', '</script>\n</body>\n</html>', '</script>\n<script>\n' + BEACH_SIDE + '\n</script>\n</body>\n</html>']
+  ['the Board sheet, the beach\'s three tags and the site\'s lobby, before the page\'s own scripts', META.first, SHEET + META.first],
+  ['own phones and the beach\'s side, the last scripts on the page', '</script>\n</body>\n</html>', '</script>\n<script>\n' + MANY + '\n</script>\n<script>\n' + PHONES + '\n</script>\n<script>\n' + BEACH_SIDE + '\n</script>\n</body>\n</html>']
 ];
 let html = page;
 for (const [name, from, to] of CHANGES) {
@@ -141,8 +154,8 @@ writeFileSync(join(dir, 'game.html'), hosted);
 writeFileSync(join(dir, 'index.html'), framePage({ game: GAME, title: META.title, what: META.what, by: 'happyseaurchin', image: { url: SITE + '/animations/' + GAME + '.jpg', width: 1200, height: 630 } }));
 const listPath = join(ROOT, 'games', 'list.json'), list = JSON.parse(readFileSync(listPath, 'utf8'));
 const entry = { game: GAME, title: META.title, what: META.what, by: 'happyseaurchin', page: SITE + '/games/' + GAME, law: 'function:' + GAME, room: 'pool:' + GAME,
-  files: 'files:' + GAME, sha256: META.sha, bytes: META.bytes, hosted: sha256(hosted), thread: 'spine:' + GAME + '-plug', plugged: '2026-12-06',
-  fee: 'free — happyseaurchin\'s own game, built by keel, on his own site; no ticket asked (lane ' + LANE + ', 6 Dec 2026, at his word in chat to weft: \'' + WORD + '\'). Hosted with its fonts inline and a board a stop of claims (games-' + GAME + '.md); its family\'s checks passed, the Arcade\'s engine checks not being its shape (many hands in one crowd, not a finish)' };
+  files: 'files:' + GAME, sha256: META.sha, bytes: META.bytes, hosted: sha256(hosted), thread: 'spine:' + GAME + '-plug', plugged: '2026-12-19',
+  fee: 'free — happyseaurchin\'s own game, built by keel, on his own site; no ticket asked (lane ' + LANE + ', 6 Dec 2026, at his word in chat to weft: \'' + WORD + '\'; live with own phones in lane ' + LANE2 + ', 19 Dec 2026: \'' + WORD2 + '\'). Hosted with its fonts inline, a board a stop of claims, and own phones over the room plug, ' + (GAME === 'octopus' ? 'an arm a phone, one octopus or several on one seabed' : 'an ant a phone, one colony together or colony against colony') + ', the way in the site\'s lobby, online, invite, play (games-' + GAME + '.md, games-lobby-js.md); its family\'s checks passed, the Arcade\'s engine checks not being its shape (many hands in one crowd, not a finish)' };
 const at = list.findIndex((g) => g.game === GAME);
 if (at >= 0) list[at] = entry; else list.push(entry);
 writeFileSync(listPath, JSON.stringify(list, null, 2) + '\n');
