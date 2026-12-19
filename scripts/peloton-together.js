@@ -21,7 +21,14 @@
  * A CUP (games/cup.js, ?cup=<name>) is a race cup: each rider enters on their own (a pound a rider unless its maker sets it
  * otherwise), and at its time everyone who entered rides one race in the cup's room, each leading a team of their own on
  * the course the cup names; past twelve riders, heats first. The host's phone writes the order they finished in to the cup,
- * and the riders' part of the entries is shared by place in the final (spine:cup 4). */
+ * and the riders' part of the entries is shared by place in the final (spine:cup 4).
+ *
+ * THE WORLD, the road (the same evening, at David's 'What about the world option? … it is like a kind of peloton of
+ * stages … A live global scoreboard -- behind the £1 entry'; function:peloton 8): Ride the world, behind the ticket for
+ * open play, puts a rider on an endless road of stages ridden in bunches of up to twelve, each bunch starting its stages by
+ * itself, new riders joining the bunch furthest back, small bunches merging, a stage paying 100 down to 1, and today's live
+ * board of runs folded from the day's log. And THE BOARD of rides alone (David's 'Add leader board'): keel's Keep this
+ * ride, for a ride alone at the standard settings. */
 (function () {
   'use strict';
   const E = window.PelotonEngine, NET = window.PelotonNet, PG = window.PelotonPage, LB = window.GameLobby;
@@ -117,7 +124,8 @@
     show() { /* the site's lobby is the way in: keel's own lobby screen stays folded */ },
     begin(spec, driver) {
       const R = NET.round, full = (R && R.spec) || spec;   // keel hands the page a spec of its own making: his round holds the whole one (ids, cup)
-      RACE = { spec: full, me: spec.me, cup: full.cup || '', host: !!(R && R.host), riders: R && R.riderOf ? R.riderOf : null, match: lobby.match && lobby.match(), at: Date.now() };
+      RACE = { spec: full, me: spec.me, cup: full.cup || '', world: +full.world || 0, host: !!(R && R.host), riders: R && R.riderOf ? R.riderOf : null, match: lobby.match && lobby.match(), at: Date.now() };
+      if (RACE.world) { hideWorld(); WD.racing = true; if (!WD.run) newRun(); }
       lobby.phase('play');
       showRide(false);
       PG.hooks.begin(spec, driver);
@@ -125,7 +133,11 @@
     },
     end(msg) {
       PG.hooks.end(msg);
-      setTimeout(() => { RACE = null; if (lobby.joined()) lobby.show(); }, 1700);
+      setTimeout(() => {
+        RACE = null;
+        if (WD.on) { WD.racing = false; WD.nextAt = wnow() + T('FIRST'); WD.note = 'That stage stopped for you: you ride the next'; showWorld(); }   // the host's phone went, or this one fell behind: the bunch's host starts the next
+        else if (lobby.joined()) lobby.show();
+      }, 1700);
     }
   });
   /* the races this phone left or finished: keel's race takes up a host's race that names it whenever it hears it, and his own
@@ -196,12 +208,13 @@
   const rideBtn = document.createElement('button'); rideBtn.id = 'plRide'; rideBtn.className = 'primary'; rideBtn.type = 'button'; rideBtn.textContent = 'Ride again';
   const resMenu = document.querySelector('#results .menu');
   if (resMenu) resMenu.insertBefore(rideBtn, resMenu.firstChild);
-  function showRide(on, cup) {
+  function showRide(on, cup, world) {
     rideBtn.classList.toggle('on', !!on);
-    rideBtn.textContent = cup ? 'Back to the cup' : 'Ride again';
+    rideBtn.textContent = world ? 'The road' : cup ? 'Back to the cup' : 'Ride again';
     const menuBtn = $('rMenu'); if (menuBtn) menuBtn.hidden = !!on;
   }
   rideBtn.addEventListener('click', () => {
+    if (WD.on) { toRoad(); return; }
     const M = RACE && RACE.match;
     RACE = null; showRide(false);
     quitRace();
@@ -211,14 +224,37 @@
   });
   /* Menu in a race ridden together: out of the race, back to the lobby, the room kept */
   const quit = $('zQuit'), quit0 = quit && quit.onclick;
-  if (quit) quit.onclick = () => { if (!RACE) { if (quit0) quit0(); return; } RACE = null; quitRace(); PG.toTitle(); if (lobby.joined()) lobby.show(); };
+  if (quit) quit.onclick = () => {
+    if (!RACE) { if (quit0) quit0(); return; }
+    const world = RACE.world; RACE = null; quitRace(); PG.toTitle();
+    if (world && WD.on) { newRun(); WD.note = 'You left the stage: your run starts again with the next'; showWorld(); return; }   // a run is the stages ridden through
+    if (lobby.joined()) lobby.show();
+  };
 
   window.__peloton = Object.assign(window.__peloton || {}, {
     done(sum) {
-      if (!RACE) return;
+      const kb = $('rKeep');
+      if (!RACE) {   // a ride alone: Keep this ride under the board, for the standard settings alone (48 riders, a full stage), so the board compares like with like
+        if (kb && !kb.hidden) { if (!(PG.S.field === 1 && PG.S.len === 1)) kb.hidden = true; else { kb.textContent = 'Keep this ride'; kb.disabled = false; } }
+        return;
+      }
+      if (kb) kb.hidden = true;   // a race ridden together keeps nothing on the board of rides alone
       if (NET.round) LEFT.add(NET.round.r);   // finished: never taken up again
       const W = PG.W, sp = RACE.spec;
-      showRide(true, RACE.match && RACE.match.race);
+      showRide(true, RACE.match && RACE.match.race, !!RACE.world);
+      if (RACE.world && W) {   // a stage of the world: your points and your run; the host writes the stage to the day's log and moves the bunch on
+        const n = RACE.world, of = W.n, myI = window.__pelotonDebug ? window.__pelotonDebug.myI : -1;
+        const mine = myI >= 0 ? E.results(W).find((r) => r.i === myI) : null;
+        if (mine) {
+          if (!WD.run) newRun();
+          const pts = ptsFor(mine.pos, of);
+          WD.run.stages++; WD.run.points += pts; WD.run.last = n; if (!WD.run.first) WD.run.first = n; WD.run.places.push(mine.pos);
+          $('rNote').textContent += ' On the road: +' + pts + ' points; your run ' + WD.run.stages + (WD.run.stages === 1 ? ' stage, ' : ' stages, ') + WD.run.points + ' points, ' + (WD.run.points / WD.run.stages).toFixed(1) + ' a stage.';
+        }
+        if (RACE.host && WD.on) { logStage(n, W, sp).then(() => { WD.boardAt = 0; }); WD.stage = n + 1; WD.nextAt = wnow() + T('BREAK'); WD.racing = false; WD.note = ''; sayState(); keepReg(true); }
+        else { WD.racing = false; WD.note = ''; }
+        setTimeout(() => { if (WD.on && !worldShown() && window.__pelotonDebug && window.__pelotonDebug.shown === 'results') toRoad(); }, T('AFTER'));
+      }
       if (RACE.me < 0 && W) {   // a watcher's results: who won, never 'you'
         const res = E.results(W), win = res[0];
         $('rHead').textContent = W.ro.names[win.i] + ' won the stage';
@@ -234,12 +270,324 @@
     }
   });
 
+  /* ---------- THE WORLD: an endless road of stages, ridden in bunches (19 Dec 2026, David: 'What about the world option? Can
+     there be an ongoing game? People join at stages? … it is like a kind of peloton of stages. Where added stages are for the
+     leaders, players can see the next stage, and new players join the oldest stage. When there's not enough players, the
+     stages merge, are pruned … the run of stages, and points collected per stage, and average per stage. A live global
+     scoreboard -- behind the £1 entry')
+
+     THE ROAD: stages 1, 2, 3 … for ever, stage n the same course for everyone (keel's four in turn from River road, its
+     seed the world's and n's), short, 96 riders, each rider leading a team of their own and the computer riding the rest.
+     A BUNCH: a room of up to twelve riders riding the road stage after stage, half a minute between to see the results and
+     the next stage, its host (the room's lowest id) starting each by itself. Each bunch keeps a line in the world's
+     register, bunches:peloton, its stage, riders and next start, so every phone sees the road; a bunch nobody rides lapses.
+     RIDE THE WORLD asks the £1 ticket for open play, then joins the bunch furthest back on the road that has room (new
+     riders join the oldest stage); none with room, it starts a new bunch at that stage, or at stage 1 on an empty road.
+     MERGING: at its break, a bunch of three or fewer moves into another bunch about to start that has room for them all,
+     riding on from that bunch's stage. POINTS: a stage pays 100 for a win down to 1 for last (your share of the field you
+     beat); a run is the stages you ride in one visit; its points and its points a stage stand on today's board, folded
+     from the world's log, stages:peloton:<day>, one line a stage a bunch, written by its host. ---------- */
+  const WL = { REG: 'bunches:peloton', SEED: 0x5e1070, MAX: 12, FIELD: 2, SCALE: 0.65, BREAK: 30000, FIRST: 20000, FRESH: 45000, KEEP: 10000, SAY: 2000, MERGE: 3, CATCH: 60000, BOARD: 15000, AFTER: 9000 };
+  const FAST = { BREAK: 18000, FIRST: 12000, CATCH: 30000, AFTER: 5000 };   // a rig's clock (window.__pelotonWorldFast), never a player's
+  const T = (k) => (window.__pelotonWorldFast && FAST[k]) || WL[k];
+  const logOf = (day) => 'stages:peloton:' + day;
+  const kindOf = (n) => E.TOUR[(n - 1) % E.TOUR.length];
+  const idxOf = (n) => (n - 1) % E.TOUR.length;
+  const seedFor = (n) => (WL.SEED + Math.imul(n, 7919)) & 0x3fffffff;
+  const ptsFor = (pos, of) => Math.max(1, Math.round(100 * (of - pos + 1) / of));
+  const courseOf = (n) => E.buildCourse(kindOf(n), E.hash(seedFor(n), idxOf(n), 7) >>> 0, WL.SCALE);
+  const ordOf = (n) => { const v = n % 100; return n + (v >= 11 && v <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'); };
+  const clean = (v) => String(v || '').replace(/[~|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Rider';
+  const rid = () => Math.random().toString(36).slice(2, 10);
+  const WBEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
+  let wclock = null;
+  function wstamp(r) { const h = r && r.headers && r.headers.get('X-Pscale-Now'), q = (h || '').split('|').map((x) => x.trim()); if (q.length === 3 && !isNaN(Date.parse(q[0]))) wclock = { at: Date.parse(q[0]), here: Date.now() }; }
+  const wnow = () => (wclock ? wclock.at + (Date.now() - wclock.here) : window.GameCup && window.GameCup.now ? window.GameCup.now() : Date.now());
+  const wday = () => new Date(wnow()).toISOString().slice(0, 10);
+  function wget(name) { return fetch(WBEACH + '?block=' + encodeURIComponent(name), { cache: 'no-store', headers: { Accept: 'application/json' } }).then((r) => { wstamp(r); if (r.status === 404) return null; if (!r.ok) throw new Error('the beach answered ' + r.status); return r.json(); }); }
+  function wpost(body) { return fetch(WBEACH, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) }).then((r) => { wstamp(r); return r.json().catch(() => null).then((d) => ({ ok: r.ok && !(d && d.error), slot: d && d.slot, status: r.status })); }); }
+  const WD = { on: false, code: '', stage: 0, nextAt: 0, racing: false, host: false, run: null, reg: [], regAt: 0, board: [], boardAt: 0, slot: '', said: '', keptAt: 0, saidAt: 0, merged: 0, sort: 'points', note: '', shownStage: 0 };
+
+  /* the register: every bunch's slot, however deep the beach has nested it; a slot unwritten for 45 seconds is a bunch gone */
+  function regSlots(b) {
+    const out = [];
+    (function walk(node, path) {
+      if (!node || typeof node !== 'object') return;
+      Object.keys(node).forEach((k) => {
+        if (!/^[1-9]$/.test(k)) return;
+        const v = node[k], at = path + k;
+        if (v && typeof v === 'object' && typeof v['3'] === 'string' && (typeof v['7'] === 'string' || v._ === '')) out.push({ slot: at, e: v });
+        else if (v && typeof v === 'object') walk(v, at);
+      });
+    })(b, '');
+    return out;
+  }
+  const freshE = (e, t) => typeof e._ === 'string' && e._ !== '' && typeof e['7'] === 'string' && Math.abs(t - Date.parse(e['3'])) < WL.FRESH;
+  function bunchesOf(b) {
+    const t = wnow(), seen = {};
+    regSlots(b || {}).forEach((x) => {
+      const e = x.e; if (!freshE(e, t)) return;
+      const g = { code: e['7'], stage: Math.max(1, +e['6'] || 1), riders: Math.max(0, +e['4'] || 0), names: String(e['5'] || ''), racing: e['2'] === 'riding', nextAt: Date.parse(e['8']) || 0, age: t - Date.parse(e['3']), slot: x.slot };
+      if (!seen[g.code] || seen[g.code].age > g.age) seen[g.code] = g;
+    });
+    return Object.keys(seen).map((k) => seen[k]).sort((a, c) => a.stage - c.stage || a.nextAt - c.nextAt || (a.code < c.code ? -1 : 1));
+  }
+  function readReg() { WD.regAt = Date.now(); return wget(WL.REG).then((b) => { WD.reg = bunchesOf(b); return WD.reg; }, () => WD.reg); }
+  /* the bunch's own line, kept by its host: when what it says changes, and every ten seconds while it stands */
+  let regBusy = null;
+  function regLine() {
+    const ps = lobby.players(), n = WD.stage || 1, st = E.STAGES[kindOf(n)];
+    const words = 'Stage ' + n + ' · ' + st.name + ' · ' + ps.length + (ps.length === 1 ? ' rider' : ' riders') + ' · ' + (WD.racing ? 'riding it now' : 'starts ' + new Date(WD.nextAt || wnow()).toISOString().slice(11, 19) + 'Z');
+    return { _: words, 1: 'pool:peloton:' + WD.code, 2: WD.racing ? 'riding' : 'waiting', 3: new Date(wnow()).toISOString(), 4: String(ps.length), 5: ps.map((p) => clean(p.name)).slice(0, 6).join(', '), 6: String(n), 7: WD.code, 8: new Date(WD.nextAt || wnow()).toISOString() };
+  }
+  function keepReg(force) {
+    if (!WD.on || !WD.host || regBusy || !lobby.joined()) return;
+    const e = regLine(), say = JSON.stringify([e._.replace(/starts \S+/, ''), e[2], e[4], e[6], e[8]]);
+    if (!force && WD.slot && say === WD.said && Date.now() - WD.keptAt < WL.KEEP) return;
+    regBusy = (WD.slot ? Promise.resolve() : wget(WL.REG).then((b) => {
+      const all = regSlots(b || {}), t = wnow();
+      const own = all.filter((x) => x.e['7'] === WD.code).sort((a, c) => (Date.parse(c.e['3']) || 0) - (Date.parse(a.e['3']) || 0))[0];
+      const free = all.filter((x) => !freshE(x.e, t)).sort((a, c) => (Date.parse(a.e['3']) || 0) - (Date.parse(c.e['3']) || 0))[0];
+      WD.slot = own ? own.slot : free ? free.slot : '';
+    }, () => {})).then(() => (WD.slot ? wpost({ block: WL.REG, spindle: WD.slot, content: e }) : wpost({ block: WL.REG, append: true, content: e })))
+      .then((r) => { if (r && r.ok) { WD.said = say; WD.keptAt = Date.now(); if (!WD.slot && r.slot != null) WD.slot = String(r.slot); } else if (r && r.status === 404) WD.slot = ''; })
+      .catch(() => {}).then(() => { regBusy = null; });
+  }
+  function blankReg() {
+    const s = WD.slot, code = WD.code; WD.slot = ''; WD.said = '';
+    if (!s) return Promise.resolve();
+    return (regBusy || Promise.resolve()).then(() => wpost({ block: WL.REG, spindle: s, content: { _: '', 1: 'pool:peloton:' + code, 3: new Date(wnow()).toISOString() } })).catch(() => {});
+  }
+
+  /* ---------- in the bunch: its host starts each stage at its time, and says where the bunch is ---------- */
+  function sayState() { const h = room(); if (!h || !WD.host) return; try { h.send('pw', { s: WD.stage, at: WD.nextAt, r: WD.racing ? 1 : 0, c: WD.code }, { reliable: false }); } catch (e) { /* the room is changing */ } }
+  let heard = false;
+  function hearWorld() {
+    const h = room(); if (heard || !h || typeof h.on !== 'function') return; heard = true;
+    h.on('message', (m) => {
+      if (!m || !WD.on || !m.body) return;
+      if (m.kind === 'pw' && !WD.host && m.body.c === WD.code) { WD.stage = Math.max(1, +m.body.s || WD.stage || 1); WD.nextAt = +m.body.at || WD.nextAt; WD.racing = !!m.body.r; }
+      else if (m.kind === 'pw-go' && String(m.body.c || '') !== WD.code) moveTo(m.body);
+    });
+  }
+  function startStage() {
+    if (!opened || !TT || NET.round) return;
+    const me = lobby.me(), ids = lobby.players().slice().sort(byId).filter((p) => p.me || TT.has(p.id)).map((p) => p.id).slice(0, WL.MAX);
+    if (!ids.length || ids.indexOf(me) < 0) return;
+    const teams = {}; ids.forEach((id, i) => { teams[id] = i; });
+    const n = WD.stage || 1;
+    WD.racing = true; sayState(); keepReg(true);
+    NET.start({ ids, teams, idx: idxOf(n), field: WL.FIELD, scale: WL.SCALE, seed: seedFor(n), world: n });
+    if (!NET.round) { WD.racing = false; WD.nextAt = wnow() + T('FIRST'); }
+  }
+  function worldTick() {
+    if (!WD.on) return;
+    hearWorld();
+    if (lobby.joined()) {
+      const h = room() && room().host && room().host(); WD.host = !!(h && h.me);
+      const t = wnow();
+      if (WD.host) {
+        if (!WD.stage) WD.stage = 1;
+        if (!WD.nextAt) WD.nextAt = t + T('FIRST');
+        if (WD.racing && !NET.round && t > WD.nextAt + 12 * 60000) { WD.racing = false; WD.nextAt = t + T('FIRST'); }   // a race that never ended here: ride it again
+        if (!WD.racing && !NET.round && t >= WD.nextAt) startStage();
+        if (Date.now() - WD.saidAt > WL.SAY) { WD.saidAt = Date.now(); sayState(); }
+        keepReg();
+        if (!WD.racing && !NET.round) tryMerge(t);
+      }
+    }
+    if (worldShown()) { drawWorld(); if (Date.now() - WD.boardAt > T('BOARD')) readBoard(); if (Date.now() - WD.regAt > 8000) readReg().then(drawWorld); }
+  }
+  setInterval(worldTick, 1000);
+
+  /* MERGING: a bunch of three or fewer, at its break, moves into another bunch about to start that has room for them all
+     (the larger takes the smaller; between two the same size, the later code moves), the host telling its riders first */
+  function tryMerge(t) {
+    if (Date.now() - WD.merged < 20000) return;
+    const n = lobby.players().length; if (n > WL.MERGE || WD.nextAt - t < 3000) return;
+    if (Date.now() - WD.regAt > 3000) { readReg(); return; }   // a small bunch at its break reads the road every few seconds
+    const to = WD.reg.filter((b) => b.code !== WD.code && !b.racing && b.riders + n <= WL.MAX && b.nextAt - t > 5000 && b.nextAt - t < T('CATCH') && (b.riders > n || (b.riders === n && b.code < WD.code)))
+      .sort((a, c) => c.riders - a.riders || a.nextAt - c.nextAt)[0];
+    if (!to) return;
+    WD.merged = Date.now();
+    const go = { c: to.code, s: to.stage, at: to.nextAt };
+    try { room().send('pw-go', go, { reliable: true }); } catch (e) { /* they will find it on the road */ }
+    setTimeout(() => moveTo(go), 600);
+  }
+  function moveTo(b) {
+    if (!WD.on || !b || !b.c || String(b.c) === WD.code || NET.round) return;
+    if (WD.host) blankReg();
+    WD.code = String(b.c); WD.stage = Math.max(1, +b.s || WD.stage || 1); WD.nextAt = +b.at || WD.nextAt; WD.racing = false; WD.slot = ''; WD.said = ''; WD.merged = Date.now();
+    WD.note = 'Your bunch joined another: on to stage ' + WD.stage;
+    lobby.hide();
+    Promise.resolve(lobby.online(WD.code)).then(() => { lobby.hide(); if (lobby.tell) lobby.tell(); drawWorld(); });
+  }
+
+  /* ---------- in and out of the world ---------- */
+  function newRun() { WD.run = { id: rid(), stages: 0, points: 0, first: 0, last: 0, places: [] }; if (lobby.joined() && lobby.tell) lobby.tell(); }
+  function enterWorld() {
+    if (WD.on) { showWorld(); return; }
+    lobby.gate('join', () => pickBunch(), () => {});   // the £1 ticket for open play, complimentary while the beach's money is a test
+  }
+  function pickBunch() {
+    WD.on = true; WD.code = ''; WD.stage = 0; WD.nextAt = 0; WD.racing = false; WD.slot = ''; WD.said = ''; WD.note = 'Finding your place on the road…';
+    newRun(); lobby.hide(); showWorld();
+    readReg().then((bs) => {
+      const open = bs.filter((b) => b.riders < WL.MAX)[0];   // the bunch furthest back with room: new riders join the oldest stage
+      if (open) { WD.code = open.code; WD.stage = open.stage; WD.nextAt = open.nextAt; WD.racing = open.racing; WD.note = ''; }
+      else { WD.code = 'road-' + LB.code(); WD.stage = bs.length ? bs[0].stage : 1; WD.nextAt = wnow() + T('FIRST'); WD.racing = false; WD.note = bs.length ? 'Every bunch was full: yours starts beside the last' : 'The road was empty: yours starts it'; }
+      return lobby.online(WD.code);
+    }).then(() => { lobby.hide(); if (lobby.tell) lobby.tell(); drawWorld(); });
+  }
+  /* back to the road's screen once a stage is over: keel's own end of the round runs its course (its host keeps saying the
+     race for four seconds, so no phone still finishing is cut short, and keel's title is not drawn under it meanwhile) */
+  function toRoad() {
+    RACE = null; showRide(false);
+    if (NET.round) { LEFT.add(NET.round.r); if (!NET.round.host || !PG.hooks.over()) NET.quit(); }
+    showWorld();
+  }
+  function leaveWorld() {
+    if (!WD.on) return;
+    const was = WD.host; WD.on = false; WD.run = null;
+    if (was) blankReg();
+    hideWorld();
+    if (NET.round) quitRace();
+    RACE = null; showRide(false);
+    lobby.leave(); PG.toTitle();
+  }
+
+  /* ---------- the log and today's board ---------- */
+  /* the host's line for a stage its bunch rode: every rider's run, place and points, the run the id each phone says */
+  function logStage(n, W, sp) {
+    const of = W.n, byIdP = {}; lobby.players().forEach((p) => { byIdP[p.id] = p; });
+    const rows = [];
+    E.results(W).forEach((r) => {
+      const p = W.ro.hum[r.i]; if (p < 0 || !sp.ids[p]) return;
+      const id = sp.ids[p], pl = byIdP[id], name = clean((pl && pl.name) || (sp.humans[p] && sp.humans[p].name));
+      const run = (pl && pl.x && typeof pl.x.run === 'string' && /^[a-z0-9]{4,12}$/.test(pl.x.run)) ? pl.x.run : (pl && pl.me && WD.run ? WD.run.id : 'n-' + low(name).replace(/[^a-z0-9]+/g, '-'));
+      rows.push({ run, name, pos: r.pos, pts: ptsFor(r.pos, of) });
+    });
+    if (!rows.length) return Promise.resolve(null);
+    const words = 'Stage ' + n + ' · ' + E.STAGES[kindOf(n)].name + ' · ' + rows.map((x) => x.name + ' ' + ordOf(x.pos) + ' ' + x.pts).join(', ');
+    return wpost({ block: logOf(wday()), append: true, content: { _: words.slice(0, 600), 1: 'stage', 2: WD.code, 3: new Date(wnow()).toISOString(), 4: String(n), 5: kindOf(n), 6: rows.map((x) => [x.run, x.pos, x.pts, x.name].join('~')).join(' | ') } }).catch(() => null);
+  }
+  /* TODAY'S BOARD: the day's log folded by run, each stage of a bunch counted once: stages, points, points a stage */
+  function foldBoard(b) {
+    const runs = {};
+    (function walk(node) {
+      if (!node || typeof node !== 'object') return;
+      Object.keys(node).forEach((k) => {
+        const v = node[k]; if (!/^[1-9_]$/.test(k) || !v || typeof v !== 'object') return;
+        if (v['1'] === 'stage' && typeof v['6'] === 'string') {
+          const at = Date.parse(v['3']) || 0, key = String(v['2'] || '') + ':' + String(v['4'] || '');
+          v['6'].split(' | ').forEach((x) => {
+            const q = x.split('~'); if (q.length < 4) return;
+            const id = q[0], pos = +q[1], pts = Math.max(0, Math.min(100, +q[2] || 0));
+            const R = runs[id] || (runs[id] = { id, name: q.slice(3).join(' '), stages: 0, points: 0, best: 999, last: 0, seen: {} });
+            if (R.seen[key]) return; R.seen[key] = 1;
+            R.stages++; R.points += pts; if (pos > 0) R.best = Math.min(R.best, pos); if (at > R.last) R.last = at;
+          });
+        } else walk(v);
+      });
+    })(b);
+    return Object.keys(runs).map((k) => runs[k]);
+  }
+  function readBoard() { WD.boardAt = Date.now(); return wget(logOf(wday())).then((b) => { WD.board = foldBoard(b); drawWorld(); }, () => {}); }
+
+  /* ---------- THE WORLD'S SCREEN: your next stage and its profile, your bunch, your run, the road and today's board ---------- */
+  const wcss = document.createElement('style');
+  wcss.textContent = [
+    '#plWorld{position:fixed;inset:0;z-index:32;overflow:auto;background:rgba(12,14,18,.97);color:var(--ink);padding:max(12px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom));display:none}',
+    '#plWorld.on{display:block}',
+    '#plWorld .w{width:min(560px,100%);margin:0 auto;display:grid;gap:10px}',
+    '#plWorld .bar{display:flex;align-items:center;gap:8px}#plWorld .bar h2{flex:1;margin:0;font-size:30px;line-height:1}#plWorld .bar h2 em{font-style:normal;color:var(--accent)}',
+    '#plWorld .sm{height:40px;padding:0 13px;border-radius:999px;background:rgba(255,255,255,.1);font-size:16px}',
+    '#plWorld .hero{border:2px solid var(--accent);border-radius:18px;padding:12px;background:rgba(255,255,255,.04)}',
+    '#plWorld .k{color:var(--accent);font-weight:700;font-size:15px;letter-spacing:.04em;text-transform:uppercase}',
+    '#plWorld h3{margin:2px 0 4px;font-size:28px;line-height:1.05}',
+    '#plWorld .prof{display:block;width:100%;height:92px;margin:6px 0}',
+    '#plWorld .facts{color:var(--dim);font-size:16px}',
+    '#plWorld .when{display:flex;align-items:baseline;gap:10px;margin-top:6px}#plWorld .when b{font-size:34px;color:var(--accent);font-variant-numeric:tabular-nums}#plWorld .when span{color:var(--dim)}',
+    '#plWorld .run{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#plWorld .run div{background:rgba(255,255,255,.06);border-radius:12px;padding:6px 10px;color:var(--dim);font-size:14px}#plWorld .run b{display:block;color:var(--ink);font-size:24px}',
+    '#plWorld .lab{display:flex;justify-content:space-between;align-items:baseline;color:var(--dim);font-size:14px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;margin-top:4px}',
+    '#plWorld .lab button{height:32px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.08);font-size:14px;text-transform:none;letter-spacing:0}#plWorld .lab button.on{background:var(--accent);color:#141414}',
+    '#plWorld .road,#plWorld .board{list-style:none;margin:0;padding:0;display:grid;gap:4px}',
+    '#plWorld .road li,#plWorld .board li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.05);font-size:17px}',
+    '#plWorld .road li.me,#plWorld .board li.me{background:rgba(255,207,51,.16);outline:1px solid rgba(255,207,51,.55)}',
+    '#plWorld .road b,#plWorld .board b{font-variant-numeric:tabular-nums}#plWorld li em{font-style:normal;color:var(--dim);font-size:15px;font-variant-numeric:tabular-nums}',
+    '#plWorld .who{color:var(--dim);font-size:15px}',
+    '#plWorld .note{color:var(--accent);font-size:15px;min-height:1em}',
+    '#plWorld details{border-top:1px solid var(--line);padding:8px 0 0;color:var(--dim);font-size:16px}#plWorld details p{margin:6px 0}'
+  ].join('\n');
+  document.head.appendChild(wcss);
+  const wel = document.createElement('div'); wel.id = 'plWorld'; wel.setAttribute('role', 'dialog'); wel.setAttribute('aria-label', 'The world: an endless road of stages');
+  document.body.appendChild(wel);
+  wel.innerHTML = '<div class="w"><div class="bar"><h2>The <em>road</em></h2><button type="button" class="sm" data-w="x" aria-label="Leave the world">Leave ×</button></div>'
+    + '<p class="note" data-w="note"></p>'
+    + '<div class="hero"><div class="k" data-w="kick"></div><h3 data-w="name"></h3><canvas class="prof" data-w="prof" aria-label="The next stage\'s profile"></canvas><div class="facts" data-w="facts"></div><div class="when"><b data-w="when"></b><span data-w="whenw"></span></div><div class="who" data-w="who"></div></div>'
+    + '<div class="lab">Your run</div><div class="run"><div><b data-w="rs">0</b>stages</div><div><b data-w="rp">0</b>points</div><div><b data-w="ra">–</b>a stage</div></div>'
+    + '<div class="lab">The road <span data-w="roadn"></span></div><ol class="road" data-w="road"></ol>'
+    + '<div class="lab">Today <span><button type="button" data-w="points" class="on">Points</button> <button type="button" data-w="avg">Average</button></span></div><ol class="board" data-w="board"></ol>'
+    + '<details><summary>How the road works</summary><p>An endless road of stages, the same course at each stage for everyone: River road, Over the downs, Round the town and Up the col, then again. You ride in a bunch of up to twelve, each of you leading a team of your own, the computer riding the rest of the 96. A stage starts by itself; between stages, half a minute to see your result and the next stage.</p><p>New riders join the bunch furthest back on the road that has room, so the leaders are further along. A bunch of three or fewer joins another bunch about to start when there is room, riding on from its stage. A stage pays 100 for a win, down to 1 for last. Your run is the stages you ride on one visit; today\'s board shows every run of the day, by points or by points a stage (three stages or more). Riding the world asks the £1 ticket for open play, complimentary while the beach\'s money is a test.</p></details></div>';
+  const wq = (k) => wel.querySelector('[data-w="' + k + '"]');
+  const worldShown = () => wel.classList.contains('on');
+  function showWorld() { wel.classList.add('on'); WD.shownStage = 0; drawWorld(); if (Date.now() - WD.boardAt > 3000) readBoard(); if (Date.now() - WD.regAt > 3000) readReg().then(drawWorld); }
+  function hideWorld() { wel.classList.remove('on'); }
+  wel.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-w]') : null; if (!b) return;
+    const a = b.getAttribute('data-w');
+    if (a === 'x') leaveWorld();
+    else if (a === 'points' || a === 'avg') { WD.sort = a; wq('points').classList.toggle('on', a === 'points'); wq('avg').classList.toggle('on', a === 'avg'); drawWorld(); }
+  });
+  const gcolour = (g) => (g <= -25 ? '#3d7ccf' : g < 25 ? 'rgba(255,255,255,.2)' : g < 45 ? '#2fa34a' : g < 60 ? '#f2c12e' : g < 75 ? '#ef7d22' : g < 90 ? '#d7263d' : '#7a2b8f');
+  function drawProfile(cv, n) {
+    const c = courseOf(n), dpr = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth || 320, h = cv.clientHeight || 92;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+    const b0 = E.OFF, b1 = Math.max(b0 + 2, Math.min(c.nb - 1, E.bin(c, c.L))), els = [0];
+    for (let b = b0; b < b1; b++) els.push(els[els.length - 1] + (c.g[b] || 0) / 100);   // a bin is 10 m, its grade in tenths of a per cent
+    const lo = Math.min.apply(null, els), hi = Math.max(Math.max.apply(null, els), lo + 25), N = els.length;
+    const X = (i) => 2 + (w - 4) * i / (N - 1), Y = (v) => h - 4 - (h - 12) * (v - lo) / (hi - lo);
+    for (let i = 1; i < N; i++) { x.fillStyle = gcolour(c.g[b0 + i - 1] || 0); x.beginPath(); x.moveTo(X(i - 1), h); x.lineTo(X(i - 1), Y(els[i - 1])); x.lineTo(X(i), Y(els[i])); x.lineTo(X(i), h); x.closePath(); x.fill(); }
+    x.strokeStyle = '#f7f5ef'; x.lineWidth = 1.5; x.beginPath(); els.forEach((v, i) => { if (i) x.lineTo(X(i), Y(v)); else x.moveTo(X(i), Y(v)); }); x.stroke();
+    return c;
+  }
+  function mmss(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function drawWorld() {
+    if (!worldShown()) return;
+    const t = wnow(), n = WD.stage || 1, st = E.STAGES[kindOf(n)], ps = lobby.joined() ? lobby.players() : [];
+    wq('note').textContent = WD.note || '';
+    wq('kick').textContent = !WD.code ? 'The world' : 'Your bunch · ' + ps.length + (ps.length === 1 ? ' rider' : ' riders') + (WD.host ? ' · you set the pace' : '');
+    wq('name').textContent = 'Stage ' + n + ' · ' + st.name;
+    if (WD.shownStage !== n) { WD.shownStage = n; const c = drawProfile(wq('prof'), n); wq('facts').textContent = st.type + ' · ' + (c.L / 1e7).toFixed(1) + ' km' + (c.laps > 1 ? ' · ' + c.laps + ' laps' : '') + (c.climbs.length ? ' · ' + c.climbs.length + (c.climbs.length === 1 ? ' climb' : ' climbs') : '') + ' · ' + (st.fin === 'summit' ? 'a summit finish' : 'a sprint at the line'); }
+    const racing = WD.racing || !!NET.round;
+    wq('when').textContent = !WD.code ? '…' : racing ? 'Racing' : mmss((WD.nextAt || t) - t);
+    wq('whenw').textContent = !WD.code ? '' : racing ? (NET.round ? 'you are in it' : 'your bunch is riding it: you ride the next') : 'until it starts, by itself';
+    wq('who').textContent = ps.map((p) => p.name + (p.me ? ' (you)' : '')).join(', ');
+    const R = WD.run || { stages: 0, points: 0 };
+    wq('rs').textContent = R.stages; wq('rp').textContent = R.points; wq('ra').textContent = R.stages ? (R.points / R.stages).toFixed(1) : '–';
+    const road = (WD.reg || []).slice().sort((a, c) => c.stage - a.stage), mineIn = road.some((b) => b.code === WD.code);
+    if (!mineIn && WD.code) road.push({ code: WD.code, stage: n, riders: ps.length, racing: WD.racing, nextAt: WD.nextAt, mine: true });
+    road.sort((a, c) => c.stage - a.stage || (a.code < c.code ? -1 : 1));
+    wq('roadn').textContent = road.length ? road.length + (road.length === 1 ? ' bunch' : ' bunches') : '';
+    wq('road').innerHTML = road.slice(0, 12).map((b) => '<li class="' + (b.code === WD.code ? 'me' : '') + '"><b>' + b.stage + '</b><span>' + esc(E.STAGES[kindOf(b.stage)].name) + (b.code === WD.code ? ' · yours' : '') + '</span><em>' + b.riders + ' · ' + (b.racing ? 'riding' : mmss(b.nextAt - t)) + '</em></li>').join('');
+    const live = (r) => t - r.last < 10 * 60000;
+    let rows = (WD.board || []).slice();
+    if (WD.sort === 'avg') rows = rows.filter((r) => r.stages >= 3).sort((a, c) => c.points / c.stages - a.points / a.stages || c.stages - a.stages);
+    else rows.sort((a, c) => c.points - a.points || c.stages - a.stages);
+    const myId = WD.run && WD.run.id;
+    wq('board').innerHTML = rows.length ? rows.slice(0, 12).map((r, i) => '<li class="' + (r.id === myId ? 'me' : '') + '"><b>' + (i + 1) + '</b><span>' + esc(r.name) + (live(r) ? ' ●' : '') + '</span><em>' + r.stages + ' st · ' + r.points + ' pts · ' + (r.points / r.stages).toFixed(1) + '</em></li>').join('') : '<li><b>–</b><span>' + (WD.sort === 'avg' ? 'No run of three stages yet today' : 'No stages ridden yet today') + '</span><em></em></li>';
+  }
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
   /* ---------- the lobby ---------- */
   const lobby = LB.make({
     game: GAME, title: 'Peloton', thing: 'rider', play: 'Ride', max: MAX_ROOM,
     settings: SETTINGS, groups: teamsOf, pick: true, nameGroups: false, needReady: true, theme: THEME,
     inviteText: 'Ride Peloton with me: the same race, each of us on our own phone.',
+    mine: () => (WD.on && WD.run ? { run: WD.run.id } : undefined),   // the world: each phone's run, so its bunch's host logs its stages under it
     front: { into: frontBox, label: 'Ride online', small: 'with friends, each on your own phone', theme: THEME, extras: [
+      { label: 'Ride the world', small: 'an endless road, a live board', act: () => enterWorld() },
       { label: 'Ride alone', small: 'the tour, or one stage', act: () => { alone = !alone; menu.hidden = !alone; }, pressed: () => alone },
       { label: 'Cups', small: 'enter or make one', act: () => { if (CUP) CUP.list(); } }] },
     status: () => {
@@ -249,7 +597,7 @@
       return null;
     },
     onPlay: (c) => ride(c),
-    onPhase: (p) => { if (p === 'front') { RACE = null; showRide(false); } },
+    onPhase: (p) => { if (p === 'front') { RACE = null; showRide(false); if (WD.on) { WD.on = false; WD.run = null; hideWorld(); } } },
     onChange: () => { if (opened && lobby.name() !== PG.S.name) { PG.save('name', lobby.name().slice(0, 16)); const i = $('oName'); if (i) i.value = PG.S.name; } }
   });
 
@@ -260,6 +608,14 @@
     race: { courses: COURSES, lengths: [['full', 'full stage'], ['short', 'short stage']], field: RACE_FIELD, minutes: (course, length) => (MINUTES[course] || [8, 6])[length === 'short' ? 1 : 0] },
     onClose: () => { PG.toTitle(); } }) : null;
   window.PelotonSite.lobby = lobby; window.PelotonSite.cup = CUP;
+  window.PelotonSite.world = { enter: enterWorld, leave: leaveWorld, state: () => ({ on: WD.on, code: WD.code, stage: WD.stage, nextAt: WD.nextAt, racing: WD.racing, host: WD.host, run: WD.run ? Object.assign({}, WD.run) : null, board: (WD.board || []).map((r) => ({ id: r.id, name: r.name, stages: r.stages, points: r.points })), reg: WD.reg.slice() }), now: wnow };
+  /* a reload, or a link copied from the address bar, inside a bunch of the world lands back on the road in that bunch */
+  (function () {
+    const w = String(QS.get('with') || ''); if (!/^road-[a-z0-9-]+$/.test(w)) return;
+    WD.on = true; WD.code = w; WD.stage = 0; newRun(); WD.note = ''; lobby.hide(); showWorld();
+    readReg().then((bs) => { const b = bs.find((x) => x.code === w); if (b && !WD.stage) { WD.stage = b.stage; WD.nextAt = b.nextAt; WD.racing = b.racing; } drawWorld(); });
+    setTimeout(() => { lobby.hide(); if (lobby.tell) lobby.tell(); }, 1500);
+  })();
 
   /* Keep this ride stands only where Peloton's law names its board, its word PLACED ('board: PLACED, lowest first, best per
      player'), which is David's to choose: until then the plug would refuse the line, and the page said 'Kept' either way */
