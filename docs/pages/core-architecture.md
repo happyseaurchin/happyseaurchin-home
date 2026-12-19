@@ -1,0 +1,21 @@
+# `core-architecture.html`
+
+Core architecture (19 Dec 2026, lane core-architecture.1, at David's word: "Should we revise the core architecture of the beach given we have moved on with things since it was first established? Should settings be keyed for example? Shall we cut instructions from content? Make use of mirrors rather than star jumps?"), at `/core-architecture`: the crafted page of `spine:core-architecture`, a proposal (`function:core-architecture`, 'mode: document', 'phase: proposal'; `/proposal/core-architecture` its plain page; its room `pool:core-architecture`; answers in `core-architecture:<handle>`), carried on thread:227. The family stands under weft's key.
+
+**What it is.** Five steps down the spine's 1, each with an instrument beside it:
+
+1. What stands (`1`): *The survey*, the five first blocks that keep words where their values go (settings, tide, the notice's 6.1, worlds, a room's declaration), each as it stands and as proposed, the value bare and its words in the law; the audit's counts beneath. The decision `1.8`, GO, NOT YET or CHANGE: revise the core by stages.
+2. Settings keyed by address (`1.1`): *The door's lamp*, how the door finds the births cap by name today (first match wins, an old line at 3.1 can shadow 8.1) and by address as proposed. Two decisions as tabs over one panel and one box (`ways:proposal` 1.113): `1.18` ADDRESS, NAME or NOT YET; `1.138` GO, NOT YET or CHANGE, a person's settings read from settings:<handle> instead of shell:<handle> 5.
+3. Instructions out of content (`1.11`): *Write a value*, settings 1.1 as it stands (the words stand where the value goes) and as proposed (the words once, in the law). The decision `1.118`, GO, NOT YET or CHANGE.
+4. Mirrors rather than star jumps (`1.111`): *Flap or tracing*, shelf 4 of animations with its nine older tiles in a hidden directory (a write at the node leaves 43 of 52, faults 12 and 13) or in a mirror (52 stay). The decision `1.1118`, GO, NOT YET or CHANGE.
+5. The build, stage by stage (`1.1111`): *Reader first*, what the door hears through stage one in either order (block first leaves the caps off and the bus quiet). A comment point.
+
+**Its look**: a draughtsman's lightbox. The band is the beach's settings as a backlit gridded sheet, a column for each of its nine positions; the words for each knob lift out of their squares into the law, function:settings, a key in the margin keyed to the same addresses; the values stand bare; the door's lamp goes straight to 8.1; a tracing of one person's own settings registers over the sheet on its crosshairs, their light at 9.2. *Replay* draws it again; under reduced motion it stands complete. Big Shoulders Stencil Display, Instrument Sans, JetBrains Mono; cyan for values, amber for the law, lime for the door, magenta for a second hand, kraft for a hidden directory.
+
+**Wiring**, as `ways:proposal` 1.11 says, after `ticket-choices.html`: `data-proposal`, canonical, description, `og:image` `/animations/core-architecture.jpg`, `/theme.js`, voice.js, `/threads.js`; the spine's words carried in the page and repainted only where the beach's differ (`data-sp`, `data-dec`); an In short line above each step and the full words behind the site's switch; one text entry a step, each said through `beachVoice.say` into the reader's own `core-architecture:<handle>`; answers read back through `/api/mirrors?family=core-architecture`; drafts kept and dictation offered; Where it stands, Talk (`pool:core-architecture`) and the two lines to copy; `#create-your-own`. The band reads the beach's `settings` for its numbers, by address and tolerant of a 'word=' in front. `window.__cad` gives the spine and mirrors the page holds. The page's drawings never write to the beach.
+
+**The still** is `animations/core-architecture.jpg`, from `?share` at 1200 by 630 with motion off: the title, one line, and the lightbox in its end state (100,896 bytes, sha256 `ac45eb36…a4c2`).
+
+**Checked** before it was handed over: headless at 1280 light and 390 dark, motion on and reduced, every instrument played, no script error and no sideways scroll; `scripts/check-two-layers.mjs /core-architecture /proposal/core-architecture` 4 of 4 passed with no write reaching the beach; `proposal_form.py live core-architecture` WELL FORMED.
+
+The page: 139,791 bytes, sha256 `d71d0017…82b9`.
