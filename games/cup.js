@@ -376,6 +376,9 @@
 
   /* ---------- the page ---------- */
   var CSS = [
+    /* the lobby's own colours as the page's defaults, so a game that names no theme still gets a solid page (19 Dec 2026,
+       lane octopus-carry.1: Octopus and Carry took cups with none, and the page drew see-through); a theme overrides them */
+    '.cup{--lb-bg:rgba(11,17,32,.97);--lb-ink:#eef2fb;--lb-mute:#a9b6d6;--lb-line:rgba(169,182,214,.24);--lb-chip:rgba(255,255,255,.06);--lb-accent:#ffcf7a;--lb-on:#1d1404;--lb-disp:"Josefin Sans",Inter,system-ui,sans-serif;--lb-font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}',
     '.cup{position:fixed;inset:0;z-index:35;display:flex;flex-direction:column;gap:9px;overflow-y:auto;box-sizing:border-box;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(var(--lb-bg),var(--lb-bg)),var(--cup-solid,#0b1220);color:var(--lb-ink);font:15px/1.35 var(--lb-font);-webkit-user-select:none;user-select:none}',
     '.cup.cup-off{display:none}',
     '@media (max-width:759px){.cup{padding-left:max(30px,env(safe-area-inset-left))}}',

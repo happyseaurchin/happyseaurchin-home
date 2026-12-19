@@ -36,6 +36,7 @@ const VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
 const PLUG = 'https://beach.happyseaurchin.com/button/game.js';
 const ROOM = 'https://beach.happyseaurchin.com/button/room.js';   // the room plug: own phones, played live (ways:game-plug 2)
 const LOBBY = '/games/lobby.js';   // the site's three phases, online, invite, play (games-lobby-js.md), loaded as /games/world.js is
+const CUPJS = '/games/cup.js';   // a cup: register, link, play (games-cup-js.md), after the lobby, as Football's and Riposte's (19 Dec 2026, at David's 'go ahead with the cups now')
 const LANE = 'arcade-games.1', LANE2 = 'octopus-carry.1';
 const WORD = 'Please add these games too', WORD2 = 'put these games up online. Make sure they\'re plugged in properly with multiplayer and scalability';
 
@@ -125,6 +126,7 @@ const SHEET = `<div id="boardSheet" class="panel off" role="dialog" aria-label="
 <script src="${PLUG}" data-game="${GAME}"></script>
 <script src="${ROOM}" data-game="${GAME}"></script>
 <script src="${LOBBY}"></script>
+<script src="${CUPJS}"></script>
 `;
 const CHANGES = [
   ['the Google Fonts lines, as the two faces inline',
