@@ -1895,6 +1895,8 @@
       'border-radius:4px;padding:5px 8px;color:var(--foam);font-family:var(--mono);font-size:12px}' +
     '.dd__menu .dd__ask button{width:auto}' +
     '.dd__lab{font-family:var(--mono);font-size:10.5px;letter-spacing:0.1em;color:var(--vapour-dim);padding:6px 8px 2px}' +
+    /* a members' door laid out by rung: the next rung's pages, shown as what it would open, never links */
+    '.dd__next{font-family:var(--body);font-size:15px;line-height:1.4;padding:5px 8px;color:var(--vapour-dim);opacity:0.75;cursor:default}' +
     /* the view, first in options: three small choices on one line, the one in force filled */
     '.dd__view{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:0 2px 7px;margin-bottom:4px;border-bottom:1px solid var(--line)}' +
     '.dd__view .dd__lab{padding:6px 6px 4px 6px}' +
@@ -3145,9 +3147,16 @@
      * beyond so a stranger's go reads it too, the menu showing what each is up to its first colon: a page joins the door
      * with one line there and no code. Until that stands, or where it cannot be read whole, the page's own list. A place on
      * another site is marked ↗, so a link that leads out says so before the tap. Read when the menu first opens, as the
-     * site's list is. */
+     * site's list is.
+     * BY RUNG (19 Dec 2026, lane salt-tools.2; spine:salt-tools 1.1111 and 1.11111, David's GO at salt-tools:happyseaurchin
+     * 1.111118, thread:16.31): a lighthouse may lay its doors out rung by rung, as SALT's does, the course's own shape
+     * (spine:salt-tools 1.14): a taste at 8.1, each next rung at the one before's 1, every rung's pages at its 2 to 9 in the
+     * same one-line shape, and each rung's own line '<its name> — <what it asks>'. The page says the rung its reader stands
+     * on (cfg.door.rung, a number or a function asked each time the menu opens, plex 0 where it says nothing), and go shows
+     * that rung and the rungs below it, a page standing at several shown once, at the highest, in that rung's words, then
+     * the next rung's pages, dimmed and not links, as what it would open. A flat lighthouse reads as before. */
     if (cfg.door){
-      var DOOR_LIST = (cfg.door.pages || []).slice(), doorAsked = false;
+      var DOOR_LIST = (cfg.door.pages || []).slice(), DOOR_RUNGS = null, doorAsked = false;
       s.title = (cfg.door.name ? cfg.door.name + '’s' : 'this door’s') + ' own pages';
       var doorSite = function(addr){ try { return new URL(addr, location.href).hostname.replace(/^www\./, ''); } catch(e){ return ''; } };
       var doorHere = function(addr){
@@ -3156,25 +3165,82 @@
           return cfg.here ? seg === cfg.here : (u.host === location.host && u.pathname === location.pathname);
         } catch(e){ return false; }
       };
-      var paintDoor = function(){
-        menu.textContent = '';
-        DOOR_LIST.forEach(function(p){
-          var out = !!cfg.door.site && doorSite(p[0]) !== cfg.door.site;
-          door(p[1] + (out ? ' ↗' : ''), p[0], !out && doorHere(p[0]));
-          if (menu.lastChild && (p[2] || out)) menu.lastChild.title = (p[2] || '') + (out ? (p[2] ? ' — ' : '') + 'on ' + doorSite(p[0]) : '');
+      var doorRung = function(){
+        var n = 0;
+        try { n = typeof cfg.door.rung === 'function' ? cfg.door.rung() : cfg.door.rung; } catch(e){}
+        n = Math.floor(Number(n));
+        return n > 0 ? n : 0;
+      };
+      var doorPlace = function(p){
+        var out = !!cfg.door.site && doorSite(p[0]) !== cfg.door.site;
+        door(p[1] + (out ? ' ↗' : ''), p[0], !out && doorHere(p[0]));
+        if (menu.lastChild && (p[2] || out)) menu.lastChild.title = (p[2] || '') + (out ? (p[2] ? ' — ' : '') + 'on ' + doorSite(p[0]) : '');
+      };
+      var doorLab = function(r, next){
+        var l = document.createElement('div');
+        l.className = 'dd__lab'; l.textContent = r.name + (next ? ' · next' : '');
+        if (r.words && r.words !== r.name) l.title = r.words;
+        menu.appendChild(l);
+      };
+      var paintRungs = function(){
+        var at = Math.min(doorRung(), DOOR_RUNGS.length - 1), top = {}, i;
+        for (i = 0; i <= at; i++) DOOR_RUNGS[i].pages.forEach(function(p){ top[p[0]] = i; });
+        for (i = 0; i <= at; i++){
+          var seen = {}, mine = DOOR_RUNGS[i].pages.filter(function(p){
+            var keep = top[p[0]] === i && !seen[p[0]]; seen[p[0]] = true; return keep;
+          });
+          if (!mine.length) continue;
+          doorLab(DOOR_RUNGS[i]);
+          mine.forEach(doorPlace);
+        }
+        var nx = DOOR_RUNGS[at + 1];
+        if (!nx || !nx.pages.length) return;
+        rule();
+        doorLab(nx, true);
+        nx.pages.forEach(function(p){
+          var t = document.createElement('span');
+          t.className = 'dd__next'; t.textContent = p[1];
+          t.title = (p[2] || p[1]) + ' — opens at ' + nx.name;
+          menu.appendChild(t);
         });
       };
+      var paintDoor = function(){
+        menu.textContent = '';
+        if (DOOR_RUNGS){ paintRungs(); return; }
+        DOOR_LIST.forEach(doorPlace);
+      };
+      var DOOR_LINE = /^(https?:\/\/\S+)\s+—\s+(\S[\s\S]*)$/;
+      var lineOf = function(e){ return typeof e === 'string' ? e.trim() : (e && typeof e === 'object' && typeof e._ === 'string' ? e._.trim() : ''); };
+      var placeOf = function(t){ var m = DOOR_LINE.exec(t); return m ? [m[1], m[2].split(/:\s/)[0].trim(), m[2].trim()] : null; };
+      /* the lighthouse's doors as { list } or { rungs }, or null where they do not read whole */
       var fromLighthouse = function(b){
-        var eight = b && typeof b === 'object' ? b['8'] : null, out = [];
+        var eight = b && typeof b === 'object' ? b['8'] : null, out = [], k, t, p;
         if (!eight || typeof eight !== 'object') return null;
-        for (var k = 1; k <= 9; k++){
-          var e = eight[String(k)], t = typeof e === 'string' ? e : (e && typeof e._ === 'string' ? e._ : '');
-          if (!t) continue;
-          var m = /^(https?:\/\/\S+)\s+—\s+(\S[\s\S]*)$/.exec(t.trim());
-          if (!m) return null;
-          out.push([m[1], m[2].split(/:\s/)[0].trim(), m[2].trim()]);
+        var first = lineOf(eight['1']);
+        if (first && !DOOR_LINE.test(first)){
+          var rungs = [], node = eight['1'];
+          while (node && rungs.length < 9){
+            var words = lineOf(node), pages = [];
+            if (typeof node === 'object') for (k = 2; k <= 9; k++){
+              t = lineOf(node[String(k)]);
+              if (!t) continue;
+              p = placeOf(t);
+              if (!p) return null;
+              pages.push(p);
+            }
+            rungs.push({ name: words.split(/\s+—\s+/)[0].trim() || 'plex ' + rungs.length, words: words, pages: pages });
+            node = typeof node === 'object' ? node['1'] : null;
+          }
+          return rungs[0].pages.length ? { rungs: rungs } : null;
         }
-        return out.length ? out : null;
+        for (k = 1; k <= 9; k++){
+          t = lineOf(eight[String(k)]);
+          if (!t) continue;
+          p = placeOf(t);
+          if (!p) return null;
+          out.push(p);
+        }
+        return out.length ? { list: out } : null;
       };
       var fitDoor = function(){ menu.style.maxHeight = Math.max(180, window.innerHeight - menu.getBoundingClientRect().top - 12) + 'px'; };
       paintDoor();
@@ -3182,12 +3248,18 @@
       window.addEventListener('resize', function(){ if (d.open) fitDoor(); });
       d.addEventListener('toggle', function(){
         if (!d.open) return;
+        if (DOOR_RUNGS) paintDoor();   /* the reader may have keyed in since it last opened */
         fitDoor();
         if (doorAsked || !cfg.door.beach) return;
         doorAsked = true;
         fetch(String(cfg.door.beach).replace(/\/+$/, '') + '/.well-known/pscale-beach?block=lighthouse', { headers: { Accept: 'application/json' }, cache: 'no-store' })
           .then(function(r){ return r.ok ? r.json() : null; })
-          .then(function(b){ var got = fromLighthouse(b); if (got){ DOOR_LIST = got; paintDoor(); fitDoor(); } })
+          .then(function(b){
+            var got = fromLighthouse(b);
+            if (!got) return;
+            if (got.rungs) DOOR_RUNGS = got.rungs; else { DOOR_LIST = got.list; DOOR_RUNGS = null; }
+            paintDoor(); fitDoor();
+          })
           .catch(function(){});
       });
       mount.appendChild(d);
