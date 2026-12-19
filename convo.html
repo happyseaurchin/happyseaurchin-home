@@ -301,6 +301,16 @@
   .kc-row{display:flex;align-items:center;gap:12px}
   .kc-row .cap,.kc-row .kc-key{flex:1;min-width:0}
   .kc-copy{flex:none;min-height:44px;min-width:76px;border-radius:12px;border:1px solid rgba(var(--liquid-rgb),0.7);background:rgba(var(--liquid-rgb),0.12);color:var(--foam);font-family:var(--display);font-weight:700;font-size:15px;padding:6px 14px}
+  /* AT A DOOR (THE DOOR, in the script): the door's mark beside the recording light, its way in as a link, and what would
+     reach beyond the door's beach stood down, whatever the script later shows */
+  .bar .door-mark{width:20px;height:20px;flex:none;fill:none;stroke:var(--foam);stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+  .bar .door-mark__z{fill:#ff9d47;stroke:none}
+  :root[data-theme="light"] .bar .door-mark__z{fill:#d9661f}
+  .door-go{display:flex;align-items:center;justify-content:center;text-decoration:none}
+  .door-alt{text-align:center;color:var(--liquid)}
+  html[data-door] #copy, html[data-door] #share, html[data-door] #ai-card > .cap, html[data-door] #c-foot,
+  html[data-door] #deep details[data-k="invite"], html[data-door] #deep details[data-k="law"], html[data-door] #deep details[data-k="cost"],
+  html[data-door] .set-sec:has(#sum-k), html[data-door] .set-sec:has(#shell-k){display:none !important}
   .key-in{width:100%;min-height:46px;border-radius:10px;border:1px solid var(--line-strong);background:rgba(var(--well-rgb),0.6);color:var(--foam);font-family:var(--mono);font-size:16px;padding:8px 12px}
 </style>
 </head>
@@ -454,6 +464,16 @@
     </div>
   </div>
 </div>
+<div class="sheet-back hidden" id="door-back">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="door-k">
+    <div class="sheet-head"><span id="door-k">convo</span><button type="button" id="door-x" aria-label="close">✕</button></div>
+    <div class="sheet-body">
+      <p class="cap" id="door-says"></p>
+      <a class="jgo door-go" id="door-go" href="#"></a>
+      <a class="cap door-alt" id="door-alt" href="#"></a>
+    </div>
+  </div>
+</div>
 <div class="keycard hidden" id="keycard" role="region" aria-label="this talk’s key">
   <div class="kc-top"><span class="cap">this talk’s key</span><button type="button" id="kc-x" aria-label="close: the key is kept">✕</button></div>
   <b class="kc-key" id="kc-key"></b>
@@ -500,7 +520,22 @@
  * ───────────────────────────────────────────────────────────────────────────── */
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const BEACH = 'https://beach.happyseaurchin.com', WIRE = BEACH + '/.well-known/pscale-beach';
+/* THE DOOR (19 Dec 2026, lane salt-tools.2, thread:16.31; David: 'Save it for Plex 1. Convo shouldn't be available to Plex
+   0!', after asking whether a community's tools could wear its own look while reading the beach, as the String does at
+   SALT's door). Served by /api/convo at a community's own door (<html data-door>, SALT's at www.bringingtheflavour.com/convo,
+   the door's beach's voice in the head), Convo records onto that community's own members' beach, as the String does at
+   its door, and is a crystal's tool there: before the button records or a talk is joined, the reader is a member keyed in
+   on the door's beach whose month runs (its /api/month; a keeper's always; where the beach keeps no month, the pass alone),
+   and anyone else is shown the way in, nothing written. Deleting a talk or withdrawing one's words asks only the pass. At
+   a door, what would reach beyond the door's beach stands down: the minute's summaries on this site's key, the keys kept
+   in a shell on the open beach, the block and the images (both read the open beach), and the invitation to an AI (an AI
+   reads a members' beach only as a member). The open Convo, with no door, is as it was. */
+const DOORS = { salt: { name: 'SALT', beach: 'https://beach.bringingtheflavour.com', home: 'https://www.bringingtheflavour.com/convo',
+  front: 'https://www.bringingtheflavour.com/', string: 'https://www.bringingtheflavour.com/string', app: 'https://www.bringingtheflavour.com/app',
+  price: '£1 a month' } };
+const DOOR = DOORS[document.documentElement.getAttribute('data-door') || ''] || null;
+const BEACH = DOOR ? DOOR.beach : 'https://beach.happyseaurchin.com', WIRE = BEACH + '/.well-known/pscale-beach';
+const WHERE = DOOR ? DOOR.home.replace(/^https?:\/\//, '') : 'happyseaurchin.com/convo';   // where a talk says it was written
 const MODEL = { free: 'claude-haiku-5-5', better: 'claude-opus-5-5' };
 const PRICE = { 'claude-haiku-5-5': [0.10, 0.50], 'claude-opus-5-5': [4, 20] };   // US$ a million tokens, in and out
 const SCRIBE_HOUR = 0.22;                                                         // US$ an hour of audio, Scribe v3 Live
@@ -556,6 +591,7 @@ const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return
 async function read(block, spindle){
   const r = await fetch(WIRE + '?block=' + encodeURIComponent(block) + (spindle ? '&spindle=' + encodeURIComponent(spindle) : ''), { cache: 'no-store', headers: { Accept: 'application/json' } });
   if (r.status === 404) return null;
+  if (r.status === 401 && DOOR){ doorSheet('in'); throw new Error(DOOR.name + '’s talks are its members’'); }
   if (!r.ok) throw new Error('the beach answered ' + r.status);
   return r.json();
 }
@@ -689,7 +725,7 @@ let KEY = '';            // the talk's own key, in this page's memory alone
 let OWNKEY = '';         // in a talk where each keeps their own words, this phone's own voice's key, in memory alone
 let MODE = 'new';        // new · own · watch
 let QUALITY = store.get('convo:quality') === 'better' ? 'better' : 'free';
-let SUMS = store.get(SUMKEY) === 'on';   // off: no model runs here and the stack carries the words alone; on: the minute summaries, a test
+let SUMS = !DOOR && store.get(SUMKEY) === 'on';   // off: no model runs here and the stack carries the words alone; on: the minute summaries, a test
 let REC = false, EAR = null, SEQ = 0, MERGED = {}, SESSIONMAP = {}, AUDIO_SINCE = 0;
 let READY = Promise.resolve();   // the talk standing on the beach: founded alongside the ear's first words, never before them
 
@@ -700,7 +736,7 @@ function blankSums(){ return { talk: '', beats: {}, minutes: {}, people: {}, cos
 const own = () => MODE === 'own' && T && T.founded;
 /* the summaries are a test this device switches on, and never run in a talk whose words are each speaker's own: a
    summary would keep what a speaker withdraws */
-function sumsFor(){ SUMS = store.get(SUMKEY) === 'on' && !(T && T.own); }
+function sumsFor(){ SUMS = !DOOR && store.get(SUMKEY) === 'on' && !(T && T.own); }
 /* this phone's own voice, in a talk where each keeps their own words */
 const mineOwn = id => !!(T && T.own && id === T.phone);
 
@@ -762,13 +798,13 @@ function spineText(){
   if (oneTalk()) return 'SPINE — the talk “' + T.words + '”, a convo: a talk among people written onto the beach as it is said, on the clock. ' +
     'Content-free at floor 10, as every family on the clock is. The talk itself is ' + T.fam + ', every line at the second it was said' +
     (T.own ? ', which in this talk holds none of the words: each voice’s words stand in its own mirror, ' + T.fam + ':voice-<id>, latched to its speaker’s own key' : '') +
-    '; a mind invited to listen keeps its own reading in its own mirror, ' + T.fam + ':<its handle>, on the same clock; the law is function:convo. Begun ' + dayWords(T.startMs) + ', ' + utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '), at happyseaurchin.com/convo.';
+    '; a mind invited to listen keeps its own reading in its own mirror, ' + T.fam + ':<its handle>, on the same clock; the law is function:convo. Begun ' + dayWords(T.startMs) + ', ' + utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '), at ' + WHERE + '.';
   return 'SPINE — the talk “' + T.words + '”, a convo: a talk among people written onto the beach as it is said, on the clock. ' +
     'Content-free at floor 10, as every family on the clock is: time has no holder, so no beat is voiced here. Each voice’s words stand in ' +
     'its own mirror, ' + T.fam + ':voice-<id>, at the instant each was said, to the second (the beat’s ten digits, then the minute, the breath ' +
     'and the second); a mind invited to listen keeps its own observations in its own mirror, ' + T.fam + ':<its handle>, on the same clock. ' +
     (T.own ? 'In this talk each voice’s words are its speaker’s own, latched to their own key, and no block holds a copy of them: stack:' + T.fam + ' says where they stand (function:' + T.fam + ' 5). ' :
-      'The newest words, at the clock’s own widths, stand in stack:' + T.fam + '. ') + 'Begun ' + dayWords(T.startMs) + ', ' + utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '), at happyseaurchin.com/convo.';
+      'The newest words, at the clock’s own widths, stand in stack:' + T.fam + '. ') + 'Begun ' + dayWords(T.startMs) + ', ' + utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '), at ' + WHERE + '.';
 }
 function engineName(q){ return (q || QUALITY) === 'better' ? 'ElevenLabs Scribe v3 Live' : 'the recording device’s own speech recognition'; }
 function heardBy(q){ return (q || QUALITY) === 'better' ? 'ElevenLabs Scribe v3 Live, the voices told apart by the engine and named at the table' : 'the recording device’s own speech recognition (Chrome may send the audio to Google; Safari hears mostly on the device), one voice, the room, its speakers not told apart'; }
@@ -779,7 +815,7 @@ function lawTree(){
   const state = REC ? 'recording since ' + utc(T.resumedAt || T.startMs) + ' UTC' : remoteLive() ? 'recording since ' + utc(remoteSince()) + ' UTC, on another phone' :
     T.pausedAt ? 'paused since ' + utc(T.pausedAt) + ' UTC, ' + dayWords(T.pausedAt) : 'founded, not yet heard';
   if (T.own) return {
-    _: 'THE LAW OF THE TALK “' + T.words + '” — a convo, begun ' + dayWords(T.startMs) + ' at ' + utc(T.startMs) + ' UTC at happyseaurchin.com/convo, its words each speaker’s own. Its family is ' + T.fam +
+    _: 'THE LAW OF THE TALK “' + T.words + '” — a convo, begun ' + dayWords(T.startMs) + ' at ' + utc(T.startMs) + ' UTC at ' + WHERE + ', its words each speaker’s own. Its family is ' + T.fam +
       ': the spine spine:' + T.fam + ', each voice’s mirror ' + T.fam + ':voice-<id>, and its stack, stack:' + T.fam + ', which in this talk holds no words, only where they stand (5). ' +
       'It mounts function:convo, the law of every convo: read that for how a mind listens, keeps its own observations and answers when asked. Here, 1 the voices, 2 how it is heard, 3 its state, 4 its phones, 5 whose words.',
     1: 'THE VOICES — ' + (voices ? voices + '.' : 'none heard yet.') + ' A voice’s mirror is its speaker’s own, written by their own phone and latched to their own key; a listener’s mirror is its own.',
@@ -791,7 +827,7 @@ function lawTree(){
       'The talk’s key holds the talk’s own blocks: its spine, this law, its stack and its call blocks. Deleting the talk takes those and the deleting phone’s own words; every other phone takes its own words off when it finds the talk gone.'
   };
   return {
-    _: 'THE LAW OF THE TALK “' + T.words + '” — a convo, begun ' + dayWords(T.startMs) + ' at ' + utc(T.startMs) + ' UTC at happyseaurchin.com/convo. Its family is ' + T.fam +
+    _: 'THE LAW OF THE TALK “' + T.words + '” — a convo, begun ' + dayWords(T.startMs) + ' at ' + utc(T.startMs) + ' UTC at ' + WHERE + '. Its family is ' + T.fam +
       ': the spine spine:' + T.fam + ', each voice’s mirror ' + T.fam + ':voice-<id>, and its stack, stack:' + T.fam + ', which is read whole in one call. ' +
       'It mounts function:convo, the law of every convo: read that for how a mind listens, keeps its own observations and answers when asked. Here, 1 the voices, 2 how it is heard, 3 its state, 4 its phones.',
     1: 'THE VOICES — ' + (voices ? voices + '.' : 'none heard yet.') + ' A voice’s mirror is written by the recorder, latched to the talk’s own key; a listener’s mirror is its own.',
@@ -818,7 +854,7 @@ function talkRoot(){
     T.pausedAt ? 'paused since ' + utc(T.pausedAt) + ' UTC, ' + dayWords(T.pausedAt) : 'founded, not yet heard';
   const newest = LINES.filter(l => !l.withdrawn).reduce((m, l) => Math.max(m, l.ms), 0);
   const phones = phonesLaw().replace(/^THE PHONES — /, 'Phones: ');
-  const head = 'TALK — “' + T.words + '”, a convo begun ' + dayWords(T.startMs) + ' at ' + utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + ') at happyseaurchin.com/convo; ' +
+  const head = 'TALK — “' + T.words + '”, a convo begun ' + dayWords(T.startMs) + ' at ' + utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + ') at ' + WHERE + '; ' +
     state + (newest ? '; its newest words in the beat ' + beatOf(newest) : '') + '. ';
   const tail = ' Its law is function:convo, the law of every talk. A mind invited to listen keeps its own reading in its own mirror, ' + T.fam + ':<its handle>, on the same clock.';
   if (T.own){
@@ -997,7 +1033,7 @@ async function foundTalk(){
 function mirrorIntro(id){
   const p = personOf(id);
   return 'MIRROR — ' + (id === 'room' ? 'the room’s voice, its speakers not told apart' : 'voice-' + id + (T.voices[id] && T.voices[id].label ? ', ' + p.label : '')) +
-    ', in the talk “' + T.words + '”: each line a turn at the instant it was said, written by the recorder at happyseaurchin.com/convo as it heard it. Who the voice is stands in the talk’s law.';
+    ', in the talk “' + T.words + '”: each line a turn at the instant it was said, written by the recorder at ' + WHERE + ' as it heard it. Who the voice is stands in the talk’s law.';
 }
 async function ensureMirror(id){
   const v = T.voices[id];
@@ -1220,7 +1256,7 @@ function stackTree(now){
   const newest = LINES.reduce((m, l) => Math.max(m, l.ms), 0);
   if (T.own) return ownStack(now, live, endMs, ppl, newest);
   const root = {
-    _: 'STACK — the talk “' + T.words + '” (the family ' + T.fam + '), written at happyseaurchin.com/convo as it is said; begun ' + dayWords(T.startMs) + ', ' +
+    _: 'STACK — the talk “' + T.words + '” (the family ' + T.fam + '), written at ' + WHERE + ' as it is said; begun ' + dayWords(T.startMs) + ', ' +
       utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '); ' + (live ? 'recording now, this written ' + utc(now, 8) + ' UTC' : remoteLive() ? 'recording on another phone, this written ' + utc(now, 8) + ' UTC' : T.pausedAt ? 'paused since ' + utc(T.pausedAt, 8) + ' UTC' : 'founded, not yet heard') +
       (newest ? ', its newest words heard ' + utc(newest, 8) + ' UTC' : ', nothing heard yet') + '. Read it whole in one call. 1 is the dialogue, every voice together; ' +
       (ppl.length ? ppl.map((p, i) => (i + 2) + ' ' + p.label).join(', ') + (ppl.length === 1 ? ' is the voice' : ' are the voices') + ' one by one' : '2 to 9 will be the voices one by one') +
@@ -1245,7 +1281,7 @@ function ownStack(now, live, endMs, ppl, newest){
   const ids = T.order.filter(id => T.voices[id] && !T.voices[id].into);
   const where = ids.map(id => personOf(id).label + ', ' + T.fam + ':voice-' + id).join('; ');
   const root = {
-    _: 'STACK — the talk “' + T.words + '” (the family ' + T.fam + '), ' + OWN_STACK + ', written at happyseaurchin.com/convo as it is said; begun ' + dayWords(T.startMs) + ', ' +
+    _: 'STACK — the talk “' + T.words + '” (the family ' + T.fam + '), ' + OWN_STACK + ', written at ' + WHERE + ' as it is said; begun ' + dayWords(T.startMs) + ', ' +
       utc(T.startMs) + ' UTC (' + momentToAddress(new Date(T.startMs), 3) + '); ' + (live ? 'recording now, this written ' + utc(now, 8) + ' UTC' : remoteLive() ? 'recording on another phone, this written ' + utc(now, 8) + ' UTC' : T.pausedAt ? 'paused since ' + utc(T.pausedAt, 8) + ' UTC' : 'founded, not yet heard') +
       (newest ? ', its newest words heard ' + utc(newest, 8) + ' UTC' : ', nothing heard yet') + '. No block holds a copy of the words in this talk, this one included: each voice’s mirror is its speaker’s own, latched to their own key, and they may withdraw any line, leaving a gap that no listener quotes or reconstructs (function:' + T.fam + ' 5, function:convo 5.2). ' +
       'Read the words across the voices in one call, pscale_stream_engage(field="' + T.fam + '", handle=<yours>, at="now"): every voice’s lines in this beat side by side, each under the second it was said; put them in order by those addresses, and in a beat’s first two minutes read the beat before as well, at its address (1.2). ' +
@@ -1955,13 +1991,68 @@ async function watchOwn(fam, root){
   $('live').scrollTop = $('live').scrollHeight;
 }
 
+/* ── at a door (THE DOOR, above): a crystal's tool on the door's own beach ── */
+const MONTH_KEY = 'month:' + BEACH;   // the answer the door's String and app keep, under the same name
+function passHere(){ try { const v = window.beachVoice, p = v && typeof v.pass === 'function' ? v.pass() : null; return p && p.name ? p : null; } catch(e){ return null; } }
+function monthHere(){ try { return JSON.parse(store.get(MONTH_KEY) || 'null'); } catch(e){ return null; } }
+/* the reader's rung at the door: a crystal while their month runs (a keeper's always), else a taste; the pass alone where
+   the beach keeps no month */
+function memberRung(){ const p = passHere(); if (!p) return 0; const m = monthHere(); return m && m.name === p.name && !m.absent ? (m.crystal ? 1 : 0) : 1; }
+async function askMonth(){
+  const p = passHere(); if (!DOOR || !p || !p.pass) return;
+  try {
+    const r = await fetch(BEACH + '/api/month', { headers: { Accept: 'application/json', Authorization: 'Bearer ' + p.pass }, cache: 'no-store' });
+    const d = (await r.json().catch(() => null)) || {};
+    if (r.status === 200 && d.name === p.name) store.set(MONTH_KEY, JSON.stringify({ name: d.name, crystal: !!d.crystal, keeper: !!d.keeper, until: d.until || null, stopping: !!d.stopping, absent: false }));
+    else if (r.status === 404 && d.check) store.set(MONTH_KEY, JSON.stringify({ name: p.name, absent: true }));
+  } catch(e){}   // the beach away: the last answer stands
+}
+/* before recording or joining: a member keyed in at a crystal, or the way in shown and nothing written */
+async function crystal(){
+  if (!DOOR) return true;
+  const p = passHere();
+  if (!p){ doorSheet('in'); return false; }
+  await askMonth();
+  if (memberRung() < 1){ doorSheet('month', p.name); return false; }
+  return true;
+}
+/* before deleting a talk or withdrawing one's words: the pass alone, so a month stopped never keeps a member from their own */
+function keyedIn(){ if (!DOOR || passHere()) return true; doorSheet('in'); return false; }
+function doorSheet(kind, name){
+  if (!DOOR) return;
+  const month = kind === 'month';
+  $('door-k').textContent = month ? 'convo opens at a crystal' : 'convo is ' + DOOR.name + '’s crystal’s';
+  $('door-says').textContent = month
+    ? 'Your month isn’t running' + (name ? ', ' + name : '') + '. Convo is for ' + DOOR.name + '’s crystal, plex 1: ' + DOOR.price + ', renewed each month until you stop it.'
+    : 'Convo writes a talk onto ' + DOOR.name + '’s own beach as it is said, for its members at a crystal, plex 1. A member keys in on ' + DOOR.name + '’s String, then comes back here; anyone can open a crystal from ' + DOOR.name + '’s app, ' + DOOR.price + '.';
+  $('door-go').textContent = month ? 'open a crystal' : 'key in';
+  $('door-go').href = month ? DOOR.app : DOOR.string;
+  $('door-alt').textContent = month ? '' : 'or open a crystal';
+  $('door-alt').href = DOOR.app; $('door-alt').hidden = month;
+  $('door-back').classList.remove('hidden');
+  $('door-go').focus();
+}
+/* the door's own words where the open Convo says 'public', and its month asked as the page arrives */
+function atTheDoor(){
+  const whose = esc(DOOR.name) + '’s';
+  document.querySelectorAll('.go .tag').forEach(e => { e.textContent = DOOR.name; });
+  $('consent').innerHTML = '<b>It is ' + whose + '.</b> What is said goes onto ' + whose + ' own beach as it is said, for its members to read, given the talk’s name. Tell everyone at the table before you press.';
+  document.querySelectorAll('#join-back .consent').forEach(e => { e.innerHTML = '<b>It is ' + whose + '.</b> What you say goes onto ' + whose + ' own beach as it is said.'; });
+  $('lede').textContent = 'One button writes a talk onto ' + DOOR.name + '’s own beach as it is said: every voice on the clock, for ' + DOOR.name + '’s crystal to read.';
+  document.querySelectorAll('#keycard .kc-row .cap').forEach(e => { e.textContent = 'Whoever holds it can join this talk from a phone of their own, or delete it from any device. Keep it: take a screenshot.'; });
+  askMonth();
+}
+$('door-x').onclick = () => $('door-back').classList.add('hidden');
+$('door-back').addEventListener('click', e => { if (e.target === $('door-back')) $('door-back').classList.add('hidden'); });
+
 /* ── wiring ── */
 /* the button says 'public' before it is pressed; the first press on a device says it once more, in passing
    (ways:low-word 6) */
-$('go').onclick = () => {
+$('go').onclick = async () => {
   if (REC){ pause(); return; }
+  if (DOOR && !(await crystal())) return;
   record().then(() => {
-    if (REC && !store.get('convo:told')){ store.set('convo:told', '1'); hint('It is public: what is said goes onto the open beach as it is said.'); }
+    if (REC && !store.get('convo:told')){ store.set('convo:told', '1'); hint(DOOR ? 'It is ' + DOOR.name + '’s: what is said goes onto ' + DOOR.name + '’s own beach as it is said, for its members.' : 'It is public: what is said goes onto the open beach as it is said.'); }
   });
 };
 document.querySelectorAll('.seg').forEach(b => b.onclick = () => {
@@ -2089,7 +2180,7 @@ function whenWords(ms){
    watched there, its key at hand for settings to delete it; a delete strikes its line ({talk, gone: true}). ── */
 /* (its state stands with the beach's, above, read before any paint) */
 const shellAt = ms => momentToAddress(new Date(ms), 3);
-const shellIntro = name => 'MIRROR — ' + name + '’s talks, recorded at happyseaurchin.com/convo: one line per talk at the second it began, sealed so that only ' +
+const shellIntro = name => 'MIRROR — ' + name + '’s talks, recorded at ' + WHERE + ': one line per talk at the second it began, sealed so that only ' +
   name + '’s key opens it, holding the talk’s family and its key (spine:convo, function:convo 8).';
 /* a sealed line, as the beach's seal.js knows one (isEnvelope) */
 const isSealed = n => !!(n && typeof n === 'object' && typeof n['1'] === 'string' && typeof n['2'] === 'string' && n['9'] && typeof n['9'] === 'object' && n['9']._ === 'gray');
@@ -2312,7 +2403,7 @@ async function paintSettings(){
     'Whoever holds it can join this talk from a phone of their own, keeping their own words under a key only that phone holds, or delete the talk’s own blocks from any device, though nobody’s words but their own. Take a screenshot or keep it in a note.' :
     'Whoever holds it can join this talk from a phone of their own, or delete it from any device, typing it in there. Take a screenshot or keep it in a note.') :
     'A long key, as every talk’s was before 5 December 2026: copy it and keep it in a note. Whoever holds it can delete this talk from any device, pasting it into settings there.';
-  $('phone-says').textContent = t && key ? 'To add a phone: open happyseaurchin.com/convo?talk=' + t.words + ' on it, press join, and give this key. What is said there goes into this talk as a voice of its own' +
+  $('phone-says').textContent = t && key ? 'To add a phone: open ' + WHERE + '?talk=' + t.words + ' on it, press join, and give this key. What is said there goes into this talk as a voice of its own' +
     (ownT ? ', its words that person’s own, under a key only their phone holds.' : '.') : '';
   $('del-give').classList.toggle('hidden', !(t && !key));
   $('shell-on').checked = !!SHELL.name; $('shell-on').disabled = SHELL_BUSY;
@@ -2421,7 +2512,7 @@ $('sum-on').addEventListener('change', () => {
   if (own()){ lawSoon(); stackSoon(); }
   paintStatus(); paintPrompt(); paintSettings();
 });
-$('del-go').onclick = deleteTalk;
+$('del-go').onclick = () => { if (keyedIn()) deleteTalk(); };
 /* whose words: the device's choice for the next talk it begins, and the name its own voice goes by */
 $('own-on').addEventListener('change', () => {
   if ($('own-on').checked) store.set('convo:own', '1'); else store.del('convo:own');
@@ -2431,7 +2522,7 @@ $('own-on').addEventListener('change', () => {
 $('own-name').addEventListener('input', () => { const v = clip($('own-name').value, 24); if (v) store.set('convo:name', v); else store.del('convo:name'); paintSettings(); });
 $('own-name').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('own-name').blur(); } });
 $('wd-arm').addEventListener('change', paintSettings);
-$('wd-go').onclick = withdrawAll;
+$('wd-go').onclick = () => { if (keyedIn()) withdrawAll(); };
 /* a line of this phone's own voice, withdrawn from the words as they land (×) */
 $('live').addEventListener('click', e => {
   const b = e.target && e.target.closest ? e.target.closest('button.wd') : null;
@@ -2515,7 +2606,7 @@ async function readNow(block){
 }
 function rootText(tree){ let n = tree; for (let i = 0; i < 12 && n && typeof n === 'object'; i++) n = n._; return typeof n === 'string' ? n : ''; }
 const phoneIntro = (talk, id, name) => 'MIRROR — voice-' + id + ', ' + (name || 'a person') + ', on a phone of its own, in the talk “' + talk.words + '”: each line a turn at the instant it was said, ' +
-  'written by that phone at happyseaurchin.com/convo as it heard its own person. Who the voice is stands in the talk’s law. (token ' + talk.token + ')';
+  'written by that phone at ' + WHERE + ' as it heard its own person. Who the voice is stands in the talk’s law. (token ' + talk.token + ')';
 function phoneName(tree, id){ const m = new RegExp('voice-' + id + ', ([^,]{1,40}), on a phone of its own').exec(rootText(tree)); return m ? m[1].trim() : ''; }
 /* the lines of a mirror: a place at or below the second (thirteen digits, the floor at ten) whose _ is words */
 function mirrorLines(tree){
@@ -2700,7 +2791,7 @@ async function joinTalk(){
 const WITHDREW = /withdrew every word/;
 function ownIntro(talk, id, name){
   return 'MIRROR — voice-' + id + ', ' + (name || 'a person') + ', on a phone of its own, in the talk “' + talk.words + '”: each line a turn at the instant it was said, ' +
-    'written by that phone at happyseaurchin.com/convo as it heard its own person. Its words are its speaker’s own: this mirror is latched to their own key, not the talk’s, so only they change it or withdraw a line (function:convo 5.2). Who the voice is stands in the talk’s law. (token ' + (talk.token || '') + ')';
+    'written by that phone at ' + WHERE + ' as it heard its own person. Its words are its speaker’s own: this mirror is latched to their own key, not the talk’s, so only they change it or withdraw a line (function:convo 5.2). Who the voice is stands in the talk’s law. (token ' + (talk.token || '') + ')';
 }
 const withdrawnIntro = (talk, id) => 'MIRROR — voice-' + id + ', on a phone of its own, in the talk “' + talk.words + '”: its speaker withdrew every word they said here, ' + dayWords(Date.now()) + ', and their name with them. ' +
   'The mirror is latched to their own key (function:convo 5.2).';
@@ -2756,7 +2847,7 @@ async function withdrawAll(){
   paintLines(); lawSoon(); stackSoon(); writeStack(); save(true); paintSettings();
   hint('Withdrawn: all ' + mine.length + (mine.length === 1 ? ' line' : ' lines') + ' of yours are off the beach, and your name with them.');
 }
-$('join').onclick = openJoin;
+$('join').onclick = async () => { if (DOOR && !(await crystal())) return; openJoin(); };
 $('join-x').onclick = closeJoin;
 $('join-go').onclick = joinTalk;
 $('join-back').addEventListener('click', e => { if (e.target === $('join-back')) closeJoin(); });
@@ -2950,7 +3041,11 @@ window.convoHand = {
 /* ── on arrival: a talk named in the address (this device's own, taken up again; anyone else's, watched), else the
    talk this device was last recording, else a new one ── */
 (async function arrive(){
-  if (window.siteDoors && !FRAMED) siteDoors({ here: 'convo', site: true });
+  if (window.siteDoors && !FRAMED) siteDoors(DOOR
+    ? { here: 'convo', door: { name: DOOR.name, beach: DOOR.beach, site: new URL(DOOR.front).hostname.replace(/^www\./, ''), rung: memberRung,
+        pages: [[DOOR.front, DOOR.name, DOOR.name + '’s front page'], [DOOR.home, 'convo', 'a talk among ' + DOOR.name + '’s crystal']] } }
+    : { here: 'convo', site: true });
+  if (DOOR) atTheDoor();
   if (FRAMED) $('c-foot').hidden = true;     // out of sight in the page that frames it, which has its own way to /meet-scan-talk
   const asked = wordsOf(new URLSearchParams(location.search).get('talk') || '');
   const fam = asked ? 'convo:' + asked : store.get('convo:current');
