@@ -42,12 +42,30 @@ const BLOCKS = {
 BLOCKS['function:quiet'] = { _: 'THE LAW of quiet — a game with a ticket and no board.', 1: 'mode: game', 3: 'room: pool:quiet', 4: 'board: none — which board it keeps is its maker\'s to choose', 7: { _: 'SUPPORT — share what is paid for quiet', 1: 'makers: ann', 2: 'ticket: 30 days · £1 · opens open play' } };
 // 'old' wrote at the week's address, which the day's board does not gather upward; cat's line stands only at the day
 delete BLOCKS['wire:old'];
-const BORN = { 'wire:ann': '2026-10-26T08:00:00Z', 'wire:bob': '2026-10-26T08:05:00Z', 'wire:cat': '2026-10-26T09:00:00Z', 'coins:ann': '2026-10-26T08:00:00Z', 'coins:bob': '2026-10-26T08:10:00Z' };
+// how much a game is played (lane arcade-sort.1, 19 Dec 2026): a family whose mirrors keep runs on several days, one player
+// within the week, one before it, a mirror touched with no run; its law and room born on the index
+BLOCKS['function:spin'] = { _: 'THE LAW of spin.', 1: 'mode: game', 3: 'room: pool:spin', 4: 'board: SPUN, highest first, best per player', 6: 'page: https://example.org/spin' };
+BLOCKS['spin:ann'] = { _: 'MIRROR — ann', 1: 'SPUN 10', 2: { _: 'SPUN 12', 1: 'a note beneath, no run' } };
+BLOCKS['spin:bob'] = { _: 'MIRROR — bob', 1: 'SPUN 7' };
+BLOCKS['spin:cat'] = { _: 'MIRROR — cat', 1: 'a line that is no run' };
+BLOCKS['pool:spin'] = { _: 'The room of spin.' };
+const BORN = { 'wire:ann': '2026-10-26T08:00:00Z', 'wire:bob': '2026-10-26T08:05:00Z', 'wire:cat': '2026-10-26T09:00:00Z', 'coins:ann': '2026-10-26T08:00:00Z', 'coins:bob': '2026-10-26T08:10:00Z',
+  'function:spin': '2026-09-01T00:00:00Z', 'pool:spin': '2026-09-02T00:00:00Z' };
+// a live game's tables stand on the index as liquid:pool:<room>:<table>: two of spin's, one touched in the week; two of
+// quiet's, a game whose law keeps no board; and the room's own buffer, liquid:pool:spin, which is no table
+BLOCKS['liquid:pool:spin:calm-kite-52'] = { _: 'a table' };
+BLOCKS['liquid:pool:spin:north-finch-61'] = { _: 'a table' };
+BLOCKS['liquid:pool:spin'] = { _: 'the room\'s own buffer' };
+BLOCKS['liquid:pool:quiet:oak-swift-71'] = { _: 'a table' };
+BLOCKS['liquid:pool:quiet:fern-kite-34'] = { _: 'a table' };
+const TOUCHED = { 'spin:ann': '2026-10-25T10:00:00Z', 'spin:bob': '2026-10-01T10:00:00Z', 'spin:cat': '2026-10-26T12:00:00Z',
+  'liquid:pool:spin:calm-kite-52': '2026-10-24T09:00:00Z', 'liquid:pool:spin:north-finch-61': '2026-10-02T09:00:00Z', 'liquid:pool:spin': '2026-10-26T20:00:00Z',
+  'liquid:pool:quiet:oak-swift-71': '2026-10-26T19:00:00Z', 'liquid:pool:quiet:fern-kite-34': '2026-10-12T19:00:00Z' };
 let reads = [];
 globalThis.fetch = async (url) => {
   const u = new URL(url); reads.push(u.searchParams.get('block') || 'index');
   const body = (status, d) => ({ status, ok: status < 400, json: async () => d });
-  if (!u.searchParams.has('block')) return body(200, { blocks: Object.keys(BLOCKS), touched: {}, born: BORN, now: { iso: NOW.toISOString() } });
+  if (!u.searchParams.has('block')) return body(200, { blocks: Object.keys(BLOCKS), touched: TOUCHED, born: BORN, now: { iso: NOW.toISOString() } });
   const b = BLOCKS[u.searchParams.get('block')];
   return b ? body(200, b) : body(404, { error: 'not found' });
 };
@@ -107,11 +125,35 @@ check('…a mirror under the page\'s own name read by no board, the family\'s mi
 const flat = await boardOf('fotron', NOW);
 check('…and the family\'s own name answers the same board', flat && flat.top.map((r) => r.name + ' ' + r.score).join('|') === 'bob 22|ann 14' && flat.room === 'pool:fotron', flat && flat.top);
 
+console.log('\nhow much a game is played: pop and since, for the arcade\'s sorts');
+b = await boardOf('spin', NOW);
+check('a plugged game counts from its mirrors: every player who ever kept a run, every run at any address, a line that is no run left out', b && b.pop && b.pop.players === 2 && b.pop.runs === 3, b && b.pop);
+check('…the week\'s players by their mirror\'s touched stamp, seven days to now', b.pop.week === 1, b.pop);
+check('…its tables counted from the index, the room\'s own buffer no table, one of the two in the week', b.pop.tables === 2 && b.pop.tablesWeek === 1, b.pop);
+check('…and last the latest of a run and a table: ann\'s run on the 25th, after the table of the 24th', Date.parse(b.pop.last) === Date.parse('2026-10-25T10:00:00Z'), b.pop);
+check('…and since is when its law first stood, from the same index read', b.since === '2026-09-01T00:00:00Z', b.since);
+b = await boardOf('bats', NOW);
+const batRuns = Object.values(BLOCKS['pool:bats']).filter((x) => x && typeof x === 'object' && typeof x['7'] === 'string');
+const batNames = new Set(batRuns.map((x) => String(x['1']).replace(/,\s*a (visitor|player)\s*$/i, '').trim()));
+const batLast = batRuns.map((x) => x['3']).sort().pop();
+check('a game whose mirrors keep no run counts from its room: its run makers, every run, the last run\'s time', b && b.pop && b.pop.players === batNames.size && b.pop.runs === batRuns.length && Date.parse(b.pop.last) === Date.parse(batLast) && b.pop.week <= b.pop.players && b.pop.tables === 0, b && b.pop);
+b = await boardOf('sky', NOW);
+check('a room with no law is counted from its room too, and names no since', b && b.pop && b.pop.players >= 1 && b.pop.runs >= 2 && b.since === '', b && b.pop);
+BLOCKS['pool:junk'] = { _: 'A room whose third field keeps other things.', 1: { _: 'a turn', 1: 'zed, a visitor', 3: 'ffaab8b153414c8c', 7: 'zz1.x' } };
+BLOCKS['function:junk'] = { _: 'THE LAW of junk.', 1: 'mode: game', 3: 'room: pool:junk', 4: 'board: TURNS, highest first, best per player', 6: 'page: https://example.org/junk' };
+b = await boardOf('junk', NOW);
+check('a field that holds no time is passed by: the run counted, its last left empty, never a hash', b && b.pop && b.pop.runs === 1 && b.pop.last === '', b && b.pop);
+b = await boardOf('quiet', NOW);
+check('a law that keeps no board is still counted for the shelf: its tables, two, one in the week', b && b.none === true && b.pop && b.pop.tables === 2 && b.pop.tablesWeek === 1, b);
+const { mirrorsOf } = await import('../api/mirrors.js');
+const plain = await mirrorsOf('wire');
+check('/api/mirrors\' own answer is as it was: no bornOf unless a caller names blocks', plain && !('bornOf' in plain), plain && Object.keys(plain));
+
 console.log('\nthe door');
 let r = await call({ game: 'wire' });
 check('GET ?game=wire answers the board, cached for the crowd', r.code === 200 && r.body.game === 'wire' && /max-age=15/.test(r.headers['Vercel-CDN-Cache-Control']), r);
 r = await call({ game: 'quiet' });
-check('a law that says board: none keeps no board: answered as a game with no law is, 404', r.code === 404 && r.body.none === true && /keeps no board/.test(r.body.error), r);
+check('a law that says board: none keeps no board: answered as a game with no law is, 404, with its counts for the shelf', r.code === 404 && r.body.none === true && /keeps no board/.test(r.body.error) && r.body.pop && r.body.pop.tables === 2, r);
 r = await call({ game: 'no-such-game' });
 check('a game with no law on the beach is not on the shelf', r.code === 404 && /no law for no-such-game/.test(r.body.error), r);
 r = await call({ game: 'Wire', extra: '1' });

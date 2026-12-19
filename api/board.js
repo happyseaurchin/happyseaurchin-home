@@ -3,7 +3,8 @@
  *
  *   GET /api/board?game=<name>
  *       { game, title, page, room, law, board, ghost, ranked, day, date, source, top: [{ name, line, score, time, slot,
- *         at, tries, proof }], runs, players, recent: [{ slot, name, text, when, at, run }], read, asKept }
+ *         at, tries, proof }], runs, players, recent: [{ slot, name, text, when, at, run }], pop: { players, runs, week,
+ *         tables, tablesWeek, last }, since, read, asKept }
  *
  * The arcade's front door (/arcade) lists every game on the shelf with its top ten today. A game plugged in
  * (spine:game-arcade 1.1111114; the plug button/game.js in pscale-beach, its words ways:game-plug) keeps each
@@ -43,6 +44,19 @@
  * stop: { at, name } and stops: [{ at, name }] beside the usual fields, day then being that stop's address, so a
  * player picks any stop on the game's own page and the door shows where everyone starts (The Genie's Scales, lane
  * bridge-factory.1, 29 Nov 2026, at David's 'I definitely need to be able to go through the different puzzles').
+ *
+ * HOW MUCH IT IS PLAYED rides every answer too (pop), from the same one read, so the arcade can sort its shelf by what is
+ * hot and what is most played (lane arcade-sort.1, 19 Dec 2026, at David's word: 'list it according to how popular it is …
+ * what's hot … or most recent'): players, everyone who ever kept a run; runs, every run kept; week, the players who
+ * played in the seven days to now; last, when the last run was kept. A plugged game's are its family's mirrors, every
+ * line its board word scores at any address, a mirror's touched stamp its player's latest play; a game whose mirrors
+ * keep no run is counted from its room, as Matthew's pages keep one (field 7 a run, 3 its time, a guest as the name it
+ * took); a time that is not one (Zero's room keeps other things in that field) is passed by. A game played live at a
+ * table keeps no run: each table it opens stands on the index as liquid:pool:<room>:<table>, so tables counts them and
+ * tablesWeek those touched in the seven days, from the same index read (mirrorsOf's tables), and last is the latest of a
+ * run and a table. since is when the game's law first stood on the beach, else its room, the index's born stamp read
+ * in the same pass (mirrorsOf's also), for the shelf's newest where a list line carries no stamp of its own. A law that
+ * keeps no board is still counted: its 404 carries pop and since, so the shelf can place it.
  *
  * THE ROOM'S LAST LINES ride every answer (recent, the newest three, notes and runs alike), so the door
  * shows what people are saying about a game from the same one read (spine:game-arcade 1.11111168).
@@ -190,22 +204,63 @@ export function boardFromRoom(block, law, day) {
   return { top, runs: runs.length, players: Object.keys(best).length };
 }
 
+/* ── how much a game is played (pop), from the same one read: every player who ever kept a run, every run, the players
+ *    of the seven days to now, and the last run's time; the mirrors where they keep runs, else the room ── */
+const WEEK = 7 * 864e5;
+export function popularityOf(fold, block, law, now = new Date()) {
+  const from = now.getTime() - WEEK, word = law ? law.board.word : 'FINISHED', ever = new Set(), week = new Set();
+  let runs = 0, last = '';
+  Object.keys((fold && fold.mirrors) || {}).forEach((h) => {
+    const n = linesUnder(fold.mirrors[h], '').filter((x) => !isNaN(scoreOf(x.line, word))).length;
+    if (!n) return;
+    runs += n; ever.add(h);
+    const t = timeOf((fold.touched || {})[h]);
+    if (t && Date.parse(t) >= from) week.add(h);
+    if (t > last) last = t;
+  });
+  if (!ever.size && block && typeof block === 'object') {
+    const took = {}, lines = roomLines(block);
+    lines.forEach((x) => { const g = voice(x.node['5']), n = nameOf(voice(x.node['1'])); if (g && n) took[g] = n; });
+    lines.filter((x) => typeof x.node['7'] === 'string').forEach((x) => {
+      const w = nameOf(voice(x.node['1'])) || 'someone', who = took[w] || w, when = timeOf(voice(x.node['3']));
+      runs++; ever.add(who);
+      if (when && Date.parse(when) >= from) week.add(who);
+      if (when > last) last = when;
+    });
+  }
+  let tables = 0, tablesWeek = 0;
+  Object.values((fold && fold.tables) || {}).forEach((t) => {
+    tables++;
+    const when = timeOf(t);
+    if (when && Date.parse(when) >= from) tablesWeek++;
+    if (when > last) last = when;
+  });
+  return { players: ever.size, runs, week: week.size, tables, tablesWeek, last };
+}
+/* a time as the beach writes one (2026-12-19T14:47:29.000Z), else nothing, so a field that holds something else is passed by */
+const timeOf = (s) => (/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(String(s || '')) && !isNaN(Date.parse(s)) ? new Date(Date.parse(s)).toISOString() : '');
+
 /* the family whose mirrors keep a game's results: the one its law's room names, pool:<family>, else the game's own */
 export const familyOf = (law, game) => ((law && /^pool:([a-z0-9][a-z0-9-]*)$/.exec(law.room)) || [, game])[1];
 
 export async function boardOf(game, now = new Date()) {
   const law = await readLaw(game);
-  if (law && law.board.given && /^none\b/i.test(law.board.line)) return { game, none: true };   // its law keeps no board
+  if (law && law.board.given && /^none\b/i.test(law.board.line)) {   // its law keeps no board: answered 404, still counted for the shelf
+    let fold = null, block = null;
+    try { fold = await mirrorsOf(familyOf(law, game), [law.block, law.room], 'liquid:' + law.room + ':'); } catch { fold = null; }
+    try { block = await readBlock(law.room); } catch { block = null; }
+    return { game, none: true, pop: popularityOf(fold, block, law, now), since: (fold && fold.bornOf && (fold.bornOf[law.block] || fold.bornOf[law.room])) || '' };
+  }
   const stops = law && law.stops && law.stops.length ? law.stops : null;
   const day = stops ? stops[0].at : dayAddress(now), room = law ? law.room : 'pool:' + game;
   if (!law) {
     /* a room of runs whose law does not stand yet: its counts and its lines, never an order */
     const block = await readBlock(room);
     if (!block || typeof block !== 'object' || !roomLines(block).some((x) => typeof x.node['7'] === 'string')) return null;
-    return { game, title: titleOf(game), page: '', room, law: null, board: '', ranked: false, day, date: dateWords(now), source: 'room', ...boardFromRoom(block, null, day), recent: recentOf(block), read: now.toISOString(), asKept: true };
+    return { game, title: titleOf(game), page: '', room, law: null, board: '', ranked: false, day, date: dateWords(now), source: 'room', ...boardFromRoom(block, null, day), recent: recentOf(block), pop: popularityOf(null, block, null, now), since: '', read: now.toISOString(), asKept: true };
   }
   let fold = null;
-  try { fold = await mirrorsOf(familyOf(law, game)); } catch { fold = null; }
+  try { fold = await mirrorsOf(familyOf(law, game), [law.block, law.room], 'liquid:' + law.room + ':'); } catch { fold = null; }
   let b = fold && Object.keys(fold.mirrors || {}).length ? boardFromMirrors(fold, law, day) : { top: [], runs: 0, players: 0 };
   let source = 'mirrors', block = null;
   try { block = await readBlock(law.room); } catch { block = null; }
@@ -213,7 +268,8 @@ export async function boardOf(game, now = new Date()) {
     b = block ? boardFromRoom(block, law, day) : b;
     source = 'room';
   }
-  return { game, title: law.title, page: law.page, room: law.room, law: law.block, board: law.board.line, ghost: law.ghost, ...(law.ghost && law.ghostKind ? { ghostKind: law.ghostKind } : {}), ranked: true, day, date: dateWords(now), source, ...(stops ? { stop: stops[0], stops } : {}), ...b, recent: recentOf(block), read: now.toISOString(), asKept: true };
+  return { game, title: law.title, page: law.page, room: law.room, law: law.block, board: law.board.line, ghost: law.ghost, ...(law.ghost && law.ghostKind ? { ghostKind: law.ghostKind } : {}), ranked: true, day, date: dateWords(now), source, ...(stops ? { stop: stops[0], stops } : {}), ...b, recent: recentOf(block),
+    pop: popularityOf(fold, block, law, now), since: (fold && fold.bornOf && (fold.bornOf[law.block] || fold.bornOf[law.room])) || '', read: now.toISOString(), asKept: true };
 }
 
 export default async function handler(req, res) {
@@ -227,7 +283,10 @@ export default async function handler(req, res) {
   if (given !== game || Object.keys(q).some((k) => k !== 'game')) { res.setHeader('Location', '/api/board?game=' + game); return res.status(308).end(); }
   try {
     const b = await boardOf(game);
-    if (b && b.none) return res.status(404).json({ error: game + ' keeps no board: its law says board: none', none: true });
+    if (b && b.none) {
+      res.setHeader('Vercel-CDN-Cache-Control', 'max-age=15, stale-while-revalidate=45');
+      return res.status(404).json({ error: game + ' keeps no board: its law says board: none', none: true, pop: b.pop, since: b.since });
+    }
     if (!b) return res.status(404).json({ error: 'no law for ' + game + ' stands on the beach (neither function:' + game + ' nor game:' + game + '), and no room of runs (pool:' + game + ')' });
     res.setHeader('Vercel-CDN-Cache-Control', 'max-age=15, stale-while-revalidate=45');
     return res.status(200).json(b);
