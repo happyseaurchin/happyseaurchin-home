@@ -32,10 +32,14 @@ const readBlock = (name) => getJSON(`${BEACH}?block=${encodeURIComponent(name)}`
  * same stamp, it has not been written since, and is not read again */
 const SEEN = new Map();
 
-/* every mirror of a family, as the door's board reads a game (board.js) */
-export async function mirrorsOf(family) { return room(family); }
+/* every mirror of a family, as the door's board reads a game (board.js); `also` names other blocks whose born stamps the
+ * answer carries as bornOf, and `tables` a prefix whose blocks it lists with their touched stamps (a live game's tables,
+ * liquid:pool:<room>:<table>), both from the same index read, so the board says when a game's law first stood and how
+ * often it is played at a table at no extra read (lane arcade-sort.1, 19 Dec 2026); /api/mirrors itself names neither,
+ * and its answer is as it was */
+export async function mirrorsOf(family, also = [], tables = '') { return room(family, also, tables); }
 
-async function room(family) {
+async function room(family, also = [], tables = '') {
   const ix = await getJSON(BEACH);
   const names = (ix.blocks || []).map((b) => (typeof b === 'string' ? b : (b && b.name) || ''));
   const touched = ix.touched || {}, born = ix.born || {};
@@ -43,6 +47,8 @@ async function room(family) {
     .sort((a, b) => String(touched[b] || '').localeCompare(String(touched[a] || '')))
     .slice(0, MOST);
   const out = { family, mirrors: {}, touched: {}, born: {}, fold: null, now: ix.now || null };
+  if (also.length) { out.bornOf = {}; also.forEach((n) => { if (born[n]) out.bornOf[n] = born[n]; }); }
+  if (tables) { out.tables = {}; names.forEach((n) => { if (n.startsWith(tables) && n.length > tables.length) out.tables[n.slice(tables.length)] = touched[n] || born[n] || ''; }); }
   let next = 0;
   async function reader() {
     while (next < mine.length) {
