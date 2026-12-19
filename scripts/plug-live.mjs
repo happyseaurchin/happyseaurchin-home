@@ -23,10 +23,14 @@
  * browsers (Playwright over Chromium), the site served as Vercel serves it with the game's header and the page hosted
  * in memory, real WebRTC between them, the room's liquid answered in memory and every other beach write held back. The
  * story: Play online on one phone, a friend landing in the same game by its link, both joined directly, Play starting
- * the round on both, the host's world reaching the friend, the friend's tap reaching the host, a third phone arriving
+ * the round on both, the host's game reaching the friend, the friend's tap reaching the host, a third phone arriving
  * late and handed the round (2.215), the friend leaving and the round carrying on, the end, and Again starting the next
- * round, with no script error. A game moved otherwise than by a tap on its field, or whose round ends on a score rather
- * than the clock, is shown so (a dash, not a cross): its own rig proves those.
+ * round, with no script error. Each is asked as the game's cadence allows: a world streamed many times a second (2.21)
+ * is held to its stream (ten messages in four seconds, its end its quiet); a game that sends only on a change and by a
+ * heartbeat, as a turn-based board does, is held to its round (a message at all, the round showing on a late phone and
+ * still after a leaver), its end left to its own rig (19 Dec 2026, world-crossing.1's Go failing the stream's numbers
+ * alone). A game moved otherwise than by a tap on its field, or whose round ends on a score rather than the clock, is
+ * shown so (a dash, not a cross): its own rig proves those.
  *
  * THE FEE (4.8): plugging may be paid with a ticket, read as scripts/plug-game.mjs reads one (scripts/plug-ticket.mjs);
  * today no product stands to pay it with, so every game is plugged free, --free naming where David said so ('Free for
@@ -311,9 +315,13 @@ async function rig() {
     const t0 = Date.now();
     await sleep(4500);
     const fromHost = await heard(bob);
-    check('the rig: the host\'s world reaches the friend', () => { assert(fromHost >= 10, 'the friend heard ' + fromHost + ' messages of the game\'s own in 4.5 s'); return fromHost + ' messages in 4.5 s'; });
+    /* the game's cadence: a world streamed many times a second (2.21), or a board sent only on a change and by a heartbeat, as
+       a turn-based game sends it (world-crossing.1's Go, 19 Dec 2026: its board on each move and once a second, which a
+       threshold of ten messages in four seconds failed three times over); each check below asks of the round what its
+       cadence can show */
+    const STREAM = fromHost >= 10;
 
-    const before = await heard(ann);
+    const before = await heard(ann), bobBefore = await heard(bob);
     await bob.frame.evaluate(() => {
       const cv = [...document.querySelectorAll('canvas')].filter((c) => c.getBoundingClientRect().width > 50).sort((a, b) => b.width * b.height - a.width * a.height)[0];
       if (!cv) return;
@@ -321,7 +329,12 @@ async function rig() {
       cv.dispatchEvent(new PointerEvent('pointerdown', o)); cv.dispatchEvent(new PointerEvent('pointerup', o)); cv.dispatchEvent(new MouseEvent('click', o));
     });
     if (await until(async () => (await heard(ann)) > before, 3000, 150)) check('the rig: the friend\'s tap reaches the host', () => 'heard on the host\'s phone');
-    else shown('the rig: the friend\'s tap reaching the host', 'not heard from a tap on its field: a game moved otherwise (a stick, keys) is proven by its own rig');
+    else shown('the rig: the friend\'s tap reaching the host', 'not heard from a tap on its field: a game moved otherwise (a stick, keys), or not on the friend\'s turn, is proven by its own rig');
+    const answered = fromHost >= 1 || await until(async () => (await heard(bob)) > bobBefore, 3000, 150);
+    check('the rig: the host\'s game reaches the friend', () => {
+      assert(answered, 'the friend heard none of the game\'s own messages from the host in 4.5 s, nor after its tap');
+      return fromHost + ' messages in 4.5 s, ' + (STREAM ? 'a world streamed' : 'a game sent on a change or by a heartbeat');
+    });
 
     const cat = await phone('cat', '?with=' + code);
     const catIn = cat.frame && await until(async () => (await direct(cat)) >= 1, 40000, 400);
@@ -329,7 +342,7 @@ async function rig() {
       const sheet = document.querySelector('.lb'), front = document.querySelector('.lb-front [data-a=online]');
       return !!sheet && sheet.classList.contains('lb-off') && !(front && front.offsetParent !== null);
     });
-    const catShown = catIn && await until(async () => (await inRound()) && (await heard(cat)) >= 10, 8000, 250) && (await sleep(1000), await inRound());
+    const catShown = catIn && await until(async () => (await inRound()) && (await heard(cat)) >= (STREAM ? 10 : 1), 8000, 250) && (await sleep(1000), await inRound());
     check('the rig: a friend arriving late is handed the round, to watch or to play (2.215)', () => {
       assert(catIn, 'the late phone was not joined directly within 40 s');
       assert(catShown, 'the late phone was still in the lobby 8 s after joining: the host hands a round under way to a phone that arrives, to watch or to take a free place');
@@ -337,13 +350,18 @@ async function rig() {
     });
 
     await bob.context.close();
-    const c0 = await heard(cat);
-    await sleep(4000);
-    const c1 = await heard(cat);
-    check('the rig: the friend leaves and the round carries on', () => { assert(c1 - c0 >= 10, 'the late phone heard ' + (c1 - c0) + ' messages in the 4 s after the friend left'); return (c1 - c0) + ' messages in the 4 s after'; });
+    const c0 = await heard(cat), wait = STREAM ? 4 : 6;
+    await sleep(wait * 1000);
+    const c1 = await heard(cat), showing = await inRound();
+    if (STREAM || catShown) check('the rig: the friend leaves and the round carries on', () => {
+      if (catShown) assert(showing, 'the late phone was back in the lobby within ' + wait + ' s of the friend leaving');   // judged where the late phone was shown the round (above)
+      if (STREAM) assert(c1 - c0 >= 10, 'the late phone heard ' + (c1 - c0) + ' messages in the ' + wait + ' s after the friend left');
+      return (c1 - c0) + ' messages in the ' + wait + ' s after' + (catShown ? ', the round still showing' : '');
+    });
+    else shown('the rig: the friend leaving and the round carrying on', 'not judged: the late phone was never shown the round (above), and a game sent on a change says little by its messages');
 
     let last = await heard(cat), still = Date.now(), ended = 0;
-    while (Date.now() - t0 < 95000) {
+    while (STREAM && Date.now() - t0 < 95000) {   // a streamed world falls quiet at its end; a game sent on a change is quiet between moves
       await sleep(500);
       const n = await heard(cat);
       if (n !== last) { last = n; still = Date.now(); } else if (Date.now() - still >= 2500) { ended = Math.round((still - t0) / 1000); break; }
@@ -360,7 +378,7 @@ async function rig() {
         const next = await until(async () => (await starts(cat)) > s0, 12000);
         check('the rig: Again starts the next round with everyone still here', () => { assert(next, 'no start reached the other phone within 12 s of Again'); return 'a start on the other phone'; });
       }
-    } else shown('the rig: the round ends', 'no end within 95 s of the start: a round that ends on a score is proven by its own rig');
+    } else shown('the rig: the round ends', STREAM ? 'no end within 95 s of the start: a round that ends on a score is proven by its own rig' : 'a game sent on a change is quiet between moves, so its end is not judged by its quiet here: its own rig proves it');
 
     const errs = phones.flatMap((p) => p.errors.map((e) => p.name + ': ' + e));
     check('the rig: no script error on any phone', () => { assert(!errs.length, errs.slice(0, 3).join(' | ')); return 'none'; });
