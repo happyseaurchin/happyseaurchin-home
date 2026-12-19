@@ -92,13 +92,44 @@
     if (!br || !lobby.joined()) return null;
     if (TT) { TT.reset(); return TT; }
     const latest = new Map();
-    let subs = [], last = null, live = false;
+    let subs = [], last = null, live = false, lastAll = 0, lastFull = 0, fullR = 0, hostAt = 0, hostTimer = 0;
     const fire = () => subs.forEach((f) => { try { f(); } catch (e) { /* keel's */ } });
     br.on('message', (m) => {
       if (!m || m.kind !== 'pl') return;
-      if (m.body && m.body.v === NET.VERSION) latest.set(m.from, m.body); else latest.delete(m.from);
+      const b = m.body;
+      if (b && b.v === NET.VERSION) {
+        if (b.hs && !b.hs.sp) { const was = latest.get(m.from); if (was && was.hs && was.hs.r === b.hs.r && was.hs.sp) b.hs.sp = was.hs.sp; }   // the race's setup, said once a second, kept between
+        latest.set(m.from, b);
+      } else latest.delete(m.from);
       fire();
     });
+    /* SEATS (19 Dec 2026, David: 'Test more seats. What's the max?'): what keel's race puts on the wire, cut to what each
+       phone needs, his race untouched. In a race a rider's own state (its presses) goes to its host alone, everyone else
+       hearing it every second and a half; the host's race goes to everyone ten times a second (a press takes effect a fifth
+       of a second after it is stamped, so none is late), the race's setup in it once a second and whenever a race begins.
+       Measured, every rider steering twice a second: with twelve, the host had sent 2.8 Mbit/s and every rider 54 KB/s, now
+       0.84 and 8; with twenty, 6.3 Mbit/s and 77 KB/s (two phones falling out), now 2.1 and 10, all in step; thirty held, the
+       host at 4.5 Mbit/s (games-peloton.md, SEATS) */
+    function wire(obj) {
+      const R = NET.round, t = Date.now();
+      if (obj && obj.hs && obj.hs.sp && R && R.host) {
+        const full = obj.hs.r !== fullR || t - lastFull >= 1000;
+        if (full) { fullR = obj.hs.r; lastFull = t; }
+        br.send('pl', full ? obj : Object.assign({}, obj, { hs: Object.assign({}, obj.hs, { sp: undefined }) }), { reliable: false });
+        return;
+      }
+      if (R && !R.host && R.hostId && t - lastAll < 1500) { br.send('pl', obj, { to: R.hostId, reliable: false }); return; }
+      lastAll = t; br.send('pl', obj, { reliable: false });
+    }
+    function send(obj) {
+      const R = NET.round;
+      if (R && R.host && obj && obj.hs) {   // the host's race, the latest of it, ten times a second at most
+        const wait = 100 - (Date.now() - hostAt);
+        if (wait > 0) { if (!hostTimer) hostTimer = setTimeout(() => { hostTimer = 0; hostAt = Date.now(); try { if (last && live) wire(last); } catch (e) { /* the room is changing */ } }, wait); return; }
+        hostAt = Date.now();
+      }
+      wire(obj);
+    }
     br.on('gone', (p) => { if (p) latest.delete(p.id || p); fire(); });
     br.on('peer', () => { if (live && last) { try { br.send('pl', last, { reliable: false }); } catch (e) { /* not yet */ } } fire(); });
     /* an unordered message can be lost: while no race is on, this phone's state is said again every second and a half */
@@ -106,7 +137,7 @@
     TT = {
       kind: 'beach',
       reset() { subs = []; live = true; },
-      set(obj) { last = obj; live = true; try { br.send('pl', obj, { reliable: false }); } catch (e) { /* the room is changing */ } },
+      set(obj) { last = obj; live = true; try { send(obj); } catch (e) { /* the room is changing */ } },
       peers() {
         const here = new Set(((br.peers && br.peers()) || []).filter((x) => x.status !== 'gone').map((x) => x.id)), me = lobby.me();
         const out = [{ id: me || 'me', me: true, st: last || {} }];
@@ -298,6 +329,9 @@
      grows and shrinks with how many ride it. POINTS: a stage pays 100 for a win down to 1 for last (the share of the field
      beaten); a run is the stages ridden on one visit, for as long as you keep riding; its points and points a stage stand
      on today's board, folded from the road's log, stages:peloton:<day>, a line a stage a group, written by its host. ---------- */
+  /* MAX, the seats of a stage: twelve, the most the beach's room plug brings together today (past about fifteen a phone's
+     introductions outgrow the beach's 64 KB open write and the room stops forming; the race itself carries thirty, keel's
+     engine forty, so this rises when the plug does: games-peloton.md, SEATS) */
   const WL = { REG: 'bunches:peloton', SEED: 0x5e1070, MAX: 12, FIELD: 2, SCALE: 0.65, SLOT: 7 * 60000, LEAD: 15000, FIRST: 20000, FRESH: 45000, KEEP: 10000, SAY: 2000, MERGE: 3, MOVE: 20000, WAIT: 5000, BOARD: 15000, AFTER: 9000 };
   /* the beat: the longest short stage of the road runs 6.2 minutes (Over the downs, measured over 48 of its stages), so the
      road moves on every seven; a stage that runs past the beat's lead (a slow host) waits one beat, and its group is in step
@@ -402,7 +436,7 @@
     const teams = {}; ids.forEach((id, i) => { teams[id] = i; });
     const n = WD.stage || 1;
     WD.racing = true; WD.rode = ids.slice(); sayState(); keepReg(true);
-    NET.start({ ids, teams, idx: idxOf(n), field: WL.FIELD, scale: WL.SCALE, seed: seedFor(n), world: n });
+    NET.start({ ids, teams, idx: idxOf(n), field: ids.length > FIELDS[WL.FIELD][0] ? FIELDS.length - 1 : WL.FIELD, scale: WL.SCALE, seed: seedFor(n), world: n });   // more riders than its teams: keel's largest field, 160 riders in 20 teams, two to a team past twenty
     if (!NET.round) { WD.racing = false; WD.nextAt = beatAfter(WD.nextAt); }
   }
   function worldTick() {
