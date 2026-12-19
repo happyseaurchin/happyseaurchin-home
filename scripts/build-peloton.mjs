@@ -20,8 +20,8 @@
  *       (/games/lobby.js, /games/cup.js), before the page's own scripts;
  *   (2) his riding together finds its transport on the site first: the lobby's room, when the site's script offers it
  *       (window.PelotonSite.transport), else his own beach room or claude.ai's as he wrote them;
- *   (3) his start takes the lobby's word: who rides, their teams, the stage, the field, the length, a seed, and a cup's
- *       race (its code and each rider's entry), all optional, his own lobby's start untouched;
+ *   (3) his start takes the lobby's word: who rides, their teams, the stage, the field, the length, a seed, a cup's race
+ *       (its code and each rider's entry) and a stage of the world's road, all optional, his own lobby's start untouched;
  *   (4) a phone in the room when a race starts, and not named in it, follows it as a watcher (window.PelotonSite.watch),
  *       while no press has yet passed out of the host's window, which his race needs from the start; and a phone never
  *       takes up again a race it left or finished (window.PelotonSite.left), as his own Menu did by leaving the room;
@@ -51,7 +51,7 @@ const GAME = 'peloton', LANE = 'peloton.1';
 const WORD = 'put this game up online, please. Plug it into the beach. Make sure it\'s multiplayer and enable a cup for it';
 const META = {
   title: 'Peloton', sha: '28e16c21d6bc92f856bcc44169471d7365aab555759313fe62760b9d9fc31df3', bytes: 243172,
-  what: 'Peloton: a road race on your phone. Ride in the bunch, slide to pick your line, shelter from the wind, brake for the corners, drink, and pick your moment to go. A tour of four stages against the computer, or the same race with friends, each on their own phone, and cups: a pound to enter, everyone rides, and the first places share the pot. happyseaurchin\'s game, built by keel.'
+  what: 'Peloton: a road race on your phone. Ride in the bunch, slide to pick your line, shelter from the wind, brake for the corners, drink, and pick your moment to go. A tour of four stages against the computer, the same race with friends on their own phones, an endless road of stages with everyone online and a live board, and cups: a pound to enter, everyone rides, and the first places share the pot. happyseaurchin\'s game, built by keel.'
 };
 
 const args = process.argv.slice(2);
@@ -110,7 +110,8 @@ const CHANGES = [
   const humans = ps.map(p => ({ team: (((o.teams && o.teams[p.id] != null ? o.teams[p.id] : p.st.tm) | 0) % f[0] + f[0]) % f[0], type: (p.st.ty | 0) % 3, name: String(p.st.nm || 'Rider').slice(0, 16) }));
   const idx = o.idx != null && E.TOUR[o.idx] ? o.idx : stagePick;
   const spec = { seed: typeof o.seed === 'number' ? o.seed : (Date.now() & 0x3fffffff) ^ 0x2a5f, kind: E.TOUR[idx], idx, field: fi, scale: o.scale != null ? (o.scale === 1 ? 1 : 0.65) : S.len ? 1 : 0.65, humans, ids: ps.map(p => p.id) };
-  if (o.cup) spec.cup = String(o.cup).slice(0, 64);`],
+  if (o.cup) spec.cup = String(o.cup).slice(0, 64);
+  if (o.world) spec.world = o.world | 0;   /* a stage of the world's road (lane peloton.1) */`],
   ['a cup\'s riders kept on the host\'s round, before the race begins',
     '  round = { r, host: true, hostId: myId, spec, me: spec.ids.indexOf(myId), stamped: [], k0: 0, fe: D, sched: new Map(), lastSeq: {}, myQ: [], mySeq: 0, digests: new Map(), heard: performance.now() };',
     '  round = { r, host: true, hostId: myId, spec, me: spec.ids.indexOf(myId), stamped: [], k0: 0, fe: D, sched: new Map(), lastSeq: {}, myQ: [], mySeq: 0, digests: new Map(), heard: performance.now() };\n  if (o.riderOf) round.riderOf = o.riderOf;   /* a cup\'s race: each rider\'s entry, for its result (lane peloton.1) */'],
@@ -155,7 +156,7 @@ const listPath = join(ROOT, 'games', 'list.json'), list = JSON.parse(readFileSyn
    ▶ Play and no board; its room is the room plug's open game, pool:peloton, whose liquid the shelf reads for who is in it */
 const entry = { game: GAME, title: META.title, what: META.what, by: 'happyseaurchin', page: SITE + '/games/' + GAME, law: 'function:' + GAME, room: 'pool:' + GAME,
   files: 'files:' + GAME, sha256: META.sha, bytes: META.bytes, hosted: sha256(hosted), thread: 'spine:' + GAME + '-plug', plugged: '2026-12-19',
-  fee: 'free — happyseaurchin\'s own game, built by keel, on his own site; no ticket asked (lane ' + LANE + ', 19 Dec 2026, at his word in chat to weft: \'' + WORD + '\'). Hosted with keel\'s own riding together carried over the site\'s lobby, online, invite, ride, everyone their own team or a friend\'s, and race cups, a pound a rider, everyone riding one race, the first places sharing the pot (games-peloton.md, games-lobby-js.md, games-cup-js.md); it keeps no board on the beach yet, so the Arcade\'s checks, which are a board\'s, are not run' };
+  fee: 'free — happyseaurchin\'s own game, built by keel, on his own site; no ticket asked (lane ' + LANE + ', 19 Dec 2026, at his word in chat to weft: \'' + WORD + '\'). Hosted with keel\'s own riding together carried over the site\'s lobby, online, invite, ride, everyone their own team or a friend\'s, race cups, a pound a rider, everyone riding one race, the first places sharing the pot, and its world, an endless road of stages ridden in bunches with today\'s live board (games-peloton.md, games-lobby-js.md, games-cup-js.md); its board of rides alone, PLACED, is claims checked on keel\'s page, the Arcade\'s engine checks not being its shape' };
 const at = list.findIndex((g) => g.game === GAME);
 if (at >= 0) list[at] = entry; else list.push(entry);
 writeFileSync(listPath, JSON.stringify(list, null, 2) + '\n');
