@@ -4,7 +4,6 @@
 <script src="/games/bridge.js"></script>
 <script src="/games/world.js"></script>
 <script src="/games/census.js"></script>
-<script src="/games/nearness.js"></script>
 <script src="/games/lobby.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -147,6 +146,8 @@ body.night .pace button[aria-pressed="true"]{background:#eef0f6;color:#14161b}
 .board li{display:grid;grid-template-columns:22px 1fr;gap:6px}
 .board li em{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums;opacity:.6}
 .board li.you{color:var(--signal);font-weight:700}
+.board li.mate{color:#1f6fd1;font-weight:700}
+.board h4{margin:10px 0 4px;font:700 12px var(--ui);letter-spacing:.06em;text-transform:uppercase;opacity:.7}
 .board .none{font-family:var(--italic);font-style:italic;opacity:.7;font-size:15px}
 .acts{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:18px}
 .acts .fly{width:auto;padding:12px 30px 13px calc(30px + .2em);font-size:22px}
@@ -223,7 +224,7 @@ body.night .pace button[aria-pressed="true"]{background:#eef0f6;color:#14161b}
   <beach-claim passport="https://happyseaurchin.com/passport/{name}"></beach-claim>
   <div class="split">
     <canvas id="eMap" width="264" height="440" aria-label="The day's country with your line"></canvas>
-    <div class="board"><h3>Today's board</h3><div id="eBoard"></div></div>
+    <div class="board"><h3>Today's runs</h3><div id="eBoard"></div></div>
   </div>
   <div class="acts">
     <button class="fly" id="again">Fly again</button>
@@ -260,20 +261,21 @@ const R0 = 0.05;          // breath won back per second deep inside a flock; rig
 const FOODG = 0.05;       // breath gained per second over a feeding ground
 const ROOM = 'migration';
 const SKY_HOLDS = 12;   // a sky holds a dozen players: the room plug seats the thirteenth in the next sky, migration:2, then :3 (spine:flock-world 1.113)
-/* THE PELOTON (19 Dec 2026, lane world-crossing.1, thread:226.113, at David's word: 'Shared dawn. Definitely multiple roosts.
- * So they crisscross. Own routes.', and of a peloton: 'a team has to play together, and yet they also form a peloton, and
- * yet towards the end, it's each man for themselves'; spine:across-patches, his GO on all seven): every live sky of a day
- * flies one corridor's country, each on its own lane from its own start pool to its own roost, the lanes crossing like an
- * X at the corridor's middle, so flocks of different skies converge at midday and part for their roosts; every live sky's
- * dawn falls on the world's clock, so all rise together, and a newcomer waits for the next one; and each sky sees the
- * others' birds, their hosts keeping a line each in the corridor's block (games/nearness.js), every two seconds while
- * another sky's flock is near and every eight while none is. A corridor holds a sky a lane; the seventh sky opens the next
- * corridor, the world growing only when there are too many (spine:across-patches 1.1). Practise alone flies the day's own
- * country, as before. ?peloton=0 turns it off on one page. */
-const PELOTON = !!window.Nearness && !/[?&]peloton=0\b/.test(location.search);
-const CYCLE = DAY + NIGHT_HOLD;     // a live sky's day and night: the world's dawns stand this far apart on the beach's clock
-const LANE_OFF = [-2000, -1200, -400, 400, 1200, 2000];   // a lane's start across the corridor's near edge; its roost the mirror across the far edge
-const NEAR_FAST = 2000, NEAR_SLOW = 8000, NEAR_R = 3600;  // the line: every 2 s while another sky's bird is within NEAR_R units of your flock, else every 8 s
+/* THE OPEN WORLD (19 Dec 2026, lane world-crossing.1, thread:226.11311, at David's word: 'An individual or group of
+ * players gather and then join the open world. They appear together in the same area and when off screen they have a
+ * special tag colour so that the same group of players can track one another. The group spawn somewhere on the map, and
+ * have a target ... we can lay the patches side by side. Each day is a new flight across the paths of others ... going
+ * diagonally right, and others diagonally left. Odd, even numbers', and 'Put spawning and target areas side by side,
+ * relatively close. With one cross, two cross, or three crosses ... Don't overcomplicate'). An open sky (pool:migration,
+ * then :2, :3, a dozen players each) is a patch of the world, the patches side by side. Each group in it rises in a dawn
+ * flock of its own, its start pool beside the others', and is bound for a roost beside the others' at the finish, one to
+ * three columns over (its crossings; right from an odd column, left from an even), so neighbours' routes cross. Every bird
+ * steers for the roost of its flock's front and lands at any roost; at every dawn after the first the players are grouped
+ * by the flock they landed with. A day's points are the landed flock over the players in it; a run is the days landed in
+ * a row; its average, points over days. Practise alone is as it was. */
+const COLS = 8, COL_SP = 360;   // a patch's start pools side by side across its start, and its roosts across its finish
+const GROUP_COLS = ['#e3173f', '#1f6fd1', '#d99a00', '#7b3fc4', '#10937e', '#e5621b', '#c2185b', '#3d5a80'];   // a group's tag
+const CYCLE = DAY + NIGHT_HOLD;   // a live sky's day and its night: a newcomer waits for the next dawn
 /* A SKY FOR FRIENDS (4 Dec 2026, lane flock-play.1, at David's word: 'an optional invite a friend button … the idea of
  * actually joining in the same flock, I think, is absolutely essential'). This page's address with ?with=<word> is a sky of
  * its own, the room plug's pool:migration:<word>, never split. It opens on a waiting room that says who is here; a start
@@ -392,7 +394,7 @@ function FieldLib(P) {
   }
   function marsh(x, y) { let m = 0; const M = P.marshes; for (let i = 0; i < M.length; i++) { const v = blob(M[i], x, y); if (v > m) m = v; } return m; }
   const SK = { x: P.start.x, y: P.start.y + 170, r: 420 };
-  function roostV(x, y) { return blob(P.roost, x, y); }
+  function roostV(x, y) { if (!P.roosts) return blob(P.roost, x, y); let v = 0; for (let i = 0; i < P.roosts.length; i++) { const s2 = blob(P.roosts[i], x, y); if (s2 > v) v = s2; } return v; }   // any roost of a patch takes a flock home (THE OPEN WORLD)
   function startV(x, y) { return blob(SK, x, y); }
   function valley(x, y) { const d = riverD(x, y); if (d <= 0) return 1; const q = d / 300; return q > 3 ? 0 : Math.exp(-q * q); }
   function storm1(f, x, y, t) {
@@ -444,7 +446,7 @@ function FieldLib(P) {
     for (let q = 0; q < P.towns.length; q++) { const t = P.towns[q]; if (t.x + t.r > x0 && t.x - t.r < x0 + wu && t.y + t.r > y0 && t.y - t.r < y0 + hu) TW.push(t); }
     const MS = [];
     for (let q = 0; q < P.marshes.length; q++) { const m = P.marshes[q]; const e = m.r * 1.3; if (m.x + e > x0 && m.x - e < x0 + wu && m.y + e > y0 && m.y - e < y0 + hu) MS.push(m); }
-    const ME = [], MR = P.meres ? P.meres.map((m) => [m, m.r * 1.3]) : [[P.roost, 500], [SK, 400]];   // the roost and the start pool, or a corridor's every lane's (THE PELOTON)
+    const ME = [], MR = P.meres ? P.meres.map((m) => [m, m.r * 1.3]) : [[P.roost, 500], [SK, 400]];   // the roost and the start pool, or a patch's every pool and roost (THE OPEN WORLD)
     for (let q = 0; q < MR.length; q++) { const m = MR[q][0], e = MR[q][1]; if (m.x + e > x0 && m.x - e < x0 + wu && m.y + e > y0 && m.y - e < y0 + hu) ME.push(m); }
     const RV = P.rivers, nR = RV.length, rx = new Float64Array(nR), rs = new Float64Array(nR);
     const CS = 128;
@@ -650,25 +652,6 @@ function makeParams(key, room, Wd) {
   };
   for (let k = 0; k < P.ridges.length; k++) { const n = np(); P.names.ridges.push(n + ' ' + pick(HILL)); P.names.passes.push(n + ' ' + pick(PASS)); }
   if (Wd) placeOnWorld(P, Wd, rm);
-  return P;
-}
-/* THE PELOTON'S COUNTRY: a route 'c<corridor>.<lane>' flies the corridor's own country (the day's crossing of the world
-   for the room 'c<corridor>', so every lane of it has the same ground, ridges, marshes, rivers, towns and weather) from
-   its lane's start pool to its lane's roost; every lane's pool and mere stand in every lane's country, so the map is the
-   same in every sky, and each sky's own are its start and its roost */
-function laneOf(rt) { const m = /^c(\d{1,2})\.([0-5])$/.exec(String(rt || '')); return m ? { cor: +m[1], lane: +m[2] } : null; }
-function corridorParams(key, rt, Wd) {
-  const L = laneOf(rt); if (!L || !Wd) return null;
-  const P = makeParams(key, 'c' + L.cor, Wd), mainR = P.roost.x;
-  const R = mulberry32(hashStr('lanes|' + key + '|c' + L.cor + '|' + Wd.mark)), pre = shuffled(PRE, R), pick = (a) => a[Math.floor(R() * a.length)];
-  P.lanes = LANE_OFF.map((off, k) => ({ start: { x: off, y: 0 }, roost: { x: mainR - off, y: -ROUTE, r: 340 },
-    names: { start: pre[(2 * k) % pre.length] + ' ' + pick(['Pool', 'Water', 'Tarn']), roost: pre[(2 * k + 1) % pre.length] + ' ' + pick(['Mere', 'Water', 'Flats', 'Carr', 'Moss']) } }));
-  const me = P.lanes[L.lane];
-  P.start = { x: me.start.x, y: 0 }; P.roost = { x: me.roost.x, y: -ROUTE, r: 340 };
-  P.names.start = me.names.start; P.names.roost = me.names.roost;
-  P.meres = [];
-  for (const ln of P.lanes) { P.meres.push({ x: ln.roost.x, y: ln.roost.y, r: 340 }); P.meres.push({ x: ln.start.x, y: 170, r: 420 }); }
-  P.rt = 'c' + L.cor + '.' + L.lane; P.cor = L.cor; P.lane = L.lane;
   return P;
 }
 /* the country as the world has it along this room's crossing, in the sky's own frame (the start at its origin, the roost
@@ -945,11 +928,29 @@ function newAI(i) {
     wRoost: 0.75 + 0.6 * r(), wHard: 0.3 + 1.6 * r(), wFood: 0.2 + 2.0 * r(), wWind: 0.2 + 1.0 * r(), bias: (r() - 0.5) * 0.56, stubborn: r(), loyalty: r(), courage: r(), relief: 0.22 + 0.16 * r(), think: r() * 0.8, dis: 0, pref: -Math.PI / 2, willing: Math.pow(r(), 2.5), goal: 'roost', river: 0, astray: (r() < 0.5 ? -1 : 1) * (0.35 + 0.25 * r()), astrayUntil: 0, hill: r() };
 }
 function newBird(i, name, kind) {
-  return { i, name, kind: kind | 0, site: -1, pf: -1, pl: 0, far: 0, gby: -1, pend: -1, pendT: 0, brokeT: -99, db: 0, x: 0, y: 0, vx: 0, vy: 0, hd: -Math.PI / 2, hs: -Math.PI / 2, sp: V, b: 1, tg: -1, slot: 0, hdes: -Math.PI / 2, drag: 0.5, flap: Math.random() * TAU,
+  return { i, name, kind: kind | 0, rf: -1, lp: '', site: -1, pf: -1, pl: 0, far: 0, gby: -1, pend: -1, pendT: 0, brokeT: -99, db: 0, x: 0, y: 0, vx: 0, vy: 0, hd: -Math.PI / 2, hs: -Math.PI / 2, sp: V, b: 1, tg: -1, slot: 0, hdes: -Math.PI / 2, drag: 0.5, flap: Math.random() * TAU,
     st: 0, own: 'ai', grp: null, ai: newAI(i), surge: 0, prev: -1, frontSince: 0, downT: 0, landT: 0, nf: 0, root: -1, mine: false,
     nx: 0, ny: 0, nvx: 0, nvy: 0, nhd: 0, nt: 0, sx: 0, sy: 0, on: false, setX: 0, setY: 0 };
 }
 function routeHeading() { const P = W.P; return Math.atan2(P.roost.y - P.start.y, P.roost.x - P.start.x); }
+/* THE OPEN WORLD's routes: one for each dawn flock (W.routes[f] = { c: its start column, t: its roost column, k: its
+   crossings, hue: its group's tag, -1 for the computer's own }); a bird steers for the roost of its flock's front, and its
+   own route is the one it rose on (b.rf) */
+function routeF(b) { if (!b || !W.routes) return -1; const r = b.st === 0 && b.root >= 0 ? W.birds[b.root] : null, f = r && r.rf >= 0 ? r.rf : b.rf; return W.routes[f] ? f : -1; }
+function roostOf(b) { const f = routeF(b); return f >= 0 && W.P.roosts ? W.P.roosts[W.routes[f].t] : W.P.roosts && b ? nearRoost(b.x, W.P.roost.y) : W.P.roost; }   // a bird of no route (one rising off the water) heads for the roost straight ahead of it
+function ownRoost(b) { return b && W.routes && W.routes[b.rf] && W.P.roosts ? W.P.roosts[W.routes[b.rf].t] : roostOf(b); }
+function nearRoost(x, y) { const R = W.P.roosts; if (!R) return W.P.roost; let best = R[0], bd = 1e18; for (const q of R) { const d = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y); if (d < bd) { bd = d; best = q; } } return best; }
+function roostName(q) { return (q && q.name) || W.P.names.roost; }
+let VW = null;
+function viewP() {   // the country as this phone sees its day: its own flock's start pool and roost, where the sky has routes
+  const P = W.P; if (!P || !P.roosts || !W.routes) return P;
+  const me = myBird(), q = me ? (me.st === 1 ? nearRoost(me.x, me.y) : roostOf(me)) : P.roost;
+  const f = me && W.routes[me.rf] ? me.rf : -1, st = f >= 0 ? P.starts[W.routes[f].c] : P.start;
+  if (VW && VW.P0 === P && VW.q === q && VW.s === st) return VW.V;
+  const V = Object.create(P); V.roost = q; V.start = st; V.names = Object.assign({}, P.names, { roost: roostName(q), start: st.name || P.names.start });
+  VW = { P0: P, q, s: st, V }; return V;
+}
+function groupCol(b) { const R = b && W.routes && W.routes[b.rf]; return R && R.hue >= 0 ? GROUP_COLS[R.hue % GROUP_COLS.length] : null; }
 function heapPos(i, th) {
   const path = []; let k = i; while (k > 0) { path.push((k - 1) & 1); k = (k - 1) >> 1; }
   let x = 0, y = 0; const c = Math.cos(th), s = Math.sin(th);
@@ -976,10 +977,14 @@ function dawnOffset(f) { // where each dawn flock rises, across the start pool
 function resetBirdAtDawn(b) {
   if (b.kind === 1 && W.rest[b.site]) { restAt(b, W.rest[b.site]); return; }
   if (b.kind === 2 && W.passes[b.pf]) { passAt(b, W.passes[b.pf]); return; }
-  const P = W.P, th = routeHeading(), D = dawnFlock(b.i), o = dawnOffset(D.f), p = heapPos(D.l, th);
+  const P = W.P, D = dawnFlock(b.i), nd = W.nDawn | 0;
+  const f = b.i < nd ? D.f : (b.own !== 'ai' && W.pflock && W.pflock.has(b.own) ? W.pflock.get(b.own) : -1), Ro = W.routes && P.starts ? W.routes[f] : null;
+  b.rf = Ro ? f : -1;   // the route it rises on (THE OPEN WORLD): its dawn flock's, from that flock's own start pool
+  const S0 = Ro ? P.starts[Ro.c] : P.start, Q = Ro ? P.roosts[Ro.t] : P.roost, th = Ro ? Math.atan2(Q.y - S0.y, Q.x - S0.x) : routeHeading();
+  const o = Ro ? [0, 0] : dawnOffset(D.f), p = heapPos(Ro && b.i >= nd ? 1 : D.l, th);
   const c = Math.cos(th), s = Math.sin(th);
-  b.x = P.start.x + (-s * o[0] + c * -o[1]) + p[0] + (hash1(b.i) - 0.5) * 10;
-  b.y = P.start.y + (c * o[0] + s * -o[1]) + p[1] + (hash1(b.i + 77) - 0.5) * 10;
+  b.x = S0.x + (-s * o[0] + c * -o[1]) + p[0] + (hash1(b.i) - 0.5) * 10;
+  b.y = S0.y + (c * o[0] + s * -o[1]) + p[1] + (hash1(b.i + 77) - 0.5) * 10;
   b.hd = th; b.hs = th; b.hdes = th; b.sp = V * 0.92; b.vx = Math.cos(th) * b.sp; b.vy = Math.sin(th) * b.sp;
   b.tg = D.l === 0 ? -1 : D.base + ((D.l - 1) >> 1); b.slot = D.l === 0 ? 0 : (D.l - 1) & 1;
   const R = skyR(b.i, 'dawn', 0);
@@ -1008,7 +1013,7 @@ function spawnFlock(n) {
 }
 // ---- birds resting on the day's water and in its woods ----
 function surveySites(P, F) {
-  if (W.survey && W.survey.key === P.key + '|' + (P.rt || '')) return W.survey;
+  if (W.survey && W.survey.key === P.key + (P.ow ? '|ow' : '')) return W.survey;
   const S0 = P.s | 0, step = 80, cells = new Map();
   const lineX = (y) => P.start.x + (P.roost.x - P.start.x) * (y - P.start.y) / (P.roost.y - P.start.y);
   for (let y = P.roost.y + 900; y <= P.start.y - 900; y += step) {
@@ -1035,7 +1040,7 @@ function surveySites(P, F) {
     const o = { x: at.x, y: at.y, n, lat: at.x - lineX(at.y), f: (P.start.y - at.y) / (P.start.y - P.roost.y) };
     if (c.k === 1 && n >= 4) water.push(o); else if (c.k === 2 && n >= 3) woods.push(o);
   }
-  W.survey = { key: P.key + '|' + (P.rt || ''), water, woods };
+  W.survey = { key: P.key + (P.ow ? '|ow' : ''), water, woods };
   return W.survey;
 }
 function planRest(P, nRest) {
@@ -1340,9 +1345,9 @@ function landingGroup(b) {
   return 'r' + c.i + ':' + W.run;
 }
 function land(b) {
-  b.st = 1; b.landT = W.t; b.grp = landingGroup(b); b.sp = 0;
-  const P = W.P, R = skyR(b.i, 'land'), a = R() * TAU, r = Math.sqrt(R()) * P.roost.r * 0.55;
-  b.setX = P.roost.x + Math.cos(a) * r; b.setY = P.roost.y + Math.sin(a) * r;
+  b.st = 1; b.landT = W.t; b.grp = landingGroup(b); b.sp = 0; b.lp = b.own !== 'ai' ? b.own : '';   // a player landing: theirs for the day's points, if they fly on
+  const Q = nearRoost(b.x, b.y), R = skyR(b.i, 'land'), a = R() * TAU, r = Math.sqrt(R()) * Q.r * 0.55;
+  b.setX = Q.x + Math.cos(a) * r; b.setY = Q.y + Math.sin(a) * r;
   b.vx = 0; b.vy = 0;
 }
 function goDown(b) {
@@ -1356,7 +1361,7 @@ function goDown(b) {
 // =====================================================================
 const DS = [300, 650, 1050, 1500, 2000];
 function goalPoint(b) { // where this bird believes the flock should be heading
-  const P = W.P, ai = b.ai;
+  const P = W.P, ai = b.ai, RO = roostOf(b);
   if (ai.goal === 'pass' && ai.dest) return ai.dest;
   if (ai.goal === 'marsh') {
     let best = null, bd = 1e9;
@@ -1365,20 +1370,20 @@ function goalPoint(b) { // where this bird believes the flock should be heading
     ai.goal = 'roost';
   }
   if (ai.goal === 'astray') {
-    if (W.t < ai.astrayUntil) { const a = Math.atan2(P.roost.y - b.y, P.roost.x - b.x) + ai.astray; return { x: b.x + Math.cos(a) * 3000, y: b.y + Math.sin(a) * 3000 }; }
+    if (W.t < ai.astrayUntil) { const a = Math.atan2(RO.y - b.y, RO.x - b.x) + ai.astray; return { x: b.x + Math.cos(a) * 3000, y: b.y + Math.sin(a) * 3000 }; }
     ai.goal = 'roost';
   }
   if (ai.goal === 'valley') {
     const r = P.rivers[ai.river | 0];
-    if (r && b.y > P.roost.y + 2600) { const yy = b.y - 900; return { x: W.F.riverX(r, yy), y: yy }; }
+    if (r && b.y > RO.y + 2600) { const yy = b.y - 900; return { x: W.F.riverX(r, yy), y: yy }; }
     ai.goal = 'roost';
   }
-  return P.roost;
+  return RO;
 }
 function plan(b, ai, fl) {
-  const P = W.P, F = W.F;
-  const dR = Math.hypot(P.roost.x - b.x, P.roost.y - b.y);
-  if (dR < 1300) return Math.atan2(P.roost.y - b.y, P.roost.x - b.x);
+  const P = W.P, F = W.F, RO = roostOf(b);
+  const dR = Math.hypot(RO.x - b.x, RO.y - b.y);
+  if (dR < 1300) return Math.atan2(RO.y - b.y, RO.x - b.x);
   const G0 = goalPoint(b), toR = Math.atan2(G0.y - b.y, G0.x - b.x);
   const tired = clamp(1.4 - 1.4 * Math.min(fl ? fl.bb : b.b, b.tg < 0 ? b.b + 0.2 : 1), 0, 1);
   const hurry = clamp((W.t - DAY * 0.5) / (DAY * 0.35), 0, 1);
@@ -1427,8 +1432,8 @@ function aiThink(b) {
   if (!R || R.st !== 0) return;
   // a long detour: a bird bound for the roost won't follow a front off its way for ever
   if (!lifted && ai.goal !== 'pass') {
-    const P = W.P, toR = Math.atan2(P.roost.y - b.y, P.roost.x - b.x), off = Math.abs(angDiff(R.hd, toR));
-    if (off > 0.85 && Math.hypot(P.roost.x - b.x, P.roost.y - b.y) > 1800 && W.t > 12 && W.t - ai.joinT > 25) ai.offT += dtT;
+    const RO = ownRoost(b), toR = Math.atan2(RO.y - b.y, RO.x - b.x), off = Math.abs(angDiff(R.hd, toR));
+    if (off > 0.85 && Math.hypot(RO.x - b.x, RO.y - b.y) > 1800 && W.t > 12 && W.t - ai.joinT > 25) ai.offT += dtT;
     else ai.offT = Math.max(0, ai.offT - 2 * dtT);
     if (ai.offT > 8 + 18 * ai.loyalty && b.b > 0.25) { ai.offT = 0; W.dbg.detour++; aiPeel(b, plan(b, ai, null), 'detour'); return; }
   }
@@ -1475,7 +1480,7 @@ function hostClaims(dt) { // birds in a flock a player has led a while become th
 }
 function yoursWith(X) { let n = 0; if (X) for (const b of W.birds) if (b !== X && b.gby === X.i && b.st === 0 && b.root === X.root) n++; return n; }
 function yoursHome(X) { let n = 0; if (X && X.st === 1) for (const b of W.birds) if (b !== X && b.gby === X.i && b.st === 1 && b.grp === X.grp && b.landT <= DAY) n++; return n; }
-function spareOf(b) { const P = W.P; return (DAY - W.t) - Math.hypot(P.roost.x - b.x, P.roost.y - b.y) / (0.95 * V); }
+function spareOf(b) { const RO = roostOf(b); return (DAY - W.t) - Math.hypot(RO.x - b.x, RO.y - b.y) / (0.95 * V); }
 function aiKeen(b, fl) { // the computer's player: leads, gathers, rests inside, moves up when fresh
   const ai = b.ai, B = W.birds, P = W.P, R = fl ? B[fl.root] : b;
   if (b.tg < 0) {
@@ -1501,7 +1506,7 @@ function aiKeen(b, fl) { // the computer's player: leads, gathers, rests inside,
   if (!T || T.st !== 0) { retarget(b); return; }
   if (Math.hypot(T.x - b.x, T.y - b.y) > 300) { retarget(b, true); return; }
   if (!fl || R === b || R.st !== 0) return;
-  const off = Math.abs(angDiff(R.hd, Math.atan2(P.roost.y - R.y, P.roost.x - R.x)));
+  const RR = roostOf(R), off = Math.abs(angDiff(R.hd, Math.atan2(RR.y - R.y, RR.x - R.x)));
   const human = R.own !== 'ai';
   if (b.b > 0.72 && (human ? R.b < 0.4 : (R.b < 0.6 || off > 0.9))) { // fresh, and the front tiring or wandering: move up and take it
     if (T === R) { aiTakeFront(b, 'keen'); ai.goal = 'roost'; ai.pace = 1; ai.tgt = null; return; }
@@ -1520,13 +1525,13 @@ function keenTarget(b, fl, spare) { // resting birds or a passing flock worth th
   }
   if (W.t < ai.nextLook || W.t < 8) return null;
   ai.nextLook = W.t + 2;
-  const toR = Math.atan2(P.roost.y - b.y, P.roost.x - b.x), dRo = Math.hypot(P.roost.x - b.x, P.roost.y - b.y);
+  const RO = roostOf(b), toR = Math.atan2(RO.y - b.y, RO.x - b.x), dRo = Math.hypot(RO.x - b.x, RO.y - b.y);
   let best = null, bv = 0;
   for (let q = 0; q < W.rest.length; q++) {
     const st = W.rest[q]; if (st.left <= 0) continue;
     const d1 = Math.hypot(st.x - b.x, st.y - b.y); if (d1 > 1900) continue;
     if (Math.cos(angDiff(toR, Math.atan2(st.y - b.y, st.x - b.x))) < 0.15) continue;
-    const detour = (d1 + Math.hypot(P.roost.x - st.x, P.roost.y - st.y) - dRo) / (0.95 * V) + 6;
+    const detour = (d1 + Math.hypot(RO.x - st.x, RO.y - st.y) - dRo) / (0.95 * V) + 6;
     if (detour > spare - 10) continue;
     const v = st.left / Math.max(4, detour); if (v > bv) { bv = v; best = { kind: 'site', s: q, x: st.x, y: st.y, until: W.t + 45 }; }
   }
@@ -1535,7 +1540,7 @@ function keenTarget(b, fl, spare) { // resting birds or a passing flock worth th
     const Rf = B[f.root]; if (!Rf || Rf.own !== 'ai' || Rf.ai.keen || Rf.pend >= 0) continue;
     const d1 = Math.hypot(f.bx - b.x, f.by - b.y); if (d1 > 1700) continue;
     const tt = d1 / (1.1 * V), ex = f.bx + Rf.vx * tt, ey = f.by + Rf.vy * tt;
-    const detour = (Math.hypot(ex - b.x, ey - b.y) + Math.hypot(P.roost.x - ex, P.roost.y - ey) - dRo) / (0.95 * V) + 8;
+    const detour = (Math.hypot(ex - b.x, ey - b.y) + Math.hypot(RO.x - ex, RO.y - ey) - dRo) / (0.95 * V) + 8;
     if (detour > spare - 10) continue;
     const v = 0.8 * f.size / Math.max(4, detour); if (v > bv) { bv = v; best = { kind: 'flock', root: f.root, x: ex, y: ey, until: W.t + 30 }; }
   }
@@ -1611,7 +1616,7 @@ function retarget(b, keep) { // keep: a far target is still better than none
 function tryAttract(b, fl) { // a computer flock may fly to join another computer flock going its way: a fresher, faster one, or a much bigger one
   if (W.t < 5 || b.pend >= 0) return;
   const B = W.birds, P = W.P;
-  if (Math.hypot(P.roost.x - b.x, P.roost.y - b.y) < 1500) return;
+  { const RO = roostOf(b); if (Math.hypot(RO.x - b.x, RO.y - b.y) < 1500) return; }
   let best = null, bd = 220;
   for (const f of W.flocks.values()) {
     if (f === fl) continue;
@@ -1639,8 +1644,8 @@ function aiPeel(X, h, why) {
   const h0 = R && R.st === 0 ? R.hd : X.hd;
   const w = X.tg; X.prev = w; applyTarget(X, -1, 'peel'); X.hdes = h; X.frontSince = W.t; X.ai.resolve = W.t + 14 + 14 * X.ai.stubborn;
   const me = myBird();
-  if (why === 'detour' && me && me.st === 0 && fl && me.root === fl.root && me.tg !== X.i) toast(R === me ? X.name + ' won\u2019t follow you that way' : X.name + ' turns back for ' + W.P.names.roost);
-  else if (me && me.st === 0 && me.tg === X.i) { toast(X.name + (why === 'detour' ? ' turns back for ' + W.P.names.roost : ' breaks away') + '. Tap another bird to stay'); Sound.play('drop'); }
+  if (why === 'detour' && me && me.st === 0 && fl && me.root === fl.root && me.tg !== X.i) toast(R === me ? X.name + ' won\u2019t follow you that way' : X.name + ' turns back for ' + roostName(ownRoost(X)));
+  else if (me && me.st === 0 && me.tg === X.i) { toast(X.name + (why === 'detour' ? ' turns back for ' + roostName(ownRoost(X)) : ' breaks away') + '. Tap another bird to stay'); Sound.play('drop'); }
   else if (me && me.st === 0 && fl && me.root === fl.root) toast(X.name + ' breaks away');
   scheduleDecisions(X, w, h0);
 }
@@ -1822,9 +1827,9 @@ const Net = {
     try { let ps = R.peers ? R.peers() : []; if (ps && typeof ps.then === 'function') ps = await ps; if (ps && !Array.isArray(ps) && typeof ps === 'object') ps = Object.values(ps); for (const p of ps || []) this.addPeer(p); } catch (e) {}
     return true;
   },
-  leave() { if (!this.on) { if (inLobby()) LOBBY.leave(); return; } this.on = false; Census.leave(); Corridor.leave(); if (inLobby()) LOBBY.leave(); else { try { this.R && this.R.leave && this.R.leave(); } catch (e) {} } this.peers.clear(); this.id = 'me'; },
-  reset() { if (this.on) { Census.leave(); Corridor.leave(); } this.on = false; this.peers.clear(); this.silent.clear(); this.id = 'me'; },   // out of the sky, still in the lobby's game
-  addPeer(p) { const id = this.pid(p); if (!id || id === this.id) return; if (!this.peers.has(id)) { this.peers.set(id, { id, name: (p && p.name) || '', wait: false }); this.ev({ e: 'hi', nm: readName(), w: S.wait ? 1 : 0 }, id); if (PELOTON && S.wait && S.waitGo && S.waitAt && !S.waitJoin) this.ev({ e: 'dawn', at: S.waitAt, lane: S.waitLane || '', nm: readName() }, id); drawWait(); } this.silent.delete(id); },   // a friend who comes in while a dawn is counted is handed it
+  leave() { if (!this.on) { if (inLobby()) LOBBY.leave(); return; } this.on = false; Census.leave(); if (inLobby()) LOBBY.leave(); else { try { this.R && this.R.leave && this.R.leave(); } catch (e) {} } this.peers.clear(); this.id = 'me'; },
+  reset() { if (this.on) Census.leave(); this.on = false; this.peers.clear(); this.silent.clear(); this.id = 'me'; },   // out of the sky, still in the lobby's game
+  addPeer(p) { const id = this.pid(p); if (!id || id === this.id) return; if (!this.peers.has(id)) { this.peers.set(id, { id, name: (p && p.name) || '', wait: false }); this.ev(hiBody(S.wait), id); drawWait(); } this.silent.delete(id); },
   dropPeer(p) { const id = this.pid(p); if (!id || !this.peers.has(id)) return; this.peers.delete(id); this.silent.delete(id); onPeerGone(id); drawWait(); },
   host() { let h = this.id; for (const [id, p] of this.peers) { if (this.silent.has(id) || p.wait) continue; if (this.cmp(id, h) < 0) h = id; } return h; },   // a friend still waiting never carries the sky
   send(kind, body, reliable, to) { if (!this.on || !this.R) return; try { const o = { reliable: !!reliable }; if (to) o.to = to; this.R.send(kind, body, o); } catch (e) {} },
@@ -1853,22 +1858,22 @@ function netSet(b, a, k) {
   if (a[k + 11] != null) b.kind = a[k + 11] | 0;
   const pend = a[k + 12] != null ? a[k + 12] | 0 : -1; b.pend = pend >= 0 && pend < W.birds.length ? pend : -1;
   if (b.st === 3 && st === 0 && !first) S.liftBuf.push({ n: 1, to: b.tg >= 0 ? b.tg : b.pend, kind: '', t: W.t }); // risen from the ground
-  if (st !== b.st) { if (st === 1) { b.landT = W.t; b.st = 1; b.grp = landingGroup(b); } else b.st = st; }
+  if (st !== b.st) { if (st === 1) { b.landT = W.t; b.st = 1; b.grp = landingGroup(b); b.lp = b.own !== 'ai' ? b.own : ''; } else b.st = st; }
   b.slot = a[k + 10] | 0; b.nt = performance.now();
   if (first || Math.hypot(b.nx - b.x, b.ny - b.y) > 400) { b.x = b.nx; b.y = b.ny; b.hd = b.nhd; b.hs = b.nhd; }
 }
 function sendWorld() {
   const a = [], o = [];
   for (const b of W.birds) { if (b.own === 'ai') a.push(...stateArr(b)); else o.push([b.i, b.own]); }
-  const body = { f: Net.id, k: W.P.key, rm: W.P.room || '', wm: W.P.wm || '', rt: W.P.rt || '', r: W.run, ph: W.phase === 'night' ? 'night' : 'fly', t: Math.round(W.t * 100) / 100, n: W.birds.length, a, o };
+  const body = { f: Net.id, k: W.P.key, rm: W.P.room || '', wm: W.P.wm || '', r: W.run, ph: W.phase === 'night' ? 'night' : 'fly', t: Math.round(W.t * 100) / 100, n: W.birds.length, a, o };
   if ((Net.nameTick % 16) === 0) body.nm = W.birds.map((b) => b.name);
-  body.nd = W.nDawn; body.kn = W.keen;
+  body.nd = W.nDawn; body.kn = W.keen; body.ow = W.P.ow ? 1 : 0;
+  if (W.routes && ((Net.nameTick % 16) === 0 || W.t < 3)) { body.ro = W.routes.map((r) => [r.c, r.t, r.k, r.hue]); body.pf = [...(W.pflock || [])]; body.rf = W.birds.map((b) => b.rf); }   // THE OPEN WORLD: the day's routes, who rises where
   if ((Net.nameTick % 4) === 0) { body.g = [...W.gath]; body.gb = W.birds.map((b) => b.gby); }
-  if ((Net.nameTick % 4) === 2 && W.P.rt) { const ox = Corridor.relay(); if (ox.length) body.ox = ox; }   // the other skies' birds, for the guests (THE PELOTON)
   Net.send('w', body, false);
 }
 function onWorld(m, from) {
-  if (S.wait) { const was = skyFlying(); S.skyAt = performance.now(); if (!was) drawWait(); return; }   // waiting for friends: a sky is up in the room, to join
+  if (S.wait) { const was = skyFlying(); S.skyAt = performance.now(); S.skyT = +m.t || 0; if (!was) drawWait(); return; }   // waiting for friends: a sky is up in the room, to join at its next dawn
   if (W.host && W.adopted && Net.cmp(from, Net.id) > 0) return;          // a newer page thinks it hosts; it will hear us
   if (W.host && Net.cmp(from, Net.id) < 0) {                              // an older host is here: hand back
     W.host = false;
@@ -1876,7 +1881,7 @@ function onWorld(m, from) {
     if (!same) { const me = myBird(); if (me) me.own = 'ai'; W.me = -1; Net.wantBird = true; Net.helloAt = 0; Net.fresh = true; }
   }
   Net.hostId = from; Net.lastW = performance.now(); Net.silent.delete(from);
-  if (!W.P || W.P.key !== String(m.k) || (W.P.room || '') !== String(m.rm || '') || (W.P.wm || '') !== String(m.wm || '') || (W.P.rt || '') !== String(m.rt || '')) setCountry(String(m.k), m.rm, m.wm, m.rt);
+  if (!W.P || W.P.key !== String(m.k) || (W.P.room || '') !== String(m.rm || '') || (W.P.wm || '') !== String(m.wm || '') || !!W.P.ow !== !!m.ow) setCountry(String(m.k), m.rm, m.wm, !!m.ow);
   if (!W.adopted && (m.n | 0) > 0 && W.birds.length > (m.n | 0)) { // the host's sky sets the count
     W.birds.length = m.n | 0; W.pend = []; W.args.clear(); W.tallies.clear(); W.stayLead.clear();
     for (const b of W.birds) if (b.tg >= W.birds.length) b.tg = -1;
@@ -1886,12 +1891,13 @@ function onWorld(m, from) {
   if (typeof m.kn === 'number') W.keen = m.kn | 0;
   if (Array.isArray(m.g)) W.gath = new Map(m.g.map((e) => [e[0] | 0, e[1] | 0]));
   if (Array.isArray(m.gb)) for (let i = 0; i < m.gb.length && i < W.birds.length; i++) W.birds[i].gby = m.gb[i] | 0;
-  if (Array.isArray(m.ox)) Corridor.take(m.ox);
   if (Array.isArray(m.nm)) for (let i = 0; i < m.nm.length && i < W.birds.length; i++) if (W.birds[i].own !== Net.id) W.birds[i].name = String(m.nm[i]).slice(0, 24);
   if (Array.isArray(m.o)) {
     const own = new Map(); for (const e of m.o) own.set(e[0] | 0, String(e[1]));
     for (const b of W.birds) { if (b.own === Net.id) continue; const o = own.get(b.i); b.own = o ? o : 'ai'; }
   }
+  if (Array.isArray(m.ro)) { W.routes = m.ro.map((e) => ({ c: e[0] | 0, t: e[1] | 0, k: e[2] | 0, hue: e[3] == null ? -1 : e[3] | 0 })); W.pflock = new Map(Array.isArray(m.pf) ? m.pf.map((e) => [String(e[0]), e[1] | 0]) : []); }
+  if (Array.isArray(m.rf)) for (let i = 0; i < m.rf.length && i < W.birds.length; i++) W.birds[i].rf = m.rf[i] == null ? -1 : m.rf[i] | 0;
   const first = !W.adopted;
   if (m.r !== W.run) { W.run = m.r; if (!first) onDawn(false); }
   if (first || Math.abs(W.t - m.t) > 1.2) W.t = +m.t; else W.t += (m.t - W.t) * 0.25;
@@ -1910,8 +1916,7 @@ function onBirdState(m, from) {
   if (m.nm) b.name = String(m.nm).slice(0, 24);
 }
 function onEvent(m, from) {
-  if (m.e === 'hi') { const p = Net.peers.get(String(from)); if (p) { if (m.nm) p.name = String(m.nm).slice(0, 16); p.wait = !!m.w; drawWait(); } return; }   // a name said in the room, and whether they wait
-  if (m.e === 'dawn') { if (PELOTON && +m.at) onRoomStart({ from, name: m.nm, me: false, in: 0, body: { e: 'dawn', at: +m.at, lane: m.lane } }); return; }   // the dawn a friend here counts to, handed on arriving
+  if (m.e === 'hi') { const p = Net.peers.get(String(from)); if (p) { if (m.nm) p.name = String(m.nm).slice(0, 16); p.wait = !!m.w; p.said = true; if (m.gd) p.gd = String(m.gd).slice(0, 40); if (m.gk) p.gk = clamp(m.gk | 0, 1, 3); drawWait(); } return; }   // a name said in the room, and whether they wait
   if (S.wait) return;
   const B = W.birds;
   switch (m.e) {
@@ -1969,17 +1974,19 @@ function hostAssign(pid, name) {
     arrived = true;
     let best = null, bs = -1e9;
     let big = null; for (const f of W.flocks.values()) if (!big || f.size > big.size) big = f;
-    const pf = playersFront(pid);
+    const pf = playersFront(pid), fg = flockFor(pid);   // THE OPEN WORLD: a bird of the player's group's dawn flock
     for (const x of B) {
       if (x.own !== 'ai' || x.st === 3 || x.kind === 2 || (x.ai && x.ai.keen)) continue;
-      if (pf >= 0 && (x.st !== 0 || frontOf(x).i !== pf)) continue;   // players are flying: a bird of their flock, or none
+      if (fg >= 0) { if (x.rf !== fg || x.st !== 0) continue; }
+      else if (pf >= 0 && (x.st !== 0 || frontOf(x).i !== pf)) continue;   // players are flying: a bird of their flock, or none
       let sc = Math.random() * 0.5;
       if (x.st === 0) sc += 1; if (big && x.root === big.root) sc += 1.5; if (x.st === 0 && x.drag < 0.45) sc += 0.6; if (x.tg < 0) sc -= 1;
       if (sc > bs) { bs = sc; best = x; }
     }
     if (!best || B.filter((x) => x.own === 'ai').length < 6) { // the sky is full of people: a new bird joins
       const i = B.length; best = newBird(i, name || PLAYER_NAMES[i % PLAYER_NAMES.length], 0); B.push(best); resetBirdAtDawn(best);
-      const into = pf >= 0 ? B.filter((x) => x !== best && x.st === 0 && frontOf(x).i === pf) : big ? big.m : null;   // beside the players, else into the biggest
+      if (fg >= 0) best.rf = fg;
+      const into = fg >= 0 ? B.filter((x) => x !== best && x.st === 0 && x.rf === fg) : pf >= 0 ? B.filter((x) => x !== best && x.st === 0 && frontOf(x).i === pf) : big ? big.m : null;   // beside the players, else into the biggest
       if (into && into.length && W.phase === 'fly') { const m = into[Math.floor(Math.random() * into.length)]; best.x = m.x - Math.cos(m.hd) * 30; best.y = m.y - Math.sin(m.hd) * 30; best.hd = m.hd; best.tg = m.i; best.slot = freeSlot(m.i, best); best.st = 0; }
     }
     b = best;
@@ -2101,104 +2108,6 @@ const Census = {
   },
   leave() { if (this.k) { const k = this.k; this.k = null; k.leave(); } }
 };
-/* THE PELOTON'S LINE (games/nearness.js; spine:across-patches 1.111, the first rung): a live sky's host keeps its line in
-   its corridor's block, its flying birds as they are now, every two seconds while another sky's flock is near and every
-   eight while none is, and reads the other skies' lines as often; its guests have them from it in the sky's own word. In
-   the waiting room a page reads which lanes are taken, so the dawn's sky takes a free one; a corridor's six lanes taken,
-   the next corridor opens (spine:across-patches 1.1). */
-const Corridor = {
-  k: null, kb: '', at: 0, busy: false, others: [], occ: {}, seen: new Set(),
-  blockOf(cor) { return 'near:' + ROOM + ':c' + cor; },
-  roomName() { const r = String((Net.on && Net.room) || (W.P && W.P.room) || 1); return 'pool:' + ROOM + (r === '1' ? '' : ':' + r); },
-  claim() {   // the lane this room's sky takes at the dawn, chosen as its Fly is tapped and said at once in the corridor's block, so a room counting to the same dawn takes another
-    const NR = window.Nearness; if (!PELOTON || !NR || !Net.on) return '';
-    const rt = this.laneFor(Net.room || 1), L = laneOf(rt); if (!L) return '';
-    (this.occ[L.cor] || (this.occ[L.cor] = [0, 0, 0, 0, 0, 0]))[L.lane]++;
-    const block = this.blockOf(L.cor);
-    if (!this.k || this.kb !== block) { if (this.k) this.k.leave(); this.k = NR.keeper(block); this.kb = block; }
-    this.k.put(this.claimLine(rt));
-    return rt;
-  },
-  claimLine(rt) { return { room: this.roomName(), day: String(dayKey()), place: rt, bodies: [], host: Net.id, note: '', words: 'a sky rising at the next dawn' }; },
-  laneFor(room) {   // the dawn's lane: a corridor's least taken, this room's own order breaking a tie; the first corridor with one free
-    if (!PELOTON) return '';
-    const h = hashStr('lane|' + dayKey() + '|' + room);
-    for (let cor = 1; cor <= 6; cor++) {
-      const taken = this.occ[cor] || [0, 0, 0, 0, 0, 0];
-      let best = 0, bc = 1e9;
-      for (let j = 0; j < LANE_OFF.length; j++) { const k = (h + j) % LANE_OFF.length; if (taken[k] < bc) { bc = taken[k]; best = k; } }
-      if (bc === 0 || cor === 6) return 'c' + cor + '.' + best;
-    }
-    return 'c1.' + (h % LANE_OFF.length);
-  },
-  readOcc() {   // which lanes are taken today, corridor by corridor, until one has a lane free
-    const NR = window.Nearness, day = String(dayKey());
-    const one = (cor) => NR.keeper(this.blockOf(cor)).read().then((lines) => {
-      const c = [0, 0, 0, 0, 0, 0];
-      for (const l of lines) { if (l.day !== day) continue; const L = laneOf(l.place); if (L && L.cor === cor) c[L.lane]++; }
-      this.occ[cor] = c; return c;
-    });
-    const walk = (cor) => one(cor).then((c) => (c.every((v) => v > 0) && cor < 6 ? walk(cor + 1) : null));
-    return walk(1);
-  },
-  near() {   // another sky's bird within NEAR_R of your flock's middle
-    if (!this.others.length) return false;
-    let cx = 0, cy = 0, n = 0;
-    for (const b of W.birds) if (b.st === 0) { cx += b.x; cy += b.y; n++; }
-    if (!n) return false; cx /= n; cy /= n;
-    const now = performance.now();
-    for (const o of this.others) { const age = Math.min(8, (now - o.at) / 1000); for (const q of o.bodies) { const dx = q[0] + q[2] * age - cx, dy = q[1] + q[3] * age - cy; if (dx * dx + dy * dy < NEAR_R * NEAR_R) return true; } }
-    return false;
-  },
-  tick() {
-    const NR = window.Nearness; if (!PELOTON || !NR || this.busy) return;
-    const live = W.live && Net.on && W.adopted && W.P && W.P.rt;
-    if (live && !W.host) { this.k = null; this.kb = ''; return; }   // a guest has the other skies from its host, and keeps no line: its room's host keeps the room's
-    if (!live && !(S.wait && Net.on)) return;
-    const t = performance.now(), every = live && this.near() ? NEAR_FAST : NEAR_SLOW;
-    if (this.at && t - this.at < every) return;   // the first read at once, so the beach's clock is known before a dawn is counted
-    this.at = t;
-    if (!live) {   // waiting: which lanes are taken, and this room's claim kept alive while its dawn is counted (a line silent for twenty seconds is free)
-      if (S.wait && S.waitGo && S.waitLane && !S.waitJoin && this.k) this.k.put(this.claimLine(S.waitLane));
-      this.busy = true; this.readOcc().then(() => { this.busy = false; }, () => { this.busy = false; }); return;
-    }
-    const P = W.P, cor = P.cor || 1, block = this.blockOf(cor);
-    if (!this.k || this.kb !== block) { if (this.k) this.k.leave(); this.k = NR.keeper(block); this.kb = block; }
-    const bodies = [], names = [];
-    for (const b of W.birds) { if (b.st !== 0) continue; bodies.push([b.x, b.y, b.vx || 0, b.vy || 0]); if (b.own !== 'ai' && b.name) names.push(b.name); }
-    this.k.put({ room: this.roomName(), day: P.key, place: P.rt, bodies, host: Net.id, note: P.names.roost,
-      words: bodies.length + ' birds bound for ' + P.names.roost + (names.length && names.length <= 5 ? ' · ' + names.join(', ') : '') });
-    this.busy = true;
-    this.k.read().then((lines) => {
-      this.busy = false;
-      const now = performance.now(), pre = 'c' + cor + '.', me = this.roomName();
-      this.others = lines.filter((l) => l.day === String(P.key) && l.place.indexOf(pre) === 0 && l.room !== me)
-        .map((l) => ({ rt: l.place, note: l.note, at: now - Math.max(0, Math.min(8000, l.age)), bodies: l.bodies, room: l.room }));
-      this.greet();
-    }, () => { this.busy = false; });
-  },
-  relay() { const now = performance.now(); return this.others.map((o) => [o.rt, o.note, Math.round(now - o.at), window.Nearness.pack(o.bodies)]); },
-  take(ox) {
-    const now = performance.now();
-    this.others = ox.filter((a) => Array.isArray(a)).map((a) => ({ rt: String(a[0]), note: String(a[1] || ''), at: now - Math.max(0, Math.min(8000, +a[2] || 0)), bodies: window.Nearness.unpack(a[3]) }));
-    this.greet();
-  },
-  greet() {   // a word as another sky's flock first comes near yours, once a dawn
-    if (!this.near() || S.mode !== 'fly') return;
-    for (const o of this.others) {
-      const key = o.rt + '|' + W.run; if (this.seen.has(key)) continue;
-      this.seen.add(key); toast('A flock bound for ' + (o.note || 'another roost') + ' crosses your way'); break;
-    }
-  },
-  leave() { if (this.k) { const k = this.k; this.k = null; this.kb = ''; k.leave(); } this.others = []; }
-};
-function worldPhase() { const s = (window.Nearness ? window.Nearness.now() : Date.now()) / 1000; return ((s % CYCLE) + CYCLE) % CYCLE; }   // seconds since the world's last dawn
-function dawnIn() { return CYCLE - worldPhase(); }   // seconds to the world's next dawn
-function clockSync() {   // a live sky's day keeps the world's: its dawns land on the beach's clock, as every sky's do
-  let d = worldPhase() - W.t;
-  if (d > CYCLE / 2) d -= CYCLE; else if (d < -CYCLE / 2) d += CYCLE;
-  if (Math.abs(d) > 0.05) W.t += d * 0.02;
-}
 /* the title says how many fly elsewhere now, read from the census every half minute while it shows */
 const Elsewhere = {
   at: 0, busy: false,
@@ -2218,11 +2127,69 @@ const Elsewhere = {
     }, () => { this.busy = false; });
   }
 };
+/* THE OPEN WORLD, the day's plan (the sky's host, at its first dawn and at every dawn after): the groups (at the first
+   dawn, the groups the players came in with; at every dawn after, whoever landed together, David: 'the players are
+   grouped with whatever flock they landed with'), a dawn flock for each, the computer's flocks beside them, and each
+   dawn flock's route: its start column, and its roost k columns over (its group's crossings, the highest of its
+   players'; a computer flock's one to three), right from an odd column and left from an even, so neighbours cross */
+function pInfo(pid) { if (pid === Net.id) return { gd: S.gid || Net.id, gk: S.gk || 1 }; const p = Net.peers.get(pid) || {}; return { gd: p.gd || pid, gk: p.gk || 1 }; }
+function routeFor(c, k) { const dir = c % 2 ? 1 : -1; let t = c + dir * k; if (t < 0 || t >= COLS) t = c - dir * k; return clamp(t, 0, COLS - 1); }
+function planDay(fresh) {
+  if (!W.live || !W.P || !W.P.ow) { W.routes = null; W.pflock = null; return 0; }
+  const ids = [Net.id]; for (const p of Net.peers.values()) if (!Net.silent.has(p.id) && !p.wait) ids.push(p.id);
+  const keyOf = (pid) => {
+    if (!fresh) {
+      const L = W.birds.find((x) => x.st === 1 && x.lp === pid && x.grp); if (L) return 'l:' + L.grp;
+      const b = W.birds.find((x) => x.own === pid); if (b && b.st === 1 && b.grp) return 'l:' + b.grp; if (b && b.st === 0 && b.root >= 0) return 'f:' + b.root;
+    }
+    return 'g:' + pInfo(pid).gd;
+  };
+  const G = new Map();
+  for (const pid of ids) { const key = keyOf(pid); let g = G.get(key); if (!g) { g = { ids: [], k: 1 }; G.set(key, g); } g.ids.push(pid); g.k = Math.max(g.k, clamp(pInfo(pid).gk | 0, 1, 3)); }
+  const low = (g) => g.ids.reduce((m, x) => (Net.cmp(x, m) < 0 ? x : m));
+  const groups = [...G.values()].sort((a, b) => Net.cmp(low(a), low(b)));
+  const D = !fresh && W.routes ? W.routes.length : clamp(groups.length + 1, 3, 6);   // dawn flocks, fixed for the sky's life once it is up
+  const off = Math.max(0, Math.floor((D - groups.length) / 2));
+  let c0 = Math.floor((COLS - D) / 2); if ((c0 + off) % 2 === 0) c0 = c0 > 0 ? c0 - 1 : c0 + 1;   // the first group on an odd column, leaning right, so the next, leaning left, crosses it
+  c0 = clamp(c0, 0, COLS - D);
+  W.routes = []; W.pflock = new Map();
+  for (let f = 0; f < D; f++) { const c = c0 + f, k = 1 + ((f + W.run) % 3); W.routes.push({ c, t: routeFor(c, k), k, hue: -1 }); }
+  groups.forEach((g, j) => { const f = (off + j) % D, R = W.routes[f]; if (R.hue < 0) { R.hue = j; R.k = g.k; R.t = routeFor(R.c, g.k); } for (const pid of g.ids) W.pflock.set(pid, f); });
+  return D;
+}
+function flockFor(pid) {   // the dawn flock a player rises in: its group's; one arriving later, a friend's of its group, else a flock no player has, else the emptiest
+  if (!W.routes || !W.pflock) return -1;
+  if (W.pflock.has(pid)) return W.pflock.get(pid);
+  const gd = pInfo(pid).gd; let f = -1;
+  for (const [q, g] of W.pflock) if (pInfo(q).gd === gd) { f = g; break; }
+  if (f < 0) {   // a flock no player has whose route crosses a group's, else one no player has, else the emptiest
+    const n = W.routes.map(() => 0); for (const g of W.pflock.values()) n[g]++;
+    const k = clamp(pInfo(pid).gk | 0, 1, 3), taken = W.routes.filter((R, i) => n[i] > 0);
+    let best = -1e9;
+    W.routes.forEach((R, i) => { const t = routeFor(R.c, k), cross = taken.some((Q) => (R.c - Q.c) * (t - Q.t) < 0); const sc = (n[i] ? -100 * n[i] : 0) + (cross ? 10 : 0) - Math.abs(R.c - (COLS - 1) / 2) * 0.1; if (sc > best) { best = sc; f = i; } });
+  }
+  const R = W.routes[f];
+  if (R && R.hue < 0) { R.hue = new Set([...W.routes].map((x) => x.hue)).size - 1; R.k = clamp(pInfo(pid).gk | 0, 1, 3); R.t = routeFor(R.c, R.k); }
+  W.pflock.set(pid, f); return f;
+}
+function seatGroups() {   // at a dawn: every player into a bird of their group's dawn flock
+  if (!W.live || !W.host || !W.pflock) return;
+  const B = W.birds, nd = W.nDawn | 0;
+  for (const p of B.filter((b) => b.own !== 'ai')) {
+    const pid = p.own, f = W.pflock.has(pid) ? W.pflock.get(pid) : flockFor(pid);
+    if (f < 0 || p.rf === f) continue;
+    const x = B.find((y) => y.own === 'ai' && y.kind === 0 && y.i < nd && y.rf === f && dawnFlock(y.i).l > 0 && !(y.ai && y.ai.keen));
+    if (!x) { p.rf = f; continue; }
+    const nm = p.name;
+    p.own = 'ai'; p.ai = newAI(p.i); p.name = BIRD_NAMES[(p.i * 7) % BIRD_NAMES.length]; resetBirdAtDawn(p);
+    x.own = pid; x.name = nm;
+    Net.ev({ e: 'own', i: x.i, p: pid, nm, s: stateArr(x) });
+    if (pid === Net.id) takeBird(x, null);
+  }
+}
 function freshLiveWorld() {
   W.host = true; W.adopted = true; W.live = true;
-  const dawn = PELOTON && worldPhase() < 30, rt = !dawn ? '' : laneOf(S.dawnLane) ? S.dawnLane : Corridor.laneFor(Net.room || 1);   // raised at a world's dawn, the corridor on the lane its room claimed; at any other moment (the open sky with no lobby) its own room's country, as before
-  S.dawnLane = '';
-  setCountry(dayKey(), Net.room || 1, undefined, rt); W.run = 1; spawnFlock(FILL); W.t = W.P.rt ? worldPhase() : 0; W.phase = 'fly'; W.pend = []; W.args.clear(); W.argGate = 0; W.peelGate = 0;   // the run first: the first day's characters are drawn from it
+  setCountry(dayKey(), Net.room || 1, undefined, true); W.run = 1; const DF = planDay(true); spawnFlock(DF ? DF * 8 : FILL); W.t = 0; W.phase = 'fly'; W.pend = []; W.args.clear(); W.argGate = 0; W.peelGate = 0;   // the run first: the first day's characters are drawn from it
   chooseKeen(-1);
   hostAssign(Net.id, S.name);
 }
@@ -2233,7 +2200,7 @@ function freshLiveWorld() {
 const A64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 function encodeProof(score, landT) {
   const pts = W.rec; if (pts.length < 2) return '';
-  let s = (W.P.wm ? 'mig5;' + W.P.key + ';' + (W.P.rt || W.P.room) + ';' + W.P.wm : 'mig4;' + W.P.key) + ';' + score + ';' + Math.round(landT) + ';' + Math.round(pts[0][0]) + ',' + Math.round(pts[0][1]) + ';';
+  let s = (W.P.wm ? 'mig5;' + W.P.key + ';' + W.P.room + ';' + W.P.wm : 'mig4;' + W.P.key) + ';' + score + ';' + Math.round(landT) + ';' + Math.round(pts[0][0]) + ',' + Math.round(pts[0][1]) + ';';
   let px = Math.round(pts[0][0]), py = Math.round(pts[0][1]);
   for (let k = 1; k < pts.length; k++) {
     const dx = clamp(Math.round((pts[k][0] - px) / 6), -31, 32), dy = clamp(Math.round((pts[k][1] - py) / 6), -31, 32);
@@ -2281,7 +2248,7 @@ function loadGhosts() {
   W.ghosts = [];
   const key = W.P.key;
   const mineB = store.d.best && store.d.best[key];
-  const same = (g) => g && g.key === key && g.room === (W.P.rt || W.P.room || '') && g.wm === (W.P.wm || '');
+  const same = (g) => g && g.key === key && g.room === (W.P.room || '') && g.wm === (W.P.wm || '');
   if (mineB && mineB.proof) { const g = decodeProof(mineB.proof); if (same(g)) W.ghosts.push({ name: 'your best', score: g.score, path: g.path }); }
   if (Board.ok()) {
     Board.top(10).then((list) => {
@@ -2300,13 +2267,22 @@ function loadGhosts() {
 //  Runs: dawn, landing, nightfall
 // =====================================================================
 let CW = null;   // the world the country stands on, for the count
-function setCountry(key, room, mark, rt) {
+function addColumns(P) {   // THE OPEN WORLD: a patch's start pools side by side across its start, its roosts across its finish, each named
+  const R = mulberry32(hashStr('cols|' + P.key + '|' + (P.room || '') + '|' + (P.wm || ''))), pre = shuffled(PRE, R), pick = (a) => a[Math.floor(R() * a.length)];
+  P.starts = []; P.roosts = []; P.meres = [];
+  for (let c = 0; c < COLS; c++) {
+    const off = (c - (COLS - 1) / 2) * COL_SP;
+    const st = { x: P.start.x + off, y: P.start.y, r: 160, c, name: pre[(2 * c) % pre.length] + ' ' + pick(['Pool', 'Water', 'Tarn']) };
+    const q = { x: P.roost.x + off, y: P.roost.y, r: 170, c, name: pre[(2 * c + 1) % pre.length] + ' ' + pick(['Mere', 'Water', 'Flats', 'Carr', 'Moss']) };
+    P.starts.push(st); P.roosts.push(q); P.meres.push({ x: q.x, y: q.y, r: q.r }, { x: st.x, y: st.y + 60, r: st.r });
+  }
+  P.ow = 1;
+}
+function setCountry(key, room, mark, ow) {
+  if (!ow) { W.routes = null; W.pflock = null; }
   const Wd = mark ? worldOf(mark) : worldNow(), rm = Wd ? String(room == null ? 1 : room) : '';
-  const route = Wd && laneOf(rt) ? String(rt) : '';   // a corridor's lane (THE PELOTON), else the room's own crossing
-  if (W.P && W.P.key === String(key) && (W.P.room || '') === rm && (W.P.wm || '') === (Wd ? Wd.mark : '') && (W.P.rt || '') === route) return;
-  W.P = (route && corridorParams(key, route, Wd)) || makeParams(key, rm, Wd);
-  if (W.P.rt) W.P.room = rm;
-  W.F = FieldLib(W.P); CW = Wd;
+  if (W.P && W.P.key === String(key) && (W.P.room || '') === rm && (W.P.wm || '') === (Wd ? Wd.mark : '') && !!W.P.ow === !!ow) return;
+  W.P = makeParams(key, rm, Wd); if (ow) addColumns(W.P); W.F = FieldLib(W.P); CW = Wd;
   Tiles.reset(W.P, W.F); buildLabels(W.P); prepWeather(W.P);
 }
 function newTrainingRun(room) {   // a flight alone flies the open room's crossing; a check may name another room
@@ -2323,29 +2299,30 @@ function newTrainingRun(room) {   // a flight alone flies the open room's crossi
 }
 function onDawn(asHost) {
   // a new day begins in a live sky
-  if (asHost) { W.run++; W.t = 0; W.phase = 'fly'; W.pend = []; W.args.clear(); W.argGate = 0; W.peelGate = 0; W.tallies.clear(); for (const b of W.birds) { if (b.own === 'ai') b.ai = newAI(b.i); if (canControl(b)) resetBirdAtDawn(b); } W.keen = -1; W.gath = new Map(); for (const b of W.birds) b.gby = -1; chooseKeen(W.me); }
+  if (asHost) { W.run++; W.t = 0; W.phase = 'fly'; W.pend = []; W.args.clear(); W.argGate = 0; W.peelGate = 0; W.tallies.clear(); planDay(false); for (const b of W.birds) { if (b.own === 'ai') b.ai = newAI(b.i); if (canControl(b)) resetBirdAtDawn(b); } W.keen = -1; W.gath = new Map(); for (const b of W.birds) b.gby = -1; chooseKeen(W.me); }
   else { const me = myBird(); if (me) resetBirdAtDawn(me); W.phase = 'fly'; }
-  if (asHost) seatTogether();   // friends rise together
+  if (asHost) { if (W.pflock) seatGroups(); else seatTogether(); }   // friends rise together: in the open world, each group in its own dawn flock
   beginMyRun(true);
 }
 function beginMyRun(quiet) {
   W.rec = []; W.recT = 0; W.stats = { led: 0, leads: 0, maxFlock: 0 }; W.myEnd = null; W.fx = []; W.warned = {};
-  S.posted = false; S.endAt = 0; S.heldTips = 0; S.heldAt = 0; S.slowAt = 0; S.slowT = 0; S.spd = V; hideEnd(); loadGhosts();
+  S.posted = false; S.dayDone = false; S.endAt = 0; S.heldTips = 0; S.heldAt = 0; S.slowAt = 0; S.slowT = 0; S.spd = V; hideEnd(); loadGhosts();
   S.liftBuf = []; S.ownPrev = null; S.gPend = 0; S.marg = null; setPace(1);
   S.mode = 'fly'; showHud(true);
   if (!quiet || W.t < 3) {
-    const P = W.P, d = Math.round(Math.hypot(P.roost.x - P.start.x, P.roost.y - P.start.y) * KM);
+    const P = viewP(), d = Math.round(Math.hypot(P.roost.x - P.start.x, P.roost.y - P.start.y) * KM);
     toast('Dawn at ' + P.names.start + '. ' + P.names.roost + ' lies ' + d + ' km ' + (P.south ? 'south' : 'north') + '.');
   }
 }
 function myGroupCount() { const me = myBird(); if (!me || me.st !== 1 || !me.grp) return 0; let n = 0; for (const b of W.birds) if (b.st === 1 && b.grp === me.grp) n++; return n; }
 function checkMyRun(dt) {
   const me = myBird(); if (!me || S.mode !== 'fly') return;
+  if (W.live && W.routes && W.phase === 'night' && !S.dayDone) finishDay();   // THE OPEN WORLD: the night keeps the day's points
   if (me.st === 0) {
     W.recT -= dt; if (W.recT <= 0) { W.recT = 1; W.rec.push([me.x, me.y, flockSize(me)]); }
     if (me.tg < 0 && flockSize(me) >= 2) W.stats.led += dt;
     W.stats.maxFlock = Math.max(W.stats.maxFlock, flockSize(me));
-    const P = W.P, dR = Math.hypot(P.roost.x - me.x, P.roost.y - me.y);
+    const P = viewP(), dR = Math.hypot(P.roost.x - me.x, P.roost.y - me.y);
     if (!W.warned.sight && dR < 1900) { W.warned.sight = 1; toast(P.names.roost + ' in sight'); }
     if (!W.warned.dusk && W.t > DAY * 0.84) { W.warned.dusk = 1; toast('The light is going'); }
     W.F.env(me.x + Math.cos(me.hd) * 500, me.y + Math.sin(me.hd) * 500, W.t + 4, PL);
@@ -2353,32 +2330,69 @@ function checkMyRun(dt) {
     if (W.warned.storm === 1 && PL.storm < 0.05) W.warned.storm = 0;
   }
   if (!W.myEnd) {
-    if (me.st === 1) { W.myEnd = { kind: 'home', t: W.t, landT: me.landT }; W.rec.push([me.x, me.y, flockSize(me)]); S.endAt = performance.now() + 1500; Sound.play('home'); buzz([10, 60, 14]); }
+    if (me.st === 1) { W.myEnd = { kind: 'home', t: W.t, landT: me.landT, grp: me.grp }; W.rec.push([me.x, me.y, flockSize(me)]); S.endAt = performance.now() + 1500; Sound.play('home'); buzz([10, 60, 14]); }
     else if (W.t >= DAY && me.st === 0) {
-      const P = W.P; W.myEnd = { kind: 'night', t: W.t, km: Math.round(Math.hypot(P.roost.x - me.x, P.roost.y - me.y) * KM), n: flockSize(me) };
+      const P = viewP(); W.myEnd = { kind: 'night', t: W.t, km: Math.round(Math.hypot(P.roost.x - me.x, P.roost.y - me.y) * KM), n: flockSize(me) };
       S.endAt = performance.now() + 900; Sound.play('night');
     } else if (me.st === 2) { W.myEnd = { kind: 'night', t: W.t, km: 0, n: 0 }; S.endAt = performance.now() + 900; }
   } else {
     if (S.endAt && performance.now() >= S.endAt) { S.endAt = 0; showEnd(); }
     if (!S.posted && (W.t - W.myEnd.t > 7 || W.t >= DAY)) postResult();
-    if (S.endShown && W.myEnd.kind === 'home') { const n = yoursHome(me); if (n !== S.shownN) { S.shownN = n; $('eNum').textContent = n; } endLine(); }
+    if (S.endShown && W.myEnd.kind === 'home' && !(W.live && W.routes)) { const n = yoursHome(me); if (n !== S.shownN) { S.shownN = n; $('eNum').textContent = n; } endLine(); }
     if (S.endShown) rivalLine();
   }
 }
 function resultLine() {
-  const E = W.myEnd, P = W.P;
+  const E = W.myEnd, P = viewP();
   if (E.kind === 'home') { const me = myBird(), n = yoursHome(me), tog = myGroupCount(); return { n, tog, line: 'Brought ' + n + ' home to ' + P.names.roost + ' · ' + tog + ' together · ' + fmtT(E.landT) + ' · led ' + fmtT(W.stats.led) }; }
   return { n: 0, line: E.km ? 'night fell ' + E.km + ' km short, ' + E.n + ' together' : 'came down short of ' + P.names.roost };
 }
+/* THE OPEN WORLD'S POINTS (David: 'Point: total landed flock divided by number of players in the flock. So individuals
+   may try to get one flock without others. Total divided by number of days gives average for that run. So current
+   longest run of days. And highest average per day. With group people joined with highlighted.'): a day's points are the
+   birds landed with you over the players who landed with them; a run is the days you land in a row, in one sitting; its
+   average, its points over its days; each landed day puts the run on the board, the longest of each player's kept */
+function fmtPts(v) { const r = Math.round(v * 10) / 10; return Math.abs(r - Math.round(r)) < 0.05 ? String(Math.round(r)) : r.toFixed(1); }
+function dayScore() {
+  const E = W.myEnd; if (!E || E.kind !== 'home' || !E.grp) return null;
+  let n = 0; const ps = new Set(), names = [];
+  for (const b of W.birds) if (b.st === 1 && b.grp === E.grp) { n++; const p = b.lp || (b.own !== 'ai' ? b.own : ''); if (p && !ps.has(p)) { ps.add(p); if (p !== Net.id) names.push(b.name); } }
+  const np = Math.max(1, ps.size);
+  return { n, players: np, pts: Math.round((n / np) * 10) / 10, mates: names };
+}
+function dayLine() {   // the end sheet in the open world: today's points, and the run
+  const E = W.myEnd, sc = dayScore(), run = S.run || { days: 0, pts: 0 }, P = viewP();
+  if (sc) {
+    const days = run.days + (S.dayDone ? 0 : 1), tot = run.pts + (S.dayDone ? 0 : sc.pts);
+    $('eNum').textContent = fmtPts(sc.pts); S.shownN = sc.pts;
+    $('eWhat').textContent = (sc.pts === 1 ? 'point' : 'points') + ' today: ' + sc.n + ' home together at ' + P.names.roost + (sc.players > 1 ? ', shared by ' + sc.players + ' players' : '') + ' · day ' + days + ' of your run, ' + fmtPts(tot / Math.max(1, days)) + ' a day';
+  } else {
+    const last = S.lastRun;
+    $('eNum').textContent = '0'; S.shownN = 0;
+    $('eWhat').textContent = (E && E.km ? 'Night fell ' + E.km + ' km short of ' + P.names.roost : 'You came down short of ' + P.names.roost) + (last && last.days ? ' · your run ends at ' + last.days + (last.days === 1 ? ' day, ' : ' days, ') + fmtPts(last.pts / last.days) + ' a day' : '');
+  }
+}
+function finishDay() {   // nightfall in the open world: the day's points into the run, and the run on the board
+  if (S.dayDone || !W.live || !W.routes) return; S.dayDone = true;
+  const sc = dayScore(), run = S.run || (S.run = { days: 0, pts: 0, mates: [] });
+  if (!sc) { S.lastRun = run.days ? Object.assign({}, run) : null; S.run = null; if (S.endShown) dayLine(); return; }   // night fell short: the run ends
+  run.days++; run.pts += sc.pts; for (const m of sc.mates) if (!run.mates.includes(m)) run.mates.push(m);
+  store.d.mates = run.mates.slice(-12); store.save();
+  const line = 'Days ' + run.days + ' · ' + fmtPts(run.pts / run.days) + ' a day · ' + fmtPts(run.pts) + ' points' + (run.mates.length ? ' · with ' + run.mates.slice(0, 4).join(', ') : '');
+  S.runLine = line;
+  if (Board.ok()) Board.post(line, '').then(() => Board.top(20)).then((list) => { if (list) { W.board = list; renderBoard(); } });
+  if (S.endShown) dayLine();
+}
 function postResult() {
   if (S.posted || !W.myEnd) return; S.posted = true;
+  if (W.live && W.routes) { if (Board.ok()) Board.top(20).then((list) => { if (list) { W.board = list; renderBoard(); } }); return; }   // THE OPEN WORLD: the night keeps the day (finishDay)
   const r = resultLine(), proof = W.myEnd.kind === 'home' ? encodeProof(r.n, W.myEnd.landT) : '';
   const key = W.P.key; store.d.best = store.d.best || {};
   const prev = store.d.best[key];
   if (r.n > 0 && (!prev || r.n > prev.score)) { store.d.best[key] = { score: r.n, line: r.line, proof }; }
   for (const k of Object.keys(store.d.best)) if (k !== key && Object.keys(store.d.best).length > 6) delete store.d.best[k];
   store.save();
-  if (Board.ok()) Board.post(r.line, proof).then(() => Board.top(10)).then((list) => { if (list) { W.board = list; renderBoard(); } });
+  if (Board.ok()) Board.top(20).then((list) => { if (list) { W.board = list; renderBoard(); } });   // a flight alone is not posted: the board is the open world's runs (THE OPEN WORLD)
 }
 
 // =====================================================================
@@ -2416,7 +2430,7 @@ function updateCamera(dt) {
   if (me && me.st !== 2) { fx = me.x; fy = me.y; hd = me.hs; fl = me.st === 0 ? flockOf(me) : null; }
   else {
     let big = null; for (const f of W.flocks.values()) if (!big || f.size > big.size) big = f;
-    if (big) { fx = big.bx; fy = big.by; hd = W.birds[big.root].hs; fl = big; } else { fx = W.P.roost.x; fy = W.P.roost.y; hd = -Math.PI / 2; }
+    if (big) { fx = big.bx; fy = big.by; hd = W.birds[big.root].hs; fl = big; } else { const Q = viewP().roost; fx = Q.x; fy = Q.y; hd = -Math.PI / 2; }
   }
   const minDim = Math.min(G.w, G.h);
   let tz, tx, ty, trot;
@@ -2434,7 +2448,7 @@ function updateCamera(dt) {
     const look = 0.15 * G.h / tz;
     const cx0 = fl ? lerp(fx, fl.bx, 0.35) : fx, cy0 = fl ? lerp(fy, fl.by, 0.35) : fy;
     tx = cx0 + Math.cos(hd) * look; ty = cy0 + Math.sin(hd) * look; trot = 0;
-    if (me && me.st === 1) { tx = W.P.roost.x; ty = W.P.roost.y; }
+    if (me && me.st === 1) { const Q = viewP().roost; tx = Q.x; ty = Q.y; }
   } else {
     tz = minDim / 120;
     const look = 0.17 * G.h / tz;
@@ -2455,9 +2469,8 @@ function updateCamera(dt) {
 let LABELS = [];
 function buildLabels(P) {
   const F = FieldLib(P); const L = [];
-  L.push({ t: P.names.roost, x: P.roost.x, y: P.roost.y + 8, k: 'roost' });
-  L.push({ t: P.names.start, x: P.start.x, y: P.start.y + 170 + 470, k: 'water' });
-  if (P.lanes) for (const ln of P.lanes) { if (ln.roost.x === P.roost.x) continue; L.push({ t: ln.names.roost, x: ln.roost.x, y: ln.roost.y + 8, k: 'water' }); L.push({ t: ln.names.start, x: ln.start.x, y: 170 + 470, k: 'water' }); }
+  if (P.roosts) { for (const q of P.roosts) L.push({ t: q.name, x: q.x, y: q.y + 8, k: 'water' }); for (const st of P.starts) L.push({ t: st.name, x: st.x, y: st.y + 60 + 230, k: 'water' }); }   // THE OPEN WORLD: every pool and roost of the patch, named
+  else { L.push({ t: P.names.roost, x: P.roost.x, y: P.roost.y + 8, k: 'roost' }); L.push({ t: P.names.start, x: P.start.x, y: P.start.y + 170 + 470, k: 'water' }); }
   P.marshes.forEach((m, i) => L.push({ t: P.names.marshes[i], x: m.x, y: m.y + 6, k: 'water' }));
   P.ridges.forEach((r, i) => {
     for (const dx of [-1500, 1500]) { const x = r.px + dx; L.push({ t: P.names.ridges[i].toUpperCase(), x, y: F.ridgeY(r, x), k: 'land' }); }
@@ -2509,7 +2522,6 @@ function draw(now) {
   drawLights(ctx, nf, now);
   for (const b of W.birds) { toScreen(b.x, b.y, SP); b.sx = SP.x; b.sy = SP.y; b.on = SP.x > -60 && SP.x < G.w + 60 && SP.y > -60 && SP.y < G.h + 60; }
   drawGhosts(ctx, nf);
-  drawOthers(ctx, nf, now);
   drawThreads(ctx, nf);
   drawBirds(ctx, nf, now);
   drawMarks(ctx, nf, now);
@@ -2613,7 +2625,7 @@ function drawLabels(ctx, nf) {
 }
 function drawLights(ctx, nf, now) {
   if (nf < 0.15) return;
-  const P = W.P;
+  const P = viewP();
   ctx.fillStyle = 'rgba(255,214,140,' + (0.85 * nf).toFixed(3) + ')';
   for (const t of P.towns) {
     toScreen(t.x, t.y, SP); const r = t.r * cam.z; if (SP.x < -r || SP.x > G.w + r || SP.y < -r || SP.y > G.h + r) continue;
@@ -2734,8 +2746,10 @@ function drawBirds(ctx, nf, now) {
   for (const b of B) {
     if (!b.on || b.st !== 0 || b === me) continue;
     const keen = b.i === W.keen; if (!keen && b.own === 'ai') continue;
+    const gc = b.own !== 'ai' ? groupCol(b) : null;   // THE OPEN WORLD: a group's tag
+    if (gc) { ctx.strokeStyle = gc; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b.sx, b.sy, s0 * 1.75, 0, TAU); ctx.stroke(); }
     if (keen) { ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.sx, b.sy, s0 * 1.8, 0, TAU); ctx.stroke(); }
-    if (cam.blend < 0.55) { ctx.lineWidth = 3; ctx.strokeStyle = halo; ctx.strokeText(b.name, b.sx, b.sy + s0 * 2.1); ctx.fillStyle = keen ? (nf > 0.55 ? GOLD : '#6b4f0e') : ink; ctx.fillText(b.name, b.sx, b.sy + s0 * 2.1); }
+    if (cam.blend < 0.55) { ctx.lineWidth = 3; ctx.strokeStyle = halo; ctx.strokeText(b.name, b.sx, b.sy + s0 * 2.1); ctx.fillStyle = keen ? (nf > 0.55 ? GOLD : '#6b4f0e') : gc || ink; ctx.fillText(b.name, b.sx, b.sy + s0 * 2.1); }
   }
   // down in the fields
   for (const b of B) { if (!b.on || b.st !== 2) continue; ctx.setTransform(d, 0, 0, d, 0, 0); ctx.fillStyle = ink; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(b.sx, b.sy, 2.2, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }
@@ -2745,6 +2759,7 @@ function drawBirds(ctx, nf, now) {
     const pulse = S.rm ? 0.5 : 0.5 + 0.5 * Math.sin(now / 420);
     ctx.strokeStyle = 'rgba(255,255,255,' + (0.3 + 0.3 * pulse).toFixed(3) + ')'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(me.sx, me.sy, sMe * (2.1 + 0.25 * pulse), 0, TAU); ctx.stroke();
+    const gm = groupCol(me); if (gm && me.st === 0) { ctx.strokeStyle = gm; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(me.sx, me.sy, sMe * 1.6, 0, TAU); ctx.stroke(); }   // your group's tag
     const s = me.st === 1 ? sMe * 0.7 : sMe;
     birdXf(ctx, me, s); birdPath(ctx, s, me.st === 1 ? -0.9 : Math.sin(me.flap) * amp);
     ctx.lineWidth = 2.2; ctx.strokeStyle = '#14161b'; ctx.stroke(); ctx.fillStyle = '#ffffff'; ctx.fill();
@@ -2779,9 +2794,10 @@ function drawMarks(ctx, nf, now) { // birds resting near you, and what lies off 
   for (const g of groups) items.push({ x: g.sx / g.n, y: g.sy / g.n, n: g.n, k: 'rest' });
   const mf = flockOf(me);
   for (const f of W.flocks.values()) { if (f === mf || f.size < 2) continue; items.push({ x: f.bx, y: f.by, n: f.size, k: f.root === W.keen ? 'keen' : 'flock' }); }
+  if (W.routes && me.rf >= 0) for (const b of B) if (b !== me && b.own !== 'ai' && b.rf === me.rf && b.st === 0) items.push({ x: b.x, y: b.y, n: (b.name || '?').slice(0, 1).toUpperCase(), k: 'mate', col: groupCol(b) });   // THE OPEN WORLD: your group's players, wherever they are
   const L = 18, Rr = G.w - 18, T = 92, Bo = G.h - 256, cx = clamp(me.sx, L + 1, Rr - 1), cy = clamp(me.sy, T + 1, Bo - 1), P = {}, chips = [];
   for (const it of items) {
-    const dist = Math.hypot(it.x - me.x, it.y - me.y); if (dist > 3600) continue;
+    const dist = Math.hypot(it.x - me.x, it.y - me.y); if (dist > 3600 && it.k !== 'mate') continue;
     toScreen(it.x, it.y, P);
     if (P.x > 6 && P.x < G.w - 6 && P.y > 70 && P.y < G.h - 210) {
       if (it.k === 'rest' && dist < 2000) { // a quiet ring round resting birds
@@ -2793,7 +2809,7 @@ function drawMarks(ctx, nf, now) { // birds resting near you, and what lies off 
     }
     chips.push({ it, dist, x: P.x, y: P.y });
   }
-  chips.sort((a, c) => a.dist - c.dist);
+  chips.sort((a, c) => (a.it.k === 'mate' ? -1e9 : 0) + a.dist - ((c.it.k === 'mate' ? -1e9 : 0) + c.dist));
   ctx.font = '800 11px system-ui, -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const placed = [];
   for (const c of chips.slice(0, 6)) { // a chip at the edge, pointing the way
@@ -2809,9 +2825,9 @@ function drawMarks(ctx, nf, now) { // birds resting near you, and what lies off 
     placed.push([x, y]);
     ctx.globalAlpha = c.dist > 2600 ? 0.6 : 1;
     ctx.fillStyle = 'rgba(20,22,27,0.85)'; ctx.beginPath(); ctx.moveTo(x + dx * 19, y + dy * 19); ctx.lineTo(x - dy * 6 + dx * 10, y + dx * 6 + dy * 10); ctx.lineTo(x + dy * 6 + dx * 10, y - dx * 6 + dy * 10); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = k === 'rest' ? GREEN : k === 'keen' ? GOLD : '#f1efe8'; ctx.strokeStyle = 'rgba(20,22,27,0.85)'; ctx.lineWidth = 2;
+    ctx.fillStyle = k === 'mate' ? (c.it.col || '#f1efe8') : k === 'rest' ? GREEN : k === 'keen' ? GOLD : '#f1efe8'; ctx.strokeStyle = 'rgba(20,22,27,0.85)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y, 12, 0, TAU); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#14161b'; ctx.fillText(String(c.it.n), x, y + 0.5);
+    ctx.fillStyle = k === 'mate' ? '#ffffff' : '#14161b'; ctx.fillText(String(c.it.n), x, y + 0.5);
     ctx.globalAlpha = 1;
   }
 }
@@ -2836,31 +2852,6 @@ function drawGhosts(ctx, nf) {
     ctx.font = 'italic 13px "IM Fell English", Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,22,27,0.35)'; const txt = g.name + ' · ' + g.score;
     ctx.strokeText(txt, gx, gy - s0 * 2); ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fillText(txt, gx, gy - s0 * 2);
-  }
-}
-/* THE PELOTON: the other skies' birds, where their hosts last said, flown on by their speed for a few seconds, in an ink of
-   their own, each flock named by the roost it is bound for */
-function drawOthers(ctx, nf, now) {
-  const O = Corridor.others; if (!O.length || S.mode !== 'fly') return;
-  const d = G.dpr, s0 = lerp(5.6, 15.5, cam.blend), ink = nf > 0.55 ? 'rgba(255,214,176,0.92)' : 'rgba(110,44,20,0.9)';
-  for (const o of O) {
-    const age = Math.min(4, Math.max(0, (now - o.at) / 1000));
-    let sx = 0, sy = 0, n = 0;   // the label stands over the birds of that flock on this screen, wherever its stragglers are
-    ctx.fillStyle = ink;
-    for (let i = 0; i < o.bodies.length; i++) {
-      const q = o.bodies[i], x = q[0] + q[2] * age, y = q[1] + q[3] * age;
-      toScreen(x, y, SP); if (SP.x < -40 || SP.x > G.w + 40 || SP.y < -40 || SP.y > G.h + 40) continue;
-      sx += SP.x; sy += SP.y; n++;
-      const ang = Math.atan2(q[3], q[2]) + cam.rot + Math.PI / 2, c = Math.cos(ang) * d, sn = Math.sin(ang) * d;
-      ctx.setTransform(c, sn, -sn, c, SP.x * d, SP.y * d); birdPath(ctx, s0 * 0.95, Math.sin(W.t * 7 + i) * 0.8); ctx.fill();
-    }
-    ctx.setTransform(d, 0, 0, d, 0, 0);
-    if (!n) continue;
-    ctx.font = 'italic 13px "IM Fell English", Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    const txt = 'bound for ' + (o.note || 'another roost'), hw = ctx.measureText(txt).width / 2 + 40;   // clear of the markers at the screen's edge
-    SP.x = clamp(sx / n, hw, Math.max(hw, G.w - hw)); SP.y = clamp(sy / n, 60, G.h);
-    ctx.lineWidth = 3; ctx.strokeStyle = nf > 0.55 ? 'rgba(16,20,38,0.6)' : 'rgba(241,239,232,0.75)'; ctx.strokeText(txt, SP.x, SP.y - s0 * 3);
-    ctx.fillStyle = ink; ctx.fillText(txt, SP.x, SP.y - s0 * 3);
   }
 }
 function fxRing(i) { W.fx.push({ k: 'ring', a: i, t0: performance.now() }); }
@@ -2895,7 +2886,7 @@ function drawFx(ctx, now) {
   W.fx = keep;
 }
 function drawRoostMark(ctx, nf, now) {
-  const P = W.P, me = myBird(); if (S.mode !== 'fly') return;
+  const P = viewP(), me = myBird(); if (S.mode !== 'fly') return;
   toScreen(P.roost.x, P.roost.y, SP);
   const inset = 30, onS = SP.x > inset && SP.x < G.w - inset && SP.y > 110 && SP.y < G.h - 150;
   const dist = me ? Math.hypot(P.roost.x - me.x, P.roost.y - me.y) : Math.hypot(P.roost.x - cam.x, P.roost.y - cam.y);
@@ -2991,7 +2982,7 @@ function hudUpdate(dt) {
   const yw = me.st === 0 ? yoursWith(me) : yoursHome(me); $('cG').textContent = yw > 0 ? yw + ' yours' : '';
   const R = fl ? W.birds[fl.root] : null;
   const st = $('status');
-  if (me.st === 1) { st.textContent = 'home at ' + W.P.names.roost; st.classList.remove('lead'); }
+  if (me.st === 1) { st.textContent = 'home at ' + viewP().names.roost; st.classList.remove('lead'); }
   else if (me.tg < 0 && me.pend >= 0) { const T = W.birds[me.pend]; st.textContent = 'flying to ' + (T ? T.name : '') + (fl && fl.size > 1 ? ' with ' + (fl.size - 1) : '') + farTxt; st.classList.remove('lead'); }
   else if (me.tg < 0) { st.textContent = (fl && fl.size > 1 ? 'you lead ' + (fl.size - 1) : 'flying alone') + ' · ' + PACE_NAMES[S.pace] + farTxt; st.classList.toggle('lead', !!(fl && fl.size > 1)); }
   else { const T = W.birds[me.tg]; st.textContent = 'following ' + (T ? T.name : '') + farTxt; st.classList.remove('lead'); }
@@ -3009,9 +3000,9 @@ function paceAndHold(me, fl) {
   const dot = $('clock').querySelector('i'), mEl = $('clockM');
   if (me.st !== 0 || W.t >= DAY) { dot.style.background = ''; mEl.textContent = ''; return; }
   // the time to spare: what is left of the day, less the time home from here at the pace you are going
-  const lead = fl ? W.birds[fl.root] : me, P = W.P;
+  const lead = fl ? W.birds[fl.root] : me, P = W.P, RO = roostOf(lead);
   S.spd = lerp(S.spd || V, Math.hypot(lead.vx, lead.vy), 0.12);
-  const m = (DAY - W.t) - Math.hypot(P.roost.x - lead.x, P.roost.y - lead.y) / Math.max(35, S.spd);
+  const m = (DAY - W.t) - Math.hypot(RO.x - lead.x, RO.y - lead.y) / Math.max(35, S.spd);
   S.marg = S.marg == null ? m : lerp(S.marg, m, 0.2);
   const mm = S.marg;
   dot.style.background = mm >= 15 ? GREEN : mm >= 0 ? ORANGE : RED;
@@ -3076,8 +3067,8 @@ function setMotion(rm) { S.rm = rm; $('mMotion').textContent = rm ? 'on' : 'off'
 function updateTitleBest() {
   const P = W.P; if (!P) return;
   const mine = store.d.best && store.d.best[P.key];
-  let top = 0; if (W.board) for (const e of W.board) { const m = /(\d+)/.exec(e.line); if (m) top = Math.max(top, +m[1]); }
-  const bits = []; if (top) bits.push('best today ' + top); if (mine) bits.push('your best ' + mine.score);
+  let top = 0; if (W.board) for (const e of W.board) { const m = /^Days (\d+)/.exec(e.line); if (m) top = Math.max(top, +m[1]); }
+  const bits = []; if (top) bits.push('longest run today ' + top + (top === 1 ? ' day' : ' days')); if (mine) bits.push('your best alone ' + mine.score);
   $('tBest').textContent = bits.join(' · ');
 }
 function fillTitle() {
@@ -3117,21 +3108,18 @@ async function startFly(alone) {
 }
 // ---- a sky for friends: the waiting room on the title (lane flock-play.1) ----
 function listNames(a) { return a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
-function skyFlying() { return S.skyAt > 0 && performance.now() - S.skyAt < 4000; }
-function dawnLine(left) {   // the countdown to the world's dawn: a new flight rises with every sky, a join rises in the flock it joins
-  if (!S.waitJoin) return 'Dawn in ' + fmtT(left) + ' · every sky in the world rises together';
-  const f = [...Net.peers.values()].filter((p) => !p.wait && !Net.silent.has(p.id)).map((p) => p.name).filter(Boolean);
-  return 'Dawn in ' + fmtT(left) + ' · then you fly in ' + (f.length ? listNames(f) + '’s flock' : 'their flock');
-}
+function skyFlying() { return (S.skyAt > 0 && performance.now() - S.skyAt < 4000) || [...Net.peers.values()].some((p) => p.said && !p.wait && !Net.silent.has(p.id)); }   // a sky is up: its word heard, or a player here says they fly
 function friendsLink(word) { try { return window.beachRoom && beachRoom.link ? beachRoom.link(word || FRIENDS) : ''; } catch (e) { return ''; } }
 async function enterWait() {   // into the friends' room, the title's sky flying behind; no sky is raised until a start
   if (!(LOBBY ? inLobby() : FRIENDS) || !Net.available()) return;
+  if (!LOBBY && FRIENDS && !S.gid) S.gid = FRIENDS;   // THE OPEN WORLD: friends by a link are one group
   if (S.wait && (Net.on || S.joining)) { drawWait(); return; }
-  S.wait = true; S.waitGo = 0; S.waitAt = 0; S.waitLane = ''; S.waitJoin = false; S.skyAt = 0; S.joinFail = false; S.joining = true;
+  S.wait = true; S.waitGo = 0; S.waitJoin = false; S.skyAt = 0; S.skyT = 0; S.joinFail = false; S.joining = true;
   drawWait();
   const ok = Net.on ? true : await Net.join(readName());
   S.joining = false;
   if (!S.wait) return;
+  if (ok && S.autoGo && (!LOBBY || LOBBY.kind() === 'drop')) { S.autoGo = false; Net.ev(hiBody(true)); setTimeout(() => { if (S.wait && Net.on) waitGo(); }, 4000); }   // a group arriving in the open world flies at once: at the next dawn of a sky that is up, or now
   if (!ok) S.joinFail = true;
   drawWait();
 }
@@ -3146,7 +3134,7 @@ function drawWait() {
   const here = [...Net.peers.values()].filter((p) => !Net.silent.has(p.id)), flying = skyFlying();
   const names = here.map((p) => p.name || 'a friend'), flyers = here.filter((p) => !p.wait).map((p) => p.name || 'a friend');
   let who;
-  if (S.waitGo) { const left = Math.ceil((S.waitGo - performance.now()) / 1000); who = PELOTON ? dawnLine(left) : S.waitBy + ' started the sky' + (left > 0 ? ' · ' + left : ''); }
+  if (S.waitGo) { const left = Math.ceil((S.waitGo - performance.now()) / 1000); who = S.waitJoin ? 'Dawn in ' + fmtT(Math.max(0, left)) + ' · then you rise beside them, with a flock of your own' : S.waitBy + ' started the sky' + (left > 0 ? ' · ' + left : ''); }
   else if (S.joinFail) who = 'The sky can’t be reached just now. Try again in a moment.';
   else if (!Net.on) who = 'Opening the sky…';
   else if (!names.length) who = 'Nobody else is here yet. Send the link to a friend, then fly together: you start at dawn in one flock.';
@@ -3155,33 +3143,48 @@ function drawWait() {
   set('wWho', who);
   set('fly', flying ? 'Join them' : 'Fly together');
 }
-function waitGo() {   // the waiting room's Fly: join a sky that is up, or call a start for everyone here
+function hiBody(w) { return { e: 'hi', nm: readName(), w: w ? 1 : 0, gd: S.gid || '', gk: S.gk || 1 }; }   // a name said in the room, whether it waits, its group and its crossings
+function skyNow() { return S.skyAt ? (S.skyT || 0) + (performance.now() - S.skyAt) / 1000 : 0; }   // the room's sky's clock, as last heard
+function waitGo() {   // the waiting room's Fly: wait for the next dawn of a sky that is up, or call a start for everyone here
   if (!S.wait || !Net.on || S.waitGo) return;
   Sound.init();
-  if (PELOTON && !window.Nearness.synced()) { S.waitGo = 0; window.Nearness.sync(Corridor.blockOf(1)).then(() => { if (S.wait && !S.waitGo) { S.syncTried = 1; waitGo(); } }); if (!S.syncTried) return; }   // the dawn is counted by the beach's clock
-  if (PELOTON) {   // every sky rises at the world's dawn: a start for everyone here at the next one, or into the sky that is up at its next
-    const left = dawnIn();
-    const at = window.Nearness.now() + left * 1000;
-    if (skyFlying()) { S.waitBy = 'The next dawn'; S.waitJoin = true; S.waitAt = at; S.waitGo = performance.now() + left * 1000; drawWait(); return; }
-    const lane = Corridor.claim();   // the lane chosen now and said in the corridor, so two rooms counting to one dawn fly two routes
-    try { if (Net.R && Net.R.start) Net.R.start({ in: 0, body: { e: 'dawn', at, lane } }); } catch (e) {}
-    if (!S.waitGo) { S.waitBy = 'You'; S.waitAt = at; S.waitLane = lane; S.waitGo = performance.now() + left * 1000; drawWait(); }
-    return;
+  if (skyFlying()) {   // THE OPEN WORLD: a newcomer waits for the sky's next dawn, and rises then with a flock of its own
+    if (!S.skyAt || performance.now() - S.skyAt > 4000) { if (!S.goLater) { S.goLater = 1; setTimeout(() => { S.goLater = 0; waitGo(); }, 1000); } return; }   // its clock not heard yet: a moment
+    const left = Math.max(1.5, CYCLE - (skyNow() % CYCLE) + 1.5);
+    S.waitBy = 'The next dawn'; S.waitJoin = true; S.waitGo = performance.now() + left * 1000; drawWait(); return;
   }
-  if (skyFlying()) { waitFly(false); return; }
   const others = [...Net.peers.keys()].filter((id) => !Net.silent.has(id)).length;
   try { if (Net.R && Net.R.start) Net.R.start({ in: others ? 3000 : 0, body: { e: 'dawn' } }); } catch (e) {}
   if (!S.waitGo) waitFly(true);   // the plug says a start to its caller at once; without one, fly now
 }
+function intoWorld() {   // THE OPEN WORLD: a group gathered in a game of its own goes into an open sky together, each phone carrying the game's code as its group
+  const go = () => { const g = (LOBBY && LOBBY.code()) || S.gid || Net.id, k = clamp(((LOBBY && LOBBY.settings && LOBBY.settings().cross) | 0) || 1, 1, 3); try { if (Net.R && Net.R.start) Net.R.start({ in: 0, body: { e: 'world', g, k } }); } catch (e) {} };
+  if (LOBBY && LOBBY.gate) LOBBY.gate('world', go, () => {}); else go();   // the open world's ticket, once for the group: any one of its players' carries it
+}
+function goWorld(g, k) {   // this phone into the open world, with its group (kept a few minutes, should the move reload the page)
+  if (S.goingWorld && performance.now() - S.goingWorld < 15000) return; S.goingWorld = performance.now();   // once, should the word come twice
+  S.gid = g || S.gid || ''; S.gk = clamp(k || 1, 1, 3); S.autoGo = true;
+  try { localStorage.setItem('migration.group', JSON.stringify({ g: S.gid, k: S.gk, at: Date.now() })); } catch (e) {}
+  if (LOBBY) LOBBY.dropIn({ group: true });
+}
 function onRoomStart(x) {   // a start called in the room (beachRoom.start): every phone waiting there flies at one moment
+  if (x && x.body && x.body.e === 'world') {   // a group into the open world: the friends go at once, the one who tapped once they have gone, or after four seconds, the word said again at two, so a friend reached only through the beach's relay is never left behind
+    if (!LOBBY || LOBBY.kind() === 'drop' || S.worldWait) return;
+    const g = String(x.body.g || ''), k = x.body.k | 0;
+    if (!x.me) { goWorld(g, k); return; }
+    S.worldWait = performance.now(); let said = false;
+    const look = () => {
+      const here = [...Net.peers.keys()].filter((id) => !Net.silent.has(id)).length, dt = performance.now() - S.worldWait;
+      if (!here || dt > 4000) { S.worldWait = 0; goWorld(g, k); return; }
+      if (!said && dt > 2000) { said = true; try { Net.R.start({ in: 0, body: x.body }); } catch (e) {} }
+      setTimeout(look, 250);
+    };
+    setTimeout(look, 250); return;
+  }
   if (!S.wait || !x || S.waitGo || skyFlying()) return;
   const p = x.from != null ? Net.peers.get(String(x.from)) : null;
   S.waitBy = x.me ? 'You' : ((p && p.name) || x.name || 'A friend');
-  const at = PELOTON && x.body && +x.body.at;   // a start at the world's dawn: when that dawn is, by the beach's clock
-  const left = () => Math.max(0, Math.min(CYCLE * 1000, at - window.Nearness.now()));
-  S.waitAt = at || 0; S.waitJoin = false; S.waitLane = (at && laneOf(x.body.lane)) ? String(x.body.lane) : '';
-  S.waitGo = performance.now() + (at ? left() : Math.max(0, +x.in || 0));
-  if (at && !window.Nearness.synced()) window.Nearness.sync(Corridor.blockOf(1)).then(() => { if (S.wait && S.waitAt === at) S.waitGo = performance.now() + left(); });   // counted again once this phone knows the beach's clock
+  S.waitGo = performance.now() + Math.max(0, +x.in || 0);
   drawWait();
 }
 function waitTick() {
@@ -3190,7 +3193,7 @@ function waitTick() {
   if (t - (S.waitDrawn || 0) > 250) { S.waitDrawn = t; drawWait(); }
 }
 function waitFly(fresh) {   // out of the waiting room into the sky: the room's host raises it at dawn, the rest are handed it
-  S.wait = false; S.waitGo = 0; S.waitAt = 0; S.dawnLane = fresh ? (S.waitLane || '') : ''; S.waitLane = '';
+  S.wait = false; S.waitGo = 0; S.run = null; S.lastRun = null; S.runLine = '';
   if (LOBBY) { LOBBY.phase('play'); $('title').classList.remove('lb-on'); }
   Sound.init(); S.name = readName(); store.d.name = S.name; store.save();
   drawWait(); hideTitle(); S.actions = 0; $('hint').classList.remove('gone'); S.hintT = 16;
@@ -3198,7 +3201,7 @@ function waitFly(fresh) {   // out of the waiting room into the sky: the room's 
   S.mode = 'fly'; showHud(true); W.me = -1; W.adopted = false; W.host = false; W.live = true;
   Net.joinAt = performance.now(); Net.wantBird = false; Net.lastW = 0; Net.hostId = null;
   if (fresh) for (const p of Net.peers.values()) p.wait = false;   // a start lands on every waiting phone: all of them fly now
-  Net.ev({ e: 'hi', nm: S.name, w: 0 });
+  Net.ev(hiBody(false));
   if (fresh && !skyFlying() && Net.host() === Net.id) freshLiveWorld();
   else toast('Finding the flock');
 }
@@ -3229,8 +3232,8 @@ function openSky() {   // back to the open sky: this page's address without the 
 function showEnd() {
   const E = W.myEnd; if (!E) return;
   S.endShown = true; const r = resultLine();
-  $('eNum').textContent = r.n; S.shownN = r.n;
-  $('eWhat').textContent = E.kind === 'home' ? (r.n === 1 ? 'bird' : 'birds') + ' you brought home to ' + W.P.names.roost : E.km ? 'Night fell ' + E.km + ' km short of ' + W.P.names.roost : 'You came down short of ' + W.P.names.roost;
+  if (W.live && W.routes) dayLine(); else { $('eNum').textContent = r.n; S.shownN = r.n;
+  $('eWhat').textContent = E.kind === 'home' ? (r.n === 1 ? 'bird' : 'birds') + ' you brought home to ' + W.P.names.roost : E.km ? 'Night fell ' + E.km + ' km short of ' + W.P.names.roost : 'You came down short of ' + W.P.names.roost; }
   endLine(); rivalLine();
   $('again').textContent = W.live ? 'Fly on' : 'Fly again';
   $('eNext').textContent = '';
@@ -3261,26 +3264,32 @@ function flyOn() { // in a live sky, after landing: become another bird still in
   if (W.host) hostAssign(Net.id, S.name);
   else { Net.wantBird = true; Net.helloAt = 0; Net.fresh = true; }
 }
-function renderBoard() {
+function renderBoard() {   // THE OPEN WORLD: today's runs, the longest and the best average a day, the players you flew with picked out
   const box = $('eBoard'); box.innerHTML = '';
-  const list = W.board;
-  const mine = store.d.best && W.P && store.d.best[W.P.key];
-  if (!list || !list.length) {
+  const list = (W.board || []).map((e) => { const d = /^Days (\d+)/.exec(e.line), a = /([\d.]+) a day/.exec(e.line); return d ? { line: e.line, who: e.who, days: +d[1], avg: a ? +a[1] : 0 } : null; }).filter(Boolean);
+  if (!list.length) {
     const p = document.createElement('p'); p.className = 'none';
-    p.textContent = Board.ok() ? 'Nothing on the board yet today.' : (mine ? 'Your best today: ' + mine.line : 'Your runs today will show here.');
+    p.textContent = S.runLine ? 'Your run: ' + S.runLine : Board.ok() ? 'No runs in the open world yet today.' : 'Runs in the open world will show here.';
     box.appendChild(p); return;
   }
-  const ol = document.createElement('ol');
-  list.slice(0, 8).forEach((e, i) => {
-    const li = document.createElement('li'); const em = document.createElement('em'); em.textContent = i + 1;
-    const sp = document.createElement('span'); sp.textContent = e.line + (e.who ? ' · ' + e.who : '');
-    if (e.who && (e.who === Net.name || e.who === S.name)) li.className = 'you';
-    li.appendChild(em); li.appendChild(sp); ol.appendChild(li);
-  });
-  box.appendChild(ol);
+  const mates = new Set([...((S.run && S.run.mates) || []), ...(store.d.mates || [])]), me = S.name || Net.name;
+  const flewWith = (e) => (e.who && mates.has(e.who)) || (me && new RegExp('with [^·]*\\b' + me.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(e.line));
+  const show = (title, rows) => {
+    const h = document.createElement('h4'); h.textContent = title; box.appendChild(h);
+    const ol = document.createElement('ol');
+    rows.slice(0, 5).forEach((e, i) => {
+      const li = document.createElement('li'), em = document.createElement('em'), sp = document.createElement('span');
+      em.textContent = i + 1; sp.textContent = (e.who ? e.who + ' · ' : '') + e.line;
+      if (e.who && (e.who === Net.name || e.who === S.name)) li.className = 'you'; else if (flewWith(e)) li.className = 'mate';
+      li.appendChild(em); li.appendChild(sp); ol.appendChild(li);
+    });
+    box.appendChild(ol);
+  };
+  show('Longest runs', list.slice().sort((x, y) => y.days - x.days || y.avg - x.avg));
+  show('Best average a day', list.slice().sort((x, y) => y.avg - x.avg || y.days - x.days));
 }
 function drawEndMap() {
-  const c = $('eMap'), x = c.getContext('2d'), w = c.width, h = c.height, P = W.P, B = Tiles.ovB;
+  const c = $('eMap'), x = c.getContext('2d'), w = c.width, h = c.height, P = viewP(), B = Tiles.ovB;
   x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = Tiles.base; x.fillRect(0, 0, w, h);
   if (!B) return;
   const sc = Math.min(w / B.w, h / B.h), ox = (w - B.w * sc) / 2, oy = (h - B.h * sc) / 2;
@@ -3405,7 +3414,6 @@ function tick(dt) {
   W.t += dt;
   computeStructure();
   if (W.host) {
-    if (W.live && W.P && W.P.rt) clockSync();
     hostAI(dt);
     if (W.phase === 'fly' && W.t >= DAY) W.phase = 'night';
     if (W.live && W.phase === 'night' && W.t >= DAY + NIGHT_HOLD) onDawn(true);
@@ -3424,11 +3432,12 @@ function frame(now) {
   Tiles.pump();
   if (S.mode === 'title' && (FRAME & 1)) FRAME++; else draw(now);
   hudUpdate(dt);
-  netPump(dt); Census.tick(); Corridor.tick(); Elsewhere.tick(); if (S.wait) waitTick();
+  netPump(dt); Census.tick(); Elsewhere.tick(); if (S.wait) waitTick();
   const me = myBird();
   if (me && me.st === 0 && S.mode === 'fly') { W.F.env(me.x, me.y, W.t, PL); const fl = flockOf(me); Sound.update(dt, me.drag, PL.storm, me.sp / V, fl ? fl.size : 1); }
   else Sound.update(dt, 0.1, 0, 0.5, 0);
   if (S.mode === 'fly' && W.live && S.endShown && W.phase === 'night') $('eNext').textContent = 'Next dawn in ' + fmtT(DAY + NIGHT_HOLD - W.t);
+  if (S.mode === 'fly' && W.live && W.routes && S.endShown && !S.dayDone && now - (S.dayDrawn || 0) > 1000) { S.dayDrawn = now; dayLine(); }   // THE OPEN WORLD: the day's points as the birds come in
 }
 
 // =====================================================================
@@ -3461,23 +3470,28 @@ function start(data) {
   requestAnimationFrame((t) => { lastT = t; frame(t); });
   const hot = window.claude && window.claude.hot;
   if (hot && typeof hot.snapshot === 'function') { try { hot.snapshot(() => ({ view: cam.mode, muted: Sound.muted, rm: S.rmUser })); } catch (e) {} }
-  window.__migration = { W, cam, S, Net, Corridor, corridorParams, laneOf, worldPhase, dawnIn, PELOTON, enterWait, drawWait, waitGo, hostAssign, playersFront, seatTogether, flockNow, playersWith, friends: () => FRIENDS, lobby: () => LOBBY, sim: simFor, tick, newTrainingRun, spawnFlock, setCountry, makeParams, encodeProof, decodeProof, skyToWorld, Census, Elsewhere, startFly, myBird, setView, myFollow, myTakeFront, myUp, myPeel, setPace, cyclePace, spareOf, yoursWith, yoursHome, drawNow: () => draw(performance.now()) };
+  window.__migration = { W, cam, S, Net, enterWait, drawWait, waitGo, planDay, flockFor, seatGroups, routeF, roostOf, nearRoost, viewP, dayScore, finishDay, renderBoard, intoWorld, goWorld, skyNow, COLS, COL_SP, hostAssign, playersFront, seatTogether, flockNow, playersWith, friends: () => FRIENDS, lobby: () => LOBBY, sim: simFor, tick, newTrainingRun, spawnFlock, setCountry, makeParams, encodeProof, decodeProof, skyToWorld, Census, Elsewhere, startFly, myBird, setView, myFollow, myTakeFront, myUp, myPeel, setPace, cyclePace, spareOf, yoursWith, yoursHome, drawNow: () => draw(performance.now()) };
 }
 function makeLobby() {
   if (!window.GameLobby || LOBBY) return;
+  try { const gj = JSON.parse(localStorage.getItem('migration.group') || 'null'); localStorage.removeItem('migration.group'); if (gj && Date.now() - (gj.at || 0) < 180000) { S.gid = String(gj.g || ''); S.gk = clamp(gj.k | 0, 1, 3); S.autoGo = true; } } catch (e) {}   // a group's move that reloaded the page
   try { if (!localStorage.getItem('lobby.name') && S.name) localStorage.setItem('lobby.name', String(S.name).replace(/[^a-z0-9_\s-]/gi, '').slice(0, 24)); } catch (e) {}
   const go = document.querySelector('#title .go');
   LOBBY = window.GameLobby.make({
     game: ROOM, title: 'Migration', thing: 'bird', play: 'Fly', max: SKY_HOLDS, needReady: false,
+    settings: [{ id: 'cross', label: 'Crossings', choices: [[1, '1 crossing'], [2, '2 crossings'], [3, '3 crossings']], def: 1, note: 'how many routes yours crosses: more is harder', show: () => !LOBBY || LOBBY.kind() !== 'drop' }],
     inviteText: 'Fly with me in Migration: one flock, crossing the country before nightfall.',
     theme: { '--lb-bg': 'rgba(241,239,232,.98)', '--lb-ink': '#14161b', '--lb-mute': 'rgba(20,22,27,.62)', '--lb-line': 'rgba(20,22,27,.2)', '--lb-chip': 'rgba(20,22,27,.05)', '--lb-accent': '#e3173f', '--lb-on': '#ffffff', '--lb-disp': '"IM Fell English SC","Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif', '--lb-font': 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif' },
     front: go ? { into: go, label: 'Fly online', small: 'with friends, in one flock', theme: { '--lb-ink': '#f1efe8', '--lb-mute': 'rgba(241,239,232,.78)', '--lb-line': 'rgba(241,239,232,.42)', '--lb-chip': 'rgba(14,17,26,.35)' }, extras: [{ label: 'Practise alone', small: 'the computer’s birds', act: () => startFly(true) }] } : null,
     status: () => {
-      if (S.waitGo) { const left = Math.max(0, Math.ceil((S.waitGo - performance.now()) / 1000)); return { line: PELOTON ? dawnLine(left) : (S.waitBy || 'Someone') + ' started the sky' + (left ? ' · ' + left : ''), play: 'Starting', playLine: 'at dawn, together', busy: 'Starting…' }; }
+      if (S.waitGo) { const left = Math.max(0, Math.ceil((S.waitGo - performance.now()) / 1000)); return S.waitJoin ? { line: 'Dawn in ' + fmtT(left) + ' · then you rise beside them, with a flock of your own', play: 'Waiting', playLine: 'for the next dawn', busy: 'Waiting for the dawn…' } : { line: (S.waitBy || 'Someone') + ' started the sky' + (left ? ' · ' + left : ''), play: 'Starting', playLine: 'at dawn, together', busy: 'Starting…' }; }
       if (S.wait && skyFlying()) { const fl = [...Net.peers.values()].filter((p) => !p.wait && !Net.silent.has(p.id)).map((p) => p.name).filter(Boolean); return { line: (fl.length ? listNames(fl) + (fl.length === 1 ? ' is' : ' are') : 'a sky is') + ' flying', play: 'Join them', playLine: 'fly in their flock' }; }
       return null;
     },
-    onPlay: () => { if (S.wait && Net.on) { waitGo(); return; } S.wait = false; enterWait().then(() => { if (S.wait && Net.on) waitGo(); }); },
+    onPlay: () => {
+      if (LOBBY && LOBBY.kind() !== 'drop' && Net.on) { intoWorld(); return; }   // THE OPEN WORLD: a group's Fly takes everyone here into an open sky together
+      if (S.wait && Net.on) { waitGo(); return; } S.wait = false; enterWait().then(() => { if (S.wait && Net.on) waitGo(); });
+    },
     onPhase: (p) => {
       const t = $('title');
       if (p === 'invite') { if (t) t.classList.add('lb-on'); return; }
@@ -3487,10 +3501,12 @@ function makeLobby() {
     onChange: () => {
       if (!LOBBY) return;
       const me = LOBBY.joined() ? LOBBY.me() : null;
+      if (LOBBY.joined() && LOBBY.kind() !== 'drop' && LOBBY.code()) S.lastCode = LOBBY.code();   // THE OPEN WORLD: one dropping in alone from a game of its own is its group
+      if (LOBBY.joined() && LOBBY.kind() === 'drop' && !S.gid) S.gid = S.lastCode || '';
       if (me && me !== lobbyMe) { lobbyMe = me; Net.reset(); if (S.mode === 'title') { S.wait = false; enterWait(); } }
       if (!me) lobbyMe = null;
       const nm = LOBBY.name();
-      if (nm && nm !== S.name) { S.name = nm; $('tName').value = nm; store.d.name = nm; store.save(); if (Net.on) Net.ev({ e: 'hi', nm, w: S.wait ? 1 : 0 }); }
+      if (nm && nm !== S.name) { S.name = nm; $('tName').value = nm; store.d.name = nm; store.save(); if (Net.on) Net.ev(hiBody(S.wait)); }
     }
   });
 }

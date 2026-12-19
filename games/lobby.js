@@ -36,7 +36,8 @@
  *     status() → { line, play },          the game's word on the lobby (a round on, a sky flying)
  *     onLeave(), onChange(), front: { into: element, extras: [{ label, small, act, pressed }] }, theme: { … }
  *   });
- *   lobby.online(code?) · lobby.dropIn() · lobby.leave() · lobby.show() · lobby.hide() · lobby.phase(p)
+ *   lobby.online(code?) · lobby.dropIn(op?) · lobby.leave() · lobby.show() · lobby.hide() · lobby.phase(p)
+ *   (dropIn({ group: true }): a group going into an open game together, on any one of its players' tickets)
  *   lobby.players() · lobby.settings() · lobby.name() · lobby.nameOf(id) · lobby.float(text) · lobby.drawFront()
  *
  * THE TEAM STEP (8 Dec 2026, lane football.1, at David's word on hosting Football: 'because we're dealing with teams,
@@ -747,8 +748,9 @@
       var fresh = makeCode();
       return joinWith({ 'with': fresh, create: true }, 'bubble', fresh);
     }
-    function dropIn() {   // JOIN: an open game with whoever drops in, with the ticket for open play where the game asks one
-      return new Promise(function (ok) { openGate('join', function () { ok(dropInNow()); }, function () { ok(false); }); });
+    function dropIn(op) {   // JOIN: an open game with whoever drops in, with the ticket for open play where the game asks one;
+      /* a group going in together (op.group, Migration's open world) goes in on any one of its players' tickets, as the world does */
+      return new Promise(function (ok) { openGate(op && op.group ? 'world' : 'join', function () { ok(dropInNow()); }, function () { ok(false); }); });
     }
     function dropInNow() {
       if (WITH_AT_LOAD) {   // the room plug keeps the address's own code: an open game is reached by opening the address afresh
