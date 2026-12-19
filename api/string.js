@@ -42,7 +42,7 @@ const SITE = 'https://happyseaurchin.com';
    (data-pass-wall), so theme.js never lays a second key-in box over the String's own. The mark is SALT's crystal, the cube
    seen corner-on with its zing (www.bringingtheflavour.com's own sprite). */
 const SALT_MARK = '<svg class="door-mark" viewBox="0 0 32 32" aria-hidden="true"><path class="door-mark__x" d="M16,4L26.83,10.25L26.83,22.75L16,29L5.17,22.75L5.17,10.25ZM16,16.5L5.17,10.25M16,16.5L26.83,10.25M16,16.5L16,29"/><path class="door-mark__z" d="M16,7.13L21.41,10.25L16,13.38L10.59,10.25Z"/></svg>';
-const DOORS = { salt: { beach: 'https://beach.bringingtheflavour.com', name: 'SALT', home: 'https://www.bringingtheflavour.com/string',
+export const DOORS = { salt: { beach: 'https://beach.bringingtheflavour.com', name: 'SALT', home: 'https://www.bringingtheflavour.com/string',
   front: 'https://www.bringingtheflavour.com/', mark: SALT_MARK,
   icon: 'https://www.bringingtheflavour.com/favicon.svg', touch: 'https://www.bringingtheflavour.com/apple-touch-icon.png' } };
 const OPEN_VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
