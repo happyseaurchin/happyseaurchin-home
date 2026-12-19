@@ -153,6 +153,7 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
 <script src="https://beach.happyseaurchin.com/button/game.js" data-game="octopus"></script>
 <script src="https://beach.happyseaurchin.com/button/room.js" data-game="octopus"></script>
 <script src="/games/lobby.js"></script>
+<script src="/games/cup.js"></script>
 <script>/* Octopus: one body, eight arms, an arm each. Your stick says where your arm's tip should
    be, from the middle of the body; Grip takes hold of what is under the tip, the seabed or
    a thing. Holding on, the arm pulls the grip towards where your stick says, and every pull
@@ -1202,7 +1203,15 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
  * player who left takes their own place back; only where no place is free do they watch. The host keeps the round's
  * seat changes as a log (who took which arm or ant, who left), tells every phone each change as it happens and hands
  * the whole log to a phone that arrives, so every copy agrees on whose arm or ant is whose; and every two seconds it
- * tells a phone in the lobby and not in the round that one is on, whose Play then reads Join them. */
+ * tells a phone in the lobby and not in the round that one is on, whose Play then reads Join them.
+ *
+ * A CUP (games/cup.js, ?cup=<name>; at David's 'go ahead with the cups now', 19 Dec 2026, as Football's and Riposte's
+ * are): Cups, beside One screen on the front, lists the game's cups and makes one (the cup's page, list() and make();
+ * two a side unless its maker chooses one to four). In a cup's match room the lobby seats its two registered teams as
+ * the two sides and everyone else watches; the round is two octopuses or two colonies, side against side, a team each
+ * (Carry with no rival colony), for the cup's match length; a registered player arriving late takes a free arm or ant
+ * of their own team, anyone else watches; at the bell the host's phone writes the side with more points to the cup,
+ * and a draw is played again. Its tickets, a cup's and an entry's, are the cup's own (games/ticket.js). */
 (function () {
   'use strict';
   const GAME = window.__octo ? 'octopus' : window.__ants ? 'carry' : '';
@@ -1317,7 +1326,8 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
     game: GAME, title: W.title, thing: W.thing, play: 'Play', max: MAX_ROOM,
     settings: SETTINGS, groups: groupsOf, pick: (s) => s.crew === 'two', nameGroups: true, needReady: true,
     inviteText: OCT ? 'Play Octopus with me: each of us an arm of one octopus, on our own phones.' : 'Play Carry with me: each of us an ant of one colony, on our own phones.',
-    front: { into: home, label: 'Play online', small: OCT ? 'an arm each, on your own phones' : 'an ant each, on your own phones', extras: [{ label: 'One screen', small: 'pass this phone round', act: () => { oneOpen = !oneOpen; one.hidden = !oneOpen; }, pressed: () => oneOpen }] },
+    front: { into: home, label: 'Play online', small: OCT ? 'an arm each, on your own phones' : 'an ant each, on your own phones', extras: [{ label: 'One screen', small: 'pass this phone round', act: () => { oneOpen = !oneOpen; one.hidden = !oneOpen; }, pressed: () => oneOpen },
+      { label: 'Cups', small: 'enter or make one', act: () => { if (CUP) CUP.list(); } }] },
     status: () => {
       if (seenOn() && !roundOn()) return { line: 'a round is on', play: 'Join them', playLine: OCT ? 'take a free arm now' : 'take an ant now' };
       return null;
@@ -1328,21 +1338,26 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
     },
     onPhase: (p) => { if (p === 'invite') showPanel(null); if (p === 'front') { endLocal(true); leavePlay(); showPanel('home'); } }
   });
+  /* a cup (games/cup.js): its page for registering, for the day and for watching, opened by Cups or by ?cup=<name> */
+  const CUP = window.GameCup ? window.GameCup.make({ game: GAME, title: W.title, lobby, size: 2, sizes: [1, 2, 3, 4], onClose: () => { if (!roundOn()) showPanel('home'); } }) : null;
   const meId = () => lobby.me();
 
   /* ---------- a start: whoever presses Play hosts ---------- */
   function startRound(c) {
     const h = room(); if (!h || !lobby.joined()) return;
-    const groups = (c && c.groups ? c.groups : lobby.groups()).filter((g) => g.ids.length);
-    if (!groups.length) return;
+    const M = lobby.match && lobby.match(), all = (c && c.groups) || lobby.groups() || [];
+    /* a cup's match: its two teams in side order, a body each, whoever else is here watching */
+    const groups = M ? [0, 1].map((side) => all.find((g) => g.side === side) || { side, team: side, name: side ? 'Away' : 'Home', ids: [] }) : all.filter((g) => g.ids.length);
+    if (!groups.some((g) => g.ids.length)) return;
     const s = (c && c.settings) || lobby.settings(), names = {};
     ((c && c.players) || lobby.players()).forEach((p) => { names[p.id] = p.name; });
     let p = 0;
     const bodies = groups.slice(0, NET.maxBodies).map((g) => ({ team: g.team, name: g.name, members: g.ids.slice(0, W.per).map((id) => ({ id, name: names[id] || lobby.nameOf(id), p: p++ })) }));
     const opt = OCT ? { spare: s.spare || 'follow', limit: 120 } : { rival: s.rival !== 'off', scent: s.scent !== 'hide', limit: 150 };
+    if (M) { opt.limit = Math.max(60, Math.min(600, Math.round((+M.len || 3) * 60))); if (!OCT) opt.rival = false; }
     const seed = (Math.random() * 2 ** 31) >>> 0, n = Date.now() * 10 + Math.floor(Math.random() * 10);
     NETS.pending = { n, world: makeWorld(opt, seed, bodies, false) };
-    h.start({ in: 3000, body: { pt: 1, game: GAME, n, opt, seed, bodies } });
+    h.start({ in: 3000, body: Object.assign({ pt: 1, game: GAME, n, opt, seed, bodies }, M ? { cup: String(M.code || '') } : {}) });
   }
   const specOf = (bodies) => bodies.map((bd) => ({ team: bd.team, people: bd.members.map((m) => m.p) }));
   function makeWorld(opt, seed, bodies, isView) {
@@ -1604,8 +1619,8 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
   const livePlayers = (j) => Object.keys(RD.who).filter((id) => RD.who[id].j === j && !RD.who[id].gone).length;
   /* a free place for a phone arriving: Octopus, an arm nobody has held, on the octopus with fewest players; Carry, one
      of the colony's own ants carrying nothing, nearest its nest, in the colony with fewest players */
-  function freePlace() {
-    const w = RD.world, order = RD.b.bodies.map((bd, j) => j).sort((a, b) => livePlayers(a) - livePlayers(b));
+  function freePlace(only) {
+    const w = RD.world, order = RD.b.bodies.map((bd, j) => j).filter((j) => only == null || j === only).sort((a, b) => livePlayers(a) - livePlayers(b));
     for (const j of order) {
       if (OCT) {
         const b = w.bodies[j], q = NET.ORDER.find((k) => b.arms[k].person < 0);
@@ -1631,11 +1646,17 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
       if (OCT) { const arm = w.arms.find((a) => a.person === had.p); if (arm) e = { t: 'take', id: pid, name: had.name, p: had.p, j: had.j, at: arm.i }; }
       else {
         const pp = w.people[had.p], old = pp && pp.ant;
-        const at = old && old.person < 0 && !old.hold && old.col === had.j ? w.ants.indexOf(old) : (() => { const f = freePlace(); return f && f.j === had.j ? f.at : -1; })();
+        const at = old && old.person < 0 && !old.hold && old.col === had.j ? w.ants.indexOf(old) : (() => { const f = freePlace(had.j); return f ? f.at : -1; })();
         if (at >= 0) e = { t: 'take', id: pid, name: had.name, p: had.p, j: had.j, at };
       }
     } else {
-      const f = freePlace(); if (!f) return null;
+      let only = null;
+      if (RD.b.cup) {   // a cup's match: a registered player takes a place in their own team's body; anyone else watches
+        const g = (lobby.groups() || []).find((x) => x.ids.indexOf(pid) >= 0);
+        if (!g || g.side == null || !RD.b.bodies[g.side]) return null;
+        only = g.side;
+      }
+      const f = freePlace(only); if (!f) return null;
       const used = Object.keys(RD.who).map((id) => RD.who[id].p), p = OCT ? Math.max(-1, ...used) + 1 : w.people.length;
       e = { t: 'take', id: pid, name: lobby.nameOf(pid) || 'someone', p, j: f.j, at: f.at };
     }
@@ -1725,6 +1746,13 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
       bodies: RD.b.bodies.map((bd, j) => ({ team: bd.team, name: bd.name || defName(bd.team), members: Object.keys(RD.who).filter((id) => RD.who[id].j === j).map((id) => ({ id, name: RD.who[id].name, p: RD.who[id].p })).sort((a, b) => a.p - b.p) })),
       outcome: OCT ? w.outcome() : NET.outcome(w) };
     const h = room(); if (h) h.send('end', out);
+    const M = RD.b.cup && lobby.match && lobby.match();
+    if (M && !why) {
+      const o = out.outcome || {}, sc = OCT ? [0, 1].map((j) => ((o.bodies || []).find((b) => b.j === j) || {}).score || 0)
+        : [0, 1].map((j) => ((o.colonies || []).find((c) => c.id === j && !c.ai) || {}).food || 0);
+      if (sc[0] !== sc[1]) lobby.matchResult(sc[0] > sc[1] ? 0 : 1, Math.max(sc[0], sc[1]) + '–' + Math.min(sc[0], sc[1]) + ' points');
+      else lobby.matchDrawn();
+    }
     showEnd(out);
   }
 
@@ -1974,7 +2002,7 @@ beach-claim .key{display:inline;width:auto;height:auto;border:0;border-radius:0;
   void home0;
 
   /* hooks a test reads */
-  window.__phones = { get RD() { return RD; }, get NET() { return NETS; }, lobby, startRound, setStick, setGrip, doBite, doCall, groupsOf, roundFor };
+  window.__phones = { get RD() { return RD; }, get NET() { return NETS; }, lobby, cup: CUP, startRound, setStick, setGrip, doBite, doCall, groupsOf, roundFor };
 })();
 </script>
 <script>
