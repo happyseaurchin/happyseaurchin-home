@@ -112,6 +112,7 @@ function citations(t) {
     if (spans.some(([s, e]) => m.index >= s && m.index < e)) continue;
     const name = m[1];
     if (/^(thread|https?|archive:ways:app:<)/.test(name)) continue;
+    if (/npm run\s+$/.test(t.slice(Math.max(0, m.index - 10), m.index))) continue;   // an npm script's name, not a block's
     const addrs = m[2] ? [...m[2].matchAll(/\d(?:\.\d+)?/g)].map(x => x[0]) : [];
     out.push({ name, addrs, origin: null, index: m.index });
     spans.push([m.index, m.index + m[0].length]);
