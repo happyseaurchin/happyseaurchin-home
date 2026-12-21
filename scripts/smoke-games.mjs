@@ -5,6 +5,8 @@
  *
  *   NODE_PATH=$(npm root -g) node scripts/smoke-games.mjs <game>                  the game plugged at games/<game>/
  *   NODE_PATH=$(npm root -g) node scripts/smoke-games.mjs <game> --file <page>    a page as handed in, hosted in memory
+ *   … --json                                                                        also the verdict as one line, SMOKE-JSON {…},
+ *                                                                                   for the plug's checker (scripts/plug-check.mjs)
  *
  * It proves the frame does what the service promises: the game runs in its own opaque origin and cannot read what
  * this site keeps (a name and a key set beforehand at the site's origin read as nothing inside); what the game keeps
@@ -233,4 +235,6 @@ const skipped = (r) => r.ok && /^skipped/.test(r.note || '');
 for (const r of results) console.log('  ' + (skipped(r) ? '–' : r.ok ? '✓' : '✗') + ' ' + r.name + (r.note ? '\n      ' + r.note : ''));
 const failed = results.filter((r) => !r.ok), passed = results.filter((r) => r.ok && !skipped(r));
 console.log('\n  ' + (failed.length ? failed.length + ' of ' + results.length + ' checks failed' : passed.length + ' checks pass' + (passed.length < results.length ? ', ' + (results.length - passed.length) + ' skipped' : '')) + '\n');
+if (args.includes('--json')) console.log('SMOKE-JSON ' + JSON.stringify({ game: GAME, total: results.length, passed: passed.length,
+  skipped: results.length - passed.length - failed.length, failed: failed.map((r) => ({ name: r.name, note: r.note })) }));
 process.exit(failed.length ? 1 : 0);

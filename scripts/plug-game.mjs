@@ -8,6 +8,11 @@
  *   node scripts/plug-game.mjs <game> --no-beach        leave out the family's checks on the beach (a draft not yet founded)
  *   node scripts/plug-game.mjs <game> --by <handle>     check, and read the ticket in the maker's name
  *   node scripts/plug-game.mjs <game> --plug --by <handle> [--thread spine:<game>-plug] [--free '<where David said so>']
+ *   node scripts/plug-game.mjs <game> --url <its page> [--sha <hex>]   check a game its maker hosts, taken from its own address
+ *                                                       (spine:plug-and-list, David's word in chat on 21 Dec 2026: a maker with
+ *                                                       hosting of their own is checked at its address and listed by its link)
+ *   … --json                                            also print the verdict as one line, PLUG-JSON {…}, for the plug's
+ *                                                       checker (scripts/plug-check.mjs); --save <path> keeps the page taken whole
  *   node scripts/plug-game.mjs <game> --files files:<game>:<n> …   take the page from a later version's own block, handed in
  *                                                       beside the first where the first is latched to a key the plugging
  *                                                       hand cannot write whole (lane bridge-factory.1, 29 Nov 2026)
@@ -58,10 +63,12 @@ if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(GAME)) {
   process.exit(2);
 }
 const FILE = opt('--file'), ON_BEACH = !args.includes('--no-beach'), PLUGGING = args.includes('--plug');
+const URLP = opt('--url'), SHA_GIVEN = String(opt('--sha') || '').toLowerCase(), SAVE = opt('--save'), JSON_OUT = args.includes('--json');
+if (URLP && (FILE || !/^https:\/\/[^\s"'<>]+$/.test(URLP))) { console.error('--url names the page where its maker hosts it, https://…, and stands alone of --file'); process.exit(2); }
 const BY = opt('--by'), THREAD = opt('--thread') || 'spine:' + GAME + '-plug', FREE = opt('--free');
 const FILES = opt('--files') || 'files:' + GAME;
 if (!/^files:[a-z0-9][a-z0-9:-]{0,96}$/.test(FILES) || FILES.indexOf('files:' + GAME) !== 0) { console.error('--files names a block of this game: files:' + GAME + ' or files:' + GAME + ':<n>'); process.exit(2); }
-if (PLUGGING && (FILE || !ON_BEACH)) { console.error('plugging takes the page from ' + FILES + ' on the beach, checked whole'); process.exit(2); }
+if (PLUGGING && (FILE || URLP || !ON_BEACH)) { console.error('plugging takes the page from ' + FILES + ' on the beach, checked whole'); process.exit(2); }
 if (PLUGGING && !/^[A-Za-z0-9_ -]{1,32}$/.test(BY || '')) { console.error('plugging names its maker: --by <handle>'); process.exit(2); }
 if (args.includes('--free') && !(FREE && FREE.trim() && !FREE.startsWith('--'))) { console.error('--free names where David said this game is free'); process.exit(2); }
 
@@ -85,6 +92,14 @@ const bytes = (s) => Buffer.byteLength(s, 'utf8');
 let page = '', given = { sha: '', bytes: 0 }, source = '';
 if (FILE) {
   page = readFileSync(FILE, 'utf8'); source = FILE;
+} else if (URLP) {   /* a game its maker hosts: the page as its own address serves it */
+  check('the page answers at ' + URLP, () => true);
+  try {
+    const r = await fetch(URLP, { headers: { Accept: 'text/html' }, redirect: 'follow' });
+    if (!r.ok) throw new Error('it answered ' + r.status);
+    page = await r.text(); source = URLP;
+  } catch (e) { results[results.length - 1] = { name: 'the page answers at ' + URLP, ok: false, note: e.message }; }
+  given.sha = /^[0-9a-f]{64}$/.test(SHA_GIVEN) ? SHA_GIVEN : '';
 } else {
   const f = await read(FILES);
   check('the page stands at ' + FILES + ' 1', () => {
@@ -102,7 +117,7 @@ if (FILE) {
   });
 }
 const SHA = sha256(page);
-if (!FILE) check('its sha256 is the one its maker gave', () => {
+if (!FILE && page) check('its sha256 is the one its maker gave', () => {
   if (!given.sha) return 'none given: computed here, ' + SHA + ', and named on the thread';
   assert(given.sha === SHA, 'the maker gave ' + given.sha + '; the page taken whole is ' + SHA);
   if (given.bytes) assert(given.bytes === bytes(page), 'the maker gave ' + given.bytes + ' bytes; the page is ' + bytes(page));
@@ -289,10 +304,10 @@ if (E) {
 }
 
 /* ── 4. THE FAMILY ON THE BEACH, as the recipe founds it (ways:game-plug 1.4, and check 10 of 1.511) ── */
-let law = null;
+let law = null, lawName = '';
 if (ON_BEACH) {
   const [spine, fn, gm, room] = await Promise.all([read('spine:' + GAME, '&pscale=0'), read('function:' + GAME), read('game:' + GAME), read('pool:' + GAME)]);
-  law = fn || gm;
+  law = fn || gm; lawName = fn ? 'function:' + GAME : gm ? 'game:' + GAME : '';
   check('spine:' + GAME + ' stands at its floor', () => {
     assert(spine, 'no spine:' + GAME + ': a daily game stands on the clock, its root voiced ten underscores deep');
     assert(spine.floor === 10 || spine.floor === 1, 'its floor is ' + spine.floor + ': ten for a daily game, one for a game of stops');
@@ -338,7 +353,8 @@ if (ON_BEACH) {
   });
   check('the page line names where it plays', () => {
     const pg = find('page');
-    if (!FILE) assert(pg === SITE + '/games/' + GAME, 'a game hosted here plays at ' + SITE + '/games/' + GAME + '; its law says ' + pg);
+    if (URLP) assert(pg === URLP, 'its maker hosts it at ' + URLP + '; its law says ' + pg);
+    else if (!FILE) assert(pg === SITE + '/games/' + GAME, 'a game hosted here plays at ' + SITE + '/games/' + GAME + '; its law says ' + pg);
     return pg;
   });
   check('pool:' + GAME + ' stands, the room', () => {
@@ -353,6 +369,16 @@ console.log('\n' + GAME + ' — ' + (source || FILE) + '\n');
 for (const r of results) console.log('  ' + (r.ok ? '✓' : '✗') + ' ' + r.name + (r.note ? '\n      ' + r.note : ''));
 console.log('\n  sha256 ' + SHA + ' · ' + bytes(page) + ' bytes');
 console.log('  ' + (failed.length ? failed.length + ' of ' + results.length + ' checks failed' : 'all ' + results.length + ' checks pass') + '\n');
+if (SAVE && page) writeFileSync(SAVE, page);
+if (JSON_OUT) {   /* the verdict for the plug's checker, one line (scripts/plug-check.mjs) */
+  const said = []; (function walk(n) { if (typeof n === 'string') said.push(n); else if (n && typeof n === 'object') Object.keys(n).forEach((k) => walk(n[k])); })(law);
+  const line = (w) => { for (const l of said) { const m = new RegExp('^\\s*' + w + '\\s*:\\s*(.+)$', 'i').exec(l); if (m) return m[1].trim(); } return ''; };
+  const L = law ? weigh.lawOf(law, GAME) : { makers: [] };
+  console.log('PLUG-JSON ' + JSON.stringify({ game: GAME, ok: !failed.length, checks: results.length, passed: results.length - failed.length,
+    failed: failed.map((r) => ({ name: r.name, note: r.note })), sha256: SHA, bytes: bytes(page), source,
+    title: ((/<title>([^<]*)<\/title>/i.exec(page) || [])[1] || GAME).trim(),
+    makers: L.makers, madeFor: line('made for'), page: line('page'), law: lawName, room: line('room') }));
+}
 if (failed.length) process.exit(1);
 
 /* ── 5. THE FEE (ways:game-plug 4.8): paid for already on the shelf, a ticket in the maker's name, or David's word it is free ── */
