@@ -144,7 +144,8 @@ export async function quoteOf(pence, forWhat, layer, surface, now = new Date()) 
  * gives a pot to its holders (holdersOf: the players' part to the holders a law names, else each column by its beats,
  * the commons for whoever cannot be named), read now. The things are found in what already stands: a block of theirs,
  * <thing>:<handle>, whose thing has a law (the beach's one index); the lines of their own lists, games:<handle> and
- * proposed:<handle>; and the arcade's games, games:happyseaurchin, whose plays count from each game's room. What their
+ * proposed:<handle>; and the games live on the beach, the one list `shelf` (games:happyseaurchin before 21 Dec 2026, lane
+ * plug-and-list.2), whose plays count from each game's room. What their
  * shares are worth in pounds is the shore's (?ledger=shore&read=now). Nothing is written or kept. ── */
 const MOST_OWN = 60, AT_ONCE = 8;
 async function inTurn(items, fn) {
@@ -175,7 +176,7 @@ export async function personOf(handle, now = new Date()) {
     if (THING.test(f) && names.has('function:' + f)) mirrored.add(f);
   }
   const [games, proposed, arcade, economy, weights] = await Promise.all([readBlock('games:' + handle), readBlock('proposed:' + handle),
-    readBlock('games:happyseaurchin'), readBlock(ECONOMY), beachWeights()]);
+    readBlock('shelf'), readBlock(ECONOMY), beachWeights()]);
   const listed = [...thingsOnList(games, 'game'), ...thingsOnList(proposed, 'proposal')], kinds = {};
   for (const t of [...thingsOnList(arcade, 'game'), ...listed]) kinds[t.name] = t.kind;
   const own = new Set(listed.map((t) => t.name));

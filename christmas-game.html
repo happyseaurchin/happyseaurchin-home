@@ -192,7 +192,7 @@ details.room .rb { font-size: 16px; line-height: 1.65; padding: 4px 0 8px; max-w
     <div class="shelf">
       <p class="lab">Games already on the beach, made the same way. Have a look; borrow anything.</p>
       <ul class="tabs" id="tabs">
-        <li><a href="https://happyseaurchin.com/games/sleigh-run" style="--c:var(--gold)"><i class="star"></i>Sleigh Run</a></li>
+        <li data-made><a href="https://happyseaurchin.com/games/sleigh-run" style="--c:var(--gold)"><i class="star"></i>Sleigh Run</a></li>
         <li><a href="https://happyseaurchin.com/games/tank" style="--c:var(--berry)"><i></i>Tank</a></li>
         <li><a href="https://happyseaurchin.com/fotronic-3d" style="--c:var(--berry)"><i></i>Fotronic 3D</a></li>
         <li><a href="https://happyseaurchin.com/games/delve" style="--c:var(--berry)"><i></i>Delve</a></li>
@@ -547,13 +547,17 @@ footer details p { margin-top: 8px; }
 
 <script src="https://beach.happyseaurchin.com/button/voice.js"></script>
 <script src="/threads.js"></script>
+<script src="/shelf.js"></script>
 <script>
 (function () {
   'use strict';
 
   /* ── Make the Christmas game: a proposal on the beach, spine:christmas-game. Every answer is said into its answerer's
      own mirror, christmas-game:<handle>, and read back from all of them; a question goes into the room, pool:christmas-game.
-     The drawings are the page's own and write nothing; the village is read from the arcade's list, games:happyseaurchin. ── */
+     The drawings are the page's own and write nothing; the village is read from the one list of games live on the beach,
+     the block `shelf` (since 21 Dec 2026, lane plug-and-list.2; games:happyseaurchin, David's list, before it), and the gold
+     stars, the games made for the challenge, are every game there whose own law says 'made for: christmas-game'
+     (spine:plug-and-list 1.11111), so the next game made for it appears with no one touching the page. ── */
   var PREVIEW = !!window.__PREVIEW__;
   var QS = (function () { try { return new URLSearchParams(location.search); } catch (e) { return { has: function () { return false; } }; } })();
   var STILL = QS.has('still') || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -1548,13 +1552,29 @@ footer details p { margin-top: 8px; }
     }
     return out;
   }
+  /* the gold stars: every game on the shelf made for this challenge, first among the tabs; the page's own stand until the shelf is read */
+  function madeTabs(made) {
+    var ul = $('tabs'); if (!ul) return;
+    each(ul.querySelectorAll('li[data-made]'), function (li) { li.parentNode.removeChild(li); });
+    var at = ul.firstChild;
+    made.forEach(function (r) {
+      if (!/^https:\/\//.test(r.page)) return;
+      var li = document.createElement('li'), a = document.createElement('a'), i = document.createElement('i');
+      li.setAttribute('data-made', ''); a.href = r.page; a.style.setProperty('--c', 'var(--gold)'); i.className = 'star';
+      a.appendChild(i); a.appendChild(document.createTextNode(r.title)); li.appendChild(a); ul.insertBefore(li, at);
+    });
+  }
   function readAll() {
     if (PREVIEW) return Promise.resolve();
     return Promise.all([
       readMirrors(FAM).then(function (m) { LIVE.mirrors = m; }, noop),
       readBlock(ROOM).then(function (p) { LIVE.room = entries(p); }, noop),
       readBlock('spine:' + FAM).then(function (s) { if (s) { SPINE = s; repaintSpine(); } }, noop),
-      readBlock('games:happyseaurchin').then(function (b) { var g = b ? gameLines(b) : []; if (g.length && g.length !== GAMES.length) { GAMES = g; villageBuild(); } }, noop)
+      readBlock('shelf').then(function (b) {
+        var g = b ? gameLines(b) : [], slugs = function (l) { return l.map(function (x) { return x.slug; }).join(' '); };
+        if (g.length && slugs(g) !== slugs(GAMES)) { GAMES = g; villageBuild(); }
+        if (b && window.beachShelf) madeTabs(window.beachShelf.rows(b).filter(function (r) { return r.madeFor === FAM; }));
+      }, noop)
     ]).then(function () { LIVE.read = true; });
   }
   function paintTalk() {
