@@ -3,7 +3,7 @@
  * plug-and-list.2, 21 Dec 2026, at David's BEACH: a game with no host of its own is served from its page on the beach,
  * a maker's own hosted game is listed by its link and never passes through here).
  *
- *   /games/<game>        the frame it plays in, as scripts/plug-host.mjs writes every hosted game's frame
+ *   /games/<game>        the frame it plays in, as scripts/plug-host.cjs writes every hosted game's frame
  *   /games/<game>/game   its page: the parts of files:<game> 1 (or of the later version's own block, files:<game>:<n>)
  *                        joined, served only when they join to the sha256 the shelf names, with /games/bridge.js added at
  *                        the top of its head, under the very header vercel.json gives every hosted game
@@ -26,8 +26,9 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { hostedPage, framePage } from '../scripts/plug-host.mjs';
+import host from '../scripts/plug-host.cjs';   // CommonJS, as this function is compiled: an ES module cannot be required here
 
+const { hostedPage, framePage } = host;
 const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
 const GAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const DIGITS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
