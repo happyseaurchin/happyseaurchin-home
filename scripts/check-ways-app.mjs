@@ -202,7 +202,7 @@ else {
     try {
       let r;
       if (/^https:\/\/beach\.[^/]+$/.test(u)) r = await fetch(u + WELL, { cache: 'no-store' });
-      else if (/\/mcp\/v1$/.test(u)) r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+      else if (/\/(mcp|beach)\/v1$/.test(u)) r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check-ways-app', version: '1' } } }) });
       else r = await fetch(u.split('#')[0], { redirect: 'follow', cache: 'no-store' });
       if (r.status >= 400) dead.push(`${u} → ${r.status} (at ${a})`);
