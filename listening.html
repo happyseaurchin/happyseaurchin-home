@@ -20,6 +20,16 @@
 --sc:light-dark(#5d6b78,#9fb0bf);--sb:light-dark(#23797d,#7fe3d8);--sa:light-dark(#b07a10,#f2c86e);
 --warm:light-dark(#a06e0c,#f2c86e);--cool:light-dark(#3C6E9E,#8FB6E0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* THE SITE'S MENU IN THIS PAGE'S COLOURS. theme.js draws 'options ▾' (#dd-acts) and the share card (.sf) from the site's
+ * palette, theme.css, which this page does not load: unset, the panel had no ground, so the page read through it, and its
+ * rows kept the browser's own grey buttons. Here those names take this page's colours; --foam, this page's raised surface,
+ * is the site's ink, so inside the menu and the card it is the ink. */
+:root{--well-rgb:244,248,246;--wash-rgb:22,48,58;--liquid-rgb:35,121,125;--liquid:var(--sea);--solid:var(--gold);--vapour:var(--ink);--vapour-dim:var(--soft);--line-strong:light-dark(#98AFB0,#41646C)}
+:root[data-theme=dark]{--well-rgb:23,58,67;--wash-rgb:226,237,235;--liquid-rgb:127,227,216}
+#dd-acts,.sf{--foam:var(--ink)}
+#dd-acts .dd__menu{border-radius:14px}
+#dd-acts .dd__menu>button{min-height:44px;margin:0;padding:6px 12px;border:none;border-radius:10px;background:none;color:var(--ink);font-style:italic;font-size:16px;line-height:1.25;cursor:pointer}
+#dd-acts .dd__menu>button:hover{background:rgba(var(--liquid-rgb),.12);color:var(--sea)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 html:not([data-words=all]),html:not([data-words=all]) body{height:100%;overflow:hidden}
@@ -35,8 +45,12 @@ html[data-words=all] .app{height:auto;min-height:100dvh}
 .who b{color:var(--ink);font-weight:500}
 .dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--line);transition:background .3s}
 .dot.on{background:var(--sea)}
-.bar>button{flex:none;font-style:italic;font-size:15px;min-height:44px;padding:4px 12px;border-radius:12px;border:1px solid var(--line);background:var(--foam);cursor:pointer}
-@media (max-width:480px){.bar>button{font-size:14px;padding:4px 8px}.who{font-size:14px;gap:6px}}
+.bar>button,.talk>button{flex:none;font-style:italic;font-size:15px;min-height:44px;padding:4px 12px;border-radius:12px;border:1px solid var(--line);background:var(--foam);cursor:pointer;white-space:nowrap}
+.wt{overflow:hidden;text-overflow:ellipsis}
+.talk{flex:none;display:flex}
+.talk>button[data-armed]{border-color:var(--warm);background:color-mix(in srgb,var(--warm) 16%,var(--foam))}
+/* on a phone the name and the count stand as two short lines, so new talk, ＋card and options keep their room */
+@media (max-width:480px){.bar>button,.talk>button{font-size:14px;padding:4px 8px}.who{font-size:14px;gap:6px}.wt{display:flex;flex-direction:column;line-height:1.2}.wt .sep{display:none}#state{font-size:13px;overflow:hidden;text-overflow:ellipsis}}
 .stage{flex:1;min-height:0;display:grid;gap:8px;grid-template-columns:1fr 1fr;grid-template-rows:2.05fr 1.2fr 1.3fr 1.5fr;grid-template-areas:"l l" "t o" "p p" "r r"}
 .stage.wide{grid-template-columns:1.15fr 1fr 1fr;grid-template-rows:.9fr 1.1fr 1.2fr;grid-template-areas:"l t o" "l p p" "l r r"}
 html[data-words=all] .stage{grid-template-rows:auto;grid-auto-rows:auto}
@@ -109,7 +123,8 @@ html[data-words=all] .ringbox{min-height:300px}
 </head>
 <body data-beach-button="off">
 <div class="app" id="app">
- <div class="bar"><span class="who"><i class="dot" id="dot"></i><b>listening</b> · <span id="state">kept on this device</span></span><button id="btn-words" data-words-switch aria-pressed="false">words</button><button id="cp">copy</button><button id="clr">new talk</button></div>
+ <!-- new talk stands in its own span so it stays on the page: theme.js gathers only the bar's own buttons behind 'options ▾' -->
+ <div class="bar"><span class="who"><i class="dot" id="dot"></i><span class="wt"><b>listening</b><span class="sep"> · </span><span id="state">kept on this device</span></span></span><span class="talk"><button id="clr" title="clear your marks and start a new talk">new talk</button></span><button id="btn-words" data-words-switch aria-pressed="false">words</button><button id="cp">copy</button></div>
  <main class="stage" id="stage">
   <section class="plate" id="pl-l" aria-labelledby="h-l">
    <h2 id="h-l">How am I listening? <span class="tag">psychological</span></h2>
@@ -260,8 +275,8 @@ let clrArm = 0, clrTO = 0;
 $('clr').addEventListener('click', () => {
  const b = $('clr');
  if (!log.length){ hint('Nothing to clear: a new talk starts with your first tap.'); return; }
- if (Date.now() - clrArm < 3200){ log = []; save(); render(); hint('Cleared. A new talk.'); clrArm = 0; b.textContent = 'new talk'; clearTimeout(clrTO); }
- else { clrArm = Date.now(); b.textContent = 'tap again to clear'; hint('Tap again to clear your marks and start a new talk.'); clearTimeout(clrTO); clrTO = setTimeout(() => { b.textContent = 'new talk'; }, 3200); }
+ if (Date.now() - clrArm < 3200){ log = []; save(); render(); hint('Cleared. A new talk.'); clrArm = 0; b.textContent = 'new talk'; b.removeAttribute('data-armed'); clearTimeout(clrTO); }
+ else { clrArm = Date.now(); b.textContent = 'tap again to clear'; b.setAttribute('data-armed', ''); hint('Tap again to clear your marks and start a new talk.'); clearTimeout(clrTO); clrTO = setTimeout(() => { b.textContent = 'new talk'; b.removeAttribute('data-armed'); }, 3200); }
 });
 $('btn-words').addEventListener('click', () => {
  if (window.siteWords && document.documentElement.hasAttribute('data-words-site')) return;
