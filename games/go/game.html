@@ -57,7 +57,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <canvas id="cv" aria-label="The board"></canvas>
 <div id="hud"><div class="bar"><span id="turnDot"></span><span id="turnTxt"></span><span id="clock" aria-label="Time left in the round"></span></div><div id="tbar"><i></i></div><div id="legend"></div><div id="said" aria-live="polite"></div></div>
 <div id="tools"><button class="go" id="pass">Pass</button><button class="alt" id="worldBtn" hidden>World</button><button class="alt" id="leave">Leave</button></div>
-<div id="front"><h1>Go</h1><p>Many colours, one board, everyone at once.</p><div id="slot"></div><details id="how" data-words-part><summary>How to play</summary><p>Everyone plays at once, in rounds. In a round, tap a point to mark it and tap it again to play there: once played it stays, and the others see only a tick by your colour, never where. When the round's time is up, or everyone has played, the stones go down one by one in the order they were played. Two on one point: the quicker takes it and the other is lost for that round. A stone takes any group of another colour it leaves with no empty point beside it; a stone left with none itself is lost; and no stone may bring back a board that stood before. Play nothing, or press Pass, and you pass the round. The people of one colour see each other's marks and stones, faint, with their initials. Two rounds in a row with no stone end the game, and the colour holding the most of the board wins: its stones, and the empty points only it surrounds; colours level at the top share the win.</p><p>Play online is a game of your own with friends by its link: a board of 9, 13 or 19, and 20, 40 or 90 seconds a round. The world is the open boards, 19 across, where anyone drops in: a group of friends goes in as one colour and each of them places a stone a round, a newcomer takes a colour at the next round, a full board opens the next beside it, and every game there counts on the day's board. A game of your own, and one phone against the computer's colours, are practice.</p></details></div>
+<div id="front"><h1>Go</h1><p>Many colours, one board, everyone at once.</p><div id="slot"></div><details id="how" data-words-part><summary>How to play</summary><p>Everyone plays at once, in rounds. In a round, tap a point to mark it and tap it again to play there: once played it stays, and the others see only a tick by your colour, never where. When the round's time is up, or everyone has played, the stones go down one by one in the order they were played. Two on one point: the quicker takes it and the other is lost for that round. A stone takes any group of another colour it leaves with no empty point beside it; a stone left with none itself is lost; and no stone may bring back a board that stood before. Play nothing, or press Pass, and you pass the round. The people of one colour see each other's marks and stones, faint, with their initials. Two rounds in a row with no stone end the game, and the colour holding the most of the board wins: its stones, and the empty points only it surrounds; colours level at the top share the win.</p><p>Play online is a game of your own with friends by its link: a board of 9, 13 or 19, and 10 or 5 seconds a round. Cups are one against one: a knockout on the cup's day, each match on a board of 9 at 10 seconds a round for the cup's match time, the count deciding, a draw played again. The world is the open boards, 19 across, where anyone drops in: a group of friends goes in as one colour and each of them places a stone a round, a newcomer takes a colour at the next round, a full board opens the next beside it, and every game there counts on the day's board. A game of your own, and one phone against the computer's colours, are practice.</p></details></div>
 <div class="sheet" id="local"><h2>One phone</h2><p>You against the computer, in rounds.</p><div class="row"><button class="alt" id="lSize"></button><button class="alt" id="lCols"></button><button class="alt" id="lTime"></button></div><div class="row"><button class="go" id="lGo">Play</button><button class="alt" id="lBack">Back</button></div></div>
 <div class="sheet" id="end"><h2 id="endHead"></h2><p id="endLine"></p><div id="endBoard"></div><div class="row"><button class="go" id="again">Again</button><button class="alt" id="players">Players</button></div></div>
 <div class="sheet" id="map"><h2>The world</h2><p id="mapLine"></p><div id="mapBox"></div><div class="row"><button class="alt" id="mapBack">Back to the board</button></div></div>
@@ -65,13 +65,14 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <script src="https://beach.happyseaurchin.com/button/game.js" data-game="go"></script>
 <script src="https://beach.happyseaurchin.com/button/room.js" data-game="go"></script>
 <script src="/games/lobby.js"></script>
+<script src="/games/cup.js"></script>
 <script src="/games/patchwork.js"></script>
 <script>
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
   var room = function () { return window.beachRoom || null; };
-  var COLOURS = 8, MAX = 8, WORLD_SIZE = 19, WORLD_RT = 40, HEART = 1000, QUIET = 5, TICK = 100, REGRACE = 3000;
+  var COLOURS = 8, MAX = 8, WORLD_SIZE = 19, WORLD_RT = 10, HEART = 1000, QUIET = 5, TICK = 100, REGRACE = 3000;
   /* the colours, each with a mark of its own so no colour is told by its hue alone */
   var PAL = [['Black', '#15171b', '#000000', ''], ['White', '#f4f2ec', '#8d8a84', ''], ['Red', '#d7263d', '#6e0d19', 'dot'], ['Blue', '#2e6fdc', '#13377a', 'ring'],
     ['Green', '#1f9d55', '#0b4a27', 'bar'], ['Gold', '#f0b400', '#7d5c00', 'cross'], ['Violet', '#8e4fd6', '#46207c', 'dots'], ['Orange', '#f2711c', '#7f3806', 'tri']];
@@ -136,7 +137,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
   var REVEAL = 3000, SLACK = 300, END_ROUNDS = 2, LETTERS = 'ABCDEFGHJKLMNOPQRST';
   var PLACED = 0, CLASH = 1, SAME = 2, NONE = 3, EARLIER = 4;   /* what became of each stone in a reveal */
   function makeWorld(b) {
-    var n = b.size, w = { n: n, b: [], cols: [], v: 0, r: 1, rs: 0, re: 0, rl: b.rt || 40, cm: {}, mk: {}, plan: {}, q: 0, quiet: 0, hist: {}, hl: [], rv: null, over: null, open: !!b.open, said: '' };
+    var n = b.size, w = { n: n, b: [], cols: [], v: 0, r: 1, rs: 0, re: 0, rl: b.rt || 10, capMs: (+b.cap || 0) * 60000, t0: 0, cm: {}, mk: {}, plan: {}, q: 0, quiet: 0, hist: {}, hl: [], rv: null, over: null, open: !!b.open, said: '' };
     for (var i = 0; i < n * n; i++) w.b.push(0);
     b.seats.forEach(function (s, j) { w.cols.push({ k: j, key: s[0], name: s[1], ids: (s[2] || []).slice(), ai: !!s[3], caps: 0 }); });
     var h = Go.hash(w.b); w.hist[h] = 1; w.hl.push(h);
@@ -148,6 +149,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
   function pointName(n, i) { return LETTERS.charAt(i % n) + (n - Math.floor(i / n)); }
   function openRound(w, at, rnd) {
     w.rs = at; w.re = at + w.rl * 1000; w.cm = {}; w.mk = {}; w.plan = {}; rnd = rnd || Math.random;
+    if (!w.t0) w.t0 = at;   /* a cup's match counts its time from its first round */
     w.cols.forEach(function (c) { if (c.ai) planAi(w, c.k, at, rnd); });
     w.v++;
   }
@@ -234,7 +236,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
     w.quiet = all.length ? 0 : w.quiet + 1;
     w.rv = { r: w.r, at: Math.round(now), rs: Math.round(w.rs), pb: pb, s: s };
     w.said = revealWords(w);
-    if (w.quiet >= END_ROUNDS) { w.cm = {}; w.mk = {}; w.plan = {}; endWorld(w); w.v++; }
+    var timeUp = !!(w.capMs && now >= w.t0 + w.capMs);   /* a cup's match ends at the cup's time, the count deciding */
+    if (w.quiet >= END_ROUNDS || timeUp) { w.cm = {}; w.mk = {}; w.plan = {}; endWorld(w, timeUp && w.quiet < END_ROUNDS); w.v++; }
     else { w.r++; openRound(w, now + REVEAL, rnd); }
   }
   function revealWords(w) {
@@ -250,13 +253,13 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
     return 'Round ' + rv.r + ': ' + placed + (placed === 1 ? ' stone' : ' stones') + (out.length ? ' · ' + out.join(' · ') : '');
   }
   /* the count, by area and with no komi (no colour moves first in a round): colours level at the top share the win */
-  function endWorld(w) {
+  function endWorld(w, timeUp) {
     var a = Go.areas(w.n, w.b, COLOURS);
     var top = w.cols.map(function (c) { return [c.k, c.name, a.stones[c.k] + a.terr[c.k], a.stones[c.k], a.terr[c.k]]; });
     top.sort(function (p, q) { return q[2] - p[2] || p[0] - q[0]; });
     var win = top.filter(function (t) { return t[2] === top[0][2]; }).map(function (t) { return t[0]; }), nm = win.map(function (k) { return PAL[k][0]; });
     w.over = { top: top, win: win, draw: win.length > 1 ? 'A draw: ' + nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] + ', ' + top[0][2] + ' each' : '' };
-    w.said = (END_ROUNDS === 1 ? 'A round' : 'Two rounds') + ' with no stone: the count';
+    w.said = timeUp ? 'The match’s time: the count' : (END_ROUNDS === 1 ? 'A round' : 'Two rounds') + ' with no stone: the count';
   }
   /* the computer, for a colour no person holds: takes, saves, threatens, keeps off the first line, never fills its own
      eye or walks into a capture for nothing, and passes when the board is settled */
@@ -339,13 +342,14 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
   var lobby = window.GameLobby ? window.GameLobby.make({
     game: 'go', title: 'Go', thing: 'colour', play: 'Play', max: MAX,
     settings: [{ id: 'size', label: 'Board', choices: [[9, '9×9 board'], [13, '13×13 board'], [19, '19×19 board']], def: 9, show: function () { return !inWorld(); } },
-      { id: 'rt', label: 'A round', choices: [[20, '20 s a round'], [40, '40 s a round'], [90, '90 s a round']], def: 40, show: function () { return !inWorld(); } }],
+      { id: 'rt', label: 'A round', choices: [[10, '10 s a round'], [5, '5 s a round']], def: 10, show: function () { return !inWorld(); } }],
     groups: function (ps) {
       return groupsOf(ps, inWorld()).map(function (g, j) { return { key: g.key, name: j < COLOURS ? PAL[j][0] : 'Watching', color: j < COLOURS ? PAL[j][1] : '#777', ids: g.ids, watch: j >= COLOURS }; });
     },
     front: { into: $('#slot'), label: 'Play online', small: 'with friends, each on your own phone',
-      extras: [{ label: 'The world', small: 'open boards, anyone drops in', act: function () { setGroup(''); lobby.dropIn(); } },
-        { label: 'One phone', small: 'you against the computer', act: function () { openLocal(); } }] },
+      extras: [{ label: 'The world', small: 'open boards', act: function () { setGroup(''); lobby.dropIn(); } },
+        { label: 'One phone', small: 'the computer', act: function () { openLocal(); } },
+        { label: 'Cups', small: 'one on one', act: function () { if (CUP) CUP.list(); } }] },
     join: { label: 'The world', small: 'all of you, as one colour', words: 'The world takes everyone here into the open boards together, as one colour, beside whoever else is there.', act: togetherToWorld },
     mine: function () { return GROUP ? { g: GROUP } : {}; },
     inviteText: 'Play Go with me, each on our own phone: everyone at once, in rounds.',
@@ -354,15 +358,24 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
     onPlay: function (ctx) { startRound(ctx); },
     onPhase: function (p) { if (p === 'front') { if (RD) RD.done = true; setGroup(''); show('front'); } else if (p === 'invite') show(null); }
   }) : null;
+  /* a cup (games/cup.js): one against one, its page for registering, the day and watching, opened by Cups or by ?cup=<name> */
+  var CUP = window.GameCup && lobby ? window.GameCup.make({ game: 'go', title: 'Go', lobby: lobby, theme: { '--lb-bg': '#15191d', '--lb-accent': '#e9b44c' }, size: 1, sizes: [1], onClose: function () {} }) : null;
 
   /* THE START: whoever presses Play hosts; the colours, the board and the round's length ride the room plug's start, and
      every phone begins at the same moment; two starts crossing in their countdown, the lower id's stands */
   function startRound(ctx) {
     var h = room(); if (!h || !lobby || !lobby.joined()) return;
-    var world = inWorld(), gs = groupsOf(ctx.players, world).slice(0, COLOURS);
-    var seats = gs.map(function (g) { return [g.key, g.name, g.ids, 0]; });
-    if (seats.length < 2) seats.push(['cpu', 'Computer', [], 1]);
-    h.start({ in: 3000, body: { go: 2, n: Date.now() * 10 + Math.floor(Math.random() * 10), size: world ? WORLD_SIZE : (+ctx.settings.size || 9), rt: world ? WORLD_RT : (+ctx.settings.rt || 40), open: world ? 1 : 0, seats: seats } });
+    var M = lobby.match && lobby.match(), world = !M && inWorld(), gs, seats;
+    if (M) {   /* a cup's match (games/cup.js): its two registered players, a colour each in side order; anyone else watches */
+      gs = ctx.groups || [];
+      seats = [0, 1].map(function (side) { var g = gs.filter(function (x) { return x.side === side; })[0] || { key: 'c' + side, name: side ? 'Away' : 'Home', ids: [] }; return [g.key, g.name, g.ids.slice(), g.ids.length ? 0 : 1]; });
+    } else {
+      gs = groupsOf(ctx.players, world).slice(0, COLOURS);
+      seats = gs.map(function (g) { return [g.key, g.name, g.ids, 0]; });
+      if (seats.length < 2) seats.push(['cpu', 'Computer', [], 1]);
+    }
+    h.start({ in: 3000, body: Object.assign({ go: 2, n: Date.now() * 10 + Math.floor(Math.random() * 10), size: world ? WORLD_SIZE : M ? 9 : (+ctx.settings.size || 9), rt: world ? WORLD_RT : M ? 10 : (+ctx.settings.rt || 10), open: world ? 1 : 0, seats: seats },
+      M ? { cup: String(M.code || ''), cap: Math.max(1, Math.min(30, +M.len || 3)) } : {}) });
   }
   function onStart(x) {
     var b = x && x.body; if (!b || b.go !== 2 || !lobby || !lobby.joined()) return;
@@ -476,8 +489,15 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
   }
   function hostEnd() {
     var h = room(); if (h && !RD.local) h.send('go-end', { n: RD.n, o: RD.world.over });
+    cupResult(RD.world);
     if (keeper) { try { keeper.leave(); } catch (e) { /* the register's */ } keeper = null; }
     showEnd(RD.world.over);
+  }
+  function cupResult(w) {   /* a cup's match: the colour on top of the count goes through (the colour is the side); a draw is played again */
+    var M = RD && !RD.local && RD.b && RD.b.cup && lobby && lobby.match && lobby.match(), o = w && w.over;
+    if (!M || !o) return;
+    if (o.win.length === 1) { var lo = o.top.filter(function (t) { return t[0] !== o.win[0]; })[0]; lobby.matchResult(o.win[0], o.top[0][2] + '–' + (lo ? lo[2] : 0)); }
+    else lobby.matchDrawn();
   }
   function hostLate(pid) { if (RD && RD.isHost && !RD.done && !RD.local) { var h = room(); if (h) h.send('go-late', { b: RD.b, s: snapOf(RD.world, RD.n, clk()) }, { to: pid }); } }
 
@@ -565,7 +585,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
   }
 
   /* ONE PHONE: no room and no beach, this phone the host; you and the computer's colours, in rounds */
-  var L = { size: 9, cols: 2, rt: 40 };
+  var L = { size: 9, cols: 2, rt: 10 };
   function drawLocal() {
     $('#lSize').textContent = 'Board ' + L.size + '×' + L.size;
     $('#lCols').textContent = L.cols === 2 ? 'You and the computer' : 'You and ' + (L.cols - 1) + ' computers';
@@ -574,7 +594,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
   function openLocal() { drawLocal(); show('local'); }
   $('#lSize').addEventListener('click', function () { L.size = L.size === 9 ? 13 : L.size === 13 ? 19 : 9; drawLocal(); });
   $('#lCols').addEventListener('click', function () { L.cols = L.cols >= COLOURS ? 2 : L.cols + 1; drawLocal(); });
-  $('#lTime').addEventListener('click', function () { L.rt = L.rt === 20 ? 40 : L.rt === 40 ? 90 : 20; drawLocal(); });
+  $('#lTime').addEventListener('click', function () { L.rt = L.rt === 10 ? 5 : 10; drawLocal(); });
   $('#lBack').addEventListener('click', function () { show('front'); });
   $('#lGo').addEventListener('click', startLocal);
   function startLocal() {
@@ -869,7 +889,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
     $('#solo').addEventListener('click', openLocal);
   }
   show('front');
-  window.__go = { get RD() { return RD; }, lobby: lobby, rules: Go, now: hostNow, mates: function () { var w = RD && (RD.world || RD.view); return w ? shownMates(w) : []; },
+  window.__go = { get RD() { return RD; }, lobby: lobby, cup: CUP, rules: Go, now: hostNow, mates: function () { var w = RD && (RD.world || RD.view); return w ? shownMates(w) : []; },
     world: { make: makeWorld, open: openRound, commit: commitTo, tick: tickWorld, close: closeRound, ai: aiMove, legal: legal, snap: snapOf, of: worldOf },
     at: function (x, y) { var w = RD && (RD.world || RD.view), c = F.s / (w ? w.n : 9); return { x: F.x + c * (x + 0.5), y: F.y + c * (y + 0.5) }; }, group: function () { return GROUP; } };
 })();
