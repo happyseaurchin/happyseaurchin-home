@@ -125,7 +125,7 @@ try {
     assert(gone === null, 'a removal did not reach the frame page');
     return 'kept, read back after a reload, and removed';
   });
-  const f = await (await page.waitForSelector('iframe#game')).contentFrame();
+  let f = await (await page.waitForSelector('iframe#game')).contentFrame();   // let: the newcomer's check reloads the page and hands on its new frame
   await check('the beach\'s tags load under the sandbox, and the plug answers', async () => {
     const got = await f.evaluate(() => ({ game: window.beachGame && window.beachGame.game, voice: !!window.beachVoice, today: window.beachGame && window.beachGame.today(),
       live: [...document.scripts].some((s) => /\/button\/room\.js$/.test(s.src)), room: !!window.beachRoom }));
@@ -180,12 +180,42 @@ try {
     assert(kept.again === null, 'made() said the key twice');
     assert(kept.name === kept.out.name, 'the device signs as ' + kept.name);
     await page.clock.runFor(200);
-    const outside = await page.evaluate(([g, n]) => ({ who: localStorage.getItem('games:' + g + ':render:who'), key: !!localStorage.getItem('games:' + g + ':next-latch:' + g + ':' + n), site: localStorage.getItem('render:who') }), [GAME, kept.out.name]);
+    /* the key a write kept stands where the voice keeps it, beach-key:<block>, WRAPPED (the seal's 'w1.' form, never plain:
+       voice.js's A KEY IS NEVER KEPT IN PLAIN TEXT), the frame page wrapping it for the sandbox (games/bridge.js and
+       games/frame.js, THE SEAL'S KEEPING, 21 Dec 2026); until then the check read next-latch:, a name the voice no longer
+       writes, and every hosted game failed it. The wrap is a round trip between the two windows, so it is waited for. */
+    const at = 'games:' + GAME + ':beach-key:' + GAME + ':' + kept.out.name;
+    let outside = null;
+    for (let i = 0; i < 40; i++) {
+      outside = await page.evaluate(([g, at, plainKey]) => {
+        const v = localStorage.getItem(at); let plain = false;
+        for (let j = 0; j < localStorage.length; j++) { const k = localStorage.key(j); if (plainKey && String(localStorage.getItem(k)).includes(plainKey)) plain = true; }
+        return { who: localStorage.getItem('games:' + g + ':render:who'), key: typeof v === 'string' && v.indexOf('w1.') === 0, plain, site: localStorage.getItem('render:who') };
+      }, [GAME, at, kept.made && kept.made.key]);
+      if (outside.who === kept.out.name && outside.key) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
     assert(outside.who === kept.out.name && outside.key, 'the frame page kept ' + JSON.stringify(outside));
+    assert(!outside.plain, 'the key stands in plain text in the frame page\'s storage');
     assert(outside.site === 'site-name', 'the site\'s own name changed to ' + outside.site);
-    return kept.out.name + ' made and keyed in one tap, the run in the room and the line said (' + held + ' writes held back); the name and key kept under games:' + GAME + ':, the site\'s own name untouched';
+    /* and it comes back: on the next visit the voice opens what it kept through the seal's keep.unwrap, the frame page
+       answering, so the reloaded game, asking as the voice asks, reads its own key again */
+    if (kept.made && kept.made.key) {
+      await page.reload({ waitUntil: 'load' });
+      const again = await (await page.waitForSelector('iframe#game')).contentFrame();
+      await again.waitForFunction(() => !!window.beachGame, null, { timeout: 15000 });
+      const back = await again.evaluate(async (inner) => {
+        if (!window.beachSeal) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://beach.happyseaurchin.com/button/seal.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+        return window.beachSeal.keep.unwrap(localStorage.getItem(inner));
+      }, 'beach-key:' + GAME + ':' + kept.out.name);
+      assert(back === kept.made.key, 'after a reload the kept key opens as ' + (back === null ? 'nothing' : 'another'));
+      f = again;
+    }
+    return kept.out.name + ' made and keyed in one tap, the run in the room and the line said (' + held + ' writes held back); the name kept, and the key kept wrapped, under games:' + GAME + ':, never plain, and opened again after a reload; the site\'s own name untouched';
   });
   await check('the board and the room draw', async () => {
+    /* the board reads the beach as it opens, so a page just reloaded is given its moment to draw */
+    await f.waitForFunction(() => { const b = document.querySelector('beach-board'); return !b || b.textContent.trim().length > 0; }, null, { timeout: 15000 }).catch(() => {});
     const drawn = await f.evaluate(() => {
       const b = document.querySelector('beach-board'), r = document.querySelector('beach-room');
       return { board: b ? b.textContent.trim().slice(0, 80) : null, room: r ? r.textContent.trim().slice(0, 80) : null };
