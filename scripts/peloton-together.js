@@ -363,15 +363,20 @@
   function wpost(body) { return fetch(WBEACH, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) }).then((r) => { wstamp(r); return r.json().catch(() => null).then((d) => ({ ok: r.ok && !(d && d.error), slot: d && d.slot, status: r.status })); }); }
   const WD = { on: false, code: '', stage: 0, nextAt: 0, racing: false, host: false, run: null, reg: [], regAt: 0, board: [], boardAt: 0, slot: '', said: '', keptAt: 0, saidAt: 0, merged: 0, split: 0, rode: [], sort: 'points', note: '', shownStage: 0 };
 
-  /* the register: every group's slot, however deep the beach has nested it; a slot unwritten for 45 seconds is a group gone */
+  /* the register: every group's slot, however deep the beach has nested it, at the address the beach reads it by (a
+     tenth line supernests the register, {_: the old root, 1: the new line}, and the beach reads an address against
+     the raised floor: the new line 1 is '10', the old line 5 '05', written '5'); a slot unwritten for 45 seconds is a
+     group gone. Before 21 Dec 2026 this walk passed the underscore by, so a register's first nine lines went unseen
+     once it had held ten (lane peloton.1, the room plug's same fault found beside it) */
   function regSlots(b) {
     const out = [];
+    let floor = 1; for (let n = b; n && typeof n === 'object' && n._ && typeof n._ === 'object'; n = n._) floor++;
     (function walk(node, path) {
       if (!node || typeof node !== 'object') return;
       Object.keys(node).forEach((k) => {
-        if (!/^[1-9]$/.test(k)) return;
-        const v = node[k], at = path + k;
-        if (v && typeof v === 'object' && typeof v['3'] === 'string' && (typeof v['7'] === 'string' || v._ === '')) out.push({ slot: at, e: v });
+        if (!/^[1-9]$/.test(k) && k !== '_') return;
+        const v = node[k], at = path + (k === '_' ? '0' : k);
+        if (v && typeof v === 'object' && typeof v['3'] === 'string' && (typeof v['7'] === 'string' || v._ === '')) out.push({ slot: at.padEnd(floor, '0').replace(/^0+(?=\d)/, ''), e: v });
         else if (v && typeof v === 'object') walk(v, at);
       });
     })(b, '');
