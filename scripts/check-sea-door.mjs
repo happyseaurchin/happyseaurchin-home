@@ -1,0 +1,241 @@
+#!/usr/bin/env node
+// check-sea-door.mjs — the sea at a community's own door (api/sea.js and sea.html's THE DOOR), offline.
+//   node scripts/check-sea-door.mjs
+// Proves: at SALT's door every change to the page's head and bar lands once (data-door with the site's AI door off, the
+// door's voice right after theme.js, its icon, its own address, its mark beside the reading light, its name in the bar, a
+// title of its own) and nothing of the open sea's address stays; an unknown door is a 404 and the function only answers
+// GET; sea.html picks its beach by the door, reads the crowd in the page at a door and never through /api/mirrors, asks a
+// crystal before a dive, a note, the code or a talk and only the pass before climbing out or taking a note away, never
+// founds a passport there, keeps a key only under a name carrying the door's beach, and stands down what reaches beyond
+// it. Then the page's own script is run, in a stand-in DOM against a stand-in beach (node:vm, no dependency), as the open
+// sea, as a stranger at the door, as a member at a taste and as a crystal arriving by a code: what it reads and writes,
+// where, under which key, and what it shows.
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import handler, { atDoor } from '../api/sea.js';
+import { DOORS } from '../api/string.js';
+
+let fails = 0;
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const once = (s, x) => s.split(x).length - 1 === 1;
+
+const page = readFileSync(new URL('../sea.html', import.meta.url), 'utf8');
+const salt = DOORS.salt, door = atDoor(page, 'salt');
+
+/* ── the door as served: each change to one fixed piece of the head or bar, made once ── */
+const ANCHORS = ['<html lang="en" class="no-js" data-family="sea">', '<link rel="canonical" href="https://happyseaurchin.com/sea">',
+  '<meta property="og:url" content="https://happyseaurchin.com/sea">', '<script src="/theme.js"></script>',
+  '<span class="dot" id="dot"></span>', '<span class="here">sea<span id="bar-who"></span></span>'];
+const head = (h) => h.slice(0, h.indexOf('</head>'));
+ok(ANCHORS.every((a) => once(page, a)) && (head(page).match(/<title>/g) || []).length === 1, 'every piece the door changes stands once in the open page');
+ok(!!salt && salt.beach === 'https://beach.bringingtheflavour.com' && salt.mark && salt.icon && salt.touch, 'the doors are the String’s, SALT’s among them');
+ok(once(door, '<html lang="en" class="no-js" data-family="sea" data-door="salt" data-ai-door="off">'), 'the page is told its door, and the site’s door for an AI stands down');
+ok(once(door, '<script src="/theme.js"></script>\n<script id="voice" src="https://beach.bringingtheflavour.com/button/voice.js"></script>'), 'the door’s own voice loads in the head, right after theme.js');
+ok(once(door, '<link rel="canonical" href="https://www.bringingtheflavour.com/sea">\n<link rel="icon" href="https://www.bringingtheflavour.com/favicon.svg" type="image/svg+xml">\n<link rel="apple-touch-icon" href="https://www.bringingtheflavour.com/apple-touch-icon.png">'), 'the door’s own address and icons');
+ok(once(door, '<meta property="og:url" content="https://www.bringingtheflavour.com/sea">') && !door.includes('"https://happyseaurchin.com/sea"'), 'a preview names the door’s sea, never the open one');
+ok(once(door, salt.mark + '<span class="dot" id="dot"></span>'), 'the door’s mark stands beside the reading light, the light kept');
+ok(once(door, '<span class="here">SALT · sea<span id="bar-who"></span></span>'), 'the bar opens with the door’s name');
+ok(/<title>SALT — the sea, a crystal’s place in the water<\/title>/.test(head(door)) && door.includes("'><title>' + esc(n.h)") && /<meta property="og:title" content="SALT — the sea/.test(door)
+  && /<meta name="description" content="SALT’s members in the water/.test(door), 'a title and description of the door’s own, saying whose sea it is');
+
+function call(query, method = 'GET') {
+  return new Promise((done) => {
+    const out = { status: 0, headers: {}, body: '' };
+    const res = { setHeader(k, v) { out.headers[k.toLowerCase()] = v; }, status(n) { out.status = n; return res; }, send(b) { out.body = b; done(out); return res; }, json(b) { out.body = b; done(out); return res; } };
+    handler({ method, query, headers: {} }, res);
+  });
+}
+const served = await call({ door: 'salt' });
+ok(served.status === 200 && served.body === door && /max-age=300/.test(served.headers['vercel-cdn-cache-control'] || ''), 'GET ?door=salt serves the page at SALT’s door, cached five minutes');
+ok((await call({ door: 'nowhere' })).status === 404 && (await call({})).status === 404, 'an unknown door, or none, is a 404');
+ok((await call({ door: 'salt' }, 'POST')).status === 405, 'GET only');
+const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+ok(vercel.functions && vercel.functions['api/sea.js'] && vercel.functions['api/sea.js'].includeFiles === 'sea.html', 'vercel.json gives the function sea.html');
+
+/* ── the page's door, as written ── */
+ok(/const DOOR = DOORS\[document\.documentElement\.getAttribute\('data-door'\) \|\| ''\] \|\| null;/.test(page)
+  && page.includes("const BEACH_URL = DOOR ? DOOR.beach : 'https://beach.happyseaurchin.com';") && page.includes("const BEACH = BEACH_URL + '/.well-known/pscale-beach';"), 'the beach is the door’s, else the open beach');
+ok(page.includes("const r = DOOR ? await doorWater() : await getRaw('/api/mirrors?family=' + FIELD);") && /async function doorWater\(\)\{(?:(?!\/api\/mirrors)[\s\S])*?\n\}/.test(page), 'at a door the crowd is read in the page, never through /api/mirrors');
+ok(/async function readBlock\(name, spindle\)\{\s*if \(DOOR && !passHere\(\)\) throw/.test(page) && /async function doorWater\(\)\{\s*if \(!passHere\(\)\) return/.test(page), 'nothing of the door’s beach is read without a pass');
+ok(/\$\('dive-go'\)\.addEventListener\('click', async \(\) => \{\s*if \(!inHere\(\)\)\{ if \(DOOR && !\(await crystal\(\)\)\) return; return dive\(\); \}/.test(page)
+  && /async function sayIt\(\)\{\s*if \(NOTE_BUSY \|\| DIVING \|\| !noteWords\(\)\) return;\s*if \(DOOR && !\(await crystal\(\)\)\) return;/.test(page)
+  && /async function showCode\(\)\{\s*const h = S\.who; if \(!h\) return;\s*if \(DOOR && !\(await crystal\(\)\)\) return;/.test(page)
+  && page.includes('if (DOOR && !talkRecording() && !crystalKnown() && !(await crystal())) return;'), 'a dive, a note, the code and a talk ask a crystal');
+ok(/async function climbOut\(\)\{\s*const h = S\.who; if \(!h \|\| !keyedIn\(\)\) return;/.test(page) && page.includes('NOTE_BUSY || DIVING || !keyedIn()) return;'), 'climbing out and taking a note away ask only the pass');
+ok(/async function crystal\(\)\{[\s\S]{0,200}await askMonth\(\);\s*if \(memberRung\(\) < 1\)\{ doorSheet\('month', p\.name\); return false; \}/.test(page)
+  && page.includes("fetch(BEACH_URL + '/api/month', { headers: { Accept: 'application/json', Authorization: 'Bearer ' + p.pass }"), 'a crystal is a month that runs, asked of the door’s beach with the pass');
+ok(page.includes('if (!S.pass && !DOOR){') && /async function foundPassport\(h, line, key\)\{\s*if \(DOOR\) return/.test(page), 'no passport is founded at a door');
+ok(page.includes("const mirrorKeyName = h => 'mirror-latch:' + FIELD + ':' + h + AT_DOOR;") && page.includes("siteKeys.get('passport-latch:' + h + AT_DOOR) || (DOOR ? '' : siteKeys.forName(h))")
+  && page.includes("const AT_DOOR = DOOR ? '@' + BEACH_URL.replace(/^https?:\\/\\//, '') : '';") && page.includes("if (!DOOR) store.set('render:who', h);"), 'a key at a door is kept and looked for only under names carrying the door’s beach');
+ok(/html\[data-door\] #who-ask, html\[data-door\] #who:not\(\.done\), html\[data-door\] #not-me, html\[data-door\] #b-forget,\s*html\[data-door\] #b-onboard, html\[data-door\] #b-proposal, html\[data-door\] #links, html\[data-door\] #deep,\s*html\[data-door\] #talk-setup, html\[data-door\] #talk-setup \+ span\{display:none !important\}/.test(page), 'what reaches beyond the door’s beach stands down, whatever the script shows');
+ok(page.includes('if (DOOR || !F || !F.short') && page.includes("if (DOOR || !g || !g.st || g.state !== 'named') return;") && page.includes('const F = S.fix; if (!F || DOOR) return;')
+  && page.includes('if (DOOR || (S.who && S.who.toLowerCase() === h.toLowerCase())) return;') && page.includes('const show = !DOOR && !!(S.who && S.known'), 'and in the script: the map asked to grow, the tickets and the AI card');
+ok(page.includes("(DOOR ? DOOR.home : HOME + '/sea') + '?at='") && page.includes("f.src = CONVO + '?framed';") && page.includes("(DOOR && !passHere())) return;"), 'the code opens the door’s sea, and the talk is the door’s own Convo, framed for a member alone');
+ok(/siteDoors\(DOOR\s*\? \{ here: 'sea', door: \{ name: DOOR\.name, beach: DOOR\.beach,[\s\S]{0,120}rung: memberRung,/.test(page), 'go is the door’s, with the reader’s rung');
+ok(!page.includes('data-door="') && page.includes('<span class="tag" title="anyone can see where you are, as exactly as you chose, the notes you say here, and the talk you record">public</span>')
+  && page.includes('<a href="/social-brain" id="l-brain"'), 'the open page carries none of the door');
+
+/* ── the page's own script, run: a stand-in DOM, the door's voice and theme.js's keys stood in for, every request answered
+   by a stand-in beach and recorded ── */
+const script = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).sort((a, b) => b.length - a.length)[0];
+const DOORB = 'https://beach.bringingtheflavour.com', OPENB = 'https://beach.happyseaurchin.com', EARTH = 'https://earth.beach.happyseaurchin.com';
+const NOWMS = Date.now();
+function dayOf(ms) {   // the clock's day, as the page's clockAt says it
+  const t = new Date(ms), y = t.getUTCFullYear(), m0 = t.getUTCMonth(), d = t.getUTCDate();
+  return String(y) + (Math.floor(m0 / 3) + 1) + ((m0 % 3) + 1) + (Math.floor((d - 1) / 7) + 1) + (((d - 1) % 7) + 1);
+}
+const DAY = dayOf(NOWMS), AT = DAY + '11.111', PLACE = '31200000000';
+const BEGUN = Date.UTC(new Date(NOWMS).getUTCFullYear(), new Date(NOWMS).getUTCMonth(), new Date(NOWMS).getUTCDate());
+const TODAY = new Date(NOWMS).toISOString(), BEFORE = new Date(BEGUN - 3600000).toISOString();
+const lineAt = (withH) => 'England' + (withH ? ' · with ' + withH : '') + ' — at *:' + EARTH + ':spatial:earth:' + PLACE;
+const deep = (v) => ({ 1: { 1: { 1: { 1: { 1: v } } } } });   // a moment of today: its first gathering's first beat, 111 beneath
+const DAYNODES = {
+  alice: Object.assign({ _: lineAt('') }, deep('code shown — who comes in through it answers at this same address in their own mirror (function:sea 5.1)')),
+  bob: Object.assign({ _: lineAt('alice') }, deep('came in with alice — through *:' + DOORB + ':sea:alice:' + AT)),
+  carol: { _: lineAt('') }   // touched before today began: never read
+};
+const wrap = (d, node) => { let n = node; for (let i = d.length - 1; i >= 0; i--) n = { [d[i] === '0' ? '_' : d[i]]: n }; return n; };
+const INDEX = () => ({ _: 'URL surface at beach.bringingtheflavour.com.', blocks: ['lighthouse', 'passport:alice', 'passport:bob', 'passport:dana', 'sea:alice', 'sea:bob', 'sea:carol', 'sea:alice:notes', 'spine:sea'],
+  touched: { 'sea:alice': TODAY, 'sea:bob': TODAY, 'sea:carol': BEFORE, 'sea:alice:notes': TODAY }, now: { iso: new Date().toISOString(), address: DAY + '11' } });
+
+function standIn(env) {
+  return async (input, init = {}) => {
+    const url = String(input), method = String(init.method || 'GET').toUpperCase(), headers = init.headers || {};
+    env.log.push({ url, method, auth: headers.Authorization || '', body: typeof init.body === 'string' ? JSON.parse(init.body) : null });
+    const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+    const u = new URL(url, 'https://www.bringingtheflavour.com');
+    if (u.origin === DOORB && u.pathname === '/api/month') return env.month ? json(200, env.month) : json(404, { check: true });
+    if (u.origin === EARTH) return json(200, u.searchParams.get('block') === 'spatial:earth' ? { 3: { _: 'Earth', 1: { _: 'Europe', 2: { _: 'England' } } } } : {});
+    if (u.pathname === '/api/mirrors') return json(200, { family: 'sea', mirrors: { dave: wrap(DAY, { _: lineAt('') }) }, now: { iso: new Date().toISOString() } });
+    if ((u.origin === DOORB || u.origin === OPENB) && u.pathname === '/.well-known/pscale-beach') {
+      if (method === 'POST') return json(200, { ok: true });
+      const block = u.searchParams.get('block'), spindle = u.searchParams.get('spindle'), m = /^sea:(\w+)$/.exec(block || '');
+      if (!block) return json(200, INDEX());
+      if (m && spindle === DAY + '00' && DAYNODES[m[1]]) return json(200, DAYNODES[m[1]]);
+      if (/^passport:/.test(block) && !spindle) return json(200, { _: block.slice(9) + ' — a line of theirs.' });
+      return json(404, { error: 'not found', code: 'not_found' });
+    }
+    return json(404, { error: 'not here' });
+  };
+}
+function element(id, tag = 'div') {
+  const attrs = {}, cls = new Set(), on = {}, kids = [], esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  let html = '', text = '';
+  return {
+    id, tagName: tag.toUpperCase(), dataset: {}, style: { setProperty() {}, removeProperty() {} }, value: '', checked: false, disabled: false, hidden: false,
+    href: '', src: '', title: '', scrollHeight: 0, clientHeight: 0, offsetHeight: 0, scrollTop: 0, children: [], kids, on,
+    get textContent() { return text; }, set textContent(v) { text = v == null ? '' : String(v); html = esc(text); },
+    get innerHTML() { return html; }, set innerHTML(v) { html = String(v); text = html.replace(/<[^>]*>/g, ''); },
+    get className() { return [...cls].join(' '); }, set className(v) { cls.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => cls.add(c)); },
+    classList: { add: (...c) => c.forEach((x) => cls.add(x)), remove: (...c) => c.forEach((x) => cls.delete(x)), contains: (c) => cls.has(c),
+      toggle: (c, f) => { const v = f === undefined ? !cls.has(c) : !!f; if (v) cls.add(c); else cls.delete(c); return v; } },
+    setAttribute(k, v) { attrs[k] = String(v); }, getAttribute(k) { return k in attrs ? attrs[k] : null; }, hasAttribute(k) { return k in attrs; }, removeAttribute(k) { delete attrs[k]; },
+    addEventListener(t, fn) { (on[t] = on[t] || []).push(fn); }, removeEventListener() {},
+    querySelector: () => element(null), querySelectorAll: () => [],
+    appendChild(c) { kids.push(c); return c; }, after() {}, remove() {}, focus() {}, blur() {}, scrollIntoView() {}, closest: () => null, contains: () => false,
+    getBoundingClientRect: () => ({ width: 0, height: 0, top: 0, bottom: 0, left: 0, right: 0 })
+  };
+}
+const rejected = [];
+process.on('unhandledRejection', (e) => { rejected.push(e); });
+function run({ at = null, pass = null, month = null, search = '', keys = {} } = {}) {
+  const env = { log: [], prompts: [], keyGets: [], keySets: [], forNames: [], doors: null, errors: [], month, pass, reloads: 0, docOn: {} };
+  const els = new Map(), byId = (id) => { if (!els.has(id)) els.set(id, element(id)); return els.get(id); };
+  const root = element('html', 'html');
+  if (at) root.setAttribute('data-door', at);
+  const store = new Map(), keyStore = new Map(Object.entries(keys));
+  const ctx = {
+    console, URL, URLSearchParams, Response,
+    document: { documentElement: root, body: element('body', 'body'), head: element('head', 'head'), hidden: false, activeElement: null,
+      getElementById: byId, querySelector: () => null, querySelectorAll: () => [], createElement: (t) => element(null, t),
+      addEventListener(t, fn) { (env.docOn[t] = env.docOn[t] || []).push(fn); } },
+    localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); },
+      key: (i) => [...store.keys()][i] ?? null, get length() { return store.size; } },
+    fetch: standIn(env), navigator: {},
+    location: { search, origin: 'https://www.bringingtheflavour.com', href: 'https://www.bringingtheflavour.com/sea' + search, pathname: '/sea', reload() { env.reloads++; } },
+    setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0,
+    MutationObserver: class { observe() {} disconnect() {} }, getComputedStyle: () => ({ columnGap: '0' }),
+    innerWidth: 390, innerHeight: 800, isSecureContext: true, addEventListener() {},
+    prompt: (t) => { env.prompts.push(t); return null; },
+    siteDoors: (cfg) => { env.doors = cfg; },
+    siteKeys: { ready: async () => {}, get: (n) => { env.keyGets.push(n); return keyStore.get(n) || ''; },
+      set: (n, v) => { env.keySets.push([n, v]); keyStore.set(n, v); return Promise.resolve(true); },
+      forName: (h) => { env.forNames.push(h); return 'APEX-KEY'; } },
+    beachVoice: { beach: DOORB, pass: () => (env.pass ? { name: env.pass, pass: 'pass-of-' + env.pass, expires: new Date(Date.now() + 3600000).toISOString() } : null) }
+  };
+  ctx.window = ctx;
+  env.$ = byId; env.store = store;
+  vm.createContext(ctx);
+  try { vm.runInContext(script, ctx, { filename: 'sea.html' }); } catch (e) { env.errors.push(e); }
+  return env;
+}
+const settle = async () => { for (let i = 0; i < 200; i++) await new Promise((r) => setImmediate(r)); };
+/* a tap: the page's own listeners called, never awaited (the code card waits on a QR library this stand-in never loads) */
+const click = async (env, id) => { (env.$(id).on.click || []).forEach((fn) => { Promise.resolve(fn({ target: env.$(id), preventDefault() {} })).catch((e) => env.errors.push(e)); }); await settle(); };
+const reads = (env, s) => env.log.filter((r) => r.url.includes(s)).length;
+const posts = (env) => env.log.filter((r) => r.method === 'POST');
+
+// the open sea: as it was
+const open = run();
+await settle();
+ok(!open.errors.length && reads(open, '/api/mirrors?family=sea') >= 1 && !open.log.some((r) => r.url.startsWith(DOORB) || r.url === OPENB + '/.well-known/pscale-beach'), 'the open sea reads the crowd through /api/mirrors, as before, and nothing of a door');
+ok(open.doors && open.doors.here === 'sea' && open.doors.site === true && !open.doors.door, 'its go is the site’s');
+ok(open.$('water-ct').textContent === '· 1' && open.$('rings').innerHTML.includes('href="/passport/dave"'), 'its water shows the crowd, each name its passport’s page');
+await click(open, 'talk-go');
+ok(open.$('cv-hold').kids.length === 1 && open.$('cv-hold').kids[0].src === '/convo?framed', 'its talk frames the open convo');
+
+// a stranger at SALT's door, arriving by a code
+const stranger = run({ at: 'salt', search: '?at=' + PLACE + '&with=alice' });
+await settle();
+ok(!stranger.errors.length && !stranger.log.some((r) => r.url.startsWith(DOORB)) && !reads(stranger, '/api/mirrors'), 'a stranger at the door: nothing of the door’s beach is read, nor the open crowd');
+ok(stranger.doors && stranger.doors.here === 'sea' && stranger.doors.door && stranger.doors.door.name === 'SALT' && stranger.doors.door.rung() === 0, 'go is SALT’s, at a taste');
+ok(stranger.$('water-s').textContent === 'for SALT’s members' && /key in/.test(stranger.$('meline').innerHTML) && /key in on its String/.test(stranger.$('arrive-cap').innerHTML), 'the water and the arrival say whose, and the way in');
+await click(stranger, 'dive-go');
+ok(!stranger.$('door-back').classList.contains('hidden') && stranger.$('door-go').href === 'https://www.bringingtheflavour.com/string' && stranger.$('door-alt').href === 'https://www.bringingtheflavour.com/app', 'a dive shows the way in: key in at the String, or open a crystal');
+stranger.$('door-back').classList.add('hidden');
+await click(stranger, 'talk-go');
+ok(!stranger.$('door-back').classList.contains('hidden') && !stranger.$('cv-hold').kids.length && !posts(stranger).length && !stranger.prompts.length, 'a talk the same, nothing framed, nothing written, nothing asked');
+const shown = () => (stranger.docOn.visibilitychange || []).forEach((fn) => fn());
+shown();
+const still = stranger.reloads;
+stranger.pass = 'alice'; shown();
+ok(still === 0 && stranger.reloads === 1, 'keyed in at the String and back on this tab, the page wakes again as the member; not before');
+
+// a member at a taste
+const taste = run({ at: 'salt', pass: 'alice', month: { name: 'alice', crystal: false } });
+await settle();
+const tasteDays = (n) => taste.log.filter((r) => r.url.startsWith(DOORB) && r.url.includes('block=sea%3A' + n + '&spindle=' + DAY + '00')).length;
+ok(!taste.errors.length && reads(taste, DOORB + '/.well-known/pscale-beach') && taste.log.some((r) => r.url === DOORB + '/.well-known/pscale-beach') && !reads(taste, '/api/mirrors'), 'a member: the door’s index is read in the page, never /api/mirrors');
+ok(tasteDays('bob') === 1 && tasteDays('alice') >= 1 && !reads(taste, 'sea%3Acarol') && !reads(taste, 'sea%3Aalice%3Anotes'), 'of each mirror touched today only its day is read; one untouched today, or not a mirror, is not');
+ok(taste.log.some((r) => r.url === DOORB + '/api/month' && r.auth === 'Bearer pass-of-alice'), 'the month is asked of the door’s beach with the pass');
+ok(taste.$('water-ct').textContent === '· 1' && /bob/.test(taste.$('rings').innerHTML) && !taste.$('rings').innerHTML.includes('/passport/') && taste.$('bar-who').innerHTML === ' · <b>alice</b>', 'the water shows the other members, no passport’s page linked, and the bar the member keyed in');
+ok(taste.$('code-s').textContent === '1 came in through you' && !taste.$('wake-fig').innerHTML.includes('href'), 'the threads read from the same days: bob came in through alice’s code');
+await click(taste, 'refresh');
+ok(tasteDays('bob') === 1 && taste.log.filter((r) => r.url === DOORB + '/.well-known/pscale-beach').length === 2, 'read again: the index, and no mirror that has not changed');
+await click(taste, 'talk-go');
+ok(!taste.$('door-back').classList.contains('hidden') && taste.$('door-go').href === 'https://www.bringingtheflavour.com/app' && /Your month isn’t running, alice/.test(taste.$('door-says').textContent)
+  && !posts(taste).length && !taste.$('cv-hold').kids.length, 'a member whose month is not running is shown the crystal for a talk, nothing framed or written');
+taste.$('door-back').classList.add('hidden');
+await click(taste, 'd-out');
+ok(taste.prompts.length === 1 && /the one your passport at SALT uses/.test(taste.prompts[0]) && !posts(taste).length, 'climbing out asks only the pass, then the key of the passport at SALT');
+ok(taste.keyGets.length && taste.keyGets.every((n) => n.endsWith('@beach.bringingtheflavour.com')) && !taste.forNames.length, 'a key is looked for only under names carrying the door’s beach');
+
+// a crystal, arriving by bob's code
+const cry = run({ at: 'salt', pass: 'dana', month: { name: 'dana', crystal: true }, search: '?at=' + PLACE + '&with=bob',
+  keys: { 'passport-latch:dana@beach.bringingtheflavour.com': 'door-key', 'passport-latch:dana': 'open-key', 'mirror-latch:sea:dana': 'open-key' } });
+await settle();
+await click(cry, 'dive-go');
+const dived = posts(cry);
+ok(!cry.errors.length && dived.length >= 2 && dived.every((r) => r.url === DOORB + '/.well-known/pscale-beach' && r.body && /^sea:dana$/.test(r.body.block)), 'a crystal dives: every write goes to the door’s beach, into their own mirror');
+ok(dived.every((r) => [r.body.secret, r.body.new_lock].filter(Boolean).every((k) => k === 'door-key')) && !cry.forNames.length && !cry.prompts.length, 'under the key kept for the door’s beach, never the open beach’s');
+ok(dived.some((r) => typeof r.body.content === 'string' && r.body.content.includes(' · with bob — at *:' + EARTH)), 'with the one whose code brought them');
+ok(cry.keySets.some(([n, v]) => n === 'mirror-latch:sea:dana@beach.bringingtheflavour.com' && v === 'door-key') && !cry.store.has('render:who'), 'kept under the door’s own name, and the site’s signing name untouched');
+ok(!cry.log.some((r) => /api\/earth-census|pool%3Aearth|pool:earth|\/api\/tickets|\/api\/mirrors/.test(r.url) || r.url.startsWith(OPENB)), 'nothing reaches the open beach, the census, the earth’s room or the tickets');
+await click(cry, 'talk-go');
+ok(cry.$('cv-hold').kids.length === 1 && cry.$('cv-hold').kids[0].src === 'https://www.bringingtheflavour.com/convo?framed', 'the talk frames SALT’s own Convo');
+await click(cry, 'show-code');
+ok(/^https:\/\/www\.bringingtheflavour\.com\/sea\?at=\d{11}&with=dana&via=\d{10}\.[1-9]{3}$/.test(cry.$('code-url').textContent), 'the code opens SALT’s sea, with the showing at its via');
+ok(!rejected.length && [open, stranger, taste, cry].every((e) => !e.errors.length), 'no script error, in any of the four');
+
+console.log(fails ? `\n${fails} FAILED` : '\nall well');
+process.exit(fails ? 1 : 0);
