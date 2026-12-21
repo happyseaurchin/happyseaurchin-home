@@ -399,6 +399,21 @@
   .hint.gone{transition:none}
   .hint.err{border-color:rgba(var(--solid-rgb),0.7);color:var(--solid)}
 
+  /* AT A DOOR (THE DOOR, in the script): the door's mark beside the reading light, its way in in a sheet, and what would
+     reach beyond the door's beach stood down, whatever the script later shows: the name asked and the passport founded (a
+     newcomer comes in by a member's invitation, at the door's String), the site's own pages under options and at the foot,
+     the drop-downs (the AI's connector, how the open sea lives, its links), and setting an AI up beside the talk */
+  .bar .door-mark{width:20px;height:20px;flex:none;fill:none;stroke:var(--foam);stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+  .bar .door-mark__z{fill:#ff9d47;stroke:none}
+  :root[data-theme="light"] .bar .door-mark__z{fill:#d9661f}
+  .door-go{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+  .door-go:hover{color:var(--abyss)}
+  .door-alt{display:block;text-align:center;margin:14px 0 0;color:var(--liquid)}
+  .door-alt[hidden]{display:none}
+  html[data-door] #who-ask, html[data-door] #who:not(.done), html[data-door] #not-me, html[data-door] #b-forget,
+  html[data-door] #b-onboard, html[data-door] #b-proposal, html[data-door] #links, html[data-door] #deep,
+  html[data-door] #talk-setup, html[data-door] #talk-setup + span{display:none !important}
+
   @media (prefers-reduced-motion:reduce){
     .bar .dot.live,.plate.on,.ring.talk.on,.mic.on,.dive.on #dive-go,.where .ripple{animation:none}
   }
@@ -587,6 +602,17 @@
   </div>
 </div>
 
+<div class="sheet-back hidden" id="door-back">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="door-k">
+    <div class="sheet-head"><span id="door-k">the sea</span><button type="button" id="door-x" aria-label="close">✕</button></div>
+    <div class="sheet-body">
+      <p class="note" id="door-says"></p>
+      <div class="row"><a class="btn door-go" id="door-go" href="#"></a></div>
+      <a class="cap door-alt" id="door-alt" href="#"></a>
+    </div>
+  </div>
+</div>
+
 <div class="cv-hold" id="cv-hold" aria-hidden="true" inert></div>
 
 <div class="pop-back" id="code-back" hidden>
@@ -650,8 +676,28 @@
  * shown (on a phone a second tab is put to sleep, and its microphone), and its
  * two words are shown for the swimmer to give their AI (/convo-setup).
  * ───────────────────────────────────────────────────────────────────────────── */
-const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
-const BEACH_URL = 'https://beach.happyseaurchin.com';
+/* THE DOOR (21 Dec 2026, lane ways-app.1, thread:16.31; spine:salt-tools 1.14112 names 'your place in the sea' among a
+   crystal's pages in SALT's app). Served by /api/sea at a community's own door (<html data-door>, SALT's at
+   www.bringingtheflavour.com/sea, the door's beach's voice in the head), the sea is that community's own, as Convo is at its
+   door: the water is the door's own members' beach, every read and write carrying the member's pass through theme.js's
+   sitePass, and the swimmer is the member keyed in there (the voice's pass), never a name typed nor a passport founded (a
+   newcomer comes in by a member's invitation, at the door's String). It is a crystal's place: before a dive, a note, the
+   code or a talk, the reader is a member whose month runs (crystal, at the door's section below), anyone else shown the way
+   in and nothing written; climbing out and taking a note away ask only the pass. Nothing of the door's beach is read without
+   a pass; who is in the water is read in this page, never through /api/mirrors, whose shared copy reads the open beach
+   (doorWater); a key kept at a door is kept under a name that carries the door's beach; and the talk is the door's own
+   Convo. What reaches beyond the door's beach stands down: the passport founded and the census, the map asked to grow
+   (pool:earth), the site's own pages, a passport's page, the AI's connector, and the tickets. The earth map is read as
+   ever. The open sea, with no door, is as it was. */
+const DOORS = { salt: { name: 'SALT', beach: 'https://beach.bringingtheflavour.com', home: 'https://www.bringingtheflavour.com/sea',
+  front: 'https://www.bringingtheflavour.com/', string: 'https://www.bringingtheflavour.com/string', app: 'https://www.bringingtheflavour.com/app',
+  convo: 'https://www.bringingtheflavour.com/convo', price: '£1 a month' } };
+const DOOR = DOORS[document.documentElement.getAttribute('data-door') || ''] || null;
+const BEACH_URL = DOOR ? DOOR.beach : 'https://beach.happyseaurchin.com';
+const BEACH = BEACH_URL + '/.well-known/pscale-beach';
+const AT_DOOR = DOOR ? '@' + BEACH_URL.replace(/^https?:\/\//, '') : '';   /* a key kept at a door: its name carries the door's beach, as sitePass names one */
+const CONVO = DOOR ? DOOR.convo : '/convo';                                  /* the talk's recorder: at a door, the door's own Convo */
+const NAME_FIRST = DOOR ? 'key in first' : 'your name first';
 const EARTH_ORIGIN = 'https://earth.beach.happyseaurchin.com';
 const EARTH_WIRE = EARTH_ORIGIN + '/.well-known/pscale-beach';
 const HOME = /^https?:\/\//.test(location.origin) ? location.origin : 'https://happyseaurchin.com';   /* the code opens the page it was shown on */
@@ -701,6 +747,7 @@ async function getRaw(url){
 const blockURL = (name, spindle) => BEACH + '?block=' + encodeURIComponent(name) + (spindle ? '&spindle=' + spindle : '');
 /* a block, or the node at an address of it: null where there is none, thrown where the beach did not answer */
 async function readBlock(name, spindle){
+  if (DOOR && !passHere()) throw new Error(DOOR.name + '’s sea is its members’');   /* at a door nothing is read without a member's pass */
   const r = await getRaw(blockURL(name, spindle));
   if (r.status === 404) return null;
   if (!r.ok) throw new Error('the beach did not answer (' + r.status + ')');
@@ -988,11 +1035,13 @@ const S = {
 const lastToday = () => S.last && clockAt(S.last.ms).day === clockAt(NOW()).day ? S.last : null;
 
 /* ── who: the name this device signs with (render:who) and the key siteKeys keeps for it ── */
-const mirrorKeyName = h => 'mirror-latch:' + FIELD + ':' + h;
+const mirrorKeyName = h => 'mirror-latch:' + FIELD + ':' + h + AT_DOOR;
+/* at a door only a key kept for the door's beach (this page's, or the one sitePass keeps for a member proving there),
+   never another kept for the same name: the open beach's key never goes to a door's host */
 async function deviceKey(h){
   if (!h || !window.siteKeys) return '';
   try { await siteKeys.ready(); } catch(e){}
-  try { return siteKeys.get(mirrorKeyName(h)) || siteKeys.get('passport-latch:' + h) || siteKeys.forName(h) || ''; } catch(e){ return ''; }
+  try { return siteKeys.get(mirrorKeyName(h)) || siteKeys.get('passport-latch:' + h + AT_DOOR) || (DOOR ? '' : siteKeys.forName(h)) || ''; } catch(e){ return ''; }
 }
 /* a passport: the block, null where none stands, undefined where the beach did not answer (asked again later) */
 async function passportOf(h){
@@ -1025,7 +1074,7 @@ function drawWho(){
   }
   /* the stage asks for a name only while this device has none it can sign with; a known one stands in the bar, and
      signing as someone else is under options (ways:low-word 1 and 2) */
-  $('stage').classList.toggle('ask', !me);
+  $('stage').classList.toggle('ask', !me && !DOOR);
   fitGauge();
   $('bar-who').innerHTML = me ? ' · <b>' + esc(S.who) + '</b>' : S.code && S.code.with ? ' · with <b>' + esc(S.code.with) + '</b>' : '';
   $('b-forget').textContent = 'not ' + (me ? S.who : 'you') + '?';
@@ -1307,7 +1356,7 @@ function askedIn(pool, name, ground){
   return found;
 }
 async function nameStreet(){
-  const F = S.fix; if (!F) return;
+  const F = S.fix; if (!F || DOOR) return;
   const la = r3(F.lat), lo = r3(F.lon);
   S.grow = { state: 'asking' }; drawGrow();
   try {
@@ -1338,7 +1387,7 @@ async function nameStreet(){
   drawGrow();
 }
 async function proposeStreet(){
-  const g = S.grow; if (!g || !g.st || g.state !== 'named') return;
+  const g = S.grow; if (DOOR || !g || !g.st || g.state !== 'named') return;
   const st = g.st, ground = full(g.ground);
   /* the world's own point and box for a street it knows; without its entry, a point to about a kilometre (as /globe) */
   const anchor = st.osm ? r4(st.lat) + ',' + r4(st.lon) + (st.bbox ? ' · ' + st.bbox.map(r4).join(',') : ' @15.5') : r2(st.lat) + ',' + r2(st.lon) + ' @12';
@@ -1354,7 +1403,7 @@ async function proposeStreet(){
 function drawGrow(){
   const box = $('grow'), F = S.fix, g = S.grow || {};
   const atStreet = !!S.place && S.place.replace(/0+$/, '').length >= FLOOR - 2;
-  if (!F || !F.short || F.most < 8 || S.how === 'code' || S.how === 'typed' || atStreet || g.state === 'taken'){ box.classList.add('hidden'); box.innerHTML = ''; drawPlace(); return; }
+  if (DOOR || !F || !F.short || F.most < 8 || S.how === 'code' || S.how === 'typed' || atStreet || g.state === 'taken'){ box.classList.add('hidden'); box.innerHTML = ''; drawPlace(); return; }
   const st = g.st ? '<b>' + esc(g.st.name) + '</b>' + (g.st.hood ? ', in ' + esc(g.st.hood) : '') : '', sub = st + (g.st && g.st.hood ? ',' : '');   /* sub: the street as a sentence's subject */
   let html;
   if (g.state === 'asking') html = '<p>Asking OpenStreetMap which street this is…</p>';
@@ -1403,7 +1452,7 @@ async function checkThread(){
 function drawThreadBox(){
   const T = S.thread, show = !!(T && T.with !== S.who);
   $('thread-box').classList.toggle('hidden', !show);
-  if (show) $('thread-txt').innerHTML = 'thread to <b>' + esc(T.with) + '</b><span class="wds">: one line in your own mirror saying you came in through their code. Public, as your dive is, and lighter than a grain.</span>';
+  if (show) $('thread-txt').innerHTML = 'thread to <b>' + esc(T.with) + '</b><span class="wds">: one line in your own mirror saying you came in through their code. ' + (DOOR ? 'Seen by ' + esc(DOOR.name) + '’s members' : 'Public') + ', as your dive is, and lighter than a grain.</span>';
 }
 /* the ring's word and its one line of state (David, 5 Dec 2026, at home: 'it's showing me dive again in the water, and
    it's not quite clear what's going on'). Before a dive, 'dive in' and where; in the water at the place and depth on the
@@ -1423,13 +1472,13 @@ function myFade(){
 function paintDive(){
   drawThreadBox();
   const go = $('dive-go'), me = S.me, here = inHere(), last = lastToday();
-  go.disabled = DIVING || !(S.who && S.place);
+  go.disabled = DIVING || !((S.who || DOOR) && S.place);     /* at a door, pressed with no pass, it shows the way in */
   go.classList.toggle('in', here);
   if (!DIVING){
     const shown = S.place ? ladderOf(S.place).find(r => r.p === S.depth) : null, at = shown ? shown.name : S.place ? nameAt(S.place) : '';
     const faded = !!(me && !here && last && cut(last.a, last.p) === dialAt()), fade = myFade();
     $('dive-t').textContent = here ? "you're in" : me ? (faded ? 'dive again' : 'dive here') : 'dive in';
-    $('dive-s').textContent = !S.place ? 'where you are first' : !S.who ? 'your name first'
+    $('dive-s').textContent = !S.place ? 'where you are first' : !S.who ? NAME_FIRST
       : here ? at + (fade.length ? ' · till ' + until(fade[0].until) : '')
       : me ? "you're in at " + nameAt(me.a) : 'at ' + at;
     go.setAttribute('aria-label', here ? "you're in the water at " + at + ': see who else is' : $('dive-t').textContent + ', ' + $('dive-s').textContent);
@@ -1438,20 +1487,21 @@ function paintDive(){
   $('d-out').disabled = DIVING;
   paintNote(); drawDiveCap(); paintMap();
   if (!S.place) hint('dive-hint', 'find yourself, or type where you are');
-  else if (!S.who) hint('dive-hint', 'your name first');
+  else if (!S.who) hint('dive-hint', NAME_FIRST);
   else if (!/err|ok/.test($('dive-hint').className)) hint('dive-hint', '');
 }
 /* what diving says, in plain times (David: 'I don't even know what that means'): who sees what, and until when */
 function drawDiveCap(){
   const cap = $('dive-cap'), me = S.me;
   const says = segs => segs.map((g, i) => (i ? 'then only ' : '') + nameAt(g.a) + ' until ' + until(g.until)).join(', ');
+  const sees = DOOR ? 'It is ' + DOOR.name + '’s: once you dive, its members see' : 'Public: once you dive, anyone on the beach sees';
   if (me){
     const fade = myFade();
-    cap.textContent = "You're in the water. Anyone on the beach sees you at " + (fade.length ? says(fade) : nameAt(me.a)) +
+    cap.textContent = "You're in the water. " + (DOOR ? DOOR.name + '’s members see' : 'Anyone on the beach sees') + ' you at ' + (fade.length ? says(fade) : nameAt(me.a)) +
       ', and each note you say, at its place and time. “Climb out” takes you out sooner; the lines and notes you said stay in your own mirror.';
   } else if (S.place){
-    cap.textContent = 'Public: once you dive, anyone on the beach sees you at ' + says(fadeOf(S.place, S.depth, NOW())) + ', and each note you say, at its place and time.';
-  } else cap.textContent = 'Public: once you dive, anyone on the beach sees where you are, as exactly as you choose, and each note you say, at its place and time.';
+    cap.textContent = sees + ' you at ' + says(fadeOf(S.place, S.depth, NOW())) + ', and each note you say, at its place and time.';
+  } else cap.textContent = sees + ' where you are, as exactly as you choose, and each note you say, at its place and time.';
 }
 /* the foot's map: the globe, opened at your place, where the sea's swimmers are drawn as they stand now */
 function paintMap(){
@@ -1465,22 +1515,24 @@ const askKey = text => { const v = prompt(text); return v && v.trim() ? v.trim()
    asked once more when refused; kept once a write lands */
 async function keyed(h, typed, write){
   let key = typed || await deviceKey(h);
-  if (!key) key = askKey('Your key for ' + h + ' — the one your passport uses' + KEPT);
+  const at = DOOR ? ' at ' + DOOR.name : '';
+  if (!key) key = askKey('Your key for ' + h + ' — the one your passport' + at + ' uses' + KEPT);
   if (!key) return { ok: false, status: 0, data: { error: 'no key given — nothing written' } };
   let w = await write(key);
   if (refused(w)){
-    key = askKey((w.data && w.data.code === 'handle_bound' ? 'The beach binds ' + FIELD + ':' + h + ' to ' + h + '’s passport key — enter that key' : 'That key was refused — enter the key ' + h + '’s passport uses') + KEPT);
+    key = askKey((w.data && w.data.code === 'handle_bound' ? 'The beach binds ' + FIELD + ':' + h + ' to ' + h + '’s passport key — enter that key' : 'That key was refused — enter the key ' + h + '’s passport' + at + ' uses') + KEPT);
     if (!key) return w;
     w = await write(key);
   }
   if (w.ok){
-    store.set('render:who', h);
+    if (!DOOR) store.set('render:who', h);       /* at a door the swimmer is the pass's, never this site's signing name */
     if (window.siteKeys) try { siteKeys.set(mirrorKeyName(h), key); } catch(e){}
   }
   return w;
 }
 /* a passport founded as /welcome founds one: one line, the Location left on Earth (a dive is a visit, function:earth 6) */
 async function foundPassport(h, line, key){
+  if (DOOR) return { ok: false, status: 0, data: { error: 'a passport at ' + DOOR.name + ' is founded on its String, by a member’s invitation' } };
   const content = { _: line, 3: EARTH_LOCATION };
   const w = await post({ block: 'passport:' + h, content, new_lock: key });
   if (w.ok){
@@ -1581,7 +1633,7 @@ async function dive(){
   DIVING = true; $('dive').classList.add('on'); paintDive();
   const typed = $('w-key').value.trim();
   try {
-    if (!S.pass){
+    if (!S.pass && !DOOR){
       const line = $('w-line').value.replace(/\s+/g, ' ').trim();
       if (!line){ $('w-line').focus(); hint('dive-hint', 'one line about you first — how a stranger should meet you', 'err'); return; }
       if (!typed){ $('w-key').focus(); hint('dive-hint', 'a key of your own first — it makes your words yours', 'err'); return; }
@@ -1617,8 +1669,8 @@ async function dive(){
     readWater();
   } finally { DIVING = false; $('dive').classList.remove('on'); paintDive(); }
 }
-$('dive-go').addEventListener('click', () => {
-  if (!inHere()) return dive();
+$('dive-go').addEventListener('click', async () => {
+  if (!inHere()){ if (DOOR && !(await crystal())) return; return dive(); }
   if (WORDS_ON) $('water').scrollIntoView({ behavior: 'smooth', block: 'start' }); else openSheet('water');
 });
 const CLEAR_WORDS = window.keepDraft ? keepDraft($('words'), 'sea:words') : null;
@@ -1643,11 +1695,13 @@ function paintNote(){
   $('dw').classList.toggle('has', typed || recOn());
   $('say-note').disabled = !typed || NOTE_BUSY || DIVING;
   $('said-x').disabled = NOTE_BUSY || DIVING;
-  $('dw-note').textContent = !S.who ? 'your name first · public' : (S.place ? 'at ' + nameAt(dialAt()) : 'where you are, found first') + ', now · public';
+  const whose = DOOR ? DOOR.name : 'public';
+  $('dw-note').textContent = !S.who ? NAME_FIRST + ' · ' + whose : (S.place ? 'at ' + nameAt(dialAt()) : 'where you are, found first') + ', now · ' + whose;
 }
 $('words').addEventListener('input', paintNote);
 async function sayIt(){
   if (NOTE_BUSY || DIVING || !noteWords()) return;
+  if (DOOR && !(await crystal())) return;           /* at a door a note is a crystal's */
   if (recOn()) REC.api.stop();                       /* the words settle in the box first */
   const h = S.who;
   if (!h){ hint('dive-hint', 'your name first', 'err'); $('w-name').focus(); return; }
@@ -1671,7 +1725,7 @@ async function sayIt(){
 }
 async function takeNote(){
   const h = S.who, me = S.me;
-  if (!h || !me || !me.words || NOTE_BUSY || DIVING) return;
+  if (!h || !me || !me.words || NOTE_BUSY || DIVING || !keyedIn()) return;
   NOTE_BUSY = true; paintNote();
   hint('dive-hint', 'taking your note away…');
   try {
@@ -1728,7 +1782,7 @@ async function readWater(){
   if (S.reading) return;
   S.reading = true; $('dot').classList.add('live');
   try {
-    const r = await getRaw('/api/mirrors?family=' + FIELD);
+    const r = DOOR ? await doorWater() : await getRaw('/api/mirrors?family=' + FIELD);   /* at a door, read here (doorWater) */
     if (r.ok && r.data){
       if (r.data.now && r.data.now.iso){ const sk = Date.parse(r.data.now.iso) - Date.now(); SKEW = Math.abs(sk) > 60000 ? sk : 0; }
       const ms = NOW(), water = {};
@@ -1806,7 +1860,7 @@ function drawWater(){
     return '<h3>' + where + ' · ' + list.length + '</h3><ul class="swim">' + list.map(s => {
       const pp = S.pp[s.h];
       return '<li><span class="bub" style="--h:' + hue(s.h) + '" aria-hidden="true">' + esc(s.h.charAt(0).toUpperCase()) + '</span><span class="who">' +
-        '<a href="/passport/' + encodeURIComponent(s.h) + '">' + esc(s.h) + '</a>' +
+        '<a' + passHref(s.h) + '>' + esc(s.h) + '</a>' +
         (s.words ? '<span class="w">' + esc(s.words) + '</span>' : '') +
         (pp ? '<span class="pp">' + esc(firstLine(pp)) + '</span>' : '') +
         '<span class="m">' + esc(RUNG_WORDS[s.rung] || '') + (s.with ? ' · <span class="with">' + (s.with === S.who ? 'came in with you' : 'with ' + esc(s.with)) + '</span>' : '') + '</span></span></li>';
@@ -1826,6 +1880,7 @@ function drawWater(){
   /* the passports of those shown, each read once */
   const want = R.list.flatMap(([, l]) => l.map(s => s.h)).filter(h => S.pp[h] === undefined).slice(0, 24);
   if (want.length) Promise.all(want.map(passportOf)).then(() => { if (want.some(h => S.pp[h])) drawWater(); });
+  if (DOOR) doorWaterSays();
 }
 /* ── the wake (function:sea 5.2): who came into the water through me, ring beyond ring, and who brought me in. Each
    one's first coming-in is the thread the wake hangs on; nothing is kept, all of it read again at the next read ── */
@@ -1854,7 +1909,7 @@ function drawWake(){
   const fig = count ? wakeSVG(root) : null;
   $('wake-fig').innerHTML = fig ? fig.svg : '';
   /* a crowd's names, where the figure has no room for them: those through your code, then those through theirs */
-  const link = x => '<a href="/passport/' + encodeURIComponent(x) + '">' + esc(x) + '</a>';
+  const link = x => '<a' + passHref(x) + '>' + esc(x) + '</a>';
   const further = [];
   (function walk(n){ for (const k of n.kids){ if (n.d > 0) further.push(link(k.h) + ' (with ' + esc(n.h) + ')'); walk(k); } })(root);
   $('wake-names').innerHTML = fig && !fig.named
@@ -1895,7 +1950,7 @@ function wakeSVG(root){
   for (const n of pts){
     const you = n.d === 0, r = you ? 12 : br, nm = n.h.length > 16 ? n.h.slice(0, 15) + '…' : n.h;
     out.push('<g class="nd' + (you ? ' you' : '') + '" style="--h:' + hue(n.h) + '" transform="translate(' + f(n.x) + ',' + f(n.y) + ')">' +
-      '<a href="/passport/' + encodeURIComponent(n.h) + '"><title>' + esc(n.h) + '</title><circle r="' + r + '"/>' +
+      '<a' + passHref(n.h) + '><title>' + esc(n.h) + '</title><circle r="' + r + '"/>' +
       (r >= 9 ? '<text class="ini">' + esc(n.h.charAt(0).toUpperCase()) + '</text>' : '') +
       (you || named ? '<text class="lb" y="' + (you ? -19 : r + 14) + '">' + esc(you ? 'you' : nm) + '</text>' : '') + '</a></g>');
   }
@@ -1912,7 +1967,7 @@ $('b-onboard').addEventListener('click', () => { location.href = '/meet-scan-tal
 /* climbing out (function:sea 8): empty lines on this beat and the next, the gathering and the day; the beats
    before stay as the swimmer's own record */
 async function climbOut(){
-  const h = S.who; if (!h) return;
+  const h = S.who; if (!h || !keyedIn()) return;
   const ms = NOW(), c = clockAt(ms), n = clockAt(ms + BEAT_MS), block = FIELD + ':' + h;
   const cells = [c.beat, n.beat, c.gathering + '0', c.day + '00'].filter((x, i, a) => a.indexOf(x) === i);
   hint('dive-hint', 'climbing out…'); $('d-out').disabled = true;
@@ -1962,7 +2017,7 @@ async function myTalk(){
 }
 let SHOWN = null;   /* the dive the code is shown for: { a, p } */
 function codeURL(){
-  let u = HOME + '/sea?at=' + cut(SHOWN.a, SHOWN.p) + '&with=' + encodeURIComponent(S.who);
+  let u = (DOOR ? DOOR.home : HOME + '/sea') + '?at=' + cut(SHOWN.a, SHOWN.p) + '&with=' + encodeURIComponent(S.who);
   if (S.shown && S.shown.who === S.who) u += '&via=' + S.shown.via;
   if (S.talk && $('code-talk-on').checked) u += '&talk=' + encodeURIComponent(S.talk.words);
   return u;
@@ -1974,6 +2029,7 @@ async function paintCode(){
 }
 async function showCode(){
   const h = S.who; if (!h) return;
+  if (DOOR && !(await crystal())) return;           /* at a door the code is a crystal's */
   const last = lastToday() || (S.me ? { a: S.me.a, p: S.me.p, with: S.me.with, words: S.me.words } : null);
   if (!last) return;
   /* said this beat at this depth already: it stands; otherwise say it again, as a tap */
@@ -2044,7 +2100,7 @@ function aiMessage(){
   return out.join('\n');
 }
 function drawAI(){
-  const show = !!(S.who && S.known && (S.me || lastToday()));
+  const show = !DOOR && !!(S.who && S.known && (S.me || lastToday()));   /* at a door an AI reads a members' beach only as a member */
   $('your-ai').classList.toggle('hidden', !show);
   if (!show) return;
   $('ai-conn').textContent = CONNECTOR + encodeURIComponent(S.who);
@@ -2078,8 +2134,10 @@ async function drawArrive(){
   const paint = pp => {
     $('arrive-cap').innerHTML = 'You are at <b>' + esc(placeWords(c.a)) + '</b>' + (c.with ? ', where <b>' + esc(c.with) + '</b> is' : '') + '.' +
       (pp && firstLine(pp) ? ' <span class="pp">' + esc(c.with) + ': <i>' + esc(firstLine(pp)) + '</i></span>' : '') +
+      (DOOR ? (passHere() ? ' Choose how precisely to show yourself, and dive in: you will be in the water together.'
+        : ' The sea here is ' + esc(DOOR.name) + '’s members’: key in on its String to dive in with them.') :
       ' Say who you are, choose how precisely to show yourself, and dive in: you will be in the water together' +
-      (c.talk ? ', and your own AI can listen to the talk and grow your passport from what you say' : '') + '.';
+      (c.talk ? ', and your own AI can listen to the talk and grow your passport from what you say' : '') + '.');
   };
   paint(null);
   if (c.with){ drawPay(c.with); paint(await passportOf(c.with)); }
@@ -2088,7 +2146,7 @@ async function drawArrive(){
    -- before or after my engagement with them'): the first of their tickets paid to them directly, read as /tickets
    reads them, shown beside their name once the ticket machine says they can take money, and opening its door */
 async function drawPay(h){
-  if (S.who && S.who.toLowerCase() === h.toLowerCase()) return;
+  if (DOOR || (S.who && S.who.toLowerCase() === h.toLowerCase())) return;   /* at a door no ticket of the open beach's is offered */
   try {
     const r = await (await fetch('/api/tickets?by=' + encodeURIComponent(h), { headers: { Accept: 'application/json' } })).json();
     const law = r.law || {}, hand = (r.by || [])[0] || {};
@@ -2269,20 +2327,23 @@ async function tagTalk(f){
 }
 /* convo, framed out of sight: once, never moved or reloaded (moving a frame reloads it) */
 function armTalk(){
-  if (CV.frame || (S.code && S.code.talk)) return;
+  if (CV.frame || (S.code && S.code.talk) || (DOOR && !passHere())) return;   /* at a door, framed for a member alone */
   const f = document.createElement('iframe');
   f.title = 'convo, out of sight: the recorder the talk ring presses';
   f.setAttribute('allow', 'microphone; screen-wake-lock; clipboard-write');
   f.setAttribute('tabindex', '-1');
-  f.src = '/convo?framed';
+  f.src = CONVO + '?framed';
   f.addEventListener('load', tickTalk);
   $('cv-hold').appendChild(f); CV.frame = f;
   CV.poll = setInterval(tickTalk, 1000);
 }
 /* the press: convo's own button, pressed inside this tap; before convo has arrived, pressed the moment it does */
-function pressTalk(){
+async function pressTalk(){
   hush();
-  if (S.code && S.code.talk){ location.href = '/convo?talk=' + encodeURIComponent(S.code.talk); return; }
+  if (S.code && S.code.talk){ location.href = CONVO + '?talk=' + encodeURIComponent(S.code.talk); return; }
+  /* at a door a talk is begun by a crystal: the way in is shown here, never unseen inside the frame, whose own press asks
+     the door's beach again; where the answer asked as this page arrived says crystal, the press is still made in the tap */
+  if (DOOR && !talkRecording() && !crystalKnown() && !(await crystal())) return;
   if (recOn()) REC.api.stop();                       /* one microphone at a time: the note's gives way */
   armTalk();
   const h = hand();
@@ -2342,8 +2403,9 @@ function paintTalk(){
   $('talk-words').classList.toggle('hidden', !words);
   $('talk-w').textContent = words.replace(/-/g, ' ');
   $('talk-w').setAttribute('aria-label', words ? 'the two words: ' + words.replace(/-/g, ' ') + '. Tap to copy them' : '');
-  $('talk-say').textContent = code ? 'their talk: give these two words to your AI' : 'give these two words to your AI';
-  $('talk-open').href = '/convo' + (words ? '?talk=' + encodeURIComponent(words) : '');
+  $('talk-say').textContent = DOOR ? (code ? 'their talk’s two words' : 'your talk’s two words')
+    : code ? 'their talk: give these two words to your AI' : 'give these two words to your AI';
+  $('talk-open').href = CONVO + (words ? '?talk=' + encodeURIComponent(words) : '');
   $('talk-setup').href = '/convo-setup' + (words ? '?talk=' + encodeURIComponent(words) : '');
   $('talk-new-w').classList.toggle('hidden', !paused || !!code);
   /* where the talk is put, with the words */
@@ -2384,23 +2446,135 @@ $('talk-new').addEventListener('click', () => {
 /* leaving this page ends a talk recorded from it: say so while it records, as /convo does */
 window.addEventListener('beforeunload', e => { if (talkRecording()){ e.preventDefault(); e.returnValue = ''; } });
 
+/* ── at a door (THE DOOR, at the top): a crystal's place in the water on the door's own beach, as convo.html's ── */
+const MONTH_KEY = 'month:' + BEACH_URL;   // the answer the door's String, app and Convo keep, under the same name
+function passHere(){ try { const v = window.beachVoice, p = v && typeof v.pass === 'function' ? v.pass() : null; return p && p.name ? p : null; } catch(e){ return null; } }
+function monthHere(){ try { return JSON.parse(store.get(MONTH_KEY) || 'null'); } catch(e){ return null; } }
+/* the reader's rung at the door: a crystal while their month runs (a keeper's always), else a taste; the pass alone where
+   the beach keeps no month */
+function memberRung(){ const p = passHere(); if (!p) return 0; const m = monthHere(); return m && m.name === p.name && !m.absent ? (m.crystal ? 1 : 0) : 1; }
+async function askMonth(){
+  const p = passHere(); if (!DOOR || !p || !p.pass) return;
+  try {
+    const r = await fetch(BEACH_URL + '/api/month', { headers: { Accept: 'application/json', Authorization: 'Bearer ' + p.pass }, cache: 'no-store' });
+    const d = (await r.json().catch(() => null)) || {};
+    if (r.status === 200 && d.name === p.name) store.set(MONTH_KEY, JSON.stringify({ name: d.name, crystal: !!d.crystal, keeper: !!d.keeper, until: d.until || null, stopping: !!d.stopping, absent: false }));
+    else if (r.status === 404 && d.check) store.set(MONTH_KEY, JSON.stringify({ name: p.name, absent: true }));
+  } catch(e){}   // the beach away: the last answer stands
+}
+/* before a dive, a note, the code or a talk: a member keyed in at a crystal, or the way in shown and nothing written */
+async function crystal(){
+  if (!DOOR) return true;
+  const p = passHere();
+  if (!p){ doorSheet('in'); return false; }
+  await askMonth();
+  if (memberRung() < 1){ doorSheet('month', p.name); return false; }
+  return true;
+}
+/* a crystal as the door's beach said when last asked (as this page arrived): the talk's press is then made inside the tap */
+function crystalKnown(){ const p = passHere(), m = monthHere(); return !!(p && m && m.name === p.name && (m.absent || m.crystal)); }
+/* before climbing out or taking a note away: the pass alone, so a month stopped never keeps a member from their own */
+function keyedIn(){ if (!DOOR || passHere()) return true; doorSheet('in'); return false; }
+function doorSheet(kind, name){
+  if (!DOOR) return;
+  const month = kind === 'month';
+  hush();
+  $('door-k').textContent = month ? 'the sea opens at a crystal' : 'the sea is ' + DOOR.name + '’s crystal’s';
+  $('door-says').textContent = month
+    ? 'Your month isn’t running' + (name ? ', ' + name : '') + '. The sea is for ' + DOOR.name + '’s crystal, plex 1: ' + DOOR.price + ', renewed each month until you stop it.'
+    : 'The sea puts ' + DOOR.name + '’s members in the water where they are, on ' + DOOR.name + '’s own beach, for its crystal, plex 1. A member keys in on ' + DOOR.name + '’s String, then comes back here; anyone can open a crystal from ' + DOOR.name + '’s app, ' + DOOR.price + '.';
+  $('door-go').textContent = month ? 'open a crystal' : 'key in';
+  $('door-go').href = month ? DOOR.app : DOOR.string;
+  $('door-alt').textContent = month ? '' : 'or open a crystal';
+  $('door-alt').href = DOOR.app; $('door-alt').hidden = month;
+  $('door-back').classList.remove('hidden');
+  try { $('door-go').focus({ preventScroll: true }); } catch(e){}
+}
+/* the door's own words where the open sea says 'public', and the month asked as the page arrives */
+function atTheDoor(){
+  const whose = DOOR.name + '’s', tag = $('dive').querySelector('.dtop .tag'), code = $('code').querySelector('.cap');
+  if (tag){ tag.textContent = DOOR.name; tag.title = whose + ' members see where you are, as exactly as you chose, the notes you say here, and the talk you record'; }
+  $('lede').textContent = 'Say where you are, as exactly as you like, and see which of ' + whose + ' members are in the water, each as exactly as they chose. They see your exact spot for about half an hour, then only your part of town, then only your city, and your dive ends with the day. A note said under the dive stays where and when you said it. Talk, beside the dive, records the talk you are having onto ' + whose + ' own beach as it is said; a talk recorded while you are in the water stays at your place too. Your code brings whoever you are with into the water with you, if they are among ' + whose + ' members.';
+  const talk = 'Talk records the talk you are having onto ' + whose + ' own beach as it is said: it is ' + whose + ' Convo, waiting out of sight in this page, so your code and the water stay a tap away while it listens. Its two words name the talk. It is ' + whose + ', for its members: say so to whoever you are with before you press. While you are in the water, the talk is put at your place, in your own mirror at the moment it begins, as a note is.';
+  $('talk-cap').dataset.base = talk; $('talk-cap').textContent = talk;
+  $('words').setAttribute('aria-label', 'a note, said at your place and the time: what you see, or are at. ' + whose + ' members see it once you say it');
+  if (code) code.textContent = 'A code for whoever you are with: scanned by one of ' + whose + ' members, it brings them into the water here, with you, and each who comes in through it is a thread from you.';
+  askMonth();
+}
+/* the water at a door, to a reader not keyed in: who is in it is the members' to see, so the plate says whose, and the way in */
+function doorWaterSays(){
+  if (passHere()) return;
+  $('water-s').textContent = 'for ' + DOOR.name + '’s members';
+  $('meline').innerHTML = 'Who is in the water is ' + esc(DOOR.name) + '’s members’ to see: <a href="' + esc(DOOR.string) + '">key in</a> on its String, then come back here.';
+  $('water-go').setAttribute('aria-label', 'in the water: ' + $('water-s').textContent + ' — key in to see who');
+}
+/* a passport's page is the open beach's: at a door a name stands without a link */
+function passHref(h){ return DOOR ? '' : ' href="/passport/' + encodeURIComponent(h) + '"'; }
+/* THE CROWD AT A DOOR, read in this page and never through /api/mirrors, which reads the open beach and whose one copy the
+   CDN shares, so it must never hold a members' beach: the door's index, which a member's pass rides (theme.js sitePass), so
+   a member is shown every name; its sea:<name> mirrors, and of each only today's node, as the reader's own is read in
+   readWater, four at a time. A mirror untouched since the day began holds nothing standing today and is not read; one
+   unchanged since this page last read it is not read again. Answered in the shape /api/mirrors gives, each node set back at
+   its address and the index's own now beside them, so the water, the threads and the clock are drawn as on the open sea;
+   with no member's pass nothing is read */
+const DAYS = new Map();   // sea:<name> → { day, ts, node }: the day node this page last read, at the touched stamp it was read at
+async function doorWater(){
+  if (!passHere()) return { ok: true, status: 200, data: { now: null, mirrors: {} } };
+  const ix = await getRaw(BEACH);
+  if (!ix.ok || !ix.data) return ix;
+  const sk = ix.data.now && ix.data.now.iso ? Date.parse(ix.data.now.iso) - Date.now() : 0;
+  const ms = Date.now() + (Math.abs(sk) > 60000 ? sk : 0), c = clockAt(ms), begun = c.dayEnd - DAY_MS, touched = ix.data.touched || {};
+  const when = n => Date.parse(touched[n] || '') || 0;
+  const names = (ix.data.blocks || []).map(b => typeof b === 'string' ? b : (b && b.name) || '')
+    .filter(n => n.startsWith(FIELD + ':') && n.indexOf(':', FIELD.length + 1) < 0 && (!touched[n] || when(n) >= begun))
+    .sort((x, y) => when(y) - when(x)).slice(0, 200);
+  const mirrors = {};
+  let next = 0;
+  const reader = async () => {
+    while (next < names.length){
+      const n = names[next++], ts = touched[n] || '', was = DAYS.get(n);
+      let node = was && was.day === c.day && ts && was.ts === ts ? was.node : undefined;
+      if (node === undefined){
+        try { node = await readBlock(n, c.day + '00'); DAYS.set(n, { day: c.day, ts, node }); }
+        catch(e){ node = was && was.day === c.day ? was.node : null; }   /* a read that fails keeps the last copy */
+      }
+      if (node) mirrors[n.slice(FIELD.length + 1)] = wrapDay(node, ms);
+    }
+  };
+  await Promise.all([reader(), reader(), reader(), reader()]);
+  return { ok: true, status: 200, data: { now: ix.data.now || null, mirrors } };
+}
+$('door-x').addEventListener('click', () => $('door-back').classList.add('hidden'));
+$('door-back').addEventListener('click', e => { if (e.target === $('door-back')) $('door-back').classList.add('hidden'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('door-back').classList.add('hidden'); });
+/* keyed in at the door's String and back here (the browser's back, or this tab shown again): the page wakes again as the
+   member the pass now names, once it has woken at all and nothing records */
+function rewake(){ const p = DOOR && S.waterAt ? passHere() : null; if (p && clean(p.name) !== S.who && !talkRecording()) location.reload(); }
+window.addEventListener('pageshow', e => { if (e.persisted) rewake(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) rewake(); });
+
 /* ── wake ── */
 async function wake(){
-  if (window.siteDoors) try { siteDoors({ here: 'sea', site: true }); } catch(e){}
+  if (window.siteDoors) try { siteDoors(DOOR
+    ? { here: 'sea', door: { name: DOOR.name, beach: DOOR.beach, site: new URL(DOOR.front).hostname.replace(/^www\./, ''), rung: memberRung,
+        pages: [[DOOR.front, DOOR.name, DOOR.name + '’s front page'], [DOOR.home, 'sea', 'your place in the sea, at a crystal']] } }
+    : { here: 'sea', site: true }); } catch(e){}
+  if (DOOR) atTheDoor();
   /* the screen first: its layout, a stranger asked their name at once (a name this device knows is checked before
      the stage says anything of it), and a code's place held for the map */
   initRec(); paintWords(); paintDive(); paintTalk();
   if (!store.get('render:who')) drawWho();
   if (S.code){ $('where').classList.add('has'); $('pn').textContent = '…'; }
   try { await earthMap(); } catch(e){ hint('where-hint', 'the earth map did not answer — places come back when it does', 'err'); }
-  const who = clean(store.get('render:who'));
+  /* at a door the swimmer is the member keyed in on the door's beach, never a name this device signs with elsewhere */
+  const who = clean(DOOR ? (passHere() || {}).name || '' : store.get('render:who'));
   if (who){
     S.who = who; $('w-name').value = who;
     try { const l = JSON.parse(store.get('sea:last:' + who) || 'null'); if (l && /^3\d{10}$/.test(l.a) && l.ms) S.last = l; } catch(e){}
     try { const n = JSON.parse(store.get('sea:note:' + who) || 'null'); if (n && n.at && n.day === clockAt(NOW()).day) S.note = n; } catch(e){}
     if (!lastToday()) S.last = null;
     const [key, pp] = await Promise.all([deviceKey(who), passportOf(who)]);
-    if (key && pp){ S.known = true; S.pass = pp; }
+    if (DOOR || (key && pp)){ S.known = true; S.pass = pp || null; }
     else await nameTyped();
   }
   drawWho();
