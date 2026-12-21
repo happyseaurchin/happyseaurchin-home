@@ -47,6 +47,8 @@
         localStorage.removeItem(PRE + m.key);
       } else if (m.op === 'clear') {
         Object.keys(kept()).forEach(function (k) { localStorage.removeItem(PRE + k); });
+      } else if (m.op === 'keep' && (m.act === 'wrap' || m.act === 'unwrap') && typeof m.value === 'string' && m.value.length <= VALUE) {
+        keepFor(m);
       } else if (m.op === 'with') {
         /* the game a player is in, on this page's own address (games/lobby.js; lane multiplayer-flow.1, 7 Dec 2026):
            ?with=<code> for a game of friends, ?join=1 for an open one, neither at the front screen, so a reload, a
@@ -66,6 +68,38 @@
       }
     } catch (err) {}
   });
+  /* THE SEAL'S KEEPING, for the game (21 Dec 2026, lane rc-blueprint.1; games/bridge.js). The beach's voice keeps a player's
+   * key wrapped under a key the browser will not hand out, in the page's own IndexedDB (seal.js keep), and the game's opaque
+   * origin has none; so the frame asks here. A key is wrapped under this site's own device key, the beach's seal.js loaded
+   * once into this page as the site's other pages load it ('beach-keep' in this origin's IndexedDB, AES-GCM, never
+   * extractable), and only the wrapped form goes back to be kept under games:<game>:. A blob is unwrapped only when it is one
+   * this game itself keeps, and only for its own frame; nothing is ever kept here in plain text. */
+  var SEAL = null;
+  function seal() {
+    if (window.beachSeal) return Promise.resolve(window.beachSeal);
+    if (SEAL) return SEAL;
+    SEAL = new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = 'https://beach.happyseaurchin.com/button/seal.js'; s.async = true;
+      s.onload = function () { if (window.beachSeal) res(window.beachSeal); else { SEAL = null; rej(new Error('no seal')); } };
+      s.onerror = function () { SEAL = null; rej(new Error('no seal')); };
+      document.head.appendChild(s);
+    });
+    return SEAL;
+  }
+  function keepFor(m) {
+    function reply(value, error) {
+      try { frame.contentWindow.postMessage({ bridge: 'games', game: GAME, op: 'kept', id: m.id, value: value, error: error }, '*'); } catch (e) {}
+    }
+    if (m.act === 'unwrap') {
+      var s = kept(), mine = false;
+      for (var k in s) if (s[k] === m.value) { mine = true; break; }
+      if (!mine) return reply(null, 'not one this game keeps');
+    }
+    seal().then(function (S) { return m.act === 'wrap' ? S.keep.wrap(m.value) : S.keep.unwrap(m.value); })
+      .then(function (v) { if (typeof v === 'string') reply(v); else reply(null, 'not kept'); }, function () { reply(null, 'not kept'); });
+  }
+
   /* the beach's side of the game, around it and never inside it (24 Nov 2026, lane coil.1): /games/wrap.js lays a handle on
    * this page's left edge and the drawer it opens (share, your AI, the game's room, today's board); it reads no message
    * from the frame, and nothing it loads reaches into the game */

@@ -110,5 +110,5 @@ It went through three versions that day:
   - a premiere left on lantern 4 only after asking;
   - a reload remembering every lantern;
   - a name whose mirror already held lantern 6, told so.
-- `smoke-games.mjs the-genies-scales` passes 7 of 8: its own origin, the site's name and key unreadable, its storage kept through the frame, the beach reachable and nowhere else, a minute with nothing thrown, and the board and room drawn on the first lantern.
+- `smoke-games.mjs the-genies-scales` passes 7 of 8: its own origin, the site's name and key unreadable, its storage kept through the frame, the beach reachable and nowhere else, a minute with nothing thrown, and the board and room drawn on the first lantern. Mended on 21 December 2026 for every hosted game (`games.md`, the frame page keeping the voice's wrapped key; faults 15): eight of eight.
 - The eighth check, the newcomer check (played at the first stop), fails as it does for Cairn. The beach's voice makes a newcomer's key but keeps none through the frame across a reload (only the game's tries and the name are held). That is a fault of the beach's plug, not of this page. Within one visit the key is held, and a premiere tells a made name its key.

@@ -97,4 +97,4 @@ Each file block holds its page in two parts and is latched at spindle 0.
   - a reload;
   - a name that had already premiered a closet;
   - the beach cut off.
-- `smoke-games.mjs` passes 7 of 8. The newcomer-key fault of the beach's plug (faults 15) is the eighth.
+- `smoke-games.mjs` passes 7 of 8. The newcomer-key fault of the beach's plug (faults 15) is the eighth. Mended on 21 December 2026 for every hosted game (`games.md`, the frame page keeping the voice's wrapped key; faults 15): eight of eight.
