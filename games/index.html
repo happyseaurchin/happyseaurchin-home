@@ -16,6 +16,7 @@
 <script src="/theme.js"></script>
 <script src="/games/world.js"></script>
 <script src="/games/census.js"></script>
+<script src="/shelf.js"></script>
 <style>
   /* GAMES PLAYED HERE (27 Oct 2026, lane plug.1; the kit at ways:game-plug since 10 Dec 2026, ways:plug before it, David's GO for plug-and-play): the shelf of games
      handed in by makers with no hosting of their own (ways:game-plug 1.52) and plugged by the service (ways:game-plug 4). The shelf is
@@ -27,7 +28,11 @@
      was to be five pounds a game, a ticket from the beach's ticket machine (arcade-plug) in the maker's own name, which
      scripts/plug-game.mjs reads on the beach before it plugs. That product does not stand at the machine (unknown_product,
      10 Dec 2026), and David calls the five pounds 'just an example … of a ticket', so the page says every game is plugged
-     free until he decides (spine:make-plug-play 1.1118; lane delve.1). The way through, step by step: /make-plug-play. */
+     free until he decides (spine:make-plug-play 1.1118; lane delve.1). The way through, step by step: /make-plug-play.
+     THE ONE LIST (21 Dec 2026, lane plug-and-list.2, David's GO on spine:plug-and-list 1.11118): the shelf is no longer
+     games/list.json but the one list of every game live on the beach, the block `shelf`, read through /shelf.js, as /arcade
+     and a challenge's own page read it; each game shown as made by the makers its own law names, and played where its line
+     says: here, from this site's repository or straight from its page on the beach (api/game.js), or on its maker's own page. */
   :root{ --display:'Syne',system-ui,sans-serif; --body:'Newsreader',Georgia,serif; --mono:'Space Mono',ui-monospace,Menlo,Consolas,monospace; }
   *{box-sizing:border-box}
   [hidden]{display:none!important}
@@ -100,7 +105,7 @@
   <header>
     <p class="eyebrow">Games played here</p>
     <h1>Handed in, plugged into the beach, and played here</h1>
-    <p class="lede">Each of these was made with an AI by someone with nowhere of their own to put a page. They handed it in as text on the beach; the plug service checked it, plugged it in and put it here. A game with a new level every day keeps its players’ names, its board and its room on the beach, and every game plays in a sandbox of its own, so nothing it runs can read what this site keeps in your browser.</p>
+    <p class="lede">Every game live on the beach, each made with an AI. Most were handed in as text on the beach by someone with nowhere of their own to put a page, checked and put here; a few play on a page of their own. A game with a new level every day keeps its players’ names, its board and its room on the beach, and every game plays in a sandbox of its own, so nothing it runs can read what this site keeps in your browser.</p>
     <p class="to-arcade"><a href="/arcade">The arcade →</a><span>every game on one door: today’s best and each game’s room</span></p>
     <p class="today" id="today">reading the shelf…</p>
   </header>
@@ -148,14 +153,16 @@ async function boardFor(g){
   const d = await r.json().catch(() => null);
   return r.ok && d ? d : { error: (d && d.error) || 'answered ' + r.status };
 }
+/* where a game plays: a page of this site by its path, so a preview of the site keeps its games; a maker's own, whole */
+const pageOf = g => { try { const u = new URL(g.page); return /(^|\.)happyseaurchin\.com$/.test(u.hostname) ? u.pathname + u.search : u.href; } catch (e) { return '/games/' + encodeURIComponent(g.game); } };
 function card(g, b){
   const li = document.createElement('li'); li.className = 'game';
-  const page = '/games/' + encodeURIComponent(g.game), daily = !(b && b.missing);   // daily: its law and room stand on the beach
+  const page = pageOf(g), daily = !(b && b.missing);   // daily: its law and room stand on the beach
   const room = g.room || (daily ? 'pool:' + g.game : ''), thread = g.thread || (daily ? 'spine:' + g.game + '-plug' : '');
   /* a game of stops (its law's 'stops:' line, /api/board answering stop and stops) claims no daily level: its card speaks of
      its first stop by name, as /arcade's does, a leading article falling to lower case (6 Dec 2026, lane ghost-ski.1) */
   const stop = b && b.stop ? b.stop : null, when = stop ? 'on ' + stop.name.replace(/^(The|A|An|Her|His|Its|Their|Our|My|Your)\b/, w => w.toLowerCase()) : 'today';
-  let html = '<p class="kind">A game · handed in by ' + esc(g.by) + ' · plugged ' + esc(g.plugged) + '</p>' +
+  let html = '<p class="kind">A game · by ' + esc(g.by.join(', ')) + (g.since ? ' · live since ' + esc(g.since) : '') + '</p>' +
     '<h2><a href="' + page + '">' + esc(g.title || g.game) + '</a></h2>' +
     (g.what ? '<p class="what">' + esc(cap(g.what)) + '</p>' : '') +
     '<a class="play" href="' + page + '">' + (daily && !stop ? '▶ Play today’s' : '▶ Play') + '</a>' +
@@ -168,7 +175,9 @@ function card(g, b){
     html += top.length ? '<ol class="ten">' + top.map(r => '<li><span class="who">' + esc(r.name) + '</span><span class="score">' + esc(unitOf(r.line) === ' s' ? fmt(r.score) : String(r.score) + unitOf(r.line)) + '</span></li>').join('') + '</ol>'
       : '<p class="none">No run ' + esc(when) + ' yet: the first is yours to make.</p>';
   }
-  html += '<p class="note">' + (room ? 'Its room, <code>' + esc(room) + '</code>; the page' : 'The page') + ' as handed in, <code>' + esc(g.files || 'files:' + g.game) + '</code> 1, sha256 ' + esc(String(g.sha256 || '').slice(0, 12)) + '…' + (thread ? '; its thread, <code>' + esc(thread) + '</code>' : '') + '.</p>';
+  const where = g.version === 'beach' ? ' as handed in, <code>' + esc(g.files || 'files:' + g.game) + '</code> 1, sha256 ' + esc(String(g.sha256 || '').slice(0, 12)) + '…, played straight from the beach'
+    : g.version === 'own' ? ', on its maker’s own site' : g.sha256 ? ' as handed in, sha256 ' + esc(String(g.sha256).slice(0, 12)) + '…, played from this site' : ', a page of this site';
+  html += '<p class="note">' + (room ? 'Its room, <code>' + esc(room) + '</code>; the page' : 'The page') + where + (thread ? '; its thread, <code>' + esc(thread) + '</code>' : '') + '.</p>';
   li.innerHTML = html;
   return li;
 }
@@ -193,7 +202,7 @@ async function hereIn(g){
 }
 function sayHere(el, g, names){
   if (!names) { el.hidden = true; return; }
-  const page = '/games/' + encodeURIComponent(g.game), n = names.length;
+  const page = pageOf(g), n = names.length;
   const who = names.slice(0, 3).map(esc).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : '');
   el.className = 'here' + (n ? ' on' : '');
   /* 'play with them' opens the open game itself (?join=1; lane octopus-carry.1, 19 Dec 2026, at David's 'so that the users
@@ -225,8 +234,7 @@ function lookIn(list){
   list.forEach((g, i) => { const el = $('shelf').children[i] && $('shelf').children[i].querySelector('.here'); if (el) hereIn(g).then(names => sayHere(el, g, names), () => {}); });
 }
 async function init(){
-  const r = await fetch('/games/list.json', { cache: 'no-store', headers: { Accept: 'application/json' } });
-  const list = (r.ok ? await r.json().catch(() => []) : []).filter(g => g && GAME.test(g.game || ''));
+  const list = (await window.beachShelf()).filter(g => g && GAME.test(g.game || ''));
   const boards = await Promise.all(list.map(g => boardFor(g).catch(e => ({ error: e.message }))));
   const board = boards.find(b => b && b.date && !b.stop) || null, read = (board && board.read) || new Date().toISOString();   // the beach's day from a daily game's board: a game of stops answers its first stop as its day
   $('today').textContent = (list.length ? list.length + (list.length === 1 ? ' game' : ' games') + ' · ' : '') + (board ? board.date + ' · the beach’s day ' + board.day + ' · ' : '') + 'read live, ' + clock(read);
@@ -234,8 +242,9 @@ async function init(){
   lookIn(list); lookWorld(list);
   setInterval(() => { if (!document.hidden) { lookIn(list); lookWorld(list); } }, 30000);
   if (!list.length){ const li = document.createElement('li'); li.className = 'game'; li.innerHTML = '<p class="kind">The shelf</p><h2>No game here yet</h2><p class="none">The first one handed in will stand here.</p>'; $('shelf').appendChild(li); }
-  $('foot').innerHTML = 'The shelf is this site’s own list of the games it hosts, <code>games/list.json</code>; each game’s best three today come from the beach, through <code>/api/board</code>, as on <a href="/arcade">the arcade’s door</a>, which shows every game whose maker lists it. ' +
-    'A game here plays at <code>/games/&lt;game&gt;</code> inside a frame sandboxed without this site’s origin: what it keeps (its player’s name and key) is kept for it under its own name, and it can reach the beach and nothing else. How a game plugs in: <code>ways:game-plug</code> on the beach, and <a href="/game-arcade">the proposal</a>.';
+  $('foot').innerHTML = 'The shelf is the one list of every game live on the beach, <code>shelf</code>, which <a href="/arcade">the arcade’s door</a> and a challenge’s own page read too; each game’s best three today come from the beach, through <code>/api/board</code>. ' +
+    'Each game is shown as made by the makers its own law names (<a href="/proposal/plug-and-list">the proposal</a>). ' +
+    'A game hosted here plays at <code>/games/&lt;game&gt;</code> inside a frame sandboxed without this site’s origin: what it keeps (its player’s name and key) is kept for it under its own name, and it can reach the beach and nothing else. How a game plugs in: <code>ways:game-plug</code> on the beach.';
 }
 init().catch(e => { $('today').textContent = 'The shelf can’t be read just now: ' + e.message; });
 })();

@@ -20,13 +20,16 @@
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Chakra+Petch:wght@600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Orbitron:wght@600;800&family=Shrikhand&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/theme.css">
 <script src="/theme.js"></script>
+<script src="/shelf.js"></script>
 <script src="https://beach.happyseaurchin.com/button/voice.js"></script>
 <style>
   /* THE ARCADE'S FRONT DOOR (26 Oct 2026, the game-arcade proposal's build order, spine:game-arcade 1.11111.3;
      David's GO at 1.1111118; re-cut 27 Oct 2026, lane arcade.4, as David and Matthew decided at 1.11111148 and
      1.11111168). THE DOOR IS HAPPYSEAURCHIN'S (David, 29 Nov 2026: 'It's not Matthew arcade but mine at /arcade'): its
      make line points at ways:game-plug first (ways:arcade before 10 Dec 2026) and links Matthew's own Arcade at phenomemental.github.io beside it.
-     THE SHELF is both lists, a game shown once where it is first listed: Matthew's catalogue for his own Arcade,
+     THE SHELF (since 21 Dec 2026, lane plug-and-list.2) is the one list of games live on the beach, the block `shelf` read
+     through /shelf.js, then Matthew's catalogue for the games it alone lists; before that day it was both lists, a game shown
+     once where it is first listed: Matthew's catalogue for his own Arcade,
      spine:arcade as Phenomemental keeps it, then each maker's own list, games:<handle>, gathered as /premiere
      gathers premieres:<handle> (through /api/mirrors), a line '<game> — what it is · <its page>' (ways:game-plug 1.46).
      FOR EACH GAME the door shows its board cut to three, with 'see the ten' on the maker's page; the day's
@@ -570,24 +573,15 @@ async function keeperShelf(){
   const st = stampsOf(b);
   return linesOf(b).map(l => { const g = keeperLine(l); if (g) g.listed = st.get(l) || ''; return g; }).filter(Boolean).map(g => Object.assign(g, { by: 'Phenomemental', shelf: 'Matthew’s Arcade, spine:arcade' }));
 }
-/* each maker's own list: '<game> — what it is · <its page>', one line a game appended to games:<handle>, as many as its
- * maker makes (an accumulator, read through linesOf), the earliest list first */
-function makerLine(line){
-  const m = /^\s*([a-z0-9][a-z0-9-]*)\s*[—–]\s*(.+)$/i.exec(line || ''), url = m && (URL_IN.exec(m[2]) || [''])[0].replace(/[;,.]+$/, '');
-  if (!m || !url) return null;
-  const game = m[1].toLowerCase();
-  return GAME.test(game) ? { game, title: '', what: m[2].split(url)[0].replace(/[\s·]+$/, '').trim(), page: url, room: '', law: '' } : null;
+/* THE ONE LIST (21 Dec 2026, lane plug-and-list.2, David's GO on spine:plug-and-list 1.11118): every game live on the beach,
+ * the block `shelf`, read through /shelf.js as /games and a challenge's own page read it, each game shown as made by the makers
+ * its own law names, in place of each maker's own list, games:<handle>, which stays theirs as a shelf of their own. It comes
+ * first, so a game on it is shown with its makers; Matthew's catalogue, which stands as his, adds the games it alone lists. */
+async function oneShelf(){
+  return (await window.beachShelf()).map(r => ({ game: r.game, title: r.title, what: r.what, page: r.page, room: r.room, law: r.law,
+    by: r.by.join(', '), made: true, shelf: 'the one list, shelf', listed: r.since ? r.since + 'T00:00:00Z' : '' }));
 }
-async function makersShelf(){
-  const lists = await getJSON('/api/mirrors?family=games');
-  const mirrors = (lists && lists.mirrors) || {}, born = (lists && lists.born) || {};
-  const hands = Object.keys(mirrors).sort((a, b) => (Date.parse(born[a] || '') || Infinity) - (Date.parse(born[b] || '') || Infinity) || (a < b ? -1 : 1)).slice(0, 27);
-  const out = [];
-  hands.forEach(h => { const st = stampsOf(mirrors[h]);
-    linesOf(mirrors[h], [], s => !!makerLine(s)).map(l => { const g = makerLine(l); if (g) g.listed = st.get(l) || ''; return g; }).filter(Boolean).forEach(g => out.push(Object.assign(g, { by: h, shelf: h + '’s own list, games:' + h }))); });
-  return out;
-}
-const SHELVES = [keeperShelf, makersShelf];
+const SHELVES = [oneShelf, keeperShelf];
 async function shelf(){
   const got = await Promise.all(SHELVES.map(read => read().catch(() => null)));
   const seen = {}, games = [];
@@ -636,7 +630,7 @@ function gameCard(g, b){
   const daily = !(b && b.missing) && !(b && b.stop);   // nothing on the beach (no law, no room), or a game of stops: no daily level is claimed for it
   /* a game of stops (its law's 'stops:' line, /api/board answering stop and stops): the door shows its first stop's board, named */
   const stop = b && b.stop ? b.stop : null, when = stop ? 'on ' + stop.name.replace(/^(The|A|An|Her|His|Its|Their|Our|My|Your)\b/, w => w.toLowerCase()) : 'today';   // a leading article falls to lower case; a name keeps its capital (Sinbad's diamond)
-  let html = '<div class="cab"><p class="kind">A game' + (daily ? ' · a new level every day' : stop ? ' · pick any, each with its own board' : '') + ' · listed by ' + esc(g.by) + '</p>' +
+  let html = '<div class="cab"><p class="kind">A game' + (daily ? ' · a new level every day' : stop ? ' · pick any, each with its own board' : '') + (g.made ? ' · by ' : ' · listed by ') + esc(g.by) + '</p>' +
     '<h3><a href="' + esc(page) + '">' + esc(title) + '</a></h3></div>' +
     '<a class="pic" href="' + esc(page) + '" tabindex="-1" aria-hidden="true">' + picture(g, title) + '</a>' +
     '<a class="pillink" href="' + esc(page) + '"><span class="thumb">' + picture(g, title) + '</span>' + esc(title) + '</a>' +
@@ -824,7 +818,7 @@ async function init(){
   else if (!got.length){ const li = document.createElement('li'); li.className = 'game premiere'; li.innerHTML = '<div class="cab"><p class="kind">The premieres</p><h3><a href="/premiere">Premieres</a></h3></div><p class="none">No design is listed on the beach yet.</p>'; premEl.appendChild(li); }
   if (lists){ $('premieresN').textContent = counted(got.length, 'premiere', 'premieres'); $('nPremieres').textContent = got.length; }
   $('index').hidden = false;
-  $('foot').innerHTML = 'Read live from the beach, nothing kept here but your draft. This is happyseaurchin’s arcade. The shelf is two lists, a game shown once where it is first listed: Matthew’s catalogue, <code>spine:arcade</code>, as Phenomemental keeps his own Arcade’s games (its door is <a href="https://phenomemental.github.io/happyseaurchin-beach/arcade.html">phenomemental.github.io</a>; put one forward for it in <code>pool:arcade</code>), and each maker’s own list, <code>games:&lt;handle&gt;</code>, a line <code>&lt;game&gt; — what it is · &lt;its page&gt;</code>, nobody’s permission needed. ' +
+  $('foot').innerHTML = 'Read live from the beach, nothing kept here but your draft. This is happyseaurchin’s arcade. The shelf is the one list of every game live on the beach, <code>shelf</code>, each game shown as made by the makers its own law names, as <a href="/games">/games</a> shows it (<a href="/proposal/plug-and-list">the proposal</a>). Matthew’s catalogue, <code>spine:arcade</code>, adds the games it alone lists, as Phenomemental keeps his own Arcade’s games (its door is <a href="https://phenomemental.github.io/happyseaurchin-beach/arcade.html">phenomemental.github.io</a>; put one forward for it in <code>pool:arcade</code>). ' +
     'Each game is one read for everyone who opens the door (<code>/api/board</code>): its players’ own mirrors where it is plugged in, else its room as the game’s page keeps a run, its law (<code>game:&lt;name&gt;</code> or <code>function:&lt;name&gt;</code>) saying the order. ' +
     'The premieres are each maker’s own list (<code>premieres:&lt;handle&gt;</code>), gathered as <a href="/premiere">/premiere</a> gathers them, and a premiere’s ten today are whose own mirror of it was born today. ' +
     'No hosting of your own? Hand a game in as text on the beach and it is checked, plugged and played here, at <a href="/games">games played here</a>; the whole way, in words for any AI, is <code>ways:game-plug</code>. ' +
