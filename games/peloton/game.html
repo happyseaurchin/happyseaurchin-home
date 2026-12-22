@@ -3047,9 +3047,9 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
  *
  * THE WORLD, the road (the same evening, at David's 'What about the world option? … it is like a kind of peloton of
  * stages … A live global scoreboard -- behind the £1 entry'; function:peloton 8): Ride the world, behind the ticket for
- * open play, puts a rider on an endless road of stages, ridden in groups of up to twelve that stand one behind another and
+ * open play, puts a rider on an endless road of stages, ridden in groups of up to twenty that stand one behind another and
  * move on together every seven minutes (David's own shape, the same evening: 'I think my version sounds better'): new
- * riders join the group at the back, or start a group behind it on the stage it has just ridden; a group past twelve
+ * riders join the group at the back, or start a group behind it on the stage it has just ridden; a group past twenty
  * sends its newest riders back the same way; a group of three or fewer merges into a neighbour; a stage pays 100 down to
  * 1; and today's live board of runs is folded from the day's log. And THE BOARD of rides alone (David's 'Add leader board'): keel's Keep this
  * ride, for a ride alone at the standard settings. */
@@ -3337,24 +3337,26 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
 
      THE ROAD, as David set it the same evening ('I think my version sounds better': stages that jump forward together, a
      chain of them, one after the other): stages 1, 2, 3 … for ever, stage n the same course for everyone (keel's four in
-     turn from River road, its seed the world's and n's), short, 96 riders, each rider leading a team of their own. A
-     GROUP of up to twelve rides one stage of the road; the groups stand one behind another, the leaders furthest on, and
+     turn from River road, its seed the world's and n's), short, 96 riders (160 for a group of more than twelve), each rider
+     leading a team of their own (two to a team past twenty). A GROUP of up to twenty rides one stage of the road; the groups stand one behind another, the leaders furthest on, and
      every seven minutes the road moves on: every group starts its next stage at the same moment (a group carries the beat
      on: its next start is its last start and seven minutes), so a shorter stage leaves a longer break. Each group keeps a
      line in the road's register, bunches:peloton (its stage, riders and next start), kept by its host, the room's lowest
      id; a group nobody rides lapses. RIDE THE WORLD asks the £1 ticket for open play, then joins the group at the back if
      it has room; if not, the newcomer starts a group behind it, on the stage the group at the back has just ridden, so the
-     road grows a stage longer; on an empty road, stage 1, its first start twenty seconds on. MORE THAN TWELVE in a group,
+     road grows a stage longer; on an empty road, stage 1, its first start twenty seconds on. MORE THAN TWENTY in a group,
      and at its break those who rode no stage with it go back to start a group on the stage it has just ridden. THREE OR
      FEWER in a group, and at its break it moves into its neighbour ahead or behind on the same beat that has room for them
      all (the smaller of the two, the one ahead on a tie, and never into a smaller group): the stages merge, and the road
      grows and shrinks with how many ride it. POINTS: a stage pays 100 for a win down to 1 for last (the share of the field
      beaten); a run is the stages ridden on one visit, for as long as you keep riding; its points and points a stage stand
      on today's board, folded from the road's log, stages:peloton:<day>, a line a stage a group, written by its host. ---------- */
-  /* MAX, the seats of a stage: twelve, the most the beach's room plug brings together today (past about fifteen a phone's
-     introductions outgrow the beach's 64 KB open write and the room stops forming; the race itself carries thirty, keel's
-     engine forty, so this rises when the plug does: games-peloton.md, SEATS) */
-  const WL = { REG: 'bunches:peloton', SEED: 0x5e1070, MAX: 12, FIELD: 2, SCALE: 0.65, SLOT: 7 * 60000, LEAD: 15000, FIRST: 20000, FRESH: 45000, KEEP: 10000, SAY: 2000, MERGE: 3, MOVE: 20000, WAIT: 5000, BOARD: 15000, AFTER: 9000 };
+  /* MAX, the seats of a stage: twenty (22 Dec 2026, David: 'Yes. Test more seats. What's the max?', answering whether a
+     stage should seat twenty), now the beach's room plug carries a room of forty (pscale-beach #125: twenty phones join
+     in ten seconds, none of their writes refused). Twenty ride one stage in step, the host sending 2.2 Mbit/s; thirty held
+     at 4.5, keel's engine takes forty (games-peloton.md, SEATS). Twelve until then, when past about fifteen a phone's
+     introductions outgrew the beach's 64 KB write and the room stopped forming */
+  const WL = { REG: 'bunches:peloton', SEED: 0x5e1070, MAX: 20, FIELD: 2, SCALE: 0.65, SLOT: 7 * 60000, LEAD: 15000, FIRST: 20000, FRESH: 45000, KEEP: 10000, SAY: 2000, MERGE: 3, MOVE: 20000, WAIT: 5000, BOARD: 15000, AFTER: 9000 };
   /* the beat: the longest short stage of the road runs 6.2 minutes (Over the downs, measured over 48 of its stages), so the
      road moves on every seven; a stage that runs past the beat's lead (a slow host) waits one beat, and its group is in step
      with the rest again at the next. A rig runs the race faster and the beat shorter (window.__pelotonWorldFast), two and a
@@ -3509,7 +3511,7 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     try { room().send('pw-go', go, { reliable: true }); } catch (e) { /* they will find it on the road */ }
     setTimeout(() => moveTo(go), 600);
   }
-  /* SPLITTING, at the break: past twelve, those who rode no stage with this group (else the last by id) go back to start a
+  /* SPLITTING, at the break: past twenty, those who rode no stage with this group (else the last by id) go back to start a
      group on the stage it has just ridden, on the same beat: the road a stage longer */
   function trySplit() {
     const ps = lobby.players(); if (ps.length <= MAXN() || Date.now() - WD.split < 20000 || WD.nextAt - wnow() < T('MOVE')) return;
@@ -3519,13 +3521,13 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     WD.split = Date.now();
     const body = { c: 'road-' + LB.code(), s: Math.max(1, (WD.stage || 1) - 1), at: WD.nextAt, split: 1 };
     go.forEach((p) => { try { room().send('pw-go', body, { to: p.id, reliable: true }); } catch (e) { /* the next break tries again */ } });
-    WD.note = go.length + (go.length === 1 ? ' rider' : ' riders') + ' over twelve: a group starts behind on stage ' + body.s;
+    WD.note = go.length + (go.length === 1 ? ' rider' : ' riders') + ' over twenty: a group starts behind on stage ' + body.s;
   }
   function moveTo(b) {
     if (!WD.on || !b || !b.c || String(b.c) === WD.code || NET.round) return;
     if (WD.host) blankReg();
     WD.code = String(b.c); WD.stage = Math.max(1, +b.s || WD.stage || 1); WD.nextAt = +b.at || WD.nextAt; WD.racing = false; WD.slot = ''; WD.said = ''; WD.merged = Date.now(); WD.rode = [];
-    WD.note = b.split ? 'Your group was over twelve: you start a group behind it, on stage ' + WD.stage : 'Your group was small: it joined its neighbour, on to stage ' + WD.stage;
+    WD.note = b.split ? 'Your group was over twenty: you start a group behind it, on stage ' + WD.stage : 'Your group was small: it joined its neighbour, on to stage ' + WD.stage;
     lobby.hide();
     Promise.resolve(lobby.online(WD.code)).then(() => { lobby.hide(); if (lobby.tell) lobby.tell(); drawWorld(); });
   }
@@ -3639,7 +3641,7 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     + '<div class="lab">Your run</div><div class="run"><div><b data-w="rs">0</b>stages</div><div><b data-w="rp">0</b>points</div><div><b data-w="ra">–</b>a stage</div></div>'
     + '<div class="lab">The road <span data-w="roadn"></span></div><ol class="road" data-w="road"></ol>'
     + '<div class="lab">Today <span><button type="button" data-w="points" class="on">Points</button> <button type="button" data-w="avg">Average</button></span></div><ol class="board" data-w="board"></ol>'
-    + '<details><summary>How the road works</summary><p>An endless road of stages, one after another: River road, Over the downs, Round the town and Up the col, then again, each stage the same course for everyone. The stage numbers only count along the road; it never ends. You ride in a group of up to twelve, each of you leading a team of your own, the computer riding the rest of the 96, and every seven minutes the road moves on: every group starts its next stage at the same moment.</p><p>The groups stand one behind another, the leaders furthest on. New riders join the group at the back; when it is full, they start a group behind it on the stage it has just ridden, so the road grows as more ride. A group of three or fewer joins its neighbour ahead or behind, so the road shrinks again. A stage pays 100 for a win, down to 1 for last. Your run is every stage you ride, for as long as you keep riding; today\'s board shows every run of the day, by points or by points a stage (three stages or more). Riding the world asks the £1 ticket for open play, complimentary while the beach\'s money is a test.</p></details></div>';
+    + '<details><summary>How the road works</summary><p>An endless road of stages, one after another: River road, Over the downs, Round the town and Up the col, then again, each stage the same course for everyone. The stage numbers only count along the road; it never ends. You ride in a group of up to twenty, each of you leading a team of your own, the computer riding the rest of the field (96 riders, or 160 when more than twelve of you ride), and every seven minutes the road moves on: every group starts its next stage at the same moment.</p><p>The groups stand one behind another, the leaders furthest on. New riders join the group at the back; when it is full, they start a group behind it on the stage it has just ridden, so the road grows as more ride. A group of three or fewer joins its neighbour ahead or behind, so the road shrinks again. A stage pays 100 for a win, down to 1 for last. Your run is every stage you ride, for as long as you keep riding; today\'s board shows every run of the day, by points or by points a stage (three stages or more). Riding the world asks the £1 ticket for open play, complimentary while the beach\'s money is a test.</p></details></div>';
   const wq = (k) => wel.querySelector('[data-w="' + k + '"]');
   const worldShown = () => wel.classList.contains('on');
   function showWorld() { wel.classList.add('on'); WD.shownStage = 0; drawWorld(); if (Date.now() - WD.boardAt > 3000) readBoard(); if (Date.now() - WD.regAt > 3000) readReg().then(drawWorld); }
