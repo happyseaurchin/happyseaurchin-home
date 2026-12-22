@@ -30,7 +30,9 @@
  *   (10) and (11) the end's buttons across phones, Again and Players, go back to the players and play again;
  *   (12) the menu across phones: no restart, and its last line ends the delve (the host) or leaves it (anyone else);
  *   (13) scripts/delve-together.js inside the page's own script, after everything it drives is made and before the
- *       page first draws: the site's lobby, a hero each, the host's world out and everyone's orders in.
+ *       page first draws: the site's lobby, a character each and up to twelve in a keep (lane delve-patches.1, 22 Dec
+ *       2026: the open keeps behind the ticket, whoever arrives coming down the stair, the host handed on), the host's
+ *       world out and everyone's orders in.
  * Prints each file's sha256; nothing is written unless every change applies once. */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -48,7 +50,7 @@ const GAME = 'delve', LANE = 'delve.1';
 const WORD = 'Please upload this game to the beach … put it on arcade, and then can you plug it into the beach so that it\'s multiplayer is enabled';
 const META = {
   title: 'Delve', sha: 'bcc089c8f8772fee1d280c4047b9634da2788cfa1496a2f55064220cb67039f8', bytes: 186593,
-  what: 'Delve: a torch, a small party and the Sunken Keep. Drag a fighter, a rogue and a mage through a dungeon lit only where a flame reaches; strike, parry and flick; fill your packs and climb out with what you carry. Alone, or with friends, a hero each on your own phones. happyseaurchin\'s game, built by keel.'
+  what: 'Delve: a torch, a small party and the Sunken Keep. Drag a fighter, a rogue and a mage through a dungeon lit only where a flame reaches; strike, parry and flick; fill your packs and climb out with what you carry. Alone, with friends, or in the open keeps, a character each on your own phones, up to twelve in a keep. happyseaurchin\'s game, built by keel.'
 };
 
 const args = process.argv.slice(2);
@@ -138,7 +140,7 @@ const listPath = join(ROOT, 'games', 'list.json'), list = JSON.parse(readFileSyn
    its room is the room plug's open game, pool:delve, whose liquid the shelf reads for who is in it now */
 const entry = { game: GAME, title: META.title, what: META.what, by: 'happyseaurchin', page: SITE + '/games/' + GAME, room: 'pool:' + GAME,
   files: 'files:' + GAME, sha256: META.sha, bytes: META.bytes, hosted: sha256(hosted), thread: 'spine:' + GAME + '-plug', plugged: '2026-12-10',
-  fee: 'free — happyseaurchin\'s own game, built by keel, on his own site; no ticket asked (lane ' + LANE + ', 10 Dec 2026, at his word in chat to weft: \'' + WORD + '\'). Hosted with its play together through the site\'s lobby, online, invite, play: a hero each on your own phones, the host\'s phone running the keep (games-delve.md, games-lobby-js.md); it keeps no board on the beach yet, its law and board waiting on David\'s word (spine:delve-plug), so the Arcade\'s checks, which are a board\'s, are not run' };
+  fee: 'free — happyseaurchin\'s own game, built by keel, on his own site; no ticket asked (lane ' + LANE + ', 10 Dec 2026, at his word in chat to weft: \'' + WORD + '\'). Hosted with its play together through the site\'s lobby, online, invite, play: a character each on your own phones, up to twelve in a keep, the open keeps behind its ticket for open play, the host\'s phone running the keep and handing it on (games-delve.md, games-lobby-js.md); it keeps no board on the beach yet, its law and board waiting on David\'s word (spine:delve-plug), so the Arcade\'s checks, which are a board\'s, are not run' };
 const at = list.findIndex((g) => g.game === GAME);
 if (at >= 0) list[at] = entry; else list.push(entry);
 writeFileSync(listPath, JSON.stringify(list, null, 2) + '\n');
