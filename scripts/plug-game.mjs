@@ -19,7 +19,8 @@
  *                                                       check, see it is paid for, then write games/<game>/ and games/list.json
  *
  * THE CHECKS, in the kit's order: the page taken whole matches the sha256 its maker gave; it is one file that loads the
- * beach's two tags in order (and, for a game played live, the room plug after them, ways:game-plug 2) and nothing else from
+ * beach's two tags in order (and, for a game played live, the room plug after them, ways:game-plug 2; and, where its makers
+ * want players able to flag a moment, the site's flag, /games/flag.js, last of the tags) and nothing else from
  * outside; its ENGINE (the code between the lines '// ENGINE BEGIN' and '// ENGINE END') runs with no page, no clock and
  * no Math.random, in whole numbers; the same day always draws the same level, for every day of 2026 and 2027; a good
  * player finishes every third day inside thirty seconds; doing nothing never finishes, nor does making the move on
@@ -53,6 +54,7 @@ const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
 const VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
 const PLUG = 'https://beach.happyseaurchin.com/button/game.js';
 const ROOM = 'https://beach.happyseaurchin.com/button/room.js';   // the room plug, a third tag for a game played live (lane plug.3)
+const FLAG = '/games/flag.js';   // the flag, a game's choice: FANTASTIC, PROBLEM or QUERY into its room (games-flag-js.md, 22 Dec 2026)
 const MAX_BYTES = 180000, PART = 60000;
 
 const args = process.argv.slice(2);
@@ -136,8 +138,10 @@ check('one file, at most ' + MAX_BYTES + ' bytes (three parts of ' + PART + ')',
 const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].map((m) => ({ attrs: m[1], body: m[2], at: m.index }));
 const srcOf = (a) => (/\bsrc\s*=\s*["']([^"']+)["']/i.exec(a) || [])[1] || '';
 const attrOf = (a, name) => (new RegExp('\\b' + name + '\\s*=\\s*["\']([^"\']*)["\']', 'i').exec(a) || [])[1];
-check('the beach\'s two tags, in order (the room plug third, for a game played live), and no other script from anywhere', () => {
+check('the beach\'s two tags, in order (the room plug third, for a game played live; the flag last, where its makers want it), and no other script from anywhere', () => {
   const outside = scripts.filter((s) => srcOf(s.attrs));
+  const flagged = outside.length > 2 && srcOf(outside[outside.length - 1].attrs) === FLAG ? outside.pop() : null;
+  if (flagged) assert(attrOf(flagged.attrs, 'data-game') === GAME, 'the flag\'s tag names data-game="' + attrOf(flagged.attrs, 'data-game') + '", not "' + GAME + '"');
   assert(outside.length === 2 || outside.length === 3, outside.length + ' scripts with a src: ' + outside.map((s) => srcOf(s.attrs)).join(', '));
   assert(srcOf(outside[0].attrs) === VOICE, 'the first is not the voice: ' + srcOf(outside[0].attrs));
   assert(srcOf(outside[1].attrs) === PLUG, 'the second is not the plug: ' + srcOf(outside[1].attrs));
@@ -150,8 +154,8 @@ check('the beach\'s two tags, in order (the room plug third, for a game played l
     assert(room == null || room.toLowerCase() === 'pool:' + GAME, 'the room plug names data-room="' + room + '": a game hosted here plays live in its own room, pool:' + GAME);
   }
   const engine = scripts.find((s) => !srcOf(s.attrs) && s.body.includes('// ENGINE BEGIN'));
-  assert(engine && engine.at > outside[outside.length - 1].at, 'the page\'s own script stands before the beach\'s tags');
-  return 'voice, then plug' + (outside.length === 3 ? ', then the room plug,' : '') + ' with data-game="' + GAME + '"';
+  assert(engine && engine.at > (flagged || outside[outside.length - 1]).at, 'the page\'s own script stands before the beach\'s tags');
+  return 'voice, then plug' + (outside.length === 3 ? ', then the room plug,' : '') + (flagged ? ' and the flag,' : '') + ' with data-game="' + GAME + '"';
 });
 check('nothing else loaded from outside', () => {
   const bad = [];
