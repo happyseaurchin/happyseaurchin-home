@@ -3,9 +3,11 @@
  * nobody having to notice it (spine:plug-and-list 1.11 and 1.111, David's GO at 1.118 and his TAP at 1.1118, its maker's tap
  * and he told after, at his word in chat on 21 Dec 2026; ways:game-plug 4; lane plug-and-list.2).
  *
- * .github/workflows/plug-check.yml runs it every half hour, and a hand runs it the same way:
+ * .github/workflows/plug-check.yml runs it on GitHub's half-hourly schedule and whenever the site's five-minute clock
+ * (api/plug-clock.js) finds something waiting, and a hand runs it the same way:
  *   node scripts/plug-check.mjs --plan       what waits, written nowhere: the PLUG lines with nothing beneath them, and the
- *                                             versions checked whose maker has said YES; prints the count
+ *                                             versions checked whose maker has said YES and the keeper has not taken
+ *                                             down; prints the count, and the waiting itself as a PLAN-JSON line
  *   NODE_PATH=$(npm root -g) PLUG_KEY=… node scripts/plug-check.mjs
  *                                             checks each, answers beneath its PLUG line, keeps its thread, and puts on the
  *                                             shelf every version its maker said YES to that passes every check
@@ -204,6 +206,9 @@ async function tellMaker(p, line) {
   await write({ block: 'pool:' + p.by, append: true, content: { _: line, '1': WHO, '3': new Date().toISOString() } }).catch((e) => say('  ' + p.by + '\'s room: ' + e.message));
 }
 const tally = (c) => c.plug.passed + ' of ' + c.plug.checks + ' checks (scripts/plug-game.mjs)' + (c.smoke ? ' and ' + c.smoke.passed + ' of ' + c.smoke.total + ' in its frame (scripts/smoke-games.mjs)' + (c.smoke.skipped ? ', ' + c.smoke.skipped + ' skipped' : '') : '');
+/* the words that put a checked version live, the same beneath its PLUG line and in its maker's own room, so that a maker's
+ * Claude, told only to put the game live, finds the whole call in whichever of the two it reads first */
+const liveWords = (p, yes, sha, kept) => 'To put it live, say YES with its sha256 in your own mirror of its thread: pscale_stream_engage(field=\'' + p.game + '-plug\', handle=\'' + p.by + '\', at=\'' + yes + '\', say=\'YES — ' + sha + '\', secret=<your key>), or secret=\'vault\' where your connector hides your key. It goes on the shelf within the half hour' + (kept ? '' : ' once its thread stands') + '.';
 const failure = (c) => { const f = (c.plug.failed && c.plug.failed[0]) || (c.smoke && c.smoke.failed[0]) || { name: 'the checks', note: c.why || 'did not pass' }; return f.name + ': ' + String(f.note || '').slice(0, 400); };
 const hostedHere = (game) => existsSync(join(ROOT, 'games', game, 'index.html'));
 
@@ -221,9 +226,12 @@ for (const p of plugs) {
   const checked = rs.find((r) => /^CHECKED\b/.test(r.text)), done = rs.some((r) => /^(LIVE|SENT BACK)\b/.test(r.text));
   const sha = checked && (/\bsha256\s+([0-9a-f]{64})/.exec(checked.text) || [])[1];
   if (!checked || done || !sha || hostedHere(p.game) || listedAt(p.game) === sha) continue;
-  if (await yesFrom(p, sha)) toList.push(Object.assign({}, p, { sha }));
+  /* a version the keeper took down before it went live waits on nothing, whatever its maker said (listOne would refuse it) */
+  if ((await yesFrom(p, sha)) && !downIn({ law: await read('function:' + p.game + '-plug').catch(() => null) }, sha)) toList.push(Object.assign({}, p, { sha }));
 }
 say('plug-check: ' + toCheck.length + ' to check, ' + toList.length + ' said YES to' + (KEY ? '' : ' (no PLUG_KEY: nothing goes on the shelf)'));
+/* the waiting itself, for the site's five-minute clock (api/plug-clock.js), which names a run it starts by it */
+say('PLAN-JSON ' + JSON.stringify({ check: toCheck.map((p) => p.game + '@' + p.at), list: toList.map((p) => p.game + '@' + p.at) }));
 if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'n=' + (toCheck.length + toList.length) + '\n');
 if (PLAN) process.exit(0);
 
@@ -245,11 +253,15 @@ async function checkOne(p) {
   const kept = await keepThread(p, th, [plugRung, 'CHECKED by the plug\'s checker, ' + today() + ': ' + tally(c) + ', sha256 ' + c.plug.sha256],
     here ? 'state: CHECKED — sha256 ' + c.plug.sha256 + ', ' + today() + '; hosted from happyseaurchin-home, so it goes up by a pull request' : 'state: CHECKED — sha256 ' + c.plug.sha256 + ', ' + today() + '; waits on ' + p.by + '\'s YES at ' + p.game + '-plug:' + p.by + ' ' + yes, root);
   const how = here ? 'Its page is hosted from this site\'s repository, so this version goes up by a pull request (ways:game-plug 4.4).'
-    : 'To put it live, say YES with its sha256 in your own mirror of its thread: pscale_stream_engage(field=\'' + p.game + '-plug\', handle=\'' + p.by + '\', at=\'' + yes + '\', say=\'YES — ' + c.plug.sha256 + '\', secret=<your key>). It goes on the shelf within the half hour' + (kept ? '' : ' once its thread stands') + '.';
+    : liveWords(p, yes, c.plug.sha256, kept);
   await answer(p, 'CHECKED — ' + p.game + ', sha256 ' + c.plug.sha256 + ', by the plug\'s checker: ' + tally(c) + '. ' + how);
   say('  checked: ' + tally(c));
-  if (!here) await tellMaker(p, p.game + ' passed the plug\'s checks (pool:arcade ' + p.at + '): to put it live, say YES with its sha256 at ' + p.game + '-plug:' + p.by + ' ' + yes + '.');
-  if (!here && KEY && !downIn(th, c.plug.sha256) && (await yesFrom(p, c.plug.sha256))) toList.push(Object.assign({}, p, { sha: c.plug.sha256, checks: c }));
+  /* a YES may stand before the check: this run then puts the version live, so its maker is told so, never asked again */
+  const ready = !here && KEY && !downIn(th, c.plug.sha256) && (await yesFrom(p, c.plug.sha256));
+  if (!here) await tellMaker(p, p.game + ' passed the plug\'s checks (pool:arcade ' + p.at + '). ' + (ready
+    ? 'Your YES to this version stands, so it goes on the shelf in this same run: the LIVE line beneath it says where it plays.'
+    : liveWords(p, yes, c.plug.sha256, kept)));
+  if (ready) toList.push(Object.assign({}, p, { sha: c.plug.sha256, checks: c }));
 }
 async function listOne(p) {
   say('· putting ' + p.game + ' on the shelf, at ' + p.by + '\'s YES');
