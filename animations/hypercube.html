@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The hypercube</title>
+<meta name="description" content="The hypercube seen from the cell you stand in: the space all round the drawing is your stance, the red cube at its heart your target, the turquoise cell between you and it your window. Drag to turn it; move through the window and four cells turn one place round their ring.">
+<meta property="og:title" content="The hypercube — stance, window, target">
+<meta property="og:description" content="Eight cubes, and you stand in one of them, so it is never in the picture: it is all the space round it. Drag the hypercube to turn it; move through the window and the window becomes the target.">
+<meta property="og:image" content="https://happyseaurchin.com/animations/hypercube.jpg">
+<link rel="icon" href="/assets/torus.png" type="image/png">
+<script>if(window.self!==window.top)document.documentElement.classList.add('framed');</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,400..700,100&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday explainer: plain, exact, with a little wonder
+   IDEA the hypercube seen from inside one of its own cells: the cell you stand in is never in the picture, it is all the space round it
+   PICTURE the 8-cell in central projection, its frames moving through places that keep their colour: the target red at the heart, the window facing you turquoise
+   COLOUR a faint warm stance all round, the seven other cells a shade lighter inside it; red for the target, turquoise for the window, ink for the frames
+   TYPE Fraunces for the title and the cells' names, Inter for reading
+   LAYOUT one screen: the drawing, then where you are and the pad to turn and move; side by side on a laptop, the drawing above the pad on a phone */
+:root{--bg:#f4f1e9;--card:#fffdf8;--ink:#0f252c;--ink2:#4a6168;--line:rgba(15,37,44,.16);--stance:#fcf3d0;--target:#c8321f;--window:#138f9c;--frame:#0f252c;--btn:#0f252c;--onbtn:#fbf9f4;--onwin:#ffffff;
+  --display:"Fraunces",Georgia,serif;--text:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#071419;--card:#0e232a;--ink:#e8f1ef;--ink2:#a2b8b8;--line:rgba(232,241,239,.14);--stance:#1d1c10;--target:#ff6a55;--window:#6fd6dc;--frame:#dff0ee;--btn:#e8f1ef;--onbtn:#071419;--onwin:#071419;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#071419;--card:#0e232a;--ink:#e8f1ef;--ink2:#a2b8b8;--line:rgba(232,241,239,.14);--stance:#1d1c10;--target:#ff6a55;--window:#6fd6dc;--frame:#dff0ee;--btn:#e8f1ef;--onbtn:#071419;--onwin:#071419;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--text)}
+.app{height:100vh;height:100svh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;max-width:1240px;margin:0 auto;
+  padding-block:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-bottom,0px));
+  padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header h1{margin:0;font:600 clamp(26px,5vw,40px)/1.05 var(--display);font-variation-settings:"SOFT" 100}
+header p{margin:4px 0 0;color:var(--ink2);font-size:14px;max-width:64ch}
+.stage{position:relative;min-height:0;border-radius:18px;background:var(--stance);overflow:hidden}
+.stage svg{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.stage svg.grabbing{cursor:grabbing}
+.panel{display:grid;gap:10px}
+.roles{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.chip{display:inline-flex;align-items:baseline;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:14px}
+.chip b{font:600 17px/1.1 var(--display)}
+.chip small{color:var(--ink2);font-size:13px}
+.chip.s{background:var(--stance)}
+.chip.t{border-color:var(--target)}.chip.t b{color:var(--target)}
+.chip.w{border-color:var(--window)}.chip.w b{color:var(--window)}
+.others{margin:0;color:var(--ink2);font-size:14px}
+.others b{color:var(--ink);font-weight:600}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start}
+.pad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px);gap:6px}
+.pad .up{grid-column:2;grid-row:1}.pad .left{grid-column:1;grid-row:2}.pad .move{grid-column:2;grid-row:2}.pad .right{grid-column:3;grid-row:2}.pad .down{grid-column:2;grid-row:3}
+button,select{font:500 15px/1 var(--text);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;min-height:44px;min-width:44px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--window);outline-offset:2px}
+.pad button{font-size:22px}
+.pad .move{background:var(--window);color:var(--onwin);border-color:transparent;border-radius:50%;font:600 14px/1 var(--text)}
+.side{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
+.side button,.side select{padding:0 10px}
+.side select{grid-column:1 / -1}
+button[aria-pressed=true]{background:var(--btn);color:var(--onbtn)}
+button:disabled{opacity:.45;cursor:default}
+.how{margin:0;color:var(--ink2);font-size:14px;max-width:70ch}
+.how summary{cursor:pointer;min-height:24px}
+.how p{margin:6px 0 0}
+.how b{color:var(--ink);font-weight:600}
+.how a{color:var(--ink);text-underline-offset:2px}
+.home{max-width:1240px;margin:0 auto 28px;padding:0 max(5vw,16px);font-size:13px;color:var(--ink2)}.home a{color:inherit;text-underline-offset:2px}.framed .home{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg text{font-family:var(--display);paint-order:stroke;stroke-linejoin:round}
+svg .cap{font:500 11px var(--text);fill:var(--ink2);letter-spacing:.04em}
+svg .va{font:500 10px var(--text);fill:var(--ink2)}
+@media (min-width:900px) and (min-aspect-ratio:5/4){
+  .app{grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto minmax(0,1fr);column-gap:28px}
+  header{grid-column:1 / -1}
+  .stage{grid-column:1;grid-row:2}
+  .panel{grid-column:2;grid-row:2;align-content:start;min-height:0;overflow:auto;padding-right:6px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>The hypercube</h1>
+    <p>Seen from the cell you stand in. The space all round the drawing is your stance; the red cube at its heart is your target; the turquoise cell between you and it is your window. Drag to turn it; move to go through.</p>
+  </header>
+  <div class="stage" id="stage"><svg id="tess" aria-hidden="true"></svg></div>
+  <section class="panel" aria-label="where you are, and how to move">
+    <ul class="roles" id="roles"></ul>
+    <p class="others" id="others"></p>
+    <div class="row">
+      <div class="pad" role="group" aria-label="turn, and move through">
+        <button class="up" id="up" aria-label="turn: bring the cell above round to face you">↑</button>
+        <button class="left" id="left" aria-label="turn: bring the cell on the left round to face you">←</button>
+        <button class="move" id="move" aria-label="move through the window you face: it becomes the target">move</button>
+        <button class="right" id="right" aria-label="turn: bring the cell on the right round to face you">→</button>
+        <button class="down" id="down" aria-label="turn: bring the cell below round to face you">↓</button>
+      </div>
+      <div class="side">
+        <button id="back" disabled>step back</button>
+        <button id="spin" aria-pressed="false">spin</button>
+        <select id="names" aria-label="what the cells are called">
+          <option value="letters">cells: A to H</option>
+          <option value="addresses">cells: addresses</option>
+        </select>
+        <button id="depth" aria-pressed="false">depth</button>
+        <button id="addr" aria-pressed="false">corners</button>
+      </div>
+    </div>
+    <details class="how" id="how"><summary>how it moves</summary>
+      <p><b>What you are seeing.</b> A hypercube has eight cubes for cells, as a cube has six squares for faces. It is drawn here from just outside one of them, the cell you stand in, so that cell is never in the picture: it is all the space round it. The cell opposite you sits at the heart, your target; the other six surround it, and the one between you and the target is your window.</p>
+      <p><b>Turn</b> (drag it, or the arrows): your stance and your target stay, and another of the six comes round to face you as your window. <b>Move</b>: you go through the window. The four cells in that line, where you stand, the window, the target and the cell behind it, turn one place round their ring, a <a href="/quarter-turn">quarter turn</a> in the plane of the window and the fourth direction: the window becomes the target, the target goes behind, the cell you stood in becomes the window you came through, and the one behind becomes the space you stand in. The four round the sides turn in place, and four moves the same way bring you home. The sixteen squares where the two rings meet make a torus (<a href="/animations/coil-and-the-hypercube">Coil and the hypercube</a>).</p>
+      <p>The colours stay with the places while the frames flow through them. <b>Spin</b> keeps moving until you press it again, when it finishes its quarter and rests. <b>Depth</b> fades the far edges; without it the lines can flip, like a Necker cube. Keys: arrows turn, Enter moves, Backspace steps back.</p>
+    </details>
+    <p class="sr" id="said" aria-live="polite"></p>
+  </section>
+</div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const X = 0, Y = 1, Z = 2, W = 3, Q = Math.PI / 2;
+const E4 = 2.7, CAM = 3.8, SCALE = 0.44;   // the eye in four dimensions, the eye in three, the drawing's size on the stage
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+/* the sixteen corners, named as the figure names them: w y z x, with 0 on the target's side, 1 up, 1 behind, 1 right */
+const V = [];
+for (let i = 0; i < 16; i++) V.push({ c: [i & 1 ? 1 : -1, i & 4 ? 1 : -1, i & 2 ? 1 : -1, i & 8 ? -1 : 1], a: [3, 2, 1, 0].map((b) => (i >> b) & 1).join('') });
+const cellId = (axis, sign) => axis * 2 + (sign > 0 ? 1 : 0);
+const CELLS = [0, 1, 2, 3, 4, 5, 6, 7].map((id) => ({ id, axis: id >> 1, sign: id & 1 ? 1 : -1 }));
+CELLS.forEach((cell) => { cell.verts = V.map((v, i) => i).filter((i) => V[i].c[cell.axis] === cell.sign); });
+const centre = (cell) => { const c = [0, 0, 0, 0]; c[cell.axis] = cell.sign; return c; };
+const EDGES = [];
+for (let i = 0; i < 16; i++) for (let j = i + 1; j < 16; j++) {
+  if (V[i].c.filter((v, k) => v !== V[j].c[k]).length === 1) EDGES.push({ i, j, mid: V[i].c.map((v, k) => (v + V[j].c[k]) / 2) });
+}
+const FACES = [];
+for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) {
+  const [c, d] = [0, 1, 2, 3].filter((k) => k !== a && k !== b);
+  for (const vc of [-1, 1]) for (const vd of [-1, 1]) FACES.push({ cells: [cellId(c, vc), cellId(d, vd)],
+    ring: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([va, vb]) => V.findIndex((v) => v.c[a] === va && v.c[b] === vb && v.c[c] === vc && v.c[d] === vd)) });
+}
+
+/* names: a cell keeps its name wherever it goes */
+const START = { target: cellId(W, 1), stance: cellId(W, -1), window: cellId(Z, -1), behind: cellId(Z, 1), left: cellId(X, -1), right: cellId(X, 1), up: cellId(Y, 1), down: cellId(Y, -1) };
+const NAMES = {
+  letters: { target: 'A', window: 'B', left: 'C', right: 'D', up: 'E', down: 'F', behind: 'G', stance: 'H' },
+  addresses: { target: '0***', window: '**0*', left: '***0', right: '***1', up: '*1**', down: '*0**', behind: '**1*', stance: '1***' }
+};
+let preset = 'letters';
+try { const p = localStorage.getItem('hypercube:names'); if (NAMES[p]) preset = p; } catch (e) {}
+const nameOf = (id) => { for (const r in START) if (START[r] === id) return NAMES[preset][r]; return ''; };
+
+/* four dimensions: M turns the tesseract, one quarter at a time */
+const I4 = () => [0, 1, 2, 3].map((r) => [0, 1, 2, 3].map((c) => (r === c ? 1 : 0)));
+const mul = (A, B) => A.map((row) => B[0].map((_, c) => row.reduce((s, v, k) => s + v * B[k][c], 0)));
+const apply = (A, v) => A.map((row) => row.reduce((s, m, k) => s + m * v[k], 0));
+function rot4(i, j, t) { const R = I4(), c = Math.cos(t), s = Math.sin(t); R[i][i] = c; R[i][j] = -s; R[j][i] = s; R[j][j] = c; return R; }
+const snap = (A) => A.map((row) => row.map((v) => Math.round(v)));
+
+/* three dimensions: q turns the drawing, as you drag it */
+const qmul = (a, b) => [a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3], a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2], a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1], a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0]];
+const qaxis = (ax, t) => { const s = Math.sin(t / 2); return [Math.cos(t / 2), ax[0] * s, ax[1] * s, ax[2] * s]; };
+const qconj = (q) => [q[0], -q[1], -q[2], -q[3]];
+const qdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+const qnorm = (q) => { const n = Math.hypot(q[0], q[1], q[2], q[3]); return q.map((v) => v / n); };
+function qmat(q) { const [w, x, y, z] = q; return [[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)], [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)], [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]]; }
+function slerp(a, b, t) {
+  let d = qdot(a, b); if (d < 0) { b = b.map((v) => -v); d = -d; }
+  if (d > 0.9995) return qnorm(a.map((v, k) => v + (b[k] - v) * t));
+  const th = Math.acos(d), s = Math.sin(th); return a.map((v, k) => (Math.sin((1 - t) * th) * v + Math.sin(t * th) * b[k]) / s);
+}
+const CUBE = [];   // the twenty-four ways a cube can sit square
+{ const h = Math.SQRT1_2;
+  for (let k = 0; k < 4; k++) { const e = [0, 0, 0, 0]; e[k] = 1; CUBE.push(e); }
+  for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) for (const sb of [1, -1]) { const e = [0, 0, 0, 0]; e[a] = h; e[b] = sb * h; CUBE.push(e); }
+  for (const s1 of [1, -1]) for (const s2 of [1, -1]) for (const s3 of [1, -1]) CUBE.push([0.5, 0.5 * s1, 0.5 * s2, 0.5 * s3]); }
+const squareUp = (q) => CUBE.reduce((best, e) => (Math.abs(qdot(e, q)) > Math.abs(qdot(best, q)) ? e : best));
+const TILT = qmul(qaxis([1, 0, 0], -0.14), qaxis([0, 1, 0], 0.2));   // nearly head on: a little from above and to the right, so the edges don't lie on each other
+
+let M = I4(), q = TILT.slice();
+let anim = null, spin = null, lastWindow = -1;
+const history = [], queue = [];
+function nowM() {
+  if (anim && anim.kind === 'move') return mul(rot4(anim.i, anim.j, anim.t * anim.ang), anim.M0);
+  if (spin) return mul(rot4(spin.i, W, spin.dir * spin.phi), spin.M0);
+  return M;
+}
+const nowQ = () => (anim && anim.kind === 'turn' ? slerp(anim.q0, anim.q1, anim.t) : q);
+
+/* ── seeing ── */
+const svg = $('tess');
+let Wd = 0, Ht = 0, S = 1, CX = 0, CY = 0, depthOn = false, showAddr = false, COL = null;
+const to3 = (p) => { const f = 1 / (p[W] + E4); return [p[X] * f, p[Y] * f, p[Z] * f]; };
+function view(p, Cm) { const v = apply(Cm, p), k = CAM / (CAM + v[2]); return { x: CX + v[0] * k * S, y: CY - v[1] * k * S, d: v[2] }; }
+function fit() {
+  const r = svg.getBoundingClientRect(); Wd = r.width; Ht = r.height; CX = Wd / 2; CY = Ht / 2;
+  svg.setAttribute('viewBox', '0 0 ' + Wd + ' ' + Ht);
+  S = Math.min(Wd, Ht) * SCALE;
+  draw();
+}
+function colours() {
+  const cs = getComputedStyle(document.documentElement);
+  const hex = (v) => { const h = cs.getPropertyValue(v).trim().replace('#', ''); return [0, 2, 4].map((k) => parseInt(h.slice(k, k + 2), 16)); };
+  COL = { target: hex('--target'), window: hex('--window'), frame: hex('--frame'), ink: hex('--ink'), ink2: hex('--ink2'), card: hex('--card'), stance: hex('--stance') };
+}
+const repaint = () => { colours(); draw(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repaint);
+new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+const rgba = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')';
+const mix = (a, b, t) => a.map((v, k) => Math.round(v + (b[k] - v) * Math.max(0, Math.min(1, t))));
+const pts = (arr) => arr.map((p) => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
+function twoLines(name) {   // a long name with a space sits on two lines, so it keeps to its own cell
+  if (name.length <= 7 || name.indexOf(' ') < 0) return [name];
+  let cut = -1; for (let i = 0; i < name.length; i++) if (name[i] === ' ' && (cut < 0 || Math.abs(i - name.length / 2) < Math.abs(cut - name.length / 2))) cut = i;
+  return [name.slice(0, cut), name.slice(cut + 1)];
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function hull(list) {
+  const p = list.slice().sort((a, b) => a.x - b.x || a.y - b.y), cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lo = [], hi = [];
+  for (const r of p) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], r) <= 0) lo.pop(); lo.push(r); }
+  for (let i = p.length - 1; i >= 0; i--) { const r = p[i]; while (hi.length > 1 && cross(hi[hi.length - 2], hi[hi.length - 1], r) <= 0) hi.pop(); hi.push(r); }
+  lo.pop(); hi.pop(); return lo.concat(hi);
+}
+
+function draw() {
+  if (!Wd || !COL) return;
+  const Mt = nowM(), Cm = qmat(nowQ()), toward = [-Cm[2][0], -Cm[2][1], -Cm[2][2]];
+  const P = V.map((v) => view(to3(apply(Mt, v.c)), Cm));   // the frames, where they are now
+  const R0 = V.map((v) => view(to3(v.c), Cm));              // the places, where they always are
+  let out = '';
+  /* the seven cells inside your stance, a shade lighter than the space you stand in */
+  out += '<polygon points="' + pts(hull(V.map((v, i) => i).filter((i) => V[i].c[W] < 0).map((i) => R0[i]))) + '" fill="' + rgba(COL.card, 0.8) + '"/>';
+  /* the places: the target red, the walls of the window turquoise; they stay put while the frames move */
+  const facing = CELLS.map((cell) => (cell.axis === W ? 0 : Math.pow(Math.max(0, cell.sign * toward[cell.axis]), 3)));
+  const fills = [];
+  for (const f of FACES) {
+    const [a, b] = f.cells, ca = CELLS[a], cb = CELLS[b];
+    const red = (ca.axis === W && ca.sign > 0) || (cb.axis === W && cb.sign > 0);
+    const t = ca.axis !== W && cb.axis !== W ? Math.max(facing[a], facing[b]) : 0;
+    if (red || t > 0.02) fills.push({ ring: f.ring, red, t, d: f.ring.reduce((s, i) => s + R0[i].d, 0) / 4 });
+  }
+  fills.sort((m, n) => n.d - m.d);
+  for (const f of fills) out += '<polygon points="' + pts(f.ring.map((i) => R0[i])) + '" fill="' + (f.red ? rgba(COL.target, 0.1) : rgba(COL.window, 0.17 * f.t)) + '"/>';
+  /* the frames: every edge, tinted by the place it is passing through */
+  const dmin = Math.min(...P.map((p) => p.d)), dmax = Math.max(...P.map((p) => p.d));
+  const near = (d) => (dmax - dmin < 1e-6 ? 1 : 1 - (d - dmin) / (dmax - dmin));
+  const lines = EDGES.map((e) => {
+    const m = apply(Mt, e.mid), red = Math.max(0, Math.min(1, m[W]));
+    const tq = Math.max(0, Math.min(1, m[X] * toward[0] + m[Y] * toward[1] + m[Z] * toward[2]));
+    return { a: P[e.i], b: P[e.j], red: red * red, tq: tq * tq * (1 - red), d: (P[e.i].d + P[e.j].d) / 2 };
+  }).sort((m, n) => n.d - m.d);
+  for (const l of lines) {
+    let col = COL.frame, op = 0.5, w = 1.1;
+    const k = Math.max(l.red, l.tq);
+    if (k > 0.02) { col = mix(COL.frame, l.red >= l.tq ? COL.target : COL.window, k * 1.15); op = 0.5 + 0.45 * k; w = 1.1 + 1.4 * k; }
+    if (depthOn) op *= 0.2 + 0.8 * near(l.d);
+    out += '<line x1="' + l.a.x.toFixed(1) + '" y1="' + l.a.y.toFixed(1) + '" x2="' + l.b.x.toFixed(1) + '" y2="' + l.b.y.toFixed(1) + '" stroke="' + rgba(col, op) + '" stroke-width="' + w.toFixed(2) + '" stroke-linecap="round"/>';
+  }
+  for (const p of P) out += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="2.3" fill="' + rgba(COL.frame, depthOn ? 0.25 + 0.75 * near(p.d) : 0.8) + '"/>';
+  if (showAddr) P.forEach((p, i) => { out += '<text class="va" x="' + (p.x + 5).toFixed(1) + '" y="' + (p.y - 5).toFixed(1) + '" stroke="' + rgba(COL.card, 0.9) + '" stroke-width="3">' + V[i].a + '</text>'; });
+  /* the names ride with their cells; each glides between places, so nothing jumps */
+  const sx = Math.min(16 + Math.max(56, Math.min(90, Wd * 0.1)), Math.max(51, (CX - 0.78 * S) / 2)), sy = Ht - 16;
+  const base = Math.max(12, Math.min(16, S * 0.075)), big = Math.max(15, Math.min(26, S * 0.11));
+  out += '<text class="cap" x="' + sx.toFixed(1) + '" y="' + (sy - base - 8).toFixed(1) + '" text-anchor="middle" stroke="' + rgba(COL.stance, 1) + '" stroke-width="4">you stand in</text>';
+  for (const cell of CELLS) {
+    const u = apply(Mt, centre(cell));
+    const tgt = Math.max(0, u[W]), stn = Math.max(0, -u[W]), side = Math.max(0, 1 - Math.abs(u[W]));
+    const n = Math.hypot(u[X], u[Y], u[Z]), dot = n > 1e-6 ? (u[X] * toward[0] + u[Y] * toward[1] + u[Z] * toward[2]) / n : 0;
+    const fac = side * Math.pow(Math.max(0, dot), 3), beh = side * Math.pow(Math.max(0, -dot), 3);
+    let x = 0, y = 0;
+    for (const i of cell.verts) { x += P[i].x / 8; y += P[i].y / 8; }
+    x += S * (0.5 * fac - 0.42 * beh); y += S * (0.46 * fac - 0.34 * beh);
+    x += (sx - x) * stn; y += (sy - y) * stn;
+    const size = base + (big - base) * tgt + 2 * fac;
+    const col = mix(tgt >= fac ? mix(COL.ink2, COL.target, tgt * 1.4) : mix(COL.ink2, COL.window, fac * 1.4), COL.ink, stn);
+    const L = twoLines(nameOf(cell.id)), lh = size * 1.02, y0 = y + size * 0.35 - (L.length - 1) * lh / 2;
+    out += '<text x="' + x.toFixed(1) + '" y="' + y0.toFixed(1) + '" text-anchor="middle" font-size="' + size.toFixed(1) + '" font-weight="' + (tgt > 0.5 || fac > 0.5 || stn > 0.5 ? 600 : 500) + '" fill="' + rgba(col, 1 - 0.45 * beh) + '" stroke="' + rgba(mix(COL.card, COL.stance, stn), 0.92) + '" stroke-width="4">' +
+      L.map((s, k) => '<tspan x="' + x.toFixed(1) + '" dy="' + (k ? lh : 0).toFixed(1) + '">' + esc(s) + '</tspan>').join('') + '</text>';
+  }
+  svg.innerHTML = out;
+}
+
+/* ── the words beside it ── */
+function rolesOf(Mt, Cm) {
+  const info = CELLS.map((cell) => { const u = apply(Mt, centre(cell)); return { id: cell.id, u, v: apply(Cm, [u[X], u[Y], u[Z]]) }; });
+  const best = (list, f) => list.reduce((a, b) => (f(b) > f(a) ? b : a));
+  const r = {};
+  r.target = best(info, (p) => p.u[W]).id;
+  r.stance = best(info, (p) => -p.u[W]).id;
+  let rest = info.filter((p) => p.id !== r.target && p.id !== r.stance);
+  const take = (role, f) => { const p = best(rest, f); r[role] = p.id; rest = rest.filter((o) => o !== p); };
+  take('window', (p) => -p.v[2]); take('behind', (p) => p.v[2]);
+  take('up', (p) => p.v[1]); take('down', (p) => -p.v[1]); take('left', (p) => -p.v[0]); take('right', (p) => p.v[0]);
+  return r;
+}
+function paintRoles() {
+  const R = rolesOf(M, qmat(q));
+  lastWindow = R.window;
+  $('roles').innerHTML =
+    '<li class="chip s"><small>stance</small><b>' + esc(nameOf(R.stance)) + '</b></li>' +
+    '<li class="chip w"><small>window</small><b>' + esc(nameOf(R.window)) + '</b></li>' +
+    '<li class="chip t"><small>target</small><b>' + esc(nameOf(R.target)) + '</b></li>';
+  $('others').innerHTML = 'Round the target: ↑ <b>' + esc(nameOf(R.up)) + '</b> · ← <b>' + esc(nameOf(R.left)) + '</b> · → <b>' + esc(nameOf(R.right)) + '</b> · ↓ <b>' + esc(nameOf(R.down)) + '</b> · behind <b>' + esc(nameOf(R.behind)) + '</b>';
+  $('back').disabled = !history.length || !!spin;
+  return R;
+}
+function say(what) { const R = rolesOf(M, qmat(q)); $('said').textContent = (what ? what + '. ' : '') + 'You stand in ' + nameOf(R.stance) + ', looking through ' + nameOf(R.window) + ' at ' + nameOf(R.target) + '.'; }
+
+/* ── turning and moving ── */
+function moveJob() {   // through the window you face: the plane of its direction and the fourth; it turns into the target's place
+  const R = rolesOf(M, qmat(q)), u = apply(M, centre(CELLS[R.window]));
+  const j = [X, Y, Z].reduce((a, b) => (Math.abs(u[b]) > Math.abs(u[a]) ? b : a));
+  return { kind: 'move', i: j, j: W, ang: Math.sign(u[j]) * Q };
+}
+function turnJob(r) { return { kind: 'turn', r, q0: q, q1: qmul(TILT, qmul(r, squareUp(qmul(qconj(TILT), q)))) }; }
+const TURNS = { left: [[0, 1, 0], -Q], right: [[0, 1, 0], Q], up: [[1, 0, 0], -Q], down: [[1, 0, 0], Q] };
+function enqueue(make) { if (spin) return; queue.push(make); next(); }
+function next() {
+  if (anim || spin || !queue.length) return;
+  const job = queue.shift()();
+  const finish = () => {
+    if (job.kind === 'move') M = snap(mul(rot4(job.i, job.j, job.ang), M)); else q = job.q1;
+    anim = null;
+    if (!job.undo) history.push(job.kind === 'move' ? { kind: 'move', i: job.i, j: job.j, ang: job.ang } : { kind: 'turn', r: job.r });
+    paintRoles(); draw();
+    say(job.undo ? 'Stepped back' : job.kind === 'move' ? 'Moved through the window' : 'Turned');
+    next();
+  };
+  if (still.matches) { finish(); return; }
+  anim = Object.assign({ t: 0, M0: M }, job);
+  const t0 = performance.now(), dur = job.kind === 'move' ? 1600 : 700;
+  const step = (now) => {
+    const u = Math.min(1, (now - t0) / dur);
+    anim.t = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    draw();
+    if (u < 1) requestAnimationFrame(step); else finish();
+  };
+  requestAnimationFrame(step);
+}
+function stepBack() {
+  if (anim || spin || !history.length) return;
+  const h = history.pop();
+  queue.push(() => (h.kind === 'move' ? { kind: 'move', i: h.i, j: h.j, ang: -h.ang, undo: true } : Object.assign(turnJob(qconj(h.r)), { undo: true })));
+  next();
+}
+
+/* spin: one move after another; pressed again, it finishes the quarter it is in and rests */
+function toggleSpin() {
+  const b = $('spin');
+  if (spin) { if (!spin.stopAt) { spin.stopAt = (Math.floor(spin.phi / Q + 1e-9) + 1) * Q; b.textContent = 'resting'; b.disabled = true; } return; }
+  if (anim || still.matches) return;
+  const job = moveJob();
+  spin = { i: job.i, dir: Math.sign(job.ang), M0: M, phi: 0, last: performance.now(), stopAt: 0 };
+  b.setAttribute('aria-pressed', 'true'); b.textContent = 'stop'; $('back').disabled = true;
+  const tick = (now) => {
+    if (!spin) return;
+    const dt = Math.min(0.05, (now - spin.last) / 1000); spin.last = now;
+    spin.phi += dt * 0.9;
+    if (spin.stopAt && spin.phi >= spin.stopAt) {
+      const quarters = Math.round(spin.stopAt / Q);
+      M = snap(mul(rot4(spin.i, W, spin.dir * spin.stopAt), spin.M0));
+      for (let n = 0; n < quarters % 4; n++) history.push({ kind: 'move', i: spin.i, j: W, ang: spin.dir * Q });
+      spin = null;
+      b.setAttribute('aria-pressed', 'false'); b.textContent = 'spin'; b.disabled = false;
+      paintRoles(); draw(); say('The spin came to rest');
+      next();
+      return;
+    }
+    draw(); requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+/* grab and turn: dragging turns the drawing; the window is whichever of the six comes nearest you */
+let drag = null;
+svg.addEventListener('pointerdown', (e) => {
+  if (anim && anim.kind === 'turn') return;
+  drag = { x: e.clientX, y: e.clientY, moved: 0 };
+  svg.setPointerCapture(e.pointerId); svg.classList.add('grabbing');
+});
+svg.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y, k = 0.008;
+  drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+  q = qnorm(qmul(qaxis([1, 0, 0], -dy * k), qmul(qaxis([0, 1, 0], -dx * k), q)));
+  if (rolesOf(M, qmat(q)).window !== lastWindow) paintRoles();
+  if (!anim && !spin) draw();
+});
+const endDrag = () => { if (!drag) return; const moved = drag.moved; drag = null; svg.classList.remove('grabbing'); if (moved > 4) { paintRoles(); say('Turned'); } };
+svg.addEventListener('pointerup', endDrag); svg.addEventListener('pointercancel', endDrag);
+
+for (const key of ['left', 'right', 'up', 'down']) $(key).onclick = () => enqueue(() => turnJob(qaxis(TURNS[key][0], TURNS[key][1])));
+$('move').onclick = () => enqueue(moveJob);
+$('back').onclick = stepBack;
+$('spin').onclick = toggleSpin;
+$('spin').disabled = still.matches;
+$('depth').onclick = () => { depthOn = !depthOn; $('depth').setAttribute('aria-pressed', String(depthOn)); draw(); };
+$('addr').onclick = () => { showAddr = !showAddr; $('addr').setAttribute('aria-pressed', String(showAddr)); draw(); };
+$('names').value = preset;
+$('names').onchange = (e) => { preset = e.target.value; try { localStorage.setItem('hypercube:names', preset); } catch (x) {} paintRoles(); draw(); say(''); };
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest && e.target.closest('select')) return;
+  const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
+  if (k) { e.preventDefault(); $(k).click(); }
+  else if (e.key === 'Enter' && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); enqueue(moveJob); }
+  else if (e.key === 'Backspace') { e.preventDefault(); stepBack(); }
+});
+if (matchMedia('(min-width: 900px)').matches) $('how').open = true;
+colours();
+new ResizeObserver(fit).observe($('stage'));
+paintRoles(); say('');
+}
+</script>
+<p class="home"><a href="/animations">All the animations</a> · <a href="/constellation#hypercube">The constellation of the maths</a></p>
+</body>
+</html>
