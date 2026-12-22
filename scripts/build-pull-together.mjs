@@ -23,7 +23,13 @@
  * beach's room plug (button/room.js, data-game) and the site's lobby (/games/lobby.js, online, invite, play) after the
  * plug, and change (6) puts the game's many-body world (scripts/<game>-many.js: several octopuses on one seabed, or
  * keel's colonies seated in teams) and the phones themselves (scripts/pull-together-phones.js) before the beach's side,
- * keel's world and page script still touched nowhere (ways:game-plug 2). */
+ * keel's world and page script still touched nowhere (ways:game-plug 2).
+ *
+ * THE FLAG (22 Dec 2026, lane octopus-carry.1, at David's 'Add flag to octopus and migrate'; ways:game-plug 1.37): where
+ * a game's line below says flag, change (5) also carries the site's flag (/games/flag.js, data-button none) after the
+ * cup, and change (6) puts scripts/pull-together-flag.js after the phones: a ⚑ in the round's bars beside their ×, and
+ * Flag on both results sheets, a flag naming the round it is about. Octopus says flag; Carry does not, and its page
+ * builds byte for byte as before. */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -36,6 +42,7 @@ const VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
 const PLUG = 'https://beach.happyseaurchin.com/button/game.js';
 const ROOM = 'https://beach.happyseaurchin.com/button/room.js';   // the room plug: own phones, played live (ways:game-plug 2)
 const LOBBY = '/games/lobby.js';   // the site's three phases, online, invite, play (games-lobby-js.md), loaded as /games/world.js is
+const FLAGJS = '/games/flag.js';   // the flag, where a game's line says flag (games-flag-js.md, 22 Dec 2026)
 const CUPJS = '/games/cup.js';   // a cup: register, link, play (games-cup-js.md), after the lobby, as Football's and Riposte's (19 Dec 2026, at David's 'go ahead with the cups now')
 const LANE = 'arcade-games.1', LANE2 = 'octopus-carry.1';
 const WORD = 'Please add these games too', WORD2 = 'put these games up online. Make sure they\'re plugged in properly with multiplayer and scalability';
@@ -46,7 +53,7 @@ const GAMES = {
     what: 'Carry: each of you an ant. Walk with your stick, bite a load and pull it home: a crumb alone, a seed dragged, a beetle with a crowd, and call for help; your colony follows its scent. Each on your own phone, one colony together or colony against colony, or round one screen. happyseaurchin\'s game, built by keel.'
   },
   octopus: {
-    title: 'Octopus', sha: '007f46da0a5b4c6bb2cacad4d686df922d1c7b79513683b4e0bf698239a56dfe', bytes: 47410, first: '<script>/* Octopus: one body, eight arms',
+    title: 'Octopus', sha: '007f46da0a5b4c6bb2cacad4d686df922d1c7b79513683b4e0bf698239a56dfe', bytes: 47410, first: '<script>/* Octopus: one body, eight arms', flag: true,
     what: 'Octopus: one body, eight arms, an arm each. Reach, grip and haul: a shell comes to the mouth, a clam drags the body to it, and walking takes the arms in turn. Each on your own phone, one octopus or several on one seabed, or round one screen. happyseaurchin\'s game, built by keel.'
   }
 };
@@ -94,7 +101,8 @@ const faces = Object.entries(FONTS).map(([family, want]) => {
 const BEACH_SIDE = readFileSync(join(ROOT, 'scripts', 'pull-together-beach.js'), 'utf8').trim();
 const MANY = readFileSync(join(ROOT, 'scripts', GAME + '-many.js'), 'utf8').trim();
 const PHONES = readFileSync(join(ROOT, 'scripts', 'pull-together-phones.js'), 'utf8').trim();
-for (const [f, t] of [['pull-together-beach.js', BEACH_SIDE], [GAME + '-many.js', MANY], ['pull-together-phones.js', PHONES]]) if (/<\/script/i.test(t)) fail('scripts/' + f + ' says </script, which would end its own tag');
+const FLAG_SIDE = META.flag ? readFileSync(join(ROOT, 'scripts', 'pull-together-flag.js'), 'utf8').trim() : '';
+for (const [f, t] of [['pull-together-beach.js', BEACH_SIDE], [GAME + '-many.js', MANY], ['pull-together-phones.js', PHONES], ['pull-together-flag.js', FLAG_SIDE]]) if (/<\/script/i.test(t)) fail('scripts/' + f + ' says </script, which would end its own tag');
 const STYLE = `<style>
 /* the beach's side (lane ${LANE}, scripts/build-pull-together.mjs): the keep, the name, the board */
 .keepB{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
@@ -127,7 +135,7 @@ const SHEET = `<div id="boardSheet" class="panel off" role="dialog" aria-label="
 <script src="${ROOM}" data-game="${GAME}"></script>
 <script src="${LOBBY}"></script>
 <script src="${CUPJS}"></script>
-`;
+${META.flag ? '<script src="' + FLAGJS + '" data-game="' + GAME + '" data-button="none"></script>\n' : ''}`;
 const CHANGES = [
   ['the Google Fonts lines, as the two faces inline',
     '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Josefin+Sans:wght@600;700&display=swap" rel="stylesheet">\n',
@@ -138,7 +146,7 @@ const CHANGES = [
   ['a place for the keep, above the results\' buttons', '  <div class="row"><button id="again" class="btn main">Again</button>',
     '  <div id="keepBox"></div>\n  <div class="row"><button id="again" class="btn main">Again</button>'],
   ['the Board sheet, the beach\'s three tags and the site\'s lobby, before the page\'s own scripts', META.first, SHEET + META.first],
-  ['own phones and the beach\'s side, the last scripts on the page', '</script>\n</body>\n</html>', '</script>\n<script>\n' + MANY + '\n</script>\n<script>\n' + PHONES + '\n</script>\n<script>\n' + BEACH_SIDE + '\n</script>\n</body>\n</html>']
+  ['own phones and the beach\'s side, the last scripts on the page', '</script>\n</body>\n</html>', '</script>\n<script>\n' + MANY + '\n</script>\n<script>\n' + PHONES + '\n</script>\n' + (FLAG_SIDE ? '<script>\n' + FLAG_SIDE + '\n</script>\n' : '') + '<script>\n' + BEACH_SIDE + '\n</script>\n</body>\n</html>']
 ];
 let html = page;
 for (const [name, from, to] of CHANGES) {

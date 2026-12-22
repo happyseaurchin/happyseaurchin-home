@@ -5,6 +5,7 @@
 <script src="/games/world.js"></script>
 <script src="/games/census.js"></script>
 <script src="/games/lobby.js"></script>
+<script src="/games/flag.js" data-game="migration" data-button="none"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#161c2b">
@@ -229,6 +230,7 @@ body.night .pace button[aria-pressed="true"]{background:#eef0f6;color:#14161b}
   <div class="acts">
     <button class="fly" id="again">Fly again</button>
     <button class="alt" id="eAlone" hidden>practise alone</button>
+    <button class="alt" id="eFlag" aria-label="Flag: fantastic, a problem, or a question">flag</button>
   </div>
   <div class="next" id="eNext"></div>
 </div>
@@ -241,6 +243,7 @@ body.night .pace button[aria-pressed="true"]{background:#eef0f6;color:#14161b}
   <div class="row"><span>Sound</span><button class="tog" id="mSound" aria-pressed="true">on</button></div>
   <div class="row"><span id="mRestartL">Start the day again</span><button class="tog" id="mRestart">restart</button></div>
   <div class="row"><span>Back to the start screen</span><button class="tog" id="mLeave">leave</button></div>
+  <div class="row"><span>Fantastic, a problem, a question</span><button class="tog" id="mFlag" aria-label="Flag: fantastic, a problem, or a question">flag</button></div>
   <div class="acts"><button class="fly" id="mResume">Resume</button></div>
 </div>
 
@@ -3471,6 +3474,24 @@ function start(data) {
   requestAnimationFrame((t) => { lastT = t; frame(t); });
   const hot = window.claude && window.claude.hot;
   if (hot && typeof hot.snapshot === 'function') { try { hot.snapshot(() => ({ view: cam.mode, muted: Sound.muted, rm: S.rmUser })); } catch (e) {} }
+  /* THE FLAG (games/flag.js; 22 December 2026, lane octopus-carry.1, at David's 'Add flag to octopus and migrate'): the
+     flag in the menu and on the end sheet opens its sheet, FANTASTIC, PROBLEM or QUERY and the player's own words, kept
+     as one line in pool:migration (ways:game-plug 1.37); a flag names the day and the hour, and what the bar said */
+  (function () {
+    var F = window.GameFlag;
+    var bs = ['mFlag', 'eFlag'].map(function (id) { return document.getElementById(id); });
+    if (!F) { bs.forEach(function (b) { if (b) b.hidden = true; }); return; }
+    bs.forEach(function (b) { if (b) b.addEventListener('click', function () { F.open(); }); });
+    function t(id) { var e = document.getElementById(id); return e ? String(e.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
+    F.moment = function () {
+      var clock = [t('clockT'), t('clockM')].filter(Boolean).join(' '), count = [t('cN'), t('cL'), t('cG')].filter(Boolean).join(' ');
+      var day = t('tDay'), status = t('status'), ended = !!document.querySelector('#end.on'), name = '';
+      try { var L = window.__migration && typeof window.__migration.lobby === 'function' ? window.__migration.lobby() : null; name = L && typeof L.name === 'function' ? String(L.name() || '') : ''; } catch (e) { name = ''; }
+      if (!name) name = String((document.getElementById('tName') || {}).value || '').trim();
+      return { label: (day ? day + ', ' : '') + (ended ? 'the day\'s end' : clock || 'the day'), said: [status, count, t('eLine')].filter(Boolean).join(' · '), name: name,
+        record: { day: day, route: t('tRoute'), clock: clock, count: count, status: status, end: ended ? t('eLine') : '' } };
+    };
+  })();
   window.__migration = { W, cam, S, Net, enterWait, drawWait, waitGo, inOpenWorld, planDay, flockFor, seatGroups, routeF, roostOf, nearRoost, viewP, dayScore, finishDay, renderBoard, intoWorld, goWorld, skyNow, COLS, COL_SP, hostAssign, playersFront, seatTogether, flockNow, playersWith, friends: () => FRIENDS, lobby: () => LOBBY, sim: simFor, tick, newTrainingRun, spawnFlock, setCountry, makeParams, encodeProof, decodeProof, skyToWorld, Census, Elsewhere, startFly, myBird, setView, myFollow, myTakeFront, myUp, myPeel, setPace, cyclePace, spareOf, yoursWith, yoursHome, drawNow: () => draw(performance.now()) };
 }
 function makeLobby() {
