@@ -132,6 +132,11 @@ body.addrs p.addr, body.addrs div.addr { display: block; }
       <p class="lede" data-few-only>How far into the beach you go, a rung at a time.</p>
       <p class="lede" id="bandLede" data-words-part>How far into the beach you go: five rungs, each taken up by accepting it once you know what it opens and what it asks. Your plex is the deepest rung you have accepted, and the beach meets you there.</p>
       <p class="chip" id="bandChip"><i></i><span id="chipText">You are at plex 0</span></p>
+      <div class="builder" id="builder" hidden>See the page as plex
+        <button type="button" data-as="0">0</button><button type="button" data-as="1">1</button><button type="button" data-as="2">2</button><button type="button" data-as="3">3</button><button type="button" data-as="4">4</button>
+        <button type="button" id="asMe" aria-pressed="true">me</button>
+        <label><input type="checkbox" id="swAll"> Every rung</label>
+      </div>
       <p class="census" id="census" data-words-part></p>
     </div>
     <figure class="band-fig">
@@ -281,6 +286,10 @@ details.took summary { cursor: pointer; color: var(--muted); min-height: 36px; }
 .builder { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .builder button { min-width: 44px; min-height: 40px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); cursor: pointer; font: 500 14px var(--mono); }
 .builder button[aria-pressed="true"] { background: var(--frost); color: var(--frost-ink); border-color: var(--frost); }
+.builder[hidden] { display: none; }
+.band-words .builder { margin: 16px 0 0; font-size: 15px; }
+.band-words .builder label { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; }
+.band-words .builder input { width: 20px; height: 20px; accent-color: var(--frost); }
 .previewnote { grid-column: 1 / -1; background: var(--glow-soft); border-radius: 12px; padding: 12px 16px; font-size: 15px; }
 #create-your-own { display: flex; gap: 22px; justify-content: center; flex-wrap: wrap; text-align: center; font-size: 14px; padding: 28px 16px 34px; margin: 0; border-top: 1px solid var(--rule); }
 #create-your-own a { color: var(--muted); }
@@ -320,11 +329,6 @@ details.took summary { cursor: pointer; color: var(--muted); min-height: 36px; }
   </section>
   <div class="switches" data-words-part>
     <label><input type="checkbox" id="swAddr"> Show addresses on the beach</label>
-    <span class="builder" id="builder" hidden>View as plex
-      <button type="button" data-as="0">0</button><button type="button" data-as="1">1</button><button type="button" data-as="2">2</button><button type="button" data-as="3">3</button><button type="button" data-as="4">4</button>
-      <button type="button" id="asMe" aria-pressed="true">me</button>
-      <label><input type="checkbox" id="swAll"> Every rung</label>
-    </span>
   </div>
 </div>
 <p id="create-your-own"><a href="/">happyseaurchin.com</a><a href="/proposal/plex">the plain view</a><a href="/proposal">every proposal</a></p>
@@ -377,6 +381,10 @@ details.took summary { cursor: pointer; color: var(--muted); min-height: 36px; }
   var MIRRORS = {}, FOLD = null, VIEWAS = null, REVEAL = {};
   var SHOWALL = /[?&]all=1\b/.test(location.search);
   var BUILDER = PREVIEW || /[?&]builder=1\b/.test(location.search);
+  var URLALL = SHOWALL;
+  /* the views under the chip: for a reader at plex 3 or more, with the site's Builder on, or with ?builder=1 */
+  function ownPlex() { return ME && MIRRORS[ME] ? plexOf(MIRRORS[ME]) : 0; }
+  function viewsShown() { return BUILDER || ownPlex() >= 3 || !!(window.siteBuilder && window.siteBuilder.on()); }
   function buttonShown() { return !!(beachVoice.button && beachVoice.button.shown && beachVoice.button.shown()); }
 
   /* ── reading the blocks: an address walks its digits, the point ignored (the floor is 1) ── */
@@ -497,7 +505,7 @@ details.took summary { cursor: pointer; color: var(--muted); min-height: 36px; }
       state: focus == null ? stateFor(P) : function (k) { return k === focus ? 'focus' : k < focus ? 'done' : 'far'; }
     });
     if (!still) grow(svg);
-    $('chipText').textContent = !ME && VIEWAS == null ? 'You are a visitor: plex 0' : 'You are at plex ' + P + (ME && VIEWAS == null ? ', as ' + ME : '');
+    $('chipText').textContent = VIEWAS != null ? 'Seeing the page as plex ' + P : !ME ? 'You are a visitor: plex 0' : 'You are at plex ' + P + ', as ' + ME;
     if (focus == null) {
       $('bandPre').hidden = true;
       $('bandTitle').textContent = 'Plex';
@@ -804,6 +812,9 @@ details.took summary { cursor: pointer; color: var(--muted); min-height: 36px; }
   /* ── one render for every view ── */
   var LAST = null;
   function render() {
+    var views = viewsShown();
+    if (!views) { VIEWAS = null; SHOWALL = URLALL; }
+    $('builder').hidden = !views;
     var full = routeFull();
     paintBand(full);
     if (full == null) renderLadder(); else renderFull(full);
@@ -811,6 +822,7 @@ details.took summary { cursor: pointer; color: var(--muted); min-height: 36px; }
     paintAnswers();
     document.querySelectorAll('.builder button[data-as]').forEach(function (b) { b.setAttribute('aria-pressed', String(VIEWAS === +b.getAttribute('data-as'))); });
     if ($('asMe')) $('asMe').setAttribute('aria-pressed', String(VIEWAS == null));
+    $('swAll').checked = SHOWALL;
     if (LAST !== full) { LAST = full; if (full != null) window.scrollTo(0, 0); }
   }
   function copier(boxId, noteId) {
@@ -827,13 +839,12 @@ details.took summary { cursor: pointer; color: var(--muted); min-height: 36px; }
   });
   $('replay').addEventListener('click', function () { grow($('crystal')); });
   $('swAddr').addEventListener('change', function () { document.body.classList.toggle('addrs', this.checked); });
-  if (BUILDER) {
-    $('builder').hidden = false;
-    document.querySelectorAll('.builder button[data-as]').forEach(function (b) { b.addEventListener('click', function () { VIEWAS = +b.getAttribute('data-as'); render(); }); });
-    $('asMe').addEventListener('click', function () { VIEWAS = null; render(); });
-    $('swAll').checked = SHOWALL;
-    $('swAll').addEventListener('change', function () { SHOWALL = this.checked; render(); });
-  }
+  /* the views are always wired; render() shows them only where viewsShown() says, and follows the site's Builder switch */
+  document.querySelectorAll('.builder button[data-as]').forEach(function (b) { b.addEventListener('click', function () { VIEWAS = +b.getAttribute('data-as'); render(); }); });
+  $('asMe').addEventListener('click', function () { VIEWAS = null; render(); });
+  $('swAll').checked = SHOWALL;
+  $('swAll').addEventListener('change', function () { SHOWALL = this.checked; render(); });
+  window.addEventListener('site:builder', function () { render(); });
   if (PREVIEW) { $('previewNote').hidden = false; $('threadsNote').textContent = 'Read live on the page once it is up: the threads that carry the plex, thread:171 first.'; }
   /* the words switch (theme.js window.siteWords; function:plex 8): fewer words at plex 0 and 1, all from plex 2, the
      person's own choice winning and kept for every page made for it */
