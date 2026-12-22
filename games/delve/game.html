@@ -3226,7 +3226,8 @@ var Sound = (function () {
      there should be a max of 12 because of timing/lag issues', verbatim at pool:across-patches 12; thread:231), the first
      half of the core he asked for next (pool:across-patches 13): characters that come and go in a keep that plays on.
      keel's world, drawing and touch stand as he built them, but for the lines scripts/build-delve.mjs names and the few
-     acts this layer gives a world of many (arrows picked up by every rogue, a climb out by one character, not a party).
+     acts this layer gives a world of many (arrows picked up by every rogue, a climb out by one character, not a party,
+     and since 22 Dec 2026 a blow or a shot landing on whatever body is in its way, a character as a foe: EVERY BODY below).
      THE WAY IN is the site's lobby (games/lobby.js): ONLINE (Play online, above keel's own choice of party), INVITE (the
      link, a friend's code, who is here, each player on the kind of character they tapped: fighter, rogue or mage, as many
      of a kind as like), PLAY (Delve starts the delve on every phone at once). THE WORLD is the lobby's Join: the open keeps,
@@ -3264,6 +3265,80 @@ var Sound = (function () {
       this.heroes.forEach(function (r) {
         if (r.cls !== 'rogue' || !self.standing(r)) return;
         self.arrows = self.arrows.filter(function (a) { if (Math.hypot(a.x - r.x, a.y - r.y) < 0.6) { r.quiver++; self.snd('tick', a.x, a.y); return false; } return true; });
+      });
+    };
+    /* EVERY BODY (David, 22 Dec 2026: 'Can characters hurt each other? They need to for the world, maybe even for local …
+       We don't want extra rules. We just need to ensure the basic engine is valid for all characters'). keel's blow and
+       keel's shot looked for foes alone, his party being one player's. Across phones a swing, a lunge, an arrow and a
+       missile land on whatever body is in their way, a character as a foe, and never on the one who made them: keel's own
+       heroStrike and shotsTick, with every standing character but the striker among the bodies. A friend's blow meets
+       the dodge, the shield, the parry and the ward as a foe's does; a character struck down falls as to a foe, and a
+       draught brings them round. One phone alone stays keel's game as he made it. */
+    var STRIKE = World.prototype.heroStrike, SHOTS = World.prototype.shotsTick, dist = World.util.dist;
+    function bodies(w, by) {   // the foes alive and the characters standing, but the striker
+      var out = [], i;
+      for (i = 0; i < w.foes.length; i++) if (!w.foes[i].dead) out.push(w.foes[i]);
+      for (i = 0; i < w.heroes.length; i++) if (w.heroes[i].id !== by && w.standing(w.heroes[i])) out.push(w.heroes[i]);
+      return out;
+    }
+    World.prototype.heroStrike = function (h, a) {
+      if (!roundOn()) return STRIKE.call(this, h, a);
+      var w = this.weaponOf(h), all = bodies(this, h.id), best = null, bestS = 1e9;
+      for (var i = 0; i < all.length; i++) {
+        var f = all[i], d = dist(h, f), reach = h.r + f.r + w.reach + (a.lunge ? 0.15 : 0);
+        if (d > reach) continue;
+        var off = Math.abs(angDiff(h.face, Math.atan2(f.y - h.y, f.x - h.x)));
+        if (off > w.arc / 2 + 0.15) continue;
+        var s = d + off * 0.5 - (f.id === a.target ? 2 : 0);
+        if (s < bestS) { bestS = s; best = f; }
+      }
+      this.fx('slash', { x: h.x, y: h.y, a: h.face, r: h.r + w.reach, arc: w.arc, by: h.id });
+      if (!best) { this.word(h.x + Math.cos(h.face) * 0.8, h.y + Math.sin(h.face) * 0.8, 'Miss', '#9a9a9a'); return; }
+      this.applyHit(h, best, w, { melee: true, charge: a.charge || 1, from: Math.atan2(h.y - best.y, h.x - best.x) });
+    };
+    World.prototype.shotsTick = function (dt) {
+      if (!roundOn()) return SHOTS.call(this, dt);
+      var self = this, WP = DATA.WEAPONS;
+      this.shots = this.shots.filter(function (s) {
+        var steps = 3, sdt = dt / steps;
+        for (var k = 0; k < steps; k++) {
+          if (s.k === 'missile') {
+            var tg = self.byId(s.target);
+            if (!tg || tg.dead || tg.down || tg.out) { tg = self.aimAssist({ x: s.x, y: s.y }, Math.atan2(s.vy, s.vx), 0.5, 6); s.target = tg ? tg.id : null; }
+            if (tg) {
+              var want = Math.atan2(tg.y - s.y, tg.x - s.x), cur = Math.atan2(s.vy, s.vx), sp = Math.hypot(s.vx, s.vy);
+              var d = angDiff(cur, want), turn = 7 * sdt;
+              cur += Math.abs(d) < turn ? d : Math.sign(d) * turn;
+              s.vx = Math.cos(cur) * sp; s.vy = Math.sin(cur) * sp;
+            }
+          }
+          var nx = s.x + s.vx * sdt, ny = s.y + s.vy * sdt;
+          if (self.opaque(Math.floor(nx), Math.floor(ny))) {
+            if (s.k === 'arrow' && self.rand() < 0.65) {
+              var bx = s.x - s.vx * sdt, by = s.y - s.vy * sdt;
+              if (!self.tile(Math.floor(bx), Math.floor(by)).solid) self.arrows.push({ x: bx, y: by, a: Math.atan2(s.vy, s.vx) });
+            }
+            self.fx(s.k === 'arrow' ? 'thud' : 'fizz', { x: s.x, y: s.y });
+            self.snd(s.k === 'arrow' ? 'thud' : 'fizz', s.x, s.y);
+            return false;
+          }
+          s.x = nx; s.y = ny;
+          var all = bodies(self, s.by);
+          for (var i = 0; i < all.length; i++) {
+            var f = all[i];
+            if (Math.hypot(f.x - s.x, f.y - s.y) < f.r + 0.06) {
+              var att = self.hero(s.by) || (f.side === 'hero' ? { x: s.x, y: s.y } : null);   // a shield's spark wants where the shot came from
+              self.applyHit(att, f, s.k === 'arrow' ? WP.bow : WP.missile, { ranged: true, arrow: s.k === 'arrow', magic: s.k === 'missile', from: Math.atan2(-s.vy, -s.vx) });
+              return false;
+            }
+          }
+          s.life -= sdt;
+          if (s.life <= 0) {
+            if (s.k === 'arrow' && !self.tile(Math.floor(s.x), Math.floor(s.y)).solid) self.arrows.push({ x: s.x, y: s.y, a: Math.atan2(s.vy, s.vx) });
+            return false;
+          }
+        }
+        return true;
       });
     };
     var COSMETIC = { snd: 1, word: 1, num: 1, fx: 1, msg: 1 };
@@ -3514,7 +3589,7 @@ var Sound = (function () {
         var h0 = w.hero(w.sel);
         if (h0) { view.cam.x = h0.x; view.cam.y = h0.y; view.cam.focus = 0.7; w.crumbs = [{ x: h0.x, y: h0.y }]; }
         view.cam.free = !mine;
-        tipQueue = mine ? ['You are a ' + heroName(mine[2]).toLowerCase() + ', with a torch lit. Drag to move; drag far to run.'].concat(TIPS[mine[2]] || []) : ['You are watching. Drag the map to look around.'];
+        tipQueue = mine ? ['You are a ' + heroName(mine[2]).toLowerCase() + ', with a torch lit. Drag to move; drag far to run.', 'A blow or a shot hits whoever is in its way, friends too.'].concat(TIPS[mine[2]] || []) : ['You are watching. Drag the map to look around.'];
       }
       var none = !mine || RD.mineEnded;
       $('#stance').hidden = none; $('#packBtn').hidden = none; $('#follow').hidden = true;
