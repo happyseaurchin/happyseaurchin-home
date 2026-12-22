@@ -256,8 +256,12 @@ async function checkOne(p) {
     : liveWords(p, yes, c.plug.sha256, kept);
   await answer(p, 'CHECKED — ' + p.game + ', sha256 ' + c.plug.sha256 + ', by the plug\'s checker: ' + tally(c) + '. ' + how);
   say('  checked: ' + tally(c));
-  if (!here) await tellMaker(p, p.game + ' passed the plug\'s checks (pool:arcade ' + p.at + '). ' + liveWords(p, yes, c.plug.sha256, kept));
-  if (!here && KEY && !downIn(th, c.plug.sha256) && (await yesFrom(p, c.plug.sha256))) toList.push(Object.assign({}, p, { sha: c.plug.sha256, checks: c }));
+  /* a YES may stand before the check: this run then puts the version live, so its maker is told so, never asked again */
+  const ready = !here && KEY && !downIn(th, c.plug.sha256) && (await yesFrom(p, c.plug.sha256));
+  if (!here) await tellMaker(p, p.game + ' passed the plug\'s checks (pool:arcade ' + p.at + '). ' + (ready
+    ? 'Your YES to this version stands, so it goes on the shelf in this same run: the LIVE line beneath it says where it plays.'
+    : liveWords(p, yes, c.plug.sha256, kept)));
+  if (ready) toList.push(Object.assign({}, p, { sha: c.plug.sha256, checks: c }));
 }
 async function listOne(p) {
   say('· putting ' + p.game + ' on the shelf, at ' + p.by + '\'s YES');
