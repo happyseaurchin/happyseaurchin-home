@@ -56,10 +56,10 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <body>
 <canvas id="cv" aria-label="The board"></canvas>
 <div id="hud"><div class="bar"><span id="turnDot"></span><span id="turnTxt"></span><span id="clock" aria-label="Time left in the round"></span></div><div id="tbar"><i></i></div><div id="legend"></div><div id="said" aria-live="polite"></div></div>
-<div id="tools"><button class="go" id="pass">Pass</button><button class="alt" id="worldBtn" hidden>World</button><button class="alt" id="leave">Leave</button></div>
+<div id="tools"><button class="go" id="pass">Pass</button><button class="alt" id="worldBtn" hidden>World</button><button class="alt" id="flagBtn" title="Flag: fantastic, a problem, or a question">Flag</button><button class="alt" id="leave">Leave</button></div>
 <div id="front"><h1>Go</h1><p>Many colours, one board, everyone at once.</p><div id="slot"></div><details id="how" data-words-part><summary>How to play</summary><p>Everyone plays at once, in rounds. In a round, tap a point to mark it and tap it again to play there: once played it stays, and the others see only a tick by your colour, never where. When the round's time is up, or everyone has played, the stones go down one by one in the order they were played. Two on one point: the quicker takes it and the other is lost for that round. A stone takes any group of another colour it leaves with no empty point beside it; a stone left with none itself is lost; and no stone may bring back a board that stood before. Play nothing, or press Pass, and you pass the round. The people of one colour see each other's marks and stones, faint, with their initials. Two rounds in a row with no stone end the game, and the colour holding the most of the board wins: its stones, and the empty points only it surrounds; colours level at the top share the win.</p><p>Play online is a game of your own with friends by its link: a board of 9, 13 or 19, and 10 or 5 seconds a round. Cups are one against one: a knockout on the cup's day, each match on a board of 9 at 10 seconds a round for the cup's match time, the count deciding, a draw played again. The world is the open boards, 19 across, where anyone drops in: a group of friends goes in as one colour and each of them places a stone a round, a newcomer takes a colour at the next round, a full board opens the next beside it, and every game there counts on the day's board. A game of your own, and one phone against the computer's colours, are practice.</p></details></div>
 <div class="sheet" id="local"><h2>One phone</h2><p>You against the computer, in rounds.</p><div class="row"><button class="alt" id="lSize"></button><button class="alt" id="lCols"></button><button class="alt" id="lTime"></button></div><div class="row"><button class="go" id="lGo">Play</button><button class="alt" id="lBack">Back</button></div></div>
-<div class="sheet" id="end"><h2 id="endHead"></h2><p id="endLine"></p><div id="endBoard"></div><div class="row"><button class="go" id="again">Again</button><button class="alt" id="players">Players</button></div></div>
+<div class="sheet" id="end"><h2 id="endHead"></h2><p id="endLine"></p><div id="endBoard"></div><div class="row"><button class="go" id="again">Again</button><button class="alt" id="players">Players</button><button class="alt" id="flagEnd" title="Flag: fantastic, a problem, or a question">Flag</button></div></div>
 <div class="sheet" id="map"><h2>The world</h2><p id="mapLine"></p><div id="mapBox"></div><div class="row"><button class="alt" id="mapBack">Back to the board</button></div></div>
 <script src="https://beach.happyseaurchin.com/button/voice.js"></script>
 <script src="https://beach.happyseaurchin.com/button/game.js" data-game="go"></script>
@@ -67,10 +67,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <script src="/games/lobby.js"></script>
 <script src="/games/cup.js"></script>
 <script src="/games/patchwork.js"></script>
+<script src="/games/flag.js" data-game="go" data-button="none"></script>
 <script>
 (function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); };
+  var LASTPB = null;   /* a guest's last sight of a round's board before its stones went down, kept for a flag */
   var room = function () { return window.beachRoom || null; };
   var COLOURS = 8, MAX = 8, WORLD_SIZE = 19, WORLD_RT = 10, HEART = 1000, QUIET = 5, TICK = 100, REGRACE = 3000;
   /* the colours, each with a mark of its own so no colour is told by its hue alone */
@@ -302,6 +304,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
     var w = { n: s.s, b: String(s.b).split('').map(Number), cols: s.c.map(function (c) { return { k: c[0], name: c[1], ids: c[2] ? String(c[2]).split(' ') : [], ai: !!c[3], caps: c[4], key: c[5] }; }),
       v: s.v, r: s.r, rs: s.rs, re: s.re, rl: s.rl, cm: {}, mk: {}, plan: {}, q: 0, quiet: s.qt || 0, hist: {}, hl: s.h ? String(s.h).split('.') : [], rv: s.rv || null, over: s.o || null, open: !!s.op, said: s.d || '', dn: s.dn || {} };
     w.hl.forEach(function (h) { w.hist[h] = 1; });
+    if (w.rv && w.rv.pb) LASTPB = { r: w.rv.r, pb: w.rv.pb };
     return w;
   }
   function doneOf(w) { if (w.dn) return w.dn; var o = {}; Object.keys(w.cm).forEach(function (id) { o[id] = [w.cm[id].t, w.cm[id].k]; }); return o; }
@@ -855,6 +858,19 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
     if (which === 'play') layout();
     dirty = true;
   }
+  /* THE FLAG (games/flag.js, 22 December 2026): Flag in the play bar and on the end sheet opens it. A flag names the last
+     round that went down, or the count, and keeps that round as the host settled it, to be played again: the board before
+     and after, every stone in the order it went down with its moment and what became of it, the colours, the boards seen */
+  function flagMoment() {
+    var w = RD && (RD.world || RD.view), name = lobby ? String(lobby.name() || '') : '';
+    if (!w) return { name: name };
+    var rv = w.rv, pb = rv && rv.pb ? rv.pb : (rv && LASTPB && LASTPB.r === rv.r ? LASTPB.pb : '');
+    var label = w.over ? 'the count' : rv ? 'round ' + rv.r : 'round ' + (w.r || 1) + ', before any stone went down';
+    return { label: label, said: w.said || '', name: name, record: { v: 3, n: w.n, r: rv ? rv.r : 0, pb: pb, pa: w.b && w.b.join ? w.b.join('') : String(w.b || ''),
+      s: rv ? rv.s : [], cols: (w.cols || []).map(function (c) { return [c.k, c.name]; }), hl: (w.hl || []).slice(-300), top: w.over ? w.over.top : null, local: !!(RD && RD.local) } };
+  }
+  if (window.GameFlag) window.GameFlag.moment = flagMoment;
+  ['#flagBtn', '#flagEnd'].forEach(function (id) { var b = $(id); if (b) b.addEventListener('click', function () { if (window.GameFlag) window.GameFlag.open(); else say('The flag did not load.'); }); });
   $('#again').addEventListener('click', function () { if (RD && RD.local) { startLocal(); return; } toLobby(); if (lobby) lobby.play(); });
   $('#players').addEventListener('click', function () { if (RD && RD.local) { RD.done = true; show('front'); return; } toLobby(); });
 

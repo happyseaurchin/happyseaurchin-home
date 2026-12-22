@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flags · happyseaurchin</title>
+<meta name="description" content="What players flagged in a game: fantastic, a problem, or a question, each in their own words, kept in the game's room on the beach.">
+<link rel="canonical" href="https://happyseaurchin.com/flags">
+<link rel="icon" href="/assets/torus.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Space+Mono:wght@400;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
+<script src="/theme.js"></script>
+<style>
+  /* FLAGS (22 Dec 2026, lane octopus-carry.1, at David's word: 'fantastic, problem, query, the 3 options … minimal …
+     something that already fits … for any game'): a game's flags, read from its room on the beach. A flag is one line a
+     player keeps there through games/flag.js, opening with FANTASTIC, PROBLEM or QUERY, then their own words and the
+     moment of play it is about; where the game gave one, the moment's record stands at the line's 7. The page only
+     reads: the games from the shelf (games/list.json), each game's room straight from the beach. */
+  body{background:var(--abyss);color:var(--foam);font-family:var(--body);margin:0}
+  .wrap{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+  .kick{font:700 12px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--vapour);margin:0 0 10px}
+  h1{font:800 44px/1 var(--display);margin:0 0 10px;letter-spacing:-.01em}
+  .lede{font-size:19px;line-height:1.45;color:var(--vapour);margin:0 0 22px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+  .chips button{appearance:none;border:1px solid var(--line);background:rgba(var(--wash-rgb),.04);color:var(--foam);border-radius:999px;padding:8px 14px;font:600 14px/1 var(--body);cursor:pointer}
+  .chips button[aria-pressed="true"]{background:var(--liquid);border-color:var(--liquid);color:var(--abyss)}
+  .chips.words button{font:700 12.5px/1 var(--mono);letter-spacing:.08em}
+  .state{color:var(--vapour);font-size:16px;margin:16px 0}
+  ol.flags{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
+  .flag{border:1px solid var(--line);background:rgba(var(--wash-rgb),.04);border-radius:14px;padding:14px 16px}
+  .flag .w{display:inline-block;font:700 12px/1 var(--mono);letter-spacing:.1em;padding:6px 9px;border-radius:999px;margin:0 8px 6px 0;vertical-align:middle}
+  .w.FANTASTIC{background:rgba(127,203,134,.18);color:var(--bud)}
+  .w.PROBLEM{background:rgba(255,107,87,.16);color:#e8604c}
+  .w.QUERY{background:rgba(var(--liquid-rgb),.16);color:var(--liquid)}
+  .flag .t{font-size:18px;line-height:1.45;margin:0}
+  .flag .t.none{color:var(--vapour);font-style:italic}
+  .flag .m{font:400 13px/1.4 var(--mono);color:var(--vapour);margin:8px 0 0}
+  .flag details{margin:10px 0 0}
+  .flag summary{cursor:pointer;font:600 14px/1.3 var(--body);color:var(--vapour)}
+  .flag .said{margin:8px 0 0;font-size:16px}
+  .flag .copy{appearance:none;border:1px solid var(--line);background:transparent;color:var(--foam);border-radius:999px;padding:7px 12px;font:600 13px/1 var(--body);cursor:pointer;margin:8px 0 0}
+  .how{margin:34px 0 0;padding:16px 0 0;border-top:1px solid var(--line);color:var(--vapour);font-size:16px;line-height:1.5}
+  .how code{font:400 13.5px/1.5 var(--mono);color:var(--foam);background:rgba(var(--wash-rgb),.06);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+  a{color:var(--liquid)}
+</style>
+</head>
+<body>
+<main class="wrap">
+<p class="kick">happyseaurchin.com · games</p>
+<h1>Flags</h1>
+<p class="lede">What players flagged in a game, in their own words: fantastic, a problem, or a question. Each is kept in the game's room on the beach.</p>
+<div class="chips" id="games" role="group" aria-label="Which game"></div>
+<div class="chips words" id="words" role="group" aria-label="Which word" hidden></div>
+<p class="state" id="state" aria-live="polite">Reading the shelf…</p>
+<ol class="flags" id="list"></ol>
+<p class="how" data-words-part>A game takes the flag if its makers want it, with one tag beside the plug's: <code>&lt;script src="/games/flag.js" data-game="&lt;game&gt;"&gt;&lt;/script&gt;</code>. A small ⚑ then stands in a corner of the page, or the game draws its own button and calls <code>GameFlag.open()</code>; it may say what moment of play a flag is about. The flag asks no key, touches nothing of the game's play and writes only its one line, in the room the game already keeps.</p>
+</main>
+<script>
+/* the flags of one game: its room read straight from the beach, the lines opening with one of the three words */
+(function () {
+  'use strict';
+  var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
+  var WORDS = ['FANTASTIC', 'PROBLEM', 'QUERY'];
+  var $ = function (id) { return document.getElementById(id); };
+  var GAMES = [], GAME = '', FLAGS = [], ONLY = '';
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function slug(s) { s = String(s || '').trim().toLowerCase(); return /^[a-z0-9][a-z0-9-]{0,63}$/.test(s) ? s : ''; }
+  /* a room's lines, wherever its slots have nested: a line is a node with its words at _ and its time at 3 */
+  function isLine(n) { return !!n && typeof n === 'object' && typeof n._ === 'string' && typeof n['3'] === 'string' && /^\d{4}-\d\d-\d\dT/.test(n['3']); }
+  function lines(n, out) {
+    out = out || [];
+    if (!n || typeof n !== 'object') return out;
+    if (isLine(n)) { out.push(n); return out; }
+    if (n._ && typeof n._ === 'object') lines(n._, out);
+    for (var d = 1; d <= 9; d++) if (n[d] && typeof n[d] === 'object') lines(n[d], out);
+    return out;
+  }
+  function flagOf(e) {
+    var m = /^(FANTASTIC|PROBLEM|QUERY)\b\s*(?:[—–-]\s*)?([\s\S]*)$/.exec(e._.trim());
+    if (!m) return null;
+    var rest = m[2].trim(), rec = null, label = '';
+    if (typeof e['7'] === 'string') { try { rec = JSON.parse(e['7']); } catch (x) { rec = null; } }
+    if (rec && rec.label) { label = String(rec.label); var tail = ' · ' + label; if (rest.slice(-tail.length) === tail) rest = rest.slice(0, -tail.length); else if (rest === '· ' + label || rest === label) rest = ''; }
+    rest = rest.replace(/^·\s*/, '').trim();
+    return { word: m[1], words: rest, label: label, said: rec && rec.said ? String(rec.said) : '', record: typeof e['7'] === 'string' ? e['7'] : '', hasRecord: !!(rec && rec.record),
+      who: String(e['1'] || '').replace(/,\s*a (visitor|player)\s*$/i, '').trim() || 'a visitor', when: e['3'] };
+  }
+  function whenOf(iso) {
+    var d = new Date(iso); if (isNaN(d)) return '';
+    return d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+  function drawGames() {
+    $('games').innerHTML = GAMES.map(function (g) { return '<button type="button" data-g="' + esc(g.game) + '" aria-pressed="' + (g.game === GAME) + '">' + esc(g.title || g.game) + '</button>'; }).join('');
+    Array.prototype.forEach.call($('games').querySelectorAll('button'), function (b) { b.addEventListener('click', function () { choose(b.getAttribute('data-g')); }); });
+  }
+  function drawWords() {
+    var n = { '': FLAGS.length };
+    WORDS.forEach(function (w) { n[w] = FLAGS.filter(function (f) { return f.word === w; }).length; });
+    $('words').hidden = !FLAGS.length;
+    $('words').innerHTML = [''].concat(WORDS).map(function (w) { return '<button type="button" data-w="' + w + '" aria-pressed="' + (w === ONLY) + '">' + (w || 'ALL') + ' ' + n[w] + '</button>'; }).join('');
+    Array.prototype.forEach.call($('words').querySelectorAll('button'), function (b) { b.addEventListener('click', function () { ONLY = b.getAttribute('data-w'); drawWords(); drawList(); }); });
+  }
+  function drawList() {
+    var shown = FLAGS.filter(function (f) { return !ONLY || f.word === ONLY; });
+    $('list').innerHTML = shown.map(function (f, i) {
+      var meta = [f.label, f.who, whenOf(f.when)].filter(Boolean).map(esc).join(' · ');
+      var moment = (f.said || f.hasRecord) ? '<details><summary>The moment</summary>' + (f.said ? '<p class="said">' + esc(f.said) + '</p>' : '') +
+        (f.hasRecord ? '<button type="button" class="copy" data-i="' + i + '">Copy the record, to see it again</button>' : '') + '</details>' : '';
+      return '<li class="flag"><span class="w ' + f.word + '">' + f.word + '</span>' + (f.words ? '<p class="t">' + esc(f.words) + '</p>' : '<p class="t none">no words</p>') + '<p class="m">' + meta + '</p>' + moment + '</li>';
+    }).join('');
+    Array.prototype.forEach.call($('list').querySelectorAll('.copy'), function (b) {
+      b.addEventListener('click', function () {
+        var f = shown[+b.getAttribute('data-i')];
+        var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy the record, to see it again'; }, 1600); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(f.record).then(done, function () { b.textContent = 'Not copied'; });
+      });
+    });
+  }
+  function choose(g) {
+    GAME = slug(g); ONLY = '';
+    var u = new URL(location.href); u.searchParams.set('game', GAME); history.replaceState(null, '', u);
+    drawGames();
+    var G = GAMES.filter(function (x) { return x.game === GAME; })[0];
+    var room = G && /^pool:/.test(G.room || '') ? G.room : 'pool:' + GAME;
+    $('state').textContent = 'Reading ' + room + '…'; $('list').innerHTML = ''; $('words').hidden = true;
+    fetch(BEACH + '?block=' + encodeURIComponent(room), { headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(function (r) { if (r.status === 404) return null; if (!r.ok) throw new Error('the beach answered ' + r.status); return r.json(); })
+      .then(function (b) {
+        if (g !== GAME && slug(g) !== GAME) return;
+        FLAGS = lines(b).map(flagOf).filter(Boolean).sort(function (a, c) { return String(c.when).localeCompare(String(a.when)); });
+        var t = (G && G.title) || GAME;
+        $('state').textContent = FLAGS.length ? t + ': ' + FLAGS.length + (FLAGS.length === 1 ? ' flag' : ' flags') + ', newest first, from ' + room + '.' : 'No flags yet for ' + t + '.';
+        drawWords(); drawList();
+      })
+      .catch(function (e) { $('state').textContent = 'The room did not answer: ' + ((e && e.message) || e) + '.'; });
+  }
+  fetch('/games/list.json', { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (list) {
+    GAMES = (Array.isArray(list) ? list : (list && list.games) || []).filter(function (g) { return g && slug(g.game); })
+      .map(function (g) { return { game: g.game, title: g.title, room: g.room }; })
+      .sort(function (a, b) { return String(a.title || a.game).localeCompare(String(b.title || b.game)); });
+    var want = slug(new URL(location.href).searchParams.get('game'));
+    if (want && !GAMES.some(function (g) { return g.game === want; })) GAMES.push({ game: want, title: want, room: 'pool:' + want });
+    if (want) choose(want); else { drawGames(); $('state').textContent = 'Choose a game to read its flags.'; }
+  }, function () { $('state').textContent = 'The shelf did not load.'; });
+})();
+</script>
+</body>
+</html>
