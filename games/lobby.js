@@ -777,6 +777,10 @@
     }
     function dropInNow() {
       if (WITH_AT_LOAD) {   // the room plug keeps the address's own code: an open game is reached by opening the address afresh
+        /* the gate already passed here (a group on any one of its players' tickets, while they were still together) is
+           not asked again on the other side of the reload, where this phone stands alone (22 Dec 2026, lane
+           delve-patches.1: a friend who came by the link was asked a ticket of their own) */
+        store(K + 'passed', String(Date.now()));
         var url = ''; try { var u = new URL(R().link('x')); u.searchParams.delete('with'); u.searchParams.set('join', '1'); url = u.toString(); } catch (e) { url = ''; }
         if (url) { var moved = false; try { window.top.location.href = url; moved = true; } catch (e) { moved = false; } if (!moved) { try { var me = new URL(location.href); me.searchParams.delete('with'); me.searchParams.set('join', '1'); location.href = me.toString(); } catch (e) { /* stays */ } } return Promise.resolve(true); }
       }
@@ -1149,7 +1153,7 @@
     if (cfg.auto !== false) {
       var w = codeOf(QS.get('with'));
       if (w) setTimeout(function () { online(w); }, 0);
-      else if (QS.get('join') === '1') setTimeout(function () { dropIn(); }, 0);
+      else if (QS.get('join') === '1') setTimeout(function () { var p = +(store(K + 'passed') || 0); store(K + 'passed', null); if (Date.now() - p < 60000) dropInNow(); else dropIn(); }, 0);
     }
     return lobby;
   }
