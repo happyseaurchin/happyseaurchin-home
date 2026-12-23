@@ -16,8 +16,9 @@
  * changes, each asserted to apply once, then the bridge line every hosted game carries (plug-host.mjs); writes its
  * frame, games/delve/index.html, with its still for the large link card; and sets its line in games/list.json. The page
  * loads no font from outside, so none is carried inline. THE CHANGES, keel's drawing and touch touched nowhere:
- *   (1) the beach's tags (the voice, the plug and the room plug, each data-game="delve") and the site's lobby
- *       (/games/lobby.js), before the page's own script;
+ *   (1) the beach's tags (the voice, the plug and the room plug, each data-game="delve"), the site's lobby
+ *       (/games/lobby.js) and the crossing (/games/crossing.js, the world's places and the hand at a door, lane
+ *       delve-patches.1, 23 Dec 2026), before the page's own script;
  *   (2) a hero another phone holds is that player's own: keel's follower thinking (follow the leader, fight back, guard)
  *       is for the heroes nobody is leading, as on one phone it is for the two you are not;
  *   (3) and (4) the leader's quicker swing and recovery are every led hero's, not only the one this phone leads;
@@ -31,8 +32,8 @@
  *   (12) the menu across phones: no restart, and its last line ends the delve (the host) or leaves it (anyone else);
  *   (13) scripts/delve-together.js inside the page's own script, after everything it drives is made and before the
  *       page first draws: the site's lobby, a character each and up to twelve in a keep (lane delve-patches.1, 22 Dec
- *       2026: the open keeps behind the ticket, whoever arrives coming down the stair, the host handed on), the host's
- *       world out and everyone's orders in.
+ *       2026: whoever arrives coming down the stair, the host handed on; 23 Dec 2026: the world an endless level of
+ *       keeps joined by doors, behind the ticket), the host's world out and everyone's orders in.
  * Prints each file's sha256; nothing is written unless every change applies once. */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -46,11 +47,12 @@ const VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
 const PLUG = 'https://beach.happyseaurchin.com/button/game.js';
 const ROOM = 'https://beach.happyseaurchin.com/button/room.js';   // the room plug: phones introduced, then phone to phone
 const LOBBY = '/games/lobby.js';   // online, invite, play (games-lobby-js.md), loaded as /games/world.js is
+const CROSSING = '/games/crossing.js';   // the world's places, its register and the hand at a door (games-crossing-js.md)
 const GAME = 'delve', LANE = 'delve.1';
 const WORD = 'Please upload this game to the beach … put it on arcade, and then can you plug it into the beach so that it\'s multiplayer is enabled';
 const META = {
   title: 'Delve', sha: 'bcc089c8f8772fee1d280c4047b9634da2788cfa1496a2f55064220cb67039f8', bytes: 186593,
-  what: 'Delve: a torch, a small party and the Sunken Keep. Drag a fighter, a rogue and a mage through a dungeon lit only where a flame reaches; strike, parry and flick; fill your packs and climb out with what you carry. Alone, with friends, or in the open keeps, a character each on your own phones, up to twelve in a keep. happyseaurchin\'s game, built by keel.'
+  what: 'Delve: a torch, a small party and the Sunken Keep. Drag a fighter, a rogue and a mage through a dungeon lit only where a flame reaches; strike, parry and flick; fill your packs and climb out with what you carry. Alone, with friends, or in the world, an endless level of keeps joined by doors, a character each on your own phones, up to twelve in a keep. happyseaurchin\'s game, built by keel.'
 };
 
 const args = process.argv.slice(2);
@@ -79,10 +81,11 @@ const TAGS = `<script src="${VOICE}"></script>
 <script src="${PLUG}" data-game="${GAME}"></script>
 <script src="${ROOM}" data-game="${GAME}"></script>
 <script src="${LOBBY}"></script>
+<script src="${CROSSING}"></script>
 `;
 const NOTE = '   /* across phones (lane delve.1) */';
 const CHANGES = [
-  ['the beach\'s tags and the lobby, before the page\'s own script',
+  ['the beach\'s tags, the lobby and the crossing, before the page\'s own script',
     '<script>\n// data.js — what the dungeon is made of', TAGS + '<script>\n// data.js — what the dungeon is made of'],
   ['a hero another phone holds is that player\'s own',
     '    if (h !== lead) this.followerThink(h, dt, lead);',
