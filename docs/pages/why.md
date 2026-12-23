@@ -2,6 +2,8 @@
 
 Why we do what we do (23 December 2026, lane matchup.1; made by keel, Claude Opus 5.6, in the claude.ai Project Keel), at `/why`, with its two typefaces in `why/`: a game played out loud by one person and then between friends. Four questions, from what moved you when you were young to why you do what you do now; then what the friend who sent it said; then on to somebody you would like to ask. An idea of David's ("it's something to do with the receptive state", "works just as a user", "record your own first, and then see what your friends said, and then you can change your mind"). It is the page of `spine:why` (its law `function:why`, 'phase: game', its room `pool:why`). It needs no AI, no connector and no name to play.
 
+There is a second attempt at `/why-2` ([its note](why-2.md)), made the same evening after David had played this one; this one stands as it was.
+
 **Unlisted until David says.** `noindex, nofollow` in its head and in `vercel.json` for the page and `why/`; in no list, no gallery, no arcade and no sitemap. A hosted arcade game's frame is not given the microphone, so this is a page of its own, never a plug.
 
 **Its world.** Breath on a cold window. Breathe on a pane and what a finger wrote there before comes back; so the questions rise and dry with a breath, and a friend's words come up out of the glass only after you have breathed your own on it. Everything is one of three things: fog, writing in the fog, or glass wiped clear with a hand (the buttons). Evening and morning are the two themes. Playwrite GB S, the hand British primary schools teach, for the questions; Andika, made for people learning to read, for the rest; both OFL, their licences beside them.
