@@ -9,6 +9,6 @@ import { readFileSync } from 'node:fs';
 import kit from '../couplet.js';
 import { check } from './couplet-vectors.mjs';
 let pass = 0, fail = 0;
-check(kit, JSON.parse(readFileSync(new URL('./couplet-vectors.json', import.meta.url), 'utf8')), (what, ok, note) => { if (ok) pass++; else fail++; console.log(`  ${ok ? '✓' : '✗ FAILED'} ${what}${ok ? '' : '\n      ' + note}`); });
+await check(kit, JSON.parse(readFileSync(new URL('./couplet-vectors.json', import.meta.url), 'utf8')), (what, ok, note) => { if (ok) pass++; else fail++; console.log(`  ${ok ? '✓' : '✗ FAILED'} ${what}${ok ? '' : '\n      ' + note}`); });
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
