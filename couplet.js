@@ -18,7 +18,8 @@
  *     follow(line, readPoint), proved(value, trail, counted)
  *   A HAND'S OWN, once it has unlocked: unlock(name, key, word), hand(), mine(), talk(them), say(them, words, share),
  *     organic(them, yes), value(line, worth), passOn(line, them, note), openDocument(thing), forget()
- *   ONE PANEL for any page: panel(el, { them, name, onChange }) draws one couplet and everything said and done in it.
+ *   ONE PANEL for any page: panel(el, { them, name, onChange }) draws one couplet and everything said and done in it; about()
+ *     is what organic validation means, in drop-downs, wherever a person is asked 'Do you know this person?' (/couplet?about=organic).
  *
  * THE KEY is the one a person's passport uses, given once and kept on this device wrapped (theme.js, siteKeys); it is sent
  * to the beach only as the latch of the person's own blocks. Where their published halves were made from another word, that
@@ -108,7 +109,7 @@
   });
   /* ── The list ── */
   const ORGANIC = 'organic';
-  const organicSaying = (them, day) => `${ORGANIC} — I am a person, and I know ${them}, a person · ${day}`;
+  const organicSaying = (them, day) => `${ORGANIC} validation — I know ${them}, a person · ${day}`;
   /** The couplets a hand's own list names. An entry's line ends 'name · handle · couplet-<pair>', whatever stands before
    *  it; or it names a hand set aside. */
   function heldIn(list) {
@@ -143,7 +144,7 @@
   /* ── Who is counted ── */
   /**
    * Everyone reached from the keeper along couplets both lists name; `organic` keeps only the links both
-   * lists mark organic, and never a hand on the beach's list of agents. Each hand is returned with the one
+   * have validated, and never a hand on the beach's list of agents. Each hand is returned with the one
    * it was reached by, so who answers for whom can be read back. A hand the keeper has set aside is out,
    * and so is whoever hangs only from it.
    */
@@ -424,7 +425,7 @@
     const people = await Promise.all(held.map(async (x) => {
       const [mark, theirs, block] = await Promise.all([markOf(x), read(listOf(x.them)).catch(() => null), read(halfOf(x.them, me)).catch(() => null)]);
       const back = heldIn(theirs).find((y) => y.them === me && !y.aside), lines = block ? linesOf(block) : [];
-      return { them: x.them, name: x.name, agent: agent(x.them), organic: x.organic, theirs: !!(back && back.organic), answered: !!block, fresh: lines.filter((l) => Number(l.slot) > mark).length, last: lines.length ? lines[lines.length - 1].node['3'] : '' };
+      return { them: x.them, name: x.name, agent: agent(x.them), organic: x.organic, said: x.said, theirs: !!(back && back.organic), answered: !!block, fresh: lines.filter((l) => Number(l.slot) > mark).length, last: lines.length ? lines[lines.length - 1].node['3'] : '' };
     }));
     const offers = await Promise.all(halvesIn(all).filter((x) => x.other === me && !held.some((l) => l.them === x.hand)).map(async (x) => {
       const back = heldIn(await read(listOf(x.hand)).catch(() => null)).find((y) => y.them === me && !y.aside);
@@ -446,7 +447,7 @@
     if (held && last && Number(last.slot) > await markOf(held)) await inList(held, '1', { _: await sealed(colourOf(me, them), 'read to ' + last.slot + ' at ' + (last.node['3'] || new Date().toISOString())) }).catch(() => {});
     const valued = new Map(keepsIn(me, await read(valuedOf(me)).catch(() => null)).map((k) => [k.first, k.worth]));
     for (const l of lines) l.worth = valued.get(l.trail ? l.trail.first : l.ref) || 0;
-    return { them, name: held ? held.name : them, agent: said.agents.has(them.toLowerCase()), organic: !!(held && held.organic), theirs: !!(back && back.organic), answered: !!b, opened: !!held, lines };
+    return { them, name: held ? held.name : them, agent: said.agents.has(them.toLowerCase()), organic: !!(held && held.organic), said: (held && held.said) || '', theirs: !!(back && back.organic), answered: !!b, opened: !!held, lines };
   }
 
   /* ── what a hand does ── */
@@ -495,8 +496,9 @@
   }
   async function organic(them, yes) {
     const said = await beachSays(), { me } = own();
-    if (yes && (said.agents.has(them.toLowerCase()) || said.agents.has(me.toLowerCase()))) throw told('An agent’s couplet is not marked organic. It works the same.');
-    await inList(await mySide(them), '2', yes ? organicSaying(them, today()) : 'taken back · ' + today());
+    if (yes && (said.agents.has(them.toLowerCase()) || said.agents.has(me.toLowerCase()))) throw told('Organic validation is between people. A couplet with an agent works the same without it.');
+    const held = await mySide(them);
+    await inList(held, '2', yes ? organicSaying(them, today()) : (held.organic ? 'taken back · ' : 'not validated · ') + today());
   }
   async function value(ref, worth) {
     const { me, key } = own(), t = await trailOf(ref), hands = t ? t.hands.filter((x) => x !== me) : [];
@@ -588,7 +590,19 @@
 
   /* ── THE PANEL: one couplet, drawn in any element ── */
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  /* the mark: a ring in two halves, mine the left and theirs the right, each gold once its hand has said organic; whole and
+  /* ORGANIC VALIDATION, said to a person: one question, and what it means for whoever wants to look closer (David, 23 December
+   * 2026: "Do you know this person? Let's do organic validation … some tap button, and then they can look at it in any detail") */
+  const ABOUT = [
+    ['What does yes mean?', 'That you know them as a real person: you have met, or talked, or know them well enough to say so to others. It doesn’t say that you like them, agree with them, or trust them with anything.'],
+    ['What does it do?', 'It counts the two of you among the people here. When money is shared, or a topic is read for people only, those joined this way are the ones who count, so nobody can invent a crowd. It opens nothing else. A couplet without it is just as private and works the same.'],
+    ['Who can see it?', 'Anyone can see your yes or your no, and the day you gave it. Nobody but the two of you can read what you say to each other.'],
+    ['Can I change my mind?', 'Yes. Tap the ring and take it back; one of you is enough to end it. If you say no you aren’t asked again, and you can still say yes later.'],
+    ['Who counts as a person here?', 'Start from David, who keeps this beach, and follow the yeses: the people he knows, the people they know, and on from there. Each person is known by the one before. Someone who abuses it can be set aside, and so is anyone joined only through them.'],
+    ['What about AI agents?', 'You can have a couplet with an agent, as private as any other. An agent is never asked and never validated, so it isn’t counted among the people.'],
+  ];
+  const about = () => (dress(), '<div class="cpl-about"><p><b>Organic validation</b> is one question, asked of each of you: do you know this person? When both have said yes, the couplet is organic.</p>' +
+    ABOUT.map(([q, a]) => '<details><summary>' + q + '</summary><p>' + a + '</p></details>').join('') + '<p class="more"><a href="/proposal/couplets">the whole design</a></p></div>');
+  /* the mark: a ring in two halves, mine the left and theirs the right, each gold once its hand has said yes; whole and
    * gold, both have; broken, an agent's */
   const ring = (mine, theirs, agent) => dress() || '<svg class="cpl-ringmark" viewBox="0 0 40 40" aria-hidden="true">' + (agent
     ? '<circle cx="20" cy="20" r="16" class="agent"/>'
@@ -615,7 +629,9 @@
   .cpl-lines .acts button{padding:5px 9px;font-size:11px} .cpl .cpl-lines button.dots{padding:0 6px;font-weight:700;letter-spacing:.08em}
   .cpl-pips{display:inline-flex;gap:3px} .cpl .cpl-pips button{padding:0;width:21px;height:27px;border-radius:6px;font-size:10.5px;background:none}
   .cpl .cpl-pips button.on{background:rgba(var(--solid-rgb),.3);border-color:rgba(var(--solid-rgb),.7)}
-  .cpl-ask{flex:none;border:1px solid rgba(var(--solid-rgb),.5);border-radius:12px;padding:11px 13px;margin:0 0 10px;font-size:16px;line-height:1.4} .cpl-ask div{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+  .cpl-ask{flex:none;border:1px solid rgba(var(--solid-rgb),.5);border-radius:12px;padding:11px 13px;margin:0 0 10px;font-size:16px;line-height:1.4} .cpl-ask .acts{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+  .cpl-ask .cpl-about{max-height:44dvh;overflow-y:auto;overscroll-behavior:contain;margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  .cpl-about{font-size:16px;line-height:1.45} .cpl-about p{margin:0 0 9px} .cpl-about details{border-top:1px solid var(--line);padding:9px 0} .cpl-about summary{cursor:pointer;font:700 15.5px/1.3 var(--display)} .cpl-about details p{margin:7px 0 0} .cpl-about .more{margin:10px 0 0;font:12px var(--mono)}
   .cpl-box{flex:none;display:flex;flex-direction:column;gap:8px} .cpl-box .row{display:flex;gap:8px;align-items:flex-end} .cpl-box .row textarea{flex:1}
   .cpl-box .more{display:grid;gap:8px} .cpl-box .more[hidden]{display:none}
   .cpl-note{flex:none;font:12px/1.5 var(--mono);color:var(--solid);margin:8px 0 0;min-height:0} .cpl-note:empty{display:none}
@@ -654,7 +670,7 @@
 
   function panel(el, opts) {
     dress(); el.classList.add('cpl');
-    const them = opts.them; let T = null, asking = false, passing = '', gone = false, busy = false;
+    const them = opts.them; let T = null, asking = false, looking = false, later = false, passing = '', gone = false, busy = false;
     el.innerHTML = '<div class="cpl-top"></div><div class="cpl-askbox"></div><ol class="cpl-lines"><li class="none">opening…</li></ol>' +
       '<form class="cpl-box"><div class="more" hidden><input name="topic" placeholder="a topic, one or two words" aria-label="a topic" autocomplete="off"><input name="thing" placeholder="a link, or a block’s name" aria-label="a link, or a block’s name" autocomplete="off" autocapitalize="none"><textarea name="doc" rows="3" placeholder="or a longer text, kept once and shared by its key" aria-label="a longer text"></textarea></div>' +
       '<div class="row"><button type="button" class="add" title="share a thing" aria-expanded="false">＋</button><textarea name="say" rows="1" aria-label="say something"></textarea><button class="go">say</button></div></form><p class="cpl-note" role="status"></p>';
@@ -671,7 +687,7 @@
     /* one act at a time, in the order they were asked for: what is said while a mark is being made is said after it */
     let turn = Promise.resolve();
     const act = (fn, saying) => (turn = turn.then(async () => { busy = true; note(saying || ''); try { await fn(); note(''); return true; } catch (e) { note(e.message); return false; } finally { busy = false; } }));
-    const state = () => (T.agent ? 'an agent' : T.organic && T.theirs ? 'organic' : T.organic ? 'you say organic, ' + name() + ' not yet' : T.theirs ? name() + ' says organic, you not yet' : 'not marked organic');
+    const state = () => (T.agent ? 'an agent' : T.organic && T.theirs ? 'organic: each of you has validated the other' : T.organic ? 'validated by you, not yet by ' + name() : T.theirs ? name() + ' has validated you' : 'no organic validation yet');
     function lineHtml(l) {
       if (l.text == null) return '<li class="shut' + (l.mine ? ' me' : '') + '">a line that does not open for you</li>';
       const label = l.label, relay = /^for ([^—]{1,60}) — /.exec(l.text), via = l.trail && l.trail.hands.length > 1 ? ' · by way of ' + l.trail.hands.map(esc).join(' › ') : '';
@@ -684,10 +700,11 @@
       return '<li data-ref="' + esc(l.ref) + '"' + (l.mine ? ' class="me"' : '') + '>' + linked(l.text) + '<span class="when">' + esc(when(l.at)) + about + (l.mine || label || relay ? '' : ' <button class="plain dots" data-thank title="what it was worth, or pass it on" aria-label="what it was worth, or pass it on">···</button>') + '</span>' + acts + '</li>';
     }
     function draw() {
-      $('.cpl-top').innerHTML = (T.agent ? ring(false, false, true) : '<button class="ringbtn" title="organic">' + ring(T.organic, T.theirs) + '</button>') + '<span><b>' + esc(name()) + '</b><br><span class="st">' + esc(state()) + '</span></span>';
-      const invited = T.theirs && !T.organic && !T.agent;
-      $('.cpl-askbox').innerHTML = (asking || invited) && !T.agent ? '<div class="cpl-ask">' + (T.organic ? 'Take back your organic mark for ' + esc(name()) + '?<div><button data-organic="no">take it back</button><button class="plain" data-organic="">leave it</button></div>'
-        : 'Are you a person, and do you know ' + esc(name()) + ' as one?<div><button class="gold" data-organic="yes">yes, organic</button><button class="plain" data-organic="">not now</button></div>') + '</div>' : '';
+      $('.cpl-top').innerHTML = (T.agent ? ring(false, false, true) : '<button class="ringbtn" title="organic validation" aria-label="organic validation">' + ring(T.organic, T.theirs) + '</button>') + '<span><b>' + esc(name()) + '</b><br><span class="st">' + esc(state()) + '</span></span>';
+      const invited = T.theirs && !T.said && !later && !T.agent;
+      $('.cpl-askbox').innerHTML = (asking || invited) && !T.agent ? '<div class="cpl-ask">' + (T.organic ? 'Take back your organic validation of ' + esc(name()) + '?<div class="acts"><button data-organic="no">take it back</button><button class="plain" data-organic="">leave it</button>'
+        : 'Do you know ' + esc(name()) + ', as a person?<div class="acts"><button class="gold" data-organic="yes">yes, I know them</button>' + (T.theirs && T.opened ? '<button data-organic="no">no</button>' : '') + '<button class="plain" data-organic="">not now</button>') +
+        '<button class="plain" data-about aria-expanded="' + looking + '">what is organic validation?</button></div>' + (looking ? about() : '') + '</div>' : '';
       const L = $('.cpl-lines'), low = L.scrollHeight - L.scrollTop - L.clientHeight < 60 || !L.dataset.drawn;
       L.innerHTML = T.lines.length ? T.lines.map(lineHtml).join('') : '<li class="none">Nothing said yet.</li>';
       if (T.opened && !T.answered) L.insertAdjacentHTML('beforeend', '<li class="none">' + esc(name()) + ' has not answered yet.</li>');
@@ -699,8 +716,9 @@
     el.addEventListener('click', async (e) => {
       const b = e.target.closest('button'); if (!b || !T) return;
       const li = b.closest('li[data-ref]'), ref = li && li.dataset.ref;
-      if (b.classList.contains('ringbtn')) { asking = !asking; draw(); }
-      else if (b.dataset.organic !== undefined) { asking = false; if (b.dataset.organic) { if (await act(() => organic(them, b.dataset.organic === 'yes'), 'marking…')) await refresh(); } else { T.theirs = T.theirs && T.organic; draw(); } }
+      if (b.classList.contains('ringbtn')) { asking = !asking; looking = false; draw(); }
+      else if (b.dataset.about !== undefined) { looking = !looking; draw(); }
+      else if (b.dataset.organic !== undefined) { asking = looking = false; if (b.dataset.organic) { if (await act(() => organic(them, b.dataset.organic === 'yes'), 'keeping your answer…')) await refresh(); } else { later = true; draw(); } }
       else if (b.dataset.doc) showDocument(b.dataset.doc);
       else if (b.dataset.thank !== undefined) { const l = T.lines.find((x) => x.ref === ref); l.tapped = !l.tapped; draw(); }
       else if (b.dataset.worth) { const l = T.lines.find((x) => x.ref === ref), n = +b.dataset.worth, was = l.worth; l.worth = n; draw(); if (!(await act(() => value(ref, n)))) { l.worth = was; draw(); } }
@@ -737,5 +755,5 @@
   const CSS_escape = (s) => (root.CSS && root.CSS.escape ? root.CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'));
 
   return { LINE_MAX, pairOf, colourOf, halfOf, listOf, valuedOf, lineAt, readLineAddress, otherOf, halvesIn, topicOf, linesOf, labelOf, labelNode, heldIn, organicSaying, countedFrom, keepNode, keepsIn, worthOf, sqOf,
-    saysOf, gather, proved, follow, beachSays, trailOf, network, topics, topic, unlock, hand, forget, mine, talk, say, organic, value, passOn, openDocument, openOld, spelled, keyForm, panel, ring, esc };
+    saysOf, gather, proved, follow, beachSays, trailOf, network, topics, topic, unlock, hand, forget, mine, talk, say, organic, value, passOn, openDocument, openOld, spelled, keyForm, panel, about, ring, esc };
 }));
