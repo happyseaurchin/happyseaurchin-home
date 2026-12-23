@@ -163,9 +163,11 @@
     return out;
   }
   const linkEntry = (mark, ai, day, name, copy) => ({ _: `a link${ai ? ` for ${AN_AI}` : ''} · ${mark} · ${day}`, '1': name, '2': '', '4': copy });
-  /** What each side keeps of the other once a link is opened: the one it reached, with their proof; then the one who sent it. */
-  const reachedSaying = (from, proof, ai, day) => `${ai ? I_AM_AN_AI : `${ORGANIC} validation`} — by ${from}'s link · ${proof} · ${day}`;
-  const sentSaying = (mark, ai, day) => `${ai ? AN_AI : `${ORGANIC} validation`} — opened my link · ${mark} · ${day}`;
+  /** What a link makes of a couplet, as one side says it: organic between two people, and where either is an AI, which. */
+  const joinedAs = (iAmAi, theyAre) => (iAmAi ? I_AM_AN_AI : theyAre ? AN_AI : `${ORGANIC} validation`);
+  /** What each side keeps once a link is opened: the one it reached, with their proof; then the one who sent it. */
+  const reachedSaying = (as, from, proof, day) => `${as} — by ${from}'s link · ${proof} · ${day}`;
+  const sentSaying = (as, mark, day) => `${as} — opened my link · ${mark} · ${day}`;
   /** Whether a hand says of itself that it is an AI: by the link it opened, or by a line of its own. */
   const saysAi = (list) => new RegExp(`"(?:${I_AM_AN_AI} —|${AN_AI} · yes)`).test(JSON.stringify(list ?? ''));
   const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -555,7 +557,7 @@
     const link = linksIn(list).find((x) => x.mark === mark);
     if (!link) return { ok: false, from: l.from, done: '', error: 'That isn’t a link of ' + l.from + '’s, or part of it is missing. Ask for it again.' };
     const [name, want] = await nameUnder(S, link, l.K);
-    return { ok: !link.done, from: l.from, says: pass && typeof pass._ === 'string' ? pass._ : '', name, want: want || '', ai: link.ai, done: link.done,
+    return { ok: !link.done, from: l.from, says: pass && typeof pass._ === 'string' ? pass._ : '', name, want: want || '', ai: link.ai, sender: saysAi(list), done: link.done,
       error: !link.done ? '' : /^taken back/.test(link.done) ? l.from + ' has taken this link back.' : 'This link has been used already (' + link.done + '). If that wasn’t you, tell the person who sent it: somebody else opened it.' };
   }
   async function openLink(l, called) {
@@ -564,8 +566,8 @@
     if (at.done.startsWith('opened by ' + me + ' ·')) return at;
     if (!at.ok) throw told(at.error);
     if (at.want && at.want !== me) throw told('That link is for ' + at.want + ', and you’re here as ' + me + '.');
-    const ai = at.ai || (await beachSays()).agents.has(me.toLowerCase());
-    await inList(await mySide(l.from, called), '2', reachedSaying(l.from, await linkProof(l.K, me, l.from), ai, today()));
+    const { agents } = await beachSays(), as = joinedAs(at.ai || agents.has(me.toLowerCase()), at.sender || agents.has(l.from.toLowerCase()));
+    await inList(await mySide(l.from, called), '2', reachedSaying(as, l.from, await linkProof(l.K, me, l.from), today()));
     return at;
   }
   /* my links still out, each with whoever has opened it, proved by the key it carried and by nothing said here */
@@ -593,8 +595,8 @@
       const wrong = by.length > 1 ? 'Your link to ' + name + ' was opened by ' + by.join(' and ') + ', so it joins neither. Ask ' + name + ' what happened, and send another.'
         : want && want !== x ? 'Your link to ' + name + ' was opened by ' + x + ', not by ' + want + ', so it joins nobody. Ask ' + name + ' what happened, and send another.' : '';
       if (wrong) { await inList(link, '2', 'opened by ' + by.join(' and ') + ', joined to nobody · ' + today()); back.push({ ...it, wrong }); continue; }
-      const ai = link.ai || (await beachSays()).agents.has(x.toLowerCase());
-      await inList(await mySide(x, name), '2', sentSaying(link.mark, ai, today()));
+      const { agents } = await beachSays(), ai = link.ai || agents.has(x.toLowerCase()), held = await mySide(x, name), iAm = agents.has(own().me.toLowerCase()) || saysAi(await myList());
+      await inList(held, '2', sentSaying(joinedAs(iAm, ai), link.mark, today()));
       await inList(link, '2', 'opened by ' + x + ' · ' + today());
       back.push({ ...it, ai, them: x });
     }
