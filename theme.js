@@ -114,7 +114,7 @@
  * passport-latch:<h>, lists-latch:<h>, now-latch:<h>) MOVE onto the voice's own keeping, beach-key:<block> (for
  * the last three passport:<h>, lists:<h> and now:<h>), so a key a page kept is the voice's and the voice's the
  * page's, one copy a block: wrapped where they stood, the voice would read the wrapped text as a key. Every other
- * name a key stood under (here-latch:, journal-latch:, grain-latch:, shell-latch:, the keepers' next-keeper:,
+ * name a key stood under (here-latch:, journal-latch:, grain-latch:, couplet-word:, shell-latch:, the keepers' next-keeper:,
  * morning-keeper: and invite-keeper:, models:key:, gallery:pass, gallery:key, gallery:place-key, group:narrator,
  * clerk-trial:anthropic-key, the presser's own key in the clerk trial, convo:elevenlabs-key, the recorder's own
  * ElevenLabs key at /convo) is
@@ -133,7 +133,7 @@
   var SEAL = 'https://beach.happyseaurchin.com/button/seal.js';
   var ABLE = 'site-keys:able', SPARE = 'beach-spare:';
   var MOVES = /^(next-latch|mirror-latch|passport-latch|lists-latch|now-latch):(.+)$/;
-  var WRAPS = /^(?:here-latch:|journal-latch:|grain-latch:|shell-latch:|next-keeper:|morning-keeper:|invite-keeper:|models:key:).+|^gallery:(?:pass|key|place-key)$|^group:narrator$|^clerk-trial:anthropic-key$|^convo:elevenlabs-key$/;
+  var WRAPS = /^(?:here-latch:|journal-latch:|grain-latch:|couplet-word:|shell-latch:|next-keeper:|morning-keeper:|invite-keeper:|models:key:).+|^gallery:(?:pass|key|place-key)$|^group:narrator$|^clerk-trial:anthropic-key$|^convo:elevenlabs-key$/;
   var MEM = {}, TAB = {}, GONE = {}, READY = null, ABLE_NOW = false, sealP = null;
 
   function store(tab){ try { return tab ? window.sessionStorage : window.localStorage; } catch(e){ return null; } }
