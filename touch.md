@@ -109,7 +109,7 @@ systems that promise connection and produce interruption, feeds that
 simulate presence while removing the person. (The third step takes this
 up fully.) On this substrate, co-presence is structural rather than
 simulated: a mark is presence that persists; a shell is a *who* that other
-minds can walk; a grain is two presences committed to each other. The
+minds can walk; a couplet is two presences with a line of their own. The
 empowerment of acknowledging co-presence — writer, co-author, reader,
 readership — is not garnish on this enterprise. It is the enterprise.
 

@@ -1586,6 +1586,9 @@
   var WORK = [
     ['now',          'now',      'handle'],
     ['here',         'here',     'handle'],
+    /* the private lines this hand holds, one with each person or agent, and the topics above them (David, 2026-12-23:
+     * "the full system set up"); the page finds whoever this device signs as, so it takes no handle in its path */
+    ['couplets',     'couplet',  'bare'],
     ['page',         'page',     'handle'],
     ['passport',     'passport', 'handle'],
     ['hands',        'hands',    'handle'],
@@ -1769,6 +1772,8 @@
     /* the middle point's app: one button over a host of cells that listen at several speeds and speak only at the middle
      * point, with the settings, the score and the voice out (the verso build record, §2.3; lane verso.1, 5 Nov 2026) */
     ['verso',       'verso'],
+    /* the private lines between two, before the talk that is shared (David, 2026-12-23) */
+    ['couplet',     'couplets'],
     /* a talk among people written onto the beach as it is said, at the clock's own widths, for a mind invited to listen
      * and answer at once (function:convo; at David's word, 3 Dec 2026) */
     ['convo',       'convo'],
@@ -1815,7 +1820,9 @@
     /* at David's word of 17 Dec 2026 (lane engage.1): 'pages I can send people' */
     'ai-upgrade': 'standard',
     /* at David's word of 18 Dec 2026 (lane glass.1): 'so I can find it relatively easily' */
-    glass: 'standard'
+    glass: 'standard',
+    /* the private lines between two, 23 Dec 2026 */
+    couplet: 'simple'
   };
   /* the two doors after the list's rule carry their views too: the mirror from standard (David's list), the tables in full */
   var SITE_AFTER = [['the mirror ↗', 'https://mirror.onen.ai/', 'standard'], ['the tables', '/rpg', 'full']];
