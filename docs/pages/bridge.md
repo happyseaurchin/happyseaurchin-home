@@ -11,7 +11,7 @@ In a look of its own, not `theme.css`: an engineer's print, one series with `fac
 - **The ear** (`#i-push`), the push: email or ntfy, a voice landing, a busy room, ten minutes on.
 - **A day, filled** (`#i-fill`), the fill: a made-up day in your calendar beside what the beach's clock is told, busy only or the what and the where.
 - **Read, or take part** (`#i-payway`), the payway.
-- **Pipeline, or grains** (`#i-grains`): people as a pipeline or as a network of trusted two-sided links, and an introduction passed along them.
+- **Pipeline, or couplets** (`#i-grains`, its id from before couplets): people as a pipeline or as a network of private lines between two, and an introduction passed along them.
 
 Show addresses toggles each step's address.
 
