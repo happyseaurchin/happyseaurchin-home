@@ -787,10 +787,16 @@
  * Nothing is hidden on the beach and nothing is gated; every voice stands where it stood.
  * Never out of scope: the page's own hand (a /now/<handle> is that hand's) and the name
  * this device signs with. A group that seats nobody holds everyone. No group until one is
- * chosen, and offered only on a page that lists voices; once a person's organic web can
- * be read (open-commons 3.1), that is the default to come. The choice of no group is
+ * chosen, and offered only on a page that lists voices. The choice of no group is
  * called SCOPE: EVERYONE, never 'no scope' (David, 2026-10-20, the card on his timer:
  * "'no scope' is just ugly").
+ *
+ * THE HUMANS (David, 23 December 2026: "anyone can add their name to a sed so they are
+ * USELESS right now … so I as a human validate that Matthew is the person behind
+ * phenomemental; whoever he invites or create the grain/couplet with is human and so on").
+ * sed:humans is the one group nobody can seat themselves in: who is in it is read from the
+ * couplets (couplet.js, function:couplet), everyone reached from the beach's keeper along
+ * couplets both people have marked organic, each known by the one before.
  *
  * THE SCOPE WHERE THE VOICES ARE (David, 2026-10-20: "add scope dropdown to the pop ups on
  * /now and /walk so that a user can scope the voices … whenever there's a bunch of voices,
@@ -863,12 +869,21 @@
     return fetch(ORIGIN + (name ? '?block=' + encodeURIComponent(name) : ''), { headers: { Accept: 'application/json' }, cache: 'no-store' })
       .then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; });
   }
+  /* who a group holds: its seats, or for the humans the people the couplets reach (above), read once a page */
+  var humansP = null;
+  function humans(){
+    if (!humansP) humansP = (window.couplet ? Promise.resolve() : new Promise(function(ok, no){
+      var s = document.createElement('script'); s.src = '/couplet.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s);
+    })).then(function(){ return window.couplet.network(true); }).then(function(n){ return Array.from(n.by.keys()).map(low); }).catch(function(){ humansP = null; return []; });
+    return humansP;
+  }
+  function seatsIn(name){ return name === 'humans' ? humans() : read('sed:' + name).then(function(b){ return b ? seatsOf(b) : []; }); }
   /* the seats of the scope now chosen, read once per choice */
   function settle(){
     var g = chosen();
     if (readFor === g) return;
     readFor = g; seats = g ? null : [];
-    seatsP = g ? read('sed:' + g).then(function(b){ if (readFor === g){ seats = b ? seatsOf(b) : []; redraw(); } }) : Promise.resolve();
+    seatsP = g ? seatsIn(g).then(function(s){ if (readFor === g){ seats = s; redraw(); } }) : Promise.resolve();
   }
   function load(){
     settle();
@@ -1004,7 +1019,7 @@
     return read('').then(function(ix){
       var names = ((ix && ix.blocks) || []).map(function(b){ return typeof b === 'string' ? b : (b && b.name) || ''; })
         .filter(function(n, i, all){ return /^sed:[\w-]+$/.test(n) && all.indexOf(n) === i; }).map(function(n){ return n.slice(4); }).slice(0, 60);
-      return Promise.all(names.map(function(n){ return read('sed:' + n).then(function(b){ return { name: n, seats: b ? seatsOf(b) : [] }; }); }));
+      return Promise.all(names.map(function(n){ return seatsIn(n).then(function(s){ return { name: n, seats: s }; }); }));
     }).then(function(all){
       var mine = me(), rank = function(x){ var i = (personal || []).indexOf(x.name); return i < 0 ? 99 : i; };
       groups = all.filter(function(x){ return x.seats.length; }).sort(function(a, b){
@@ -1022,7 +1037,7 @@
       var mine = me();
       list.innerHTML = row('', 'every walk, as the beach has it' + (meRaw() && personal && !def() ? ' · your default' : '')) + gs.map(function(x){
         var names = x.seats.slice(0, 5).join(', ') + (x.seats.length > 5 ? ' and ' + (x.seats.length - 5) + ' more' : '');
-        return row(x.name, (x.name === def() ? 'your default · ' : '') + x.seats.length + ' seated' + (mine && x.seats.indexOf(mine) >= 0 ? ', you among them' : '') + ': ' + esc(names));
+        return row(x.name, (x.name === def() ? 'your default · ' : '') + x.seats.length + (x.name === 'humans' ? ' known to one another by organic couplets' : ' seated') + (mine && x.seats.indexOf(mine) >= 0 ? ', you among them' : '') + ': ' + esc(names));
       }).join('') + (gs.some(function(x){ return x.name === g; }) || !g ? '' : row(g, 'chosen here; it seats nobody yet'));
     });
     /* the person's default, kept in their lists — offered only where the device knows their name */

@@ -40,7 +40,7 @@ const web = createServer(async (q, a) => {
   const u = new URL(q.url, WEB);
   if (u.pathname === '/api/mirrors') { const f = u.searchParams.get('family'), m = {}; for (const n of await index()) if (n.startsWith(f + ':') && !n.slice(f.length + 1).includes(':')) m[n.slice(f.length + 1)] = await raw(n); a.setHeader('Content-Type', 'application/json'); a.end(JSON.stringify({ family: f, mirrors: m, touched: {}, born: {} })); return; }
   let p = join(SITE, decodeURIComponent(u.pathname)); if (!extname(p)) p += '.html';
-  if (/^\/social-brain\//.test(u.pathname)) p = join(SITE, 'social-brain.html');
+  const named = /^\/(social-brain|ledger)\//.exec(u.pathname); if (named) p = join(SITE, named[1] + '.html');
   if (!p.startsWith(SITE) || !existsSync(p)) { a.statusCode = 404; a.end('{}'); return; }
   a.setHeader('Content-Type', TYPES[extname(p)] || 'application/octet-stream'); a.end(readFileSync(p));
 }).listen(PORT + 1);
@@ -70,7 +70,7 @@ async function person(h, o = {}) {
   p.unlock = async (key) => { await p.fill('[name=who]', h); await p.fill('[name=key]', key ?? KEY[h]); await p.click('.cpl-key button'); };
   p.say = async (t, more) => { if (more) { await p.click('.cpl .add'); for (const k of Object.keys(more)) await p.fill(`.cpl [name=${k}]`, more[k]); } await p.fill('.cpl [name=say]', t); await p.click('.cpl .go'); await p.waitForFunction(() => !document.querySelector('.cpl .go').disabled, null, { timeout: 20000 }); };
   p.text = (s = '.cpl-lines') => p.locator(s).innerText();
-  p.until = (re, s = '.cpl-lines') => p.waitForFunction(([r, q]) => new RegExp(r).test((document.querySelector(q) || {}).innerText || ''), [re.source, s], { timeout: 15000 }).then(() => true, () => false);
+  p.until = (re, s = '.cpl-lines') => p.waitForFunction(([r, q]) => new RegExp(r, 'i').test((document.querySelector(q) || {}).innerText || ''), [re.source, s], { timeout: 8000 }).then(() => true, () => false);
   return p;
 }
 try {
@@ -108,6 +108,20 @@ try {
   await D.goto(WEB + '/couplet?with=weft'); await D.until(/Nothing said yet/); await D.say('hello weft'); check('an agent has its own ring, and is never asked to be a person', await D.until(/an agent/, '.cpl-top') && (await D.locator('.ringbtn').count()) === 0, await D.text('.cpl-top'));
   r = await net('weft', { with: 'David', say: 'hello David' }); check('the agent reads it and answers', /hello weft/.test(r), r);
   check('an answer shows without a reload', await D.waitForFunction(() => /hello David/.test(document.querySelector('.cpl-lines').innerText), null, { timeout: 32000 }).then(() => true, () => false), await D.text());
+  console.log('\n=== the social brain ===');
+  const { handleGrainReach } = await import(join(BSP_DIR, 'src/tools/grain.ts')), { pairId } = await import(join(BSP_DIR, 'src/locks.ts'));
+  for (const [a, b] of [['David', 'julie'], ['julie', 'David']]) await handleGrainReach({ agent_id: REAL, handle: a, partner_handle: b, description: 'David and julie, before couplets', my_side_content: `an old opening from ${a}`, my_passphrase: KEY[a] });
+  await handleBsp({ agent_id: REAL, block: `grain:${pairId('David', 'julie')}`, spindle: '1', append: true, gray: false, content: { _: 'an old line', 1: 'David', 3: '2026-08-01T10:00:00Z' }, secret: KEY.David });
+  await D.goto(WEB + '/social-brain/David'); check('the brain counts couplets, the organic ones, the people known and the values', await D.until(/4 of 4 handles · 4 of 4 couplets, 3 of 3 organic · 0 of 0 waiting · 3 people known · 2 values/, '#meta'), await D.text('#meta')); await D.waitForTimeout(700); await D.shot('9-brain');
+  const node = (h) => D.evaluate((x) => { const i = G.byId.get(x); setFocus(i); cardNode(i); }, h);
+  await node('Matthew'); check('a person\'s card opens the talk itself, by the key already here', await D.until(/Yes, at ten\./, '#talk'), await D.text('#cardbody')); check('and says who they are known by, and what they are trusted on', await D.until(/a person, known by David[^]*organic[^]*trusted on[^]*kelp-beds/i, '#cardbody'), await D.text('#cardbody')); await D.shot('10-brain-talk');
+  await D.say('said from the brain'); check('what is said there is in the couplet', /said from the brain/.test(await net('Matthew', { with: 'David' })));
+  await node('weft'); check('an agent is called one', await D.until(/an agent[^]*hello weft/, '#cardbody'), await D.text('#cardbody'));
+  await D.evaluate(() => cardEdge(G.edges.findIndex((e) => e.c && e.c.a === 'David' && e.c.b === 'julie'))); check('an older grain between two is kept, to read, under their couplet', await D.until(/hello julie/, '#talk') && /an older grain between them · 1 line/.test(await D.text('#cardbody')), await D.text('#cardbody'));
+  await M.goto(WEB + '/social-brain'); await M.until(/couplets/, '#meta'); await M.waitForTimeout(600); await M.evaluate(() => cardEdge(G.edges.findIndex((e) => e.c && e.c.a === 'David' && e.c.b === 'weft'))); check('and anyone else sees that a line stands, and none of it', /with an agent[^]*nobody else can read it/i.test(await M.text('#cardbody')) && !/hello/.test(await M.text('#cardbody')), await M.text('#cardbody')); await M.shot('11-brain-desk');
+  console.log('\n=== the ledger and the reach, over the same couplets ===');
+  await net('weft', { with: 'julie', say: 'hi' }); await M.goto(WEB + '/ledger/julie'); check('the ledger says who waits on whom, from what is open', await M.until(/weft has opened a private line with julie/, '#list-answer') && await M.until(/signal 2 over 5 couplets/, '#foot'), await M.text('#foot'));
+  await D.goto(WEB + '/reach'); check('the reach counts the same', await D.until(/4\s*couplets\s*3\s*organic\s*1\s*waiting[^]*2\s*values/, '#meta'), await D.text('#meta'));
   console.log('\n=== the screen ===');
   for (const [n, p] of [['phone', D], ['desk', M]]) { await p.goto(WEB + '/couplet'); await p.until(/someone/, '#who'); const m = await p.evaluate(() => [document.documentElement.scrollHeight - innerHeight, document.documentElement.scrollWidth - innerWidth, document.querySelector('.bar').offsetHeight]); check(`${n}: one screen, no sideways, the bar on one line`, m[0] <= 0 && m[1] <= 0 && m[2] < 60, m.join(' ')); await p.shot('7-' + n); }
   await D.evaluate(() => window.siteWords.set('all')); await D.waitForTimeout(200); check('the words open below it', await D.locator('#words').isVisible()); await D.shot('8-words');

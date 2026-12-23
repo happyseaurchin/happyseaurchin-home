@@ -368,6 +368,9 @@
     return k ? S.colour.open(env, k.K) : null;
   }
 
+  /* a line of an older grain between two, sealed as grains were: opened for reading, never written */
+  async function openOld(env, them) { const h = own(), b = await published(them); return b && b.half ? h.S.grain.open(env, h.word, h.me, b.half.x25519).catch(() => null) : null; }
+
   /* ── my side of a couplet ── */
   const LISTS = new Map();                                // my own list, read once and again after each write of it
   async function myList() { const h = own(); if (!LISTS.has(h.me)) LISTS.set(h.me, await read(listOf(h.me))); return LISTS.get(h.me); }
@@ -658,7 +661,9 @@
     box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer:fine)').matches) { e.preventDefault(); f.requestSubmit(); } });
     $('.add').addEventListener('click', () => { const m = $('.more'); m.hidden = !m.hidden; $('.add').setAttribute('aria-expanded', String(!m.hidden)); });
 
-    const act = async (fn, saying) => { if (busy) return false; busy = true; note(saying || ''); try { await fn(); note(''); return true; } catch (e) { note(e.message); return false; } finally { busy = false; } };
+    /* one act at a time, in the order they were asked for: what is said while a mark is being made is said after it */
+    let turn = Promise.resolve();
+    const act = (fn, saying) => (turn = turn.then(async () => { busy = true; note(saying || ''); try { await fn(); note(''); return true; } catch (e) { note(e.message); return false; } finally { busy = false; } }));
     const state = () => (T.agent ? 'an agent' : T.organic && T.theirs ? 'organic' : T.organic ? 'you say organic, ' + name() + ' not yet' : T.theirs ? name() + ' says organic, you not yet' : 'not marked organic');
     function lineHtml(l) {
       if (l.text == null) return '<li class="shut' + (l.mine ? ' me' : '') + '">a line that does not open for you</li>';
@@ -725,5 +730,5 @@
   const CSS_escape = (s) => (root.CSS && root.CSS.escape ? root.CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'));
 
   return { LINE_MAX, pairOf, colourOf, halfOf, listOf, valuedOf, lineAt, readLineAddress, otherOf, halvesIn, topicOf, linesOf, labelOf, labelNode, heldIn, organicSaying, countedFrom, keepNode, keepsIn, worthOf, sqOf,
-    saysOf, gather, proved, follow, beachSays, trailOf, network, topics, topic, unlock, hand, forget, mine, talk, say, organic, value, passOn, openDocument, spelled, keyForm, panel, ring, esc };
+    saysOf, gather, proved, follow, beachSays, trailOf, network, topics, topic, unlock, hand, forget, mine, talk, say, organic, value, passOn, openDocument, openOld, spelled, keyForm, panel, ring, esc };
 }));
