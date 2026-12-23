@@ -44,6 +44,9 @@ ok(!/[^'"]happyseaurchin\.com\/convo/.test(page.replace("'happyseaurchin.com/con
 ok(/\$\('go'\)\.onclick = async \(\) => \{\s*if \(REC\)\{ pause\(\); return; \}\s*if \(DOOR && !\(await crystal\(\)\)\) return;/.test(page), 'at a door the button records only for a crystal');
 ok(/\$\('join'\)\.onclick = async \(\) => \{ if \(DOOR && !\(await crystal\(\)\)\) return; openJoin\(\); \};/.test(page), 'and a talk is joined only by a crystal');
 ok(/\$\('del-go'\)\.onclick = \(\) => \{ if \(keyedIn\(\)\) deleteTalk\(\); \};/.test(page) && /\$\('wd-go'\)\.onclick = \(\) => \{ if \(keyedIn\(\)\) withdrawAll\(\); \};/.test(page), 'deleting and withdrawing ask only the pass');
+ok(/const told = r => r\.ticket === false && res\.some\(taken\)/.test(page) && /return w\.ticket === false \? wipe\(block, OWNKEY\) : w;/.test(page)
+  && /if \(tree === undefined\) return post\(\{ block, spindle: l\.addr, content: '', secret: OWNKEY \}\);/.test(page), 'a member whose month has stopped still takes a line, their words or a talk away, and is told what the beach did');
+ok(/if \(r\.status === 401 && DOOR\)\{ if \(!quiet\) shutOut\(\); throw/.test(page) && /function shutOut\(\)\{ const p = passHere\(\); doorSheet\(p \? 'month' : 'in'/.test(page), 'a refused read tells a member of their month, and anyone else the way in');
 ok(/async function crystal\(\)\{[\s\S]{0,260}await askMonth\(\);\s*if \(memberRung\(\) < 1\)\{ doorSheet\('month', p\.name\); return false; \}/.test(page), 'a crystal is a month that runs, asked of the door’s beach');
 ok(/let SUMS = !DOOR && store\.get\(SUMKEY\) === 'on';/.test(page) && /function sumsFor\(\)\{ SUMS = !DOOR && /.test(page), 'no summaries on this site’s key at a door');
 ok(/html\[data-door\] #copy, html\[data-door\] #share,[\s\S]{0,400}\{display:none !important\}/.test(page), 'what reaches beyond the door’s beach stands down');
