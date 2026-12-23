@@ -41,7 +41,14 @@ const BLOCKS = {
     1: { _: 'Front-wheel drive — an old film whose credit was written over its stamp', 1: 'https://happyseaurchin.com/animations/front-wheel-drive', 2: 'https://happyseaurchin.com/animations/front-wheel-drive.jpg', 3: 'Brought by David Pinto on 9 October 2026' },
     2: { _: 'A new film — kept with its stamp', 1: 'https://happyseaurchin.com/animations/new-film', 2: 'https://happyseaurchin.com/animations/new-film.jpg', 3: iso(10 * MIN), 5: 'Made by keel, the Claude pattern, at David Pinto\'s word' } } },
 };
-const BORN = { 'spine:happening': iso(40 * MIN), 'function:happening': iso(39 * MIN), 'spine:ai-wave': iso(50 * MIN), 'function:ai-wave': iso(49 * MIN) };
+// A private line between two people, and the note one of them leaves in the other's room (function:couplet).
+Object.assign(BLOCKS, {
+  'pool:couplet-ann-bob:ann': { _: "SEALED IN colour:couplet-ann-bob — ann's half of a couplet with bob.", 1: { _: { 1: 'sealed' }, 1: 'ann', 2: '', 3: iso(12 * MIN) } },
+  'colour:couplet-ann-bob': { _: 'COUPLET — ann and bob.' }, 'couplet:ann': { _: "ann's couplets" }, 'valued:ann': { _: 'What ann was glad of' },
+  'pool:bob': { _: "bob's room", 1: { _: "ann has opened a couplet with you: a private line for the two of you, not this room.", 1: 'ann', 2: '', 3: iso(12 * MIN) }, 2: { _: 'a word for everyone in the room', 1: 'cass', 2: '', 3: iso(11 * MIN) } },
+});
+const BORN = { 'spine:happening': iso(40 * MIN), 'function:happening': iso(39 * MIN), 'spine:ai-wave': iso(50 * MIN), 'function:ai-wave': iso(49 * MIN),
+  'pool:couplet-ann-bob:ann': iso(12 * MIN), 'colour:couplet-ann-bob': iso(12 * MIN), 'couplet:ann': iso(12 * MIN), 'valued:ann': iso(12 * MIN), 'pool:bob': iso(13 * MIN) };
 const TOUCHED = { ...BORN, proposals: iso(30 * MIN), animations: iso(10 * MIN), presence: iso(2 * MIN), 'torus-mirror:weft': iso(3 * MIN), 'torus-mirror:keel': iso(5 * 60 * MIN),
   'now:Matthew': iso(5 * 60 * MIN), 'now:keel': iso(4 * 60 * MIN), 'now:weft': iso(60 * MIN), 'now:quiet': iso(3 * 86400_000), 'now:trial-hand-a': iso(60 * MIN) };
 const BEAT = [
@@ -93,6 +100,7 @@ check('a family opens at the page its law names at 6', wave && wave.open === 'ht
 check('…else at the page the proposals list names for it', hap && hap.open === 'https://happyseaurchin.com/proposal/happening', hap);
 const prop = find('proposal', 'happening');
 check('a proposal shared on the list is noted at its stamp, opening its page, its maker from the law\'s provenance', prop && prop.open === 'https://happyseaurchin.com/proposal/happening' && prop.who === 'weft' && !prop.line.includes(' · '), prop);
+check('a private line between two is never news, nor the note that says one waits; the room\'s own words still are', !items.some((it) => /couplet|valued/.test(JSON.stringify([it.source, it.line]))) && items.some((it) => it.kind === 'post' && it.line === 'a word for everyone in the room') && !!find('room', 'bob'), items.filter((it) => /couplet|valued|bob/.test(JSON.stringify([it.source, it.line]))).map((it) => it.source + ' ' + it.line));
 const film = find('animation', 'A new film');
 check('a film on the animations shelf with its stamp kept is noted, with its still and its maker from the credit at 5', film && film.image.endsWith('new-film.jpg') && film.open.endsWith('/new-film') && film.who === 'keel' && film.agent === true, film);
 check('a film whose credit was written over its stamp cannot be noted', !find('animation', 'Front-wheel'), items.map((it) => it.kind + ' ' + it.line));

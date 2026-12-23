@@ -248,8 +248,12 @@ const MIRROR_SUFFIX = (name, ix) => {
   const cut = name.indexOf(':');
   return cut > 0 && ix.has('spine:' + name.slice(0, cut)) && !/^(spine|function|pool|view|gallery|passport|proposal|artifacts)$/.test(name.slice(0, cut));
 };
+/* what belongs to two people alone (function:couplet): a private line is stored as a room is, and who writes to whom is not
+ * news; nor is the note one leaves in the other's room to say it waits. theme.js keeps the same rule for the pages. */
+const BETWEEN_TWO = /^(?:colour:|pool:)?(?:couplet|doc)[-:]|^valued:/;
+const COUPLET_NOTE = /^[\w-]+ has opened a couplet with you\b/;
 function bornKind(name, ix) {
-  if (!name || TESTISH.test(name)) return null;
+  if (!name || TESTISH.test(name) || BETWEEN_TWO.test(name)) return null;
   const cut = name.indexOf(':');
   const prefix = cut > 0 ? name.slice(0, cut) : name;
   const rest = cut > 0 ? name.slice(cut + 1) : '';
@@ -358,7 +362,7 @@ async function buildWire(fromMs, toMs, ix, agents) {
 
   // entries — a post in a room, a picture in a gallery, a film or a proposal on its shelf
   const since = (n) => touched[n] && Date.parse(touched[n]) >= fromMs;
-  const accs = [...names].filter((n) => since(n) && !TESTISH.test(n) &&
+  const accs = [...names].filter((n) => since(n) && !TESTISH.test(n) && !BETWEEN_TWO.test(n) &&
     ((n.startsWith('pool:') && !n.startsWith('pool:test')) || n.startsWith('gallery:') || n === 'marks' || SHELVES.has(n)));
   await each(accs, 6, async (n) => {
     const block = await readBlock(n);
@@ -366,7 +370,7 @@ async function buildWire(fromMs, toMs, ix, agents) {
     const room = n.slice(n.indexOf(':') + 1);
     for (const { slot, entry } of entriesIn(block, fromMs, toMs)) {
       const said = String(entry._ || '').trim();
-      if (!said) continue;
+      if (!said || COUPLET_NOTE.test(said)) continue;
       const enc = encodeURIComponent;
       if (n === 'animations') {          // a film, an app, a chart or a page, its still beside it
         const credit = shelfCredit(entry);

@@ -3766,7 +3766,11 @@
     });
     return best ? { name: best.name, n: best.n, same: best.same, mine: mine } : null;
   }
-  window.pscaleNames = { tail: tail, standing: standing, near: near };
+  /* what belongs to two people alone: a couplet's halves, key and lists, and the documents shared along one. Any page that
+   * lists blocks of every kind leaves these out, for who writes to whom is not news (function:couplet; the connector's
+   * footer keeps the same rule, bsp-mcp-server src/looks.ts). /couplet and /social-brain read them by name. */
+  function betweenTwo(name){ return /^(?:colour:|pool:)?(?:couplet|doc)[-:]|^valued:/.test(String(name)); }
+  window.pscaleNames = { tail: tail, standing: standing, near: near, betweenTwo: betweenTwo };
 
   document.addEventListener('DOMContentLoaded', function(){
     var box = document.getElementById('ask-handle') || document.getElementById('h');
