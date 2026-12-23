@@ -801,7 +801,7 @@
  * phenomemental; whoever he invites or create the grain/couplet with is human and so on").
  * sed:humans is the one group nobody can seat themselves in: who is in it is read from the
  * couplets (couplet.js, function:couplet), everyone reached from the beach's keeper along
- * couplets where each has validated the other, each person known by the one before.
+ * couplets a link has joined, sent by one to the other outside the beach, each known by the one before.
  *
  * THE SCOPE WHERE THE VOICES ARE (David, 2026-10-20: "add scope dropdown to the pop ups on
  * /now and /walk so that a user can scope the voices … whenever there's a bunch of voices,
@@ -1042,7 +1042,7 @@
       var mine = me();
       list.innerHTML = row('', 'every walk, as the beach has it' + (meRaw() && personal && !def() ? ' · your default' : '')) + gs.map(function(x){
         var names = x.seats.slice(0, 5).join(', ') + (x.seats.length > 5 ? ' and ' + (x.seats.length - 5) + ' more' : '');
-        return row(x.name, (x.name === def() ? 'your default · ' : '') + x.seats.length + (x.name === 'humans' ? ' joined by organic validation' : ' seated') + (mine && x.seats.indexOf(mine) >= 0 ? ', you among them' : '') + ': ' + esc(names));
+        return row(x.name, (x.name === def() ? 'your default · ' : '') + x.seats.length + (x.name === 'humans' ? ' joined by links they sent one another' : ' seated') + (mine && x.seats.indexOf(mine) >= 0 ? ', you among them' : '') + ': ' + esc(names));
       }).join('') + (gs.some(function(x){ return x.name === g; }) || !g ? '' : row(g, 'chosen here; it seats nobody yet'));
     });
     /* the person's default, kept in their lists — offered only where the device knows their name */

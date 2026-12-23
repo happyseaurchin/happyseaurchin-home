@@ -6,20 +6,23 @@
  *   THE BLOCKS, their names, dates and labels open and their words sealed:
  *     colour:couplet-<pair>        the key, a locked copy for each of the two
  *     pool:couplet-<pair>:<hand>   one half: endless, written by its own hand alone
- *     couplet:<hand>               the hand's list: who, how far read (sealed), organic or not
+ *     couplet:<hand>               the hand's list: who, how far read (sealed), organic or an AI; and the links it has sent
  *     valued:<hand>                what things were worth to the hand, 1 to 10, open
  *     doc:<hand>:<id>              a document kept once, sealed; whoever it is shared with is given its key
  *
  *   THE READINGS (plain, no network; also imported by /api/xp and used by weigh.js): pairOf, otherOf, readLineAddress,
- *     topicOf, halvesIn, linesOf, labelOf, heldIn, countedFrom, keepsIn, worthOf, sqOf. They are src/couplet.ts of
+ *     topicOf, halvesIn, linesOf, labelOf, heldIn, linksIn, saysAi, countedFrom, keepsIn, worthOf, sqOf. They are src/couplet.ts of
  *     bsp-mcp-server, and scripts/couplet-vectors.json holds the answers both must give: change one, change both.
  *   THE NETWORK, open to anyone: network(organic), trailOf(line), topic(name, organic), topics(organic); and its parts for a
  *     reader with blocks of its own, as /api/xp is: saysOf(law, points), gather(lists, valued, keeper, agents, organic),
  *     follow(line, readPoint), proved(value, trail, counted)
  *   A HAND'S OWN, once it has unlocked: unlock(name, key, word), hand(), mine(), talk(them), say(them, words, share),
- *     organic(them, yes), value(line, worth), passOn(line, them, note), openDocument(thing), forget()
+ *     value(line, worth), passOn(line, them, note), openDocument(thing), forget()
+ *   ORGANIC COMES BY A LINK one person sends the other themselves, outside the beach (David, 23 December 2026; the reasons stand
+ *     in src/couplet.ts): makeLink(name, { ai, want }), readLink(address), lookAt(link), openLink(link), settle(), takeBack(mark),
+ *     undo(them), found(name, key, line) for whoever has no name here yet; linkBox(el, { name, want, onBack }) draws the making.
  *   ONE PANEL for any page: panel(el, { them, name, onChange }) draws one couplet and everything said and done in it; about()
- *     is what organic validation means, in drop-downs, wherever a person is asked 'Do you know this person?' (/couplet?about=organic).
+ *     is what organic means, in drop-downs, for whoever wants to look closer (/couplet?about=organic).
  *
  * THE KEY is the one a person's passport uses, given once and kept on this device wrapped (theme.js, siteKeys); it is sent
  * to the beach only as the latch of the person's own blocks. Where their published halves were made from another word, that
@@ -108,28 +111,16 @@
     _: 'pass', '1': l.first, '2': l.by, '5': l.topic, ...(l.thing ? { '6': l.thing } : {}),
   });
   /* ── The list ── */
-  const ORGANIC = 'organic';
-  const organicSaying = (them, day) => `${ORGANIC} validation — I know ${them}, a person · ${day}`;
-  /** The couplets a hand's own list names. An entry's line ends 'name · handle · couplet-<pair>', whatever stands before
-   *  it; or it names a hand set aside. */
-  function heldIn(list) {
-    const out = [];
+  const ORGANIC = 'organic', AN_AI = 'an AI', I_AM_AN_AI = 'I am an AI';
+  /** Every entry of an endless list with its number, whatever its floor. `take` says whether it knew the entry; what it did
+   *  not know is looked into. An entry may be a bare line. */
+  function eachEntry(list, take) {
     const walk = (v, path) => {
-      const n = typeof v === 'string' && path ? { _: v } : v; // an entry may be a bare line
+      const n = typeof v === 'string' && path ? { _: v } : v;
       if (!n || typeof n !== 'object' || Array.isArray(n))
         return;
-      const said = typeof n._ === 'string' ? n._ : '';
-      const parts = said.split(' · ').map((x) => x.trim());
-      const last = parts[parts.length - 1] ?? '';
-      if (path && /^couplet-\S+$/.test(last) && parts.length >= 2) {
-        const vouch = typeof n['2'] === 'string' ? n['2'] : '';
-        out.push({ slot: slotOf(path), name: parts[parts.length - 3] ?? parts[parts.length - 2], them: parts[parts.length - 2], pair: last.slice(8), organic: vouch.startsWith(ORGANIC), said: vouch, aside: false, mark: n['1'] });
+      if (path && take(n, typeof n._ === 'string' ? n._ : '', slotOf(path)))
         return;
-      }
-      if (path && parts[1] === 'set aside') {
-        out.push({ slot: slotOf(path), name: parts[0], them: parts[0], pair: '', organic: false, said, aside: true, mark: null });
-        return;
-      }
       if (n._ && typeof n._ === 'object' && !isGrayEnvelope(n._))
         walk(n._, path + '0');
       for (const d of '123456789')
@@ -137,7 +128,58 @@
           walk(n[d], path + d);
     };
     walk(list, '');
+  }
+  /** The couplets a hand's own list names. An entry's line ends 'name · handle · couplet-<pair>', whatever stands before
+   *  it; or it names a hand set aside. */
+  function heldIn(list) {
+    const out = [];
+    eachEntry(list, (n, said, slot) => {
+      const parts = said.split(' · ').map((x) => x.trim());
+      const last = parts[parts.length - 1] ?? '';
+      if (/^couplet-\S+$/.test(last) && parts.length >= 2) {
+        const vouch = typeof n['2'] === 'string' ? n['2'] : '';
+        out.push({ slot, name: parts[parts.length - 3] ?? parts[parts.length - 2], them: parts[parts.length - 2], pair: last.slice(8), organic: vouch.startsWith(ORGANIC), ai: vouch.startsWith(AN_AI), said: vouch, proof: /'s link · ([0-9a-f]{32}) · /.exec(vouch)?.[1] ?? '', aside: false, mark: n['1'] });
+        return true;
+      }
+      if (parts[1] === 'set aside') {
+        out.push({ slot, name: parts[0], them: parts[0], pair: '', organic: false, ai: false, said, proof: '', aside: true, mark: null });
+        return true;
+      }
+      return LINK.test(said);
+    });
     return out.sort((a, b) => Number(a.slot) - Number(b.slot));
+  }
+  const LINK = /^a link(?: for an AI)? · [0-9a-f]{16} · /;
+  const PAGE = 'https://happyseaurchin.com/couplet';
+  function linksIn(list) {
+    const out = [];
+    eachEntry(list, (n, said, slot) => {
+      if (!LINK.test(said))
+        return false;
+      const [kind, mark, day] = said.split(' · ');
+      out.push({ slot, mark, ai: kind.endsWith(AN_AI), day, name: n['1'], copy: n['4'], done: typeof n['2'] === 'string' ? n['2'] : '' });
+      return true;
+    });
+    return out;
+  }
+  const linkEntry = (mark, ai, day, name, copy) => ({ _: `a link${ai ? ` for ${AN_AI}` : ''} · ${mark} · ${day}`, '1': name, '2': '', '4': copy });
+  /** What each side keeps of the other once a link is opened: the one it reached, with their proof; then the one who sent it. */
+  const reachedSaying = (from, proof, ai, day) => `${ai ? I_AM_AN_AI : `${ORGANIC} validation`} — by ${from}'s link · ${proof} · ${day}`;
+  const sentSaying = (mark, ai, day) => `${ai ? AN_AI : `${ORGANIC} validation`} — opened my link · ${mark} · ${day}`;
+  /** Whether a hand says of itself that it is an AI: by the link it opened, or by a line of its own. */
+  const saysAi = (list) => new RegExp(`"(?:${I_AM_AN_AI} —|${AN_AI} · yes)`).test(JSON.stringify(list ?? ''));
+  const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const subtle = () => globalThis.crypto.subtle;
+  const linkMark = async (K) => hex(await subtle().digest('SHA-256', K)).slice(0, 16);
+  /** What the one who opened a link leaves of its key: it names the two hands, so nobody else can use it as their own. */
+  const linkProof = async (K, who, from) => hex(await subtle().sign('HMAC', await subtle().importKey('raw', K, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), new TextEncoder().encode(`${who} opened ${from}'s link`))).slice(0, 32);
+  /** The key travels after the #, which a browser keeps to itself and no server is sent. */
+  const linkTo = (from, K, beach = '') => `${PAGE}?from=${encodeURIComponent(from)}${beach ? `&beach=${encodeURIComponent(beach)}` : ''}#k=${btoa(String.fromCharCode(...K)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+  function readLink(said) {
+    const m = /[?&]from=([^&#\s]+)([^#\s]*)#k=([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/.exec(said);
+    if (!m)
+      return null;
+    return { from: decodeURIComponent(m[1]), beach: decodeURIComponent(/[?&]beach=([^&]+)/.exec(m[2])?.[1] ?? ''), K: Uint8Array.from(atob(m[3].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) };
   }
   /** Whether the hand has said it carries things between its people: a yes said once and kept in its list. */
   const carriesIn = (list) => /carries\s*[:·]\s*yes/i.test(JSON.stringify(list ?? ''));
@@ -384,6 +426,13 @@
   async function myList() { const h = own(); if (!LISTS.has(h.me)) LISTS.set(h.me, await read(listOf(h.me))); return LISTS.get(h.me); }
   const heldWith = async (them) => heldIn(await myList()).find((x) => x.them === them && !x.aside) || null;
   async function published(them) { const S = await seal(), pass = await read('passport:' + them); return pass ? { pass, half: S.publishedOf(pass['9']) } : null; }
+  /* a new entry in my own list, the list made with it where there is none */
+  async function addToList(entry) {
+    const { me, key } = own();
+    if (await myList()) await append(listOf(me), entry, key);
+    else await write(listOf(me), { content: { _: me + '\'s couplets: who, their handle, the couplet; how far read, sealed; organic, or an AI, where a link has said so. How it works: function:couplet.', '1': entry }, new_lock: key });
+    LISTS.delete(me);
+  }
   async function mySide(them, called) {
     const { me, key, S } = own();
     if (them === me) throw told('A couplet is between two: that is your own name.');
@@ -404,9 +453,7 @@
     let held = await heldWith(them);
     if (!held) {
       const entry = { _: String(called || them).replace(/ · /g, ' ') + ' · ' + them + ' · couplet-' + pairOf(me, them), '1': 'read to 0' };
-      if (!(await myList())) await write(listOf(me), { content: { _: me + '\'s couplets: who, their handle, the couplet; how far read, sealed; organic where ' + me + ' has said so. How it works: function:couplet.', '1': entry }, new_lock: key });
-      else await append(listOf(me), entry, key);
-      LISTS.delete(me);
+      await addToList(entry);
       held = await heldWith(them);
     }
     if (started && (await read('pool:' + them).catch(() => null))) {
@@ -418,24 +465,23 @@
 
   /* ── what a hand reads ── */
   async function markOf(held) { const m = /read to (\d+)/.exec(typeof held.mark === 'string' ? held.mark : (held.mark && (await opened(held.mark))) || ''); return m ? parseInt(m[1], 10) : 0; }
-  /* everyone I hold a couplet with, how many lines I have not read, and whoever has opened one with me and waits */
+  /* everyone I hold a couplet with, how many lines I have not read, whoever has opened one with me and waits, and my links */
   async function mine() {
-    const { me } = own(), [list, all] = await Promise.all([myList(), names()]), held = heldIn(list).filter((x) => !x.aside);
+    const { me } = own(), links = await settle(), [list, all] = await Promise.all([myList(), names()]), held = heldIn(list).filter((x) => !x.aside);
     const said = await beachSays(), agent = (h) => said.agents.has(h.toLowerCase());
     const people = await Promise.all(held.map(async (x) => {
       const [mark, theirs, block] = await Promise.all([markOf(x), read(listOf(x.them)).catch(() => null), read(halfOf(x.them, me)).catch(() => null)]);
       const back = heldIn(theirs).find((y) => y.them === me && !y.aside), lines = block ? linesOf(block) : [];
-      return { them: x.them, name: x.name, agent: agent(x.them), organic: x.organic, said: x.said, theirs: !!(back && back.organic), answered: !!block, fresh: lines.filter((l) => Number(l.slot) > mark).length, last: lines.length ? lines[lines.length - 1].node['3'] : '' };
+      return { them: x.them, name: x.name, agent: agent(x.them) || x.ai || saysAi(theirs), organic: x.organic && !!(back && back.organic), answered: !!block, fresh: lines.filter((l) => Number(l.slot) > mark).length, last: lines.length ? lines[lines.length - 1].node['3'] : '' };
     }));
     const offers = await Promise.all(halvesIn(all).filter((x) => x.other === me && !held.some((l) => l.them === x.hand)).map(async (x) => {
-      const back = heldIn(await read(listOf(x.hand)).catch(() => null)).find((y) => y.them === me && !y.aside);
-      return { them: x.hand, name: x.hand, agent: agent(x.hand), organic: false, theirs: !!(back && back.organic), offer: true };
+      return { them: x.hand, name: x.hand, agent: agent(x.hand) || saysAi(await read(listOf(x.hand)).catch(() => null)), organic: false, offer: true };
     }));
-    return { me, people, offers };
+    return { me, people, offers, links };
   }
   /* both halves together, oldest first, every line opened; and my mark moved past the last of theirs */
   async function talk(them) {
-    const { me } = own(), held = await heldWith(them);
+    const { me } = own(), links = linksIn(await myList()).some((l) => !l.done) ? await settle() : { back: [], out: [] }, held = await heldWith(them);
     const [a, b, said, theirs] = await Promise.all([read(halfOf(me, them)), read(halfOf(them, me)), beachSays(), read(listOf(them)).catch(() => null)]);
     const back = heldIn(theirs).find((y) => y.them === me && !y.aside);
     const line = async (who, other, l) => {
@@ -447,7 +493,7 @@
     if (held && last && Number(last.slot) > await markOf(held)) await inList(held, '1', { _: await sealed(colourOf(me, them), 'read to ' + last.slot + ' at ' + (last.node['3'] || new Date().toISOString())) }).catch(() => {});
     const valued = new Map(keepsIn(me, await read(valuedOf(me)).catch(() => null)).map((k) => [k.first, k.worth]));
     for (const l of lines) l.worth = valued.get(l.trail ? l.trail.first : l.ref) || 0;
-    return { them, name: held ? held.name : them, agent: said.agents.has(them.toLowerCase()), organic: !!(held && held.organic), said: (held && held.said) || '', theirs: !!(back && back.organic), answered: !!b, opened: !!held, lines };
+    return { them, name: held ? held.name : them, agent: said.agents.has(them.toLowerCase()) || !!(held && held.ai) || saysAi(theirs), organic: !!(held && held.organic), said: (held && held.said) || '', theirs: !!(back && back.organic), answered: !!b, opened: !!held, waiting: links.out.find((l) => l.want === them) || null, lines };
   }
 
   /* ── what a hand does ── */
@@ -494,11 +540,80 @@
     if (body == null) throw told('You hold no key to this document. ' + (DOC.exec(thing) || [])[1] + ' can give it.');
     return { title: title || thing, body };
   }
-  async function organic(them, yes) {
-    const said = await beachSays(), { me } = own();
-    if (yes && (said.agents.has(them.toLowerCase()) || said.agents.has(me.toLowerCase()))) throw told('Organic validation is between people. A couplet with an agent works the same without it.');
-    const held = await mySide(them);
-    await inList(held, '2', yes ? organicSaying(them, today()) : (held.organic ? 'taken back · ' : 'not validated · ') + today());
+  /* ── a link, sent outside the beach: one person makes it and sends it, the other opens it, and the maker's next look joins them ── */
+  const nameUnder = async (S, link, K) => ((await S.group.open(link.name, K).catch(() => null)) || '').split(' · ');
+  async function makeLink(name, o) {
+    const { me, S } = own(), p = o || {}, whom = String(name || '').replace(/ · /g, ' ').trim().slice(0, 80);
+    if (!whom) throw told('Who is it for?');
+    const K = await S.group.key(), mark = await linkMark(K), half = (await published(me)).half.x25519;
+    await addToList(linkEntry(mark, !!p.ai, today(), await S.group.seal(p.want ? whom + ' · ' + p.want : whom, K), await S.group.wrap(K, me, half)));
+    return { name: whom, ai: !!p.ai, mark, url: linkTo(me, K) };
+  }
+  /* what a link says before anyone has signed in: who sent it, whom it is for, and whether it still stands */
+  async function lookAt(l) {
+    const S = await seal(), mark = await linkMark(l.K), [list, pass] = await Promise.all([read(listOf(l.from)), read('passport:' + l.from)]);
+    const link = linksIn(list).find((x) => x.mark === mark);
+    if (!link) return { ok: false, from: l.from, done: '', error: 'That isn’t a link of ' + l.from + '’s, or part of it is missing. Ask for it again.' };
+    const [name, want] = await nameUnder(S, link, l.K);
+    return { ok: !link.done, from: l.from, says: pass && typeof pass._ === 'string' ? pass._ : '', name, want: want || '', ai: link.ai, done: link.done,
+      error: !link.done ? '' : /^taken back/.test(link.done) ? l.from + ' has taken this link back.' : 'This link has been used already (' + link.done + '). If that wasn’t you, tell the person who sent it: somebody else opened it.' };
+  }
+  async function openLink(l, called) {
+    const { me } = own(), at = await lookAt(l);
+    if (l.from === me) throw told('That’s your own link: it’s for whoever you send it to.');
+    if (at.done.startsWith('opened by ' + me + ' ·')) return at;
+    if (!at.ok) throw told(at.error);
+    if (at.want && at.want !== me) throw told('That link is for ' + at.want + ', and you’re here as ' + me + '.');
+    const ai = at.ai || (await beachSays()).agents.has(me.toLowerCase());
+    await inList(await mySide(l.from, called), '2', reachedSaying(l.from, await linkProof(l.K, me, l.from), ai, today()));
+    return at;
+  }
+  /* my links still out, each with whoever has opened it, proved by the key it carried and by nothing said here */
+  async function cameBack() {
+    const { me, word, S } = own(), sent = linksIn(await myList()).filter((l) => !l.done), out = [];
+    if (!sent.length) return out;
+    const claims = (await Promise.all(halvesIn(await names()).filter((x) => x.other === me).map(async ({ hand }) =>
+      ({ hand, proof: (heldIn(await read(listOf(hand)).catch(() => null)).find((y) => y.them === me && !y.aside) || {}).proof })))).filter((c) => c.proof);
+    for (const link of sent) {
+      const K = await S.group.unwrap(S.group.ring([link.copy]), word, me).catch(() => null); if (!K) continue;
+      const by = []; for (const c of claims) if (c.proof === await linkProof(K, c.hand, me)) by.push(c.hand);
+      const [name, want] = await nameUnder(S, link, K);
+      out.push({ link, name, want: want || '', by, url: linkTo(me, K) });
+    }
+    return out;
+  }
+  /* each link that has come back, settled once; { back: whose it was, out: what is still waiting } */
+  let settling = null;
+  const settle = () => settling || (settling = settleNow().finally(() => { settling = null; }));
+  async function settleNow() {
+    const back = [], out = []; LISTS.delete(own().me);
+    for (const { link, name, want, by, url } of await cameBack()) {
+      const [x] = by, it = { mark: link.mark, name, want, ai: link.ai, day: link.day, url };
+      if (!x) { out.push(it); continue; }
+      const wrong = by.length > 1 ? 'Your link to ' + name + ' was opened by ' + by.join(' and ') + ', so it joins neither. Ask ' + name + ' what happened, and send another.'
+        : want && want !== x ? 'Your link to ' + name + ' was opened by ' + x + ', not by ' + want + ', so it joins nobody. Ask ' + name + ' what happened, and send another.' : '';
+      if (wrong) { await inList(link, '2', 'opened by ' + by.join(' and ') + ', joined to nobody · ' + today()); back.push({ ...it, wrong }); continue; }
+      const ai = link.ai || (await beachSays()).agents.has(x.toLowerCase());
+      await inList(await mySide(x, name), '2', sentSaying(link.mark, ai, today()));
+      await inList(link, '2', 'opened by ' + x + ' · ' + today());
+      back.push({ ...it, ai, them: x });
+    }
+    for (const it of back) if (root.dispatchEvent) root.dispatchEvent(new CustomEvent('couplet:back', { detail: it }));   // told once, wherever the page shows it
+    return { back, out };
+  }
+  async function takeBack(mark) { LISTS.delete(own().me); const l = linksIn(await myList()).find((x) => x.mark === mark); if (l && !l.done) await inList(l, '2', 'taken back · ' + today()); }
+  async function undo(them) { const h = await heldWith(them); if (h && (h.organic || h.ai)) await inList(h, '2', 'taken back · ' + today()); }
+  /* a name of their own, for whoever has none here: the passport, under the key they choose, and then unlocked as any other */
+  async function found(name, key, says) {
+    const me = String(name || '').trim().replace(/^@/, ''), loose = (h) => h.toLowerCase().replace(/[\s_-]+/g, ''), k = String(key || '').trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{1,39}$/.test(me)) throw told('A name is letters and numbers with no spaces, like “anna-k”.');
+    if (k.length < 8) throw told('A key of eight characters or more: it keeps your words yours.');
+    const near = (await names()).filter((n) => n.startsWith('passport:')).map((n) => n.slice(9)).find((h) => loose(h) === loose(me));
+    if (near) throw told(near + ' is a name here already. If it’s yours, choose “I have a name here”.');
+    await write('passport:' + me, { content: { _: String(says || '').trim() || me + ', here by a link from someone who knows them.', '3': 'Location: *:https://earth.beach.happyseaurchin.com:spatial:earth:30000000000 — Earth' }, new_lock: k });
+    fetch('/api/earth-census', { method: 'POST', keepalive: true }).catch(() => {});
+    const r = await unlock(me, k); if (!r.ok) throw told(r.error || 'Your name stands, and it did not open. Try again with your key.');
+    return me;
   }
   async function value(ref, worth) {
     const { me, key } = own(), t = await trailOf(ref), hands = t ? t.hands.filter((x) => x !== me) : [];
@@ -568,8 +683,8 @@
   }
   /* the network from its blocks, wherever they were read: the lists and the values by hand, who is counted, and their values */
   function gather(lists, valued, keeper, agents, organicOnly) {
-    const held = new Map([...lists].map(([h, b]) => [h, heldIn(b)])), by = countedFrom(held, keeper, organicOnly, agents);
-    return { held, by, keeper, agents, keeps: [...valued].flatMap(([h, b]) => keepsIn(h, b)).filter((k) => by.has(k.by)) };
+    const held = new Map([...lists].map(([h, b]) => [h, heldIn(b)])), ais = new Set([...agents, ...[...lists].filter(([, b]) => saysAi(b)).map(([h]) => h.toLowerCase())]), by = countedFrom(held, keeper, organicOnly, ais);
+    return { held, by, keeper, agents: ais, keeps: [...valued].flatMap(([h, b]) => keepsIn(h, b)).filter((k) => by.has(k.by)) };
   }
   /* a value as its trail proves it, or null: what a hand wrote of the hands and the thing is never taken at its word */
   const proved = (k, trail, by) => (trail && trail.first === k.first && trail.hands.some((h) => by.has(h)) ? { ...k, hands: trail.hands, thing: trail.thing, topic: trail.topic } : null);
@@ -590,20 +705,71 @@
 
   /* ── THE PANEL: one couplet, drawn in any element ── */
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  /* ORGANIC VALIDATION, said to a person: one question, and what it means for whoever wants to look closer (David, 23 December
-   * 2026: "Do you know this person? Let's do organic validation … some tap button, and then they can look at it in any detail") */
+  /* WHAT ORGANIC MEANS, for whoever wants to look closer (David, 23 December 2026: "an explainer somewhere, or some tap button, and
+   * then they can look at it in any detail"; and the same evening, that only an external link can say who holds a handle) */
   const ABOUT = [
-    ['What does yes mean?', 'That you know them as a real person: you have met, or talked, or know them well enough to say so to others. It doesn’t say that you like them, agree with them, or trust them with anything.'],
-    ['What does it do?', 'It counts the two of you among the people here. When money is shared, or a topic is read for people only, those joined this way are the ones who count, so nobody can invent a crowd. It opens nothing else. A couplet without it is just as private and works the same.'],
-    ['Who can see it?', 'Anyone can see your yes or your no, and the day you gave it. Nobody but the two of you can read what you say to each other.'],
-    ['Can I change my mind?', 'Yes. Tap the ring and take it back; one of you is enough to end it. If you say no you aren’t asked again, and you can still say yes later.'],
-    ['Who counts as a person here?', 'Start from David, who keeps this beach, and follow the yeses: the people he knows, the people they know, and on from there. Each person is known by the one before. Someone who abuses it can be set aside, and so is anyone joined only through them.'],
-    ['What about AI agents?', 'You can have a couplet with an agent, as private as any other. An agent is never asked and never validated, so it isn’t counted among the people.'],
+    ['Why a link?', 'Because nobody can tell from inside the beach who holds a name. Anyone can make one, an AI too, and call it Matthew. But when you send the link yourself, you know who got it, and they know who sent it.'],
+    ['What do I do?', 'Tap the ring, make a link, and send it to them yourself. It works once. You’re told which name opened it, and if that isn’t theirs you undo it with one tap.'],
+    ['What if I’m sent one?', 'Open it if it came to you from someone you know, by their own email or message, or from their phone. If a stranger sent it, leave it.'],
+    ['What does it do?', 'It counts the two of you among the people here. When money is shared, or a topic is read for people only, those joined by a link are the ones who count, so nobody can invent a crowd. It opens nothing else.'],
+    ['And without one?', 'Nothing is said either way. It doesn’t mean someone isn’t a person, and a couplet without a link is just as private and works the same. It only isn’t counted.'],
+    ['What about an AI?', 'Say so when you make its link. Your couplet with it is as private as any other, and it’s never counted among the people. An AI can say so of itself too.'],
+    ['Who counts as a person here?', 'Start from David, who keeps this beach, and follow the links: the people he sent one to, the people they did, and on from there. If someone brings in a fake on purpose they can be set aside, and so is anyone joined only through them.'],
+    ['Who can see it?', 'Anyone can see that two people are joined by a link, and since when. Nobody can see the link, or whom it’s for until it’s opened, or a word of what you say.'],
   ];
-  const about = () => (dress(), '<div class="cpl-about"><p><b>Organic validation</b> is one question, asked of each of you: do you know this person? When both have said yes, the couplet is organic.</p>' +
+  const about = () => (dress(), '<div class="cpl-about"><p>A couplet is <b>organic</b> when one of you has sent the other a link yourself, outside the beach: by email, by message, or face to face. Then you each know who holds the other’s name.</p>' +
     ABOUT.map(([q, a]) => '<details><summary>' + q + '</summary><p>' + a + '</p></details>').join('') + '<p class="more"><a href="/proposal/couplets">the whole design</a></p></div>');
-  /* the mark: a ring in two halves, mine the left and theirs the right, each gold once its hand has said yes; whole and
-   * gold, both have; broken, an agent's */
+
+  /* the code a phone scans, black on white in either light */
+  let QR = null;
+  const code = (url) => (QR || (QR = root.qrcode ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/vendor/qrcode.js'; s.onload = ok; s.onerror = () => { QR = null; no(told('The code did not load.')); }; document.head.appendChild(s); }))).then(() => {
+    const q = root.qrcode(0, 'M'); q.addData(url); q.make();
+    const svg = q.createSvgTag(4, 0), m = /width="(\d+)/.exec(svg);
+    return svg.replace(/ width="[^"]*"/, '').replace(/ height="[^"]*"/, '').replace('<svg ', svg.includes('viewBox') ? '<svg ' : '<svg viewBox="0 0 ' + m[1] + ' ' + m[1] + '" ');
+  });
+  /* THE MAKING OF A LINK, in any element: whom it is for, one tap, and then the ways to send it oneself. While it is looked at it
+   * asks every few seconds whether it has been opened, so two people face to face see it happen. onBack(it) says whose it was */
+  function linkBox(el, opts) {
+    dress(); el.classList.add('cpl', 'cpl-link');
+    const o = opts || {}; let made = o.made || null, gone = false, busy = false;
+    const words = () => 'Open this, and we each know who holds the other’s name on the beach. It works once. ' + made.url;
+    const share = () => typeof navigator !== 'undefined' && !!navigator.share && matchMedia('(pointer:coarse)').matches;
+    const note = (s) => { const n = el.querySelector('.cpl-note'); if (n) n.textContent = s || ''; };
+    function draw() {
+      el.innerHTML = !made ? (o.lead ? '<p>' + esc(o.lead) + '</p>' : '') + (o.name ? '' : '<input name="whom" placeholder="who is it for?" aria-label="who is it for?" autocomplete="off">') +
+        '<div class="acts"><button class="gold" data-make>make a link</button><label><input type="checkbox" name="ai"> it’s for an AI</label></div><p class="cpl-note" role="status"></p>'
+        : '<p>For <b>' + esc(made.name) + '</b>' + (made.ai ? ', an AI' : '') + '. Send it yourself: that’s what makes it count.</p><input readonly aria-label="the link" value="' + esc(made.url) + '"><div class="acts">' +
+        (share() ? '<button class="gold" data-share>send it</button><button data-copy>copy</button>' : '<button class="gold" data-copy>copy</button>') + '<a class="btn" href="mailto:?subject=' + encodeURIComponent('A link from me, on the beach') + '&amp;body=' + encodeURIComponent(words()) + '">email it</a><button data-code aria-expanded="false">show a code</button></div>' +
+        '<div class="code" hidden></div><p class="cpl-note" role="status">Waiting for ' + esc(made.name) + ' to open it…</p>';
+      if (made) watch();
+    }
+    function watch() {
+      const mark = made.mark, until = Date.now() + 20 * 60000;
+      const look = async () => {
+        if (gone || !el.isConnected || !made || made.mark !== mark || Date.now() > until) return;
+        if (!document.hidden && !busy) { busy = true; const s = await settle().catch(() => null), it = s && s.back.find((x) => x.mark === mark); busy = false; if (it) { came(it); return; } }
+        setTimeout(look, root.COUPLET_LINK_EVERY || 5000);
+      };
+      setTimeout(look, root.COUPLET_LINK_EVERY || 5000);
+    }
+    function came(it) { if (gone) return; made = null; el.innerHTML = '<p>' + (it.wrong ? esc(it.wrong) : '<b>' + esc(it.name) + '</b> opened it, as <b>' + esc(it.them) + '</b>.' + (it.ai ? ' It’s marked as an AI.' : '')) + '</p>'; if (o.onBack) o.onBack(it); }
+    el.addEventListener('click', async (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.make !== undefined) {
+        const f = el.querySelector('[name=whom]'), name = o.name || (f && f.value); if (!String(name || '').trim()) { note('Who is it for?'); if (f) f.focus(); return; }
+        b.disabled = true; note('making it…');
+        try { made = await makeLink(name, { want: o.want, ai: el.querySelector('[name=ai]').checked }); draw(); if (o.onMade) o.onMade(made); } catch (x) { b.disabled = false; note(x.message); }
+      }
+      else if (b.dataset.copy !== undefined) { try { await navigator.clipboard.writeText(made.url); b.textContent = 'copied'; } catch (x) { el.querySelector('[readonly]').select(); note('Copy it from the box.'); } }
+      else if (b.dataset.share !== undefined) navigator.share({ text: words() }).catch(() => {});
+      else if (b.dataset.code !== undefined) { const c = el.querySelector('.code'); c.hidden = !c.hidden; b.setAttribute('aria-expanded', String(!c.hidden)); if (!c.innerHTML) try { c.innerHTML = await code(made.url); } catch (x) { note(x.message); } }
+    });
+    el.addEventListener('focusin', (e) => { if (e.target.readOnly) e.target.select(); });
+    draw();
+    return { close() { gone = true; } };
+  }
+
+  /* the mark: a ring, gold and whole once a link has joined the two; its left half gold while mine is done and theirs is not; broken, an AI's */
   const ring = (mine, theirs, agent) => dress() || '<svg class="cpl-ringmark" viewBox="0 0 40 40" aria-hidden="true">' + (agent
     ? '<circle cx="20" cy="20" r="16" class="agent"/>'
     : '<path d="M18 4.1A16 16 0 0 0 18 35.9"' + (mine ? ' class="on"' : '') + '/><path d="M22 4.1A16 16 0 0 1 22 35.9"' + (theirs ? ' class="on"' : '') + '/>') + '</svg>';
@@ -619,7 +785,10 @@
   .cpl-top b{font:700 19px/1.2 var(--display)} .cpl-top .st{font:11.5px/1.4 var(--mono);color:var(--vapour-dim)}
   .cpl-ringmark{width:34px;height:34px;flex:none;display:block;fill:none;stroke:var(--vapour-dim);stroke-width:3;stroke-linecap:round}
   .cpl-ringmark .on{stroke:var(--solid)} .cpl-ringmark .agent{stroke:var(--liquid);stroke-dasharray:4 5}
-  .cpl button.ringbtn{background:none;border:0;padding:0;border-radius:50%}
+  .cpl button.ringbtn{background:none;border:0;padding:0;border-radius:50%} .cpl-top button.mk{padding:0;font-size:11.5px;text-decoration:underline;text-underline-offset:3px;color:var(--vapour-dim)}
+  .cpl-link{display:grid;gap:9px} .cpl-link p{margin:0} .cpl-link .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0} .cpl-link label{display:inline-flex;gap:7px;align-items:center;font:12px/1.3 var(--mono);color:var(--vapour-dim);padding:6px 2px;cursor:pointer} .cpl .cpl-link input[type=checkbox],.cpl-link input[type=checkbox]{width:17px;height:17px;margin:0;accent-color:var(--solid)}
+  .cpl-link [readonly]{font:13px/1.4 var(--mono);text-overflow:ellipsis} .cpl-link a.btn{font:12px/1.2 var(--mono);letter-spacing:.03em;color:var(--foam);background:rgba(var(--liquid-rgb),.12);border:1px solid var(--line-strong);border-radius:9px;padding:9px 12px;text-decoration:none}
+  .cpl-link .code{background:#fff;border-radius:12px;padding:16px;width:min(100%,250px);justify-self:center} .cpl-link .code[hidden]{display:none} .cpl-link .code svg{display:block;width:100%;height:auto}
   .cpl-lines{flex:1;min-height:0;overflow-y:auto;margin:0;padding:4px 2px 10px;list-style:none;display:flex;flex-direction:column;gap:9px;overscroll-behavior:contain}
   .cpl-lines li{max-width:86%;align-self:flex-start;background:rgba(var(--card-rgb),.75);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:9px 13px;font-size:16.5px;line-height:1.42;overflow-wrap:anywhere;white-space:pre-wrap}
   .cpl-lines li.me{align-self:flex-end;background:rgba(var(--liquid-rgb),.13);border-radius:14px 14px 4px 14px}
@@ -670,7 +839,7 @@
 
   function panel(el, opts) {
     dress(); el.classList.add('cpl');
-    const them = opts.them; let T = null, asking = false, looking = false, later = false, passing = '', gone = false, busy = false;
+    const them = opts.them; let T = null, asking = false, looking = false, maker = null, passing = '', gone = false, busy = false;
     el.innerHTML = '<div class="cpl-top"></div><div class="cpl-askbox"></div><ol class="cpl-lines"><li class="none">opening…</li></ol>' +
       '<form class="cpl-box"><div class="more" hidden><input name="topic" placeholder="a topic, one or two words" aria-label="a topic" autocomplete="off"><input name="thing" placeholder="a link, or a block’s name" aria-label="a link, or a block’s name" autocomplete="off" autocapitalize="none"><textarea name="doc" rows="3" placeholder="or a longer text, kept once and shared by its key" aria-label="a longer text"></textarea></div>' +
       '<div class="row"><button type="button" class="add" title="share a thing" aria-expanded="false">＋</button><textarea name="say" rows="1" aria-label="say something"></textarea><button class="go">say</button></div></form><p class="cpl-note" role="status"></p>';
@@ -687,7 +856,8 @@
     /* one act at a time, in the order they were asked for: what is said while a mark is being made is said after it */
     let turn = Promise.resolve();
     const act = (fn, saying) => (turn = turn.then(async () => { busy = true; note(saying || ''); try { await fn(); note(''); return true; } catch (e) { note(e.message); return false; } finally { busy = false; } }));
-    const state = () => (T.agent ? 'an agent' : T.organic && T.theirs ? 'organic: each of you has validated the other' : T.organic ? 'validated by you, not yet by ' + name() : T.theirs ? name() + ' has validated you' : 'no organic validation yet');
+    const opener = () => T.organic && !T.theirs && /'s link · /.test(T.said);
+    const state = () => (T.agent ? 'an AI' : T.organic && T.theirs ? 'organic' : opener() ? 'organic once ' + name() + ' has looked' : T.waiting ? 'your link is waiting for ' + name() : '');
     function lineHtml(l) {
       if (l.text == null) return '<li class="shut' + (l.mine ? ' me' : '') + '">a line that does not open for you</li>';
       const label = l.label, relay = /^for ([^—]{1,60}) — /.exec(l.text), via = l.trail && l.trail.hands.length > 1 ? ' · by way of ' + l.trail.hands.map(esc).join(' › ') : '';
@@ -700,11 +870,17 @@
       return '<li data-ref="' + esc(l.ref) + '"' + (l.mine ? ' class="me"' : '') + '>' + linked(l.text) + '<span class="when">' + esc(when(l.at)) + about + (l.mine || label || relay ? '' : ' <button class="plain dots" data-thank title="what it was worth, or pass it on" aria-label="what it was worth, or pass it on">···</button>') + '</span>' + acts + '</li>';
     }
     function draw() {
-      $('.cpl-top').innerHTML = (T.agent ? ring(false, false, true) : '<button class="ringbtn" title="organic validation" aria-label="organic validation">' + ring(T.organic, T.theirs) + '</button>') + '<span><b>' + esc(name()) + '</b><br><span class="st">' + esc(state()) + '</span></span>';
-      const invited = T.theirs && !T.said && !later && !T.agent;
-      $('.cpl-askbox').innerHTML = (asking || invited) && !T.agent ? '<div class="cpl-ask">' + (T.organic ? 'Take back your organic validation of ' + esc(name()) + '?<div class="acts"><button data-organic="no">take it back</button><button class="plain" data-organic="">leave it</button>'
-        : 'Do you know ' + esc(name()) + ', as a person?<div class="acts"><button class="gold" data-organic="yes">yes, I know them</button>' + (T.theirs && T.opened ? '<button data-organic="no">no</button>' : '') + '<button class="plain" data-organic="">not now</button>') +
-        '<button class="plain" data-about aria-expanded="' + looking + '">what is organic validation?</button></div>' + (looking ? about() : '') + '</div>' : '';
+      const joined = T.organic && T.theirs;
+      $('.cpl-top').innerHTML = (T.agent ? ring(false, false, true) : '<button class="ringbtn" title="organic" aria-label="organic">' + ring(T.organic, joined) + '</button>') + '<span><b>' + esc(name()) + '</b><br><span class="st">' + (esc(state()) || '<button class="mk plain" data-ask>make it organic</button>') + '</span></span>';
+      const box1 = $('.cpl-askbox'), what = '<button class="plain" data-about aria-expanded="' + looking + '">what is organic?</button>', shut = '<button class="plain" data-shut>close</button>';
+      if (!asking || T.agent) { box1.innerHTML = ''; if (maker) { maker.box.close(); maker = null; } }
+      else if (joined || opener()) box1.innerHTML = '<div class="cpl-ask">' + (joined ? 'One of you opened a link the other sent, so you each know who holds the other’s name.' : 'You opened ' + esc(name()) + '’s link. The ring turns gold once ' + esc(name()) + ' has looked.') + '<div class="acts"><button data-undo>undo it</button>' + shut + what + '</div>' + (looking ? about() : '') + '</div>';
+      else {
+        if (!maker) { const el1 = document.createElement('div'); maker = { el: el1, box: linkBox(el1, { name: name(), want: them, made: T.waiting, onMade: (m) => { T.waiting = m; draw(); }, onBack: () => refresh(),
+          lead: 'Send ' + name() + ' a link yourself, by email, by message or face to face. Once it’s opened, you each know who holds the other’s name.' }) }; }
+        box1.innerHTML = '<div class="cpl-ask"><div data-link></div><div class="acts">' + shut + what + '</div>' + (looking ? about() : '') + '</div>';
+        box1.querySelector('[data-link]').replaceWith(maker.el);
+      }
       const L = $('.cpl-lines'), low = L.scrollHeight - L.scrollTop - L.clientHeight < 60 || !L.dataset.drawn;
       L.innerHTML = T.lines.length ? T.lines.map(lineHtml).join('') : '<li class="none">Nothing said yet.</li>';
       if (T.opened && !T.answered) L.insertAdjacentHTML('beforeend', '<li class="none">' + esc(name()) + ' has not answered yet.</li>');
@@ -716,9 +892,11 @@
     el.addEventListener('click', async (e) => {
       const b = e.target.closest('button'); if (!b || !T) return;
       const li = b.closest('li[data-ref]'), ref = li && li.dataset.ref;
-      if (b.classList.contains('ringbtn')) { asking = !asking; looking = false; draw(); }
+      if (b.closest('.cpl-link')) return;                       // the maker keeps its own buttons
+      if (b.classList.contains('ringbtn') || b.dataset.ask !== undefined) { asking = !asking; looking = false; draw(); }
+      else if (b.dataset.shut !== undefined) { asking = looking = false; draw(); }
       else if (b.dataset.about !== undefined) { looking = !looking; draw(); }
-      else if (b.dataset.organic !== undefined) { asking = looking = false; if (b.dataset.organic) { if (await act(() => organic(them, b.dataset.organic === 'yes'), 'keeping your answer…')) await refresh(); } else { later = true; draw(); } }
+      else if (b.dataset.undo !== undefined) { asking = looking = false; if (await act(() => undo(them), 'undoing it…')) await refresh(); }
       else if (b.dataset.doc) showDocument(b.dataset.doc);
       else if (b.dataset.thank !== undefined) { const l = T.lines.find((x) => x.ref === ref); l.tapped = !l.tapped; draw(); }
       else if (b.dataset.worth) { const l = T.lines.find((x) => x.ref === ref), n = +b.dataset.worth, was = l.worth; l.worth = n; draw(); if (!(await act(() => value(ref, n)))) { l.worth = was; draw(); } }
@@ -746,14 +924,15 @@
       const r = await fetch(at(halfOf(them, hand())) + '&stamps&since=' + encodeURIComponent(since), { cache: 'no-store' }).catch(() => null), d = r && r.ok ? await r.json().catch(() => null) : null;
       const now = d ? JSON.stringify(d.stamps || {}) : seen;
       if (now !== seen) { seen = now; refresh(); }
+      else if (T.waiting && !maker) { const s = await settle().catch(() => null); if (s && s.back.length) refresh(); }
     };
     const timer = setInterval(look, root.COUPLET_EVERY || 25000), back = () => { if (!document.hidden) look(); };
     document.addEventListener('visibilitychange', back);
     refresh();
-    return { refresh, close() { gone = true; clearInterval(timer); document.removeEventListener('visibilitychange', back); el.innerHTML = ''; } };
+    return { refresh, close() { gone = true; if (maker) maker.box.close(); clearInterval(timer); document.removeEventListener('visibilitychange', back); el.innerHTML = ''; } };
   }
   const CSS_escape = (s) => (root.CSS && root.CSS.escape ? root.CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'));
 
-  return { LINE_MAX, pairOf, colourOf, halfOf, listOf, valuedOf, lineAt, readLineAddress, otherOf, halvesIn, topicOf, linesOf, labelOf, labelNode, heldIn, organicSaying, countedFrom, keepNode, keepsIn, worthOf, sqOf,
-    saysOf, gather, proved, follow, beachSays, trailOf, network, topics, topic, unlock, hand, forget, mine, talk, say, organic, value, passOn, openDocument, openOld, spelled, keyForm, panel, about, ring, esc };
+  return { LINE_MAX, pairOf, colourOf, halfOf, listOf, valuedOf, lineAt, readLineAddress, otherOf, halvesIn, topicOf, linesOf, labelOf, labelNode, heldIn, linksIn, linkMark, linkProof, linkTo, readLink, saysAi, countedFrom, keepNode, keepsIn, worthOf, sqOf,
+    saysOf, gather, proved, follow, beachSays, trailOf, network, topics, topic, unlock, hand, forget, mine, talk, say, value, passOn, openDocument, makeLink, lookAt, openLink, settle, takeBack, undo, found, openOld, spelled, keyForm, panel, linkBox, about, ring, dress, esc };
 }));

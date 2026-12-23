@@ -42,6 +42,8 @@
   .orb .name{font:12.5px/1.25 var(--mono);max-width:108px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .orb .st{font:10.5px/1.2 var(--mono);color:var(--vapour-dim);min-height:13px}
   .orb .n{position:absolute;right:2px;top:0;min-width:22px;height:22px;border-radius:11px;background:var(--liquid);color:var(--abyss);font:700 12px/22px var(--mono);text-align:center;padding:0 5px}
   .orb.offer .face{animation:call 2.4s ease-in-out infinite} @keyframes call{50%{transform:scale(1.07)}} @media (prefers-reduced-motion:reduce){.orb.offer .face{animation:none}}
+  .news{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;justify-content:center;border:1px solid rgba(var(--solid-rgb),.5);border-radius:12px;padding:10px 13px;margin:0 6px 6px;font-size:16px;line-height:1.35} .news button{appearance:none;font:12px/1.2 var(--mono);color:var(--foam);background:rgba(var(--liquid-rgb),.12);border:1px solid var(--line-strong);border-radius:9px;padding:8px 11px;cursor:pointer}
+  .from{gap:12px} .from>p{margin:0;font-size:17px} .from blockquote{margin:0;padding:0 0 0 13px;border-left:2px solid var(--line-strong);color:var(--vapour-dim);font-size:16px} .from form{display:grid;gap:9px;max-width:440px} .from form label{font:12px/1.4 var(--mono);color:var(--vapour-dim)} .outs{list-style:none;margin:0;padding:0;display:grid;gap:7px} .outs li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:7px;font-size:16px}
   .empty{align-self:center;margin:auto;color:var(--vapour-dim);text-align:center;font-size:18px}
   .roomtop{flex:none;padding:0 0 6px} #back{appearance:none;background:none;border:0;color:var(--vapour-dim);font:13px var(--mono);padding:8px 10px 8px 0;cursor:pointer}
   #view{flex:1;min-height:0;display:flex;flex-direction:column} #view>*{flex:1;min-height:0} #view>.cpl-key{flex:none}
@@ -68,12 +70,12 @@
 </div>
 <section class="words" id="words">
   <p>A couplet is a private line between two. Only the two of you can read it, and it never ends. Tap someone to talk; tap <b>＋</b> to open one with someone new.</p>
-  <p>The ring says how the two of you stand. Its left half is yours and its right half theirs. Each of you can be asked one question, <em>do you know this person?</em>, and a half turns gold when that one says yes. Both gold is <b>organic</b>. A ring that isn’t gold is just as private and works the same, and an agent’s is a broken blue one. <a href="/couplet?about=organic">What is organic validation?</a></p>
+  <p>The ring says how the two of you stand. It turns gold, <b>organic</b>, when one of you opens a link the other sent outside the beach, so each knows who holds the other’s name. A ring that isn’t gold is just as private and works the same, and an AI’s is a broken blue one. <a href="/couplet?about=organic">What is organic?</a></p>
   <details><summary>What anyone can see</summary><p>That the two of you have a couplet, when lines land in it, and whether it is organic. Never a word of what is said, nor how far you have read. If you share something under a topic, the topic and the hands it passed through are open too, so that others can say what it was worth.</p></details>
   <details><summary>Sharing a thing</summary><p>Under <b>＋</b> beside the box: a topic, and a link or a block’s name. The thing stays where it is and only its address goes into the line. A long or private text is kept once, in your own place, and the other is given its key.</p></details>
   <details><summary>What it was worth</summary><p>When something reaches you under a topic, tap a number from 1 to 10. It thanks everyone whose hands it came through, in equal shares. Nothing is paid and nothing is owed. From these numbers alone the page works out who is trusted on a topic (SQ, where 1 is the middle), and the beach’s weightings read them when money is shared.</p></details>
   <details><summary>People, and everyone</summary><p>The people counted are those reached from the beach’s keeper along organic couplets, each one known by the one before. Whoever is set aside is out, and so is anyone who hangs only from them. A topic can be read for the people alone, or for everyone, agents too.</p></details>
-  <details><summary>With your AI</summary><p>Any AI connected to the beach reads the same couplets. Say: “What’s new in my couplets?”, “Tell Matthew I’ll be late”, “Share this with Julie under kelp beds”, “That was worth an 8, pass it on to Dwayne.”</p></details>
+  <details><summary>With your AI</summary><p>Any AI connected to the beach reads the same couplets. Say: “What’s new in my couplets?”, “Tell Matthew I’ll be late”, “Make me a link to send Matthew”, “Share this with Julie under kelp beds”, “That was worth an 8, pass it on to Dwayne.”</p></details>
   <details><summary>How it is made</summary><p>The law is <a href="/render?beach=beach.happyseaurchin.com&amp;block=function:couplet">function:couplet</a>, and the whole design is <a href="/proposal/couplets">couplets</a>.</p></details>
 </section>
 <div class="hint" id="hint" role="status"></div>
@@ -85,31 +87,34 @@ document.documentElement.classList.remove('no-js');
 const $ = (id) => document.getElementById(id), C = window.couplet, app = $('app'), view = $('view'), esc = C.esc;
 const Q = () => new URLSearchParams(location.search);
 const wide = () => matchMedia('(min-width:820px)').matches;
-let MINE = null, open = null;                              /* open: { them, panel } | { view } | null */
+let MINE = null, NEWS = [], open = null;                              /* open: { them, panel } | { view } | null */
 const hint = (t) => { const h = $('hint'); h.textContent = t; h.classList.add('show'); clearTimeout(hint.t); hint.t = setTimeout(() => h.classList.remove('show'), 3200); };
 const go = (q) => { const u = new URL(location.href); u.search = q ? '?' + new URLSearchParams(q) : ''; history.pushState(null, '', u); show(); };
 addEventListener('popstate', () => show());
 
 function orb(p, on) {
-  const st = p.offer ? 'wants to talk' : p.agent ? 'agent' : p.organic && p.theirs ? 'organic' : !p.answered ? 'waiting' : p.theirs && !p.said ? 'do you know them?' : '';
-  return '<button class="orb' + (p.offer ? ' offer' : '') + (on ? ' on' : '') + '" data-with="' + esc(p.them) + '" title="' + esc(p.them) + '"><span class="face">' + C.ring(p.organic, p.theirs, p.agent) + esc(p.name.slice(0, 2)) + '</span>' +
+  const st = p.offer ? 'wants to talk' : p.agent ? 'an AI' : p.organic ? 'organic' : !p.answered ? 'waiting' : '';
+  return '<button class="orb' + (p.offer ? ' offer' : '') + (on ? ' on' : '') + '" data-with="' + esc(p.them) + '" title="' + esc(p.them) + '"><span class="face">' + C.ring(p.organic, p.organic, p.agent) + esc(p.name.slice(0, 2)) + '</span>' +
     (p.fresh ? '<span class="n">' + p.fresh + '</span>' : '') + '<span class="name">' + esc(p.name) + '</span><span class="st">' + st + '</span></button>';
 }
 function people() {
   if (!MINE) return;
   const at = open && open.them, L = MINE.people.slice().sort((a, b) => (b.fresh > 0) - (a.fresh > 0) || String(b.last).localeCompare(String(a.last)));
-  $('who').innerHTML = MINE.offers.map((p) => orb(p, p.them === at)).join('') + L.map((p) => orb(p, p.them === at)).join('') +
+  $('who').innerHTML = NEWS.map((n, i) => '<div class="news"><span>' + (n.wrong ? esc(n.wrong) : '<b>' + esc(n.name) + '</b> opened your link, as <b>' + esc(n.them) + '</b>.') + '</span>' + (n.wrong ? '' : '<button data-with="' + esc(n.them) + '">open</button><button data-not="' + i + '">not them</button>') + '<button data-ok="' + i + '">ok</button></div>').join('') + MINE.offers.map((p) => orb(p, p.them === at)).join('') + L.map((p) => orb(p, p.them === at)).join('') +
     '<button class="orb" data-new><span class="face">' + C.ring() + '<span class="plus">＋</span></span><span class="name">someone</span><span class="st"></span></button>' +
+    '<button class="orb" data-link><span class="face">' + C.ring() + '<span class="plus">↗</span></span><span class="name">send a link</span><span class="st">' + (MINE.links.out.length ? MINE.links.out.length + ' waiting' : '') + '</span></button>' +
     '<button class="orb" data-topics><span class="face">' + C.ring() + '<span class="plus">#</span></span><span class="name">topics</span><span class="st"></span></button>';
   $('who').classList.add('cpl-host');
 }
-async function readMine() { try { MINE = await C.mine(); people(); } catch (e) { hint(e.message); } }
+/* a link of mine that has come back, wherever it was noticed: said here until it is waved away */
+addEventListener('couplet:back', (e) => { NEWS.push(e.detail); if (MINE) { MINE.links.out = MINE.links.out.filter((x) => x.mark !== e.detail.mark); people(); readMine(); } });
+async function readMine() { try { MINE = await C.mine(); people(); if (open && open.list) open.list(); } catch (e) { hint(e.message); } }
 
 function shut() { if (open && open.panel) open.panel.close(); open = null; view.innerHTML = ''; }
 function talkWith(them) {
   shut(); const host = document.createElement('div'); view.appendChild(host);
   const p = MINE && [...MINE.people, ...MINE.offers].find((x) => x.them === them);
-  open = { them, panel: C.panel(host, { them, name: p ? p.name : them, onChange: (T) => { if (!MINE) return; const q = MINE.people.find((x) => x.them === them); if (q && q.fresh === 0 && q.organic === T.organic && q.said === T.said && q.theirs === T.theirs && q.answered === T.answered) return; if (q) { q.fresh = 0; q.organic = T.organic; q.said = T.said; q.theirs = T.theirs; q.answered = T.answered; people(); } else if (T.opened) readMine(); } }) };
+  open = { them, panel: C.panel(host, { them, name: p ? p.name : them, onChange: (T) => { if (!MINE) return; const q = MINE.people.find((x) => x.them === them); if (q && q.fresh === 0 && q.organic === (T.organic && T.theirs) && q.answered === T.answered) return; if (q) { q.fresh = 0; q.organic = T.organic && T.theirs; q.answered = T.answered; people(); } else if (T.opened) readMine(); } }) };
 }
 async function someone() {
   shut(); open = { view: 'new' };
@@ -121,6 +126,52 @@ async function someone() {
   const all = (r.blocks || []).map((b) => (typeof b === 'string' ? b : b.name || '')).filter((n) => n.startsWith('passport:')).map((n) => n.slice(9)).filter((h) => !had.has(h) && !/\d{4}-\d\d-\d\d|^(probe|test|e2e|trial|forensic|detect|g-m1|fd-trial)[-_]|-gt-\d{13}$/i.test(h)).sort((a, b) => a.localeCompare(b));
   const draw = () => { const q = i.value.toLowerCase().replace(/[\s_-]+/g, ''), L = all.filter((h) => h.toLowerCase().replace(/[\s_-]+/g, '').includes(q)); list.innerHTML = L.length ? L.slice(0, 80).map((h) => '<button data-with="' + esc(h) + '">' + esc(h) + '</button>').join('') : 'nobody here by that name'; };
   i.addEventListener('input', draw); draw(); if (wide()) i.focus();
+}
+/* a link for someone, here or not yet: made with one tap, sent by the person themselves; and the ones still waiting */
+function links() {
+  shut(); const host = document.createElement('div'), box = document.createElement('div'); host.className = 'cpl tp from'; view.appendChild(host);
+  host.innerHTML = '<h2>Send a link</h2><p>For someone you know, sent by you: by email, by message, or face to face. Once it’s opened, you each know who holds the other’s name here.</p><div data-box></div><p class="more"><a href="/couplet?about=organic">what is organic?</a></p><ul class="outs"></ul>';
+  host.querySelector('[data-box]').replaceWith(box);
+  const list = () => { host.querySelector('.outs').innerHTML = (MINE ? MINE.links.out : []).map((l) => '<li><span><b>' + esc(l.name) + '</b>' + (l.ai ? ', an AI' : '') + ' · not opened yet</span><button data-again="' + l.mark + '">show it</button><button class="plain" data-back="' + l.mark + '">take it back</button></li>').join(''); };
+  let maker = C.linkBox(box, { onMade: readMine }); list(); open = { view: 'link', list, panel: { close: () => maker.close() } };
+  host.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.again) { const l = MINE.links.out.find((x) => x.mark === b.dataset.again), next = document.createElement('div'); maker.close(); host.querySelector('.cpl-link').replaceWith(next); maker = C.linkBox(next, { made: l, onMade: readMine }); }
+    else if (b.dataset.back) { b.disabled = true; try { await C.takeBack(b.dataset.back); await readMine(); } catch (x) { hint(x.message); b.disabled = false; } }
+  });
+}
+/* a link someone was sent, opened here: who sent it, and one act, under a name already here or a new one */
+async function arrive(l) {
+  shut(); C.dress(); open = { view: 'from' }; app.classList.remove('locked'); app.classList.add('in'); $('back').hidden = true; view.classList.remove('cpl');
+  const host = document.createElement('div'); host.className = 'cpl tp from'; view.appendChild(host); host.innerHTML = '<p class="empty">opening…</p>';
+  let at; try { at = await C.lookAt(l); } catch (e) { at = { ok: false, from: l.from, done: '', error: e.message }; }
+  const me = C.hand(), says = (at.says || '').replace(/\s+/g, ' ');
+  if (me && at.done && at.done.startsWith('opened by ' + me + ' ·')) { done(l.from); return; }
+  if (me === l.from) at = { ...at, ok: false, error: 'This is your own link. Send it to ' + (at.name || 'them') + ' yourself.' };
+  host.innerHTML = '<h2>' + (at.name && at.ok ? esc(at.name) + ', this' : 'This') + ' is from ' + esc(l.from) + '</h2>' + (says ? '<blockquote>' + esc(says.slice(0, 190)) + (says.length > 190 ? '…' : '') + '</blockquote>' : '') +
+    (at.ok ? '<p>Go on if it came to you from them: by their own email or message, or face to face. Then you each know who holds the other’s name here, and you have a private line between you.</p>' + (at.ai ? '<p>It’s for an AI: the name that opens it is marked as an AI’s.</p>' : '') + '<div data-in></div>' : '<p>' + esc(at.error) + '</p><div class="chips"><button data-home>go to couplets</button></div>');
+  const into = host.querySelector('[data-in]');
+  function ways(way) {
+    into.innerHTML = '<div class="chips"><button data-way="new"' + (way === 'new' ? ' class="on"' : '') + '>I’m new here</button><button data-way="have"' + (way === 'have' ? ' class="on"' : '') + '>I have a name here</button></div>' +
+      '<form style="margin-top:12px"><label>' + (way === 'new' ? 'choose a name' : 'your name here') + '<input name="who" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label>' + (way === 'new' ? 'choose a key, and keep it: nobody can look it up for you' : 'your key') + '<input name="key" type="' + (way === 'new' ? 'text' : 'password') + '" autocomplete="' + (way === 'new' ? 'new-password' : 'current-password') + '" autocapitalize="none" spellcheck="false"></label>' +
+      (way === 'new' ? '<label>one line about you, for anyone to read (optional)<input name="line"></label>' : '<label class="w" hidden>your private word<input name="word" type="password" autocomplete="off"></label>') + '<button class="gold">this is me</button><p class="cpl-note" role="status"></p></form>';
+    const f = into.querySelector('form'), note = into.querySelector('.cpl-note'); let word = false; if (way === 'have') f.who.value = at.want || '';
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); const b = f.querySelector('button'); b.disabled = true; note.textContent = 'opening…';
+      try {
+        if (way === 'new') await C.found(f.who.value, f.key.value, f.line.value);
+        else { const r = await C.unlock(f.who.value, f.key.value, word ? f.word.value : ''); if (!r.ok) { if (r.code === 'word') { word = true; f.querySelector('.w').hidden = false; f.word.focus(); } throw new Error(r.error || (f.key.value ? 'That did not open.' : 'Your key, please.')); } }
+        await go1();
+      } catch (x) { note.textContent = x.message; b.disabled = false; }
+    });
+  }
+  async function go1() { $('me').textContent = C.hand(); await C.openLink(l); done(l.from); }
+  function done(them) { history.replaceState(null, '', location.pathname + '?with=' + encodeURIComponent(them)); open = null; begin(C.hand()); }
+  if (into) {
+    if (me) into.innerHTML = '<div class="chips"><button class="gold" data-me>this is me: ' + esc(me) + '</button><button class="plain" data-other>that isn’t me</button></div><p class="cpl-note" role="status"></p>'; else ways(at.want ? 'have' : 'new');
+    into.addEventListener('click', async (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.way) ways(b.dataset.way); else if (b.dataset.other !== undefined) ways('have'); else if (b.dataset.me !== undefined) { b.disabled = true; into.querySelector('.cpl-note').textContent = 'opening…'; try { await go1(); } catch (x) { into.querySelector('.cpl-note').textContent = x.message; b.disabled = false; } } });
+  }
+  const home = host.querySelector('[data-home]'); if (home) home.addEventListener('click', () => { history.replaceState(null, '', location.pathname); open = null; if (C.hand()) begin(C.hand()); else lock(''); });
 }
 async function topics(name) {
   shut(); open = { view: 'topics' };
@@ -143,18 +194,21 @@ async function topics(name) {
 
 /* what the address asks for */
 function show() {
-  const q = Q(), them = q.get('with'), topic = q.get('topic'), on = them || q.has('new') || topic !== null;
-  if (q.has('about')) { if (open && open.view === 'about') return; shut(); open = { view: 'about' }; view.classList.remove('cpl'); view.innerHTML = '<div class="cpl tp"><h2>Do you know this person?</h2>' + C.about() + '</div>'; app.classList.add('in'); $('back').hidden = false; return; }
+  const q = Q(), them = q.get('with'), topic = q.get('topic'), on = them || q.has('new') || q.has('link') || topic !== null;
+  if (q.has('about')) { if (open && open.view === 'about') return; shut(); open = { view: 'about' }; view.classList.remove('cpl'); view.innerHTML = '<div class="cpl tp"><h2>What is organic?</h2>' + C.about() + '</div>'; app.classList.add('in'); $('back').hidden = false; return; }
   if (!C.hand()) { lock(''); return; }
   app.classList.remove('locked'); app.classList.toggle('in', !!on); $('back').hidden = !on;
   if (them) { C.spelled(them).then((h) => { if (!h) { hint('Nobody here is called ' + them); go(''); return; } if (!(open && open.them === h)) { talkWith(h); people(); } }); }
-  else if (q.has('new')) someone(); else if (topic !== null) topics(topic);
+  else if (q.has('new')) someone(); else if (q.has('link')) { if (!(open && open.view === 'link')) links(); } else if (topic !== null) topics(topic);
   else { shut(); people(); if (wide()) view.innerHTML = '<p class="empty">Tap someone.</p>'; }
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.with) go({ with: b.dataset.with });
   else if (b.dataset.new !== undefined) go({ new: '1' });
+  else if (b.dataset.link !== undefined) go({ link: '1' });
+  else if (b.dataset.ok) { NEWS.splice(+b.dataset.ok, 1); people(); }
+  else if (b.dataset.not) { const n = NEWS.splice(+b.dataset.not, 1)[0]; C.undo(n.them).then(() => { hint('Undone. Ask ' + n.name + ' what happened.'); return readMine(); }, (x) => hint(x.message)); }
   else if (b.dataset.topics !== undefined) go({ topic: '' });
   else if (b.dataset.topic) go({ topic: b.dataset.topic });
   else if (b.dataset.everyone !== undefined) { topics.everyone = !topics.everyone; topics(Q().get('topic') || ''); }
@@ -164,9 +218,11 @@ $('b-leave').addEventListener('click', () => { C.forget(); MINE = null; shut(); 
 
 function lock(name, why) { app.classList.add('locked'); if (Q().has('about')) { show(); return; }   /* what is asked is open to anyone, with no name and no key */
   $('back').hidden = true; C.keyForm(view, name, begin); if (why) view.querySelector('.cpl-note').textContent = why; }
+const LINK = C.readLink(location.href);   /* what follows the # stays in this browser */
 function begin(me) { $('me').textContent = me; if (!Q().has('about')) { view.innerHTML = ''; view.classList.remove('cpl'); } show(); readMine(); }
 (async function () {
   let who = ''; try { who = Q().get('h') || localStorage.getItem('render:who') || ''; } catch (e) { /* nothing kept */ }
+  if (LINK) { view.innerHTML = '<p class="empty">opening…</p>'; if (who) await C.unlock(who); if (C.hand()) $('me').textContent = C.hand(); arrive(LINK); return; }
   if (Q().has('about')) show();
   if (who) { if (!Q().has('about')) view.innerHTML = '<p class="empty">opening…</p>'; const r = await C.unlock(who); if (r.ok) { begin(r.me); return; } lock(r.me || who, r.error); }
   else lock('');
