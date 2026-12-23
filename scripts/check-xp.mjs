@@ -48,16 +48,42 @@ BLOCKS['ledger:shore'] = { _: 'THE LEDGER of shore.', 1: { _: 'IN — £5 · fro
   2: { _: 'IN — £5 · from quin · for race', 3: '2026-11-23T12:00:00Z' }, 3: { _: 'IN — £20 · from a giver · for anything', 3: '2026-11-23T13:00:00Z' },
   4: { _: 'PAID — £3 · to mo · for the first race', 3: '2026-11-24T09:00:00Z' }, 5: { _: 'IN — £5 · for vegetables grown', 3: '2026-11-24T10:00:00Z' },
   6: { _: 'a note, no sum', 3: '2026-11-24T11:00:00Z' } };
+// what things were worth, over couplets (function:couplet): mo, lu and sy make kite; gil keeps the beach and knows them, each
+// couplet marked organic by both; eve only says she knows gil, and the agent kel holds a couplet nobody marks
+BLOCKS['function:couplet'] = { _: 'The law of the couplet.', 8: 'keeper: gil — who the counting starts from' };
+BLOCKS['function:kite'] = { _: 'THE LAW of kite — a game.', 3: 'room: pool:kite', 6: 'page: https://happyseaurchin.com/games/kite', 7: { _: 'SUPPORT — shared by the four columns.', 1: 'makers: mo, lu, sy', 2: 'the beach: gil', 3: 'weights: 10 10 75 5' } };
+BLOCKS['pool:kite'] = { _: 'The room.', 1: { _: 'FINISHED', 1: 'pia', 3: '2026-11-20T10:00:00Z' }, 2: { _: 'FINISHED', 1: 'quin', 3: '2026-11-20T12:00:00Z' } };
+const cpair = (a, b) => [a, b].sort().join('-');
+for (const [a, bs] of Object.entries({ gil: 'mo lu sy pia kel', mo: 'gil lu sy pia', lu: 'gil mo sy', sy: 'gil mo lu', pia: 'gil mo quin', quin: 'pia', kel: 'gil', eve: 'gil' })) {
+  BLOCKS['couplet:' + a] = { _: a + "'s couplets" };
+  bs.split(' ').forEach((b, i) => { BLOCKS['couplet:' + a][i + 1] = { _: `${b} · ${b} · couplet-${cpair(a, b)}`, 1: 'read to 0', ...(a === 'kel' || b === 'kel' ? {} : { 2: `organic — I am a person, and I know ${b}, a person · 2026-11-20` }) }; });
+}
+const KITE = 'https://happyseaurchin.com/games/kite';
+/* a line in a half, passed on or first said; and a value of it */
+const said = (from, to, by = '', thing = KITE, topic = 'kite') => {
+  const half = BLOCKS[`pool:couplet-${cpair(from, to)}:${from}`] || (BLOCKS[`pool:couplet-${cpair(from, to)}:${from}`] = { _: 'SEALED IN …' }), n = Object.keys(half).length;
+  const ref = `couplet-${cpair(from, to)}:${from} ${n}`, first = by ? said.first[by] || by : ''; said.first[ref] = first || ref;
+  half[n] = { _: { _: 'Sealed for a colour, turn 1.', 1: 'c', 2: 'n', 9: { _: 'gray', 1: 'colour' } }, 1: from, 2: '', 3: '2026-11-20T09:00:00Z', 9: { _: 'pass', 1: first, 2: by, 5: topic, ...(thing ? { 6: thing } : {}) } };
+  return ref;
+};
+said.first = {};
+const worth = (by, ref, n, at, hands, thing = KITE) => { const b = BLOCKS['valued:' + by] || (BLOCKS['valued:' + by] = { _: 'What ' + by + ' was glad of' }); b[Object.keys(b).length] = { _: 'kite', 1: by, 2: ref, 3: at, 4: String(n), 5: said.first[ref] || ref, ...(thing ? { 6: thing } : {}), 7: hands }; };
+const toPia = said('mo', 'pia'), toQuin = said('pia', 'quin', toPia);
+worth('pia', toPia, 9, '2026-11-21T10:00:00Z', 'mo'); worth('quin', toQuin, 6, '2026-11-21T11:00:00Z', 'mo pia');
+for (const [a, b, n] of [['mo', 'lu', 4], ['mo', 'sy', 6], ['lu', 'mo', 9], ['lu', 'sy', 3], ['sy', 'mo', 5], ['sy', 'lu', 5]]) worth(a, said(b, a, '', '', 'kite'), n, '2026-11-22T10:00:00Z', b, '');
+worth('eve', said('mo', 'eve'), 1, '2026-11-22T10:00:00Z', 'mo'); worth('kel', said('gil', 'kel'), 1, '2026-11-22T10:00:00Z', 'gil');
+worth('pia', 'couplet-mo-pia:mo 77', 1, '2026-11-22T10:00:00Z', 'mo');
 const BORN = { 'fund:ann': '2026-11-20T09:00:00Z', 'fund:bob': '2026-11-21T09:00:00Z', 'fund:kel': '2026-11-21T09:00:00Z', 'fund:dee': '2026-11-25T17:00:00Z' };
 globalThis.fetch = async (url) => {
   const u = new URL(url);
   const body = (status, d) => ({ status, ok: status < 400, json: async () => d });
   if (!u.searchParams.has('block')) return body(200, { blocks: Object.keys(BLOCKS), touched: {}, born: BORN, now: { iso: NOW.toISOString() } });
-  const b = BLOCKS[u.searchParams.get('block')];
-  return b ? body(200, b) : body(404, { error: 'not found' });
+  const b = BLOCKS[u.searchParams.get('block')], at = u.searchParams.get('spindle');
+  const n = b && at ? [...at].reduce((x, d) => (x && typeof x === 'object' ? x[d] : undefined), b) : b;
+  return n ? body(200, n) : body(404, { error: 'not found' });
 };
 const { default: handler, xpOf, shareOut, ledgerRun } = await import('../api/xp.js');
-const weigh = (await import('../weigh.js')).default;
+const weigh = (await import('../weigh.js')).default, couplet = (await import('../couplet.js')).default;
 let pass = true;
 const check = (label, ok, detail) => { if (!ok) pass = false; console.log(`  ${ok ? '✓' : '✗'} ${label}` + (ok ? '' : '\n      ' + JSON.stringify(detail))); };
 const call = (query) => new Promise((ok) => {
@@ -204,6 +230,24 @@ check('400 invented £5 tickets: every holder\'s pence the same to the penny by 
   worst <= 1 && Math.abs(fast.commons - slow.commons) <= 1 && fast.shared === 200000 && fast.by.reduce((a, r) => a + r.earned, 0) + fast.commons === fast.shared, { worst, fc: fast.commons, sc: slow.commons });
 check('…its creator holds 80% to the penny, the cup and the beach\'s server 5% each, as the law\'s weights 5 · 10 · 80 · 5 say',
   pence(fast, 'mara') === 160000 && pence(fast, 'reef-run-cup') === 10000 && pence(fast, 'tide') === 10000, fast.by.slice(0, 4));
+
+console.log('\nwhat it was worth (function:couplet; value-weightings 1.112, 1.118, 1.13): values over couplets move the pots and mint nothing');
+const k0 = await xpOf('kite', new Date('2026-11-20T13:00:00Z')), k1 = await xpOf('kite', new Date('2026-11-21T12:00:00Z')), k2 = await xpOf('kite', NOW);
+const sums = (x) => ['players', 'bringers', 'makers', 'beach'].map((p) => Object.values(x.columns[p]).reduce((a, b) => a + b, 0) + x.commons[p]);
+check('before anyone has valued it the makers share equally, and it has no worth', near(k0.columns.makers.mo, k0.beats / 3) && k0.worth === null, k0);
+check('a value is one act more for whoever gave it, and every pot still totals the same beats', k0.beats === 2 && k1.columns.players.pia === 2 && k1.columns.players.quin === 2 && sums(k1).every((t) => near(t, k1.beats)) && sums(k2).every((t) => near(t, k2.beats)), k1.columns);
+check('the hands it came by brought them: mo brought pia, pia and mo brought quin, in equal parts', near(k1.columns.bringers.mo, 2 + 1) && near(k1.columns.bringers.pia, 1), k1.columns.bringers);
+check('its worth is the mean of the two who are counted: 7.5, never the agent\'s, eve\'s whom nobody knows back, or a value for a pass that never was', k2.worth.mean === 7.5 && k2.worth.from === 2 && !k2.columns.players.eve, k2.worth);
+check('once the makers have valued each other SQ shares their pot: mo above, lu and sy below, as the shared examples say', near(k2.trust.mo, couplet.sqOf([['mo', 'lu', 4], ['mo', 'sy', 6], ['lu', 'mo', 9], ['lu', 'sy', 3], ['sy', 'mo', 5], ['sy', 'lu', 5]].map(([by, h, w]) => ({ by, hands: [h], worth: w, at: '' })), { team: ['mo', 'lu', 'sy'] }).sq.get('mo')) && k2.trust.mo > 1.1 && k2.trust.lu < 1 && near(k2.columns.makers.mo / k2.beats, k2.trust.mo / (k2.trust.mo + k2.trust.lu + k2.trust.sy)), k2.trust);
+const kp = weigh.partsOf(k2, 1000); check('of £10 for kite the four columns keep their law\'s parts, 10 10 75 5: SQ moves the makers\' among themselves alone', near(['mo', 'lu', 'sy'].reduce((a, h) => a + kp.by[h].makers, 0), 750) && near(kp.by.gil.beach, 50), kp);
+const prepK = weigh.prepare({ family: 'kite', law: BLOCKS['function:kite'], economy: BLOCKS['function:experience-points'], room: BLOCKS['pool:kite'], couplet, values: [...['pia', 'quin', 'mo', 'lu', 'sy'].flatMap((h) => couplet.keepsIn(h, BLOCKS['valued:' + h]))] });
+const kl = ['2026-11-20T11:00:00Z', '2026-11-21T10:30:00Z', '2026-11-22T09:00:00Z', '2026-11-22T11:00:00Z', '2026-11-24T11:00:00Z'].map((when) => ({ kind: 'in', amount: 7.13, family: 'kite', when }));
+const kr = ['index', 'slow'].map((how) => JSON.stringify(weigh.runLedger(kl, { kite: prepK }, { now: NOW, slow: how === 'slow' }).by)); check('a ledger run agrees by its index and sum by sum, with values landing between the tickets', kr[0] === kr[1], kr);
+const two = { kite: prepK, race: preps.race }, anything = [{ kind: 'in', amount: 10, surface: true, family: '', when: NOW.toISOString() }];
+const ex = weigh.exitValues(anything, two, { now: NOW }), beats = (f) => weigh.xpAt(two[f], NOW).beats, tide = ex.by.find((r) => r.handle === 'tide').value;
+check('money for anything goes by time and past value, a thing nobody has rated standing at the usual one, so being the only one rated moves nothing', near(tide, 1000 * beats('race') / (beats('race') + beats('kite')) * 0.05), ex);
+two.race = weigh.prepare({ family: 'race', law: BLOCKS['function:race'], economy: BLOCKS['function:experience-points'], room: BLOCKS['pool:race'], couplet, values: [{ by: 'pia', topic: 'race', thing: 'function:race', first: 'x', line: 'x', at: '2026-11-21T10:00:00Z', worth: 2, hands: ['mo'] }] });
+const ex2 = weigh.exitValues(anything, two, { now: NOW }), v = (f) => beats(f) * weigh.xpAt(two[f], NOW).worth.mean; check('…and once both are rated, each by its beats times its mean', near(ex2.by.find((r) => r.handle === 'tide').value, 1000 * v('race') / (v('race') + v('kite')) * 0.05), ex2);
 
 console.log(pass ? '\nall checks pass\n' : '\nSOME CHECKS FAIL\n');
 process.exit(pass ? 0 : 1);

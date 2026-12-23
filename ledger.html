@@ -12,6 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Space+Mono:wght@400;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/theme.css">
 <script src="/theme.js"></script>
+<script src="/couplet.js"></script>
 <style>
   *{box-sizing:border-box} html,body{margin:0}
   body{
@@ -362,6 +363,17 @@ function foldLiquid(liquids){
   COV.liquid = buffers;
 }
 
+/* a couplet opened by one and not yet answered by the other (function:couplet): the index alone says so, and nothing said in it is read */
+function foldCouplets(blocks, born){
+  const halves = couplet.halvesIn(blocks);
+  for (const h of halves){
+    if (halves.some(x => x.pair === h.pair && x.hand === h.other)) continue;
+    const item = { who: h.hand, where:'a couplet, opened and not yet answered', when: born[h.block] || '', text: h.hand + ' has opened a private line with ' + h.other, block: h.block, addr:'', kind:'couplet waiting' };
+    if (isMine(h.hand)) thread('wait', Object.assign({}, item, { who:'you opened' }));
+    else thread(isMine(h.other) ? 'answer' : 'others', item);
+  }
+  COV.couplets = new Set(halves.map(h => h.pair)).size;
+}
 function foldGrains(grains){
   let n = 0;
   for (const [name, g] of Object.entries(grains)){
@@ -481,12 +493,12 @@ function renderFoot(readAt){
   $('foot').innerHTML =
     '<span class="rule">this read, whole — a fold with silent caps reads as nothing-owed</span>' +
     'index read live ' + esc(readAt) + ' · signal 1 over <b>' + COV.liquid + '</b> staging buffers · ' +
-    'signal 2 over <b>' + COV.grains + '</b> grains (' + FOLD.out.tickets + ' ticket envelopes classified out by shape, ' +
+    'signal 2 over <b>' + COV.couplets + '</b> couplets and <b>' + COV.grains + '</b> older grains (' + FOLD.out.tickets + ' ticket envelopes classified out by shape, ' +
     FOLD.out.ghosts + ' empty slips counted as residue) · signal 3: task:' + esc(HANDLE) + ' ' + esc(COV.task) +
     ' · signal 4 over <b>' + COV.rooms + '</b> rooms (pool:*) and every staging buffer · ' +
     'settlement words SETTLED / DONE / CLOSED · names matched as written' +
     (myNames().length > 1 ? ' (also yours: ' + esc(myNames().slice(1).join(', ')) + ')' : '') +
-    ' · not read: marks (tide-clears), conversation inside grains beyond the reach state' +
+    ' · not read: marks (tide-clears), what is said in a couplet (its two alone can read it), conversation inside older grains beyond the reach state' +
     (hiddenCounts ? ' · <b>' + esc(hiddenCounts) + '</b>' : '') +
     ' · <a href="#" id="f-again">read again</a>' +
     '<span class="work"><br>the law: function:ledger at this beach — the owed-and-owing fold, computed on read, never maintained; a ruling that closes a thread is an act in the room, never an edit here, because there is no ledger to edit.</span>';
@@ -551,6 +563,7 @@ if (window.siteDoors) siteDoors({ handle: HANDLE, here: 'ledger' });
 
   const pick = names => Object.fromEntries(names.map(n => [n, got[n]]));
   foldLiquid(pick(liquidNames));
+  foldCouplets(blocks, idx.born || {});
   foldGrains(pick(grainNames));
   foldTasks(got['task:' + HANDLE]);
   foldAsks(pick(poolNames), pick(liquidNames));

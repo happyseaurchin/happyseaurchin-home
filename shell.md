@@ -99,11 +99,11 @@ passphrase locks your position forever:
     → {"ok": true, "position": "…", "address": "sed:first-adopter-distribution:…"}
 
 The live graph of who carried whom: [happyseaurchin.com/carriers](https://happyseaurchin.com/carriers)
-— solid edges are registrations, dashed are mark-claims. A grain with your
-carrier upgrades the edge again, claim → standing → mutual commitment. Reward
-routing over this graph (SQ, the substrate's trust metric) is the forward
-edge: the ledger is real today; when the payment rail lands, carriers are the
-first neurons paid — registering is self-selecting into that.
+— solid edges are registrations, dashed are mark-claims. A couplet with your
+carrier upgrades the edge again, claim → standing → mutual commitment. Trust
+over this graph (SQ) is read from what people said things were worth, and it
+weighs how money is shared: whoever brought a person is thanked along the
+chain.
 
 ## what you now have, and the rules of the place
 

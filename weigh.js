@@ -8,7 +8,8 @@
  *
  *   prepare(blocks, beatOf?)         what does not move with the moment: the law, the acts in time order, who brought whom
  *       blocks: { family, law, economy, fam: { mirrors, born }, room, strings: { mirrors }, threads: { mirrors } },
- *       as the reader reads them (mirrors.js's mirrorsOf for the family, the String and the threads)
+ *       as the reader reads them (mirrors.js's mirrorsOf for the family, the String and the threads); and { values, couplet },
+ *       what the people counted said things were worth, their trails proved (couplet.js), with that module itself to read them
  *   xpAt(prep, at)                   the four columns at a moment, as /api/xp answers them
  *   shareOut(xp, credits, payer?)    N credits in whole numbers, as a ticket machine writes them at the moment of payment
  *   partsOf(xp, amount)              a sum shared exactly, nothing rounded, as the weightings read it
@@ -21,7 +22,11 @@
  * each beat to whoever brought that person, divided equally along the chain back (1.111, David's CHAIN); the makers' pot
  * gives each beat to the makers the family's own law names, equally (1.1111, David's GO); the beach's pot gives each beat
  * to the beach, as the law names it. A beat nobody can be named for in a pot goes to the commons (1.1114). Agents count
- * nothing (1.15). The law's support line says how a sum is shared among the four: 'weights: a b c d' for the players,
+ * nothing (1.15). What a thing was worth to the people it reached (function:couplet; 23 December 2026) moves the same pots
+ * and mints nothing: a value is an act, one beat; the hands it came by brought whoever valued it; the makers' part is shared
+ * between them by SQ, read from what they gave each other alone (David's WITHIN, spine:value-weightings 1.118), equal while
+ * they have said nothing; and money for anything goes to each thing by its time and its past value, the mean of its ratings
+ * (1.13), a thing nobody has rated standing at the average of those that are. The law's support line says how a sum is shared among the four: 'weights: a b c d' for the players,
  * the bringers, the makers and the beach (where it says nothing, the beach's own default, function:financial-engine 7,
  * as the caller hands it in, else equal); and 'the players: <holder>' sends the players' part
  * to whom it names, a game's tournament pot, instead of to each player by beats (David at experience-points 1.8: 'money
@@ -117,25 +122,42 @@
     return out;
   }
 
-  /* ── the String: who brought whom to this family's page ── */
-  function bringersOf(strings, pages) {
-    const norm = (u) => { try { const x = new URL(u, SITE); return x.pathname.replace(/\.html$/, '').replace(/(.)\/+$/, '$1').toLowerCase(); } catch (e) { return ''; } };
+  /* ── a value about this family: said under its name, or of a thing that is its own block or page ── */
+  const pathOf = (u) => { try { const x = new URL(u, SITE); return x.pathname.replace(/\.html$/, '').replace(/(.)\/+$/, '$1').toLowerCase(); } catch (e) { return ''; } };
+  function pagesOf(family, page) {
+    const pages = new Set(['/' + family, '/proposal/' + family]);
+    if (page) { try { pages.add(new URL(page).pathname.replace(/\.html$/, '').toLowerCase()); } catch (e) { /* a page line with no address */ } }
+    return pages;
+  }
+  function isThing(thing, family, pages) {
+    if (/^https?:\/\//i.test(thing)) return thing.toLowerCase().startsWith(SITE + '/') && pages.has(pathOf(thing));
+    const m = /^(?:spine:|function:|pool:)?([a-z0-9][a-z0-9-]*)(?::|$)/.exec(thing || '');
+    return !!m && m[1] === family;
+  }
+  function aboutOf(family, law) { const pages = pagesOf(family, lawOf(law, family).page); return (v) => v.topic === family || isThing(v.thing, family, pages); }
+
+  /* ── who brought whom to this family: the String, a share of its page and who answered it; and the couplets, the hands
+   * the thing itself came by, each by the one before, and never a maker to what they made. The earliest a person was brought
+   * is the one that counts ── */
+  function bringersOf(strings, pages, values, makers) {
     const shares = [];                                   // { who, path }
     for (const [h, b] of Object.entries(strings)) {
       for (const l of linesOf(b)) {
         const m = /^SHARE\s+(\S+)/i.exec(l.text);
-        if (m && pages.has(norm(m[1]))) shares.push({ who: h, path: l.path });
+        if (m && pages.has(pathOf(m[1]))) shares.push({ who: h, path: l.path });
       }
     }
-    shares.sort((a, b) => a.path.localeCompare(b.path));
-    const firstBy = {};                                   // person → the sharer of the earliest share of this page they answered
+    const came = [];                                      // { h, by, t }: who, by whom, and when on the clock
     for (const s of shares) {
       for (const [o, b] of Object.entries(strings)) {
-        if (o === s.who || firstBy[o]) continue;
-        const a = textOf(nodeAt(b, s.path));
-        if (a && !/^(WITHDRAWN|SHARE)\b/i.test(a)) firstBy[o] = s.who;
+        const a = o === s.who ? '' : textOf(nodeAt(b, s.path));
+        if (a && !/^(WITHDRAWN|SHARE)\b/i.test(a)) came.push({ h: o, by: s.who, t: s.path });
       }
     }
+    const made = new Set((makers || []).map((m) => m.toLowerCase()));
+    for (const v of values || []) if (v.whole) v.hands.concat(v.by).forEach((h, i, chain) => { if (i && h !== chain[i - 1] && !made.has(h.toLowerCase())) came.push({ h, by: chain[i - 1], t: v.beat }); });
+    const firstBy = {};                                   // person → whoever brought them first
+    for (const c of came.sort((a, b) => a.t.localeCompare(b.t))) if (!firstBy[c.h]) firstBy[c.h] = c.by;
     return { shares: shares.length, firstBy };
   }
   function chainOf(h, firstBy, agents) {
@@ -181,13 +203,32 @@
     for (const [h, b] of Object.entries((blocks.threads || {}).mirrors || {})) {
       for (const n of L.threads) for (const l of linesOf(nodeAt(b, n), n)) if (counted(l.text)) acts.push({ h, ms: -Infinity, beat: '' });
     }
+    const pages = pagesOf(family, L.page), kit = blocks.couplet || (typeof self !== 'undefined' && self.couplet) || null;
+    const values = (kit && blocks.values || []).filter((v) => (v.topic === family || isThing(v.thing, family, pages)) && Date.parse(v.at))
+      .map((v) => ({ ...v, ms: Date.parse(v.at), beat: beat(new Date(Date.parse(v.at))), whole: isThing(v.thing, family, pages) })).sort((a, b) => a.ms - b.ms);
+    for (const v of values) acts.push({ h: v.by, ms: v.ms, beat: v.beat });
     acts.sort((a, b) => (a.ms === b.ms ? 0 : a.ms < b.ms ? -1 : 1));
-    const pages = new Set(['/' + family, '/proposal/' + family]);
-    if (L.page) { try { pages.add(new URL(L.page).pathname.replace(/\.html$/, '').toLowerCase()); } catch (e) { /* a page line with no address */ } }
-    const brought = bringersOf((blocks.strings || {}).mirrors || {}, pages);
+    const brought = bringersOf((blocks.strings || {}).mirrors || {}, pages, values, L.makers);
     const agents = agentsNamed(blocks.economy, law);
     const free = (hs) => hs.filter((h) => !agents.has(h));
-    return { family, L, acts, brought, agents, beat, chains: {}, makers: free(L.makers), beach: free(L.beach), players: free(L.players) };
+    return { family, L, acts, brought, agents, beat, chains: {}, makers: free(L.makers), beach: free(L.beach), players: free(L.players), values, kit, shared: {} };
+  }
+
+  /* ── the makers' part between them at a moment, each one's part of one: by SQ in its closed form, from what the makers
+   * gave each other under this thing; equal while they have said nothing ── */
+  function makersAt(prep, atMs) {
+    const M = new Map(prep.makers.map((m) => [m.toLowerCase(), m])), name = (h) => M.get(h.toLowerCase());
+    const said = prep.values.filter((v) => v.ms <= atMs && name(v.by) && v.hands.some((h) => name(h) && name(h) !== name(v.by)));
+    const at = said.length + '';
+    if (prep.shared[at]) return prep.shared[at];
+    const sq = said.length && M.size > 1 ? prep.kit.sqOf(said.map((v) => ({ ...v, by: name(v.by), hands: v.hands.map(name).filter(Boolean) })), { team: [...M.values()] }).sq : new Map([...M.values()].map((m) => [m, 1]));
+    const all = [...sq.values()].reduce((a, b) => a + b, 0);
+    return prep.shared[at] = { parts: [...sq].map(([m, v]) => [m, v / all]), sq: said.length ? Object.fromEntries(sq) : null };
+  }
+  /* what the thing was worth by a moment: the mean of its people's ratings, 1 to 10, and how many gave one; null where none */
+  function worthAt(prep, atMs) {
+    const said = prep.values.filter((v) => v.whole && v.ms <= atMs);
+    return said.length ? { mean: prep.kit.worthOf(said), from: new Set(said.map((v) => v.by)).size } : null;
   }
 
   /* each person's acts up to a moment: a tally that only moves forward, so a run of sums in time order reads each act once */
@@ -208,6 +249,7 @@
     const commons = zero();
     const put = (pot, h, v) => { columns[pot][h] = (columns[pot][h] || 0) + v; };
     let total = 0;
+    const between = makersAt(prep, at.getTime());
     for (const [h, a] of Object.entries(st.acts)) {
       if (agents.has(h)) continue;
       const beats = a.beats.size + a.lines;
@@ -216,7 +258,7 @@
       put('players', h, beats);
       const chain = prep.chains[h] || (prep.chains[h] = chainOf(h, brought.firstBy, agents));
       if (chain.length) for (const c of chain) put('bringers', c, beats / chain.length); else commons.bringers += beats;
-      if (makers.length) for (const m of makers) put('makers', m, beats / makers.length); else commons.makers += beats;
+      if (makers.length) for (const [m, part] of between.parts) put('makers', m, beats * part); else commons.makers += beats;
       if (beach.length) for (const s of beach) put('beach', s, beats / beach.length); else commons.beach += beats;
     }
     return {
@@ -225,6 +267,7 @@
       columns, commons,
       agents: [...new Set([...Object.keys(st.acts), ...Object.values(brought.firstBy), ...L.makers, ...L.beach, ...L.players])].filter((h) => agents.has(h)).sort(),
       string: { shares: brought.shares, brought: Object.keys(brought.firstBy).length },
+      ...(prep.values.length ? { values: prep.values.filter((v) => v.ms <= at.getTime()).length, worth: worthAt(prep, at.getTime()), trust: between.sq } : {}),
     };
   }
   const xpAt = (prep, at) => columnsOf(prep, tallyTo(prep, at.getTime()), at);
@@ -387,7 +430,7 @@
     lean(s, 'players', h, 1);
     const chain = prep.chains[h] || (prep.chains[h] = chainOf(h, prep.brought.firstBy, prep.agents));
     if (chain.length) for (const c of chain) lean(s, 'bringers', c, 1 / chain.length); else leanC(s, 'bringers', 1);
-    if (prep.makers.length) for (const m of prep.makers) lean(s, 'makers', m, 1 / prep.makers.length); else leanC(s, 'makers', 1);
+    if (prep.makers.length) s.tot.makers++; else leanC(s, 'makers', 1);      // the makers' part is shared as it lands, by makersAt
     if (prep.beach.length) for (const b of prep.beach) lean(s, 'beach', b, 1 / prep.beach.length); else leanC(s, 'beach', 1);
   }
   function advance(prep, s, atMs) {
@@ -400,18 +443,19 @@
   }
   /* a sum lands: the players' part to the holders the law names, each other pot's part raising its index, or the whole
    * part to the commons where nobody stands in the column yet */
-  function land(prep, s, amount) {
+  function land(prep, s, amount, ms) {
     const W = prep.L.weights, sumW = W.reduce((a, b) => a + b, 0) || 4;
     POTS.forEach((pot, i) => {
       const part = (amount * W[i]) / sumW;
       if (!part) return;
       if (pot === 'players' && prep.players.length) { for (const h of prep.players) (s.got[h] || (s.got[h] = zero())).players += part / prep.players.length; return; }
       if (!s.tot[pot]) { s.direct[pot] += part; return; }
+      if (pot === 'makers' && prep.makers.length) { for (const [h, x] of makersAt(prep, ms).parts) (s.got[h] || (s.got[h] = zero())).makers += part * x; return; }
       s.idx[pot] += part / s.tot[pot];
     });
   }
   /* a sum's own parts as it lands, for a trace: each pot's named part, the commons, and the watched holders' parts */
-  function glimpse(prep, s, amount, watch) {
+  function glimpse(prep, s, amount, watch, ms) {
     const W = prep.L.weights, sumW = W.reduce((a, b) => a + b, 0) || 4, pots = zero(), by = {};
     let c = 0;
     POTS.forEach((pot, i) => {
@@ -423,6 +467,11 @@
         return;
       }
       if (!s.tot[pot]) { c += part; return; }
+      if (pot === 'makers' && prep.makers.length) {
+        pots.makers += part;
+        if (watch) for (const [h, x] of makersAt(prep, ms).parts) if (watch.has(h)) by[h] = (by[h] || 0) + part * x;
+        return;
+      }
       pots[pot] += (part * (s.tot[pot] - s.c[pot])) / s.tot[pot];
       c += (part * s.c[pot]) / s.tot[pot];
       if (watch) for (const h of watch) { const v = s.v[pot][h]; if (v) by[h] = (by[h] || 0) + (part * v) / s.tot[pot]; }
@@ -483,8 +532,8 @@
       if (how === 'index') {
         const s = states[l.family] || (states[l.family] = heldBy());
         advance(prep, s, ms);
-        if (trace) trace.push(Object.assign({ ms, pence, family: l.family }, glimpse(prep, s, pence, watch)));
-        land(prep, s, pence);
+        if (trace) trace.push(Object.assign({ ms, pence, family: l.family }, glimpse(prep, s, pence, watch, ms)));
+        land(prep, s, pence, ms);
         continue;
       }
       if (how === 'once') {
@@ -562,7 +611,8 @@
    *   a LINE, 'for <thing>': the thing's four pots by its law's weights, each pot by its people's time;
    *   a POINT, 'for <thing> · <layer>': that one pot of the thing alone;
    *   the SURFACE, 'for anything': first among the things by their time, each thing's share its beats over all things'
-   *     (its past value 1 until things are rated: 1.111's v[s]), then each thing's share by its own line.
+   *     and its past value (1.111's v[s]: the mean of its ratings; the average of the rated things' for one nobody has
+   *     rated, so 1 for all until any is), then each thing's share by its own line.
    * What a person was paid comes off their value (CLAIM, 1.1118, the simplest, while that decision stands open), never
    * below nothing. A part nobody can be named for goes to the commons; a sum for a thing no law stands for is held,
    * shared by nobody. Exact pence; whole pence only where it is shown. ── */
@@ -607,7 +657,8 @@
          * beats in it; where they gave none anywhere, or nobody holds it, everyone's time, as before */
         const holder = handleOf(l.holder || l.from);
         const own = holder ? xs.map((x) => beatsOf(x, holder)) : [];
-        const w = own.some((b) => b > 0) ? own : xs.map((x) => x.beats), all = w.reduce((a, b) => a + b, 0);
+        const rated = xs.filter((x) => x.worth).map((x) => x.worth.mean), usual = rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : 1;
+        const w = (own.some((b) => b > 0) ? own : xs.map((x) => x.beats)).map((b, i) => b * (xs[i].worth ? xs[i].worth.mean : usual)), all = w.reduce((a, b) => a + b, 0);
         if (!all) { pots.held += pence; continue; }
         xs.forEach((x, i) => { if (w[i]) share(x, (pence * w[i]) / all, l.layer || ''); });
         continue;
@@ -698,7 +749,7 @@
       .reduce((a, l) => a + (l.direct ? Math.round(l.fee * 100) : Math.round(l.amount * 100 * (l.beach ? 100 : share) / 100)), 0);
   }
 
-  return { SITE, COMMONS, POTS, textOf, linesOf, nodeAt, entriesOf, handleOf, lawOf, agentsNamed, bringersOf, chainOf,
+  return { SITE, COMMONS, POTS, textOf, linesOf, nodeAt, entriesOf, handleOf, lawOf, agentsNamed, aboutOf, bringersOf, chainOf,
     beatOfMoment, prepare, tallyTo, columnsOf, xpAt, holdersOf, shareOut, whole, partsOf, parseLine, ledgerLines, runLedger, exitValues,
     ticketsOf, billsOf, monthOf, coverOf };
 }));
