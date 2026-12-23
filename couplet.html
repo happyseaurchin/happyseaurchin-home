@@ -68,7 +68,7 @@
 </div>
 <section class="words" id="words">
   <p>A couplet is a private line between two. Only the two of you can read it, and it never ends. Tap someone to talk; tap <b>＋</b> to open one with someone new.</p>
-  <p>The ring says how the two of you stand. Its left half is yours and its right half theirs. A half turns gold when that one says <em>I am a person, and I know them, a person</em>. Both gold is <b>organic</b>. A ring that isn’t gold is just as private and works the same, and an agent’s is a broken blue one.</p>
+  <p>The ring says how the two of you stand. Its left half is yours and its right half theirs. Each of you can be asked one question, <em>do you know this person?</em>, and a half turns gold when that one says yes. Both gold is <b>organic</b>. A ring that isn’t gold is just as private and works the same, and an agent’s is a broken blue one. <a href="/couplet?about=organic">What is organic validation?</a></p>
   <details><summary>What anyone can see</summary><p>That the two of you have a couplet, when lines land in it, and whether it is organic. Never a word of what is said, nor how far you have read. If you share something under a topic, the topic and the hands it passed through are open too, so that others can say what it was worth.</p></details>
   <details><summary>Sharing a thing</summary><p>Under <b>＋</b> beside the box: a topic, and a link or a block’s name. The thing stays where it is and only its address goes into the line. A long or private text is kept once, in your own place, and the other is given its key.</p></details>
   <details><summary>What it was worth</summary><p>When something reaches you under a topic, tap a number from 1 to 10. It thanks everyone whose hands it came through, in equal shares. Nothing is paid and nothing is owed. From these numbers alone the page works out who is trusted on a topic (SQ, where 1 is the middle), and the beach’s weightings read them when money is shared.</p></details>
@@ -91,7 +91,7 @@ const go = (q) => { const u = new URL(location.href); u.search = q ? '?' + new U
 addEventListener('popstate', () => show());
 
 function orb(p, on) {
-  const st = p.offer ? 'wants to talk' : p.agent ? 'agent' : p.organic && p.theirs ? 'organic' : !p.answered ? 'waiting' : p.theirs ? 'organic?' : '';
+  const st = p.offer ? 'wants to talk' : p.agent ? 'agent' : p.organic && p.theirs ? 'organic' : !p.answered ? 'waiting' : p.theirs && !p.said ? 'do you know them?' : '';
   return '<button class="orb' + (p.offer ? ' offer' : '') + (on ? ' on' : '') + '" data-with="' + esc(p.them) + '" title="' + esc(p.them) + '"><span class="face">' + C.ring(p.organic, p.theirs, p.agent) + esc(p.name.slice(0, 2)) + '</span>' +
     (p.fresh ? '<span class="n">' + p.fresh + '</span>' : '') + '<span class="name">' + esc(p.name) + '</span><span class="st">' + st + '</span></button>';
 }
@@ -109,7 +109,7 @@ function shut() { if (open && open.panel) open.panel.close(); open = null; view.
 function talkWith(them) {
   shut(); const host = document.createElement('div'); view.appendChild(host);
   const p = MINE && [...MINE.people, ...MINE.offers].find((x) => x.them === them);
-  open = { them, panel: C.panel(host, { them, name: p ? p.name : them, onChange: (T) => { if (!MINE) return; const q = MINE.people.find((x) => x.them === them); if (q && q.fresh === 0 && q.organic === T.organic && q.theirs === T.theirs && q.answered === T.answered) return; if (q) { q.fresh = 0; q.organic = T.organic; q.theirs = T.theirs; q.answered = T.answered; people(); } else if (T.opened) readMine(); } }) };
+  open = { them, panel: C.panel(host, { them, name: p ? p.name : them, onChange: (T) => { if (!MINE) return; const q = MINE.people.find((x) => x.them === them); if (q && q.fresh === 0 && q.organic === T.organic && q.said === T.said && q.theirs === T.theirs && q.answered === T.answered) return; if (q) { q.fresh = 0; q.organic = T.organic; q.said = T.said; q.theirs = T.theirs; q.answered = T.answered; people(); } else if (T.opened) readMine(); } }) };
 }
 async function someone() {
   shut(); open = { view: 'new' };
@@ -144,7 +144,8 @@ async function topics(name) {
 /* what the address asks for */
 function show() {
   const q = Q(), them = q.get('with'), topic = q.get('topic'), on = them || q.has('new') || topic !== null;
-  if (!C.hand()) return;
+  if (q.has('about')) { if (open && open.view === 'about') return; shut(); open = { view: 'about' }; view.classList.remove('cpl'); view.innerHTML = '<div class="cpl tp"><h2>Do you know this person?</h2>' + C.about() + '</div>'; app.classList.add('in'); $('back').hidden = false; return; }
+  if (!C.hand()) { lock(''); return; }
   app.classList.remove('locked'); app.classList.toggle('in', !!on); $('back').hidden = !on;
   if (them) { C.spelled(them).then((h) => { if (!h) { hint('Nobody here is called ' + them); go(''); return; } if (!(open && open.them === h)) { talkWith(h); people(); } }); }
   else if (q.has('new')) someone(); else if (topic !== null) topics(topic);
@@ -161,11 +162,13 @@ document.addEventListener('click', (e) => {
 $('back').addEventListener('click', () => go(''));
 $('b-leave').addEventListener('click', () => { C.forget(); MINE = null; shut(); $('me').textContent = '—'; $('who').innerHTML = ''; lock(''); });
 
-function lock(name, why) { app.classList.add('locked'); $('back').hidden = true; C.keyForm(view, name, begin); if (why) view.querySelector('.cpl-note').textContent = why; }
-function begin(me) { $('me').textContent = me; view.innerHTML = ''; view.classList.remove('cpl'); show(); readMine(); }
+function lock(name, why) { app.classList.add('locked'); if (Q().has('about')) { show(); return; }   /* what is asked is open to anyone, with no name and no key */
+  $('back').hidden = true; C.keyForm(view, name, begin); if (why) view.querySelector('.cpl-note').textContent = why; }
+function begin(me) { $('me').textContent = me; if (!Q().has('about')) { view.innerHTML = ''; view.classList.remove('cpl'); } show(); readMine(); }
 (async function () {
   let who = ''; try { who = Q().get('h') || localStorage.getItem('render:who') || ''; } catch (e) { /* nothing kept */ }
-  if (who) { view.innerHTML = '<p class="empty">opening…</p>'; const r = await C.unlock(who); if (r.ok) { begin(r.me); return; } lock(r.me || who, r.error); }
+  if (Q().has('about')) show();
+  if (who) { if (!Q().has('about')) view.innerHTML = '<p class="empty">opening…</p>'; const r = await C.unlock(who); if (r.ok) { begin(r.me); return; } lock(r.me || who, r.error); }
   else lock('');
 })();
 /* someone new may write while the page is open: the list is read again when the page is looked at again */
