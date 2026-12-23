@@ -538,7 +538,9 @@ const cam = { yaw: 0.6, pitch: 0.22, dist: 3.1, tx:0, ty:0, tz:0, gx:0, gy:0, gz
 const ZOOM_MIN = 0.12, ZOOM_MAX = 7;
 const zoomK = () => Math.min(4, Math.max(1, Math.sqrt(3.1 / cam.dist)));   /* neurons grow as the camera closes, so one can be picked among thousands */
 let W = 0, H = 0, DPR = 1;
-function resize(){ if (!innerWidth || !innerHeight) return; DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR); canvas.style.width = W + 'px'; canvas.style.height = H + 'px'; }
+function resize(){ if (!innerWidth || !innerHeight) return; DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR); canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  /* a canvas with no alpha is black until something is drawn, and nothing is until the beach answers */
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--abyss').trim() || '#06171E'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
 addEventListener('resize', resize); resize();
 let PX, PY, PZ, PS, ORDER;
 function project(){
@@ -884,7 +886,8 @@ function meta(){
   /* what is shown, of what exists: the scope says 'of', the whole beach needs not */
   const sc = !!G.scoped, hands = M => M.nodes.filter(n => !n.phantom).length, of = (k, all) => `<b>${k}</b>` + (sc ? ' of ' + all : ''), some = (M, f) => M.edges.filter(e => e.c && f(e.c)).length;
   const both = f => of(some(G, f), some(LIVE, f));
-  m.innerHTML = `${of(hands(G), hands(LIVE))} handles · ${both(c => !c.waiting)} couplet${some(LIVE, c => !c.waiting) === 1 ? '' : 's'}, ${both(c => !c.waiting && c.organic)} organic · ${both(c => c.waiting)} waiting · <b>${G.nodes.filter(n => n.by).length}</b> people known · <b>${LIVE.values}</b> values · ${of(G.edges.filter(e => !e.c).length, LIVE.edges.filter(e => !e.c).length)} older grains · ${of((G.sea || []).length, (LIVE.sea || []).length)} sea threads` +
+  const known = G.nodes.filter(n => n.by).length;
+  m.innerHTML = `${of(hands(G), hands(LIVE))} handles · ${both(c => !c.waiting)} couplet${some(LIVE, c => !c.waiting) === 1 ? '' : 's'}, ${both(c => !c.waiting && c.organic)} organic · ${both(c => c.waiting)} waiting · <b>${known}</b> ${known === 1 ? 'person' : 'people'} known · <b>${LIVE.values}</b> value${LIVE.values === 1 ? '' : 's'} · ${of(G.edges.filter(e => !e.c).length, LIVE.edges.filter(e => !e.c).length)} older grains · ${of((G.sea || []).length, (LIVE.sea || []).length)} sea threads` +
     (!HANDLE ? '<br>who holds a line with whom is open; what they say is not — a handle in the address draws that hand’s own place' :
       `<br><span class="you">standing as ${esc(HANDLE)}</span>` + (!G.byId.has(HANDLE) ? ' — no presence here yet; tap a neuron to talk'
       : !sc ? ' — the whole beach; everyone off (options) draws your own place'
