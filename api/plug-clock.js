@@ -12,7 +12,9 @@
  *
  * It keeps no state and writes nothing on the beach: the titles of the runs it starts are its only trace. Its one key is
  * PLUG_DISPATCH_TOKEN, a GitHub token that can do nothing but read and start this repository's Actions (fine-grained,
- * happyseaurchin-home only, Actions: read and write). With none set it does nothing, and the schedule carries on alone.
+ * happyseaurchin-home only, Actions: read and write). Vercel gives a setting only to builds made after it, so a token added
+ * or changed reaches the clock with the next deployment. With none in its build the clock starts nothing, and every tick
+ * answers as a failure and says so in its log, while the schedule carries on alone.
  *
  * Query (every call carries the cron bearer when CRON_SECRET is set):
  *   dry=1   say what waits and whether a run would start, and start nothing
@@ -58,7 +60,9 @@ export default async function handler(req, res) {
     return res.status(code).json(body);
   };
   const token = String(process.env.PLUG_DISPATCH_TOKEN || '').trim();
-  if (!token && !dry) return done(200, { started: false, why: 'no PLUG_DISPATCH_TOKEN: the schedule alone runs the checker' });
+  // A clock that can start nothing never answers as if all were well: through its first day the token was not in its build,
+  // every tick answered 200 and said nothing, and Gears waited for a hand to start its checks (22 Dec 2026).
+  if (!token && !dry) return done(500, { started: false, error: 'no PLUG_DISPATCH_TOKEN in this build: the schedule alone runs the checker' });
 
   let waits;
   try { waits = plan(); } catch (e) { return done(502, { started: false, error: e.message }); }
@@ -76,14 +80,15 @@ export default async function handler(req, res) {
   try {
     const r = await gh('/runs?event=workflow_dispatch&per_page=20');
     if (!r.ok) throw new Error(`GitHub listed no runs: ${r.status}`);
+    const told = { waits, title, until: r.headers.get('github-authentication-token-expiration') };   // until: the token's last day, null for one that never runs out
     const last = ((await r.json()).workflow_runs || []).find((x) => String(x.display_title || '').startsWith(NAME));
     if (last && last.display_title === title) {
-      return done(200, { waits, title, started: false, why: `run ${last.id} was started for this already (${last.status}${last.conclusion ? ', ' + last.conclusion : ''})` });
+      return done(200, { ...told, started: false, why: `run ${last.id} was started for this already (${last.status}${last.conclusion ? ', ' + last.conclusion : ''})` });
     }
-    if (dry) return done(200, { waits, title, started: false, why: 'dry: a run would start' });
+    if (dry) return done(200, { ...told, started: false, why: 'dry: a run would start' });
     const d = await gh('/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { waits: title } }) });
     if (!d.ok) throw new Error(`GitHub did not start it: ${d.status} ${(await d.text()).slice(0, 200)}`);
-    return done(200, { waits, title, started: true });
+    return done(200, { ...told, started: true });
   } catch (e) {
     return done(502, { waits, title, started: false, error: e.message });
   }
