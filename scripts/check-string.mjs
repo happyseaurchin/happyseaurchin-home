@@ -150,6 +150,9 @@ ok('below plex 1 a members’ String shows its door on every view: what it is, k
   && /const shown = closed \? paintShut\(\) :/.test(r.body)
   && /const DOORS = \{[^\n]*app: 'https:\/\/www\.bringingtheflavour\.com\/app', price: '£1 a month'/.test(r.body)
   && r.body.includes('For SALT’s crystal, plex 1: £1 a month.'));
+ok('someone who has just paid and keys in is told so, and sent back to the door’s app to start their month',
+  /const paidHere = \(\) => \{ try \{ return !!\(APP && localStorage\.getItem\('salt:paid'\)\);/.test(r.body)
+  && r.body.includes('One more tap starts your month.'));
 ok('a pass refused for want of a ticket is kept, here and in theme.js, since it is how its holder takes another month',
   /if \(held && !again && d\.ticket !== false\)\{ beachVoice\.leave\(\);/.test(r.body)
   && /if \(x\.ticket === false\)\{ UNTICKETED\[w\.deploy\] = [^\n]*wallSoon\(w\.deploy\); return r; \}/.test(THEME));
