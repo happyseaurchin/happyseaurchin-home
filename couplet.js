@@ -13,7 +13,9 @@
  *   THE READINGS (plain, no network; also imported by /api/xp and used by weigh.js): pairOf, otherOf, readLineAddress,
  *     topicOf, halvesIn, linesOf, labelOf, heldIn, countedFrom, keepsIn, worthOf, sqOf. They are src/couplet.ts of
  *     bsp-mcp-server, and scripts/couplet-vectors.json holds the answers both must give: change one, change both.
- *   THE NETWORK, open to anyone: network(organic), trailOf(line), topic(name, organic), topics(organic)
+ *   THE NETWORK, open to anyone: network(organic), trailOf(line), topic(name, organic), topics(organic); and its parts for a
+ *     reader with blocks of its own, as /api/xp is: saysOf(law, points), gather(lists, valued, keeper, agents, organic),
+ *     follow(line, readPoint), proved(value, trail, counted)
  *   A HAND'S OWN, once it has unlocked: unlock(name, key, word), hand(), mine(), talk(them), say(them, words, share),
  *     organic(them, yes), value(line, worth), passOn(line, them, note), openDocument(thing), forget()
  *   ONE PANEL for any page: panel(el, { them, name, onChange }) draws one couplet and everything said and done in it.
@@ -509,13 +511,12 @@
   /* ── the network, open to anyone ── */
   let SAYS = null;
   /* who keeps this beach, as the couplet's law names them, and the hands its people have said are agents */
-  function beachSays() {
-    return SAYS = SAYS || Promise.all([read('function:couplet').catch(() => null), read('function:experience-points').catch(() => null)]).then(([law, xp]) => {
-      const all = (n) => (typeof n === 'string' ? [n] : n && typeof n === 'object' ? Object.values(n).flatMap(all) : []);
-      const keeper = all(law).map((t) => (/^keeper:\s*([A-Za-z0-9_-]+)/.exec(t) || [])[1]).find(Boolean) || '';
-      const agents = all(xp).map((t) => (/^agents:\s*([^—]+)/.exec(t) || [])[1]).find(Boolean) || '';
-      return { keeper, agents: new Set(agents.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)) };
-    });
+  function beachSays() { return SAYS = SAYS || Promise.all([read('function:couplet').catch(() => null), read('function:experience-points').catch(() => null)]).then(([law, xp]) => saysOf(law, xp)); }
+  function saysOf(law, xp) {
+    const all = (n) => (typeof n === 'string' ? [n] : n && typeof n === 'object' ? Object.values(n).flatMap(all) : []);
+    const keeper = all(law).map((t) => (/^keeper:\s*([A-Za-z0-9_-]+)/.exec(t) || [])[1]).find(Boolean) || '';
+    const agents = all(xp).map((t) => (/^agents:\s*([^—]+)/.exec(t) || [])[1]).find(Boolean) || '';
+    return { keeper, agents: new Set(agents.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)) };
   }
   /* the trail behind a line, hand by hand: each line stands in a half only its own hand writes, was said to the hand that
    * comes next, and carries the same thing; null where it does not hold. Talk has one hand. */
@@ -550,10 +551,16 @@
   /* the lists and the values of everyone, read once a page; who is counted, among the people alone or everyone */
   async function network(organicOnly, again) {
     if (!NET || again) NET = Promise.all([family('couplet'), family('valued'), beachSays()]);
-    const [lists, valued, said] = await NET, held = new Map([...lists].map(([h, b]) => [h, heldIn(b)]));
-    const keeper = said.keeper || hand(), by = countedFrom(held, keeper, organicOnly !== false, said.agents);
-    return { held, by, keeper, agents: said.agents, keeps: [...valued].flatMap(([h, b]) => keepsIn(h, b)).filter((k) => by.has(k.by)) };
+    const [lists, valued, said] = await NET;
+    return gather(lists, valued, said.keeper || hand(), said.agents, organicOnly !== false);
   }
+  /* the network from its blocks, wherever they were read: the lists and the values by hand, who is counted, and their values */
+  function gather(lists, valued, keeper, agents, organicOnly) {
+    const held = new Map([...lists].map(([h, b]) => [h, heldIn(b)])), by = countedFrom(held, keeper, organicOnly, agents);
+    return { held, by, keeper, agents, keeps: [...valued].flatMap(([h, b]) => keepsIn(h, b)).filter((k) => by.has(k.by)) };
+  }
+  /* a value as its trail proves it, or null: what a hand wrote of the hands and the thing is never taken at its word */
+  const proved = (k, trail, by) => (trail && trail.first === k.first && trail.hands.some((h) => by.has(h)) ? { ...k, hands: trail.hands, thing: trail.thing, topic: trail.topic } : null);
   async function topics(organicOnly) {
     const net = await network(organicOnly), out = new Map();
     for (const k of net.keeps) if (k.topic) (out.get(k.topic) || out.set(k.topic, []).get(k.topic)).push(k);
@@ -562,10 +569,7 @@
   /* a topic's community: the trust in each person there, and what each thing came to, every value's trail proved first */
   async function topic(name, organicOnly) {
     const net = await network(organicOnly);
-    const ks = (await Promise.all(net.keeps.filter((k) => k.topic === name).map(async (k) => {
-      const t = await trailOf(k.line).catch(() => null);
-      return t && t.first === k.first && t.hands.some((x) => net.by.has(x)) ? { ...k, hands: t.hands, thing: t.thing } : null;
-    }))).filter(Boolean);
+    const ks = (await Promise.all(net.keeps.filter((k) => k.topic === name).map(async (k) => proved(k, await trailOf(k.line).catch(() => null), net.by)))).filter(Boolean);
     const things = new Map();
     for (const k of ks) (things.get(k.thing || k.first) || things.set(k.thing || k.first, []).get(k.thing || k.first)).push(k);
     return { name, values: ks.length, people: [...sqOf(ks, { among: new Set(net.by.keys()) }).sq].map(([h, sq]) => ({ hand: h, sq })).sort((a, b) => b.sq - a.sq),
@@ -721,5 +725,5 @@
   const CSS_escape = (s) => (root.CSS && root.CSS.escape ? root.CSS.escape(s) : String(s).replace(/["\\]/g, '\\$&'));
 
   return { LINE_MAX, pairOf, colourOf, halfOf, listOf, valuedOf, lineAt, readLineAddress, otherOf, halvesIn, topicOf, linesOf, labelOf, labelNode, heldIn, organicSaying, countedFrom, keepNode, keepsIn, worthOf, sqOf,
-    follow, beachSays, trailOf, network, topics, topic, unlock, hand, forget, mine, talk, say, organic, value, passOn, openDocument, spelled, keyForm, panel, ring, esc };
+    saysOf, gather, proved, follow, beachSays, trailOf, network, topics, topic, unlock, hand, forget, mine, talk, say, organic, value, passOn, openDocument, spelled, keyForm, panel, ring, esc };
 }));

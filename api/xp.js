@@ -36,6 +36,10 @@
  * Who brought a person is read off the String: they answered someone's share of this family's page, the
  * earliest such answer counting (string.md; theme.js passedOn), and that sharer's own bringer before them.
  *
+ * What a thing was worth to the people who hold couplets (function:couplet, 23 December 2026) is read beside them: a value is
+ * one act more, the hands a thing came by brought whoever valued it, the makers share their part by SQ among themselves, and
+ * the answer then carries { values, worth: { mean, from }, trust: { <maker>: SQ } }.
+ *
  * With credits=N it also says how N credits made at that moment are shared (the support ticket at the
  * moment of payment, credits.proposals.1): a supporter who takes part (supporter=<handle>) keeps the share
  * the law's support line names ('the supporter: 50%'; none sends every credit on), to take part and gift
@@ -52,6 +56,7 @@
  * same file the lab at /weightings runs on invented blocks, so the lab and this reader agree to the penny.
  */
 import weigh from '../weigh.js';
+import couplet from '../couplet.js';
 import { mirrorsOf } from './mirrors.js';
 import { momentToAddress } from './news.js';
 import { lawOf as engineLaw } from './engine.js';
@@ -72,15 +77,34 @@ const readBlock = (name) => getJSON(`${BEACH}?block=${encodeURIComponent(name)}`
 /* the beach's default split, read from the engine's law (its own default where the beach cannot be read) */
 const beachWeights = async () => engineLaw(await readBlock(ENGINE)).weights;
 
-/* ── a family's blocks, read as weigh.js prepares them: its mirrors, its room, the String and its threads, the String
- * and the threads read once for every family a ledger names ── */
+/* ── what things were worth (function:couplet; David, 23 December 2026): every couplet list and every value, read once for
+ * every family asked about; the people counted, reached from the beach's keeper along organic couplets; and for a value about
+ * this family its trail followed line by line at the beach, so a value for a pass that never was weighs nothing. Only hands
+ * that are counted are thanked ── */
+async function network(economy) {
+  const [lists, valued, law] = await Promise.all([mirrorsOf('couplet'), mirrorsOf('valued'), readBlock('function:couplet')]);
+  const said = couplet.saysOf(law, economy);
+  return couplet.gather(new Map(Object.entries(lists.mirrors)), new Map(Object.entries(valued.mirrors)), said.keeper, said.agents, true);
+}
+const pointAt = (block, slot) => getJSON(`${BEACH}?block=${encodeURIComponent(block)}&spindle=${slot}`).catch(() => null);
+async function valuesOf(family, law, economy, once) {
+  const net = await (once.net || (once.net = network(economy).catch(() => null)));
+  if (!net) return [];
+  const about = net.keeps.filter(weigh.aboutOf(family, law));
+  const said = await Promise.all(about.map(async (k) => couplet.proved(k, await couplet.follow(k.line, pointAt), net.by)));
+  return said.filter(Boolean).map((k) => ({ ...k, hands: k.hands.filter((h) => net.by.has(h)) }));
+}
+
+/* ── a family's blocks, read as weigh.js prepares them: its mirrors, its room, the String, its threads and what it was worth,
+ * the String, the threads and the couplets read once for every family a ledger names ── */
 async function prepared(family, law, economy, once = {}, weights = null) {
   const L = weigh.lawOf(law, family, weights);
-  const [fam, room, strings, threads] = await Promise.all([
+  const [fam, room, strings, threads, values] = await Promise.all([
     mirrorsOf(family), readBlock('pool:' + L.room), once.strings || (once.strings = mirrorsOf('string')),
     L.threads.length ? (once.threads || (once.threads = mirrorsOf('thread'))) : Promise.resolve({ mirrors: {} }),
+    valuesOf(family, law, economy, once),
   ]);
-  return weigh.prepare({ family, law, economy, fam, room, strings, threads, weights }, momentToAddress);
+  return weigh.prepare({ family, law, economy, fam, room, strings, threads, weights, values, couplet }, momentToAddress);
 }
 
 /* ── the four columns at a moment ── */
