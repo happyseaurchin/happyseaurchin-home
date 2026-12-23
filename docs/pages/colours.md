@@ -4,7 +4,7 @@ what a reader's key opens (27 Nov 2026, lane go-menu.1), at `/colours`: every co
 
 **What it reads.** Everything is read live with plain `fetch` (which carries the pass), and nothing is kept:
 
-- **The beach's index.** Every block named `colour:<name>` is a colour, so there is no registry and no sweep.
+- **The beach's index.** Every block named `colour:<name>` is a colour, so there is no registry and no sweep. The keys of couplets, and of documents shared along one, are left out (`window.pscaleNames.betweenTwo`, theme.js): each pair of people has one, and theirs are read at `/couplet`.
 - **Each colour block.** Its root line is its own words. Its turns stand at the root, each with a ring of copies, one per holder, each naming its holder, and the turn's public half. The turns are found as the beach's seal finds them (pscale-beach `button/seal.js` `turns`), so a colour past its ninth turn, its older turns supernested under the root's underscore, still reads in order.
 - **`lists:colour:<name>` 2, where the index names one.** These are the places where the colour's sealed lines are read, one rung each down the chain: '<address> — <what of the colour is read there>', the lighthouse's shape. An address on this site or a full https:// one becomes a link, and the words up to the first colon are its text.
 - **Which colours open for this reader** is asked of the beach's voice (`siteVoice().colours({ name })`), with the key this device keeps for them, wrapped. A device holding no key for the name asks nothing and opens nothing.

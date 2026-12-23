@@ -9,3 +9,5 @@ the couplet, on a page (23 Dec 2026, lane grain-privacy.1): a private line betwe
 **The panel**, `couplet.panel(el, { them, name, onChange })`: one couplet drawn and used in any element, as `/couplet` and the social brain's card do. Acts queue, so nothing said while another act is running is lost. While it stands open and is looked at, it asks every 25 seconds what changed in the other half (one small `?stamps&since=` read); the beach's stamps are to the second, so it compares what changed with the last look and never the clock. `siteLive` pauses it with the page.
 
 A long couplet is read whole here and only what is new in it by the connector; when one grows past a few hundred lines this file should read its tail first.
+
+**What lists leave out.** A couplet's halves, key and lists, and the documents shared along one, are nobody else's news: `window.pscaleNames.betweenTwo(name)` (theme.js) names them, and `/lately`, `/colours`, `/self` and `api/news.js` leave them out (23 Dec 2026). A new page that lists blocks of every kind asks it too.
