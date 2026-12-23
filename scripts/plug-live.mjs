@@ -17,7 +17,7 @@
  * THE CHECKS (ways:game-plug 2.42, a live game's): the page taken whole matches the sha256 its maker gave at files:<game>
  * 1 (or at files:<game>:<n> 1, a later version, 1.523); one file; its tags the voice's, the plug's and the room plug's in
  * that order, each naming data-game="<game>", then the site's own scripts its features use, /games/lobby.js first (then
- * teams, cup, patchwork, world, census, ghost, ticket or flag), its own script last; nothing loaded from anywhere else (fonts
+ * teams, cup, patchwork, world, census, ghost, ticket, flag or pact), its own script last; nothing loaded from anywhere else (fonts
  * inline as data:, since the game's header takes font-src data:); its own script parses; its message kinds are its own,
  * never the lobby's lb and lb-go; the lobby made and a start called; and its story plays on phones (4.91): a rig of
  * browsers (Playwright over Chromium), the site served as Vercel serves it with the game's header and the page hosted
@@ -56,7 +56,7 @@ const require = createRequire(import.meta.url);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
 const TAGS = ['https://beach.happyseaurchin.com/button/voice.js', 'https://beach.happyseaurchin.com/button/game.js', 'https://beach.happyseaurchin.com/button/room.js'];
-const SITE_SCRIPTS = ['/games/lobby.js', '/games/teams.js', '/games/cup.js', '/games/patchwork.js', '/games/world.js', '/games/census.js', '/games/ghost.js', '/games/ticket.js', '/games/flag.js'];
+const SITE_SCRIPTS = ['/games/lobby.js', '/games/teams.js', '/games/cup.js', '/games/patchwork.js', '/games/world.js', '/games/census.js', '/games/ghost.js', '/games/ticket.js', '/games/flag.js', '/games/pact.js'];
 const REGISTERS = { '/games/teams.js': 'teams:<game>', '/games/patchwork.js': 'patchwork:<game>', '/games/cup.js': 'cups:<game>' };
 const NOT_THE_GAMES = /^(lb|lb-go|hello|bye|ping|pong|offer|answer|relay|start|data)$/;   // the lobby's kinds and the room plug's own
 const PART = 65536, PARTS = 9;   // the page at files:<game> 1 in parts under 64 KB (4.92), at most nine
