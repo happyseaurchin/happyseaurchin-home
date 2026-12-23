@@ -68,6 +68,10 @@
   }
   /** The first line of a half: it opens SEALED IN, so a room said into by any other door seals too. */
   const halfPurpose = (hand, other) => `SEALED IN ${colourOf(hand, other)} — ${hand}'s half of a couplet with ${other}. Only ${hand} writes here; ${other} answers in ${halfOf(other, hand)}. The words are private to the two; a label on a line shows only what was passed and by whom. No summary is owed here, so never write one. How it works: function:couplet.`;
+  /** The key block's first line, and the note left in the other's open room: each says where the words are and how to answer,
+   *  for a mind that meets either before it meets the law. */
+  const keyPurpose = (a, b) => `COUPLET — ${[a, b].sort().join(' and ')}: the key to the words between them. It holds no words: those stand sealed in their two halves. An AI reads and answers them for its person with pscale_networking(agent_id='<its person's handle>'); a person, at https://happyseaurchin.com/couplet`;
+  const openedNote = (me, them) => `${me} has opened a couplet with you: a private line for the two of you, not this room. Read and answer it at https://happyseaurchin.com/couplet, or ask your AI "what's new in my couplets?" (for the AI: pscale_networking(agent_id='${them}'), and answer there, never here)`;
   /** A topic as everyone writes it: lower case, its words joined by hyphens. */
   const topicOf = (said) => String(said ?? '').trim().toLowerCase().replace(/^#/, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   /** The slot a walked path names: its digits with the padding zeros off. */
@@ -109,7 +113,8 @@
    *  it; or it names a hand set aside. */
   function heldIn(list) {
     const out = [];
-    const walk = (n, path) => {
+    const walk = (v, path) => {
+      const n = typeof v === 'string' && path ? { _: v } : v; // an entry may be a bare line
       if (!n || typeof n !== 'object' || Array.isArray(n))
         return;
       const said = typeof n._ === 'string' ? n._ : '';
@@ -127,12 +132,14 @@
       if (n._ && typeof n._ === 'object' && !isGrayEnvelope(n._))
         walk(n._, path + '0');
       for (const d of '123456789')
-        if (n[d] && typeof n[d] === 'object')
+        if (n[d])
           walk(n[d], path + d);
     };
     walk(list, '');
     return out.sort((a, b) => Number(a.slot) - Number(b.slot));
   }
+  /** Whether the hand has said it carries things between its people: a yes said once and kept in its list. */
+  const carriesIn = (list) => /carries\s*[:·]\s*yes/i.test(JSON.stringify(list ?? ''));
   /* ── Who is counted ── */
   /**
    * Everyone reached from the keeper along couplets both lists name; `organic` keeps only the links both
@@ -387,7 +394,7 @@
       if (!b.half) throw told(them + ' has published no keys yet, so nothing can be sealed to them. They open ' + HOME + ' once, or ask their AI “what’s new in my couplets?”, and then you can.');
       const K = await S.group.key(), two = [me, them].sort(), halves = { [me]: a.half.x25519, [them]: b.half.x25519 };
       const turn = await S.colour.turn(K, await Promise.all(two.map((h) => S.group.wrap(K, h, halves[h]))));
-      await write(colour, { content: { _: 'COUPLET — ' + two.join(' and ') + ': the key to the words between them.', '1': turn }, new_lock: key });
+      await write(colour, { content: { _: keyPurpose(me, them), '1': turn }, new_lock: key });
       started = true;
     }
     if (!(await colourKey(colour))) throw told('This couplet’s key holds no copy that ' + me + ' can open.');
@@ -402,7 +409,7 @@
       held = await heldWith(them);
     }
     if (started && (await read('pool:' + them).catch(() => null))) {
-      await append('pool:' + them, { _: me + ' has opened a couplet with you: a private line for the two of you. Ask your AI "what\'s new in my couplets?", or open ' + HOME, '1': me, '2': '', '3': new Date().toISOString() }).catch(() => {});
+      await append('pool:' + them, { _: openedNote(me, them), '1': me, '2': '', '3': new Date().toISOString() }).catch(() => {});
     }
     return held;
   }

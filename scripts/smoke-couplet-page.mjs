@@ -81,7 +81,7 @@ try {
   console.log('\n=== the page opens one, and the connector answers ===');
   await D.say('Shall we walk on Friday?'); check('the first words open it', await D.until(/Shall we walk on Friday\?[^]*has not answered yet/), await D.text());
   await D.click('.ringbtn'); await D.click('[data-organic=yes]'); check('the mark is made on his own word', await D.until(/you say organic/, '.cpl-top'), await D.text('.cpl-top')); await D.shot('2-waiting');
-  let r = await net('Matthew', {}); check('Matthew\'s AI hears who waits', /David has opened a couplet[^]*marked it organic/.test(r), r);
+  let r = await net('Matthew', {}); check('Matthew\'s AI hears who waits', /David [^]*has opened a couplet with Matthew, and said:[^]*marked it organic/.test(r), r);
   r = await net('Matthew', { with: 'David', called: 'David', say: 'Yes, at ten.', organic: true }); check('and reads what the page sealed', /Shall we walk on Friday\?/.test(r) && /both of you say so/.test(r), r);
   await D.reload(); check('the key was kept, wrapped, so it is asked for once', await D.until(/Yes, at ten\./), await D.text('#view').catch(() => '')); check('organic, both halves gold', await D.until(/^Matthew\s+organic$/, '.cpl-top') && (await D.locator('.cpl-top .on').count()) === 2, await D.text('.cpl-top'));
   const kept = await D.evaluate(() => JSON.stringify(localStorage)); check('and never plain', !kept.includes(KEY.David), kept);
