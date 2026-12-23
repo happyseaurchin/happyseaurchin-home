@@ -1974,8 +1974,8 @@ async function climbOut(){
   const w = await keyed(h, '', async key => {
     let last = { ok: true, status: 200, data: null };
     for (const at of cells){
-      let cur = null; try { cur = await readBlock(block, at); } catch(e){}
-      if (!voiceOf(cur)) continue;
+      let cur; try { cur = await readBlock(block, at); } catch(e){}   /* a read that failed says nothing: the line is emptied all the same */
+      if (cur !== undefined && !voiceOf(cur)) continue;
       last = await post({ block, spindle: at, content: '', secret: key });
       if (!last.ok) return last;
       S.writes.push({ block, at, text: '(empty: climbed out)' });
@@ -2501,12 +2501,15 @@ function atTheDoor(){
   if (code) code.textContent = 'A code for whoever you are with: scanned by one of ' + whose + ' members, it brings them into the water here, with you, and each who comes in through it is a thread from you.';
   askMonth();
 }
-/* the water at a door, to a reader not keyed in: who is in it is the members' to see, so the plate says whose, and the way in */
+/* the water at a door, to a reader not keyed in, or keyed in with their month stopped: who is in it is the members' to see, so
+   the plate says whose, and the way in */
 function doorWaterSays(){
-  if (passHere()) return;
+  if (memberRung() > 0) return;
+  const p = passHere();
   $('water-s').textContent = 'for ' + DOOR.name + '’s members';
-  $('meline').innerHTML = 'Who is in the water is ' + esc(DOOR.name) + '’s members’ to see: <a href="' + esc(DOOR.string) + '">key in</a> on its String, then come back here.';
-  $('water-go').setAttribute('aria-label', 'in the water: ' + $('water-s').textContent + ' — key in to see who');
+  $('meline').innerHTML = p ? 'Your month isn’t running, ' + esc(p.name) + ': <a href="' + esc(DOOR.app) + '">open a crystal</a> to see who is in the water.'
+    : 'Who is in the water is ' + esc(DOOR.name) + '’s members’ to see: <a href="' + esc(DOOR.string) + '">key in</a> on its String, then come back here.';
+  $('water-go').setAttribute('aria-label', 'in the water: ' + $('water-s').textContent + (p ? ' — open a crystal to see who' : ' — key in to see who'));
 }
 /* a passport's page is the open beach's: at a door a name stands without a link */
 function passHref(h){ return DOOR ? '' : ' href="/passport/' + encodeURIComponent(h) + '"'; }

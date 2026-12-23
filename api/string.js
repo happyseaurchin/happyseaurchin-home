@@ -43,7 +43,7 @@ const SITE = 'https://happyseaurchin.com';
    seen corner-on with its zing (www.bringingtheflavour.com's own sprite). */
 const SALT_MARK = '<svg class="door-mark" viewBox="0 0 32 32" aria-hidden="true"><path class="door-mark__x" d="M16,4L26.83,10.25L26.83,22.75L16,29L5.17,22.75L5.17,10.25ZM16,16.5L5.17,10.25M16,16.5L26.83,10.25M16,16.5L16,29"/><path class="door-mark__z" d="M16,7.13L21.41,10.25L16,13.38L10.59,10.25Z"/></svg>';
 export const DOORS = { salt: { beach: 'https://beach.bringingtheflavour.com', name: 'SALT', home: 'https://www.bringingtheflavour.com/string',
-  front: 'https://www.bringingtheflavour.com/', mark: SALT_MARK,
+  front: 'https://www.bringingtheflavour.com/', price: '£1 a month', mark: SALT_MARK,
   icon: 'https://www.bringingtheflavour.com/favicon.svg', touch: 'https://www.bringingtheflavour.com/apple-touch-icon.png' } };
 const OPEN_VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
 const AGENT = 'happyseaurchin-string/1.0 (+https://happyseaurchin.com/string)';
@@ -238,7 +238,7 @@ export function withPreview(html, p, door) {
 /* a members' door says whose string it is, and no more: a share there is its members' to read */
 export function doorPreview(door, slug) {
   const d = DOORS[door];
-  return { title: d.name + ' — the String', text: 'What ' + d.name + '’s members are sharing, each link with a line of why it caught them. Members read and write it; anyone reads what a member marks beyond.',
+  return { title: d.name + ' — the String', text: 'What ' + d.name + '’s members are sharing, each link with a line of why it caught them.' + (d.price ? ' For ' + d.name + '’s crystal, plex 1: ' + d.price + '.' : ' Members read and write it.'),
     image: THE_STRING.image, url: (d.home || SITE + '/' + door) + (slug ? '/' + slug : '') };
 }
 async function previewOf(slug) {

@@ -588,10 +588,10 @@ function floored(line, floor){ let n = line; for (let i = 1; i < (+floor || 1); 
 const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s; };
 
 /* ── the beach ── */
-async function read(block, spindle){
+async function read(block, spindle, quiet){   // quiet: a member taking their own away is not stopped to be told of their month
   const r = await fetch(WIRE + '?block=' + encodeURIComponent(block) + (spindle ? '&spindle=' + encodeURIComponent(spindle) : ''), { cache: 'no-store', headers: { Accept: 'application/json' } });
   if (r.status === 404) return null;
-  if (r.status === 401 && DOOR){ doorSheet('in'); throw new Error(DOOR.name + '’s talks are its members’'); }
+  if (r.status === 401 && DOOR){ if (!quiet) shutOut(); throw new Error(DOOR.name + '’s talks are its members’'); }
   if (!r.ok) throw new Error('the beach answered ' + r.status);
   return r.json();
 }
@@ -624,7 +624,7 @@ async function post(body){
   try { r = await fetch(WIRE, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) }); }
   catch(e){ return { ok: false, net: true, error: 'the beach could not be reached' }; }
   const d = await r.json().catch(() => null);
-  return { ok: r.ok && !(d && d.error), status: r.status, code: d && d.code, error: d && (d.error || d.message) };
+  return { ok: r.ok && !(d && d.error), status: r.status, code: d && d.code, error: d && (d.error || d.message), ticket: d && d.ticket };
 }
 /* A TALK DELETED ON ANOTHER DEVICE IS NOT WRITTEN BACK (5 Dec 2026, once whoever holds a talk's key could delete it
    from any device): a write carrying the key, to a block that key latched and another device has since wiped, founds
@@ -661,7 +661,7 @@ async function deletedElsewhere(fam){
    teach the beach to refuse for a while */
 async function sweepTalk(fam, key, voices, ownT){
   const { parts } = await partsOf(fam, voices);
-  for (const b of parts){ if (ownT && b.indexOf(fam + ':voice-') === 0) continue; const st = await read(b).catch(() => null); if (st) await wipe(b, key); }
+  for (const b of parts){ if (ownT && b.indexOf(fam + ':voice-') === 0) continue; const st = await read(b, '', true).catch(() => null); if (st) await wipe(b, key); }
 }
 
 /* ONE WRITE AT A TIME TO ONE BLOCK: the beach keeps a block whole, so two writes at once to one mirror may keep only
@@ -2016,6 +2016,8 @@ async function crystal(){
   if (memberRung() < 1){ doorSheet('month', p.name); return false; }
   return true;
 }
+/* the beach refused a read at the door: a member whose month has stopped, or someone not keyed in */
+function shutOut(){ const p = passHere(); doorSheet(p ? 'month' : 'in', p && p.name); }
 /* before deleting a talk or withdrawing one's words: the pass alone, so a month stopped never keeps a member from their own */
 function keyedIn(){ if (!DOOR || passHere()) return true; doorSheet('in'); return false; }
 function doorSheet(kind, name){
@@ -2343,7 +2345,7 @@ async function wipe(block, key){
   try { r = await fetch(WIRE, { method: 'DELETE', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ block, confirm: true, secret: key }) }); }
   catch(e){ return { ok: false, net: true }; }
   const d = await r.json().catch(() => null);
-  return { ok: r.ok || r.status === 404, status: r.status, code: d && d.code, error: d && d.error };
+  return { ok: r.ok || r.status === 404, status: r.status, code: d && d.code, error: d && d.error, ticket: d && d.ticket };
 }
 /* every block of the talk: each voice the beach's index shows under its name, each this device knows, each its law
    names; the listeners' own mirrors found beside them, to be told of and left. The spine goes first (since 5 Dec
@@ -2361,10 +2363,10 @@ async function partsOf(fam, known){
   } catch(e){}
   if (T && T.fam === fam){ Object.keys(T.voices || {}).forEach(id => voices.add(fam + ':voice-' + id)); Object.keys(T.phones || {}).concat(T.phone || []).forEach(id => { voices.add(fam + ':voice-' + id); calls.add('call:' + fam + ':' + id); }); if (!T.own) voices.delete(fam + ':voice-k'); }
   try {
-    const law = await read('function:' + fam), one = law && (typeof law[1] === 'string' ? law[1] : law[1] && law[1]._);
+    const law = await read('function:' + fam, '', true), one = law && (typeof law[1] === 'string' ? law[1] : law[1] && law[1]._);
     String(one || '').replace(/voice-([a-z0-9-]+)/g, (m, id) => { voices.add(fam + ':voice-' + id); return m; });
   } catch(e){}
-  try { rootText(await read(fam, '0')).replace(/voice-([a-z0-9-]+)/g, (m, id) => { voices.add(fam + ':voice-' + id); return m; }); } catch(e){}
+  try { rootText(await read(fam, '0', true)).replace(/voice-([a-z0-9-]+)/g, (m, id) => { voices.add(fam + ':voice-' + id); return m; }); } catch(e){}
   return { parts: ['spine:' + fam, fam, 'stack:' + fam, 'function:' + fam, ...voices, ...calls], theirs };
 }
 async function paintSettings(){
@@ -2459,13 +2461,17 @@ async function deleteTalk(){
      every other voice is its speaker's, left for their phone to take off when it finds the talk gone */
   const ownT = !!(T && T.own), mineBlock = ownT ? fam + ':voice-' + T.phone : '', ownKey = ownT ? OWNKEY : '', ownKeyName = ownT ? ownName(fam, T.phone) : '';
   let others = 0;
+  /* a month stopped (ticket: false): the beach takes off what this key latched, and of a part that is not there it says
+     only that it is its members'; once the key has taken the talk, such a part is gone or was never written */
+  const told = r => r.ticket === false && res.some(taken) ? { ok: true, status: 404 } : r;
   for (const b of parts){
     if (ownT && b.indexOf(fam + ':voice-') === 0){
-      if (b === mineBlock){ if (ownKey) res.push(await wipe(b, ownKey)); }
-      else if (await read(b).catch(() => null)) others++;
+      if (b === mineBlock){ if (ownKey) res.push(told(await wipe(b, ownKey))); }
+      else if (await read(b, '', true).catch(() => null)) others++;
       continue;
     }
-    const r = await wipe(b, key); res.push(r);
+    const r = await wipe(b, key);
+    res.push(told(r));
     if (!r.ok && refusal(r) && !res.some(taken)) break;
   }
   DELETING = false;
@@ -2815,7 +2821,9 @@ async function withdrawLine(l){
      written back whole under this phone's own key */
   const r = await inLine('voice-' + l.voice, async () => {
     if (!l.landed || !l.addr) return { ok: true };
-    const tree = await read(block).catch(() => null);
+    /* a read that failed, or was refused with the month stopped, says nothing of the line: it is emptied where it stands */
+    const tree = await read(block, '', true).catch(() => undefined);
+    if (tree === undefined) return post({ block, spindle: l.addr, content: '', secret: OWNKEY });
     if (!tree || !cutAt(tree, l.addr)) return { ok: true };
     return post({ block, content: tree, secret: OWNKEY, confirm: true });
   });
@@ -2837,7 +2845,11 @@ async function withdrawAll(){
   WITHDRAWING = true; paintSettings();
   if (REC) await pause(true);
   mine.forEach(l => { l.withdrawn = true; clearTimeout(l.t); });
-  const r = await inLine('voice-' + id, () => post({ block, content: { _: floored(withdrawnIntro(T, id), 10) }, secret: OWNKEY, confirm: true }));
+  /* with the month stopped nothing new is written, so the words come off with their whole block */
+  const r = await inLine('voice-' + id, async () => {
+    const w = await post({ block, content: { _: floored(withdrawnIntro(T, id), 10) }, secret: OWNKEY, confirm: true });
+    return w.ticket === false ? wipe(block, OWNKEY) : w;
+  });
   WITHDRAWING = false;
   if (!T || T.fam !== fam) return;
   if (!r || !r.ok){ mine.forEach(l => { l.withdrawn = false; }); hint('Your words were not withdrawn: ' + ((r && r.error) || 'the beach did not take it') + '. Try again.', true); paintSettings(); return; }

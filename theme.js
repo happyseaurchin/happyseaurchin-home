@@ -330,8 +330,8 @@
  *   sitePass.walled(origin)   that beach refused this page, and no pass was had
  *   sitePass.gated(index)     an index the page read is a members' beach's, as a stranger is shown it
  *   sitePass.wall(origin)     the words: whose beach; a member proves their key once (a button that asks for the
- *                             name and the key, proves, and reads the page again); a newcomer comes in by a
- *                             member's invitation, at the String where the site knows it
+ *                             name and the key, proves, and reads the page again); a newcomer takes a ticket at the
+ *                             beach's own app where the site knows it, else comes in by a member's invitation
  *   sitePass.prove({ beach, name, ask })    that proof, asked for, or not (ask: false)
  *   sitePass.held(origin)     the pass this device holds for that beach, { name, pass, expires }, or null
  * A page that draws no wall of its own where a beach refused it is given one, under its bar.
@@ -350,10 +350,10 @@
   if (!window.fetch || window.sitePass) return;
   var raw = window.fetch.bind(window);
   var PASS = 'beach-pass:', WIRE = /\/\.well-known\/pscale-beach$/, APEX = 'https://beach.happyseaurchin.com';
-  /* the members' beaches whose String the site knows: where a newcomer takes a member's invitation (string.html DOORS) */
-  var DOORS = { 'https://beach.bringingtheflavour.com': { name: 'SALT', join: 'https://www.bringingtheflavour.com/string' } };
+  /* the members' beaches whose app the site knows: where anyone takes a ticket of their own (string.html DOORS) */
+  var DOORS = { 'https://beach.bringingtheflavour.com': { name: 'SALT', app: 'https://www.bringingtheflavour.com/app' } };
   var MEMBERS = /\bis its members(?:'|’) beach\b/;
-  var OPEN = {}, WALLED = {}, TRIED = {}, PROVING = {}, SHOWN = {}, styled = false;
+  var OPEN = {}, WALLED = {}, TRIED = {}, PROVING = {}, SHOWN = {}, UNTICKETED = {}, styled = false;
 
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function clean(v){ return window.cleanHandle ? window.cleanHandle(v) : String(v || '').replace(/[^A-Za-z0-9_\s-]/g, '').replace(/\s+/g, ' ').trim(); }
@@ -532,6 +532,9 @@
         var reading = !init.method || /^get$/i.test(init.method);
         if (r.status === 401) return r.clone().json().then(function(x){
           if (!x || x.code !== 'members_only') return r;
+          /* the pass is good and its holder has no ticket just now (their month has stopped): it is kept, since it is how
+           * they take another, and the wall says so (David's rule for SALT, spine:salt-tools 1.1115) */
+          if (x.ticket === false){ UNTICKETED[w.deploy] = (p && p.name) || 'you'; wallSoon(w.deploy); return r; }
           if (again || !quietly){ if (!quietly) giveUp(w.deploy, p); WALLED[w.deploy] = true; wallSoon(w.deploy); return r; }
           return refused(w, url, init, r, p);
         }, function(){ return r; });
@@ -580,13 +583,15 @@
   }
   function words(d){
     var door = DOORS[d] || {}, host = d.replace(/^https?:\/\//, ''), name = door.name || host;
+    if (UNTICKETED[d]) return '<p>Your ticket at <b>' + esc(name) + '</b> isn’t running, ' + esc(UNTICKETED[d]) + '. Nothing you keep there is lost, and a ticket opens it again.</p>' +
+      (door.app ? '<p><a href="' + esc(door.app) + '">Take a ticket at ' + esc(name) + '</a></p>' : '');
     return '<p><b>' + esc(name) + '</b> is its members’ beach' + (door.name ? ' (' + esc(host) + ')' : '') +
       ': what its members keep there is theirs, and a stranger is shown only what they mark open, not even that the rest is there.</p>' +
       '<p>A member proves their key once, and this device keeps a pass for twelve hours. ' +
       '<button type="button" class="pass-wall__go" data-pass-prove="' + esc(d) + '">I’m a member: prove my key</button></p>' +
       '<p class="pass-wall__said" aria-live="polite"></p>' +
-      '<p>Not a member? A member can invite you: their link brings you in with a name and a key of your own' +
-      (door.join ? ', at <a href="' + esc(door.join) + '">' + esc(name) + '’s String</a>' : '') + '.</p>';
+      '<p>Not a member? ' + (door.app ? 'Anyone can take a ticket, at <a href="' + esc(door.app) + '">' + esc(name) + '’s app</a>.'
+        : 'A member can invite you: their link brings you in with a name and a key of your own.') + '</p>';
   }
   function wall(origin){ var d = deployOf(origin || APEX); style(); return '<div class="pass-wall" data-pass-wall="' + esc(d) + '">' + words(d) + '</div>'; }
   /* a page that drew no wall of its own is given one, under its bar */
@@ -594,7 +599,7 @@
     if (SHOWN[d]) return;
     SHOWN[d] = true;
     setTimeout(function(){
-      if (held(d) || !document.body || document.querySelector('[data-pass-wall]')) return;
+      if ((held(d) && !UNTICKETED[d]) || !document.body || document.querySelector('[data-pass-wall]')) return;
       style();
       var box = document.createElement('div');
       box.className = 'pass-wall pass-wall--top'; box.setAttribute('data-pass-wall', d); box.setAttribute('role', 'status');

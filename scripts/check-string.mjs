@@ -143,7 +143,18 @@ ok('at a members’ door the crystal is a month that runs, asked of the door’s
   /const memberRung = \(\) => \{[\s\S]{0,200}!me \? 0 : m \? \(m\.crystal \? 1 : 0\) : 1/.test(r.body)
   && /fetch\(ROOT \+ '\/api\/month', \{ headers: \{ Accept: 'application\/json', Authorization: 'Bearer ' \+ p\.pass \}/.test(r.body)
   && /r\.status === 404 && d\.check\) MONTH = \{ name: p\.name, absent: true \}/.test(r.body)
-  && /if \(MEMBERS\) askMonth\(\);/.test(r.body));
+  && /Promise\.all\(\[readRoom\(\), MEMBERS \? askMonth\(\) : null\]\)/.test(r.body));
+/* plex 1 (lane ways-app.1, 23 Dec 2026; spine:salt-tools 1.1115): below it the String shows what it is and the ways in, and no more */
+ok('below plex 1 a members’ String shows its door on every view: what it is, key in, or a ticket from the door’s app',
+  /const shut = \(\) => MEMBERS && memberRung\(\) < 1 && !READ\.shares\.length;/.test(r.body)
+  && /const shown = closed \? paintShut\(\) :/.test(r.body)
+  && /const DOORS = \{[^\n]*app: 'https:\/\/www\.bringingtheflavour\.com\/app', price: '£1 a month'/.test(r.body)
+  && r.body.includes('For SALT’s crystal, plex 1: £1 a month.'));
+ok('a pass refused for want of a ticket is kept, here and in theme.js, since it is how its holder takes another month',
+  /if \(held && !again && d\.ticket !== false\)\{ beachVoice\.leave\(\);/.test(r.body)
+  && /if \(x\.ticket === false\)\{ UNTICKETED\[w\.deploy\] = [^\n]*wallSoon\(w\.deploy\); return r; \}/.test(THEME));
+ok('an invitation is the door’s ordinary link: no sheet for one, and the way in a month gives still stands',
+  /if \(act === 'invite'\) return sendLink\(APP \|\| HOME, WHOSE\);/.test(r.body) && !r.body.includes('invite-back') && r.body.includes('id="join-back"') && /if \(GATED\) arrive\(\);/.test(r.body));
 /* nor Share beside the door (lane share-string.1, 23 Nov 2026): a member's share goes on their own beach's string */
 ok('theme.js lays no Share at a members’ door, and Share opens this String’s box with the page’s own address',
   /function sharePill\(\)\{[\s\S]{0,300}hasAttribute\('data-door'\)\) return null;/.test(THEME)
