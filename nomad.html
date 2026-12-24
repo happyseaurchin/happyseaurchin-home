@@ -1,0 +1,466 @@
+<!doctype html>
+<!-- NOMAD: a world played in words. This page is the thin part: it draws, it listens, and it passes things on. What the minds
+     are told and every number a designer may turn stand in nomad/law.json (function:nomad at a table that keeps its own); the
+     loop is nomad/engine.js; the beach, the minds and the other players come through nomad/doors.js. Note: docs/pages/nomad.md -->
+<html lang="en" data-part="5">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Nomad: a world played in words</title>
+<meta name="description" content="A text adventure for a few friends at a time, in one world that many tables share. Say what you do; two dice and the people who live there answer.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&display=swap">
+<style>
+/* The page is lit by the hour where your character stands: seven parts of a day, seven lights. */
+html{--sky:#1b3540;--ground:#232a27;--ink:#ece6d8;--dim:#a9b0a8;--fire:#eba25f;--onfire:#1d1a14;--card:#ffffff0d;--line:#ece6d82e}
+html[data-part="1"]{--sky:#c6cedd;--ground:#efe5dc;--ink:#262f3a;--dim:#4b555f;--fire:#87391a;--onfire:#fff7ef;--card:#ffffff66;--line:#262f3a30}
+html[data-part="2"]{--sky:#d5e0de;--ground:#eff1ea;--ink:#1e2d2a;--dim:#53635e;--fire:#1f6650;--onfire:#f3faf4;--card:#ffffff80;--line:#1e2d2a2b}
+html[data-part="3"]{--sky:#e1e9ea;--ground:#f6f5ef;--ink:#1f2c2b;--dim:#56635f;--fire:#2c6247;--onfire:#f5faf3;--card:#ffffff99;--line:#1f2c2b2b}
+html[data-part="4"]{--sky:#cfc9b4;--ground:#ece4d0;--ink:#2b2920;--dim:#554f3e;--fire:#6f4309;--onfire:#fff8ea;--card:#ffffff59;--line:#2b292030}
+html[data-part="6"]{--sky:#0e1a22;--ground:#151f1d;--ink:#dce0d8;--dim:#98a39d;--fire:#dea361;--onfire:#1a1710}
+html[data-part="7"]{--sky:#080e17;--ground:#0d1417;--ink:#ccd4d5;--dim:#8d9aa0;--fire:#93b9cf;--onfire:#0b141a}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+html,body{height:100%;margin:0}
+body{accent-color:var(--fire);display:grid;height:100dvh;grid-template:"sky sky" auto "bar bar" auto "story sheet" minmax(0,1fr) "now sheet" auto "say sheet" auto "faces sheet" auto / minmax(0,1fr) auto;background:linear-gradient(var(--sky),var(--ground) 55%) fixed var(--ground);color:var(--ink);font:400 1.16rem/1.5 Alegreya,Georgia,serif;font-variant-numeric:oldstyle-nums;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:2px solid var(--fire);outline-offset:2px;border-radius:3px}
+small,.sans,#bar,#faces,#now,.dice,.note,#sheet h3{font-family:"Alegreya Sans",system-ui,sans-serif}
+/* the sky: one line across the top, and the sun or the moon on it, moved only by what is played */
+#sky{grid-area:sky;position:relative;height:13px}
+#sky::before{content:"";position:absolute;inset:8px 0 auto;border-top:1px solid var(--line)}
+#sun{position:absolute;top:3px;width:11px;height:11px;margin-left:-6px;border-radius:50%;background:var(--fire);transition:left 3s ease}
+#bar{grid-area:bar;display:flex;justify-content:space-between;gap:1rem;padding:.35rem 1.1rem .5rem;font-size:1rem;line-height:1.25}
+#bar button{display:flex;flex-wrap:wrap;column-gap:.6em;min-width:0}
+#bar b{font-weight:700}#bar span{color:var(--dim)}#who{justify-content:flex-end;text-align:right}
+#story{grid-area:story;overflow-y:auto;overscroll-behavior:contain;padding:1rem max(1.1rem,calc((100% - 35rem)/2)) 1.2rem;display:flex;flex-direction:column;gap:1rem}
+#story>*{margin:0;flex:none}#story>:first-child{margin-top:auto}
+h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02em}
+.told,.answer{white-space:pre-line;text-wrap:pretty}.told.old{color:var(--dim)}
+.small{color:var(--dim);font-style:italic}
+.asked{color:var(--fire)}
+.reply{color:var(--dim)}
+.note{color:var(--dim);font-size:1rem;border-left:2px solid var(--line);padding-left:.8rem}.note b{color:var(--ink)}
+.dice{font-size:1rem;color:var(--dim)}.dice summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:.35rem}.dice summary::-webkit-details-marker{display:none}.dice span{margin-left:.3rem}
+.dice ul{list-style:none;margin:.45rem 0 0;padding:0}.dice li b{display:inline-block;width:2.6em;text-align:right;margin-right:.6em;color:var(--ink)}.dice .sum{border-top:1px solid var(--line);margin-top:.2rem;padding-top:.2rem}
+.d{font:700 1rem/1 "Alegreya Sans",sans-serif;font-variant-numeric:lining-nums;display:inline-grid;place-items:center;min-width:1.7rem;height:1.7rem;border-radius:.35rem;background:var(--ink);color:var(--ground);border:1.5px solid var(--ink)}.d.against{background:none;color:var(--ink)}
+/* what is about to happen: the place's people, the others' lines, your own, and who is being waited for */
+#now{grid-area:now;max-height:42dvh;overflow-y:auto;font-size:1.06rem;line-height:1.35;padding:0 max(1.1rem,calc((100% - 35rem)/2)) .5rem}
+#now.asking{max-height:66dvh}#now p{margin:.4rem 0}#now .stir{color:var(--ink);padding-left:.8rem;border-left:2px solid var(--fire)}#now .typing{color:var(--dim)}#now .line b{margin-right:.4em}#now .wait{color:var(--dim);display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}
+.chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:.3rem 0 .4rem}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:.6rem;padding:.5rem .8rem;max-width:100%}.chip:hover{border-color:var(--fire)}.chip small{display:block;color:var(--dim);font-size:.93rem;line-height:1.25}.chip.main{border-color:var(--fire)}
+.do{color:var(--fire);font-weight:700}.do:hover{text-decoration:underline}
+#say{grid-area:say;display:flex;align-items:flex-end;gap:.7rem;padding:.2rem max(1.1rem,calc((100% - 35rem)/2)) .5rem}
+#line{flex:1;min-width:0;min-height:2.85rem;resize:none;max-height:32dvh;border:1px solid var(--line);border-radius:.7rem;background:var(--card);padding:.55rem .8rem;line-height:1.35}#line::placeholder{color:var(--dim)}#line.secret{-webkit-text-security:disc}
+#say button{font-family:"Alegreya Sans",sans-serif;font-weight:700;padding:.6rem 0;white-space:nowrap}#go{background:var(--fire);color:var(--onfire);border-radius:.7rem;padding:.6rem 1rem!important}
+#faces{grid-area:faces;display:flex;justify-content:center;gap:1.7rem;padding:.1rem 1rem .55rem;font-size:1rem}
+#faces button{color:var(--dim);padding:.25rem 0;border-bottom:2px solid transparent}#faces [aria-current]{color:var(--ink);border-color:var(--fire)}
+#sheet{grid-area:sheet;overflow:hidden auto;overscroll-behavior:contain;width:min(27rem,44vw);padding:.4rem 1.3rem 2rem;border-left:1px solid var(--line);font-size:1.05rem}
+#sheet[hidden]{display:none}#sheet h2{font:500 1.6rem/1.15 Alegreya,serif;margin:.3rem 0 .6rem}#sheet h3{font-size:1rem;font-weight:700;margin:1.4rem 0 .4rem}#sheet p{margin:.5rem 0}
+#sheet .shut{float:right;color:var(--dim);padding:.2rem .1rem .2rem 1rem;font-family:"Alegreya Sans",sans-serif}
+#sheet ol,#sheet ul{list-style:none;margin:0;padding:0}#sheet li{margin:.35rem 0}.rung{display:block;width:100%;padding:.35rem 0;border-top:1px solid var(--line)}.rung small{color:var(--dim)}.held{color:var(--fire);font-style:italic}
+#sheet textarea,#sheet input,#sheet select{width:100%;border:1px solid var(--line);border-radius:.5rem;background:var(--card);padding:.45rem .6rem;margin:.25rem 0}#sheet select{color:var(--ink);background:var(--ground)}
+.way{display:flex;justify-content:space-between;gap:1rem;width:100%;padding:.4rem 0;border-top:1px solid var(--line)}.way small{color:var(--dim);white-space:nowrap}
+.piece{white-space:pre-line;border-top:1px solid var(--line);padding-top:.6rem}.piece img,#sheet img{width:100%;border-radius:.4rem}
+.odds{display:grid;grid-template-columns:auto 1fr auto;gap:.15rem .6rem;align-items:center;font:400 1rem/1.3 "Alegreya Sans",sans-serif}.odds i{height:.7rem;background:var(--fire);border-radius:2px;min-width:1px}
+#over{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:1.2rem;background:color-mix(in srgb,var(--sky) 86%,transparent)}#over[hidden]{display:none}#over>div{width:min(34rem,100%);max-height:92dvh;overflow:auto;background:var(--ground);border:1px solid var(--line);border-radius:.9rem;padding:1.1rem 1.3rem}#over textarea{width:100%;height:9rem;border:1px solid var(--line);border-radius:.5rem;background:var(--card);padding:.5rem}#over iframe{width:100%;height:60dvh;border:0;border-radius:.5rem}
+.lock{position:relative;height:3.2rem;margin:1rem 0;border:1px solid var(--line);border-radius:.4rem;overflow:hidden}.lock i{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--fire) 45%,transparent)}.lock b{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--ink)}
+#hint{position:fixed;left:50%;top:calc(3.4rem + env(safe-area-inset-top));transform:translateX(-50%);z-index:10;max-width:min(30rem,92vw);background:var(--ink);color:var(--ground);border-radius:.6rem;padding:.5rem .9rem;font:500 1rem/1.3 "Alegreya Sans",sans-serif;opacity:0;pointer-events:none;transition:opacity .3s}#hint.on{opacity:1}
+@media (max-width:860px){#sheet{position:fixed;inset:calc(13px + env(safe-area-inset-top)) 0 calc(2.75rem + env(safe-area-inset-bottom));z-index:5;width:auto;border:0;background:linear-gradient(var(--sky),var(--ground) 55%);padding-top:.9rem}}
+@media (prefers-reduced-motion:reduce){#sun{transition:none}}
+</style>
+</head>
+<body>
+<div id="sky" title="the hour, where you stand"><i id="sun" style="left:64%"></i></div>
+<header id="bar"><button id="where" data-do="open" data-sheet="where"></button><button id="who" data-do="open" data-sheet="you"></button></header>
+<main id="story" aria-live="polite"></main>
+<section id="now" aria-live="polite"></section>
+<form id="say"><textarea id="line" rows="1" aria-label="What do you do?" autocomplete="off" autocapitalize="sentences" enterkeyhint="send"></textarea><button type="button" id="ask" data-do="ask" title="Ask your own senses: nothing happens and no time passes">ask</button><button id="go">do it</button></form>
+<nav id="faces" aria-label="four ways to be here"><button data-do="face" data-face="play" aria-current="true">play</button><button data-do="face" data-face="write">write</button><button data-do="face" data-face="rules">rules</button><button data-do="face" data-face="watch">watch</button></nav>
+<aside id="sheet" hidden></aside>
+<div id="over" hidden></div>
+<div id="hint" role="status"></div>
+<script src="/nomad/engine.js"></script>
+<script src="/nomad/doors.js"></script>
+<script>
+(() => {
+  'use strict';
+  const N = window.Nomad, D = window.NomadDoors, DIGITS = '123456789'.split(''), $ = (q) => document.querySelector(q);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), up = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const Q = new URLSearchParams(location.search), LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), BEACH = (LOCAL && Q.get('beach')) || 'https://beach.happyseaurchin.com';
+  const word = (w) => String(w || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 14);
+  const dev = { get: (k) => { try { return JSON.parse(localStorage.getItem('nomad:' + k)); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem('nomad:' + k, JSON.stringify(v)); } catch (e) { /* a browser that keeps nothing */ } } };
+  let code = word(Q.get('t')), G, M = D.mind({ kind: 'none' });
+  const homeOf = (c) => `${BEACH}/w/nomad${c ? '-' + c : ''}`, linkOf = (c) => { const u = new URLSearchParams(LOCAL ? ['beach', 'room'].filter((k) => Q.get(k)).map((k) => [k, Q.get(k)]) : []); if (c) u.set('t', c); return `${location.origin}${location.pathname}${`${u}` ? '?' + u : ''}`; };
+  const S = { name: '', at: '', lines: [], typing: {}, heard: 0, wove: 0, busy: '', peer: null, push: false, due: 0, hold: 0, failed: 0, pick: null, sheet: '', seed: 1 };
+  // Inside a Claude artifact the world comes with the page, the table is the artifact's own, and the mind is the viewer's Claude (nomad/claude.js).
+  const IN = window.NomadClaude && document.getElementById('world') ? JSON.parse(document.getElementById('world').textContent) : null;
+  const wire = IN ? window.NomadClaude.wire(IN.world, homeOf('')) : D.wire(), P = IN ? window.NomadClaude.people(peer) : D.people(peer), story = $('#story'), box = $('#line');
+
+  // ── drawing ────────────────────────────────────────────────────────────────
+  const hint = (t) => { const h = $('#hint'); h.textContent = t; h.classList.add('on'); clearTimeout(hint.t); hint.t = setTimeout(() => h.classList.remove('on'), 5200); };
+  /** Keep the newest line in view, but never scroll its beginning away. */
+  const follow = (n) => { S.tail = n; story.scrollTop = Math.min(story.scrollHeight, n.offsetTop - story.offsetTop - 14); };
+  new ResizeObserver(() => { if (S.tail && S.tail.isConnected && !S.away) follow(S.tail); }).observe(story);
+  story.addEventListener('wheel', () => { S.away = story.scrollHeight - story.scrollTop - story.clientHeight > 160; }, { passive: true });
+  story.addEventListener('touchend', () => { S.away = story.scrollHeight - story.scrollTop - story.clientHeight > 160; }, { passive: true });
+  function put(kind, text, html) {
+    if (kind === 'told') story.querySelectorAll('.told').forEach((n) => n.classList.add('old'));
+    const n = document.createElement(kind === 'dice' ? 'details' : kind === 'title' ? 'h1' : 'p');
+    n.className = kind; if (html) n.innerHTML = html; else n.textContent = text || '';
+    story.append(n); S.away = false; follow(n); return n;
+  }
+  const writing = (n) => (t) => { n.textContent = t; follow(n); };
+  const LAW = () => G.law(), line = (addr) => N.face(N.at(LAW(), addr));
+  const means = (band) => { const l = DIGITS.map((d) => line('33' + d)).find((t) => t.replace(/^-?\d+\s+/, '').startsWith(band)); return l ? l.split(' — ')[1] : band; };
+  function dice(numbers) {
+    const m = /^(?:([^]*); )?dice (\d+) − (\d+)( \(by hand\))?; ([+−]?\d+), (.*)$/.exec(numbers || ''); if (!m) return;
+    const luck = m[2] - m[3], rows = (m[1] || '').split(/, (?=[CSTBD][+−]?\d)/).map((f) => /^([CSTBD])([+−]?\d+)\s*(.*)$/.exec(f)).filter(Boolean);
+    put('dice', '', `<summary><i class="d">${m[2]}</i><i class="d against">${m[3]}</i><span>${esc(means(m[6]))}</span></summary><ul>${rows.map((x) => `<li><b>${x[1] === 'D' ? '−' + x[2] : x[2]}</b>${esc(x[3] || 'what it asks')}</li>`).join('')}<li><b>${N.signed(luck)}</b>the dice${m[4] ? ', by your own hand' : ''}</li><li class="sum"><b>${m[5]}</b>${esc(m[6])}</li></ul>`);
+  }
+  async function bar() {
+    const t = G.me.t || G.start(), h = await G.hours(t), d = t.split('.')[0], part = +d.slice(-2, -1) || 5, light = dev.get('light') || 'hour';
+    document.documentElement.dataset.part = light === 'light' ? (part > 4 ? 3 : part) : light === 'dark' ? (part < 5 ? 6 : part) : part;
+    $('#sun').style.left = `${((part - 1 + ((+d.slice(-1) || 1) - .5) / 9) / 7 * 100).toFixed(1)}%`;
+    $('#where').innerHTML = `<b>${esc(S.name)}</b><span>${esc([h.day, h.part].filter(Boolean).join(', '))}</span>`;
+    const others = P.here().map((p) => p.as).filter(Boolean);
+    $('#who').innerHTML = `<b>${esc(G.me.name || '')}</b>${others.length ? `<span>with ${esc(others.join(', '))}</span>` : ''}`;
+  }
+  const mine = () => S.lines.find((l) => l.who === G.me.name && l.kind === 'character');
+  function now() {
+    if (S.pick) return;
+    const out = [], said = S.lines.filter((l) => l.kind === 'character'), me = mine(), busy = S.busy || (S.peer && Date.now() - S.peer.at < 60000 ? S.peer.what : '');
+    S.lines.filter((l) => l.kind !== 'character').forEach((l) => out.push(`<p class="stir">${esc(l.kind === 'news' ? up(l.text) : `${up(l.who)} ${l.text}`)}</p>`));
+    said.filter((l) => l !== me).forEach((l) => out.push(`<p class="line"><b>${esc(l.who)}</b>${esc(l.text)}</p>`));
+    Object.entries(S.typing).forEach(([who, x]) => { if (x.text && Date.now() - x.at < 9000 && !said.some((l) => l.who === who && l.text === x.text)) out.push(`<p class="line typing"><b>${esc(who)}</b>${esc(x.text)}…</p>`); });
+    if (me) out.push(`<p class="line"><b>You</b>${esc(me.text)} ${busy ? '' : '<button class="do" data-do="unsay">take it back</button>'}</p>`);
+    if (busy) out.push(`<p class="wait">${busy}</p>`);
+    else if (said.length) { const w = waiting(said); out.push(`<p class="wait">${w.length ? `Waiting for ${esc(w.map((p) => p.as).join(', '))}, ${Math.max(0, Math.ceil(left(said)))}` : ''}${me ? ' <button class="do" data-do="push">make it happen</button>' : ''}</p>`); }
+    const html = out.join(''); if (html !== now.was) { $('#now').innerHTML = now.was = html; }
+  }
+  // what comes from another player's page, or from a block anyone may write, is words and numbers and never markup
+  const fallen = (d) => Object.entries(d).filter(([, x]) => x && !x.simple).map(([n, x]) => `<span>${esc(n)} <i class="d">${+x.pos || 0}</i> <i class="d against">${+x.neg || 0}</i></span>`).join(' ') || 'It simply happens';
+
+  // ── a question put to the player in the story itself, answered by a tap or in their own words ──
+  function pick(q, chips, o) {
+    const op = o || {}; if (q) put(op.kind || 'small', q);
+    return new Promise((ok) => {
+      now.was = null; $('#now').innerHTML = `<div class="chips">${chips.map(([v, label, small], i) => `<button class="chip${i ? '' : ' main'}" data-do="picked" data-v="${esc(v)}">${esc(label)}${small ? `<small>${esc(small)}</small>` : ''}</button>`).join('')}</div>`;
+      box.placeholder = op.words || ''; box.value = ''; box.classList.toggle('secret', !!op.secret); $('#say').style.display = op.words ? '' : 'none'; $('#ask').style.display = 'none'; $('#go').textContent = 'go on'; $('#now').className = 'asking';
+      if (op.words && matchMedia('(min-width:860px)').matches) box.focus();
+      S.pick = (v) => { const c = chips.find((x) => x[0] === v); if (!c && !String(v).trim()) return; S.pick = null; box.classList.remove('secret'); box.value = ''; grow(); $('#now').innerHTML = ''; if (!op.secret && !op.quiet) put('reply', c ? c[1] : v); ok(String(v).trim()); };
+    });
+  }
+  /** The questions are done: the page is cleared for the story. */
+  function playing() { S.pick = null; story.querySelectorAll('.title,.answer,.small,.reply').forEach((n) => n.remove()); $('#now').className = ''; $('#say').style.display = ''; $('#ask').style.display = ''; $('#go').textContent = 'do it'; box.placeholder = 'What do you do?'; box.classList.remove('secret'); now(); }
+
+  // ── who answers for the world ──────────────────────────────────────────────
+  const byHand = (f) => new Promise((ok, no) => { over(`<h2>${esc({ 13: 'Weigh it', 14: 'Make it happen', 15: 'Keep the world', 16: 'Fold nine', 12: 'Ask your senses', 21: 'Write the ground', 22: 'Make the person', 41: 'Tell it' }[f.call] || 'Ask your AI')}</h2><p>Copy this into any AI, and paste what it says back here.</p><p><button class="do" data-do="copy">Copy the words</button></p><textarea id="paste" aria-label="the answer" placeholder="its answer"></textarea><p><button class="do" data-do="pasted">That is the answer</button> &nbsp; <button data-do="putdown">Leave it</button></p>`); over.copy = `${f.system}\n\n${f.input}`; over.done = (v) => { over(''); if (v) ok(v); else no(new Error('left for now')); }; });
+  const mindOf = (c, key) => { const m = D.mind({ ...c, key }, { byHand }); m.tells = c.kind !== 'hand'; if (c.kind === 'ticket') m.can = !!c.pass; return m; };
+  async function setMind(c, key) { M = mindOf(c, key); dev.set('mind', c); if (key !== undefined) await D.keys.set('mind', key); hello(); }
+  async function chooseMind() {
+    if (IN) return setMind({ kind: 'claude' });
+    const house = await fetch('/api/mind').then((r) => r.json()).catch(() => ({}));   // the house's own, only where it has been switched on
+    const how = await pick('Who speaks for the world? Everyone brings their own: it plays the people, the weather and the doors, and tells you what you see.', [
+      ['claude', 'My own Claude key', 'about a tenth of a penny a moment'], ['other', 'Another AI’s key', 'OpenAI, Google, xAI, or one on your own machine'],
+      ...(house.open ? [['ticket', 'My ticket', 'the house brings the mind']] : []),
+      ['hand', 'Any AI app, by hand', 'free: copy the words across, paste the answer back'], ['none', 'Nobody of mine', 'the two dice alone, or whoever else is at the table']]);
+    if (how === 'none' || how === 'hand') return setMind({ kind: how }, '');
+    if (how === 'ticket') return G.me.name ? punch() : setMind({ kind: 'ticket' }, '');
+    const c = { kind: 'key', house: 'Anthropic', pair: 'quick' };
+    if (how === 'other') { c.house = await pick('Whose?', Object.keys(D.HOUSES).map((h) => [h, h])); }
+    const key = /machine/.test(c.house) ? '' : await pick(`Paste the key. It is kept in this browser, and goes only to ${c.house}.`, [], { words: 'your key', secret: true });
+    if (how === 'other') {
+      const all = await D.models({ ...c, key }).catch((e) => { put('note', e.message); return []; }), like = all.filter((m) => !/embed|image|audio|tts|whisper|moderation|dall|video|realtime|transcribe/i.test(m)).slice(-40);
+      const m = await pick('Which of its models?', like.map((x) => [x, x]), { words: 'the model’s name' }); c.models = { small: m, large: m };
+    }
+    const trial = D.mind({ ...c, key });
+    try { await trial.ask({ system: 'Answer with one word.', input: 'Say yes.', size: 'small', max: 40 }); } catch (e) { put('note', `${e.message}. Try another.`); return chooseMind(); }
+    return setMind(c, key);
+  }
+
+  /** A ticket is held by a name, and only that name's own key can write in its passport: so the house gives a word, this writes
+   *  it there, and the house reads it back. The key itself goes nowhere but the beach. */
+  async function punch() {
+    const ask = (b) => fetch('/api/mind', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: G.me.name, home: homeOf(code), ...b }) }).then((r) => r.json()).catch(() => ({ error: 'The house did not answer' }));
+    const w = await ask({}); if (w.word) await wire.write(homeOf(code), { block: 'passport:' + G.me.name, spindle: '3.9', content: w.word, secret: G.me.key });
+    const r = w.word ? await ask({ word: w.word }) : w;
+    if (r.pass) return setMind({ kind: 'ticket', pass: r.pass }, '');
+    put('note', '', `${esc(up(r.error || 'The house did not answer'))}. ${r.door ? `<a class="do" href="${esc(r.door)}">Get one</a>, or play` : 'You can play'} on the two dice meanwhile, or bring another mind under your name.`); return setMind({ kind: 'none' }, '');
+  }
+
+  // ── the others at the table ────────────────────────────────────────────────
+  const hello = () => { if (G && G.me.name) P.send('hello-nomad', { as: G.me.name, can: !!M.can, wove: S.wove }); };
+  function peer(kind, body, from) {
+    const who = from && from.name;
+    if (kind === 'peer') hello();
+    if (kind === 'typing' && who) S.typing[who] = { text: body.text, at: Date.now() };
+    if (kind === 'line') { delete S.typing[who]; merge(body); }
+    if (kind === 'unsaid') S.lines = S.lines.filter((l) => l.who !== who);
+    if (kind === 'stir') refresh();
+    if (kind === 'busy') S.peer = body.what ? { what: body.dice ? fallen(body.dice) : esc(body.what), at: Date.now() } : null;
+    if (kind === 'landed') { S.peer = null; if (body.entry) take(body.entry, body.slot, body.place); else catchUp(); }
+    if (kind === 'push') S.push = true;
+    if (kind === 'socket') offer(body).then((r) => P.send('played', { n: body.n, r }, { to: from.id }));
+    if (kind === 'played' && S.wait && S.wait.n === body.n) S.wait.ok(body.r);
+    if (kind === 'gone' || kind === 'hello-nomad' || kind === 'peer') bar();
+    now();
+  }
+  const merge = (l) => { S.lines = S.lines.filter((x) => x.who !== l.who).concat(l); };
+  const refresh = async () => { S.lines = await G.lines(G.me.place, 0); now(); };
+  const all = () => [{ id: P.id() || 'me', as: G.me.name, can: !!M.can, wove: S.wove, me: true }, ...P.here().filter((p) => p.as)];
+  const waiting = (said) => all().filter((p) => !said.some((l) => l.who === p.as));
+  const left = (said) => G.dial('372', 'span', 90) - (Date.now() - Date.parse(said.map((l) => l.first || l.ts).sort()[0])) / 1000;
+
+  // ── the loop ───────────────────────────────────────────────────────────────
+  async function go(text, asking) {
+    if (!text.trim() || !G.me.place) return;
+    box.value = ''; grow();
+    if (asking) {
+      put('asked', text); if (!M.can) return void put('answer', await G.look({ since: [] }));
+      const n = put('answer', '…'); await G.wonder(text, writing(n)).then(writing(n)).catch((e) => writing(n)(e.message)); return;
+    }
+    const r = await G.say(text); if (!r.ok) { box.value = text; return hint(r.error || 'The beach did not take it. Try again.'); }
+    merge(r.line); P.send('line', r.line); S.failed = 0; S.push = S.push || all().length === 1; now(); tick();
+  }
+  /** When everyone here has said, or the time is up, or somebody presses: the one with a mind who has woven least makes it happen. */
+  function tick() {
+    if (!G || !G.me.place || S.busy || Date.now() < S.hold || (S.peer && Date.now() - S.peer.at < 45000)) return;
+    const said = S.lines.filter((l) => l.kind === 'character'); if (!said.length) { S.due = 0; S.push = false; return; }
+    if (!(S.push || (S.failed < 2 && (!waiting(said).length || left(said) <= 0)))) return;   // twice refused, it waits to be asked
+    S.due = S.due || Date.now();
+    const here = all(), able = here.filter((p) => p.can), order = (able.length ? able : here).sort((a, b) => (a.wove || 0) - (b.wove || 0) || (a.id < b.id ? -1 : 1)), rank = order.findIndex((p) => p.me);
+    if (rank >= 0 && Date.now() - S.due >= rank * 8000) weave();
+  }
+  const say = (what, dice) => { S.busy = dice ? fallen(dice) : esc(what); P.send('busy', { what, dice }); now(); };
+  async function weave() {
+    S.push = false; S.due = 0; say('The moment is weighed');
+    const r = await G.weave({ live: all().length > 1, play: socket }).catch((e) => ({ ok: false, why: e.message }));
+    S.busy = ''; P.send('busy', {});
+    if (!r.ok) { S.hold = Date.now() + (r.lost ? 1500 : 12000); if (r.lost) await catchUp(); else if (r.why !== 'nobody has said anything yet') { S.failed++; put('note', `It would not come: ${r.why}. Your words still stand${S.failed < 2 ? '; it will be tried once more' : ': press “make it happen” when you want it tried again, or change who speaks for the world under your name'}.`); } return refresh(); }
+    S.failed = 0; S.wove++; hello(); S.lines = S.lines.filter((l) => l.kind !== 'character');
+    P.send('landed', { entry: r.entry, slot: r.slot, place: r.place });
+    r.kept.then(() => { P.send('stir', {}); if (G.me.place === r.place) refresh(); });
+    take(r.entry, r.slot, r.place); now();
+  }
+  let queue = Promise.resolve();
+  const take = (entry, slot, place) => (queue = queue.then(() => took(entry, slot, place)).catch((e) => put('note', e.message)));
+  async function took(entry, slot, place) {
+    if (place !== G.me.place || +slot <= S.heard) return;
+    S.heard = +slot;
+    if (entry['4'] !== 'moment') { if (entry['1'] !== G.me.name) put('small', N.face(entry)); return; }
+    const said = mine(), acted = Object.values(entry['5'] || {}).some((x) => x['1'] === G.me.name);
+    S.lines = S.lines.filter((l) => l.kind !== 'character'); now();
+    if (said && !acted) G.say(said.text).then((r) => { if (r.ok) { merge(r.line); P.send('line', r.line); now(); } });   // mine came too late for this one: it stands for the next
+    const h = await G.hear(entry, slot, place); if (!h) return;
+    dice(h.numbers);
+    const n = put('told', M.can && M.tells !== false ? '…' : ''); writing(n)(await G.tell(entry, slot, place, h.only, writing(n)));
+    bar(); if (S.sheet) draw();
+    if (h.next) await walk(h.next, place);
+  }
+  /** Whatever the record holds that this page has not heard. */
+  async function catchUp() { for (const x of await G.all('pool:' + G.me.place)) if (+x.slot > S.heard) take(x.e, x.slot, G.me.place); }
+  async function walk(place, from) { P.leave(); S.lines = []; S.busy = 'On the way'; now(); try { arrive(await G.enter(place, from)); } catch (e) { put('note', `The way is lost: ${e.message}`); } S.busy = ''; now(); }
+  async function arrive(a) {
+    S.heard = +a.slot || 0; S.lines = []; S.typing = {}; S.at = G.me.place; S.name = N.nameOf(((await G.chain(G.me.place)).pop() || {}).face || ''); bar();
+    await Promise.race([P.join(`${code || 'open'}-${G.me.place}`.slice(0, 32), G.me.name).then(() => { hello(); bar(); }), new Promise((ok) => setTimeout(ok, 2500))]);
+    if (a.entry) P.send('landed', { entry: a.entry, slot: a.slot, place: a.place });
+    clearTimeout(S.mark); keepLine();
+    await refresh();
+    if (a.quiet && M.can && !P.here().length) G.keep({ place: a.place, entry: a.entry, reach: 0 }).then(refresh).catch((e) => hint(e.message));
+    if (a.say !== false) { const n = put('told', '…'); writing(n)(await G.look(a, writing(n)).catch((e) => e.message)); }
+  }
+  /** One hand here keeps the line that says who is playing where. */
+  async function keepLine() { let wait = 20000; if (G.me.place && !document.hidden && all().sort((a, b) => (a.id < b.id ? -1 : 1))[0].me) wait = await G.mark(all().map((p) => p.as)).catch(() => 30000); S.mark = setTimeout(keepLine, wait); }
+
+  // ── the socket: a game may stand where the dice would fall ──
+  const LUCK = (l) => { const k = Math.max(-8, Math.min(8, Math.round(l))); return { pos: k < 0 ? 9 + k : 9, neg: k < 0 ? 9 : 9 - k, hand: true }; };
+  async function socket(name, w, l) {
+    const words = `${l.text} ${w.asks || ''}`, row = DIGITS.find((d) => { const [acts, to] = line('36' + d).split(' — '); return to && acts.split(/,\s*/).some((a) => new RegExp(`\\b${a.replace(/[^\w ]/g, '')}\\b`, 'i').test(words)); });
+    if (!row) return null;
+    const ask = { n: ++S.seed, E: w.E, asks: w.asks || '', row };
+    if (name === G.me.name) return offer(ask);
+    const p = P.here().find((x) => x.as === name); if (!p) return null;
+    return new Promise((ok) => { S.wait = { n: ask.n, ok }; P.send('socket', ask, { to: p.id }); setTimeout(() => ok(null), 45000); });
+  }
+  /** Which game it is is read from this page's own law, never taken from whoever asks. */
+  function offer(a) {
+    const to = line('36' + String(a.row || '').slice(0, 1)).split(' — ')[1], E = +a.E || 0;
+    return new Promise((ok) => {
+      if (!to) return ok(null);
+      const end = (r) => { clearTimeout(t); over(''); ok(r); }, t = setTimeout(() => end(null), 42000);
+      over(`<h2>${esc(up(a.asks || 'By your own hand'))}</h2><p>Play it with your own hands, or let the dice fall. A better hand has an easier lock.</p><p><button class="do" data-do="hands">With my own hands</button> &nbsp; <button data-do="dice">The dice</button></p>`);
+      over.dice = () => end(null);
+      over.hands = () => {
+        if (to !== 'pin') { over(`<iframe title="a game" sandbox="allow-scripts" src="${esc(to)}${to.includes('?') ? '&' : '?'}nomad=1&E=${E}"></iframe>`); const f = $('#over iframe'); window.addEventListener('message', function heard(e) { if (e.source === f.contentWindow && e.data && e.data.nomad === 'done') { window.removeEventListener('message', heard); end(LUCK(+e.data.luck || 0)); } }); return; }
+        const wide = Math.max(.1, Math.min(.5, .26 + E * .018)), quick = Math.max(1.1, 2.1 - E * .06); let round = 0, sum = 0, at = .5, c = 0, live = true, t0;
+        const next = () => { c = .15 + Math.random() * .7; $('#over .lock i').style.cssText = `left:${(c - wide / 2) * 100}%;width:${wide * 100}%`; t0 = performance.now() + Math.random() * 900; };
+        over('<h2>Three pins</h2><p>Press when the pick is over the notch.</p><div class="lock"><i></i><b></b></div><p><button class="chip main" data-do="press">Press</button></p>'); next();
+        (function move(t1) { if (!live) return; at = .5 + .5 * Math.sin((t1 - t0) / 1000 * quick * (1 + round * .25)); const b = $('#over .lock b'); if (!b) return; b.style.left = at * 100 + '%'; requestAnimationFrame(move); })(performance.now());
+        over.press = () => { const off = Math.abs(at - c) / (wide / 2); sum += off <= 1 ? 1 - off * .5 : -Math.min(1, off - 1); if (++round < 3) next(); else { live = false; end(LUCK(sum / 3 * 8)); } };
+      };
+    });
+  }
+  function over(html) { const o = $('#over'); o.innerHTML = html ? `<div>${html}</div>` : ''; o.hidden = !html; }
+
+  // ── the sheets ─────────────────────────────────────────────────────────────
+  const T = () => G.me.t || G.start(), place = () => G.me.place || S.at;
+  const SHEETS = {
+    async where() {
+      const r = await G.chain(place()), w = await G.ways(place()), h = await G.hours(T()), st = await G.stands(place());
+      return `<h2>${esc(S.name)}</h2>${st ? `<p>${esc(st)}</p>` : ''}<h3>Ways from here</h3>${w.map((x) => `<button class="way" data-do="way" data-name="${esc(x.name)}"><span>${esc(x.name)}</span><small>${x.takes === 'part' ? 'part of a day' : `a ${x.takes}`}</small></button>`).join('')}<h3>Where that is, from the whole world down</h3><ol>${r.filter((x) => x.face).map((x) => `<li>${esc(x.face)}</li>`).join('')}</ol><h3>When it is</h3><ol>${h.lines.map((x) => `<li>${esc(x.line)}</li>`).join('')}</ol>`;
+    },
+    async you() {
+      const s = G.me.sheet, m = dev.get('mind') || { kind: 'none' }, sp = M.spent, light = dev.get('light') || 'hour', opt = (v, l) => `<option value="${v}"${light === v ? ' selected' : ''}>${l}</option>`;
+      const row = (k, v) => (v ? `<h3>${k}</h3><p>${esc(v)}</p>` : '');
+      return `${s ? `<h2>${esc(G.me.name)}</h2><p>${esc(N.face(s))}</p>${row('What you can do', N.face(s['1']))}${row('What you want', N.face(s['2']))}${row('What you carry', N.face(s['4']) || 'What anyone would')}${row('What you know', N.face(s['6']))}<h3>Your story</h3><p><button class="do" data-do="mine">Read it from the beginning</button></p><div id="mine"></div>` : '<h2>Nobody yet</h2>'}
+      <h3>Who speaks for the world</h3><p>${esc(m.kind === 'key' ? `${m.house}${m.house === 'Anthropic' ? (m.pair === 'rich' ? ', the larger mind for the world' : ', the quick mind for everything') : ', ' + (m.models || {}).large}` : m.kind === 'hand' ? 'Any AI, by hand' : m.kind === 'claude' ? 'Your own Claude, on your own plan' : m.kind === 'ticket' ? `The house, on your ticket${sp.left == null ? '' : `, ${sp.left} calls left`}` : 'The two dice')}. ${sp.calls ? `This sitting: ${sp.calls} calls${sp.usd ? `, $${sp.usd.toFixed(4)}` : ''}.` : ''}</p>
+      ${m.kind === 'key' && m.house === 'Anthropic' ? `<p><button class="do" data-do="pair" data-v="${m.pair === 'rich' ? 'quick' : 'rich'}">${m.pair === 'rich' ? 'Use the quick mind for everything' : 'Give the world a larger mind, about ten times the cost'}</button></p>` : ''}${IN ? '' : `<p><button class="do" data-do="mind">Change it</button></p>
+      <h3>The table</h3><p>${code ? `This is the table called <b>${esc(code)}</b>.` : 'This is the open world: anyone may be on the road.'} <button class="do" data-do="share">Copy its link</button></p><p>${code ? `<a class="do" href="${esc(linkOf(''))}">Go to the open world</a>` : ''} <button class="do" data-do="table">Begin a table of our own</button></p>`}
+      ${G.me.key ? '<h3>Your key</h3><p>It is how you come back as this person on another device. <button class="do" data-do="key">Copy it</button></p>' : ''}
+      <h3>The light</h3><select data-do="light" aria-label="the light">${opt('hour', 'By the hour where I stand')}${opt('light', 'Always light')}${opt('dark', 'Always dark')}</select>
+      ${s ? '<p><button class="do" data-do="leave">Put this person down on this device</button></p>' : ''}`;
+    },
+    async write() {
+      const at = place(), w = at.split('-')[0], Su = await G.surface(w), rungs = (await G.chain(w)).filter((x) => x.face).reverse(), rows = [];
+      if (Su) (function go(n, path) { if (n === undefined || path.length > Su.f) return; rows.push({ path, seen: N.face(n), keeps: N.kept(n)[0] || '' }); if (N.isNode(n)) DIGITS.forEach((d) => go(n[d], path + d)); })(Su.b, '');
+      const far = (await G.ways(at)).filter((x) => x.far), bare = (await Promise.all(far.map(async (x) => ((await G.surface(x.to)) ? null : x)))).filter(Boolean);
+      return `<h2>What moments are made from</h2><p>The author’s side. Each line is what anyone here sees; behind it is what the place keeps, which no player’s telling is ever given.</p><p><button class="do" data-do="held">${S.held ? 'Hide what is kept' : 'Show what is kept'}</button></p>
+      <h3>${esc(N.nameOf((rungs[0] || {}).face || ''))}, as this table has it</h3>${rows.map((r) => `<button class="rung" data-do="edit" data-path="${r.path}" style="padding-left:${r.path.length * .8}rem"><small>${r.path || 'whole'}</small> ${esc(r.seen)}${S.held && r.keeps ? `<br><span class="held">${esc(r.keeps)}</span>` : ''}</button>`).join('') || '<p>Nobody has written this ground.</p>'}
+      ${Su ? '<p><button class="do" data-do="room">Add a place here</button></p>' : ''}<div id="edit"></div>
+      ${bare.length ? `<h3>Ground nobody has written</h3><p>It is written by itself when somebody first walks there; or have it written now.</p>${bare.map((x) => `<button class="way" data-do="carve" data-to="${x.to}"><span>${esc(x.name)}</span><small>write it</small></button>`).join('')}` : ''}
+      <h3>Something happens, further out</h3><p>Every table beneath it will feel it: it presses, ten for one, on whatever is part of it, and the place’s people hear of it.</p><select id="rung" aria-label="how wide">${rungs.map((x) => `<option value="${x.place}">${esc(N.nameOf(x.face))}</option>`).join('')}</select><textarea id="event" rows="2" aria-label="what happens" placeholder="Smoke on the ridge above the mill, and the bell not rung"></textarea><select id="weight" aria-label="for or against"><option value="-1">hard on the people there</option><option value="-2">a disaster</option><option value="1">good for the people there</option><option value="2">a great good</option></select><p><button class="do" data-do="happen">Let it happen</button></p>`;
+    },
+    async rules() {
+      const L = LAW(), rows = [], E = S.E || 0, bands = DIGITS.map((d) => /^(-?\d+)\s+(.+?)\s+—/.exec(line('33' + d))).filter(Boolean).map((m) => ({ edge: +m[1], word: m[2] })), pr = (n) => (n % 10 ? 10 ** -(Math.floor(n / 10) + 1) : 0), odds = bands.map(() => 0);
+      for (let a = 1; a < 60; a++) for (let b = 1; b < 60; b++) odds[bands.findIndex((x) => E + a - b >= x.edge)] += pr(a) * pr(b);
+      (function go(n, path) { rows.push([path, N.face(n)]); if (N.isNode(n)) DIGITS.forEach((d) => { if (n[d] !== undefined) go(n[d], path + d); }); })(L, '');
+      return `<h2>The rules</h2><p>One block of plain words. The minds read it as it stands and the code reads its numbers, so a line changed here is a rule changed.</p>
+      <h3>What the dice give, when the forces come to <output>${N.signed(E)}</output></h3><input type="range" min="-12" max="12" value="${E}" data-do="odds" aria-label="the forces, summed"><div class="odds">${bands.map((b, i) => `<span>${esc(b.word)}</span><i style="width:${(odds[i] * 100).toFixed(1)}%"></i><span>${Math.round(odds[i] * 100)}%</span>`).join('')}</div>
+      <div id="edit"></div><h3>Every line${S.lawed ? ', as you have changed them' : ''}</h3>${rows.map(([p, t]) => `<button class="rung" data-do="rule" data-path="${p}"><small>${p || '0'}</small> ${esc(t.length > 150 ? t.slice(0, 150) + '…' : t)}</button>`).join('')}
+      <p><button class="do" data-do="keeplaw">Keep these rules at this table</button></p>${IN ? '' : '<p><button class="do" data-do="lawtable">Begin a new table on these rules</button></p>'}${S.lawed ? '<p><button data-do="lawback">Put them back as they were</button></p>' : ''}`;
+    },
+    async watch() {
+      let r = S.rung || '0', L = await G.lights(r);
+      while (!S.rung && L.below.length === 1 && !L.tables.length) { r = L.below[0].place; L = await G.lights(r); }   // one light: go straight to it
+      const up1 = r === '0' ? '' : `<button class="do" data-do="rung" data-to="${r.replace(/0+$/, '').slice(0, -1).padEnd(r.length, '0').replace(/^0+$/, '0')}">wider</button>`, name = N.nameOf(((await G.chain(r === '0' ? '0' : r)).pop() || {}).face || '');
+      if (S.seen) {
+        const e = (await G.all('pool:' + S.seen)).slice(-12);
+        return `<h2>${esc(N.nameOf(((await G.chain(S.seen)).pop() || {}).face || ''))}</h2><p><button class="do" data-do="unsee">another table</button></p>${e.map((x) => `<p>${esc(N.face(x.e))}</p>`).join('') || '<p>Nothing has happened here yet.</p>'}<h3>Tell it to people who were not there</h3><div class="chips">${DIGITS.map((d) => line('42' + d)).filter(Boolean).map((t) => `<button class="chip" data-do="form" data-v="${esc(t)}">${esc(t.split(' — ')[0])}</button>`).join('')}</div><textarea id="form" rows="2" aria-label="another form" placeholder="or in a form of your own"></textarea><p><button class="do" data-do="form">Make it</button></p><div id="piece"></div>`;
+      }
+      return `<h2>Who is playing, and where</h2><p>${esc(name)} ${up1}</p>${L.below.map((x) => `<button class="way" data-do="rung" data-to="${x.place}"><span>${esc(x.name)}</span><small>${x.count} playing</small></button>`).join('')}${L.tables.map((x) => `<button class="way" data-do="see" data-to="${esc(x.place)}"><span>${esc(x.words)}</span><small>watch</small></button>`).join('')}${L.below.length + L.tables.length ? '' : '<p>No lights on just now.</p>'}${place() ? `<h3>Here</h3><button class="way" data-do="see" data-to="${place()}"><span>${esc(S.name)}</span><small>read what has happened</small></button>` : ''}`;
+    },
+  };
+  async function draw() { const k = S.sheet, s = $('#sheet'); if (!k) { s.hidden = true; return; } const html = await SHEETS[k]().catch((e) => `<p>${esc(e.message)}</p>`); if (S.sheet !== k) return; const y = s.dataset.k === k ? s.scrollTop : 0; s.innerHTML = `<button class="shut" data-do="shut">close</button>${html}`; s.dataset.k = k; s.hidden = false; s.scrollTop = y; }
+  const show = (k) => { S.sheet = k; const f = ['write', 'rules', 'watch'].includes(k) ? k : 'play'; document.querySelectorAll('#faces button').forEach((b) => (b.dataset.face === f ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'))); draw(); };
+  const setAt = (b, path, text) => { let n = b; for (const d of path.slice(0, -1)) n = n[d]; const last = path.slice(-1); if (last && !N.isNode(n[last])) { n[last] = text; return; } n = last ? n[last] : n; while (N.isNode(n._)) n = n._; n._ = text; };
+  const editor = (label, seen, keeps) => { const e = $('#edit'); e.innerHTML = `<h3>${esc(label)}</h3><textarea id="seen" rows="6" aria-label="the line">${esc(seen)}</textarea>${keeps === null ? '' : `<textarea id="keeps" rows="3" aria-label="what it keeps" placeholder="what this place keeps, and how it might be found out">${esc(keeps)}</textarea>`}<p><button class="do" data-do="save">Save this line</button></p>`; e.scrollIntoView({ block: 'center' }); };
+
+  // ── what a press does ──────────────────────────────────────────────────────
+  const copy = (t, said) => navigator.clipboard.writeText(t).then(() => hint(said), () => { over(`<p>Copy this:</p><textarea readonly>${esc(t)}</textarea><p><button class="do" data-do="putdown">Close</button></p>`); over.done = () => over(''); });
+  const ACT = {
+    picked: (b) => S.pick && S.pick(b.dataset.v), open: (b) => show(S.sheet === b.dataset.sheet ? '' : b.dataset.sheet), shut: () => show(''), face: (b) => show(b.dataset.face === 'play' || S.sheet === b.dataset.face ? '' : b.dataset.face),
+    ask: () => go(box.value, true), push: () => { S.push = true; P.send('push', {}); S.hold = 0; tick(); }, unsay: async () => { const l = mine(); await G.unsay(); P.send('unsaid', {}); S.push = false; await refresh(); if (l && !box.value) { box.value = l.text; grow(); box.focus(); } },
+    way: (b) => { show(''); box.value = `${line('373').replace(/^way\s+/, '')} ${b.dataset.name.replace(/^The /, 'the ')}. `; grow(); box.focus(); },
+    copy: () => copy(over.copy, 'Copied. Paste it into your AI.'), pasted: () => { const v = $('#paste').value.trim(); if (v) over.done(v); }, putdown: () => over.done(''), hands: () => over.hands(), dice: () => over.dice(), press: () => over.press(),
+    share: () => copy(linkOf(code), 'The link is copied. Whoever opens it sits at this table.'), key: () => copy(G.me.key, 'Your key is copied. Keep it somewhere safe.'), table: () => { location.href = linkOf(D.makeCode()); },
+    mind: async () => { show(''); await chooseMind(); playing(); }, pair: async (b) => { await setMind({ ...dev.get('mind'), pair: b.dataset.v }, await D.keys.get('mind')); draw(); }, leave: () => { const l = dev.get('last') || {}; delete l[homeOf(code)]; dev.set('last', l); location.reload(); },
+    mine: async () => { $('#mine').innerHTML = (await G.all('history:' + G.me.name)).map((x) => `<p>${esc(N.face(x.e)).replace(/\n+/g, '<br>')}</p>`).join('') || '<p>Nothing yet.</p>'; },
+    held: () => { S.held = !S.held; draw(); }, room: async () => { const Su = await G.surface(place().split('-')[0]), p = place().split('-')[1].replace(/0+$/, '').slice(0, -1), n = N.at(Su.b, p), d = DIGITS.find((x) => N.child(n, x) === undefined); if (!d) return hint('Nine places stand here already'); S.path = p + d; editor('A new place, ' + S.path, '', ''); },
+    edit: async (b) => { S.path = b.dataset.path; const Su = await G.surface(place().split('-')[0]), n = N.at(Su.b, S.path); editor(S.path || 'the whole place', N.face(n), S.held ? N.kept(n)[0] || '' : null); },
+    rule: (b) => { S.path = b.dataset.path; editor(S.path || 'the whole law', line(S.path), null); },
+    save: async () => {
+      if (S.sheet === 'rules') { const L = JSON.parse(JSON.stringify(LAW())); const t = $('#seen').value.trim(); setAt(L, S.path, t); G.setLaw(L); S.lawed = true; dev.set('law:' + homeOf(code), { ...(dev.get('law:' + homeOf(code)) || {}), [S.path]: t }); hint('Changed for you. Keep it at this table, or begin a new one on it.'); return draw(); }
+      const r = await G.write(place().split('-')[0], S.path, $('#seen').value.trim(), $('#keeps') ? $('#keeps').value.trim() : ''); hint(r.ok ? 'Written. It stands for everyone at this table.' : r.error || 'The beach did not take it.'); draw();
+    },
+    carve: async (b) => { hint('Writing it from the lines above it'); try { await G.carve(b.dataset.to); S.at = b.dataset.to; } catch (e) { hint(e.message); } draw(); },
+    happen: async () => { const t = $('#event').value.trim(); if (!t) return; const r = await G.happen($('#rung').value, t, +$('#weight').value); hint(r.ok ? 'It has happened.' : r.error); if (r.ok) $('#event').value = ''; },
+    keeplaw: () => keepLaw(code), lawtable: async () => { const c = D.makeCode(); if (await keepLaw(c)) location.href = linkOf(c); }, lawback: () => { dev.set('law:' + homeOf(code), null); location.reload(); },
+    rung: (b) => { S.rung = b.dataset.to; draw(); }, see: (b) => { S.seen = b.dataset.to; draw(); }, unsee: () => { S.seen = ''; draw(); },
+    form: async (b) => {
+      const form = b.dataset.v || $('#form').value.trim(), out = $('#piece'); if (!form) return; if (!M.can) return hint('It takes a mind of your own to tell it: choose one under your name.');
+      out.innerHTML = '<p>…</p>'; const text = await G.show(S.seen, form).catch((e) => e.message); if (!$('#piece')) return;
+      S.piece = text; out.innerHTML = `<p class="piece">${esc(text)}</p><p><button class="do" data-do="piece">Copy it</button>${!IN && /picture|image|photograph/i.test(form) ? ' &nbsp; <button class="do" data-do="picture">Make the picture</button>' : ''}</p>`;
+    },
+    piece: () => copy(S.piece, 'Copied'),
+    picture: async () => {
+      let c = dev.get('pictures'), key = c && await D.keys.get('pictures'); const m = dev.get('mind') || {};
+      if (!key && ['OpenAI', 'Google', 'xAI'].includes(m.house)) { c = { house: m.house }; key = await D.keys.get('mind'); }
+      if (!key) { const house = prompt('Whose key makes the picture: OpenAI, Google or xAI?', 'Google'); if (!house) return; key = prompt('Its key. It stays in this browser and goes only to them.'); if (!key) return; c = { house: /^o/i.test(house) ? 'OpenAI' : /^x/i.test(house) ? 'xAI' : 'Google' }; dev.set('pictures', c); await D.keys.set('pictures', key); }
+      hint('Making the picture'); try { const src = await D.picture(S.piece, { ...c, key }); $('#piece').insertAdjacentHTML('beforeend', `<img alt="${esc(S.piece.slice(0, 200))}" src="${esc(src)}">`); } catch (e) { hint(e.message); dev.set('pictures', null); }
+    },
+  };
+  async function keepLaw(c) {
+    const was = await wire.read(homeOf(c), 'function:nomad'); let key = await D.keys.get('law:' + homeOf(c)); if (!key) { key = D.makeKey(); }
+    const r = await wire.write(homeOf(c), { block: 'function:nomad', content: LAW(), ...(was ? { confirm: true, secret: key } : { new_lock: key }) });
+    if (r.ok) { await D.keys.set('law:' + homeOf(c), key); if (c === code) { dev.set('law:' + homeOf(c), null); S.lawed = false; } hint('These rules stand at this table. This device keeps the key to change them.'); } else hint(was ? 'This table’s rules are somebody else’s to change. Begin a new table on yours.' : r.error);
+    return r.ok;
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (b && b.tagName !== 'SELECT' && b.tagName !== 'INPUT' && ACT[b.dataset.do]) { e.preventDefault(); ACT[b.dataset.do](b); } });
+  document.addEventListener('change', (e) => { if (e.target.dataset.do === 'light') { dev.set('light', e.target.value); bar(); } if (e.target.dataset.do === 'odds') { S.E = +e.target.value; draw(); } });
+  const grow = () => { if (!box.offsetParent) return; box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight + 2, innerHeight * .32) + 'px'; };
+  let last = 0; box.addEventListener('input', () => { grow(); if (!S.pick && Date.now() - last > 350) { last = Date.now(); P.send('typing', { text: box.value.slice(-160) }, { loose: true }); } });
+  const send = () => { const v = box.value; if (S.pick) S.pick(v); else if (v.trim().startsWith('?')) go(v.trim().slice(1), true); else go(v); };
+  box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+  $('#say').addEventListener('submit', (e) => { e.preventDefault(); send(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') show(''); });
+  setInterval(() => { if (G && G.me.place && !S.pick) { tick(); now(); } }, 1000);
+  /** Nobody near enough to tell us: look at the window, and at the record when the window has been cleared. */
+  setInterval(async () => { if (!G || !G.me.place || S.pick || S.busy || document.hidden || (P.here().length && ++S.look % 4)) return; const was = S.lines.some((l) => l.kind === 'character'); await refresh(); if ((was && !S.lines.some((l) => l.kind === 'character')) || !(++S.beat % 6)) catchUp(); }, 5000); S.look = S.beat = 0;
+
+  /** A watched table is live: drawn again when something new has happened there, unless a piece is being made of it. */
+  setInterval(async () => { const p = $('#piece'); if (S.sheet !== 'watch' || document.hidden || (p && p.innerHTML) || (document.activeElement || {}).id === 'form') return; const n = S.seen ? S.seen + (await G.all('pool:' + S.seen)).length : ''; if (!n || n !== S.drawn) { S.drawn = n; draw(); } }, 6000);
+
+  // ── the beginning ──────────────────────────────────────────────────────────
+  async function begin() {
+    // the table's own law, or the one the game came with; and over it the lines this designer has changed for themselves
+    const law = await wire.read(homeOf(code), 'function:nomad').catch(() => null) || (IN ? IN.law : await (await fetch('/nomad/law.json')).json()), changed = dev.get('law:' + homeOf(code)) || {};
+    Object.entries(changed).forEach(([p, t]) => { try { setAt(law, p, t); } catch (e) { /* that line is gone */ } }); S.lawed = Object.keys(changed).length > 0;
+    G = N.open({ wire, mind: { get can() { return !!M.can; }, get tells() { return M.tells; }, ask: (f, on) => M.ask(f, on).catch(async (e) => { if (M.kind !== 'ticket' || !/ 401/.test(e.message)) throw e; await punch(); return M.ask(f, on); }) }, home: homeOf(code), law, on: (k, x) => { if (k === 'rolled') say('', x.dice); if (k === 'answered' && x.call === '13') say('The dice fall'); if (k === 'asking' && x.call === '14') setTimeout(() => S.busy && say('The world answers'), 2600); if (k === 'carving') { S.busy = 'Nobody has walked this ground before. It is being written'; now(); } if (k === 'fault') hint(`${x.where}: ${x.error.message}`); } });
+    window.nomad = { G, S, P, mind: () => M };
+    const c = dev.get('mind'); if (c) M = mindOf(c, await D.keys.get('mind'));
+    put('title', 'Nomad'); put('answer', 'A world played in words. You say what you do. Two dice, and the people who live there, answer.');
+    const doors = await G.doors(), known = (dev.get('last') || {})[homeOf(code)]; S.at = doors[0].place; bar();
+    if (Q.get('watch')) { S.seen = Q.get('watch'); show('watch'); }
+    for (;;) {
+      const how = await pick(code ? `This table is called ${code}. Whoever has its link sits here with you.` : '', [...(known ? [['on', `Go on as ${known}`]] : []), ['in', known ? 'Come in as somebody new' : 'Come in'], ...(code || IN ? [] : [['table', 'A table of our own', 'for you and your friends, by a link']]), ['back', 'I have a name and a key'], ['watch', 'Only watch']], { quiet: true });
+      if (how === 'watch') { show('watch'); continue; }
+      if (how === 'table') { ACT.table(); return; }
+      if (how === 'on' || how === 'back') { if (await resume(how === 'on' ? known : await pick('Your name here?', [], { words: 'your name' }), how === 'back')) return; continue; }
+      break;
+    }
+    const counts = await Promise.all(doors.map((d) => G.living(d.place.split('-')[0]).then((l) => l.reduce((n, x) => n + x.names.length, 0)).catch(() => 0)));
+    const at = doors.length > 1 ? await pick('The road comes down to a few places. Where does it bring you?', doors.map((d, i) => [d.place, d.name, `${counts[i] ? counts[i] + ' there now. ' : ''}${N.sentences(d.line.split(' — ').slice(1).join(' — '), 1)}`])) : doors[0].place;
+    S.at = at; if (!dev.get('mind')) await chooseMind();
+    const roles = await G.roles(at), says = await pick('Who is it that comes?', roles.map((r, i) => ['role ' + i, r.name, N.sentences(N.face(r.sheet).split(' — ').slice(1).join(' — '), 1)]), { words: 'or in your own words' });
+    const role = /^role \d$/.test(says) ? roles[+says.slice(5)] : null, names = line('23').replace(/^[^:]*:\s*/, '').split(/,\s*/).sort(() => Math.random() - .5).slice(0, 4);
+    for (let made = null; ;) {
+      const name = (await pick('What are they called?', names.map((n) => [n, n]), { words: 'a name' })).replace(/[^\p{L}\p{N} '-]/gu, '').slice(0, 30).trim(); if (!name) continue;
+      if (await wire.read(homeOf(code), 'passport:' + name)) { put('small', `There is already a ${name} here.`); continue; }
+      if (!made && !role && M.can) { S.busy = 'Someone is taking shape'; put('small', 'Someone is taking shape.'); }
+      made = made || role || await (M.can ? G.make(says, at) : Promise.resolve({ sheet: { _: says, 1: '', 2: '', 3: { _: says }, 4: '', 6: '' }, inner: null })).catch((e) => { put('note', e.message); return { sheet: { _: says, 1: '', 2: '', 3: { _: says }, 4: '', 6: '' }, inner: null }; }); S.busy = '';
+      const key = D.makeKey(), r = await G.be(name, key, made); if (!r.ok) { put('note', r.why); continue; }
+      await remember(name, key); put('note', '', `You are <b>${esc(name)}</b> here, and your key is <b>${esc(key)}</b>. This device keeps it; it is how you come back on another. <button class="do" data-do="key">Copy it</button>`);
+      playing(); await minded(); await walk(at, ''); return;
+    }
+  }
+  const minded = async () => { if (!dev.get('mind')) await chooseMind(); if ((dev.get('mind') || {}).kind === 'ticket') await punch(); };
+  const remember = (name, key) => { dev.set('last', { ...(dev.get('last') || {}), [homeOf(code)]: name }); return D.keys.set(`who:${homeOf(code)}:${name}`, key); };
+  async function resume(name, asked) {
+    let key = asked ? '' : await D.keys.get(`who:${homeOf(code)}:${name}`); if (!key) key = await pick(`The key for ${name}?`, [], { words: 'its key', secret: true });
+    const r = await G.be(name, key); if (!r.ok) { put('note', up(r.why) + '.'); return false; }
+    await remember(name, key); await minded(); playing();
+    if (!r.place) { await walk(S.at, ''); return true; }
+    const old = (await G.all('history:' + name)).slice(-2); old.forEach((x) => put('told', N.face(x.e)));
+    const heard = +(N.face(N.at(G.me.sheet, '33')).split(':')[1] || 0), missed = (await G.all('pool:' + r.place)).filter((x) => +x.slot > heard && x.e['4'] !== 'arrival'), since = []; let next = '';
+    for (const x of missed.slice(-5)) { const h = x.e['4'] === 'moment' ? await G.hear(x.e, x.slot, r.place) : null; since.push(N.face(x.e) + (h && h.only ? `\nOnly you: ${h.only}` : '')); next = (h && h.next) || next; }
+    if (next) { await walk(next, r.place); return true; }
+    await arrive({ place: r.place, slot: missed.length ? missed[missed.length - 1].slot : heard, since, say: since.length > 0 || !old.length }); return true;
+  }
+  begin().catch((e) => pick(`The world could not be reached: ${e.message}.`, [['again', 'Try again']], { kind: 'note' }).then(() => location.reload()));
+  /** The room plug, tried again if it does not come; without it the page plays on by reading the record, only slower. */
+  if (!IN) (function load(n) { const r = document.createElement('script'); r.src = `${LOCAL && Q.get('room') ? Q.get('room') : 'https://beach.happyseaurchin.com'}/button/room.js`; r.dataset.game = 'nomad'; if (LOCAL) r.dataset.beach = BEACH; r.onerror = () => { r.remove(); if (n < 5) setTimeout(() => load(n + 1), 1200 * n); }; document.head.append(r); })(1);
+})();
+</script>
+</body>
+</html>
