@@ -26,17 +26,25 @@
  *   (6) a new delve can be given its seed, so every phone builds the same keep;
  *   (7) the world's words pass by the play-together layer first, which sends each to the phone it is for;
  *   (8) across phones the keep is stepped (by the host) or drawn from the host's (by everyone else) in place of the
- *       page's own step, and never pauses;
+ *       page's own step, and never pauses; on the way from one place of the world to the next the last one stands as it was
+ *       left; and the page asks for its next frame first, so nothing thrown in one can stop the rest (24 Dec 2026);
  *   (9) the pack's 'Set the light down here' is a world act (World.prototype.setDown), so it can cross to the host;
  *   (10) and (11) the end's buttons across phones, Again and Players, go back to the players and play again;
  *   (12) the menu across phones: no restart, and its last line ends the delve (the host) or leaves it (anyone else);
- *   (13) scripts/delve-together.js inside the page's own script, after everything it drives is made and before the
+ *   (13) levels (lane delve-levels.1, 24 Dec 2026, at David's 'different levels and different kind of potentially
+ *       cartridges'): scripts/delve-levels.js after keel's sound and before his ui, the engine that reads a level's cartridge
+ *       and plays it; scripts/delve-front.js inside his ui, the choice of level and the stairs between them, the cartridges
+ *       of scripts/delve-cartridges/ built in as the copies that stand until the beach's own answer; and the few lines of
+ *       his that a level needs: a way's cost by its ground, his sound table open to more sounds, a new delve and the
+ *       title's view given their level, its words said in place of the keep's, the stairs' choice, a wider view of open
+ *       land, a level's draughts said in their own words;
+ *   (14) scripts/delve-together.js inside the page's own script, after everything it drives is made and before the
  *       page first draws: the site's lobby, a character each and up to twelve in a keep (lane delve-patches.1, 22 Dec
  *       2026: whoever arrives coming down the stair, the host handed on; 23 Dec 2026: the world an endless level of
  *       keeps joined by doors, behind the ticket), the host's world out and everyone's orders in.
  * Prints each file's sha256; nothing is written unless every change applies once. */
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hostedPage, framePage, SITE } from './plug-host.mjs';
@@ -52,7 +60,7 @@ const GAME = 'delve', LANE = 'delve.1';
 const WORD = 'Please upload this game to the beach … put it on arcade, and then can you plug it into the beach so that it\'s multiplayer is enabled';
 const META = {
   title: 'Delve', sha: 'bcc089c8f8772fee1d280c4047b9634da2788cfa1496a2f55064220cb67039f8', bytes: 186593,
-  what: 'Delve: a torch, a small party and the Sunken Keep. Drag a fighter, a rogue and a mage through a dungeon lit only where a flame reaches; strike, parry and flick; fill your packs and climb out with what you carry. Alone, with friends, or in the world, an endless level of keeps joined by doors, a character each on your own phones, up to twelve in a keep. happyseaurchin\'s game, built by keel.'
+  what: 'Delve: a torch, a small party, and three places to go: the Sunken Keep, the open moor above it and the flooded undercroft below, joined by their stairs. Drag a fighter, a rogue and a mage; strike, parry and flick; fill your packs and come home with what you carry. Alone, with friends, or in the world, where each level goes on without end, a character each on your own phones, up to twelve in a place. Anyone can make a level. happyseaurchin\'s game, built by keel.'
 };
 
 const args = process.argv.slice(2);
@@ -77,6 +85,10 @@ if (sha256(page) !== META.sha || bytes(page) !== META.bytes) fail(source + ' is 
 /* ── the changes, each applied once ── */
 const TOGETHER = readFileSync(join(ROOT, 'scripts', 'delve-together.js'), 'utf8');
 if (/<\/script/i.test(TOGETHER)) fail('scripts/delve-together.js says </script, which would end its own tag');
+const LEVELS = readFileSync(join(ROOT, 'scripts', 'delve-levels.js'), 'utf8'), CARTRIDGES = join(ROOT, 'scripts', 'delve-cartridges');
+const CARTS = Object.fromEntries(readdirSync(CARTRIDGES).filter((f) => f.endsWith('.json')).sort().map((f) => [f.slice(0, -5), JSON.parse(readFileSync(join(CARTRIDGES, f), 'utf8'))]));
+const FRONT = readFileSync(join(ROOT, 'scripts', 'delve-front.js'), 'utf8').replace('{/*CARTRIDGES*/}', () => JSON.stringify(CARTS).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' '));
+for (const [n, t] of [['delve-levels.js', LEVELS], ['delve-front.js', FRONT]]) if (/<\/script/i.test(t)) fail('scripts/' + n + ' says </script, which would end its own tag');
 const TAGS = `<script src="${VOICE}"></script>
 <script src="${PLUG}" data-game="${GAME}"></script>
 <script src="${ROOM}" data-game="${GAME}"></script>
@@ -101,13 +113,19 @@ const CHANGES = [
     '      var n = this.leader();\n      if (this.own) n = this.heroes.filter(function (o) { return self.own.indexOf(o.id) >= 0 && self.standing(o); })[0] || null;   /* across phones, the next of this phone\'s own heroes (lane delve.1) */\n      if (n) { this.sel = n.id;'],
   ['a new delve can be given its seed',
     '  function newGame(party) {\n    world = new World({ party: party, seed: (Math.random() * 1e9) | 0 });',
-    '  function newGame(party, seed) {\n    world = new World({ party: party, seed: seed != null ? seed : (Math.random() * 1e9) | 0 });   /* the same seed on every phone across phones (lane delve.1) */'],
+    '  function newGame(party, seed, level, word) {\n    if (seed == null) LEVEL.fresh(level || LEVEL.now());\n    world = Levels.world(level || LEVEL.now(), { party: party, seed: seed != null ? seed : (Math.random() * 1e9) | 0, word: word });   /* the same seed on every phone across phones (lane delve.1); its level (lane delve-levels.1) */'],
   ['the world\'s words pass by the play-together layer first',
     '  function drain() {\n    if (!world) return;\n',
     '  function drain() {\n    if (!world) return;\n    if (NETD && NETD.on) NETD.route(world.ev);   /* across phones: each word to the phone it is for (lane delve.1) */\n'],
   ['across phones the keep is stepped by the host or drawn from it',
     '      if (playing && !paused && !modal) {\n        acc += dt; var n = 0;',
-    '      if (NETD && NETD.on) NETD.frame(dt);   /* across phones: the host steps the keep, everyone else draws the host\'s (lane delve.1) */\n      else if (playing && !paused && !modal) {\n        acc += dt; var n = 0;'],
+    '      if (NETD && NETD.on) NETD.frame(dt);   /* across phones: the host steps the keep, everyone else draws the host\'s (lane delve.1) */\n      else if (NETD && NETD.still) acc = 0;   /* on the way to the next place, the last one stands as it was left (lane delve-levels.1) */\n      else if (playing && !paused && !modal) {\n        acc += dt; var n = 0;'],
+  ['nothing thrown in one frame stops the rest: the next is asked for first',
+    '  function frame(ts) {\n    var dt = Math.min(0.05, ((ts - last) / 1000) || 0); last = ts;',
+    '  function frame(ts) {\n    requestAnimationFrame(frame);   /* asked for first, so nothing thrown below can stop the page (lane delve-levels.1) */\n    var dt = Math.min(0.05, ((ts - last) / 1000) || 0); last = ts;'],
+  ['and no longer last',
+    '      hudTick(dt);\n    }\n    requestAnimationFrame(frame);\n  }',
+    '      hudTick(dt);\n    }\n  }'],
   ['the light set down is a world act',
     'if (a === \'setdown\') { var L = h.light; h.light = null; world.dropLight(h.x, h.y, L); world.applyStance(h, h.cls === \'rogue\' ? \'dagger\' : null); renderPack();',
     'if (a === \'setdown\') { world.setDown(h); renderPack();'],
@@ -120,9 +138,47 @@ const CHANGES = [
   ['the menu across phones',
     '    var m = b.getAttribute(\'data-m\');\n    if (m === \'resume\') closeMenu();',
     '    var m = b.getAttribute(\'data-m\');\n    if (NETD && NETD.menu(m)) return;' + NOTE + '\n    if (m === \'resume\') closeMenu();'],
+  ['a way costs what its ground does',
+    '        if (T.rope) cost *= 3; else if (T.door && !T.open) cost += 1;',
+    '        if (T.rope) cost *= 3; else if (T.door && !T.open) cost += 1; else if (T.pace) cost /= T.pace;   /* slow ground is gone round (lane delve-levels.1) */'],
+  ['the sound table open to more sounds',
+    '  return {\n    init: init, play: play,\n',
+    '  return {\n    init: init, play: play, tone: tone, noise: noise, add: function (o) { for (var k in o) S[k] = o[k]; },   /* a level\'s own sounds (lane delve-levels.1) */\n'],
+  ['the levels, after keel\'s sound and before his ui',
+    '// ui.js — fingers in, pictures and words out.', LEVELS + '\n// ui.js — fingers in, pictures and words out.'],
+  ['a new delve greeted by its level',
+    '    toast(\'The Sunken Keep. Torches burn down: keep a spare.\');',
+    '    toast(LEVEL.say(Levels.nameOf(world), \'hello\')); tipQueue = tipQueue.slice(0, 3).concat(LEVEL.tips(Levels.nameOf(world)), tipQueue.slice(3));   /* its own words (lane delve-levels.1) */'],
+  ['the title\'s view is the level chosen',
+    '    world = new World({ party: settings.party, seed: 2 });',
+    '    world = Levels.world(LEVEL.now(), { party: settings.party, seed: 2 });   /* (lane delve-levels.1) */'],
+  ['the end counts every level of the delve',
+    '    playing = false; modal = \'end\';\n    var box = $(\'#endBody\');',
+    '    playing = false; modal = \'end\'; o = LEVEL.whole(o);   /* (lane delve-levels.1) */\n    var box = $(\'#endBody\');'],
+  ['the way out, in the level\'s words',
+    '      html = \'<h2>Out into the air</h2>\' +',
+    '      html = \'<h2>\' + esc(LEVEL.say(Levels.nameOf(world), \'out\')) + \'</h2>\' +'],
+  ['the loss, in the level\'s words',
+    '      html = \'<h2>The dark keeps them</h2><p>\' +',
+    '      html = \'<h2>\' + esc(LEVEL.say(Levels.nameOf(world), \'lost\')) + \'</h2><p>\' +'],
+  ['where it was lost',
+    ' : \'LOST in the keep · \' + o.slain',
+    ' : \'LOST \' + LEVEL.say(Levels.nameOf(world), \'where\') + \' · \' + o.slain'],
+  ['a level\'s draught said in its own words',
+    '    else if (I.kind === \'potion\') s = it.k === \'draught\'',
+    '    else if (I.kind === \'potion\') s = I.says ? I.says : it.k === \'draught\''],
+  ['the stairs on to another level',
+    '    if (e.kind === \'lock\' && k !== \'none\') world.doorAction(e.hero, e.x, e.y, k);',
+    '    if (e.kind === \'lock\' && k !== \'none\') world.doorAction(e.hero, e.x, e.y, k);\n    if (k.indexOf(\'to:\') === 0) { if (NETD && NETD.on) NETD.stair(e, k.slice(3)); else LEVEL.pass(e, k.slice(3)); }   /* (lane delve-levels.1) */'],
+  ['open land seen from further off, by fingers',
+    '      view.cam.z = Math.max(20, Math.min(72, gest.z0 * d / Math.max(10, gest.d0)));',
+    '      view.cam.z = Math.max(LEVEL.small(Levels.nameOf(world)), Math.min(72, gest.z0 * d / Math.max(10, gest.d0)));'],
+  ['open land seen from further off, by wheel',
+    '    view.cam.z = Math.max(20, Math.min(72, view.cam.z * (e.deltaY > 0 ? 0.9 : 1.1)));',
+    '    view.cam.z = Math.max(LEVEL.small(Levels.nameOf(world)), Math.min(72, view.cam.z * (e.deltaY > 0 ? 0.9 : 1.1)));'],
   ['the play-together layer, inside the page\'s own script',
     '  layout();\n  showTitle();\n  requestAnimationFrame(function (t) { last = t; layout(); frame(t); });',
-    TOGETHER + '  layout();\n  showTitle();\n  requestAnimationFrame(function (t) { last = t; layout(); frame(t); });']
+    FRONT + TOGETHER + '  layout();\n  showTitle();\n  requestAnimationFrame(function (t) { last = t; layout(); frame(t); });']
 ];
 let html = page;
 for (const [name, from, to] of CHANGES) {

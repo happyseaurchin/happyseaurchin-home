@@ -24,10 +24,17 @@
      alone with what they carry, or falls; and when every character in the keep is out or fallen, a fresh keep (the open
      keeps start it themselves, a few seconds on; a game of one's own on Again). THE HOST HANDED ON (ways:game-plug 2.217):
      when the host's phone goes, or falls silent, or leaves an open keep, the next lowest id still in the delve and joined
-     directly carries the keep on from the keep it last drew. */
+     directly carries the keep on from the keep it last drew.
+     LEVELS (lane delve-levels.1, 24 Dec 2026, at David's 'different levels … they should be built in a similar way … a
+     provisional one that a small group can play and go into, but we also have the world version for each level'): every way
+     in is played on whichever level is chosen, keel's keep or a cartridge's (scripts/delve-levels.js), and a stair leads on.
+     Among friends the lobby's own button says which level, its map made new each time, and at a stair they go on together,
+     each level kept as they left it; in the world every level is an endless grid of its own, moor-x1y0 over x1y0 over
+     undercroft-x1y0, and one goes up or down alone, as through a door. A start names its level and the digest of its
+     cartridge; a phone holding other words for it reads the beach again, then asks the host for his, before it begins. */
   var NETD = (function () {
     'use strict';
-    var D = { on: false, route: function () {}, frame: function () {}, again: function () { return false; }, toTitle: function () { return false; }, menu: function () { return false; } };
+    var D = { on: false, route: function () {}, frame: function () {}, stair: function () {}, again: function () { return false; }, toTitle: function () { return false; }, menu: function () { return false; } };
     var L = window.GameLobby;
     if (!L) return D;
     var room = function () { return window.beachRoom || null; };
@@ -56,15 +63,15 @@
        the dodge, the shield, the parry and the ward as a foe's does; a character struck down falls as to a foe, and a
        draught brings them round. One phone alone stays keel's game as he made it. */
     var STRIKE = World.prototype.heroStrike, SHOTS = World.prototype.shotsTick, dist = World.util.dist;
-    function bodies(w, by) {   // the foes alive and the characters standing, but the striker
+    function bodies(w, by, blade) {   // the foes alive and the characters standing, but the striker; none a blade cannot reach (a creature aloft), none out of sight under water
       var out = [], i;
-      for (i = 0; i < w.foes.length; i++) if (!w.foes[i].dead) out.push(w.foes[i]);
+      for (i = 0; i < w.foes.length; i++) { var fo = w.foes[i]; if (!fo.dead && !(blade && fo.up) && !(fo.hid && Levels.whoOf(fo) === 'swim')) out.push(fo); }
       for (i = 0; i < w.heroes.length; i++) if (w.heroes[i].id !== by && w.standing(w.heroes[i])) out.push(w.heroes[i]);
       return out;
     }
     World.prototype.heroStrike = function (h, a) {
       if (!roundOn()) return STRIKE.call(this, h, a);
-      var w = this.weaponOf(h), all = bodies(this, h.id), best = null, bestS = 1e9;
+      var w = this.weaponOf(h), all = bodies(this, h.id, true), best = null, bestS = 1e9;
       for (var i = 0; i < all.length; i++) {
         var f = all[i], d = dist(h, f), reach = h.r + f.r + w.reach + (a.lunge ? 0.15 : 0);
         if (d > reach) continue;
@@ -140,7 +147,7 @@
       '.card .who{display:block;font-size:10.5px;line-height:1.1;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '#dvKind{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(8,6,4,.72)}#dvKind[hidden]{display:none}',
       '#dvKind .dvk-in{background:rgba(22,18,14,.97);border:1px solid rgba(236,227,207,.16);border-radius:16px;padding:18px 18px 12px;color:#ece3cf;text-align:center;max-width:92vw}',
-      '#dvKind b{display:block;font:600 20px/1.2 var(--serif);margin-bottom:12px}#dvKind .dvk-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}',
+      '#dvKind b{display:block;font:600 22px/1.2 var(--serif)}#dvKind small{display:block;color:#a99d88;font-size:14px;margin:2px 0 12px}#dvKind .dvk-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}',
       '#dvKind button{font:inherit;color:inherit;background:rgba(236,227,207,.05);border:2px solid;border-radius:999px;padding:.55em 1.1em;cursor:pointer;min-width:6.5em}',
       '#dvKind .dvk-no{border:0;background:none;opacity:.7;margin-top:10px;min-width:0;padding:.3em .8em}'
     ].join('\n');
@@ -185,6 +192,7 @@
     var roundOn = function () { return !!(RD && !RD.done); };
     var seenOn = function () { return !!(NET.seen && Date.now() - NET.seen.at < 5000); };
     Object.defineProperty(D, 'on', { get: roundOn });
+    Object.defineProperty(D, 'still', { get: function () { return !!(LV && LV.phase !== 'in' && (!RD || RD.done)); } });   // on the way from one place to the next: the last one stands as it was left, nothing in it stepped by this phone
     var me = function () { return lobby ? String(lobby.me() || '') : ''; };
     function entryOf(cid) { if (!RD) return null; for (var i = 0; i < RD.roster.length; i++) if (RD.roster[i][0] === cid) return RD.roster[i]; return null; }
     function charOf(pid) { if (!RD) return null; for (var i = 0; i < RD.roster.length; i++) { var e = RD.roster[i]; if (e[1] === pid && !e[4]) return e; } return null; }
@@ -220,7 +228,7 @@
         var others = function () { return h.peers().filter(function (p) { return p.status !== 'gone'; }).length; };
         lobby.float('Into the world, all of you…', 3000);
         REG.read().then(function (ls) {
-          var word = XR.word(XR.nearest(ls, others() + 1, CAP)), mine = myKind();
+          var word = XR.word(XR.nearest(ls, others() + 1, CAP, lvOn(lvNow()))), mine = myKind();
           if (others()) h.send('dv-world', { g: g, w: word }, {});
           var t0 = Date.now();
           (function go() { if (!others() || Date.now() - t0 > 4000) { goTo(word, { k: mine }); return; } setTimeout(go, 200); })();
@@ -231,15 +239,16 @@
     /* ---------- the lobby: online, invite, play ---------- */
     var frontSlot = document.createElement('div'), dropping = false; frontSlot.className = 'dv-front';
     { var tin = $('#title .tin'), picker = $('#picker'); if (tin && picker) tin.insertBefore(frontSlot, picker); }
-    var lobby = L.make({
+    var LVSET = { id: 'level', label: 'Level', choices: LEVEL.list().map(function (n) { return [n, LEVEL.title(n)]; }), def: LEVEL.now(), note: function (v) { return LEVEL.say(v, 'story'); } };
+    var LCFG = {
       game: 'delve', title: 'Delve', thing: 'character', play: 'Delve', max: CAP,
-      settings: [],
+      settings: [LVSET],
       groups: kindGroups, pick: true, nameGroups: false, needReady: true,
-      inviteText: 'Come down into the Sunken Keep with me: a character each, on our own phones.',
+      inviteText: 'Come and delve with me: a character each, on our own phones.',
       theme: { '--lb-bg': 'rgba(22,18,14,.97)', '--lb-ink': '#ece3cf', '--lb-mute': '#a99d88', '--lb-line': 'rgba(236,227,207,.16)', '--lb-chip': 'rgba(236,227,207,.05)', '--lb-accent': '#e0702a', '--lb-on': '#1a0d05', '--lb-disp': '"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif', '--lb-font': 'system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif' },
       front: { into: frontSlot, label: 'Play online', small: 'with friends, a character each, on your own phones',
-        extras: [{ label: 'The world', small: 'an endless level of keeps, twelve in each', act: function () { setGroup(''); toWorld(); } }] },
-      join: { label: 'The world', small: 'all of you, together', words: 'The world is an endless level of keeps joined by doors: everyone here goes down together, into the keep nearest the middle with room for you all, twelve to a keep.', act: togetherToWorld },
+        extras: [{ label: 'The world', small: 'this level without end, whoever is there', act: function () { setGroup(''); toWorld(); } }] },
+      join: { label: 'The world', small: 'all of you, together', words: 'The world is this level made endless, patch after patch joined at their edges: everyone here goes in together, at the patch nearest the middle with room for you all, twelve to a patch.', act: togetherToWorld },
       mine: function () { return GROUP ? { g: GROUP } : {}; },
       status: function () {
         if (roundOn()) return { line: 'delving', busy: 'A delve is on.' };
@@ -251,6 +260,7 @@
         startRound(ctx);
       },
       onChange: function () {   // an open game by the lobby's own drop-in (an old link at ?join=1): the world is the level now
+        showLevel();
         if (!XR || LV || dropping || !lobby || !lobby.joined() || lobby.kind() !== 'drop') return;
         dropping = true; lobby.leave(); setTimeout(function () { dropping = false; toWorld(); }, 0);
       },
@@ -258,6 +268,18 @@
         if (p === 'invite') { $('#title').hidden = true; if (XR && XR.place(lobby.code())) placeLink(lobby.code()); }   // a keep of the world is never a friends' game
         if (p === 'front') { if (roundOn()) quit(true); setGroup(''); solo(); $('#party').innerHTML = ''; showTitle(); }
       }
+    };
+    var lobby = L.make(LCFG); lobby.state.sets.level = LEVEL.now();   // the front's choice is the one a new game opens on
+    /* the level everyone here will play: the lobby's own setting, drawn behind it; on the front, this phone's own choice */
+    var lvNow = function () { var n = lobby && lobby.joined() ? lobby.settings().level : LEVEL.now(); return LEVEL.known(n) ? n : LEVEL.now(); };
+    function showLevel() {
+      if (!lobby || !lobby.joined() || roundOn() || LV) return; var n = lobby.settings().level;
+      if (LEVEL.known(n) && n !== LEVEL.now()) { LEVEL.pick(n); if (modal === 'title') { attract(); layout(); } }
+    }
+    LEVEL.on(function () {
+      LEVEL.list().forEach(function (n) { if (!LVSET.choices.some(function (c) { return c[0] === n; })) LVSET.choices.push([n, LEVEL.title(n)]); });
+      LVSET.choices.sort(function (a, b) { return LEVEL.height(b[0]) - LEVEL.height(a[0]); });
+      if (lobby && !lobby.joined()) lobby.state.sets.level = LEVEL.now();
     });
 
     /* ---------- a start: whoever presses Delve hosts; a character each, in turn by id ---------- */
@@ -271,7 +293,25 @@
       });
       if (!roster.length) { lobby.float('Nobody here to go down.'); return; }
       var n = Date.now() * 10 + Math.floor(Math.random() * 10), seed = (Math.random() * 2147483647) >>> 0;
-      h.start({ 'in': 3000, body: { dv: 2, n: n, seed: seed, roster: roster, seq: seat, names: names, watch: watch, open: inWorld() ? 1 : 0 } });
+      var lvl = lvNow();
+      LEVEL.load(lvl).then(function () { if (lobby.joined()) h.start({ 'in': 3000, body: { dv: 2, n: n, seed: seed, lvl: lvl, cg: cgOf(lvl), roster: roster, seq: seat, names: names, watch: watch, open: inWorld() ? 1 : 0 } }); });
+    }
+    /* the same words for a level on every phone: a start names the digest of its cartridge; holding another, this phone reads
+       the beach again, then asks the host for his, and begins once they agree */
+    var cgOf = function (n) { var L0 = Levels.LEVELS[n]; return n && n !== Levels.KEEP && L0 ? L0.digest : ''; }, PREP = null;
+    function levelReady(b, from, then) {
+      var n = b.lvl || Levels.KEEP, ok = function () { return n === Levels.KEEP || !b.cg || cgOf(n) === b.cg; };
+      if (ok()) { then(); return; }
+      var mine0 = PREP = { n: b.n, lvl: n, cg: b.cg, then: then }; flash('<small>' + esc(LEVEL.title(n)) + '…</small>');
+      LEVEL.load(n, true).then(function () {
+        if (PREP !== mine0) return; if (ok()) { PREP = null; then(); return; }
+        var h = room(), tries = 0; (function ask() { if (PREP !== mine0) return; if (++tries > 12) { PREP = null; flash(''); toLobby('This level could not be read just now: try again.'); return; } if (h) h.send('dvcg', { want: n }, { to: from }); setTimeout(ask, 700); })();
+      });
+    }
+    function cartIn(from, b) {   // the host asked for his words of a level, or his words come
+      var h = room(); if (!b || !h) return;
+      if (b.want) { var L1 = Levels.LEVELS[b.want]; if (L1) h.send('dvcg', { n: b.want, raw: L1.raw }, { to: from }); return; }
+      if (PREP && b.n === PREP.lvl && b.raw && Levels.digestOf(b.raw) === PREP.cg) { var P0 = PREP; PREP = null; try { Levels.add(b.n, b.raw); } catch (e) { return; } P0.then(); }
     }
     function onStart(x) {
       var b = x && x.body;
@@ -284,11 +324,12 @@
         return;
       }
       if (RD && !RD.done) {   // a delve under way stands, unless it is done, or two starts cross in their countdown (the lower id's stands)
+        if (b.pass && from === RD.host && b.n > RD.n) { levelReady(b, from, function () { if (RD && RD.n >= b.n) return; if (RD) RD.done = true; begin(b, from, Date.now(), 'late'); }); return; }   // on to another level, the whole party together
         if (RD.keepDone || (from === RD.host && b.n !== RD.n)) RD.done = true;
         else if (RD.phase === 'count' && from < String(RD.host)) end(true);
         else return;
       }
-      begin(b, from, x.at, 'count');
+      var at0 = x.at; levelReady(b, from, function () { if (RD && !RD.done && RD.n >= b.n) return; begin(b, from, at0, b.pass ? 'late' : 'count'); });
     }
 
     /* ---------- the keep, on every phone ---------- */
@@ -303,16 +344,19 @@
       RD.lv = XR && XR.place(b.lv) ? XR.word(XR.place(b.lv)) : ''; RD.startedAt = Date.now(); RD.savedAt = 0; RD.regAt = 0;
       if (RD.lv) {   // the keep at its place, as it was left; past the first, named in place of keel's welcome
         buildAt(RD.lv, b.seed); if (b.st) keepIn(world, b.st);
-        if (LV && LV.tipped) { var tb = $('#toasts'); if (tb && tb.lastChild && /Sunken Keep/.test(tb.lastChild.textContent)) tb.removeChild(tb.lastChild); toast(placeWords(RD.lv) + (b.st ? ', as it was left.' : '.')); }
+        if (LV && LV.tipped) { var tb = $('#toasts'); if (tb && tb.lastChild && tb.lastChild.textContent === LEVEL.say(Levels.nameOf(world), 'hello')) tb.removeChild(tb.lastChild); toast(placeWords(RD.lv) + (b.st ? ', as it was left.' : '.')); }
       }
-      else newGame(['fighter'], b.seed);   // keel's own start: the keep, the view; the same seed on every phone, so the same keep
+      else { newGame(['fighter'], b.seed, b.lvl || Levels.KEEP); if (b.st) keepIn(world, b.st); }   // keel's own start: the keep, or the level chosen, and the view; the same seed on every phone, so the same map
+      world.sky0 = +b.sky || 0;
       dress();
       populate(world);
-      if (RD.lv && RD.isHost && b.cr) { Object.keys(b.cr).forEach(function (cid) { var hh = world.hero(cid), c = carryOk(b.cr[cid]); if (hh && c) wearCarry(world, hh, c); }); delete RD.b.cr; }
+      if (RD.isHost && b.cr) { Object.keys(b.cr).forEach(function (cid) { var hh = world.hero(cid), c = carryOk(b.cr[cid]); if (hh && c) wearCarry(world, hh, c); }); }
+      delete RD.b.cr;
       if (RD.lv && LV && LV.word === RD.lv) LV.phase = 'in';
       if (RD.isHost) hostWorld(); else mirror(world);
       seat(true);
       if (!RD.isHost && !inRound(mid)) { var h = room(); if (h) h.send('dc', { n: RD.n, c: ['join'] }, { to: RD.host }); }
+      RD.mineEnded = !!(charOf(mid) && RD.ended[charOf(mid)[0]]);
       if (ph === 'count') {
         modal = 'count';
         (function tick() {
@@ -325,7 +369,7 @@
     }
     function heldWords() {
       var e = charOf(me());
-      var at = RD.lv ? placeWords(RD.lv) + ' · ' : '';
+      var at = RD.lv ? placeWords(RD.lv) + ' · ' : Levels.nameOf(world) !== Levels.KEEP ? LEVEL.title(Levels.nameOf(world)) + ' · ' : '';
       if (!e) return at + 'You watch this delve.';
       var others = RD.roster.filter(function (x) { return !x[4] && !RD.ended[x[0]] && x[1] !== me(); }).map(function (x) { return nameOfP(x[1]); });
       return at + 'You are a ' + heroName(e[2]).toLowerCase() + (others.length ? ', with ' + (others.length > 4 ? others.slice(0, 4).join(', ') + ' and ' + (others.length - 4) + ' more' : listOf(others)) : ', alone');
@@ -340,7 +384,7 @@
     /* the characters, made in turn: each by the stair, with its kind's kit and a lit torch in hand */
     var SPOTS = null;
     function spots(w) {
-      if (SPOTS) return SPOTS;
+      if (SPOTS) return SPOTS; if (w.level) return (SPOTS = Levels.by(w, 'up'));
       var up = w.find('<') || [3, 3], rows = w.dz.rows, sx = w.dz.start[0][0], sy = w.dz.start[0][1], out = [];
       for (var y = up[1] - 4; y <= up[1] + 4; y++) for (var x = up[0] - 4; x <= up[0] + 8; x++) {
         if (y < 2 || x < 2 || y >= w.H - 2 || x >= w.W - 2 || rows[y].charAt(x) !== '.') continue;   // never in a door's passage at the edge
@@ -395,10 +439,11 @@
         var h0 = w.hero(w.sel);
         if (h0) { view.cam.x = h0.x; view.cam.y = h0.y; view.cam.focus = 0.7; w.crumbs = [{ x: h0.x, y: h0.y }]; }
         view.cam.free = !mine;
-        if (!(RD.lv && LV && LV.tipped)) {
-          tipQueue = mine ? ['You are a ' + heroName(mine[2]).toLowerCase() + ', with a torch lit. Drag to move; drag far to run.', 'A blow or a shot hits whoever is in its way, friends too.'].concat(RD.lv ? ['A door in each outer wall leads on to the next keep.'] : []).concat(TIPS[mine[2]] || []) : ['You are watching. Drag the map to look around.'];
+        var lt = LEVEL.tips(Levels.nameOf(w)); tipQueue = lt.slice();
+        if (!(RD.lv && LV && LV.tipped) && !RD.b.pass) {
+          tipQueue = mine ? ['You are a ' + heroName(mine[2]).toLowerCase() + ', with a torch lit. Drag to move; drag far to run.', 'A blow or a shot hits whoever is in its way, friends too.'].concat(RD.lv ? [w.level ? 'A gap in each edge leads on to the next.' : 'A door in each outer wall leads on to the next keep.'] : []).concat(lt, TIPS[mine[2]] || []) : ['You are watching. Drag the map to look around.'];
           if (RD.lv && LV && mine) LV.tipped = true;
-        } else tipQueue = [];   // the tips once in the level: not keel's one-phone tips again at every keep
+        }   // the tips once in the world: not keel's one-phone tips again at every keep, a level's own once
       }
       var none = !mine || RD.mineEnded;
       $('#stance').hidden = none; $('#packBtn').hidden = none; $('#follow').hidden = true;
@@ -478,6 +523,7 @@
       var w = world, c = body.c, k = String(c[0] || ''), hid = String(c[1] || ''), mark = w.ev.length, i;
       if (k === 'join') { if (RD.lv) hostJoin(pid, c[1]); else hostLate(pid, true); return; }
       if (k === 'bye') { hostBye(pid); return; }
+      if (k === 'stair') { hostStair(pid, String(c[1] || ''), String(c[2] || '')); return; }
       if (k === 'leave') {
         var e = charOf(pid); if (!e) return;
         var r = leaveCheck(w, e[0]);
@@ -490,6 +536,7 @@
       } else {
         if (!owns(pid, hid)) return;
         var h = w.hero(hid); if (!h) return;
+        if (/^(drag|dragend|goto|flick)$/.test(k) && !(isFinite(+c[2]) && isFinite(+c[3]))) return;   // an order to nowhere is no order: one body at no place would stop the world for everyone in it
         var it, ct;
         switch (k) {
           case 'drag': ORIG.cmdDrag.call(w, hid, +c[2], +c[3]); break;
@@ -536,27 +583,35 @@
     }
     /* THE WORLD OUT: what moves, thirty times a second (twenty past six phones), and what is carried, opened and found,
        whenever it changes; a character is named in each line, so one who arrives or goes is made or put away */
-    var actOf = function (a) { return a ? [a.k, r2(a.t), r2(a.dur), a.dir == null ? null : r2(a.dir)] : 0; };   // nothing under way: 0
-    var itemOf = function (it) { return [it.id, it.k, it.value || 0, it.burn == null ? null : r1(it.burn), it.fuel == null ? null : r1(it.fuel), it.n == null ? null : it.n]; };
+    var actOf = function (a) { var o = a ? [a.k, r2(a.t), r2(a.dur), a.dir == null ? null : r2(a.dir)] : 0; if (o && a.x != null && a.k !== 'busy') o.push(r2(a.x), r2(a.y)); return o; };   // nothing under way: 0; a throw or a stoop says where it will land
+    /* a thing of one level carried into another says what it is, once, for the phones that never saw where it came from */
+    var itemOf = function (it) { var o = [it.id, it.k, it.value || 0, it.burn == null ? null : r1(it.burn), it.fuel == null ? null : r1(it.fuel), it.n == null ? null : it.n], I = DATA.ITEMS[it.k]; if (I && I.of && I.of !== Levels.nameOf(world)) o.push([I.name, I.slots, I.kind, I.heal || 0, I.sta || 0, I.mana || 0]); return o; };
+    function thingIn(a) {   // such a thing met: taken into this phone's table, every number held to sane ends
+      var k = String(a && a[1] || ''), d = a && a[6]; if (DATA.ITEMS[k]) return true; if (!Array.isArray(d) || !/^[a-z][a-z0-9-]{0,17}\/[a-z][a-z0-9-]{0,23}$/.test(k)) return false;
+      var kind = ['treasure', 'potion', 'key'].indexOf(d[2]) >= 0 ? d[2] : 'treasure', I = { of: k.split('/')[0], name: String(d[0] || 'Something').slice(0, 32), slots: Math.max(1, Math.min(5, d[1] | 0)), kind: kind }; if (kind === 'potion') { I.heal = Levels.clampN(d[3], 0, 32, 0); I.sta = Levels.clampN(d[4], 0, 100, 0); I.mana = Levels.clampN(d[5], 0, 12, 0); I.says = 'from ' + LEVEL.title(I.of); }
+      DATA.ITEMS[k] = I; return true;
+    }
+    var HURL = Levels.SHOTS, seenFoe = function (f) { return !f.dead && !f.ai.far && (f.ai.s !== 'sleep' || !!f.woke); };   // one that woke and lay down again is still told of
     function fastOf(w) {
       return {
         n: RD.n, t: Math.round(w.t * 1000) / 1000,
         h: w.heroes.filter(function (h) { return !h.out; }).map(function (h) {
           var Lt = h.light, c = h.ctrl || {};
-          return [h.id, KC[h.cls], r2(h.x), r2(h.y), r2(h.face), r2(h.vx), r2(h.vy), r1(h.hp), r1(h.sta), r1(h.mana), r2(h.flash), (h.down ? 1 : 0) | (h.dead ? 2 : 0) | (h.running ? 8 : 0),
+          return [h.id, KC[h.cls], r2(h.x), r2(h.y), r2(h.face), r2(h.vx), r2(h.vy), r1(h.hp), r1(h.sta), r1(h.mana), r2(h.flash), (h.down ? 1 : 0) | (h.dead ? 2 : 0) | (h.heldT > 0 ? 4 : 0) | (h.running ? 8 : 0) | (h.slowT > 0 ? 16 : 0),
             r1(h.downT), r2(h.parryT), r1(h.wardHp), r1(h.wardT), actOf(h.act), (!c.m || c.m === 'idle') && c.x == null && !c.foe ? 0 : [c.m || 'idle', c.x == null ? null : r2(c.x), c.y == null ? null : r2(c.y), c.foe || null],
             h.weapon, h.off, Lt ? [Lt.id, Lt.k, r1(Lt.k === 'torch' ? Lt.burn : Lt.fuel)] : null, h.quiver, h.seat == null ? null : h.seat];
         }),
-        f: w.foes.filter(function (f) { return !f.dead && f.ai.s !== 'sleep'; }).map(function (f) { return [f.id, r2(f.x), r2(f.y), r2(f.face), f.hp, r2(f.flash), actOf(f.act), 1, r2(f.slowT)]; }),   // the foes awake: one asleep lies still where every phone last saw it
+        f: w.foes.filter(seenFoe).map(function (f) { return [f.id, r2(f.x), r2(f.y), r2(f.face), r1(f.hp), r2(f.flash), actOf(f.act), (f.ai.s !== 'sleep' ? 1 : 0) | (f.hid ? 2 : 0) | (f.up ? 4 : 0) | (f.has ? 8 : 0), r2(f.slowT)]; }),   // the foes awake and near someone: one asleep, or far from everyone, lies still where every phone last saw it
         fd: w.foes.filter(function (f) { return f.dead; }).map(function (f) { return f.id; }),
-        s: w.shots.map(function (s) { return [s.k === 'arrow' ? 0 : 1, r2(s.x), r2(s.y), r2(s.vx), r2(s.vy)]; }),
+        s: w.shots.map(function (s) { return [s.k === 'arrow' ? 0 : 1, r2(s.x), r2(s.y), r2(s.vx), r2(s.vy)]; }).concat((w.hurls || []).map(function (s) { var o = [2 + HURL.indexOf(s.k), r2(s.x), r2(s.y), r2(s.vx), r2(s.vy)]; if (s.T) o.push(r2(s.x0), r2(s.y0), r2(s.x1), r2(s.y1), r2(s.t), r2(s.T), s.r); return o; })),
         fl: w.flights.map(function (f) { return [f.id, r2(f.x), r2(f.y), itemOf(f.item)]; })
       };
     }
     function slowOf(w) {
       var g = [];
-      for (var y = 0; y < w.H; y++) for (var x = 0; x < w.W; x++) if (w.g[y][x] !== w.dz.rows[y].charAt(x)) g.push([x, y, w.g[y][x]]);
+      for (var y = 0; y < w.H; y++) for (var x = 0; x < w.W; x++) { var c0 = w.dz.rows[y].charAt(x); if (w.g[y][x] !== c0 && !(w.drained && c0 === 'v' && w.g[y][x] === '~')) g.push([x, y, w.g[y][x]]); }   // a sluice run dry is one word, not a tile each
       return {
+        dr: w.drained ? 1 : 0, hs: w.foes.filter(function (f) { return f.has && !f.dead; }).map(function (f) { return [f.id, itemOf(f.has)]; }),
         c: w.conts.map(function (c) { return [c.id, c.look, c.x, c.y, c.opened ? 1 : 0, c.items.map(itemOf)]; }),
         b: w.heroes.filter(function (h) { return !h.out; }).map(function (h) { return [h.id, h.bag.map(itemOf)]; }),
         ar: w.arrows.map(function (a) { return [r2(a.x), r2(a.y), r2(a.a)]; }),
@@ -635,7 +690,7 @@
       if (!h || !owns(pid, cid) || leaveCheck(w, cid) !== true) return false;
       var g = w.treasureOf(h).v;
       h.out = true; h.act = null; h.ctrl = { m: 'idle' };
-      w.msg(nameOfP(pid) + ' climbs out of the keep with ' + (g ? g + ' gold.' : 'nothing of value, but alive.'));
+      w.msg(nameOfP(pid) + (w.level ? ' is out, with ' : ' climbs out of the keep with ') + (g ? g + ' gold.' : 'nothing of value, but alive.'));
       endFor(cid, true);
       return true;
     }
@@ -699,7 +754,19 @@
       ['cmdSelect', 'cmdDrag', 'cmdDragEnd', 'cmdGoto', 'cmdAttack', 'cmdDefend', 'cmdFlick', 'cmdInteract', 'cmdParty', 'setStance', 'take', 'put', 'drop', 'give', 'use', 'doorAction', 'socketDone', 'leave', 'setDown'].forEach(function (k) { delete w[k]; });
       RD.isHost = true; RD.host = mid; RD.handing = null; RD.snaps = []; RD.offs = []; RD.offset = null; RD.acc = 0;
       w.nextId = Math.max(w.nextId, maxId(w) + 1);   // what this copy never counted: the keep's next id
-      w.foes.forEach(function (f) { if (!f.dead && f.ai) { f.ai.target = null; f.ai.path = null; } });
+      /* what this phone drew says what a body was doing, never the whole of it (at whom, how fast, how often). So an act the wire
+         tells whole goes on, any other begins again, what was in the air falls short, a walk is asked again and a walk to a chest or
+         a door ends here. Until 24 Dec 2026 such a walk stopped the new host's phone for good, and a lunge lost its character. */
+      var WHOLE = { recover: 1, guard: 1, parry: 1, stagger: 1, evade: 1, rise: 1 };
+      w.shots = []; w.hurls = [];
+      w.foes.forEach(function (f) { if (f.dead || !f.ai) return; f.ai.target = null; f.ai.path = null; if (f.act && !WHOLE[f.act.k]) f.act = null; if (f.has && !f.has.id) f.has = null; });
+      w.heroes.forEach(function (o) {
+        if (o.act && !WHOLE[o.act.k]) o.act = null;
+        var c = o.ctrl; if (c.foe) { c.n = 1; return; }
+        if (c.m === 'interact' || c.m === 'goto') o.ctrl = { m: 'idle' };
+        if (c.m === 'goto') ORIG.cmdGoto.call(w, o.id, c.x, c.y);
+      });
+      Levels.mend(w);   // a level's works, read off its tiles
       if (RD.phase !== 'play') RD.phase = 'play';
       var e = charOf(old);
       if (e) dropOut(e[0], nameOfP(old) + ' has gone' + ((w.hero(e[0]) || {}).dead ? '.' : '; what they carried lies where they stood.'));
@@ -712,7 +779,7 @@
       tellRoster(); slowTo(peersIn(true));
     }
     function newHost(from, b) {   // another phone carries the keep now: its snapshots from here on
-      RD.host = from; RD.isHost = false; RD.handing = null; RD.snaps = []; RD.offs = []; RD.offset = null; RD.gotSnap = false; RD.lastHeard = performance.now() / 1000;
+      RD.host = from; RD.isHost = false; RD.handing = null; RD.snaps = []; RD.offs = []; RD.offset = null; RD.gotSnap = false; RD.lastHeard = performance.now() / 1000; RD.at = Date.now();   // its first snapshot waited for from now, not from the delve's start: until 24 Dec 2026 a phone nine seconds into a delve could give it up in the moment between the two hosts
       RD.b = Object.assign({}, RD.b, { host: from });
       rosterIn(b);
       wait.hidden = true; wait.textContent = 'Waiting for the host’s phone…';
@@ -737,6 +804,7 @@
       if (!m || !m.kind) return;
       var from = String(m.from), b = m.body;
       if (m.kind === 'dc') { hostCmd(from, b); return; }
+      if (m.kind === 'dvcg') { cartIn(from, b); return; }
       if (m.kind === 'ws') { fastIn(from, b); return; }
       if (m.kind === 'wl') { slowIn(from, b); return; }
       if (m.kind === 'dr') { if (RD && !RD.isHost && !RD.done && from === RD.host && b && b.n === RD.n && b.b) world.ev.push(b.b); return; }
@@ -747,11 +815,11 @@
       if (m.kind === 'late') {
         if (!b || !b.b || b.b.dv !== 2 || (RD && !RD.done && !RD.keepDone)) return;
         if (b.b.lv ? !(LV && LV.word === b.b.lv && LV.phase !== 'in') : !!LV) return;   // a keep of the level only on the way into it
-        begin(b.b, String(b.b.host || from), Date.now(), 'late'); return;
+        var bb = b.b; levelReady(bb, from, function () { if (RD && !RD.done && RD.n >= bb.n) return; begin(bb, String(bb.host || from), Date.now(), 'late'); }); return;
       }
       if (m.kind === 'dvgo') { if (RD && !RD.isHost && !RD.done && RD.lv && from === RD.host && b && b.n === RD.n && b.b && XR.place(b.b.to)) goTo(b.b.to, b.b.c); return; }
       if (m.kind === 'dvfull') {   // the keep beyond the door was full after all: back through the door it went by
-        if (LV && LV.phase === 'arriving' && LV.carry && LV.carry.from && LV.prev && XR.place(LV.prev)) { var back = Object.assign({}, LV.carry, { from: XR.opp(LV.carry.from) }); goTo(LV.prev, back); toast('That keep is full: back through the door.'); }
+        if (LV && LV.phase === 'arriving' && LV.carry && LV.carry.from && LV.prev && XR.place(LV.prev)) { var back = Object.assign({}, LV.carry, { from: backBy(LV.carry.from) }); goTo(LV.prev, back); toast('No room there just now: back the way you came.'); }
         return;
       }
       if (m.kind === 'end') { clientEnd(from, b); return; }
@@ -761,7 +829,7 @@
         if (!roundOn()) NET.seen = { from: from, n: b.n, at: Date.now() };
         return;
       }
-      if (m.kind === 'dv-world') { if (lobby && !LV && b && b.g && b.g === lobby.code() && XR && XR.place(b.w)) { setGroup(b.g); goTo(b.w, { k: myKind() }); } return; }
+      if (m.kind === 'dv-world') { if (lobby && !LV && b && b.g && b.g === lobby.code() && XR && XR.place(b.w)) { setGroup(b.g); var w9 = b.w; LEVEL.load(onOf(w9)).then(function () { goTo(w9, { k: myKind() }); }); } return; }
     }
     function fastIn(from, s) {
       if (!s) return;
@@ -777,15 +845,19 @@
       RD.lastHeard = arrive; RD.gotSnap = true;
       if (s.e) for (var j = 0; j < s.e.length; j++) world.ev.push(s.e[j]);   // the host's words, sounds and marks, said here now
     }
-    var itemFrom = function (a) { var it = { id: a[0], k: a[1] }; if (a[2]) it.value = a[2]; if (a[3] != null) it.burn = a[3]; if (a[4] != null) it.fuel = a[4]; if (a[5] != null) it.n = a[5]; return it; };
+    var itemFrom = function (a) { thingIn(a); var it = { id: a[0], k: a[1] }; if (a[2]) it.value = a[2]; if (a[3] != null) it.burn = a[3]; if (a[4] != null) it.fuel = a[4]; if (a[5] != null) it.n = a[5]; return it; };
+    var isThing = function (it) { return !!DATA.ITEMS[it.k]; };
+    function dried(w) { if (w.drained) return; w.drained = true; for (var y = 0; y < w.H; y++) for (var x = 0; x < w.W; x++) if (w.g[y][x] === 'v') w.setTile(x, y, '~'); }   // the sluice has run: the drowned rooms can be walked
     function slowIn(from, b) {
       if (!RD || RD.isHost || RD.done || from !== RD.host || !b || b.n !== RD.n || !(b.v > RD.slowV) || !b.s) return;
       RD.slowV = b.v;
       var w = world, s = b.s;
-      w.conts = (s.c || []).map(function (c) { return { id: c[0], look: c[1], x: c[2], y: c[3], opened: !!c[4], items: (c[5] || []).map(itemFrom) }; });
-      (s.b || []).forEach(function (x) { var hh = w.hero(x[0]); if (hh) hh.bag = (x[1] || []).map(itemFrom); });
+      w.conts = (s.c || []).map(function (c) { return { id: c[0], look: c[1], x: c[2], y: c[3], opened: !!c[4], items: (c[5] || []).map(itemFrom).filter(isThing) }; });
+      (s.b || []).forEach(function (x) { var hh = w.hero(x[0]); if (hh) hh.bag = (x[1] || []).map(itemFrom).filter(isThing); });
       w.arrows = (s.ar || []).map(function (a) { return { x: a[0], y: a[1], a: a[2] }; });
       w.marks = (s.mk || []).map(function (m) { return { x: m[0], y: m[1], k: m[2], r: m[3], a: m[4], t: m[5] }; });
+      if (s.dr) dried(w);
+      (s.hs || []).forEach(function (x) { var f = w.byId(x[0]); if (f && f.ai) f.has = itemFrom(x[1]); });
       (s.g || []).forEach(function (t) { if (w.g[t[1]] && w.g[t[1]][t[0]] !== t[2]) w.setTile(t[0], t[1], t[2]); });
       if (pack) {   // the pack open on this phone shows what is there now
         var hh = w.hero(pack.hero), cc = pack.cont != null ? w.cont(pack.cont) : null, sig = JSON.stringify([hh && hh.bag, cc && cc.items]);
@@ -796,6 +868,7 @@
     var actFrom = function (a, b, k) {
       var s = k < 0.5 ? (a || b) : (b || a); if (!s) return null;
       var o = { k: s[0], t: s[1], dur: s[2], dir: s[3] };
+      if (s[4] != null) { o.x = s[4]; o.y = s[5]; }
       if (a && b && a[0] === b[0] && a[2] === b[2] && b[1] >= a[1]) o.t = lerp(a[1], b[1], k);
       return o;
     };
@@ -811,7 +884,7 @@
         var P = k < 0.5 ? A : B;
         h.x = lerp(A[2], B[2], k); h.y = lerp(A[3], B[3], k); h.face = A[4] + angDiff(A[4], B[4]) * k;
         h.vx = P[5]; h.vy = P[6]; h.hp = P[7]; h.sta = lerp(A[8], B[8], k); h.mana = P[9]; h.flash = P[10];
-        h.down = !!(P[11] & 1); h.dead = !!(P[11] & 2); h.running = !!(P[11] & 8);
+        h.down = !!(P[11] & 1); h.dead = !!(P[11] & 2); h.running = !!(P[11] & 8); h.heldT = P[11] & 4 ? 0.3 : 0; h.slowT = P[11] & 16 ? 0.3 : 0;
         h.downT = P[12]; h.parryT = P[13]; h.wardHp = P[14]; h.wardT = P[15];
         h.act = actFrom(A[16], B[16], k);
         var c = P[17] || ['idle']; h.ctrl = { m: c[0] }; if (c[1] != null) { h.ctrl.x = c[1]; h.ctrl.y = c[2]; } if (c[3]) h.ctrl.foe = c[3];
@@ -824,15 +897,16 @@
       a.f.forEach(function (x) { fa[x[0]] = x; }); b.f.forEach(function (x) { fb[x[0]] = x; }); (S.fd || []).forEach(function (id) { gone[id] = 1; });
       w.foes.forEach(function (f) {
         var A = fa[f.id], B = fb[f.id];
-        if (gone[f.id]) { if (!f.dead) { f.dead = true; f.act = null; } return; }
-        if (!A && !B) { if (f.ai && f.ai.s !== 'sleep') { f.ai.s = 'sleep'; f.act = null; } return; }   // asleep, where it was last seen
+        if (gone[f.id]) { if (!f.dead) { f.dead = true; f.act = null; f.hid = false; } return; }
+        if (!A && !B) { if (f.ai && Levels.own(f)) { f.act = null; f.ai.far = true; return; } if (f.ai && f.ai.s !== 'sleep') { f.ai.s = 'sleep'; f.act = null; } return; }   // asleep, or far from everyone, where it was last seen
         A = A || B; B = B || A;
         var P = k < 0.5 ? A : B;
         f.dead = false; f.x = lerp(A[1], B[1], k); f.y = lerp(A[2], B[2], k); f.face = A[3] + angDiff(A[3], B[3]) * k;
-        f.hp = P[4]; f.flash = P[5]; f.act = actFrom(A[6], B[6], k); f.ai.s = P[7] ? 'hunt' : 'sleep'; f.slowT = P[8];
+        f.hp = P[4]; f.flash = P[5]; f.act = actFrom(A[6], B[6], k); f.ai.s = P[7] & 1 ? 'hunt' : 'sleep'; f.slowT = P[8]; f.hid = !!(P[7] & 2); f.up = !!(P[7] & 4); f.has = P[7] & 8 ? (f.has || { k: 'coins' }) : null; f.ai.far = false;
       });
       var ds = Math.max(0, rt - a.t);
-      w.shots = a.s.map(function (s) { return { k: s[0] ? 'missile' : 'arrow', x: s[1] + s[3] * ds, y: s[2] + s[4] * ds, vx: s[3], vy: s[4] }; });
+      w.shots = a.s.filter(function (s) { return s[0] < 2; }).map(function (s) { return { k: s[0] ? 'missile' : 'arrow', x: s[1] + s[3] * ds, y: s[2] + s[4] * ds, vx: s[3], vy: s[4] }; });
+      w.hurls = a.s.filter(function (s) { return s[0] > 1; }).map(function (s) { var q = { k: HURL[s[0] - 2] || 'stone', x: s[1] + (s[3] || 0) * ds, y: s[2] + (s[4] || 0) * ds, vx: s[3] || 0, vy: s[4] || 0 }; if (s[10]) { q.x0 = s[5]; q.y0 = s[6]; q.x1 = s[7]; q.y1 = s[8]; q.T = s[10]; q.t = Math.min(q.T, s[9] + ds); q.r = s[11] || 1; var p = q.t / q.T; q.x = lerp(q.x0, q.x1, p); q.y = lerp(q.y0, q.y1, p); } return q; });
       w.flights = (S.fl || []).map(function (f) { return { id: f[0], x: f[1], y: f[2], item: itemFrom(f[3]) }; });
     }
     function clientEnd(from, b) {
@@ -924,7 +998,7 @@
       if (!roundOn() || !e || e.kind !== 'leave') return;
       var h = world.hero(e.hero), g = h ? world.treasureOf(h).v : 0, p = document.querySelector('#dialogIn p'), bt = document.querySelector('#dialogIn [data-k=leave]');
       if (p) p.textContent = (g ? 'You carry ' + g + ' gold of treasure.' : 'You carry no treasure yet.') + ' You climb out alone; the others delve on.';
-      if (bt) bt.textContent = 'Climb out with what I carry';
+      if (bt) { var L4 = world.level; bt.textContent = L4 && L4.words.home ? L4.words.home + ', with what I carry' : 'Climb out with what I carry'; }
     };
 
     /* each other character's player, under it, and its ring in their colour */
@@ -964,14 +1038,16 @@
       n: { name: 'north', cut: [[34, 1, '/'], [34, 0, '.']], at: [34.5, 2.5], face: Math.PI / 2 },
       s: { name: 'south', cut: [[19, 34, '/'], [19, 35, '.']], at: [19.5, 33.5], face: -Math.PI / 2 }
     };
-    var KEEP0 = DATA.DUNGEONS.keep, LV_SAVE = 60000, LV_START = 2400, LV_WAIT = 6000, LV_GIVEUP = 20000;
+    var KEEP0 = DATA.DUNGEONS.keep, LV_SAVE = 60000, LV_START = 2400, LV_WAIT = 6000, LV_HELD = 10000, LV_GIVEUP = 20000;
     var inLevel = function () { return !!(RD && !RD.done && RD.lv); };
+    var onOf = function (word) { var p = XR && XR.place(word); return (p && p.on) || Levels.KEEP; }, lvOn = function (n) { return n === Levels.KEEP ? '' : n; };   // which level a place stands on, and how a place says it
+    var doorsOf = function (w) { return (w && w.dz.doors) || DOORS; }, backBy = function (d) { return d === 'up' ? 'down' : d === 'down' ? 'up' : XR.opp(d); };
     function hashOf(s) { var h = 2166136261 >>> 0; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h; }
     function randOf(seed) { var s = seed >>> 0; return function () { s = (s + 0x6D2B79F5) | 0; var t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
     function keepAt(word) {   // keel's keep at a place: its four doors cut; past the middle, its treasure and its foes' places shuffled by the place
       var rows = KEEP0.rows.map(function (r) { return r.split(''); });
       Object.keys(DOORS).forEach(function (d) { DOORS[d].cut.forEach(function (c) { rows[c[1]][c[0]] = c[2]; }); });
-      var dz = Object.assign({}, KEEP0, { rows: rows.map(function (r) { return r.join(''); }) });
+      var dz = Object.assign({}, KEEP0, { rows: rows.map(function (r) { return r.join(''); }), doors: DOORS });
       if (word === 'x0y0') return dz;
       var R = randOf(hashOf('delve:' + word)), mix = function (a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(R() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
       var lots = mix(KEEP0.things.map(function (t) { return t.items.slice(); })), at = mix(KEEP0.foes.map(function (f) { return [f[1], f[2]]; }));
@@ -979,25 +1055,25 @@
       dz.foes = KEEP0.foes.map(function (f, i) { var o = f.slice(); o[1] = at[i][0]; o[2] = at[i][1]; return o; });
       return dz;
     }
-    function buildAt(word, seed) { var k0 = DATA.DUNGEONS.keep; DATA.DUNGEONS.keep = keepAt(word); try { newGame(['fighter'], seed); } finally { DATA.DUNGEONS.keep = k0; } }
+    function buildAt(word, seed) { var on = onOf(word); if (on !== Levels.KEEP) { newGame(['fighter'], seed, on, word); return; } var k0 = DATA.DUNGEONS.keep; DATA.DUNGEONS.keep = keepAt(word); try { newGame(['fighter'], seed, Levels.KEEP); } finally { DATA.DUNGEONS.keep = k0; } }
     function atDoor(w, h) { return h.x < 0.6 ? 'w' : h.x > w.W - 0.6 ? 'e' : h.y < 0.6 ? 'n' : h.y > w.H - 0.6 ? 's' : ''; }
     function here() { var h = room(); return h ? h.peers().filter(function (p) { return p.status !== 'gone'; }) : []; }
-    function placeWords(word) { var p = XR && XR.place(word); return p ? 'The keep at ' + XR.named(p) : ''; }
+    function placeWords(word) { var p = XR && XR.place(word); return p ? LEVEL.say(onOf(word), 'place') + ' at ' + XR.named(p) : ''; }
 
     /* what a character takes through a door: itself as it stands, its life, its pack and its light */
     function carryOf(h) {
-      return { k: h.cls, hp: r1(h.hp), sta: r1(h.sta), mana: r1(h.mana), q: h.quiver | 0, wp: h.weapon, kills: h.kills | 0, dealt: h.dealt | 0, taken: h.taken | 0,
+      return { k: h.cls, age: Math.round(Math.max(0, world.t - (h.t0 || 0))), hp: r1(h.hp), sta: r1(h.sta), mana: r1(h.mana), q: h.quiver | 0, wp: h.weapon, kills: h.kills | 0, dealt: h.dealt | 0, taken: h.taken | 0,
         bag: h.bag.map(itemOf), lt: h.light ? itemOf(h.light) : null };
     }
     function itemOk(a) {   // an item a phone says it carries, as far as a keep believes it
-      if (!Array.isArray(a) || !DATA.ITEMS[a[1]]) return null;
+      if (!Array.isArray(a) || !thingIn(a)) return null;
       var I = DATA.ITEMS[a[1]], num = function (v, hi) { v = +v; return isFinite(v) ? Math.max(0, Math.min(hi, v)) : null; };
-      return [0, a[1], num(a[2], 5000) || 0, a[3] == null ? null : num(a[3], I.burn || 600), a[4] == null ? null : num(a[4], I.fuelMax || I.fuel || 600), a[5] == null ? null : num(a[5], 99)];
+      return [0, a[1], num(a[2], 5000) || 0, a[3] == null ? null : num(a[3], I.burn || 600), a[4] == null ? null : num(a[4], I.fuelMax || I.fuel || 600), a[5] == null ? null : num(a[5], 99), a[6]];
     }
     function carryOk(c) {
       if (!c || typeof c !== 'object' || KIND.indexOf(c.k) < 0) return null;
-      var o = { k: c.k, from: DOORS[c.from] ? c.from : '' };
-      ['hp', 'sta', 'mana', 'q', 'kills', 'dealt', 'taken'].forEach(function (f) { if (c[f] != null && isFinite(+c[f])) o[f] = Math.max(0, +c[f]); });
+      var o = { k: c.k, from: DOORS[c.from] || c.from === 'up' || c.from === 'down' ? c.from : '' };
+      ['age', 'hp', 'sta', 'mana', 'q', 'kills', 'dealt', 'taken'].forEach(function (f) { if (c[f] != null && isFinite(+c[f])) o[f] = Math.max(0, +c[f]); });
       if (c.wp === 'bow' || c.wp === 'dagger') o.wp = c.wp;
       if (Array.isArray(c.bag)) o.bag = c.bag.slice(0, 12).map(itemOk).filter(Boolean);
       if (c.lt !== undefined) o.lt = c.lt ? itemOk(c.lt) : null;
@@ -1013,34 +1089,36 @@
       if (c.bag) { h.bag = []; c.bag.forEach(function (a) { var it = reid(a); if (w.freeSlots(h) >= DATA.ITEMS[it.k].slots) h.bag.push(it); }); }
       if (c.lt !== undefined) h.light = c.lt && DATA.ITEMS[c.lt[1]] && DATA.ITEMS[c.lt[1]].kind === 'light' ? reid(c.lt) : null;
       w.applyStance(h, h.light ? 'light' : h.cls === 'rogue' ? (c.wp === 'dagger' ? 'dagger' : 'bow') : null);
-      if (c.from) {
-        var at = DOORS[c.from].at, best = at, bd = 1e9;
+      if (c.age != null) h.t0 = w.t - c.age;
+      if (c.from === 'up' || c.from === 'down') { Levels.stand(w, h, c.from); h.vx = h.vy = 0; h.path = null; h.ctrl = { m: 'idle' }; }   // by a stair: from above at the way in, from below at the way down
+      else if (c.from) {
+        var DR = doorsOf(w), at = DR[c.from].at, best = at, bd = 1e9;
         [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].forEach(function (o) {
           var x = at[0] + o[0], y = at[1] + o[1];
           if (w.solidAt(Math.floor(x), Math.floor(y), 'hero') || x < 1.5 || y < 1.5 || x > w.W - 1.5 || y > w.H - 1.5) return;
           var near2 = w.heroes.filter(function (o2) { return o2 !== h && !o2.out && !o2.dead && Math.hypot(o2.x - x, o2.y - y) < 0.7; }).length, d = near2 * 10 + Math.abs(o[0]) + Math.abs(o[1]);
           if (d < bd) { bd = d; best = [x, y]; }
         });
-        h.x = best[0]; h.y = best[1]; h.vx = h.vy = 0; h.face = DOORS[c.from].face; h.path = null; h.ctrl = { m: 'idle' };
+        h.x = best[0]; h.y = best[1]; h.vx = h.vy = 0; h.face = DR[c.from].face; h.path = null; h.ctrl = { m: 'idle' };
       }
     }
 
     /* a keep as it stands, for the beach, and back: its chests and piles, the tiles changed, the foes, the lights and arrows on the floor */
     function keepOf(w) {
       var s = slowOf(w); delete s.b;
-      return { v: 1, s: s, f: w.foes.map(function (f) { return [f.id, f.dead ? 1 : 0, r2(f.x), r2(f.y), f.hp]; }), fl: w.flights.map(function (f) { return [f.id, r2(f.x), r2(f.y), itemOf(f.item)]; }) };
+      return { v: 1, cg: cgOf(Levels.nameOf(w)), s: s, f: w.foes.map(function (f) { return [f.id, f.dead ? 1 : 0, r2(f.x), r2(f.y), f.hp]; }), fl: w.flights.map(function (f) { return [f.id, r2(f.x), r2(f.y), itemOf(f.item)]; }) };
     }
     function keepIn(w, st) {
-      if (!st || st.v !== 1 || !st.s) return;
-      var s = st.s, by = {};
-      w.conts = (s.c || []).map(function (c) { return { id: c[0], look: c[1], x: c[2], y: c[3], opened: !!c[4], items: (c[5] || []).map(itemFrom) }; });
+      if (!st || st.v !== 1 || !st.s || (st.cg || '') !== cgOf(Levels.nameOf(w))) return;   // a level whose cartridge has changed since begins again
+      var s = st.s, by = {}; if (s.dr) dried(w);
+      w.conts = (s.c || []).map(function (c) { return { id: c[0], look: c[1], x: c[2], y: c[3], opened: !!c[4], items: (c[5] || []).map(itemFrom).filter(isThing) }; });
       w.arrows = (s.ar || []).map(function (a) { return { x: a[0], y: a[1], a: a[2] }; });
       w.marks = (s.mk || []).map(function (m) { return { x: m[0], y: m[1], k: m[2], r: m[3], a: m[4], t: 0 }; });
       (s.g || []).forEach(function (t) { if (w.g[t[1]] && w.g[t[1]][t[0]] != null && w.g[t[1]][t[0]] !== t[2]) w.setTile(t[0], t[1], t[2]); });
       (st.f || []).forEach(function (a) { by[a[0]] = a; });
       w.foes.forEach(function (f) { var a = by[f.id]; if (!a) return; if (a[1]) { f.dead = true; f.deadT = 99; f.act = null; } else { f.x = a[2]; f.y = a[3]; f.hp = Math.max(1, Math.min(f.hp, a[4])); } });
       w.flights = (st.fl || []).map(function (f) { return { id: f[0], x: f[1], y: f[2], item: itemFrom(f[3]) }; });
-      w.nextId = Math.max(w.nextId, maxId(w) + 1);
+      w.nextId = Math.max(w.nextId, maxId(w) + 1); Levels.mend(w);
     }
     function saveKeep(blank) {   // the keep written to the beach as it stands; with blank, its line on the register blanked too (its last host leaving)
       if (!RD || !RD.lv || !STORE) return;
@@ -1054,7 +1132,7 @@
       var w = world, t = Date.now();
       if (REG) {
         var ps = here(), names = RD.roster.filter(function (e) { return !e[4] && !RD.ended[e[0]]; }).map(function (e) { return nameOfP(e[1]); }).slice(0, 4);
-        REG.keep(RD.lv, { room: 'pool:delve:' + RD.lv, players: ps.length + 1, names: names.join(', '), state: present() + ' delving · ' + w.foes.filter(function (f) { return f.dead; }).length + ' of ' + w.foes.length + ' slain', now: !RD.regAt });
+        REG.keep(RD.lv, { words: placeWords(RD.lv) + (names.length ? ' · ' + names.join(', ') : ''), room: 'pool:delve:' + RD.lv, players: ps.length + 1, names: names.join(', '), state: present() + ' delving · ' + w.foes.filter(function (f) { return f.dead; }).length + ' of ' + w.foes.length + ' slain', now: !RD.regAt });
         RD.regAt = RD.regAt || t;
       }
       if (t - (RD.savedAt || RD.startedAt || t) > LV_SAVE) saveKeep(false);
@@ -1068,14 +1146,14 @@
       });
     }
     function barred(h, d) {   // a full keep beyond: the door will not open from this side
-      var at = DOORS[d].at; h.x = at[0]; h.y = at[1]; h.vx = h.vy = 0; h.ctrl = { m: 'idle' }; h.path = null; h.act = null;
-      if (!h.barT || world.t - h.barT > 3) { h.barT = world.t; world.word(h.x, h.y - 0.7, 'Barred from the other side', '#bbb'); world.snd('door', h.x, h.y); }
+      var at = doorsOf(world)[d].at; h.x = at[0]; h.y = at[1]; h.vx = h.vy = 0; h.ctrl = { m: 'idle' }; h.path = null; h.act = null;
+      if (!h.barT || world.t - h.barT > 3) { h.barT = world.t; world.word(h.x, h.y - 0.7, world.level && world.level.sky ? 'A rockfall blocks the way' : 'Barred from the other side', '#bbb'); world.snd('door', h.x, h.y); }
     }
-    function through(e, h, d, to) {   // a character goes through a door, as it stands: out of this keep with everything it carries
-      var c = carryOf(h); c.from = XR.opp(d);
+    function through(e, h, d, to) {   // a character goes through a door, or by a stair, as it stands: out of this keep with everything it carries
+      var c = carryOf(h), stair = d === 'up' || d === 'down'; c.from = backBy(d);
       h.bag = []; h.light = null; h.out = true; h.gone = true; h.act = null; h.ctrl = { m: 'idle' };
       e[4] = 1; RD.ended[e[0]] = 1;
-      world.msg(nameOfP(e[1]) + ' goes through the ' + DOORS[d].name + ' door.');
+      world.msg(nameOfP(e[1]) + (stair ? ' goes ' + d + ' the stair.' : world.level ? ' goes on by the ' + doorsOf(world)[d].name + '.' : ' goes through the ' + DOORS[d].name + ' door.'));
       world.snd('door', h.x, h.y);
       if (e[1] === me()) { hostThrough(to, c); return; }
       tell(e[1], 'dvgo', { to: to, c: c });
@@ -1086,14 +1164,45 @@
       goTo(to, c);
     }
 
+    /* THE STAIRS across phones. In the world one goes alone, to the same place on the level above or below, as through a door.
+       Among friends everyone standing goes together, gathered at the stair as keel's party gathers, and each level is kept
+       as it was left, its state riding the next start so whichever phone hosts next can open it again */
+    var nearStair = function (w, h, end) { var at = w.find(end === 'down' ? '>' : '<'); return !!at && Math.hypot(h.x - at[0] - 0.5, h.y - at[1] - 0.5) < 4.5; };
+    D.stair = function (e, to) { if (!roundOn() || !charOf(me())) return; var end = world.ch(e.x, e.y) === '>' ? 'down' : 'up'; if (RD.isHost) hostStair(me(), to, end); else send(['stair', to, end]); };
+    function hostStair(pid, to, end) {
+      var w = world, e = charOf(pid), h = e && w.hero(e[0]), from = Levels.nameOf(w), say1 = function (s) { if (pid === me()) toast(s); else tell(pid, 'dr', { t: 'msg', s: s }); };
+      if (!h || RD.ended[e[0]] || !w.standing(h) || (end !== 'up' && end !== 'down') || Levels.leads(from, end).indexOf(to) < 0) return;
+      if (!nearStair(w, h, end)) { say1('Stand by the stair first.'); return; }
+      LEVEL.load(to).then(function (ok) {
+        if (!ok || !RD || RD.done || world !== w || !RD.isHost || !w.standing(h)) { if (!ok) say1('The way there is blocked just now.'); return; }
+        if (RD.lv) {
+          var word = XR.word(XR.floor(XR.place(RD.lv), lvOn(to))), l = REG ? REG.lines().filter(function (x) { return x.word === word; })[0] : null;
+          if (l && l.players >= CAP) { say1('The way is blocked from the other side: too many there just now.'); return; }
+          through(e, h, end, word); return;
+        }
+        var up = RD.roster.filter(function (x) { var o = w.hero(x[0]); return !x[4] && !RD.ended[x[0]] && o && w.standing(o); }), off = up.filter(function (x) { return !nearStair(w, w.hero(x[0]), end); });
+        if (off.length) { w.msg(nameOfP(pid) + ' is at the stair ' + end + ': everyone who is standing gathers there to go on together.'); return; }
+        hostPass(to, end, up);
+      });
+    }
+    function hostPass(to, end, up) {
+      var h = room(), w = world, from = Levels.nameOf(w), kept = Object.assign({}, RD.b.kept || {}), cr = {}; if (!h) return;
+      kept[from] = { seed: RD.b.seed, cg: cgOf(from), st: keepOf(w) };
+      RD.roster.forEach(function (x) { var o = w.hero(x[0]); if (!x[4] && !RD.ended[x[0]] && o && !o.dead && up.indexOf(x) < 0) endFor(x[0], false); });   // whoever lies fallen is left there
+      up.forEach(function (x) { cr[x[0]] = Object.assign(carryOf(w.hero(x[0])), { from: end === 'down' ? 'up' : 'down' }); });
+      var had = kept[to] && kept[to].cg === cgOf(to) ? kept[to] : null;
+      h.start({ 'in': 0, body: { dv: 2, n: Math.max(Date.now() * 10, RD.n + 1), pass: end, seed: had ? had.seed : (Math.random() * 2147483647) >>> 0, st: had ? had.st : null, lvl: to, cg: cgOf(to), sky: Math.round((w.sky0 || 0) + w.t), kept: kept,
+        roster: RD.roster, seq: RD.seq, names: RD.names, watch: RD.watch, ended: Object.keys(RD.ended), cr: cr, open: 0 } });
+    }
+
     /* this phone on its way: out of the keep it is in, into the room of the next, then into its keep or starting it */
     function goTo(to, c) {
       var prev = (RD && RD.lv) || (LV && LV.word) || '';
       if (RD && !RD.done) RD.done = true;
-      NET.seen = null; modal = null; wait.hidden = true;
+      NET.seen = null; modal = null; wait.hidden = true; if (REG) REG.read();
       LV = { word: to, place: XR.place(to), carry: c || null, prev: prev, phase: 'moving', at: Date.now(), joined: 0, asked: 0, tipped: !!(LV && LV.tipped) };
       $('#end').hidden = true;
-      flash('<small>' + esc(c && c.from ? 'Through the door, into ' + placeWords(to).toLowerCase() + '…' : 'Down into ' + placeWords(to).toLowerCase() + '…') + '</small>');
+      flash('<small>' + esc((c && c.from === 'up' ? 'Down the stair, into ' : c && c.from === 'down' ? 'Up the stair, to ' : c && c.from ? 'On, into ' : 'Down into ') + placeWords(to).toLowerCase() + '…') + '</small>');
       XR.hand(lobby, to).then(function (ok) {
         if (!LV || LV.word !== to) return;
         if (!ok) { LV = null; flash(''); outOfWorld('The keep could not be reached just now: try again.'); return; }
@@ -1108,7 +1217,8 @@
         if (!LV.asked || Date.now() - LV.asked > 3000) { LV.asked = Date.now(); h.send('dc', { n: seen.n, c: ['join', LV.carry] }, { to: seen.from }); }
         return;
       }
-      if (t > (ps.length ? LV_WAIT : LV_START)) { LV.phase = 'starting'; startKeep(); return; }
+      var held = REG && REG.lines().some(function (x) { return x.word === LV.word && x.players > 0 && x.age < 20000; });   // the register, read as this phone set off, says someone is there now: on a slow line they take a while to be heard, and two of one place is worse than a wait
+      if (t > (held ? LV_HELD : ps.length ? LV_WAIT : LV_START)) { LV.phase = 'starting'; startKeep(); return; }
     }
     function startKeep() {   // the first here: the keep from where it was left, and this character in it
       var w0 = LV.word, c = LV.carry || { k: KIND[0] }, h = room();
@@ -1118,7 +1228,8 @@
         var mid = me(), k = KIND.indexOf(c.k) >= 0 ? c.k : KIND[0], names = {};
         names[mid] = lobby.name();
         var n = Date.now() * 10 + Math.floor(Math.random() * 10), seed = (Math.random() * 2147483647) >>> 0;
-        h.start({ 'in': 0, body: { dv: 2, n: n, seed: seed, lv: w0, st: st || null, roster: [['c1', mid, k, 0, 0]], seq: 1, names: names, watch: [], cr: { c1: c } } });
+        var on = onOf(w0), S9 = (Levels.LEVELS[on] || {}).sky, T9 = S9 ? S9.day + S9.dusk + S9.night + S9.dawn : 1;   // one hour for everyone in the world, by the beach's clock
+        h.start({ 'in': 0, body: { dv: 2, n: n, seed: seed, lv: w0, lvl: on, cg: cgOf(on), sky: S9 ? Math.round(XR.now() / 1000) % T9 : 0, st: st || null, roster: [['c1', mid, k, 0, 0]], seq: 1, names: names, watch: [], cr: { c1: c } } });
       });
     }
     function yieldTo(from, n) {   // two keeps of one place met in one room: the later goes into the earlier, its character as it stands
@@ -1143,7 +1254,7 @@
           var k = c ? c.k : kindFor(pid), e = ['c' + (++RD.seq), pid, k, RD.seq - 1, 0], hh;
           RD.roster.push(e); hh = addChar(world, e);
           if (c) wearCarry(world, hh, c);
-          world.msg(RD.names[pid] + (c && c.from ? ' comes in by the ' + DOORS[c.from].name + ' door, a ' : ' comes down the stair, a ') + heroName(k).toLowerCase() + '.');
+          world.msg(RD.names[pid] + (c && DOORS[c.from] ? ' comes in by the ' + doorsOf(world)[c.from].name + (world.level ? ', a ' : ' door, a ') : c && c.from === 'down' ? ' comes up the stair, a ' : ' comes down the stair, a ') + heroName(k).toLowerCase() + '.');
         }
       }
       if (!self) {
@@ -1179,9 +1290,9 @@
 
     /* the way in: the ticket for open play, then the kind of character, then the keep nearest the middle with room */
     var kindPick = document.createElement('div'); kindPick.id = 'dvKind'; kindPick.hidden = true; document.body.appendChild(kindPick);
-    function pickKind(go, cancel) {
+    function pickKind(go, cancel, on) {
       lobby.hide();
-      kindPick.innerHTML = '<div class="dvk-in"><b>Go down as</b><div class="dvk-row">' + KIND.map(function (k) { return '<button type="button" data-k="' + k + '" style="border-color:' + DATA.HEROES[k].color + '">' + esc(heroName(k)) + '</button>'; }).join('') + '</div><button type="button" class="dvk-no" data-k="">Not now</button></div>';
+      kindPick.innerHTML = '<div class="dvk-in"><b>' + esc(LEVEL.title(on || lvNow())) + '</b><small>Go as</small><div class="dvk-row">' + KIND.map(function (k) { return '<button type="button" data-k="' + k + '" style="border-color:' + DATA.HEROES[k].color + '">' + esc(heroName(k)) + '</button>'; }).join('') + '</div><button type="button" class="dvk-no" data-k="">Not now</button></div>';
       kindPick.hidden = false;
       kindPick.onclick = function (ev) { var b = ev.target.closest && ev.target.closest('button'); if (!b) return; kindPick.hidden = true; var k = b.getAttribute('data-k'); if (k) go(k); else (cancel || outOfWorld)(''); };
     }
@@ -1189,16 +1300,16 @@
       if (!XR) { lobby.float('The world can’t be reached from here just now.'); return; }
       lobby.gate('join', function () {
         pickKind(function (k) {
-          lobby.float('Finding a keep…', 2500);
-          REG.read().then(function (ls) { goTo(XR.word(XR.nearest(ls, 1, CAP)), { k: k }); });
+          lobby.float('Finding a place…', 2500); var on = lvNow();
+          Promise.all([REG.read(), LEVEL.load(on)]).then(function (r) { goTo(XR.word(XR.nearest(r[0], 1, CAP, lvOn(on))), { k: k }); });
         });
       }, function () {});
     }
     function placeLink(word) {   // a page opened at a place's own word: in by the ticket, as a new character, never as a friends' game
       if (LV && LV.word === word) return;
-      lobby.hide();
+      lobby.hide(); var on = onOf(word); LEVEL.load(on).then(function (ok) { if (ok) { settings.level = on; if (modal === 'title') attract(); } else outOfWorld('No level called ' + on + ' could be read.'); });
       lobby.gate('join', function () {
-        pickKind(function (k) { LV = { word: word, place: XR.place(word), carry: { k: k }, prev: '', phase: 'arriving', at: Date.now(), joined: Date.now(), asked: 0, tipped: false }; flash('<small>' + esc('Down into ' + placeWords(word).toLowerCase() + '…') + '</small>'); });
+        pickKind(function (k) { LV = { word: word, place: XR.place(word), carry: { k: k }, prev: '', phase: 'arriving', at: Date.now(), joined: Date.now(), asked: 0, tipped: false }; flash('<small>' + esc('Down into ' + placeWords(word).toLowerCase() + '…') + '</small>'); }, null, on);
       }, function () { outOfWorld(''); });
     }
     setInterval(lvArrive, 250);
@@ -1226,6 +1337,6 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden && roundOn() && !RD.isHost) RD.offs = []; });   // back from sleep: the clock read afresh
 
     /* hooks a test reads */
-    window.__delveNet = { get RD() { return RD; }, get NET() { return NET; }, get LV() { return LV; }, lobby: lobby, kindGroups: kindGroups, startRound: startRound, world: function () { return world; }, CAP: CAP, hostGone: hostGone, toWorld: toWorld, goTo: goTo, register: REG, store: STORE, keepAt: keepAt, DOORS: DOORS };
+    window.__delveNet = { get RD() { return RD; }, get NET() { return NET; }, get LV() { return LV; }, lobby: lobby, kindGroups: kindGroups, startRound: startRound, world: function () { return world; }, CAP: CAP, hostGone: hostGone, toWorld: toWorld, goTo: goTo, register: REG, store: STORE, keepAt: keepAt, DOORS: DOORS, doors: function () { return doorsOf(world); }, level: LEVEL, now: lvNow, slowOf: slowOf, fastOf: fastOf };
     return D;
   })();

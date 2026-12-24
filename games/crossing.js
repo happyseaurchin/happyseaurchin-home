@@ -9,12 +9,15 @@
  *   PLACES: a patch is a place on an endless grid, { x, y }, y growing southward; its word, 'x3y-2', is also its room's
  *     code, so the patch at a place is played in pool:<game>:<word>. step(place, dir) is the place beyond an edge, dir one
  *     of 'n' 'e' 's' 'w'; opp(dir) the edge a body comes in by; named(place) the place in words ('3 east, 2 north').
+ *     A LEVEL ABOVE OR BELOW (24 Dec 2026, lane delve-levels.1, at David's 'the level above … or level 2'): a place may
+ *     stand on a named level, { x, y, on: 'moor' }, its word then 'moor-x3y-2', so each level is an endless grid of its
+ *     own, its patches on the one register, and the same x and y on another level is what a stair leads to: floor(place, on).
  *   THE REGISTER: patchwork:<game>, an open block (its law at the underscore, left open as a room's liquid is, so any
  *     patch's host writes it with no key), one line a played patch, kept by its host at once and every fifteen seconds:
  *     its words at the underscore, 1 its room, 2 its place's word, 3 when by the beach's clock, 4 how many phones are in
  *     it, 5 their names (a few), 7 what the game says of it now. A line not written for 45 seconds is a patch nobody plays;
  *     a blank line ('' at the underscore) a patch its last host left.
- *   THE WAY IN: nearest(lines, need) is the place nearest the middle with room for need more, ring by ring outward, so
+ *   THE WAY IN: nearest(lines, need, max, on) is the place nearest the middle of a level with room for need more, ring by ring outward, so
  *     the middle fills first and players meet.
  *   A FULL PATCH: a line's count says so; the game closes its edge by its own world (Delve: a door barred from the far
  *     side), never by a notice saying full.
@@ -27,9 +30,9 @@
  * NEXT, NOT BUILT: rooms that travel with their bodies (spine:across-patches 1.117), linked host to host where they meet,
  * so a crossing costs no reconnect and two groups meeting in one patch become one room.
  *
- *   Crossing.word(p) · place(word) · step(p, dir) · opp(dir) · ring(r) · nearest(lines, need, max) · named(p)
+ *   Crossing.word(p) · place(word) · step(p, dir) · floor(p, on) · opp(dir) · ring(r) · nearest(lines, need, max, on) · named(p)
  *   Crossing.register(game) → { read() → Promise<[line]>, lines(), keep(word, info) → Promise, leave() → Promise }
- *     line: { word, x, y, room, players, names, state, words, age, slot }   info: { room, players, names, state, words, now }
+ *     line: { word, x, y, on, room, players, names, state, words, age, slot }   info: { room, players, names, state, words, now }
  *   Crossing.store(game) → { load(word) → Promise<state|null>, save(word, state) → Promise<bool> }
  *   Crossing.hand(lobby, word) → Promise<bool>
  *
@@ -41,9 +44,10 @@
   var DIRS = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] }, OPP = { n: 's', e: 'w', s: 'n', w: 'e' };
 
   /* ---------- places: an endless grid, a word a place ---------- */
-  function word(p) { return 'x' + (p.x | 0) + 'y' + (p.y | 0); }
-  function place(w) { var m = /^x(-?\d{1,6})y(-?\d{1,6})$/.exec(String(w == null ? '' : w).trim().toLowerCase()); return m ? { x: +m[1], y: +m[2] } : null; }
-  function step(p, d) { var v = DIRS[d]; return p && v ? { x: p.x + v[0], y: p.y + v[1] } : null; }
+  function floor(p, on) { var q = { x: p.x | 0, y: p.y | 0 }; if (on) q.on = String(on); return q; }   // the same place on another level ('' the game's own first)
+  function word(p) { return (p.on ? p.on + '-' : '') + 'x' + (p.x | 0) + 'y' + (p.y | 0); }
+  function place(w) { var m = /^(?:([a-z][a-z0-9]*(?:-[a-z0-9]+)*)-)?x(-?\d{1,6})y(-?\d{1,6})$/.exec(String(w == null ? '' : w).trim().toLowerCase()); return m ? floor({ x: +m[2], y: +m[3] }, m[1]) : null; }
+  function step(p, d) { var v = DIRS[d]; return p && v ? floor({ x: p.x + v[0], y: p.y + v[1] }, p.on) : null; }
   function opp(d) { return OPP[d] || ''; }
   function ring(r) {   // the places r steps out from the middle, nearest first, then north before south, west before east
     r = Math.max(0, r | 0);
@@ -53,15 +57,15 @@
     out.sort(function (a, b) { return (Math.abs(a.x) + Math.abs(a.y)) - (Math.abs(b.x) + Math.abs(b.y)) || a.y - b.y || a.x - b.x; });
     return out;
   }
-  function nearest(lines, need, max) {
+  function nearest(lines, need, max, on) {
     need = Math.max(1, need | 0); max = max > 0 ? max : 12;
     var by = {};
     (lines || []).forEach(function (l) { if (!by[l.word] || by[l.word].age > l.age) by[l.word] = l; });
     for (var r = 0; r < 1000; r++) {
       var rs = ring(r);
-      for (var i = 0; i < rs.length; i++) { var l = by[word(rs[i])]; if (!l || l.players + need <= max) return rs[i]; }
+      for (var i = 0; i < rs.length; i++) { var at = floor(rs[i], on), l = by[word(at)]; if (!l || l.players + need <= max) return at; }
     }
-    return { x: 0, y: 0 };
+    return floor({ x: 0, y: 0 }, on);
   }
   function named(p) {
     if (!p) return '';
@@ -113,7 +117,7 @@
       slots(b || {}).forEach(function (x) {
         var e = x.e; if (!fresh(e, t)) return;
         var p = place(e['2']); if (!p) return;
-        var l = { word: word(p), x: p.x, y: p.y, room: String(e['1'] || ''), players: Math.max(0, Math.floor(+e['4'] || 0)), names: String(e['5'] || ''), state: String(e['7'] || ''), words: String(e._ || ''), age: t - Date.parse(e['3']), slot: x.slot };
+        var l = { word: word(p), x: p.x, y: p.y, on: p.on || '', room: String(e['1'] || ''), players: Math.max(0, Math.floor(+e['4'] || 0)), names: String(e['5'] || ''), state: String(e['7'] || ''), words: String(e._ || ''), age: t - Date.parse(e['3']), slot: x.slot };
         if (!seen[l.word] || seen[l.word].age > l.age) seen[l.word] = l;   // a place's newest line speaks for it
       });
       return Object.keys(seen).map(function (k) { return seen[k]; });
@@ -184,7 +188,7 @@
     return Promise.resolve(lobby.online(w)).then(function (ok) { try { lobby.hide(); } catch (e) { /* hidden already */ } return !!ok; }, function () { return false; });
   }
 
-  var API = { word: word, place: place, step: step, opp: opp, ring: ring, nearest: nearest, named: named, register: register, store: store, hand: hand, now: now, FRESH: FRESH, EVERY: EVERY };
+  var API = { word: word, place: place, step: step, floor: floor, opp: opp, ring: ring, nearest: nearest, named: named, register: register, store: store, hand: hand, now: now, FRESH: FRESH, EVERY: EVERY };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.Crossing = API;
 })(typeof window !== 'undefined' ? window : this);
