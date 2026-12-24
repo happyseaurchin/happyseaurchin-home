@@ -23,6 +23,8 @@ const clean=s=>String(s||'').trim().toLowerCase().replace(/[^a-z0-9_-]+/g,'-').r
 let me=mem.get('render:who')||'',mirrors={};
 const forms=[];
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
+/* a phone types straight quotes; the page sets them as print does */
+const curl=s=>s.replace(/(^|[\s(\[—–])'(?=\S)/g,'$1‘').replace(/'/g,'’').replace(/(^|[\s(\[—–‘])"(?=\S)/g,'$1“').replace(/"/g,'”');
 const parse=(n,s)=>{s=String(s||'').trim();const w=Q[n].slice(1).map(x=>x[0]).sort((a,b)=>b.length-a.length).find(t=>s.toUpperCase().startsWith(t)&&!/[A-Za-z]/.test(s.charAt(t.length)));return w?{w,line:s.slice(w.length).replace(/^\s*(—|–|-|:)?\s*/,'')}:{w:'',line:s}};
 
 /* speaking instead of typing: the browser's own speech, only on the site itself. What is heard is rebuilt from everything the engine holds, never added on, because a phone hands each revision of a phrase back as another result */
@@ -52,7 +54,7 @@ function build(box){
  const pick=(t,quiet)=>{word=t;btns.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===t)));more.hidden=!t;if(n===3&&window.beam&&!quiet)window.beam(t==='YES'?2.6:t==='DIFFERENT'?-1.5:0)};
  const keep=()=>mem.set('2027:draft:'+n,JSON.stringify({w:word,l:ta.value}));
  const F={n,box,note,others,btns,nm,
-  own(a){if(!a||!a.w)return;note.replaceChildren();if(n===3&&a.w==='YES')note.append(el('b','','It moved.'),' When a thing is balanced, one person’s weight is enough.',el('br'));note.append('You said: ',el('b','',label(n,a.w)+'.'),a.line?' '+a.line+' ':' ');if(!LIVE)note.append('It stays on this device: this is a preview.')}};
+  own(a){if(!a||!a.w)return;note.replaceChildren();if(n===3&&a.w==='YES')note.append(el('b','','It moved.'),' When a thing is balanced, one person’s weight is enough.',el('br'));note.append('You said: ',el('b','',label(n,a.w)+'.'),a.line?' '+curl(a.line)+' ':' ');if(!LIVE)note.append('It stays on this device: this is a preview.')}};
  btns.forEach(b=>b.addEventListener('click',()=>{const same=word===b.dataset.t&&!more.hidden;pick(b.dataset.t);if(same){more.hidden=true}keep()}));
  ta.addEventListener('input',keep);nm.addEventListener('input',()=>mem.set('2027:name',nm.value));
  nm.value=me||mem.get('2027:name')||'';
@@ -77,7 +79,7 @@ $$('.say').forEach(build);
 const node=(b,a)=>{let c=b;for(const d of a.replace('.','')){if(!c||typeof c!=='object')return null;c=c[d]}return c},voice=v=>{while(v&&typeof v==='object')v=v._;return typeof v==='string'?v:''};
 function paint(){forms.forEach(f=>{const all=Object.keys(mirrors).map(h=>({h,...parse(f.n,voice(node(mirrors[h],at(f.n))))})).filter(a=>a.w||a.line);
  f.btns.forEach(b=>{const k=all.filter(a=>a.w===b.dataset.t).length;let s=$('small',b);if(!s){s=el('small');b.append(s)}s.textContent=k||''});
- f.others.replaceChildren(...all.filter(a=>a.line&&a.h!==me).slice(0,6).map(a=>{const p=el('p');p.append(el('b','',a.h),a.w?' · '+label(f.n,a.w)+'. ':' · ',a.line);return p}));
+ f.others.replaceChildren(...all.filter(a=>a.line&&a.h!==me).slice(0,6).map(a=>{const p=el('p');p.append(el('b','',a.h),a.w?' · '+label(f.n,a.w)+'. ':' · ',curl(a.line));return p}));
  const mine=all.find(a=>a.h===me);if(mine)f.own(mine)})}
 function read(){return fetch('/api/mirrors?family='+FAM,{headers:{Accept:'application/json'},cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{mirrors=(d&&d.mirrors)||{};paint()},()=>{})}
 if(LIVE){const s=document.createElement('script');s.src='https://beach.happyseaurchin.com/button/voice.js';s.defer=true;document.head.append(s);read();
