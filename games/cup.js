@@ -1211,7 +1211,7 @@
       else if (a === 'create') { C.creating = true; C.joinTo = ''; C.sug = ''; C.focus = 'team'; draw(); }
       else if (a === 'cancel') { C.creating = false; draw(); }
       else if (a === 'make') { var i = el.querySelector('[data-i=team]'); create(i ? i.value : ''); }
-      else if (a === 'joinlist') { var open = S && S.teams.filter(function (x) { return x.members.length < C.T.size; }); if (open && open.length === 1) { C.joinTo = open[0].code; draw(); } else float('Tap a team with room below'); }
+      else if (a === 'joinlist') { var roomy = S && S.teams.filter(function (x) { return x.members.length < C.T.size; }); if (roomy && roomy.length === 1) { C.joinTo = roomy[0].code; draw(); } else float('Tap a team with room below'); }
       else if (a === 'jointo') { C.joinTo = b.getAttribute('data-t'); C.creating = false; draw(); }
       else if (a === 'join') { join(teamOf(b.getAttribute('data-t'))); }
       else if (a === 'leave') { C.more = false; leaveTeam(); }
