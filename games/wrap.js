@@ -16,7 +16,8 @@
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(GAME) || window.top !== window || document.querySelector('.gw-tab')) return;
   var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
   var VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
-  var PAGE = 'https://happyseaurchin.com/games/' + GAME;
+  /* a version's own page shares its own link (games/versions.js) */
+  var PAGE = 'https://happyseaurchin.com/games/' + GAME + ((/\/v\d{1,3}(-\d{1,3}){0,5}\/?$/.exec(location.pathname) || [''])[0].replace(/\/$/, ''));
   var TITLE = String(document.title || '').replace(/\s*—\s*a game on the beach\s*$/i, '').trim() || GAME;
   var FRESH = 25000;   // the room plug's own window: a slot older than this is a player gone
 
