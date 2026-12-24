@@ -81,7 +81,7 @@ function paint(){forms.forEach(f=>{const all=Object.keys(mirrors).map(h=>({h,...
  f.btns.forEach(b=>{const k=all.filter(a=>a.w===b.dataset.t).length;let s=$('small',b);if(!s){s=el('small');b.append(s)}s.textContent=k||''});
  f.others.replaceChildren(...all.filter(a=>a.line&&a.h!==me).slice(0,6).map(a=>{const p=el('p');p.append(el('b','',a.h),a.w?' · '+label(f.n,a.w)+'. ':' · ',curl(a.line));return p}));
  const mine=all.find(a=>a.h===me);if(mine)f.own(mine)})}
-function read(){return fetch('/api/mirrors?family='+FAM,{headers:{Accept:'application/json'},cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{mirrors=(d&&d.mirrors)||{};paint()},()=>{})}
+function read(){return fetch('/api/mirrors?family='+FAM,{headers:{Accept:'application/json'},cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{mirrors=(d&&d.mirrors)||{};if(d&&d.now&&window.sundial)window.sundial(String(d.now.address));paint()},()=>{})}
 if(LIVE){const s=document.createElement('script');s.src='https://beach.happyseaurchin.com/button/voice.js';s.defer=true;document.head.append(s);read();
  const l=$('#live-links');if(l)l.insertAdjacentHTML('beforeend',' · <a href="/proposal/'+FAM+'">Every point, and what people have said</a> · <a href="https://mirror.onen.ai/?pool='+FAM+'">Talk about it together</a>')}
 
