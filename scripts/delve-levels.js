@@ -60,7 +60,8 @@ var Levels = (function (D, World) {
     '$': { solid: 1, wheel: 1, turned: 1 },                  // turned
     '_': { plate: 1 },                                       // a plate that holds its gate up while someone stands on it
     '^': { solid: 1, gate: 1 },                              // that gate, shut: seen through
-    'n': { gate: 1, open: 1 }                                // and open
+    'n': { gate: 1, open: 1 },                               // and open
+    'O': { ground: 1, stairs: 'way' }                        // a doorstone: a way on to a place another maker has made (LV.leads)
   };
   Object.keys(TILES).forEach(function (k) { D.TILES[k] = TILES[k]; });
 
@@ -239,7 +240,7 @@ var Levels = (function (D, World) {
     for (var d = 1; d <= 6; d++) {
       var own = linesOf(raw[d], ''), theirs = linesOf(base[d], ''), mine = {}, had = {}, lines = [], text = function (l, words) { return l.key + ': ' + words + (l.rows.length ? '\n' + l.rows.join('\n') : ''); };
       own.forEach(function (l) { mine[l.key] = 1; }); theirs.forEach(function (l) { had[l.key] = l; });
-      theirs.forEach(function (l) { if (!mine[l.key] && l.key !== 'varied' && !(other && d === 1 && (l.key === 'land' || l.key === 'works')) && !(d === 1 && l.key === 'stands')) lines.push(text(l, l.words)); });
+      theirs.forEach(function (l) { if (!mine[l.key] && l.key !== 'varied' && !(other && d === 1 && (l.key === 'land' || l.key === 'works')) && !(d === 1 && (l.key === 'stands' || l.key === 'by' || l.key === 'open'))) lines.push(text(l, l.words)); });
       own.forEach(function (l) {
         if (d > 1 && l.words === 'none') return; if (d === 1 && l.key === 'varies') { lines.push('varied: ' + l.words); return; }
         var t = had[l.key], mix2 = t && ((d === 1 && (l.key === 'look' || l.key === 'sky' || (l.key === 'land' && !other)) && !/^none/.test(l.words) && !/^none/.test(t.words)) || d === 2 || d === 3); lines.push(text(l, mix2 ? into(t, l, d > 1) : l.words));
@@ -250,12 +251,12 @@ var Levels = (function (D, World) {
     return out;
   }
   function read(name, raw) {
-    var F = [], L = { name: name, raw: raw, digest: digestOf(raw), title: name, story: '', faults: F, stands: null, made: { maker: 'wilds', W: 56, H: 42 }, land: {}, sky: null, look: Object.assign({}, LOOK0), hands: [1, 12],
+    var F = [], L = { name: name, raw: raw, digest: digestOf(raw), title: name, story: '', faults: F, stands: null, by: [], cups: false, made: { maker: 'wilds', W: 56, H: 42 }, land: {}, sky: null, look: Object.assign({}, LOOK0), hands: [1, 12],
       kinds: {}, things: {}, hard: [], plain: [], pieces: [], words: {}, tips: [], works: {} };
     if (!raw || typeof raw !== 'object') { F.push('no cartridge here'); return L; }
     var v = typeof raw._ === 'string' ? raw._ : '', dash = v.search(/\s+[—-]\s+/);
     L.varies = ''; L.title = (dash > 0 ? v.slice(0, dash) : name).trim().slice(0, 40); L.story = (dash > 0 ? v.slice(dash).replace(/^\s*[—-]\s*/, '') : v).trim().slice(0, 400);
-    if (L.title === L.title.toUpperCase()) L.title = L.title.toLowerCase().replace(/(^|\s)([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); });
+    if (L.title === L.title.toUpperCase()) L.title = L.title.toLowerCase().replace(/(^|\s)([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); }).replace(/\s(Of|In|On|At|To|And|The|A|An|From|With|By|Under|Over)(?=\s)/g, function (m) { return m.toLowerCase(); });
     linesOf(raw[1], '1.').forEach(function (l) {
       var w = l.words.split(/\s+/);
       if (l.key === 'stands') { var m = /^(above|below)\s+([a-z0-9-]+)/.exec(l.words); if (m) L.stands = { side: m[1], of: m[2] }; else F.push(l.at + ' stands: say above or below, and which level (above keep)'); }
@@ -265,8 +266,10 @@ var Levels = (function (D, World) {
       else if (l.key === 'look') partsOf(l.words).forEach(function (p) { var q = p.split(/\s+/); if (HEX.test(q[1] || '') && LOOK0[q[0]] != null) L.look[q[0]] = q[1]; else F.push(l.at + ' look: ' + p + ' (one of ' + Object.keys(LOOK0).join(', ') + ', and a colour #rrggbb)'); });
       else if (l.key === 'varied') L.varies = l.words;
       else if (l.key === 'varies') F.push(l.at + ' varies: the level called ' + l.words + ' could not be read, so only what differs from it stands here');
+      else if (l.key === 'by') L.by = l.words.split(/\s*,\s*|\s+and\s+/).map(function (h) { return h.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32); }).filter(Boolean).slice(0, 6);
+      else if (l.key === 'open') { if (/^(only )?(for )?(its )?cups( only| alone)?$/.test(l.words)) L.cups = true; else F.push(l.at + ' open: say for its cups only, or leave the line out'); }
       else if (l.key === 'hands') { var h = RANGE(l.words, 1, 12, [1, 12]); L.hands = [Math.round(h[0]), Math.round(h[1])]; }
-      else F.push(l.at + ' ' + l.key + ': the place says stands, made, land, works, sky, look, hands and varies');
+      else F.push(l.at + ' ' + l.key + ': the place says stands, made, by, open, land, works, sky, look, hands and varies');
     });
     Object.keys(L.land).forEach(function (k) { if (!knows(KNOWN.land[L.made.maker], k)) F.push('1 land: ' + k + ' is no word of the ' + L.made.maker + (KNOWN.land[L.made.maker] ? ' (' + KNOWN.land[L.made.maker].replace(/ /g, ', ') + ')' : ', whose land is the map itself')); });
     Object.keys(L.works).forEach(function (k) { if (k !== 'sluice') F.push('1 works: ' + k + ' (the one the engine has is sluice, its wheels and its seconds: sluice 2 75)'); else if (L.made.maker !== 'halls') F.push('1 works: a sluice wants halls'); });
@@ -692,7 +695,7 @@ var Levels = (function (D, World) {
     }
     dz.things.forEach(function (t) { if (!near(t.x, t.y)) why.push('the ' + t.look + ' at ' + t.x + ',' + t.y + ' cannot be reached'); });
     dz.foes.forEach(function (f) { var K = D.FOES[f[0]]; if (!(K && (K.way === 'swims' || K.way === 'flies')) && !near(f[1], f[2]) && G.at(f[1], f[2]) !== 'w') why.push('the ' + ((K && K.name) || f[0]) + ' at ' + f[1] + ',' + f[2] + ' stands where nobody comes'); });
-    for (y = 0; y < H; y++) for (x = 0; x < W; x++) if ((G.at(x, y) === '>' || G.at(x, y) === '<') && !seen[y * W + x]) why.push('the ' + (G.at(x, y) === '>' ? 'way down' : 'way out') + ' cannot be reached');
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) if ((G.at(x, y) === '>' || G.at(x, y) === '<' || G.at(x, y) === 'O') && !seen[y * W + x]) why.push('the ' + (G.at(x, y) === '>' ? 'way down' : G.at(x, y) === 'O' ? 'doorstone' : 'way out') + ' cannot be reached');
     if (dz.doors) Object.keys(dz.doors).forEach(function (k) { var a = dz.doors[k].at; if (!flood(G, from, {})[Math.floor(a[1]) * W + Math.floor(a[0])]) why.push('the ' + dz.doors[k].name + ' gate wants a key, a wheel or a rope'); });
     if (need && !opens.v) why.push('a wheel cannot be reached');
     var n = 0; for (var i = 0; i < seen.length; i++) n += seen[i];
@@ -701,6 +704,7 @@ var Levels = (function (D, World) {
   }
   function wealthOf(dz) { var v = 0; var add = function (s) { var p = String(s).split(':'), I = D.ITEMS[p[0]]; if (I && I.value) v += p[1] ? +p[1] : I.value; }; dz.things.forEach(function (t) { t.items.forEach(add); }); dz.foes.forEach(function (f) { ((f[4] && f[4].loot) || (f[3] ? [f[3]] : [])).forEach(add); }); return v; }
 
+  function waysIn(G) { var out = []; for (var y = 0; y < G.H; y++) for (var x = 0; x < G.W; x++) if (G.at(x, y) === 'O') out.push([x, y]); return out; }
   /* the map whole, as keel's World takes a dungeon: the same level, seed and place give the same map on every phone */
   function make(name, seed, word) {
     var L = LEVELS[name]; if (!L) return null;
@@ -716,7 +720,7 @@ var Levels = (function (D, World) {
       cand.sort(function (a, b) { return a[2] - b[2] || a[1] - b[1] || a[0] - b[0]; }); cand.slice(0, 3).forEach(function (q) { start.push([q[0] + 0.5, q[1] + 0.5]); });
       while (start.length < 3) start.push([s[0] + 0.5, s[1] + 0.5]);
       var roof = null; if (M.G.roof.some(function (v) { return v; })) roof = M.G.roof;
-      var dz = { name: L.title, level: L, rows: M.G.g.map(function (r) { return r.join(''); }), start: start, things: M.things.map(function (t2) { return { look: t2.look, x: t2.x, y: t2.y, items: t2.items }; }), braziers: M.fires, foes: M.foes, glows: M.glows, links: M.links, roof: roof, doors: doors, seed: seed, word: word || '', tries: t, set: M.anchors.map(function (a) { return a.piece; }) };
+      var dz = { name: L.title, level: L, rows: M.G.g.map(function (r) { return r.join(''); }), start: start, things: M.things.map(function (t2) { return { look: t2.look, x: t2.x, y: t2.y, items: t2.items }; }), braziers: M.fires, foes: M.foes, glows: M.glows, links: M.links, roof: roof, doors: doors, ways: waysIn(M.G), seed: seed, word: word || '', tries: t, set: M.anchors.map(function (a) { return a.piece; }) };
       var w = walk(dz); if (M.bad) { w.ok = false; w.why.push(M.bad); } dz.walk = w; last = dz;
       if (w.ok) return dz;
     }
@@ -742,7 +746,7 @@ var Levels = (function (D, World) {
     if (had) install(had); else delete LEVELS[L.name];
     var kinds = names(L.kinds), never = kinds.filter(function (k) { return !met[k]; }), lone = L.pieces.map(function (p) { return p.name; }).filter(function (k) { return k !== 'map' && !set[k]; }), idle = names(L.things).filter(function (k) { return !found[k]; });
     say(L.title.toUpperCase() + ' · cartridge:' + L.name + ' · ' + L.digest);
-    say((L.varies ? 'varies ' + L.varies + ' · ' : '') + L.made.maker + ' ' + L.made.W + ' by ' + L.made.H + (L.stands ? ' · ' + L.stands.side + ' ' + L.stands.of : ' · it does not say what it stands above or below, so no stair leads here') + (L.sky ? ' · open to the sky' : '') + (L.hands[0] === 1 && L.hands[1] === 12 ? '' : ' · for ' + (L.hands[0] === L.hands[1] ? '' : L.hands[0] + ' to ') + L.hands[1]) + ' · ' + kinds.length + (kinds.length === 1 ? ' creature, ' : ' creatures, ') + names(L.things).length + (names(L.things).length === 1 ? ' thing, ' : ' things, ') + L.pieces.length + (L.pieces.length === 1 ? ' piece' : ' pieces'));
+    say((L.varies ? 'varies ' + L.varies + ' · ' : '') + L.made.maker + ' ' + L.made.W + ' by ' + L.made.H + (L.stands ? ' · ' + L.stands.side + ' ' + L.stands.of : ' · it stands on no stair: put there, it is found at the doorstones on the moor') + (L.sky ? ' · open to the sky' : '') + (L.hands[0] === 1 && L.hands[1] === 12 ? '' : ' · for ' + (L.hands[0] === L.hands[1] ? '' : L.hands[0] + ' to ') + L.hands[1]) + ' · ' + kinds.length + (kinds.length === 1 ? ' creature, ' : ' creatures, ') + names(L.things).length + (names(L.things).length === 1 ? ' thing, ' : ' things, ') + L.pieces.length + (L.pieces.length === 1 ? ' piece' : ' pieces'));
     if (L.faults.length) { say(L.faults.length + (L.faults.length === 1 ? ' thing' : ' things') + ' it could not read, and plays without:'); L.faults.slice(0, 40).forEach(function (f) { say('  ' + f); }); } else say('Every line read.');
     if (err) say('It broke while a map was being made: ' + err);
     say(ok === n ? n + ' maps made, and every one can be walked end to end' + (first < n ? ' (' + (n - first) + ' of them on a second try or later)' : '') + '.' : (n - ok) + ' of ' + n + ' maps cannot be walked end to end:');
@@ -893,6 +897,7 @@ var Levels = (function (D, World) {
     var self = this, hs = this.heroes.filter(function (h) { return !h.dead && !h.out; }), near = function (x, y, R) { for (var i = 0; i < hs.length; i++) if (Math.abs(hs[i].x - x) < 18 + R && Math.abs(hs[i].y - y) < 18 + R) return true; return false; };
     out = out.filter(function (s) { return near(s.x, s.y, s.R); });
     (this.dz.glows || []).forEach(function (g, i) { if (near(g[0], g[1], 4)) out.push({ x: g[0] + 0.5, y: g[1] + 0.5, R: 3.3 * self.flick(g[0] * 3 + i, 0.05), I: 0.6, k: 'glow', c: self.level.look.glow }); });
+    (this.dz.ways || []).forEach(function (g, i) { var n = LV.wayNames(self, g[0], g[1]); if (n.length && near(g[0], g[1], 4)) out.push({ x: g[0] + 0.5, y: g[1] + 0.5, R: 3.4 * self.flick(g[0] * 3 + i, 0.05), I: 0.92, k: 'glow', c: LV.hue(n[0]) }); });
     this.foes.forEach(function (f) { var K = own(f); if (K && K.tr.glows && !f.dead && !f.hid && near(f.x, f.y, 4)) out.push({ x: f.x, y: f.y, R: K.tr.glows.R * self.flick(f.r * 90, 0.08), I: 0.62, k: 'glow', c: K.tr.glows.c }); });
     return out;
   };
@@ -969,13 +974,18 @@ var Levels = (function (D, World) {
   P.interact = function (h, t) {
     var x = t.x, y = t.y, L = this.level, ch = t.o === 'tile' ? this.ch(x, y) : '', T = t.o === 'tile' ? this.tile(x, y) : {}, n = this.ev.length, self = this;
     if (ch === '<' || ch === '>') {   // the stairs: out with what one carries, or on to the level that stands there
-      var here = L ? L.name : LV.KEEP, on = LV.leads(here, ch === '<' ? 'up' : 'down'), opts = on.map(function (n2) { return { k: 'to:' + n2, label: (ch === '<' ? 'Up: ' : 'Down: ') + LV.titleOf(n2) }; });
+      var here = L ? L.name : LV.KEEP, on = this.cup ? [] : LV.leads(here, ch === '<' ? 'up' : 'down'), opts = on.map(function (n2) { return { k: 'to:' + n2, label: (ch === '<' ? 'Up: ' : 'Down: ') + LV.titleOf(n2) }; });
       if (ch === '<') { was.interact.call(this, h, t); var e = this.ev[this.ev.length - 1]; if (e && e.kind === 'leave') { e.x = x; e.y = y; if (L && L.words.home) e.opts[0].label = L.words.home + ', with what we carry'; e.opts = [e.opts[0]].concat(opts, e.opts.slice(1)); if (L && L.sky) e.title = 'The way home'; } return; }
-      if (!on.length) { this.msg('The stairs go down, and stop. The level below is not dug yet.'); return; }
+      if (!on.length) { this.msg(this.cup ? 'Not in a cup: only what you carry out by the way you came counts.' : 'The stairs go down, and stop. The level below is not dug yet.'); return; }
       this.ev.push({ t: 'choose', kind: 'stair', hero: h.id, x: x, y: y, title: 'The stairs go down', opts: opts.concat([{ k: 'stay', label: 'Not yet' }]) });
       return;
     }
     if (!L) return was.interact.call(this, h, t);
+    if (ch === 'O') {   // a doorstone: the place behind it, or, at the last of the ring, all those there is no stone of their own for
+      var to = this.cup ? [] : LV.wayNames(this, x, y); if (!to.length) { this.msg(this.cup ? 'Not in a cup: only what you carry out by the way you came counts.' : 'This doorstone is dark. Nobody has made a place for it yet.'); return; }
+      this.ev.push({ t: 'choose', kind: 'way', hero: h.id, x: x, y: y, to: to, title: to.length === 1 ? LV.titleOf(to[0]) : 'More places', opts: to.map(function (n2) { return { k: 'to:' + n2, label: to.length === 1 ? 'Go in' : LV.titleOf(n2) }; }) });
+      return;
+    }
     if (T.wheel) { if (T.turned) { this.msg('It is turned as far as it goes.'); return; } h.act = { k: 'busy', t: 0, dur: 1.4, what: 'wheel', x: x, y: y }; this.snd('grapple', x + 0.5, y + 0.5); return; }
     if (T.deep) { this.msg(T.drains && L.words.deep ? L.words.deep : 'Deep water.'); return; }
     if (ch === '^') {   // whoever is shut in behind a gate finds the chain on that side, so nobody waits for good on a friend who has gone
@@ -1319,12 +1329,39 @@ var Levels = (function (D, World) {
 
   /* ---------- one level to the next ---------- */
   LV.titleOf = function (n) { return n === LV.KEEP ? 'The Sunken Keep' : LV.LEVELS[n] ? LV.LEVELS[n].title : n; };
+  /* WHERE A LEVEL IS FOUND: in the game, never on its front (David, 24 Dec 2026: 'levels should only be accessible within the game --
+     starting with keep and then the different levels are found at the steps … other cartridges can be found at a location where
+     there are different steps or portals'). Delve's own stand on the keep's stairs, above it and below, and nobody else's do:
+     LV.DELVE names them, from levels:delve. Whatever another maker has put there (LV.AT, from levels:delve:open) is found at the
+     DOORSTONES, the ring of ways that stands in one of Delve's own, the moor; and a maker's own levels stand on one another's
+     stairs as Delve's do. So a stair never leads from one maker's place into another's, and there is one place to look */
+  LV.DELVE = ['moor', 'undercroft']; LV.AT = [];
+  var ours = LV.ours = function (n) { return n === LV.KEEP || LV.DELVE.indexOf(n) >= 0; };
+  /* two levels of one place: both Delve's own, or both by the same hand (their by lines), so nobody hangs a level on another's stair */
+  function oneHand(a, b) { if (ours(a) || ours(b)) return ours(a) && ours(b); var A = (LV.LEVELS[a] || {}).by || [], B = (LV.LEVELS[b] || {}).by || []; return A.length || B.length ? A.some(function (h) { return B.indexOf(h) >= 0; }) : true; }
+  LV.rootOf = function (n) {   // the level of a maker's own that the doorstone opens on: what the rest of theirs stands on
+    var seen = {}; while (!ours(n) && LV.LEVELS[n] && LV.LEVELS[n].stands && !seen[n]) { seen[n] = 1; var o = LV.LEVELS[n].stands.of; if (!LV.LEVELS[o] || !oneHand(n, o)) break; n = o; } return n;
+  };
+  LV.others = function () { return LV.AT.filter(function (n) { return !!LV.LEVELS[n] && !ours(n) && LV.rootOf(n) === n; }); };
+  LV.ring = function () { for (var i = 0; i < LV.DELVE.length; i++) { var L = LV.LEVELS[LV.DELVE[i]]; if (L && L.pieces.some(function (P) { return P.rows.join('').indexOf('O') >= 0; })) return L.name; } return ''; };
+  LV.wayNames = function (w, x, y) {   // the places behind one doorstone: one, or, behind the last, all that are left
+    var W = (w.dz && w.dz.ways) || [], at = -1; if (!W.length || !w.level || LV.ring() !== w.level.name) return []; for (var i = 0; i < W.length; i++) if (W[i][0] === x && W[i][1] === y) at = i;
+    var all = LV.others(); return at < 0 ? [] : at === W.length - 1 && all.length > W.length ? all.slice(at) : all.slice(at, at + 1);
+  };
+  LV.hue = function (n) { var L = LV.LEVELS[n], k = L && L.look; return !k ? '#cfd8dc' : k.glow !== '#8fe8d0' ? k.glow : L.made.maker === 'halls' ? k.floor : L.made.maker === 'caves' ? k.earth : k.ground; };
   LV.leads = function (from, way2) {   // the levels a stair leads to: a cartridge says where it stands, 'above keep', and the keep need not know
-    var out = [], L = LV.LEVELS[from], names = Object.keys(LV.LEVELS);
-    if (L && L.stands && L.stands.side === (way2 === 'down' ? 'above' : 'below') && (L.stands.of === LV.KEEP || LV.LEVELS[L.stands.of])) out.push(L.stands.of);
-    names.forEach(function (n) { var S = LV.LEVELS[n].stands; if (n !== from && S && S.of === from && S.side === (way2 === 'down' ? 'below' : 'above') && out.indexOf(n) < 0) out.push(n); });
+    if (way2 === 'way') return from === LV.ring() ? LV.others() : [];
+    var out = [], L = LV.LEVELS[from], names = Object.keys(LV.LEVELS), side = way2 === 'down' ? 'below' : 'above', over = way2 === 'down' ? 'above' : 'below';
+    if (L && L.stands && L.stands.side === over && (L.stands.of === LV.KEEP || LV.LEVELS[L.stands.of]) && oneHand(from, L.stands.of)) out.push(L.stands.of);
+    names.forEach(function (n) { var S = LV.LEVELS[n].stands; if (n !== from && S && S.of === from && S.side === side && oneHand(n, from) && out.indexOf(n) < 0) out.push(n); });
+    if (way2 === 'up' && LV.ring() && LV.others().indexOf(from) >= 0) out.push(LV.ring());   // back out by the doorstone one came in by
     return out;
   };
+  /* many torches close together warm what they touch no more than two or three would, or a crowd on pale stone is burnt white (24 Dec 2026) */
+  LV.crowd = function (ls, i) { var L = ls[i], n = 0; for (var j = 0; j < ls.length; j++) if (j !== i && ls[j].k !== 'night' && ls[j].k !== 'cone') { var d = Math.hypot(ls[j].x - L.x, ls[j].y - L.y); if (d < 5) n += 1 - d / 5; } return 1 / (1 + 0.85 * Math.max(0, n - 1)); };
+  /* where one comes out, having gone on by a stair or a doorstone: from above at the way in, from below at the way down, and back
+     from somebody else's place at the doorstone it stands behind */
+  LV.comesOut = function (from, to, end) { return end !== 'up' ? 'up' : to === LV.ring() && !ours(from) ? 'way:' + from : 'down'; };
   /* a world of this level: the keep as keel made it, or a cartridge's map for this seed (or this place in the endless level) */
   LV.world = function (name, o) {
     o = o || {}; if (name === LV.KEEP || !LV.LEVELS[name]) return new World({ party: o.party, seed: o.seed, dungeon: LV.KEEP });
@@ -1334,7 +1371,7 @@ var Levels = (function (D, World) {
   LV.nameOf = function (w) { return w && w.level ? w.level.name : LV.KEEP; };
   /* somewhere free to stand by a stair: 'up' is the way in from above ('<'), 'down' the way in from below ('>') */
   LV.by = function (w, end) {
-    var at = w.find(end === 'down' ? '>' : '<') || [Math.floor(w.dz.start[0][0]), Math.floor(w.dz.start[0][1])], q = [[at[0], at[1]]], seen = {}, out = []; seen[at] = 1;
+    var W = (w.dz && w.dz.ways) || [], m = /^way:?(.*)$/.exec(end || ''), one = m && (W.filter(function (g) { return LV.wayNames(w, g[0], g[1]).indexOf(m[1]) >= 0; })[0] || W[0]), at = one || w.find(end === 'down' ? '>' : '<') || [Math.floor(w.dz.start[0][0]), Math.floor(w.dz.start[0][1])], q = [[at[0], at[1]]], seen = {}, out = []; seen[at] = 1;
     for (var i = 0; i < q.length && out.length < 40; i++) [[0, 1], [1, 0], [-1, 0], [0, -1]].forEach(function (d) { var x = q[i][0] + d[0], y = q[i][1] + d[1], k = x + ',' + y; if (seen[k] || Math.abs(x - at[0]) > 5 || Math.abs(y - at[1]) > 5) return; seen[k] = 1; if (w.solidAt(x, y, 'hero')) return; q.push([x, y]); var T = w.tile(x, y); if (!T.stairs && !T.door && !T.wet) out.push([x + 0.5, y + 0.5]); });
     return out.length ? out : [[at[0] + 0.5, at[1] + 0.5]];
   };
@@ -1649,6 +1686,14 @@ if (typeof View !== 'undefined') (function (D, View, LV) {
     odd.forEach(function (m) { if (!w.explored[Math.floor(m.y) * w.W + Math.floor(m.x)]) return; for (var i = 0; i < (m.k === 'ash' ? 5 : 9); i++) { var a = i * 2.4 + m.a, q = m.r * (0.3 + (i % 3) * 0.4); if (m.k === 'ash') ctx.fillStyle = 'rgba(168,255,216,0.3)'; else ctx.fillStyle = lit(k.stone, (i % 3) * 0.14 - 0.3); oval(ctx, m.x + Math.cos(a) * q, m.y + Math.sin(a) * q, m.k === 'ash' ? 0.05 : 0.13 + (i % 2) * 0.08, m.k === 'ash' ? 0.04 : 0.11 + (i % 2) * 0.05, a); ctx.fill(); } });
     if (sky) fires.forEach(function (f, i) { ctx.fillStyle = 'rgba(0,0,0,0.4)'; oval(ctx, f.x, f.y + 0.06, 0.42, 0.34); ctx.fill(); for (var j = 0; j < 9; j++) { var a = j * TAU / 9; ctx.fillStyle = j % 2 ? '#6c6a64' : '#7f7c74'; oval(ctx, f.x + Math.cos(a) * 0.38, f.y + Math.sin(a) * 0.32, 0.09, 0.075); ctx.fill(); } ctx.strokeStyle = '#4a3220'; ctx.lineWidth = 0.09; for (j = 0; j < 3; j++) { var c = j * 1.05 + 0.3; ctx.beginPath(); ctx.moveTo(f.x - Math.cos(c) * 0.24, f.y - Math.sin(c) * 0.2); ctx.lineTo(f.x + Math.cos(c) * 0.24, f.y + Math.sin(c) * 0.2); ctx.stroke(); } self.flame(ctx, f.x - 0.09, f.y, 0.24, i * 3); self.flame(ctx, f.x + 0.1, f.y + 0.05, 0.2, i * 3 + 1); self.flame(ctx, f.x, f.y - 0.06, 0.28, i * 3 + 2); });
     (w.dz.glows || []).forEach(function (g, i) { if (!w.explored[g[1] * w.W + g[0]]) return; for (var j = 0; j < 4; j++) { var gx = g[0] + 0.28 + spot(g[0], g[1], j) * 0.5, gy = g[1] + 0.3 + spot(g[0], g[1], j + 9) * 0.45, q = 0.07 + spot(g[0], g[1], j + 20) * 0.08; ctx.fillStyle = lit(k.glow, -0.55); ctx.fillRect(gx - 0.015, gy, 0.03, q * 1.4); ctx.fillStyle = lit(k.glow, 0.1, 0.75 + 0.2 * Math.sin(t * 2 + i + j)); oval(ctx, gx, gy, q, q * 0.75); ctx.fill(); } });
+    (w.dz.ways || []).forEach(function (g, i) {   // the doorstones: two uprights and a lintel, and between them the colours of the place beyond
+      if (!w.explored[g[1] * w.W + g[0]]) return; var X = g[0] + 0.5, Y = g[1] + 0.5, n = LV.wayNames(w, g[0], g[1]), c = n.length && !w.cup ? LV.hue(n[0]) : '', q, a, j;
+      ctx.fillStyle = 'rgba(0,0,0,0.34)'; oval(ctx, X + 0.08, Y + 0.12, 0.78, 0.5); ctx.fill();
+      if (c) { q = ctx.createRadialGradient(X, Y, 0.05, X, Y, 1.25); q.addColorStop(0, lit(c, 1.1, 0.95)); q.addColorStop(0.35, lit(c, 0.6, 0.6)); q.addColorStop(1, lit(c, 0.4, 0)); ctx.fillStyle = q; oval(ctx, X, Y, 1.25, 1.1); ctx.fill(); for (j = 0; j < 5; j++) { a = (t * 0.35 + j / 5 + i * 0.13) % 1; ctx.fillStyle = lit(c, 1.3, Math.sin(a * Math.PI) * 0.8); oval(ctx, X + Math.sin(j * 2.4 + t * 0.7) * 0.3, Y + 0.34 - a * 0.8, 0.045, 0.045); ctx.fill(); } }
+      else { ctx.fillStyle = 'rgba(8,10,12,0.5)'; oval(ctx, X, Y, 0.34, 0.36); ctx.fill(); }
+      [-0.56, 0.56].forEach(function (o, z) { ctx.fillStyle = lit(k.stone, -0.42); oval(ctx, X + o + 0.03, Y + 0.04, 0.2, 0.3); ctx.fill(); ctx.fillStyle = lit(k.stone, z ? 0 : 0.14); oval(ctx, X + o, Y - 0.02, 0.17, 0.26); ctx.fill(); });
+      ctx.save(); ctx.translate(X, Y - 0.42); ctx.rotate((spot(g[0], g[1], 6) - 0.5) * 0.12); ctx.fillStyle = lit(k.stone, -0.36); ctx.fillRect(-0.78, -0.12, 1.56, 0.32); ctx.fillStyle = lit(k.stone, 0.2); ctx.fillRect(-0.76, -0.15, 1.52, 0.24); ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 0.02; ctx.strokeRect(-0.76, -0.15, 1.52, 0.24); ctx.restore();
+    });
     // a stone that is not a stone, and a ripple that is not the wind
     w.foes.forEach(function (f) {
       if (f.dead || !f.hid) return; var K = own(f); if (!K) return;
@@ -1693,7 +1738,7 @@ if (typeof View !== 'undefined') (function (D, View, LV) {
     for (i = 0; i < high.length; i++) this.drawFoe(ctx, w, high[i]);
     var day = sky ? Math.max(0, (hour.look - 0.3) / 0.7) : 0;
     ctx.globalCompositeOperation = 'lighter';
-    for (i = 0; i < light.length; i++) { var L = light[i]; if (L.k === 'night' || L.k === 'cone') continue; var g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.R * 0.85), warm = L.c ? rgb(L.c).join(',') : L.k === 'lantern' ? '255,200,120' : '255,140,50', am = 0.12 * L.I * (1 - day * 0.75); g.addColorStop(0, 'rgba(' + warm + ',' + am + ')'); g.addColorStop(1, 'rgba(' + warm + ',0)'); ctx.fillStyle = g; this.poly(ctx, L.pts); ctx.fill(); }
+    for (i = 0; i < light.length; i++) { var L = light[i]; if (L.k === 'night' || L.k === 'cone') continue; var g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.R * 0.85), warm = L.c ? rgb(L.c).join(',') : L.k === 'lantern' ? '255,200,120' : '255,140,50', am = 0.12 * L.I * (1 - day * 0.75) * LV.crowd(light, i); g.addColorStop(0, 'rgba(' + warm + ',' + am + ')'); g.addColorStop(1, 'rgba(' + warm + ',0)'); ctx.fillStyle = g; this.poly(ctx, L.pts); ctx.fill(); }
     ctx.globalCompositeOperation = 'source-over'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (sky && hour.k !== 'day') { var n = 1 - day, warmth = Math.sin(Math.min(1, Math.max(0, day)) * Math.PI); ctx.fillStyle = 'rgba(16,28,66,' + (0.34 * n) + ')'; ctx.fillRect(0, 0, this.w, this.h); ctx.fillStyle = (hour.k === 'dawn' ? 'rgba(255,190,150,' : 'rgba(255,120,50,') + (0.12 * warmth) + ')'; ctx.fillRect(0, 0, this.w, this.h); }
     this.drawMask(w, light, ox, oy, hour, mist, inside ? null : known);
@@ -1749,7 +1794,13 @@ if (typeof View !== 'undefined') (function (D, View, LV) {
       if ((a.k === 'stoop' || a.k === 'heave') && a.x != null) { ctx.strokeStyle = line; ctx.lineWidth = 0.045; var q = a.k === 'stoop' ? 0.55 : 1; oval(ctx, a.x, a.y, q * (1.5 - 0.5 * p), q * (1.5 - 0.5 * p)); ctx.stroke(); ctx.fillStyle = red; oval(ctx, a.x, a.y, q, q); ctx.fill(); }
     });
   };
-  V.drawText = function (ctx, w) { if (!w.level) return was.drawText.call(this, ctx, w); var put = []; w.foes.forEach(function (f) { if (!f.dead && f.hid) { f.dead = true; put.push(f); } }); try { was.drawText.call(this, ctx, w); } finally { put.forEach(function (f) { f.dead = false; }); } };
+  V.drawText = function (ctx, w) {
+    if (!w.level) return was.drawText.call(this, ctx, w); var put = [], self = this, z = this.cam.z, me2 = w.hero(w.sel);
+    if (z > 17 && !w.cup) (w.dz.ways || []).forEach(function (g) {
+      if (!w.explored[g[1] * w.W + g[0]] || (me2 && Math.hypot(me2.x - g[0] - 0.5, me2.y - g[1] - 0.5) > 11)) return; var n = LV.wayNames(w, g[0], g[1]); if (!n.length) return;
+      var s = self.toScreen(g[0] + 0.5, g[1] - 0.42), said = n.length > 1 ? 'More places' : LV.titleOf(n[0]); ctx.font = '600 13px Georgia, "Times New Roman", serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineWidth = 3.5; ctx.strokeText(said, s.x, s.y); ctx.fillStyle = '#f3ead6'; ctx.fillText(said, s.x, s.y);
+    });
+    w.foes.forEach(function (f) { if (!f.dead && f.hid) { f.dead = true; put.push(f); } }); try { was.drawText.call(this, ctx, w); } finally { put.forEach(function (f) { f.dead = false; }); } };
 })(DATA, View, Levels);
 
 /* ======================================================================================================

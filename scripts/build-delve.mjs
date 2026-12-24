@@ -33,16 +33,22 @@
  *   (12) the menu across phones: no restart, and its last line ends the delve (the host) or leaves it (anyone else);
  *   (13) levels (lane delve-levels.1, 24 Dec 2026, at David's 'different levels and different kind of potentially
  *       cartridges'): scripts/delve-levels.js after keel's sound and before his ui, the engine that reads a level's cartridge
- *       and plays it; scripts/delve-front.js inside his ui, the choice of level and the stairs between them, the cartridges
- *       of scripts/delve-cartridges/ built in as the copies that stand until the beach's own answer; and the few lines of
- *       his that a level needs: a way's cost by its ground, his sound table open to more sounds, a new delve and the
- *       title's view given their level, its words said in place of the keep's, the stairs' choice, a wider view of open
- *       land, a level's draughts said in their own words, and a creature's words kept whole on the screen when it stands
- *       near the edge of it;
+ *       and plays it; scripts/delve-front.js inside his ui, the stairs between levels and the doorstones on the moor, where
+ *       what other people have made is found (Delve itself always starts at the keep, at David's 'levels should only be
+ *       accessible within the game'), the cartridges of scripts/delve-cartridges/ built in as the copies that stand until
+ *       the beach's own answer; and the few lines of his that a level needs: a way's cost by its ground, his sound table
+ *       open to more sounds, a new delve and the title's view given their level, its words said in place of the keep's,
+ *       the stairs' choice, a wider view of open land, a level's draughts said in their own words, and a creature's
+ *       words kept whole on the screen when it stands near the edge of it; and a crowd's torches together no brighter
+ *       than a few;
  *   (14) scripts/delve-together.js inside the page's own script, after everything it drives is made and before the
  *       page first draws: the site's lobby, a character each and up to twelve in a keep (lane delve-patches.1, 22 Dec
  *       2026: whoever arrives coming down the stair, the host handed on; 23 Dec 2026: the world an endless level of
- *       keeps joined by doors, behind the ticket), the host's world out and everyone's orders in.
+ *       keeps joined by doors, behind the ticket), the host's world out and everyone's orders in;
+ *   (15) cups (lane delve-levels.1, 24 Dec 2026, at David's 'clean cups where people pay to play and end up with
+ *       rewards'): the site's cup (/games/cup.js, its race cup) with the other tags, held in any one level, driven from
+ *       scripts/delve-together.js; and in a cup nothing of keel's is rolled: a blow does its middle damage, a search
+ *       finds, a stuck door gives at the third push and an arrow that strikes a wall can be picked up.
  * Prints each file's sha256; nothing is written unless every change applies once. */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
@@ -57,11 +63,12 @@ const PLUG = 'https://beach.happyseaurchin.com/button/game.js';
 const ROOM = 'https://beach.happyseaurchin.com/button/room.js';   // the room plug: phones introduced, then phone to phone
 const LOBBY = '/games/lobby.js';   // online, invite, play (games-lobby-js.md), loaded as /games/world.js is
 const CROSSING = '/games/crossing.js';   // the world's places, its register and the hand at a door (games-crossing-js.md)
+const CUPJS = '/games/cup.js';
 const GAME = 'delve', LANE = 'delve.1';
 const WORD = 'Please upload this game to the beach … put it on arcade, and then can you plug it into the beach so that it\'s multiplayer is enabled';
 const META = {
   title: 'Delve', sha: 'bcc089c8f8772fee1d280c4047b9634da2788cfa1496a2f55064220cb67039f8', bytes: 186593,
-  what: 'Delve: a torch, a small party, and four places to go, joined by their stairs: the Sunken Keep, the open moor above it, the flooded undercroft below and the Fungal Deep under that. Drag a fighter, a rogue and a mage; strike, parry and flick; fill your packs and come home with what you carry. Alone, with friends, or in the world, where each level goes on without end, a character each on your own phones, up to twelve in a place. Anyone can make a level. happyseaurchin\'s game, built by keel.'
+  what: 'Delve: a torch, a small party and the Sunken Keep, with a stair up to an open moor and a stair down to flooded halls and a cavern of mushrooms; and on the moor a ring of doorstones, each leading to a place somebody else has made. Drag a fighter, a rogue and a mage; strike, parry and flick; fill your packs and come home with what you carry. Alone, with friends, in the world, where every place goes on without end, or in a cup, where everyone who entered goes in together and whoever carries out the most gold wins; a character each on your own phones, up to twelve in a place. Anyone can make a place. happyseaurchin\'s game, built by keel.'
 };
 
 const args = process.argv.slice(2);
@@ -95,6 +102,7 @@ const TAGS = `<script src="${VOICE}"></script>
 <script src="${ROOM}" data-game="${GAME}"></script>
 <script src="${LOBBY}"></script>
 <script src="${CROSSING}"></script>
+<script src="${CUPJS}"></script>
 `;
 const NOTE = '   /* across phones (lane delve.1) */';
 const CHANGES = [
@@ -180,6 +188,21 @@ const CHANGES = [
   ['open land seen from further off, by wheel',
     '    view.cam.z = Math.max(20, Math.min(72, view.cam.z * (e.deltaY > 0 ? 0.9 : 1.1)));',
     '    view.cam.z = Math.max(LEVEL.small(Levels.nameOf(world)), Math.min(72, view.cam.z * (e.deltaY > 0 ? 0.9 : 1.1)));'],
+  ['in a cup no blow is rolled: each does its middle damage, so nobody wins one by luck',
+    '    var dmg = w.dmg[0] + Math.floor(R() * (w.dmg[1] - w.dmg[0] + 1));',
+    '    var dmg = this.cup ? (w.dmg[0] + w.dmg[1]) / 2 : w.dmg[0] + Math.floor(R() * (w.dmg[1] - w.dmg[0] + 1));   /* no dice in a cup (lane delve-levels.1) */'],
+  ['nor is a search: what is hidden is found',
+    "if (found && (h.cls === 'rogue' || this.rand() < 0.6)) {",
+    "if (found && (h.cls === 'rogue' || this.cup || this.rand() < 0.6)) {   /* (lane delve-levels.1) */"],
+  ['nor a stuck door: it gives at the third push',
+    '      if (this.rand() < 0.22 + a.tries * 0.12) {',
+    '      if (this.cup ? a.tries >= 2 : this.rand() < 0.22 + a.tries * 0.12) {   /* (lane delve-levels.1) */'],
+  ['nor an arrow: every one that strikes a wall can be picked up',
+    "          if (s.k === 'arrow' && self.rand() < 0.65) {",
+    "          if (s.k === 'arrow' && (self.cup || self.rand() < 0.65)) {   /* (lane delve-levels.1) */"],
+  ['a crowd\'s torches no brighter than a few, so nobody in it is burnt white',
+    "      g.addColorStop(0, 'rgba(' + warm + ',' + (0.11 * L.I) + ')'); g.addColorStop(1, 'rgba(' + warm + ',0)');",
+    "      g.addColorStop(0, 'rgba(' + warm + ',' + (0.11 * L.I * Levels.crowd(light, i)) + ')'); g.addColorStop(1, 'rgba(' + warm + ',0)');   /* (lane delve-levels.1) */"],
   ['a creature\'s words kept whole on the screen, however near its edge the creature is',
     '      var y = s.y - 10 - p * 22 - o.off;\n      ctx.strokeStyle = \'rgba(0,0,0,0.85)\'; ctx.lineWidth = 3.5; ctx.strokeText(o.s, s.x, y);\n      ctx.fillStyle = o.c; ctx.fillText(o.s, s.x, y);',
     '      var y = s.y - 10 - p * 22 - o.off, most = self.w - 16, half = Math.min(most, ctx.measureText(o.s).width) / 2 + 8;\n      if (s.x > 0 && s.x < self.w) s.x = Math.max(half, Math.min(self.w - half, s.x));   /* whole on the screen (lane delve-levels.1) */\n      ctx.strokeStyle = \'rgba(0,0,0,0.85)\'; ctx.lineWidth = 3.5; ctx.strokeText(o.s, s.x, y, most);\n      ctx.fillStyle = o.c; ctx.fillText(o.s, s.x, y, most);'],

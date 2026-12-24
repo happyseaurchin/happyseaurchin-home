@@ -13,6 +13,8 @@
  * draw; the keeper's '<name> · off' calling any cup off.
  * And the tickets (10 Dec 2026, lane delve.1): an entry in pounds (the first cups' credits read the same), and the cup
  * ticket a made cup's terms name as spent, carried into the list so the next cup asks another.
+ * And what is won, in points (24 Dec 2026, lane delve-levels.1, at David's 'it's not really money … It's points'): a hundred a
+ * player whatever the entry costs, by the weightings' four symbols, in whole ones that add up exactly, in both kinds of cup.
  * The rules in full stand on the beach, spine:cup (https://happyseaurchin.com/text/cup). */
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -252,6 +254,23 @@ console.log('\nA RACE CUP: EVERY RIDER IN ONE RACE, HEATS PAST ITS SIZE, PRIZES 
   const set30 = C.settle(RT, H), W30 = C.winnings(RT, 30);
   check('thirty riders pay eight places, but six rode the race: all six are paid, the prizes adding up to £21', W30.paid === 8 && set30 && set30.paid === 6 && Math.abs(sum(set30.prize) - 21) < 1e-9 && H.place === 3 && H.champion.name === 'R9', set30 && JSON.stringify(set30.prize));
   check('the winner\'s prize shown before the race is never more than the one settled when fewer ride', W30.at(1) <= set30.prize.r9 + 1e-9, W30.at(1).toFixed(2) + ' ≤ ' + set30.prize.r9.toFixed(2));
+}
+
+console.log('\nWHAT IS WON IS POINTS: a hundred a player, whatever the entry costs');
+{
+  const race = (entry) => C.parseTerms('mine · Mine Cup · final 2026-12-26T21:00:00Z · race of up to 12 riders · on saltmine short · 1 a side · 5 min matches · every 15 min · ' + entry + ' · weights 70 15 10 5');
+  const total = (o) => Object.values(o).reduce((a, b) => a + b, 0), ints = (o) => Object.values(o).every((v) => Number.isInteger(v));
+  const six = ['entry £2 a player', 'entry £10 a player', 'entry £0 a player'].map((e) => C.winnings(C.inPoints(race(e)), 6));
+  check('six in, at £2, at £10 or free: 420 stars, 90 hearts, 60 diamonds, 30 waves', six.every((W) => W.columns.players === 420 && W.columns.bringers === 90 && W.columns.makers === 60 && W.columns.beach === 30));
+  check('the winner 210, twice the second, and more as more enter, while the same places have stars', six[0].at(1) === 210 && six[0].at(2) === 105 && [5, 7, 8, 9, 12].every((n, i, a) => !i || C.winnings(C.inPoints(race('entry £2 a player')), n).at(1) > C.winnings(C.inPoints(race('entry £2 a player')), a[i - 1]).at(1)));
+  const RT2 = race('entry £2 a player'), names = ['Ann', 'Bob', 'Cat', 'Dan', 'Eve', 'Fay'], at = Date.parse('2026-12-26T12:00:00Z'), lines = names.map((n, i) => ({ kind: 'team', team: n.toLowerCase(), teamName: n, name: n, at: at + i * MIN, slot: String(i) }));
+  lines.push({ kind: 'result', match: 'mine-r1m1', team: 'cat', detail: 'cat ann eve bob fay', at: RT2.final + 5 * MIN, slot: '9' });
+  const SR = C.fold(RT2, lines, 'Ann', RT2.final + 6 * MIN), set = C.settle(C.inPoints(RT2), SR), w = C.whole(set.prize, set.players);
+  check('whole stars that add up exactly: 210, 105, 53 and 52', ints(w) && total(w) === 420 && w.cat === 210 && w.ann === 105 && w.eve === 53 && w.bob === 52 && !w.fay, JSON.stringify(w));
+  check('and the terms keep what the entry costs', RT2.entry === 2 && C.inPoints(RT2) !== RT2);
+  const K = C.winnings(C.inPoints(T), 16); check('sixteen teams of two: 3,200 points, the winners 931 stars, the finalists 524', K.pot === 3200 && Math.round(2 * K.u) === 931 && Math.round((1 + 1 / 8) * K.u) === 524, (2 * K.u).toFixed(1) + ' ' + ((1 + 1 / 8) * K.u).toFixed(1));
+  let bad = 0; for (let i = 0; i < 400; i++) { const n = 1 + (i * 7) % 60, o = {}; let left = 70 * n; for (let k = 0; k < 1 + (i * 13) % 17; k++) { const v = left * (((i * 31 + k * 17) % 97) / 97); o['t' + k] = v; left -= v; } const sum1 = Object.values(o).reduce((a, b) => a + b, 0), q = C.whole(o, sum1); if (!ints(q) || total(q) !== Math.round(sum1) || Object.keys(o).some((k) => Math.abs(q[k] - o[k]) >= 1 + 1e-6)) bad++; }
+  check('four hundred other ways of sharing: whole, exact, and never one away from its true part', !bad, bad ? bad + ' wrong' : '');
 }
 
 console.log('\n' + (failed ? failed + ' of ' + (passed + failed) + ' checks failed' : passed + ' checks pass') + '\n');
