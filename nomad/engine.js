@@ -509,9 +509,9 @@
       return { only: mineOf ? mineOf._ : '', numbers: mineOf ? mineOf['2'] || '' : '', next };
     }
     /** THE TELLING: the moment as my character lived it, kept as their own story. With no mind, the record's own words stand. */
-    async function tell(entry, slot, place, only, on) {
+    async function tell(entry, slot, place, only, on, plainly) {
       const seen = face(entry), moment = only ? `${seen}\nOnly you: ${only}` : seen;
-      let text = moment.replace('\nOnly you: ', '\n\n');
+      let text = plainly || moment.replace('\nOnly you: ', '\n\n');
       if (tells()) {
         const known = flat(`${moment} ${face(me.sheet)}`);
         text = await ask('11', { place, t: entry['2'] || me.t, moment }, (x) => { const made = quotes(x).find((q) => !known.includes(flat(q).slice(0, 30))); return made ? `nobody said “${made}”` : ''; }, on).catch((e) => { hear('fault', { where: 'telling', error: e }); return text; });
@@ -542,9 +542,10 @@
     /** What a newcomer sees before anything happens; or, for one who stood by, what happened meanwhile. */
     async function look(a, on) {
       const about = (await lines(me.place, 0)).filter((l) => l.who !== me.name).map((l) => `${l.who}: ${l.text}`), here = (await chain(me.place)).pop();
-      if (!tells()) return [here.face, await stands(me.place), ...(a.since || [])].filter(Boolean).join('\n\n');
+      const plainly = [here.face, await stands(me.place), ...(a.since || [])].filter(Boolean).join('\n\n');
+      if (!tells()) return plainly;
       const words = a.since ? [face(at(law, '115')), ...a.since] : [face(at(law, '114')).replace('{from}', a.came ? 'from ' + a.came : 'off the road'), ...about];
-      return tell({ _: words.join('\n'), 2: me.t }, a.slot, me.place, '', on);
+      return tell({ _: words.join('\n'), 2: me.t }, a.slot, me.place, '', on, plainly);
     }
     /** THE CARVER: a holding's ground written once, and from then on standing for everyone. */
     async function carve(w) {

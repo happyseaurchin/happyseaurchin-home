@@ -175,6 +175,12 @@ head('a line that lands while somebody is weaving is nobody\'s lost word');
   const r = await A.weave(); await r.kept; is('it was not woven', Object.values(r.entry['5']).map((x) => x['1']), ['Ada']); is('and it still stands for the next moment', (await A.lines('1110-11', 0)).filter((l) => l.kind === 'character').map((l) => l.who + ': ' + l.text), ['Bram: Bram shouts.']);
 }
 
+head('a mind that fails a newcomer shows them the place in its own words, never its instructions');
+{
+  const { w, law } = toy(), m = minds({ 15: 'STANDS still' }); m.ask = async (f) => { if (f.call === '11') throw new Error('gone'); return 'STANDS still'; }; const A = table(w, law, m); await A.be('Ada', 'k', { sheet: { _: 'a', 3: { _: 'Broad' } } });
+  is('the yard, as it is written', await A.look(await A.enter('1110-11')), 'The yard — cobbles, a cart with no wheel.');
+}
+
 head('ground nobody has written is written once, from the lines above it');
 {
   const { w, law } = toy(), m = minds({ 21: '0 | Black posts in slack water. | The ferryman, Orl, has not been seen since the frost.\n1 | The landing | \n11 | The top of the steps. | A rope still wet.\n12 | The net loft. | Orl is in it.', 15: 'STANDS still' }), A = table(w, law, m);
