@@ -1,8 +1,10 @@
 # Pscale and Hyperbolic Geometry: Fractal Realization and Trajectory Classes
 
-**Status:** Extension of `65-pscale-hyperbolic-geometry.md` and `66-hyperbolic-bsp-calculus.md`; complements `67-hyperbolic-trajectory.md`. Adds the specific identification of pscale depth with the Farey/Stern–Brocot structure, the continued-fraction reading of depth, the externally-observable trajectory diagnostic, and the third (dynamical) geometric realization that complements the 1D and 2D-hyperbolic readings.
+**Status:** Extension of `65-pscale-hyperbolic-geometry.md` and `66-hyperbolic-bsp-calculus.md`; complements `67-hyperbolic-trajectory.md`. Sets pscale depth beside the Farey/Stern–Brocot structure and adds the continued-fraction reading of depth, the externally-observable trajectory diagnostic, and the third (dynamical) geometric realization that complements the 1D and 2D-hyperbolic readings.
 
-**Anchor:** The polar identification of [66] locates pscale on the hyperbolic disc. This document locates it more specifically — on the *Farey tessellation* of that disc — and shows the same combinatorial skeleton carries through to a third geometric realization (the Mandelbrot bulb chain). The skeleton is independent of representation, which gives us a base-invariant depth measure (continued fractions) and a class of externally-observable diagnostics on agent address-trajectories.
+**Anchor:** The polar identification of [66] locates pscale on the hyperbolic disc. This document sets it beside its nearest relative among the number trees, the *Farey tessellation* of that disc, and shows the Farey skeleton carrying through to a third geometric realization (the Mandelbrot bulb chain). That skeleton is independent of representation, which gives us a base-invariant depth measure (continued fractions) and a class of externally-observable diagnostics on agent address-trajectories.
+
+**Corrected 24 December 2026.** This paper said that each pscale digit is one mediant step and that the two trees have an identical skeleton. They do not: the Stern–Brocot tree forks two ways at each step and a digit chooses among ten. The passages that rested on it are rewritten here, and the earlier words are in this file's history. What pscale's own tree fits exactly is the base-ten form of the binary tiling, given under The Farey Kinship.
 
 ---
 
@@ -10,7 +12,7 @@
 
 Three substantive additions, plus one inversion:
 
-1. **A specific identification.** Pscale block is a base-10 address into the Farey/Stern–Brocot tree refining [0,1]. Each digit is one mediant subdivision; the trailing-zero ladder that defines the floor is the resolution depth.
+1. **A specific comparison.** A pscale address and the Farey/Stern–Brocot tree both refine [0,1] by nesting intervals. They are cousins, not one tree: a digit is one step of a ten-way tree and a mediant one step of a two-way tree. Two exact bridges join them, both below. The trailing-zero ladder that defines the floor is the resolution depth.
 
 2. **A base-invariant depth measure.** Decimal depth is base-dependent — 1/3 is decimal-depth-∞ in base 10 but decimal-depth-1 in base 3. Continued-fraction depth is invariant across representations. The three classes of reals — rationals (finite CF), quadratic irrationals (periodic CF), algebraic-of-degree-≥3-and-transcendentals (infinite non-periodic CF) — give a depth taxonomy intrinsic to the number, not the notation.
 
@@ -20,17 +22,21 @@ The inversion: every finite pscale address names a *rational*; the meaning-space
 
 ---
 
-## The Farey Identification
+## The Farey Kinship
 
 The Stern–Brocot tree organises all positive rationals by mediant subdivision: between two Farey-neighbour fractions p/q and r/s (|ps − qr| = 1) sits the mediant (p+r)/(q+s). The [0,1] sub-tree — the Farey tree — does this for rationals in the unit interval, starting from the neighbours 0/1 and 1/1 with first mediant 1/2.
 
-Pscale block addressing is a base-10 navigation through this tree. Each digit selects one of ten mediant steps; the deeper the digit, the finer the subdivision. The trailing-zero ladder defining the floor (sunstone:6.5) sets the resolution at which semantic content is anchored.
+Pscale block addressing refines the same interval by digits: each digit chooses one of ten equal parts, and the deeper the digit, the finer the subdivision. The trailing-zero ladder defining the floor (sunstone:1.54) sets the resolution at which semantic content is anchored.
 
-This isn't analogy. Pscale was designed as hierarchical refinement-by-digit; the Stern–Brocot tree *is* hierarchical refinement-by-mediants. The combinatorial skeleton is identical. Three places this matters:
+The two are the same kind of tree and not the same tree. The mediant forks two ways at each step and a digit ten, so one digit is not one mediant step. Read as decimals, 0.2 = 1/5 is four steps down (1/2, 1/3, 1/4, 1/5), 0.3 = 3/10 is five (1/2, 1/3, 1/4, 2/7, 3/10), and of the nine single digits only 0.5 is one. The plainest case is 1/3: two mediant steps down, and reached by no finite decimal at all.
 
-- **Address invariance under growth** (the floor-aware padding rule) is the Stern–Brocot navigation rule under another name: an address that names a node at depth d names the same node when the tree grows above it, because the path from root to node is unchanged.
-- **Partial-address navigability** (a prefix is a higher node; appending digits descends) is the Stern–Brocot mediant rule made operational.
-- **The hyperbolic home** ([65], [66]) is exact because the Farey tessellation of the Poincaré disc is *the* canonical geometric realisation of the Farey tree. The triangles tile hyperbolic space because the tree's exponential branching needs hyperbolic capacity to fit.
+What they share, and where each is exact:
+
+- **Address invariance under growth** (the floor-aware padding rule) comes from place value: the decimal point stays at the floor and leading zeros change no number, so an address names the same node when the tree grows above it. The Stern–Brocot tree has a fixed top, 1/1, and grows only downward.
+- **Partial-address navigability** (a prefix is a higher node; appending digits descends) holds in both, as in every tree of nested intervals. The families differ, though: 0.34 = 17/50 does not stand beneath 0.3 = 3/10 in the Stern–Brocot tree.
+- **The hyperbolic home** ([65], [66]) is exact, in a tiling of pscale's own: the base-ten form of the binary (Böröczky) tiling of the half-plane. Over the interval of each address, of width w, take the box from height w down to height w/10: each box has ten beneath it, all boxes are congruent in the hyperbolic measure, and each digit is one step of the same hyperbolic length, ln 10 ≈ 2.303. The Farey tessellation of the Poincaré disc is the realisation of the two-way tree. Both fit for one reason: exponential branching needs hyperbolic capacity.
+- **In base two the digit tree and the Farey tree are one.** Minkowski's question-mark function sends every mediant to the midpoint of its two neighbours' places, so one mediant step is exactly one binary digit.
+- **Read as a continued fraction, an address is exact.** Take an address's digits, 1 to 9, as partial quotients, 2.3 as [0; 2, 3], and each address names one interval of the Farey tree, nested in its parent's. A digit k is then k mediant steps one way, and the next digit turns: a digit is a turn, not a step.
 
 ---
 
@@ -51,7 +57,7 @@ For pscale practice this gives a clean operational split:
 - **Operational layer**: decimal depth — what the agent reads, writes, and reasons about. Base 10 is the working notation.
 - **Theoretical layer**: CF depth — what determines structural properties (periodicity, irrationality measure, trajectory class). Base-independent.
 
-The two coincide on a useful subclass: rationals with denominators that are products of 2 and 5 (the "10-smooth" rationals). This covers most operational addresses; the rest is where the two layers diverge.
+Both are finite on the terminating decimals, the rationals whose denominators are products of 2 and 5, which is every finite address read as a decimal. They do not agree there: 0.5 is one digit and one quotient, 0.3 = [0; 3, 3] one digit and two, 0.7 = [0; 1, 2, 3] one digit and three.
 
 ---
 
@@ -97,7 +103,7 @@ So the same combinatorial structure appears in three geometries:
 | Empty space between stalks | Triangles infinitesimal near boundary | Boundary points between bulbs |
 | Irrationals as ∞-band lines | Boundary points, infinitely far | Boundary at irrational angles |
 
-This is strong evidence that the depth structure pscale exploits isn't an artifact of any particular formalisation. It's the combinatorial skeleton of refinement-by-mediants, and pscale is one of its addressings.
+So the skeleton of refinement-by-mediants isn't an artifact of any particular formalisation. Pscale is its cousin, refinement-by-digits, and reaches it by the continued-fraction reading above. The 1D visualiser shows both, and its ∞-band is where they part: 1/3 never ends in decimals and is one quotient deep.
 
 The third realisation matters because it is *dynamical* — the Mandelbrot bulbs arise from iterating z² + c, not from declared trees or assigned coordinates. The Farey structure emerges from the dynamics. If something analogous emerges from LLM inference dynamics — and there are hints (Nickel & Kiela's Poincaré embeddings, attention-on-simplex, manifold structure in residual streams) — then pscale and LLM internals may be co-natured rather than only co-shaped. Open conjecture; not yet evidenced.
 
@@ -162,4 +168,4 @@ If a community wants pscale-mediated agents to do trajectory-class diagnosis, th
 - **Caroline Series, *Indra's Pearls*** (Mumford/Series/Wright) — the visualisation of Kleinian limit sets shows the Farey/depth structure as fractal subsets of the boundary circle. The artifacts produced during this exploration (1D depth visualiser, Farey tessellation in the Poincaré disc, Mandelbrot-with-Farey-bulbs) live in the user's working notes; could be ported into xstream as visualisation aids.
 - **Gödel inversion and the LLM completion problem** — the architectural justification for the substrate as openness-holder, with the LLM as local-closure-machine. Connects to the unfold/fold cycle in whetstone branch 5.
 - **MAGI / cross-lineage coordination** ([67]) — the trajectory diagnostic is exactly the kind of external, model-independent metric that makes multi-lineage coordination tractable. Same diagnostic readable by any equipped agent.
-- **The biome project** (separate from this repo) — the ztone exploration (digit-0-as-spine rebuild) extends naturally from this fractal framing. If the biome adopts pure-digit addressing, the Farey identification becomes literal at the syntactic layer rather than only at the semantic layer. This doc stays useful regardless of which substrate (bsp-mcp or biome) the framing is loaded into.
+- **The biome project** (separate from this repo) — the ztone exploration (digit-0-as-spine rebuild) extends naturally from this fractal framing. Pure-digit addressing makes every key a digit, which is the base-ten tiling's own form; it does not make a digit a mediant step. This doc stays useful regardless of which substrate (bsp-mcp or biome) the framing is loaded into.
