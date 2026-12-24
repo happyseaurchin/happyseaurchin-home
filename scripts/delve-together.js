@@ -31,7 +31,16 @@
      Among friends the lobby's own button says which level, its map made new each time, and at a stair they go on together,
      each level kept as they left it; in the world every level is an endless grid of its own, moor-x1y0 over x1y0 over
      undercroft-x1y0, and one goes up or down alone, as through a door. A start names its level and the digest of its
-     cartridge; a phone holding other words for it reads the beach again, then asks the host for his, before it begins. */
+     cartridge; a phone holding other words for it reads the beach again, then asks the host for his, before it begins.
+     EVERY WAY IN IS THE KEEP (the same day, at David's 'levels should only be accessible within the game -- starting with
+     keep and then the different levels are found at the steps … other cartridges can be found at a location where there are
+     different steps or portals'): the lobby's button for a level is gone (a maker trying their own still brings friends to
+     it), and what other people have made is gone into by the doorstones on the moor, as by a stair: among friends together,
+     in the world alone, to the middle of that place's own world, and back out at the same doorstone.
+     A CUP is the one way anything is paid for and won (at his 'ensure we can run clean cups where people pay to play and end
+     up with rewards'): the site's own race cup (games/cup.js), held in any one level, Delve's or anybody's. Everyone who
+     entered goes in at its time, a character each, all in the one place, with some minutes on the clock; what each carries
+     out by the way they came is their score; the host's phone writes the order, and the cup's page shares out the entries. */
   var NETD = (function () {
     'use strict';
     var D = { on: false, route: function () {}, frame: function () {}, stair: function () {}, again: function () { return false; }, toTitle: function () { return false; }, menu: function () { return false; } };
@@ -190,7 +199,7 @@
     }
 
     /* ---------- the round's state: the keep, and its roster of characters [id, player, kind, seat, gone] ---------- */
-    var RD = null, NET = { seen: null };
+    var RD = null, NET = { seen: null }, INAT = 0;   // INAT: when this phone came into the room
     var roundOn = function () { return !!(RD && !RD.done); };
     var seenOn = function () { return !!(NET.seen && Date.now() - NET.seen.at < 5000); };
     Object.defineProperty(D, 'on', { get: roundOn });
@@ -241,7 +250,7 @@
     /* ---------- the lobby: online, invite, play ---------- */
     var frontSlot = document.createElement('div'), dropping = false; frontSlot.className = 'dv-front';
     { var tin = $('#title .tin'), picker = $('#picker'); if (tin && picker) tin.insertBefore(frontSlot, picker); }
-    var LVSET = { id: 'level', label: 'Level', choices: LEVEL.list().map(function (n) { return [n, LEVEL.title(n)]; }), def: LEVEL.now(), note: function (v) { return LEVEL.known(v) ? LEVEL.about(v) : 'A level this phone is learning…'; }, any: function (v) { return /^[a-z][a-z0-9-]{0,17}$/.test(String(v)); } };
+    var LVSET = { id: 'level', label: 'Level', hidden: true, show: function () { return false; }, choices: LEVEL.list().map(function (n) { return [n, LEVEL.title(n)]; }), def: LEVEL.now(), note: function (v) { return LEVEL.known(v) ? LEVEL.about(v) : 'A level this phone is learning…'; }, any: function (v) { return /^[a-z][a-z0-9-]{0,17}$/.test(String(v)); } };
     var LCFG = {
       game: 'delve', title: 'Delve', thing: 'character', play: 'Delve', max: CAP,
       settings: [LVSET],
@@ -249,15 +258,17 @@
       inviteText: 'Come and delve with me: a character each, on our own phones.',
       theme: { '--lb-bg': 'rgba(22,18,14,.97)', '--lb-ink': '#ece3cf', '--lb-mute': '#a99d88', '--lb-line': 'rgba(236,227,207,.16)', '--lb-chip': 'rgba(236,227,207,.05)', '--lb-accent': '#e0702a', '--lb-on': '#1a0d05', '--lb-disp': '"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif', '--lb-font': 'system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif' },
       front: { into: frontSlot, label: 'Play online', small: 'with friends, a character each, on your own phones',
-        extras: [{ label: 'The world', small: 'this level without end, whoever is there', act: function () { setGroup(''); toWorld(); } }] },
-      join: { label: 'The world', small: 'all of you, together', words: 'The world is this level made endless, patch after patch joined at their edges: everyone here goes in together, at the patch nearest the middle with room for you all, twelve to a patch.', act: togetherToWorld },
+        extras: [{ label: 'The world', small: 'Delve without end', act: function () { setGroup(''); toWorld(); } }].concat(window.GameCup ? [{ label: 'Cups', small: 'enter, and win', act: function () { CUP.list(); } }] : []) },
+      join: { label: 'The world', small: 'all of you, together', words: 'The world is Delve made endless, keep after keep joined at their edges, and every level under and over them: everyone here goes in together, at the keep nearest the middle with room for you all, twelve to a place.', act: togetherToWorld },
       mine: function () { return GROUP ? { g: GROUP } : {}; },
       status: function () {
         if (roundOn()) return { line: 'delving', busy: 'A delve is on.' };
-        if (seenOn()) return { line: 'a delve is on', play: 'Join them', playLine: 'down the stair now' };
+        if (seenOn()) return lobby && lobby.match && lobby.match() ? { line: 'the delve is on', busy: 'The cup’s delve is on.' } : { line: 'a delve is on', play: 'Join them', playLine: 'down the stair now' };
+        if (lobby && lobby.joined() && lobby.match && lobby.match() && Date.now() - INAT < 4500) return { line: 'looking who is here', busy: 'Looking who is here…' };   // a cup starts by itself: a phone just come in, seeing nobody yet, would start a second one
         return lobby && lobby.joined() ? { playLine: seatLine() } : null;
       },
       onPlay: function (ctx) {
+        var M = lobby.match && lobby.match(); if (M && M.race) { startCup(ctx, M); return; }
         if (seenOn() && !roundOn()) { var h = room(); if (h) h.send('dc', { n: NET.seen.n, c: ['join'] }, { to: NET.seen.from }); lobby.float('Joining the delve…'); return; }
         startRound(ctx);
       },
@@ -267,11 +278,12 @@
         dropping = true; lobby.leave(); setTimeout(function () { dropping = false; toWorld(); }, 0);
       },
       onPhase: function (p) {
+        if (p === 'invite') INAT = Date.now();
         if (p === 'invite') { $('#title').hidden = true; if (XR && XR.place(lobby.code())) placeLink(lobby.code()); }   // a keep of the world is never a friends' game
         if (p === 'front') { if (roundOn()) quit(true); setGroup(''); solo(); $('#party').innerHTML = ''; showTitle(); }
       }
     };
-    var lobby = L.make(LCFG); lobby.state.sets.level = LEVEL.now();   // the front's choice is the one a new game opens on
+    var lobby = L.make(LCFG); lobby.state.sets.level = LEVEL.now();   // the keep, but where a maker is trying a level; carried on the wire and shown nowhere, under 'more' neither
     /* the level everyone here will play: the lobby's own setting, drawn behind it; on the front, this phone's own choice */
     var lvNow = function () { var n = lobby && lobby.joined() ? lobby.settings().level : LEVEL.now(); return LEVEL.known(n) ? n : LEVEL.now(); };
     function showLevel() {
@@ -331,7 +343,7 @@
       var b = x && x.body;
       if (!b || (b.dv !== 2 && b.dv !== 3) || !lobby.joined()) return;
       var from = String(x.from);
-      if (b.resume) { if (RD && !RD.done && RD.n === b.n && from !== me()) newHost(from, b); return; }   // the keep handed on
+      if (b.resume) { if (RD && !RD.done && RD.n === b.n && from !== me()) heardHost(from, b); return; }   // the keep handed on
       if (b.lv) {   // a keep of the level: this phone's own start, or another's start of the keep it is in
         if (from === me()) { if (LV && LV.word === b.lv && LV.phase === 'starting') begin(b, from, x.at, 'late'); return; }
         if (RD && !RD.done && RD.lv === b.lv && RD.isHost && b.n < RD.n) yieldTo(from, b.n);   // the earlier keep stands
@@ -351,7 +363,8 @@
       var mid = me();
       RD = { n: b.n, host: from, isHost: from === mid, b: b, roster: JSON.parse(JSON.stringify(b.roster || [])), seq: b.seq || 0, names: Object.assign({}, b.names || {}), watch: (b.watch || []).slice(), open: !!b.open,
         at: at, phase: ph, done: false, keepDone: false, doneAt: 0, freshSent: false, ended: {}, mineEnded: false, handing: null,
-        snaps: [], offs: [], offset: null, lastHeard: 0, acc: 0, steps: 0, out: [], slowV: 0, slowSig: '', slowAt: 0, beaconAt: 0, pend: null, pendAt: 0, gotSnap: false, packSig: '', every: 2 };
+        snaps: [], offs: [], offset: null, lastHeard: 0, acc: 0, steps: 0, out: [], slowV: 0, slowSig: '', slowAt: 0, beaconAt: 0, pend: null, pendAt: 0, gotSnap: false, packSig: '', every: 2,
+        gen: b.gen || 0, heard: {}, adrift: {}, asked: {}, hostedAt: Math.max(Date.now(), at || 0) };   // gen: how often it has changed hands; heard: when each phone was last heard; adrift: whose phone has gone quiet, and since when
       (b.ended || []).forEach(function (cid) { RD.ended[cid] = 1; });
       NET.seen = null;
       lobby.phase('play');
@@ -362,7 +375,8 @@
       }
       else { newGame(['fighter'], b.seed, b.lvl || Levels.KEEP); if (b.st) keepIn(world, b.st); }   // keel's own start: the keep, or the level chosen, and the view; the same seed on every phone, so the same map
       world.sky0 = +b.sky || 0;
-      dress();
+      RD.cup = b.cup && b.cup.mins > 0 ? b.cup : null; world.cup = RD.cup ? { ends: RD.cup.mins * 60 } : null; RD.took = RD.cup && b.took ? Object.assign({}, b.took) : {}; RD.was = RD.cup && b.was ? Object.assign({}, b.was) : {}; RD.had = {};
+      dress(); cupClock();
       populate(world);
       if (RD.isHost && b.cr) { Object.keys(b.cr).forEach(function (cid) { var hh = world.hero(cid), c = carryOk(b.cr[cid]); if (hh && c) wearCarry(world, hh, c); }); }
       delete RD.b.cr;
@@ -535,6 +549,7 @@
     function hostCmd(pid, body) {
       if (!RD || !RD.isHost || RD.done || !body || body.n !== RD.n || !Array.isArray(body.c)) return;
       var w = world, c = body.c, k = String(c[0] || ''), hid = String(c[1] || ''), mark = w.ev.length, i;
+      RD.heard[pid] = Date.now(); if (k === 'here') return;
       if (k === 'join') { if (RD.lv) hostJoin(pid, c[1]); else hostLate(pid, true); return; }
       if (k === 'bye') { hostBye(pid); return; }
       if (k === 'stair') { hostStair(pid, String(c[1] || ''), String(c[2] || '')); return; }
@@ -648,7 +663,7 @@
     }
     function tellRoster() {
       var h = room(); if (!h) return;
-      var body = { n: RD.n, roster: RD.roster, seq: RD.seq, names: RD.names, watch: RD.watch, ended: Object.keys(RD.ended) };
+      var body = inCup({ n: RD.n, roster: RD.roster, seq: RD.seq, names: RD.names, watch: RD.watch, ended: Object.keys(RD.ended) });
       peersIn(false).forEach(function (p) { h.send('dvr', body, { to: p.id }); });
       seat(false);
     }
@@ -658,15 +673,20 @@
       var h = room(); if (!h) return;
       var isDirect = function () { return h.peers().some(function (p) { return String(p.id) === pid && p.direct; }); };
       if (RD.keepDone) return;   // a fresh keep is a moment away, and takes everyone here
+      if (RD.cup && !inRound(pid)) {   // someone whose character still stands there, their page lost: it is theirs again, as it stands
+        RD.names[pid] = (lobby && lobby.nameOf(pid)) || 'A friend'; var e1 = bodyOf(pid);
+        if (e1 && !liveNow()[e1[1]]) handBody(e1, pid);
+        else if (e1) { RD.asked[pid] = RD.asked[pid] || Date.now(); if (Date.now() - RD.asked[pid] < 12000) return; }   // the page they lost may only just have gone: asked again in a moment; still there after twelve seconds, it is another's phone, and this one watches
+      }
       if (!inRound(pid)) {
         RD.names[pid] = (lobby && lobby.nameOf(pid)) || 'A friend';
-        if (present() < capOf(Levels.nameOf(world))) {
+        if (present() < capOf(Levels.nameOf(world)) && (!RD.cup || cupMay(pid))) {   // into a cup's delve, only one who entered the cup, and never twice
           var k = kindFor(pid), e = ['c' + (++RD.seq), pid, k, RD.seq - 1, 0];
-          RD.roster.push(e); addChar(world, e);
+          RD.roster.push(e); addChar(world, e); if (RD.cup) cupBack(e[0], pid);
           world.msg(RD.names[pid] + ' comes down the stair, a ' + heroName(k).toLowerCase() + '.');
         } else RD.watch.push(pid);
       } else if (!asked && !isDirect()) return;
-      h.send('late', { n: RD.n, b: Object.assign({}, RD.b, { roster: RD.roster, seq: RD.seq, names: RD.names, watch: RD.watch, ended: Object.keys(RD.ended), host: me() }) }, { to: pid });
+      h.send('late', { n: RD.n, b: lateBody() }, { to: pid });
       if (isDirect()) slowTo([{ id: pid }]);
       tellRoster();
     }
@@ -674,6 +694,7 @@
     function dropOut(cid, why) {
       var w = world, h = w.hero(cid), e = entryOf(cid); if (!e) return;
       if (h && !h.out) {
+        if (RD.cup && !h.dead) RD.was[cupCode(e[1])] = Math.max(1, Math.round(h.hp));
         if (!h.dead) { h.bag.slice().forEach(function (it) { w.drop(h, it); }); if (h.light) { var Lt = h.light; h.light = null; w.dropLight(h.x, h.y, Lt); } }
         h.out = true; h.gone = true; h.act = null; h.ctrl = { m: 'idle' };
       }
@@ -697,6 +718,7 @@
       if (RD.ended[cid]) return;
       RD.ended[cid] = 1;
       var pid = holderOf(cid), o = overFor(cid, escaped);
+      if (RD.cup) { cupTook(cid, pid, escaped, o); tellRoster(); }   // told at once, so it stands though the host's phone goes the next moment
       if (pid === me()) charEnd(o); else if (pid) tell(pid, 'dvend', o);
     }
     function hostLeave(pid, cid) {
@@ -711,7 +733,7 @@
     function allFallen() { RD.roster.forEach(function (e) { if (!e[4] && !RD.ended[e[0]]) endFor(e[0], false); }); if (!RD.lv) keepDone(); }
     function checkEnds() {
       var w = world;
-      RD.roster.forEach(function (e) { if (e[4] || RD.ended[e[0]]) return; var h = w.hero(e[0]); if (h && h.dead) endFor(e[0], false); });
+      RD.roster.forEach(function (e) { if (e[4] || RD.ended[e[0]]) return; var h = w.hero(e[0]); if (h && h.dead) endFor(e[0], false); else if (h && RD.cup) RD.had[e[0]] = w.treasureOf(h).v; });   // what each has, as they stand: a fall spills it
       if (!RD.keepDone && !RD.lv && RD.phase === 'play' && RD.roster.length) {
         var left = RD.roster.filter(function (e) { if (e[4] || RD.ended[e[0]]) return false; var h = w.hero(e[0]); return h && !h.out && !h.dead; });
         if (!left.length) keepDone();
@@ -721,17 +743,20 @@
     function keepDone() {
       if (RD.keepDone) return;
       RD.doneAt = Date.now();
-      var h = room(); if (h) peersIn(false).forEach(function (p) { h.send('dvdone', { n: RD.n }, { to: p.id }); });
+      if (RD.cup) cupOrder();
+      var h = room(); if (h) peersIn(false).forEach(function (p) { h.send('dvdone', { n: RD.n, took: RD.cup ? RD.took : null }, { to: p.id }); });
       doneHere();
     }
     function doneHere() {
       RD.keepDone = true;
+      if (RD.cup) { cupDone(); return; }
       END.again.textContent = RD.open ? 'Next keep' : 'Again';
       if (RD.open) toast('Everyone is out of this keep: a fresh one in a few seconds.');
     }
     function charEnd(o) {   // this phone's own character climbed out or fell: keel's own end, while the keep plays on
       RD.mineEnded = true;
       endGame(o);
+      if (RD.cup) { cupEnd(o); return; }
       END.again.textContent = RD.lv ? 'Down again' : RD.keepDone ? (RD.open ? 'Next keep' : 'Again') : 'Watch';
       END.toTitle.textContent = RD.lv ? 'Leave the world' : 'Players';
       $('#stance').hidden = true; $('#packBtn').hidden = true;
@@ -765,7 +790,8 @@
     }
     function takeOver(old) {
       var w = world, mid = me(), h = room();
-      ['cmdSelect', 'cmdDrag', 'cmdDragEnd', 'cmdGoto', 'cmdAttack', 'cmdDefend', 'cmdFlick', 'cmdInteract', 'cmdParty', 'setStance', 'take', 'put', 'drop', 'give', 'use', 'doorAction', 'socketDone', 'leave', 'setDown'].forEach(function (k) { delete w[k]; });
+      OWNED.forEach(function (k) { delete w[k]; });
+      RD.gen = (RD.gen || 0) + 1; RD.heard = {}; RD.adrift = {}; RD.hostedAt = Date.now();
       RD.isHost = true; RD.host = mid; RD.handing = null; RD.snaps = []; RD.offs = []; RD.offset = null; RD.acc = 0;
       w.nextId = Math.max(w.nextId, maxId(w) + 1);   // what this copy never counted: the keep's next id
       /* what this phone drew says what a body was doing, never the whole of it (at whom, how fast, how often). So an act the wire
@@ -783,17 +809,34 @@
       Levels.mend(w);   // a level's works, read off its tiles
       if (RD.phase !== 'play') RD.phase = 'play';
       var e = charOf(old);
-      if (e) dropOut(e[0], nameOfP(old) + ' has gone' + ((w.hero(e[0]) || {}).dead ? '.' : '; what they carried lies where they stood.'));
+      if (e && !RD.cup) dropOut(e[0], nameOfP(old) + ' has gone' + ((w.hero(e[0]) || {}).dead ? '.' : '; what they carried lies where they stood.'));
       RD.watch = RD.watch.filter(function (x) { return x !== old; });
       hostWorld();
-      RD.b = Object.assign({}, RD.b, { host: mid });
-      if (h) h.start({ 'in': 0, body: Object.assign({}, RD.b, { resume: 1, roster: RD.roster, seq: RD.seq, names: RD.names, watch: RD.watch, ended: Object.keys(RD.ended) }) });
+      RD.b = Object.assign({}, RD.b, { host: mid, gen: RD.gen });
+      if (h) h.start({ 'in': 0, body: inCup(Object.assign({}, RD.b, { resume: 1, roster: RD.roster, seq: RD.seq, names: RD.names, watch: RD.watch, ended: Object.keys(RD.ended) })) });
       w.msg('The keep goes on, carried now by ' + (nameOfP(mid) === 'A friend' ? 'this phone' : nameOfP(mid)) + '.');
       wait.hidden = true; wait.textContent = 'Waiting for the host’s phone…';
       tellRoster(); slowTo(peersIn(true));
     }
+    /* WHO CARRIES IT, when two phones think they do (24 Dec 2026). A phone that slept while it hosted (a screen gone dark, a call) wakes to find
+       another has taken the delve up, and gives it over. A phone cut off for some seconds takes it up alone, and coming back must
+       not bring everyone into its own stale copy: a host that never went keeps it (stand), and whoever still hears their host stays with it */
+    function slept() { var t = performance.now() / 1000; return !!((RD.frameS && t - RD.frameS > 1.2) || (RD.wokeAt && t - RD.wokeAt < 8)); }
+    function heardHost(from, b) {
+      if (b.gen == null) { newHost(from, b); return; }   // a page from before this: as it was
+      if (!RD.isHost) { if (from !== RD.host && RD.gotSnap && !RD.handing && !slept() && performance.now() / 1000 - RD.lastHeard < 2) return; if (from === RD.host || b.gen >= RD.gen) newHost(from, b); return; }
+      if (b.stand) { newHost(from, b); return; }
+      if (b.gen < RD.gen || (b.gen === RD.gen && from > me())) return;   // taken up by both at once: the lower id
+      var others = RD.roster.filter(function (e) { return !e[4] && !RD.ended[e[0]] && e[1] !== me() && e[1] !== from; }), heard1 = others.some(function (e) { return Date.now() - (RD.heard[e[1]] || 0) < 5000; });
+      if (slept() || b.gen === RD.gen || (others.length && !heard1)) { newHost(from, b); return; }   // this phone slept, or everyone else has gone to them
+      RD.gen = b.gen + 1; RD.b = Object.assign({}, RD.b, { gen: RD.gen }); var h = room(); if (h) h.send('late', { n: RD.n, b: lateBody(1) }, { to: from }); tellRoster(); slowTo([{ id: from }]);
+    }
+    function lateBody(stand) { return inCup(Object.assign({}, RD.b, { roster: RD.roster, seq: RD.seq, names: RD.names, watch: RD.watch, ended: Object.keys(RD.ended), host: me(), gen: RD.gen || 0 }, stand ? { stand: 1 } : {})); }
+    var OWNED = ['cmdSelect', 'cmdDrag', 'cmdDragEnd', 'cmdGoto', 'cmdAttack', 'cmdDefend', 'cmdFlick', 'cmdInteract', 'cmdParty', 'setStance', 'take', 'put', 'drop', 'give', 'use', 'doorAction', 'socketDone', 'leave', 'setDown'];
     function newHost(from, b) {   // another phone carries the keep now: its snapshots from here on
-      RD.host = from; RD.isHost = false; RD.handing = null; RD.snaps = []; RD.offs = []; RD.offset = null; RD.gotSnap = false; RD.lastHeard = performance.now() / 1000; RD.at = Date.now();   // its first snapshot waited for from now, not from the delve's start: until 24 Dec 2026 a phone nine seconds into a delve could give it up in the moment between the two hosts
+      if (RD.isHost) { OWNED.forEach(function (k) { delete world[k]; }); mirror(world); }   // this phone slept while it hosted, and wakes a guest
+      if (b.gen != null) RD.gen = b.gen;
+      RD.host = from; RD.isHost = false; RD.handing = null; RD.snaps = []; RD.offs = []; RD.offset = null; RD.gotSnap = false; RD.slowV = 0; RD.lastHeard = performance.now() / 1000; RD.at = Date.now();   // its first snapshot waited for from now, not from the delve's start: until 24 Dec 2026 a phone nine seconds into a delve could give it up in the moment between the two hosts
       RD.b = Object.assign({}, RD.b, { host: from });
       rosterIn(b);
       wait.hidden = true; wait.textContent = 'Waiting for the host’s phone…';
@@ -809,7 +852,9 @@
       if (b.seq) RD.seq = b.seq;
       RD.names = Object.assign(RD.names, b.names || {});
       if (b.watch) RD.watch = b.watch;
+      if (RD.cup && !RD.mineEnded && !charOf(me()) && RD.roster.some(function (e) { return e[1] === me() && e[4]; }) && Date.now() - (RD.backAt || 0) > 3000) { RD.backAt = Date.now(); setTimeout(function () { if (roundOn() && RD.cup && !charOf(me())) send(['join']); }, 400); }   // away so long that the character was given up: in again by the stair
       (b.ended || []).forEach(function (cid) { RD.ended[cid] = 1; });
+      if (RD.cup && b.took) { RD.took = b.took; RD.was = b.was || {}; }
       var w = world;
       RD.roster.forEach(function (e) { var h = w.hero(e[0]); if (!h) h = addChar(w, e); if (e[4]) { h.out = true; h.gone = true; } });
       seat(false);
@@ -824,22 +869,28 @@
       if (m.kind === 'dr') { if (RD && !RD.isHost && !RD.done && from === RD.host && b && b.n === RD.n && b.b) world.ev.push(b.b); return; }
       if (m.kind === 'dvr') { if (RD && !RD.isHost && !RD.done && from === RD.host && b && b.n === RD.n) rosterIn(b); return; }
       if (m.kind === 'dvend') { if (RD && !RD.isHost && !RD.done && from === RD.host && b && b.n === RD.n && b.b) charEnd(b.b); return; }
-      if (m.kind === 'dvdone') { if (RD && !RD.isHost && !RD.done && from === RD.host && b && b.n === RD.n) doneHere(); return; }
+      if (m.kind === 'dvdone') { if (RD && !RD.isHost && !RD.done && from === RD.host && b && b.n === RD.n) { if (b.took) RD.took = b.took; doneHere(); } return; }
       if (m.kind === 'dvhostbye') { if (RD && !RD.isHost && !RD.done && from === RD.host && b && b.n === RD.n) hostGone(from); return; }
       if (m.kind === 'late') {
+        if (b && b.b && RD && !RD.done && RD.isHost && b.b.n === RD.n && b.b.gen != null) { heardHost(from, b.b); return; }   // two phones carrying one delve have met again
+        if (b && b.b && RD && !RD.done && !RD.keepDone && RD.cup && b.b.cup && b.b.cup.code === RD.cup.code && b.b.n !== RD.n) {   // brought into another delve of the same cup: the earlier stands
+          if (b.b.n > RD.n) { var h1 = room(); if (RD.isHost && h1) h1.send('dvon', { n: RD.n, cup: RD.cup.code }, { to: from }); return; }
+          foldCup(from, b.b.n);
+        }
         if (!b || !b.b || (b.b.dv !== 2 && b.b.dv !== 3) || (RD && !RD.done && !RD.keepDone)) return;
         if (b.b.lv ? !(LV && LV.word === b.b.lv && LV.phase !== 'in') : !!LV) return;   // a keep of the level only on the way into it
         var bb = b.b; levelReady(bb, from, function () { if (RD && !RD.done && RD.n >= bb.n) return; begin(bb, String(bb.host || from), Date.now(), 'late'); }); return;
       }
       if (m.kind === 'dvgo') { if (RD && !RD.isHost && !RD.done && RD.lv && from === RD.host && b && b.n === RD.n && b.b && XR.place(b.b.to)) goTo(b.b.to, b.b.c); return; }
       if (m.kind === 'dvfull') {   // the keep beyond the door was full after all: back through the door it went by
-        if (LV && LV.phase === 'arriving' && LV.carry && LV.carry.from && LV.prev && XR.place(LV.prev)) { var back = Object.assign({}, LV.carry, { from: backBy(LV.carry.from) }); goTo(LV.prev, back); toast('No room there just now: back the way you came.'); }
+        if (LV && LV.phase === 'arriving' && LV.carry && LV.carry.from && LV.prev && XR.place(LV.prev)) { var back = Object.assign({}, LV.carry, { from: LV.carry.way ? 'way:' + onOf(LV.word) : /^way:/.test(LV.carry.from) ? 'up' : backBy(LV.carry.from) }); goTo(LV.prev, back); toast('No room there just now: back the way you came.'); }
         return;
       }
       if (m.kind === 'end') { clientEnd(from, b); return; }
       if (m.kind === 'dvon') {
         if (!b) return;
         if (RD && !RD.done && RD.lv && RD.isHost && b.lv === RD.lv && b.n < RD.n) { yieldTo(from, b.n); return; }   // two keeps of one place: the earlier stands
+        if (RD && !RD.done && RD.cup && b.cup === RD.cup.code && b.n < RD.n) { foldCup(String(b.by || from), b.n); return; }   // two delves of one cup: the same
         if (!roundOn()) NET.seen = { from: from, n: b.n, at: Date.now() };
         return;
       }
@@ -935,22 +986,27 @@
       if (!RD || RD.done) return;
       if (paused) setPaused(false);   // across phones the keep never pauses: it is everyone's
       var nowS = performance.now() / 1000;
+      if (RD.frameS && nowS - RD.frameS > 1.2) { RD.lastHeard = nowS; RD.offs = []; if (RD.handing) RD.handing.at = Date.now(); RD.wokeAt = nowS; }   // this phone slept (a screen gone dark, a call): what it missed is on its way, and nobody has gone
+      RD.frameS = nowS;
       if (RD.isHost) {
         if (RD.phase === 'play') {
           RD.acc += dt; var n = 0;
           while (RD.acc >= STEP && n < 4) { world.step(STEP); RD.acc -= STEP; n++; if (++RD.steps % RD.every === 0) hostSend(); if (!RD || RD.done) return; }
           if (n >= 4) RD.acc = 0;
+          if (RD.cup && !RD.keepDone && world.t >= RD.cup.mins * 60) shutIn();
           checkEnds();
+          if (RD.cup && !RD.done && !RD.keepDone) cupTend();
           if (RD.lv && !RD.done) lvHost();
           if (!RD || RD.done) return;
         }
         if (RD.keepDone && RD.open && !RD.freshSent && Date.now() - RD.doneAt > FRESH_IN) { RD.freshSent = true; startRound(); }
         if (nowS - RD.beaconAt > 2) {   // a phone of this game not in the delve hears that one is on, and may join it
           RD.beaconAt = nowS;
-          var h = room(); if (h) h.peers().forEach(function (p) { if (p.direct && !inRound(String(p.id))) h.send('dvon', { n: RD.n, lv: RD.lv || '' }, { to: p.id, reliable: false }); });
+          var h = room(); if (h) h.peers().forEach(function (p) { if (p.direct && !inRound(String(p.id))) h.send('dvon', { n: RD.n, lv: RD.lv || '', cup: RD.cup ? RD.cup.code : '' }, { to: p.id, reliable: false }); });
         }
         return;
       }
+      if (nowS - (RD.hereAt || 0) > 2) { RD.hereAt = nowS; send(['here']); }   // the host knows by this who is still there
       flushDrag();
       if (RD.snaps.length && RD.offset != null) {
         var rt = nowS - RD.offset - DELAY, a = RD.snaps[0], b = a;
@@ -978,8 +1034,9 @@
       if (!RD || RD.done) return;
       if (RD.lv) { leaveLevel(); return; }   // out of the world: the keep plays on, or waits on the beach
       var wasHost = RD.isHost;
-      if (RD.isHost) { if (RD.open) handOff(); else hostEnd(null, 'stopped'); }
+      if (RD.isHost) { if (RD.open || (RD.cup && !RD.keepDone && peersIn(false).length)) handOff(); else hostEnd(null, 'stopped'); }   // a cup's delve goes on without its host
       else end(false);
+      if (RD.cup) { backToCup(); return; }
       if (!quietly) toLobby(wasHost ? '' : 'You left the delve; the others go on.');
     }
     function toLobby(word) {
@@ -997,21 +1054,22 @@
     };
     D.again = function () {
       if (!lobby.joined()) return false;
+      if (RD && RD.cup) { if (!RD.done && !RD.keepDone) watch(); else backToCup(); return true; }
       if (inLevel()) { if (RD.mineEnded) downAgain(); else watch(); return true; }   // down this keep's stair again, a new character
       if (RD && !RD.done && !RD.keepDone) { watch(); return true; }   // this character is out, the keep goes on: watch it
       if (RD && !RD.done && RD.open) { if (RD.isHost && !RD.freshSent) { RD.freshSent = true; startRound(); } else toast('A fresh keep comes in a moment.'); return true; }
       toLobby(); lobby.play(); return true;
     };
-    D.toTitle = function () { if (!lobby.joined()) return false; if (inLevel()) { leaveLevel(); return true; } if (RD && !RD.done && !RD.keepDone) quit(true); toLobby(); return true; };
+    D.toTitle = function () { if (!lobby.joined()) return false; if (RD && RD.cup) { if (!RD.done) quit(true); else backToCup(); return true; } if (inLevel()) { leaveLevel(); return true; } if (RD && !RD.done && !RD.keepDone) quit(true); toLobby(); return true; };
     var openMenu0 = openMenu;
-    openMenu = function () { openMenu0(); if (roundOn()) MENU.title.textContent = RD.lv ? 'Leave the world' : RD.isHost && !RD.open ? 'End the delve for everyone' : 'Leave the delve'; };
+    openMenu = function () { openMenu0(); if (roundOn()) MENU.title.textContent = RD.cup ? 'Leave the cup’s delve' : RD.lv ? 'Leave the world' : RD.isHost && !RD.open ? 'End the delve for everyone' : 'Leave the delve'; };
     /* the stair, asked by one character: it climbs out alone, with what it carries */
     var choose0 = choose;
     choose = function (e) {
       choose0(e);
       if (!roundOn() || !e || e.kind !== 'leave') return;
       var h = world.hero(e.hero), g = h ? world.treasureOf(h).v : 0, p = document.querySelector('#dialogIn p'), bt = document.querySelector('#dialogIn [data-k=leave]');
-      if (p) p.textContent = (g ? 'You carry ' + g + ' gold of treasure.' : 'You carry no treasure yet.') + ' You climb out alone; the others delve on.';
+      if (p) p.textContent = (g ? 'You carry ' + g + ' gold of treasure.' : 'You carry no treasure yet.') + (RD.cup ? ' That is what counts: once out, you are out.' : ' You climb out alone; the others delve on.');
       if (bt) { var L4 = world.level; bt.textContent = L4 && L4.words.home ? L4.words.home + ', with what I carry' : 'Climb out with what I carry'; }
     };
 
@@ -1033,6 +1091,150 @@
         ctx.fillStyle = tint; ctx.fillText(t, s.x, s.y); ctx.globalAlpha = 1;
       });
     };
+
+    /* ---------- A CUP (games/cup.js, ?cup=<name>; lane delve-levels.1, 24 Dec 2026) ----------
+       The site's own race cup, as Peloton's, held in one level: Delve's or anybody's. Its page is where people enter, pay what
+       its maker asks and see what they won; what is here is the delve itself. At its time everyone who entered and is there goes
+       in together, a character each, up to twelve in the one place (past twelve, heats first, as the cup's page sets them), on a map
+       made at that moment, which nobody has seen. The clock runs for as many minutes as the cup says. WHAT YOU CARRY OUT BY
+       THE WAY YOU CAME IS YOUR SCORE; whoever falls, or is still inside when the clock stops, carries out nothing; the stairs on and the
+       doorstones are shut. The order is by gold, the sooner out first where two are level; and where nobody at all carried
+       any out, by what each had in the pack, so that a cup always has a winner. One whose phone goes and comes back is as hurt as they were. The host's phone writes it to the cup, and whoever
+       carries the delve on where the host has gone. */
+    var MINS = { full: 8, short: 4 }, CUPK = '';   // the kind chosen on the way in, told to the others once this phone is in the room
+    /* PAID ENTRY is the keeper's to switch on, by a line 'entries: on' in cups:delve; until it stands there every cup of Delve is free to
+       enter, whatever its terms say (an entry fee and a prize in a game with luck in it may be gaming in the law's sense: David's to settle) */
+    var PAID = false; function readPaid(b) { PAID = false; (function walk(n) { if (!n || typeof n !== 'object') return; Object.keys(n).forEach(function (k) { var v = n[k]; if (typeof v === 'string') { if (/^\s*entries:\s*on\b/i.test(v)) PAID = true; } else walk(v); }); })(b); }
+    setInterval(function () {   // one who entered and comes late, or comes back: in, while the delve is on
+      if (!lobby.joined() || !lobby.match || !lobby.match() || roundOn() || !seenOn() || Date.now() - (LATE || 0) < 2500) return; LATE = Date.now(); var h = room(); if (h) h.send('dc', { n: NET.seen.n, c: ['join'] }, { to: NET.seen.from });
+    }, 400); var LATE = 0;
+    setInterval(function () { if (CUPK && lobby.joined() && lobby.match && lobby.match()) { lobby.state.pick = CUPK; CUPK = ''; lobby.tell(); } }, 200);
+    var CUP = window.GameCup ? window.GameCup.make({ game: 'delve', title: 'Delve', lobby: lobby, theme: LCFG.theme, size: 1, sizes: [1], onClose: function () { if (!roundOn() && !playing) { lobby.show(); showTitle(); } }, goes: cupGoes, paid: function (b) { if (b !== undefined) readPaid(b); return PAID; },
+      race: { field: CAP, fieldFor: function (c) { return capOf(c); }, lengths: [['full', 'eight minutes'], ['short', 'four minutes']], minutes: function (c, l) { return MINS[l] || 8; },
+        courses: function () { var all = [Levels.KEEP].concat(Levels.DELVE.filter(LEVEL.known), Levels.others()), c = cupLevel(); if (c && LEVEL.known(c) && all.indexOf(c) < 0) all.push(c); return all.filter(function (n) { return capOf(n) > 1; }).map(function (n) { return [n, LEVEL.title(n)]; }); },
+        makers: function (c) { var L0 = Levels.LEVELS[c]; return L0 && L0.by.length ? L0.by : ['happyseaurchin']; },
+        words: { one: 'delver', many: 'delvers', a: 'a delve', race: 'delve', races: 'delves', the: 'The delve', go: '▶ Go in', done: 'done', undone: 'nobody went in', rode: 'carried something out', missed: 'You carried nothing out', course: 'Where', length: 'For how long', each: ' each', first: 'Be the first in', leave: 'Leave the cup', short: 'Not enough delvers', off: 'the cup isn’t held' },
+        says: {
+          'in': 'Share sends the cup’s link: whoever opens it can enter too, and you are the one who brought them. Come back here at its time: Go in opens ten minutes before.',
+          yours: 'Share sends the cup’s link: whoever opens it can enter until the start list closes. Enter puts you in too. Change moves its time or its place, or calls it off, until then.',
+          enter: function (x) { return 'Enter puts you in as ' + x.name + '. Everyone who enters goes in together at its time; whoever carries out the most gold wins.'; },
+          go: 'Go in opens ten minutes before: choose a fighter, a rogue or a mage, and wait with the others at the door. The delve starts by itself at its time.',
+          watch: 'Tap a delve that is on to watch it.',
+          how: function (x) { return 'Enter, and send the cup’s link to anyone you’d like against you. At ' + x.at + ' everyone who entered goes in together' + (x.course ? ' (' + esc(x.course) + ')' : '') + ', a character each on their own phones, all in the one place. What you carry out by the way you came is your score. Fall, or be inside when the clock stops, and you carry out nothing. A blow or a shot hits whoever is in its way, and what somebody drops is anybody’s. Nothing is rolled in a cup: every blow does its middle damage. There is no limit: past ' + x.T.field + ' delvers, heats come first, the first half of each going on. ' + x.rules + '.'; },
+          win: function (x) { if (!(x.T.entry > 0)) return 'This cup is free to enter, so there is no pot: the winner has the cup.'; return 'The entries make the pot, shared as in every cup here: the delvers ' + x.T.weights[0] + ', the people who bring them ' + x.T.weights[1] + ', the makers ' + x.T.weights[2] + ', the beach ' + x.T.weights[3] + '. The delvers’ part goes by place: the winner twice the second, third and fourth half the second each, and so on; with ' + x.n + ' in, that pays ' + x.paid + (x.paid === 'the winner alone' ? '' : ' places') + '. The makers’ part is for whoever made the place it is held in' + (x.by.length ? ': ' + x.by.map(esc).join(' and ') : '') + '. ' + x.rules + '.'; },
+          cups: function (x) { return 'A cup is a delve at a time that never moves, held in one level. Make one with its name, its time, its place and what it costs to enter, then share its link. At its time everyone who entered goes in together, and whoever carries out the most gold wins; past ' + x.field + ', heats come first. ' + (PAID ? 'The entries make the pot, its winnings the delvers’ by place, and a part of it goes to whoever made the level. ' : 'Entry is free for now. '); },
+          make: function (x) { return 'Everyone who enters goes in at the final’s time, into the level chosen here, a character each on their own phones. Past ' + x.field + ' delvers, heats come first, counted back from the final, the first half of each going on. ' + (PAID ? 'The entry is a ticket at the price you set here: the entries make the pot, its winnings the delvers’ by what they carry out; you are paid as the bringer of whoever enters by your link, and whoever made the level has the makers’ part.' : 'Entry is free for now.'); }
+        } } }) : null;
+    function cupLevel() { var S0 = CUP && CUP.state(); return (S0 && S0.terms && S0.terms.course) || ''; }   // the level the cup on the page is held in, read from the beach where this phone has yet to meet it
+    setInterval(function () { var c = cupLevel(); if (c && !LEVEL.known(c)) LEVEL.load(c); }, 900);
+    var low = function (v) { return String(v || '').trim().toLowerCase().replace(/\s+/g, ' '); };
+    var clock = document.createElement('div'); clock.id = 'dvClock'; clock.hidden = true; $('#hud').appendChild(clock);
+    { var cst = document.createElement('style'); cst.textContent = '#dvClock{position:absolute;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 66px);display:flex;gap:14px;align-items:baseline;padding:5px 16px;border-radius:999px;background:rgba(14,11,9,.86);border:1px solid #6f5a24;font:600 17px/1.3 var(--sans);font-variant-numeric:tabular-nums;white-space:nowrap}#dvClock[hidden]{display:none}#dvClock b{color:var(--gold)}#dvClock.late{border-color:var(--ember);color:var(--ember2)}#hud.incup #toasts{margin-top:44px}#end .cupl{list-style:none;margin:0;padding:0;width:min(100%,420px);display:flex;flex-direction:column;gap:5px}#end .cupl li{display:flex;gap:10px;justify-content:space-between;padding:7px 12px;border:1px solid var(--edge);border-radius:10px;background:rgba(29,25,20,.9)}#end .cupl li.me{border-color:var(--ember)}#end .cupl i{font-style:normal;color:var(--dim)}'; document.head.appendChild(cst); }
+    function cupGoes(m, watching, go) {   // on the way in: out of whatever this phone is in, and what kind of character
+      if (roundOn()) { if (RD.lv) leaveLevel(); else quit(true); } else if (playing) { playing = false; showTitle(); }
+      if (watching) { go(); return; }
+      pickKind(function (k) { CUPK = k; go(); }, function () { CUP.show(); }, m && CUP.state() && CUP.state().terms ? CUP.state().terms.course : '');
+    }
+    function cupCode(pid) {   // the code this player entered the cup under, by the name they entered with
+      var M = lobby.match && lobby.match(), nm = low(pid === me() ? lobby.name() : (RD && RD.names[pid]) || lobby.nameOf(pid)), r = M && M.race ? M.race.riders.filter(function (x) { return (x.names || []).indexOf(nm) >= 0; })[0] : null; return r ? r.code : '';
+    }
+    function inCup(o) { if (RD.cup) { o.took = RD.took; o.was = RD.was; } return o; }   // who carried out what, on every phone, so whoever hosts next writes the whole order
+    function cupBack(cid, pid) { var h = world.hero(cid), hp = RD.was[cupCode(pid)]; if (h && hp) { h.hp = Math.min(h.hpMax, hp); h.bag = []; } }   // one whose phone went and came back: as hurt as they were, what they had lying where they stood
+    function cupMay(pid) { var c = cupCode(pid); return !!c && !bodyOf(pid) && !Object.keys(RD.took).some(function (k) { return cupCode(RD.took[k].p) === c; }); }   // never twice, and never two at once
+    function bodyOf(pid) { var c = cupCode(pid); return (c && RD.roster.filter(function (e) { return !e[4] && !RD.ended[e[0]] && e[1] !== pid && cupCode(e[1]) === c; })[0]) || null; }
+    function liveNow() { var h = room(), o = {}; if (h) h.peers().forEach(function (p) { if (p.status !== 'gone' && Date.now() - (RD.heard[String(p.id)] || RD.hostedAt) < 6000) o[String(p.id)] = 1; }); o[me()] = 1; return o; }
+    function handBody(e, pid) { var cid = e[0]; e[1] = pid; delete RD.adrift[cid]; RD.watch = RD.watch.filter(function (x) { return x !== pid; }); RD.heard[pid] = Date.now(); world.msg(nameOfP(pid) + ' is back.'); }
+    /* A PHONE GONE QUIET IN A CUP (a page lost, a call, a screen gone dark) leaves its character standing where it was, at the mercy of whatever is there.
+       Its player back within three quarters of a minute, on that page or a new one, has it again as it stands. After that, or ten seconds
+       where nobody else is left inside, what it carried is left there; and whoever comes back later comes in by the stair as hurt as they were, with nothing */
+    var GRACE = 45;
+    function cupTend() {
+      if (RD.phase !== 'play' || Date.now() - (RD.tendAt || 0) < 500) return; RD.tendAt = Date.now();
+      var live = liveNow(), moved = false, inside = RD.roster.filter(function (e) { return !e[4] && !RD.ended[e[0]]; });
+      inside.forEach(function (e) {
+        var cid = e[0], pid = e[1], b0 = world.hero(cid);
+        if (live[pid]) { if (RD.adrift[cid] != null) { delete RD.adrift[cid]; world.msg(nameOfP(pid) + ' is back.'); } return; }
+        if (RD.adrift[cid] == null) { RD.adrift[cid] = world.t; if (b0) b0.ctrl = { m: 'idle' }; world.msg(nameOfP(pid) + '’s phone has gone quiet: they stand where they were.'); return; }
+        if (world.t - RD.adrift[cid] <= (inside.every(function (x) { return RD.adrift[x[0]] != null; }) ? 10 : GRACE)) return;
+        delete RD.adrift[cid]; dropOut(cid, nameOfP(pid) + ' has not come back' + (b0 && !b0.dead && b0.bag.length ? '; what they carried lies where they stood.' : '.')); moved = true;
+      });
+      if (moved) tellRoster();
+    }
+    function foldCup(to, n) {   // two delves of one cup have met: the earlier stands, and everyone in the later goes into it, as one who came late
+      var h = room(); if (RD.isHost && h) peersIn(false).forEach(function (p) { h.send('dvon', { n: n, cup: RD.cup.code, by: to }, { to: p.id }); });
+      RD.done = true; clearInterval(cupClock.t); clock.hidden = true; $('#end').hidden = true; if (modal === 'count') modal = null; flash('<small>In with the others…</small>', 2500);
+      NET.seen = { from: to, n: n, at: Date.now() + 4000 }; LATE = 0;
+    }
+    function startCup(ctx, M) {
+      var h = room(), lvl = M.race.course || Levels.KEEP; if (!h || !lobby.joined() || roundOn()) return;
+      learn(lvl).then(function (ok) {
+        if (!ok || !lobby.joined() || roundOn() || !lobby.match()) { if (!ok) lobby.float('This cup’s level could not be read just now: try again in a moment.', 6000); if (lobby.match()) lobby.match().started = 0; return; }
+        var ps = (ctx && ctx.players) || lobby.players(), names = {}, roster = [], out = [], seat = 0; ps.forEach(function (p) { names[p.id] = p.me ? lobby.name() : p.name; });
+        ps.slice().sort(byId).forEach(function (p, i) {
+          var nm = low(names[p.id]), in2 = M.race.riders.some(function (r) { return (r.names || []).indexOf(nm) >= 0; }), k = KIND.indexOf(String(p.pick)) >= 0 ? String(p.pick) : KIND[i % 3];
+          if (in2 && seat < Math.min(CAP, M.race.field || CAP)) { roster.push(['c' + (seat + 1), String(p.id), k, seat, 0]); seat++; } else out.push(String(p.id));
+        });
+        if (!roster.length) return;
+        var n = Date.now() * 10 + Math.floor(Math.random() * 10);   // the map is made from the moment too, so nobody can walk it beforehand
+        h.start({ 'in': 4000, body: { dv: 3, n: n, seed: Levels.hashOf('cup:' + M.cup + ':' + M.code + ':' + n + ':' + Math.random()) >>> 0, lvl: lvl, cg: cgOf(lvl), roster: roster, seq: seat, names: names, watch: out, open: 0, cup: { code: M.code, name: M.cup, mins: MINS[M.race.length] || 8 } } });
+      });
+    }
+    var gbpOf = function (g) { return g ? g + ' gold' : 'nothing'; };
+    function cupTook(cid, pid, escaped, o) {   // what one carried out, or had when it ended for them
+      var h = world.hero(cid), had = h ? world.treasureOf(h).v : 0; RD.took[cid] = { p: pid, n: nameOfP(pid), g: escaped ? o.gold : 0, had: Math.max(had, (RD.had || {})[cid] || 0), t: r1(world.t), out: escaped ? 1 : 0, dead: h && h.dead ? 1 : 0 };
+    }
+    function shutIn() {   // the clock has stopped: whoever is inside carries out nothing
+      world.msg('The way out has shut.'); world.snd('portcullis', world.W / 2, world.H / 2);
+      RD.roster.forEach(function (e) { if (!e[4] && !RD.ended[e[0]]) endFor(e[0], false); });
+    }
+    function how(x) { return x.out ? 2 : x.dead ? 0 : 1; }
+    function cupRows() {
+      var all = Object.keys(RD.took).map(function (k) { return RD.took[k]; }), won = all.filter(function (x) { return x.out && x.g > 0; }).sort(function (a, b) { return b.g - a.g || a.t - b.t; }), none = !won.length;
+      var rest = all.filter(function (x) { return won.indexOf(x) < 0; }).sort(function (a, b) { return b.had - a.had || how(b) - how(a) || (a.out ? a.t - b.t : b.t - a.t); });   // no more gold in one's pack than another's: out alive before shut in, shut in before fallen; then the sooner out, the longer standing
+      return { placed: none ? rest : won, rest: none ? [] : rest, none: none };
+    }
+    function cupOrder() {   // the host's phone, once everyone's delve is over: the order, by the codes they entered under
+      if (!RD.isHost || !lobby.raceOrder) return; var codes = cupRows().placed.map(function (x) { return cupCode(x.p); }).filter(Boolean); if (codes.length) lobby.raceOrder(codes);
+    }
+    function cupEnd(o) {   // this phone's own delve is over, the cup's may go on
+      END.again.textContent = RD.keepDone ? 'Back to the cup' : 'Watch the rest'; END.toTitle.textContent = RD.keepDone ? 'Delve' : 'Back to the cup'; $('#stance').hidden = true; $('#packBtn').hidden = true;
+      if (RD.keepDone) cupDone();
+    }
+    function cupDone() {   // over for everyone: who carried out what
+      var R0 = cupRows(), mine = charOf(me()) ? charOf(me())[1] : me(), row = function (x, i, placed) { return '<li' + (x.p === mine ? ' class="me"' : '') + '><span>' + (placed ? (i + 1) + ' · ' : '') + esc(x.n) + '</span><i>' + (x.out ? gbpOf(x.g) : (x.dead ? 'fell' : 'shut in') + (R0.none && x.had ? ', with ' + x.had + ' in the pack' : '')) + '</i></li>'; };
+      var word = R0.placed[0] ? (R0.placed[0].p === mine ? 'You won' : R0.placed[0].n + ' won') : 'Nobody went in';
+      clock.hidden = true; $('#hud').hidden = true; $('#end').hidden = false; modal = 'end'; playing = false;
+      $('#endBody').innerHTML = '<h2>' + esc(word) + '</h2>' + (R0.none && R0.placed[0] ? '<p>Nobody carried gold out, so it goes by what each had in the pack.</p>' : '') + '<ol class="cupl">' + R0.placed.map(function (x, i) { return row(x, i, true); }).join('') + R0.rest.map(function (x, i) { return row(x, i, false); }).join('') + '</ol>';
+      END.again.textContent = 'Back to the cup'; END.toTitle.textContent = 'Delve';
+    }
+    function backToCup() {
+      var M = lobby.match && lobby.match(), back = M && M.back; clock.hidden = true; $('#hud').classList.remove('incup');
+      if (RD && !RD.done) RD.done = true; $('#party').innerHTML = ''; flash(''); hideAll(); $('#end').hidden = true; playing = false; lobby.leave(); showTitle(); if (back) back();
+    }
+    function cupClock() {   // the minutes left and what is in the pack, while a cup's delve is on
+      clearInterval(cupClock.t); $('#hud').classList.toggle('incup', !!RD.cup); clock.hidden = !RD.cup; if (!RD.cup) return; var had = -1, said = {};
+      cupClock.t = setInterval(function () {
+        if (!RD || !RD.cup || RD.done || RD.keepDone) { clearInterval(cupClock.t); clock.hidden = true; return; }
+        var left = Math.max(0, Math.ceil(RD.cup.mins * 60 - world.t)), e = charOf(me()), h = e && world.hero(e[0]), g = h && !RD.mineEnded ? world.treasureOf(h).v : 0;
+        clock.innerHTML = '<span>' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2) + '</span>' + (h && !RD.mineEnded ? '<b>' + g + ' gold</b>' : ''); clock.classList.toggle('late', left <= 60);
+        if (RD.phase === 'play' && h && !RD.mineEnded) [120, 60, 20].forEach(function (s) { if (left <= s && left > s - 5 && !said[s] && RD.cup.mins * 60 > s) { said[s] = 1; toast(s === 20 ? 'Twenty seconds: be out, or it is lost.' : (s === 120 ? 'Two minutes' : 'One minute') + ' left. Only what you carry out counts.'); } });
+        if (g !== had) had = g;
+      }, 250);
+    }
+    /* the cups coming in a place, for its doorstone's box: the game's registers, read when a level with doorstones is come to */
+    var KNOWS = { at: 0, list: [] };
+    function readCups() {
+      if (!CUP || Date.now() - KNOWS.at < 45000) return; KNOWS.at = Date.now(); var G = window.GameCup, B0 = 'https://beach.happyseaurchin.com/.well-known/pscale-beach?block=', get = function (n) { return fetch(B0 + encodeURIComponent(n), { cache: 'no-store', headers: { Accept: 'application/json' } }).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; }); };
+      Promise.all([get('cups:delve'), get('cups:delve:open')]).then(function (b) { readPaid(b[0]); try { KNOWS.list = G.cupsFrom(b[0], b[1]) || []; } catch (e) { /* as it was */ } });
+    }
+    readCups(); var STONES = Date.now();
+    setInterval(function () { if (!(playing && world && world.dz && world.dz.ways && world.dz.ways.length)) return; readCups(); if (Date.now() - STONES > 60000) { STONES = Date.now(); LEVEL.stones(); } }, 2000);   // on the moor: what cups are coming, and what has been put at the doorstones since
+    D.cupsOn = function (n) {
+      var t = window.GameCup ? window.GameCup.now() : Date.now();
+      return KNOWS.list.filter(function (T) { return T.course === n && T.final > t - 600000; }).sort(function (a, b) { return a.final - b.final; }).map(function (T) { var d = new Date(T.final), same = new Date(t).toDateString() === d.toDateString(); return { name: T.name, title: T.title, when: (same ? 'Today' : d.toLocaleDateString([], { weekday: 'long' })) + ' at ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), price: PAID && T.entry ? '£' + T.entry + ' to enter' : 'free to enter' }; });
+    };
+    D.openCup = function (n) { if (CUP) CUP.open(n); };
+    D.makeCup = function (n) { if (CUP) CUP.make({ course: n }); };
 
     /* ---------- THE LEVEL, ENDLESS (lane delve-patches.1, 23 Dec 2026, at David's 'Doors at the edges'; thread:231) ----------
        The world is level 1 made endless: keel's keep at every place of a grid, each played by the room of its place,
@@ -1086,7 +1288,7 @@
     }
     function carryOk(c) {
       if (!c || typeof c !== 'object' || KIND.indexOf(c.k) < 0) return null;
-      var o = { k: c.k, from: DOORS[c.from] || c.from === 'up' || c.from === 'down' ? c.from : '' };
+      var o = { k: c.k, from: DOORS[c.from] || c.from === 'up' || c.from === 'down' || /^way:[a-z0-9-]{1,18}$/.test(c.from) ? c.from : '' }; if (c.way) o.way = 1;
       ['age', 'hp', 'sta', 'mana', 'q', 'kills', 'dealt', 'taken'].forEach(function (f) { if (c[f] != null && isFinite(+c[f])) o[f] = Math.max(0, +c[f]); });
       if (c.wp === 'bow' || c.wp === 'dagger') o.wp = c.wp;
       if (Array.isArray(c.bag)) o.bag = c.bag.slice(0, 12).map(itemOk).filter(Boolean);
@@ -1104,7 +1306,7 @@
       if (c.lt !== undefined) h.light = c.lt && DATA.ITEMS[c.lt[1]] && DATA.ITEMS[c.lt[1]].kind === 'light' ? reid(c.lt) : null;
       w.applyStance(h, h.light ? 'light' : h.cls === 'rogue' ? (c.wp === 'dagger' ? 'dagger' : 'bow') : null);
       if (c.age != null) h.t0 = w.t - c.age;
-      if (c.from === 'up' || c.from === 'down') { Levels.stand(w, h, c.from); h.vx = h.vy = 0; h.path = null; h.ctrl = { m: 'idle' }; }   // by a stair: from above at the way in, from below at the way down
+      if (c.from === 'up' || c.from === 'down' || /^way:/.test(c.from)) { Levels.stand(w, h, c.from); h.vx = h.vy = 0; h.path = null; h.ctrl = { m: 'idle' }; }   // by a stair: from above at the way in, from below at the way down
       else if (c.from) {
         var DR = doorsOf(w), at = DR[c.from].at, best = at, bd = 1e9;
         [[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].forEach(function (o) {
@@ -1164,10 +1366,10 @@
       if (!h.barT || world.t - h.barT > 3) { h.barT = world.t; world.word(h.x, h.y - 0.7, world.level && world.level.sky ? 'A rockfall blocks the way' : 'Barred from the other side', '#bbb'); world.snd('door', h.x, h.y); }
     }
     function through(e, h, d, to) {   // a character goes through a door, or by a stair, as it stands: out of this keep with everything it carries
-      var c = carryOf(h), stair = d === 'up' || d === 'down'; c.from = backBy(d);
+      var c = carryOf(h), stair = d === 'up' || d === 'down' || d === 'way'; c.from = stair ? Levels.comesOut(Levels.nameOf(world), onOf(to), d) : backBy(d); if (d === 'way') c.way = 1;
       h.bag = []; h.light = null; h.out = true; h.gone = true; h.act = null; h.ctrl = { m: 'idle' };
       e[4] = 1; RD.ended[e[0]] = 1;
-      world.msg(nameOfP(e[1]) + (stair ? ' goes ' + d + ' the stair.' : world.level ? ' goes on by the ' + doorsOf(world)[d].name + '.' : ' goes through the ' + DOORS[d].name + ' door.'));
+      world.msg(nameOfP(e[1]) + (d === 'way' ? ' goes through a doorstone.' : stair ? ' goes ' + d + ' the stair.' : world.level ? ' goes on by the ' + doorsOf(world)[d].name + '.' : ' goes through the ' + DOORS[d].name + ' door.'));
       world.snd('door', h.x, h.y);
       if (e[1] === me()) { hostThrough(to, c); return; }
       tell(e[1], 'dvgo', { to: to, c: c });
@@ -1181,21 +1383,24 @@
     /* THE STAIRS across phones. In the world one goes alone, to the same place on the level above or below, as through a door.
        Among friends everyone standing goes together, gathered at the stair as keel's party gathers, and each level is kept
        as it was left, its state riding the next start so whichever phone hosts next can open it again */
-    var nearStair = function (w, h, end) { var at = w.find(end === 'down' ? '>' : '<'); return !!at && Math.hypot(h.x - at[0] - 0.5, h.y - at[1] - 0.5) < 4.5; };
-    D.stair = function (e, to) { if (!roundOn() || !charOf(me())) return; var end = world.ch(e.x, e.y) === '>' ? 'down' : 'up'; if (RD.isHost) hostStair(me(), to, end); else send(['stair', to, end]); };
+    var nearStair = function (w, h, end, to) {   // by the stair, or by the doorstone that place stands behind
+      var at = end === 'way' ? ((w.dz && w.dz.ways) || []).filter(function (g) { return Levels.wayNames(w, g[0], g[1]).indexOf(to) >= 0; })[0] : w.find(end === 'down' ? '>' : '<'); return !!at && Math.hypot(h.x - at[0] - 0.5, h.y - at[1] - 0.5) < 4.5;
+    };
+    D.stair = function (e, to) { if (!roundOn() || !charOf(me())) return; var ch0 = world.ch(e.x, e.y), end = ch0 === '>' ? 'down' : ch0 === 'O' ? 'way' : 'up'; if (RD.isHost) hostStair(me(), to, end); else send(['stair', to, end]); };
     function hostStair(pid, to, end) {
       var w = world, e = charOf(pid), h = e && w.hero(e[0]), from = Levels.nameOf(w), say1 = function (s) { if (pid === me()) toast(s); else tell(pid, 'dr', { t: 'msg', s: s }); };
-      if (!h || RD.ended[e[0]] || !w.standing(h) || (end !== 'up' && end !== 'down') || Levels.leads(from, end).indexOf(to) < 0) return;
-      if (!nearStair(w, h, end)) { say1('Stand by the stair first.'); return; }
+      if (!h || RD.ended[e[0]] || !w.standing(h) || (end !== 'up' && end !== 'down' && end !== 'way') || RD.cup || Levels.leads(from, end).indexOf(to) < 0) return;
+      if (!nearStair(w, h, end, to)) { say1(end === 'way' ? 'Stand by the doorstone first.' : 'Stand by the stair first.'); return; }
+      if (end === 'way' && (Levels.LEVELS[to] || {}).cups) { say1('It opens for its cups alone.'); return; }
       LEVEL.load(to).then(function (ok) {
         if (!ok || !RD || RD.done || world !== w || !RD.isHost || !w.standing(h)) { if (!ok) say1('The way there is blocked just now.'); return; }
         if (RD.lv) {
-          var word = XR.word(XR.floor(XR.place(RD.lv), lvOn(to))), l = REG ? REG.lines().filter(function (x) { return x.word === word; })[0] : null;
+          var word = XR.word(end === 'way' ? XR.nearest(REG ? REG.lines() : [], 1, capOf(to), lvOn(to)) : XR.floor(XR.place(RD.lv), lvOn(to))), l = REG ? REG.lines().filter(function (x) { return x.word === word; })[0] : null;
           if (l && l.players >= capOf(to)) { say1('The way is blocked from the other side: too many there just now.'); return; }
           through(e, h, end, word); return;
         }
-        var up = RD.roster.filter(function (x) { var o = w.hero(x[0]); return !x[4] && !RD.ended[x[0]] && o && w.standing(o); }), off = up.filter(function (x) { return !nearStair(w, w.hero(x[0]), end); });
-        if (off.length) { w.msg(nameOfP(pid) + ' is at the stair ' + end + ': everyone who is standing gathers there to go on together.'); return; }
+        var up = RD.roster.filter(function (x) { var o = w.hero(x[0]); return !x[4] && !RD.ended[x[0]] && o && w.standing(o); }), off = up.filter(function (x) { return !nearStair(w, w.hero(x[0]), end, to); });
+        if (off.length) { w.msg(nameOfP(pid) + (end === 'way' ? ' is at the doorstone of ' + LEVEL.title(to) : ' is at the stair ' + end) + ': everyone who is standing gathers there to go on together.'); return; }
         if (up.length > capOf(to)) { say1((capOf(to) === 1 ? 'Only one' : 'No more than ' + capOf(to)) + ' may go there together.'); return; }
         hostPass(to, end, up);
       });
@@ -1204,7 +1409,7 @@
       var h = room(), w = world, from = Levels.nameOf(w), kept = Object.assign({}, RD.b.kept || {}), cr = {}; if (!h) return;
       kept[from] = { seed: RD.b.seed, cg: cgOf(from), st: keepOf(w) };
       RD.roster.forEach(function (x) { var o = w.hero(x[0]); if (!x[4] && !RD.ended[x[0]] && o && !o.dead && up.indexOf(x) < 0) endFor(x[0], false); });   // whoever lies fallen is left there
-      up.forEach(function (x) { cr[x[0]] = Object.assign(carryOf(w.hero(x[0])), { from: end === 'down' ? 'up' : 'down' }); });
+      up.forEach(function (x) { cr[x[0]] = Object.assign(carryOf(w.hero(x[0])), { from: Levels.comesOut(from, to, end) }); });
       var had = kept[to] && kept[to].cg === cgOf(to) ? kept[to] : null;
       h.start({ 'in': 0, body: { dv: DV(to), n: Math.max(Date.now() * 10, RD.n + 1), pass: end, seed: had ? had.seed : (Math.random() * 2147483647) >>> 0, st: had ? had.st : null, lvl: to, cg: cgOf(to), sky: Math.round((w.sky0 || 0) + w.t), kept: kept,
         roster: RD.roster, seq: RD.seq, names: RD.names, watch: RD.watch, ended: Object.keys(RD.ended), cr: cr, open: 0 } });
@@ -1217,7 +1422,7 @@
       NET.seen = null; modal = null; wait.hidden = true; if (REG) REG.read();
       LV = { word: to, place: XR.place(to), carry: c || null, prev: prev, phase: 'moving', at: Date.now(), joined: 0, asked: 0, tipped: !!(LV && LV.tipped) };
       $('#end').hidden = true;
-      flash('<small>' + esc((c && c.from === 'up' ? 'Down the stair, into ' : c && c.from === 'down' ? 'Up the stair, to ' : c && c.from ? 'On, into ' : 'Down into ') + placeWords(to).toLowerCase() + '…') + '</small>');
+      flash('<small>' + esc((c && (c.way || /^way:/.test(c.from)) ? 'Through the doorstone, to ' : c && c.from === 'up' ? 'Down the stair, into ' : c && c.from === 'down' ? 'Up the stair, to ' : c && c.from ? 'On, into ' : 'Down into ') + placeWords(to).toLowerCase() + '…') + '</small>');
       (function reach(n) {
         XR.hand(lobby, to).then(function (ok) {
           if (!LV || LV.word !== to || LV.phase !== 'moving') return;
@@ -1273,7 +1478,7 @@
           var k = c ? c.k : kindFor(pid), e = ['c' + (++RD.seq), pid, k, RD.seq - 1, 0], hh;
           RD.roster.push(e); hh = addChar(world, e);
           if (c) wearCarry(world, hh, c);
-          world.msg(RD.names[pid] + (c && DOORS[c.from] ? ' comes in by the ' + doorsOf(world)[c.from].name + (world.level ? ', a ' : ' door, a ') : c && c.from === 'down' ? ' comes up the stair, a ' : ' comes down the stair, a ') + heroName(k).toLowerCase() + '.');
+          world.msg(RD.names[pid] + (c && DOORS[c.from] ? ' comes in by the ' + doorsOf(world)[c.from].name + (world.level ? ', a ' : ' door, a ') : c && (c.way || /^way:/.test(c.from)) ? ' comes through the doorstone, a ' : c && c.from === 'down' ? ' comes up the stair, a ' : ' comes down the stair, a ') + heroName(k).toLowerCase() + '.');
         }
       }
       if (!self) {
@@ -1328,7 +1533,7 @@
     }
     function placeLink(word) {   // a page opened at a place's own word: in by the ticket, as a new character, never as a friends' game
       if (LV && LV.word === word) return;
-      lobby.hide(); var on = onOf(word); LEVEL.load(on).then(function (ok) { if (ok) { settings.level = on; if (modal === 'title') attract(); } else outOfWorld('No level called ' + on + ' could be read.'); });
+      lobby.hide(); var on = onOf(word); LEVEL.load(on).then(function (ok) { if (ok) { LEVEL.pick(on); if (modal === 'title') attract(); } else outOfWorld('No level called ' + on + ' could be read.'); });
       lobby.gate('join', function () {
         pickKind(function (k) { LV = { word: word, place: XR.place(word), carry: { k: k }, prev: '', phase: 'arriving', at: Date.now(), joined: Date.now(), asked: 0, tipped: false }; flash('<small>' + esc('Down into ' + placeWords(word).toLowerCase() + '…') + '</small>'); }, null, on);
       }, function () { outOfWorld(''); });
@@ -1351,13 +1556,13 @@
       h.on('gone', function (p) {
         if (!p || !RD || RD.done) return;
         var pid = String(p.id);
-        if (RD.isHost) hostBye(pid);
+        if (RD.isHost) { if (RD.cup) { RD.heard[pid] = 1; RD.tendAt = 0; RD.watch = RD.watch.filter(function (x) { return x !== pid; }); } else hostBye(pid); }   // in a cup what they were stands a while (cupTend)
         else if (pid === RD.host) hostGone(pid);
       });
     })();
     document.addEventListener('visibilitychange', function () { if (!document.hidden && roundOn() && !RD.isHost) RD.offs = []; });   // back from sleep: the clock read afresh
 
     /* hooks a test reads */
-    window.__delveNet = { get RD() { return RD; }, get NET() { return NET; }, get LV() { return LV; }, lobby: lobby, kindGroups: kindGroups, startRound: startRound, world: function () { return world; }, CAP: CAP, hostGone: hostGone, toWorld: toWorld, goTo: goTo, register: REG, store: STORE, keepAt: keepAt, DOORS: DOORS, doors: function () { return doorsOf(world); }, level: LEVEL, now: lvNow, slowOf: slowOf, fastOf: fastOf };
+    window.__delveNet = { get cup() { return CUP; }, get RD() { return RD; }, get NET() { return NET; }, get LV() { return LV; }, lobby: lobby, kindGroups: kindGroups, startRound: startRound, world: function () { return world; }, CAP: CAP, hostGone: hostGone, toWorld: toWorld, goTo: goTo, register: REG, store: STORE, keepAt: keepAt, DOORS: DOORS, doors: function () { return doorsOf(world); }, level: LEVEL, now: lvNow, slowOf: slowOf, fastOf: fastOf };
     return D;
   })();

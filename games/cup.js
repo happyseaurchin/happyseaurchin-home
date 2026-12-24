@@ -60,8 +60,16 @@
  * second, the next two half the second each, the next four a quarter, as far as the finals of a knockout of that many
  * would reach (two places for up to four riders, four for up to sixteen, eight for up to sixty-four).
  *
- *   GameCup.make({ game, title, lobby, theme, size, sizes, race: { courses, lengths, minutes(course, length), field } })
- *     → { open(name, opts), list(), make(), close(), refresh(), state() }
+ * A GAME WHOSE RACE IS NOT RIDDEN (24 Dec 2026, lane delve-levels.1, at David's 'ensure we can run clean cups where people
+ * pay to play and end up with rewards'): Delve's cups are this same race cup, everyone who entered going into one level at
+ * its time and the order the gold each carried out. So the page's words are the game's to name (race.words, its labels;
+ * race.says, its sentences, each given what the page knows), Peloton's where it names none; its courses may be a function,
+ * read when they are shown, since what people make comes and goes; race.makers(course) names who made the course, whose the
+ * makers' part of the entries is; cfg.paid(register), where a game has it, says whether a cup may cost anything to enter;
+ * race.fieldFor(course) says how many it holds at once, where that is fewer; and cfg.goes(m, watch, go) lets it ask something first, a kind of character, say.
+ *
+ *   GameCup.make({ game, title, lobby, theme, size, sizes, goes, race: { courses, lengths, minutes(course, length), field, fieldFor, words, says, makers } })
+ *     → { open(name, opts), list(), make({ course }), close(), refresh(), state() }
  *   GameCup.fold(terms, lines, myName, nowMs) · GameCup.parseTerms(line) · GameCup.winnings(terms, teams) ·
  *   GameCup.settle(terms, folded) · GameCup.linesOf(block) · GameCup.cupsFrom(keeper, open) · GameCup.madeTerms(lines, name)
  *
@@ -585,8 +593,17 @@
     cfg = cfg || {};
     var GAME = String(cfg.game || 'game'), L = cfg.lobby, TITLE = cfg.title || GAME;
     /* a game whose round is a race makes race cups: its courses and lengths, how long each race runs, how many a race */
-    var RACE = cfg.race ? { courses: cfg.race.courses || [], lengths: cfg.race.lengths || [], field: Math.max(2, Math.min(20, +cfg.race.field || 12)),
+    var RACE = cfg.race ? { get courses() { var c = typeof cfg.race.courses === 'function' ? cfg.race.courses() : cfg.race.courses; return c || []; }, lengths: cfg.race.lengths || [], field: Math.max(2, Math.min(20, +cfg.race.field || 12)),
       minutes: typeof cfg.race.minutes === 'function' ? cfg.race.minutes : function () { return 8; } } : null;
+    /* what the page calls a race and who is in it: the game's own words, a rider's where it has none; and its sentences */
+    var RW = Object.assign({ one: 'rider', many: 'riders', a: 'a race', race: 'race', races: 'races', the: 'The race', go: '▶ Ride', done: 'ridden', undone: 'not ridden', rode: 'rode', missed: 'You didn’t ride', course: 'The course', length: 'Its length', each: ' a rider', first: 'Be the first rider', leave: 'Leave the race', short: 'Not enough riders', off: 'the cup isn’t ridden' }, (cfg.race && cfg.race.words) || {});
+    var says = function (k, x, dflt) { var f = cfg.race && cfg.race.says && cfg.race.says[k]; return f ? (typeof f === 'function' ? f(x) : f) : dflt; };
+    var fieldOf = function (c) { var f = cfg.race && cfg.race.fieldFor ? +cfg.race.fieldFor(c) : 0; f = f > 1 ? Math.min(RACE.field, f) : RACE.field; return f - f % 2; };   // fewer at once where the course holds fewer
+    /* what a cup here may cost to enter, a game's own to say (cfg.paid): told the keeper's register each time that is read here,
+       before any cup in it is shown, and asked each time after; where it says no, every cup is free */
+    var priced = function (T) { if (T && cfg.paid) { if (T.asks == null) T.asks = T.entry; T.entry = cfg.paid() ? T.asks : 0; } return T; }, entries = function () { return cfg.paid && !cfg.paid() ? [0] : [0, 1, 2, 5, 10]; };
+    var called = function (n) { return n === 'The race' ? RW.the : n; };   // a race of one round, in the game's own word
+    var madeBy = function (T) { var f = cfg.race && cfg.race.makers, m = f && T && T.course ? f(T.course) : null; return Array.isArray(m) ? m.filter(Boolean) : []; };
     var C = { name: '', T: null, lines: [], read: 0, state: null, failed: '', creating: false, joinTo: '', from: '', words: false, more: false, busy: false, open: false,
       view: 'cup', cups: null, mk: null, made: '', sug: '', focus: '', html: '', painted: '', keeper: null, keeperRead: false, ask: null };   // view: a cup, the list of cups, or a new cup; ask: a ticket asked for
     var QS = (function () { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
@@ -618,7 +635,7 @@
     }
     /* ENTERING: Create a team and Join a team ask an entry ticket where the cup's entry is above £0 */
     function entryGate(then) {
-      var T = C.T; if (!T || !(T.entry > 0) || cfg.ticket === false) { then(); return; }
+      var T = priced(C.T); if (!T || !(T.entry > 0) || cfg.ticket === false) { then(); return; }
       C.busy = true; draw();
       whenTicket().then(function (G) {
         var who = G ? G.holder(myName()) : '';
@@ -676,18 +693,18 @@
       var name = C.name;
       return Promise.all([C.keeperRead ? null : get('cups:' + GAME), get('cup:' + GAME + ':' + name)]).then(function (r) {
         if (name !== C.name) return;
-        if (!C.keeperRead) { C.keeper = keeperTerms(r[0], name); C.keeperRead = true; }
+        if (!C.keeperRead) { if (cfg.paid) cfg.paid(r[0] || null); C.keeper = keeperTerms(r[0], name); C.keeperRead = true; }
         var lines = linesOf(r[1]), T = C.keeper || madeTerms(lines, name);   // a made cup's terms read afresh: its maker may change them
         C.read = Date.now();
         if (T && T.off) { C.T = null; C.failed = (T.title || name) + ' is called off.'; draw(); return; }
         if (!T) { C.T = null; C.failed = 'No cup called ' + name + ' stands for ' + TITLE + '.'; draw(); return; }
-        C.T = T; C.lines = lines; C.failed = ''; draw();
+        C.T = priced(T); C.lines = lines; C.failed = ''; draw();
       }).catch(function (e) { C.read = Date.now(); C.failed = 'The cup can’t be read just now: ' + ((e && e.message) || e); draw(); });
     }
     /* the game's cups: the keeper's register and the open one */
     function readList() {
       return Promise.all([get('cups:' + GAME), get('cups:' + GAME + ':open')]).then(function (r) {
-        C.cups = cupsFrom(r[0], r[1]); C.read = Date.now(); C.failed = ''; draw();
+        if (cfg.paid) cfg.paid(r[0] || null); C.cups = cupsFrom(r[0], r[1]); C.read = Date.now(); C.failed = ''; draw();
       }).catch(function (e) { C.read = Date.now(); C.failed = 'The cups can’t be read just now: ' + ((e && e.message) || e); draw(); });
     }
     function add(line) {
@@ -738,9 +755,9 @@
       if (S.mine) { float('You’re in'); return; }
       if (S.teams.length >= T.max || (S.nextBy && now() >= S.nextBy)) { float('The start list is closed', 4000); return; }
       var me = myName();
-      if (S.teams.some(function (x) { return x.members.some(function (y) { return norm(y) === norm(me); }); })) { float('A rider called ' + me + ' is in already: change your name in the game’s players first', 6000); return; }
+      if (S.teams.some(function (x) { return x.members.some(function (y) { return norm(y) === norm(me); }); })) { float('A ' + RW.one + ' called ' + me + ' is in already: change your name in the game’s players first', 6000); return; }
       var code = slug(me) + '-' + (10 + Math.floor(Math.random() * 90));
-      entryGate(function () { add({ kind: 'team', team: code, teamName: me.slice(0, 24), name: me, from: C.from, words: me + ' · rides in ' + T.title }); });
+      entryGate(function () { add({ kind: 'team', team: code, teamName: me.slice(0, 24), name: me, from: C.from, words: me + (RW.one === 'rider' ? ' · rides in ' : ' · enters ') + T.title }); });
     }
     function join(team) {
       var S = C.state, T = C.T; if (!S || !T || !team || S.closed || C.busy) return;
@@ -753,8 +770,12 @@
     }
     function play(m, watch) {
       if (!L || !m) return;
+      if (cfg.goes) { cfg.goes(m, !!watch, function () { playNow(m, watch); }); return; }   // the game asks something first
+      playNow(m, watch);
+    }
+    function playNow(m, watch) {
       if (m.race) {   // a race: its riders by the names they entered under, everyone else watching
-        L.cupMatch({ code: m.code, cup: C.name, name: m.name, time: m.time, watch: !!watch, size: 1, len: C.T.len, back: function () { open(C.name); },
+        L.cupMatch({ code: m.code, cup: C.name, name: called(m.name), time: m.time, watch: !!watch, size: 1, len: C.T.len, back: function () { open(C.name); },
           race: { riders: m.riders.map(function (x) { return { code: x.code, name: x.name, names: x.members.map(norm) }; }), course: C.T.course, length: C.T.length, field: C.T.field },
           report: report });
         close();
@@ -1064,68 +1085,68 @@
       for (var r = S.R; r >= 1; r--) {
         var rd = S.rounds[r - 1]; if (!rd) continue;
         var many = rd.matches.length > 1;
-        h += '<div class="cup-lab">' + esc(r === S.R ? (S.R > 1 ? 'The final' : 'The race') : rd.name) + ' <em>' + hhmm(rd.time) + (many ? ' · ' + rd.matches.length + ' races' : '') + (r < S.R ? ' · the first half of each goes on' : '') + '</em></div><div class="cup-list">';
+        h += '<div class="cup-lab">' + esc(r === S.R ? (S.R > 1 ? 'The final' : RW.the) : rd.name) + ' <em>' + hhmm(rd.time) + (many ? ' · ' + rd.matches.length + ' ' + RW.races : '') + (r < S.R ? ' · the first half of each goes on' : '') + '</em></div><div class="cup-list">';
         rd.matches.forEach(function (m) {
           var me2 = mine && m.riders.indexOf(mine) >= 0;
           var who = m.order ? m.order.slice(0, 6).map(function (x, q) { return (q + 1) + ' ' + esc(x.name); }).join(' · ') + (m.order.length > 6 ? ' …' : '')
-            : !m.known ? (r === 1 ? 'the riders as they enter' : 'the first half of the races before') : m.riders.length ? esc(riderNames(m.riders, 5)) : 'nobody';
-          var st = m.order ? 'ridden' : m.live ? '● live' : !m.known ? '' : m.settled ? 'not ridden' : m.riders.length + (m.riders.length === 1 ? ' rider' : ' riders');
-          h += '<button type="button" class="cup-m' + (me2 ? ' mine' : '') + (m.live ? ' live' : '') + (r === S.R ? ' final' : '') + '" data-c="watch" data-m="' + esc(m.code) + '"><span>' + (many ? '<i>' + esc(m.name) + '</i> · ' : '') + who + '</span><span class="s">' + st + '</span></button>';
+            : !m.known ? (r === 1 ? 'the ' + RW.many + ' as they enter' : 'the first half of the ' + RW.races + ' before') : m.riders.length ? esc(riderNames(m.riders, 5)) : 'nobody';
+          var st = m.order ? RW.done : m.live ? '● live' : !m.known ? '' : m.settled ? RW.undone : m.riders.length + ' ' + (m.riders.length === 1 ? RW.one : RW.many);
+          h += '<button type="button" class="cup-m' + (me2 ? ' mine' : '') + (m.live ? ' live' : '') + (r === S.R ? ' final' : '') + '" data-c="watch" data-m="' + esc(m.code) + '"><span>' + (many ? '<i>' + esc(called(m.name)) + '</i> · ' : '') + who + '</span><span class="s">' + st + '</span></button>';
         });
         h += '</div>';
       }
       return h;
     }
     function raceHtml() {
-      var T = C.T, S = C.state = fold(T, C.lines, myName(), now()), t = S.now, mine = S.mine, N = S.teams.length;
+      var T = priced(C.T), S = C.state = fold(T, C.lines, myName(), now()), t = S.now, mine = S.mine, N = S.teams.length;
       var W = raceWinnings(T, Math.max(2, N)), cw = courseWords(T), set = S.closed && W.pot ? settleRace(T, S) : null, h = '';
-      var head = '<div class="cup-bar"><div><h2>' + esc(T.title) + '</h2><small>' + esc('a race · final ' + dayOf(T.final) + ', ' + hhmm(T.final) + (cw ? ' · ' + cw : '') + ' · ' + TITLE) + '</small></div><button type="button" class="cup-sm" data-c="more" aria-expanded="' + C.more + '">more ' + (C.more ? '▴' : '▾') + '</button><button type="button" class="cup-x" data-c="x" aria-label="Leave the cup’s page">×</button></div>';
-      var more = C.more ? '<div class="cup-more"><button type="button" data-c="words">' + (C.words ? 'Hide the words' : 'Show the words') + '</button><button type="button" data-c="sharecup">Share the cup</button>' + (mine && !S.closed ? '<button type="button" data-c="leave">Leave the race</button>' : '') + (keyFor(T) && !S.closed ? '<button type="button" data-c="change">Change this cup</button>' : '') + '<button type="button" data-c="list">All cups</button><button type="button" data-c="newcup">Make a cup</button><button type="button" data-c="x">' + esc(TITLE) + ' without the cup</button></div>' : '';
-      var winRow = W.pot ? '<div class="cup-money"><div class="w">win the cup<b>' + gbp(W.at(1)) + '</b></div><div>entry<b>' + gbp(T.entry) + ' a rider</b></div></div>' : '';
+      var head = '<div class="cup-bar"><div><h2>' + esc(T.title) + '</h2><small>' + esc(RW.a + ' · final ' + dayOf(T.final) + ', ' + hhmm(T.final) + (cw ? ' · ' + cw : '') + ' · ' + TITLE) + '</small></div><button type="button" class="cup-sm" data-c="more" aria-expanded="' + C.more + '">more ' + (C.more ? '▴' : '▾') + '</button><button type="button" class="cup-x" data-c="x" aria-label="Leave the cup’s page">×</button></div>';
+      var more = C.more ? '<div class="cup-more"><button type="button" data-c="words">' + (C.words ? 'Hide the words' : 'Show the words') + '</button><button type="button" data-c="sharecup">Share the cup</button>' + (mine && !S.closed ? '<button type="button" data-c="leave">' + esc(RW.leave) + '</button>' : '') + (keyFor(T) && !S.closed ? '<button type="button" data-c="change">Change this cup</button>' : '') + '<button type="button" data-c="list">All cups</button><button type="button" data-c="newcup">Make a cup</button><button type="button" data-c="x">' + esc(TITLE) + ' without the cup</button></div>' : '';
+      var winRow = W.pot ? '<div class="cup-money"><div class="w">win the cup<b>' + gbp(W.at(1)) + '</b></div><div>entry<b>' + gbp(T.entry) + esc(RW.each) + '</b></div></div>' : '';
       var hero = '', step = 0, words = '';
       if (!S.closed) {
         step = mine ? 1 : 0;
         var open2 = !S.nextBy || now() < S.nextBy;
         if (mine) {
-          hero = '<div class="k">You’re in</div><h3>' + esc(myName()) + '</h3><p>The start list closes <b>' + hhmm(S.close) + '</b> · ' + (S.R > 1 ? 'the heats ' + hhmm(S.times[0]) + ', the final ' : 'the race ') + hhmm(T.final) + '</p>'
+          hero = '<div class="k">You’re in</div><h3>' + esc(myName()) + '</h3><p>The start list closes <b>' + hhmm(S.close) + '</b> · ' + (S.R > 1 ? 'the heats ' + hhmm(S.times[0]) + ', the final ' : 'the ' + RW.race + ' ') + hhmm(T.final) + '</p>'
             + '<div class="cup-acts"><button type="button" class="main" data-c="sharecup">Share the cup</button></div>' + winRow;
-          words = 'Share sends the cup’s link: whoever opens it can enter too, and you are the one who brought them. Come back here on the day: Ride opens ten minutes before.';
+          words = says('in', { T: T }, 'Share sends the cup’s link: whoever opens it can enter too, and you are the one who brought them. Come back here on the day: Ride opens ten minutes before.');
         } else if ((C.made === C.name || keyFor(T)) && !C.creating) {
-          hero = '<div class="k">Your cup</div><h3>' + esc(T.title) + '</h3><p>The race <b>' + esc(dayOf(T.final)) + ', ' + hhmm(T.final) + '</b>' + (cw ? ' · ' + esc(cw) : '') + '</p>'
+          hero = '<div class="k">Your cup</div><h3>' + esc(T.title) + '</h3><p>' + RW.the + ' <b>' + esc(dayOf(T.final)) + ', ' + hhmm(T.final) + '</b>' + (cw ? ' · ' + esc(cw) : '') + '</p>'
             + '<div class="cup-acts"><button type="button" class="main" data-c="sharecup">Share it</button><button type="button" data-c="enter"' + (open2 ? '' : ' disabled') + '>Enter</button>' + (keyFor(T) ? '<button type="button" data-c="change">Change</button>' : '') + '</div>';
-          words = 'Share sends the cup’s link: whoever opens it can enter until the start list closes. Enter puts you in the race too. Change moves its time or its course, or calls it off, until then.';
+          words = says('yours', { T: T }, 'Share sends the cup’s link: whoever opens it can enter until the start list closes. Enter puts you in the race too. Change moves its time or its course, or calls it off, until then.');
         } else {
-          hero = '<div class="k">' + esc(dayOf(T.final)) + '</div><h3>' + (N ? N + (N === 1 ? ' rider in' : ' riders in') : 'Be the first rider') + '</h3><p>' + (open2 && S.nextBy ? 'Enter by <b>' + hhmm(S.nextBy) + '</b> · ' : '') + 'the race ' + hhmm(T.final) + '</p>'
+          hero = '<div class="k">' + esc(dayOf(T.final)) + '</div><h3>' + (N ? N + ' ' + (N === 1 ? RW.one : RW.many) + ' in' : esc(RW.first)) + '</h3><p>' + (open2 && S.nextBy ? 'Enter by <b>' + hhmm(S.nextBy) + '</b> · ' : '') + 'the ' + RW.race + ' ' + hhmm(T.final) + '</p>'
             + '<div class="cup-acts"><button type="button" class="main" data-c="enter"' + (open2 ? '' : ' disabled') + '>Enter</button></div>' + winRow;
-          words = 'Enter puts you in the race as ' + myName() + ' (change your name in the game’s players before you enter). Everyone who enters rides the same race at its time.';
+          words = says('enter', { T: T, name: myName() }, 'Enter puts you in the race as ' + myName() + ' (change your name in the game’s players before you enter). Everyone who enters rides the same race at its time.');
         }
       } else if (!S.enough) {
-        hero = '<div class="k">' + esc(dayOf(T.final)) + '</div><h3>Not enough riders</h3><p>' + (N === 1 ? 'One rider entered' : 'Nobody entered') + ': the cup isn’t ridden.</p>';
+        hero = '<div class="k">' + esc(dayOf(T.final)) + '</div><h3>' + esc(RW.short) + '</h3><p>' + (N === 1 ? 'One ' + RW.one + ' entered' : 'Nobody entered') + ': ' + esc(RW.off) + '.</p>';
       } else if (S.place) {
         step = 2; var pr = set ? set.prize[mine.code] || 0 : 0;
-        hero = '<div class="k">' + esc(mine.name) + '</div><h3>' + (S.place === 1 ? 'You won the cup' : 'You were ' + ordinal(S.place)) + '</h3><p>' + esc(S.final.name) + ' · ' + S.final.order.length + ' rode' + (set ? (pr ? ' · yours: <b>' + gbp(pr) + '</b>' : ' · outside the places paid') : '') + '</p>';
+        hero = '<div class="k">' + esc(mine.name) + '</div><h3>' + (S.place === 1 ? 'You won the cup' : 'You were ' + ordinal(S.place)) + '</h3><p>' + esc(called(S.final.name)) + ' · ' + S.final.order.length + ' ' + RW.rode + (set ? (pr ? ' · yours: <b>' + gbp(pr) + '</b>' : ' · outside the places paid') : '') + '</p>';
       } else if (S.next) {
         var nx = S.next, can = t >= nx.time - PLAY_FROM;
         step = can ? 2 : 1;
-        hero = '<div class="k">' + esc(mine.name) + '</div><h3>' + esc(nx.name) + '</h3><p><b>' + hhmm(nx.time) + '</b> · ' + (t >= nx.time ? 'now' : inWords(nx.time - t)) + ' · ' + nx.riders.length + ' riders</p>'
-          + '<div class="cup-acts"><button type="button" class="main" data-c="play" data-m="' + esc(nx.code) + '"' + (can ? '' : ' disabled') + '>▶ Ride</button></div>' + winRow;
-        words = 'Ride opens ten minutes before the race: it takes you to the race’s room, where everyone in it rides and anyone else watches. The race starts by itself at its time.';
+        hero = '<div class="k">' + esc(mine.name) + '</div><h3>' + esc(called(nx.name)) + '</h3><p><b>' + hhmm(nx.time) + '</b> · ' + (t >= nx.time ? 'now' : inWords(nx.time - t)) + ' · ' + nx.riders.length + ' ' + RW.many + '</p>'
+          + '<div class="cup-acts"><button type="button" class="main" data-c="play" data-m="' + esc(nx.code) + '"' + (can ? '' : ' disabled') + '>' + esc(RW.go) + '</button></div>' + winRow;
+        words = says('go', { T: T }, 'Ride opens ten minutes before the race: it takes you to the race’s room, where everyone in it rides and anyone else watches. The race starts by itself at its time.');
       } else if (S.out && mine) {
         step = 2; var q = S.out.order.indexOf(mine);
-        hero = '<div class="k">' + esc(mine.name) + '</div><h3>Out in ' + esc(S.out.name.toLowerCase()) + '</h3><p>' + (q >= 0 ? ordinal(q + 1) + ' of ' + S.out.order.length : 'Not ridden') + ' · the first ' + S.out.through.length + ' went on</p>';
+        hero = '<div class="k">' + esc(mine.name) + '</div><h3>Out in ' + esc(S.out.name.toLowerCase()) + '</h3><p>' + (q >= 0 ? ordinal(q + 1) + ' of ' + S.out.order.length : RW.one === 'rider' ? 'Not ridden' : 'Nothing carried out') + ' · the first ' + S.out.through.length + ' went on</p>';
       } else if (mine && S.final && S.final.order) {
-        step = 2; hero = '<div class="k">' + esc(mine.name) + '</div><h3>You didn’t ride</h3><p>' + esc(S.champion ? S.champion.name + ' won' : 'The race is ridden') + '</p>';
+        step = 2; hero = '<div class="k">' + esc(mine.name) + '</div><h3>' + esc(RW.missed) + '</h3><p>' + esc(S.champion ? S.champion.name + ' won' : RW.the + ' is ' + RW.done) + '</p>';
       } else {
-        hero = '<div class="k">' + esc(dayOf(T.final)) + '</div><h3>' + (S.champion ? esc(S.champion.name) + ' won' : S.final && S.final.live ? 'The race is on' : 'The start list is closed') + '</h3><p>' + N + ' riders · the race <b>' + hhmm(T.final) + '</b></p>';
-        words = 'Tap a race being ridden to watch it.';
+        hero = '<div class="k">' + esc(dayOf(T.final)) + '</div><h3>' + (S.champion ? esc(S.champion.name) + ' won' : S.final && S.final.live ? RW.the + ' is on' : 'The start list is closed') + '</h3><p>' + N + ' ' + RW.many + ' · the ' + RW.race + ' <b>' + hhmm(T.final) + '</b></p>';
+        words = says('watch', { T: T }, 'Tap a race being ridden to watch it.');
       }
-      h += '<div class="cup-lab">Riders <em>' + N + (T.entry ? ' · ' + gbp(T.entry) + ' a rider' : ' · free') + '</em></div><div class="cup-chips">'
+      h += '<div class="cup-lab">' + RW.many.charAt(0).toUpperCase() + RW.many.slice(1) + ' <em>' + N + (T.entry ? ' · ' + gbp(T.entry) + RW.each : ' · free') + '</em></div><div class="cup-chips">'
         + (N ? S.teams.map(function (x) { var pr2 = set && set.prize[x.code]; return '<span class="cup-chip' + (mine && mine.code === x.code ? ' mine' : '') + '">' + esc(x.name) + (pr2 ? '<i>' + gbp(pr2) + '</i>' : '') + '</span>'; }).join('') : '<span class="cup-chip">none yet</span>') + '</div>';
       h += racesHtml(S, mine);
       var paidWords = W.paid === 1 ? 'the winner alone' : 'the first ' + W.paid;
-      var details = '<details data-d="how"><summary>How it works</summary><p>Enter, and send the cup’s link to anyone you’d like to race. Everyone who enters rides one race at its time (' + hhmm(T.final) + ')' + (cw ? ', ' + esc(cw) : '') + ', each on their own phone, the rest of the field the computer’s. There is no limit: past ' + T.field + ' riders, heats come first, counted back from the race ' + (T.slot / MIN) + ' minutes a round, the first half of each heat going on, so the final is still one race. The start list closes ' + (T.margin / MIN) + ' minutes before the first race. On the day open this page: Ride opens ten minutes before, and the race starts by itself at its time. ' + RULES + '.</p></details>'
-        + '<details data-d="win"><summary>Winnings</summary><p>The entries make the pot, shared by the weightings’ four columns: riders ' + T.weights[0] + ', the people who bring them ' + T.weights[1] + ', the makers ' + T.weights[2] + ', the servers ' + T.weights[3] + '. The riders’ part is paid by place in the final, as the finals of a knockout this size would pay: the winner twice the second, third and fourth half the second each, the next four a quarter, and so on. With ' + Math.max(2, N) + ' riders that pays ' + paidWords + ' places. ' + RULES + '.</p></details>';
-      var pot = W.pot && N ? '<span>' + N + ' riders · ' + gbp(T.entry) + ' a rider</span><span>pot ' + gbp(N * T.entry) + ' · riders ' + gbp(raceWinnings(T, N).players) + '</span>' : '<span>' + (N ? N + ' riders' : 'no riders yet') + (T.entry ? ' · ' + gbp(T.entry) + ' a rider' : '') + '</span><span>' + (T.entry ? '' : 'a free cup') + '</span>';
+      var details = '<details data-d="how"><summary>How it works</summary><p>' + says('how', { T: T, at: hhmm(T.final), course: cw, rules: RULES }, 'Enter, and send the cup’s link to anyone you’d like to race. Everyone who enters rides one race at its time (' + hhmm(T.final) + ')' + (cw ? ', ' + esc(cw) : '') + ', each on their own phone, the rest of the field the computer’s. There is no limit: past ' + T.field + ' riders, heats come first, counted back from the race ' + (T.slot / MIN) + ' minutes a round, the first half of each heat going on, so the final is still one race. The start list closes ' + (T.margin / MIN) + ' minutes before the first race. On the day open this page: Ride opens ten minutes before, and the race starts by itself at its time. ' + RULES + '.') + '</p></details>'
+        + '<details data-d="win"><summary>Winnings</summary><p>' + says('win', { T: T, n: Math.max(2, N), paid: paidWords, by: madeBy(T), rules: RULES }, 'The entries make the pot, shared by the weightings’ four columns: riders ' + T.weights[0] + ', the people who bring them ' + T.weights[1] + ', the makers ' + T.weights[2] + ', the servers ' + T.weights[3] + '. The riders’ part is paid by place in the final, as the finals of a knockout this size would pay: the winner twice the second, third and fourth half the second each, the next four a quarter, and so on. With ' + Math.max(2, N) + ' riders that pays ' + paidWords + ' places. ' + RULES + '.') + '</p></details>';
+      var pot = W.pot && N ? '<span>' + N + ' ' + RW.many + ' · ' + gbp(T.entry) + RW.each + '</span><span>pot ' + gbp(N * T.entry) + ' · ' + RW.many + ' ' + gbp(raceWinnings(T, N).players) + '</span>' : '<span>' + (N ? N + ' ' + RW.many : 'no ' + RW.many + ' yet') + (T.entry ? ' · ' + gbp(T.entry) + RW.each : '') + '</span><span>' + (T.entry ? '' : 'a free cup') + '</span>';
       if (C.ask && C.ask.kind === 'entry' && C.ask.cup === C.name) return head + more + steps(step) + askHtml() + h + '<div class="cup-fill"></div>' + details + '<p class="cup-foot">' + pot + '</p>';
       return head + more + steps(step) + '<div class="cup-hero">' + hero + '</div><p class="cup-w">' + esc(words) + '</p>' + h + '<div class="cup-fill"></div>' + details + '<p class="cup-foot">' + pot + '</p>';
     }
@@ -1141,7 +1162,7 @@
       var h = (on.length ? '<div class="cup-lab">Coming up <em>tap one to enter</em></div><div class="cup-list">' + on.map(row).join('') + '</div>' : '')
         + (played.length ? '<div class="cup-lab">Played <em>the last day</em></div><div class="cup-list">' + played.map(row).join('') + '</div>' : '');
       var details = '<details data-d="cups"><summary>How cups work</summary><p>' + (RACE
-        ? 'A cup is a race at a time that never moves. Make one with its name, its time and its course, then share its link: anyone can enter until the start list closes, and on the day everyone who entered rides the same race, each on their own phone; past ' + RACE.field + ' riders, heats come first. The entries make the pot, its winnings the riders’ by where they finish. '
+        ? says('cups', { field: RACE.field }, 'A cup is a race at a time that never moves. Make one with its name, its time and its course, then share its link: anyone can enter until the start list closes, and on the day everyone who entered rides the same race, each on their own phone; past ' + RACE.field + ' riders, heats come first. The entries make the pot, its winnings the riders’ by where they finish. ')
         : 'A cup is a knockout counted back from a final that never moves. Make one with its name and its final, then share its link: anyone can make a team or join one until the draw, and on the day Play takes each team to its match. Its winnings are shared from the entries. ') + RULES + '.</p></details>';
       return head + '<div class="cup-hero">' + hero + '</div>' + h + '<div class="cup-fill"></div>' + details;
     }
@@ -1173,11 +1194,11 @@
       var chipS = function (k, v, label) { return '<button type="button" class="cup-opt" data-c="opts" data-k="' + k + '" data-v="' + esc(v) + '" aria-pressed="' + (mk[k] === v) + '">' + esc(label) + '</button>'; };
       var sum = [mk.course ? labelOf(RACE.courses, mk.course) : '', mk.length ? labelOf(RACE.lengths, mk.length) : '', mk.entry ? 'entry ' + gbp(mk.entry) : 'free entry'].filter(Boolean).join(' · ');
       return '<details data-d="set"><summary>' + esc(sum) + '</summary>'
-        + (RACE.courses.length ? '<div class="cup-opts"><span>The course</span>' + RACE.courses.map(function (c) { return chipS('course', c[0], c[1]); }).join('') + '</div>' : '')
-        + (RACE.lengths.length ? '<div class="cup-opts"><span>Its length</span>' + RACE.lengths.map(function (c) { return chipS('length', c[0], c[1]); }).join('') + '</div>' : '')
-        + '<div class="cup-opts"><span>Entry, a rider</span>' + [0, 1, 2, 5, 10].map(function (v) { return chip('entry', v, v ? gbp(v) : 'free'); }).join('') + '</div>'
-        + '<div class="cup-opts"><span>Past ' + mk.field + ' riders, heats first, every</span>' + [10, 15, 20, 30].map(function (v) { return chip('slot', v, v + ' min'); }).join('') + '</div>'
-        + '<p>Every rider rides one race at the final’s time, on the course chosen here, each on their own phone. Past ' + mk.field + ' riders, heats come first, counted back from the final, the first half of each going on, so the final is still one race. The entry is a ticket at the price you set here: the entries make the pot, its winnings the riders’ by where they finish in the final, and you are paid as the bringer of whoever enters by your link. While the beach’s money is a test every ticket is free and no money moves.</p></details>';
+        + (RACE.courses.length ? '<div class="cup-opts"><span>' + esc(RW.course) + '</span>' + RACE.courses.map(function (c) { return chipS('course', c[0], c[1]); }).join('') + '</div>' : '')
+        + (RACE.lengths.length ? '<div class="cup-opts"><span>' + esc(RW.length) + '</span>' + RACE.lengths.map(function (c) { return chipS('length', c[0], c[1]); }).join('') + '</div>' : '')
+        + '<div class="cup-opts"><span>Entry, a ' + RW.one + '</span>' + entries().map(function (v) { return chip('entry', v, v ? gbp(v) : 'free'); }).join('') + '</div>'
+        + '<div class="cup-opts"><span>Past ' + mk.field + ' ' + RW.many + ', heats first, every</span>' + [10, 15, 20, 30].map(function (v) { return chip('slot', v, v + ' min'); }).join('') + '</div>'
+        + '<p>' + says('make', { field: mk.field }, 'Every rider rides one race at the final’s time, on the course chosen here, each on their own phone. Past ' + mk.field + ' riders, heats come first, counted back from the final, the first half of each going on, so the final is still one race. The entry is a ticket at the price you set here: the entries make the pot, its winnings the riders’ by where they finish in the final, and you are paid as the bringer of whoever enters by your link. While the beach’s money is a test every ticket is free and no money moves.') + '</p></details>';
     }
     el.addEventListener('click', function (e) {
       var b = e.target && e.target.closest ? e.target.closest('[data-c]') : null; if (!b || !el.contains(b) || b.disabled) return;
@@ -1200,7 +1221,7 @@
         if (m && m.race) { if (m.known && m.riders.length && !m.order && S.closed) play(m, !(S.mine && m.riders.indexOf(S.mine) >= 0)); }
         else if (m && m.a && m.b && !m.winner) play(m, !(S.mine && ((m.a.code === S.mine.code) || (m.b.code === S.mine.code)))); }
       else if (a === 'enter') { enter(); }
-      else if (a === 'opts') { C.mk[b.getAttribute('data-k')] = b.getAttribute('data-v'); if (C.mk.race) C.mk.len = raceLen(C.mk); draw(); }
+      else if (a === 'opts') { C.mk[b.getAttribute('data-k')] = b.getAttribute('data-v'); if (C.mk.race) { C.mk.len = raceLen(C.mk); if (b.getAttribute('data-k') === 'course') C.mk.field = fieldOf(C.mk.course); } draw(); }
       else if (a === 'list') { list(); }
       else if (a === 'newcup') { newCup(); }
       else if (a === 'makeit') { makeCup(); }
@@ -1239,10 +1260,10 @@
       C.view = 'list'; C.name = ''; C.T = null; C.lines = []; C.state = null; C.more = false; C.failed = ''; C.creating = false; C.ask = null;
       reveal(); readList();
     }
-    function newCup() {
-      var d = defaultFinal();
-      C.mk = { title: dayName(d) + ' Cup', final: localValue(d), size: cfg.size || 2, len: 3, slot: 20, entry: 1, edit: '', other: false, sure: false, choices: finalChoices() };
-      if (RACE) { C.mk.race = true; C.mk.size = 1; C.mk.slot = 15; C.mk.field = RACE.field; C.mk.course = (RACE.courses[0] || [''])[0]; C.mk.length = (RACE.lengths[0] || [''])[0]; C.mk.len = raceLen(C.mk); }
+    function newCup(o) {   // o.course: the course it opens on
+      var d = defaultFinal(), on = o && o.course;
+      C.mk = { title: dayName(d) + ' Cup', final: localValue(d), size: cfg.size || 2, len: 3, slot: 20, entry: entries().length > 1 ? 1 : 0, edit: '', other: false, sure: false, choices: finalChoices() };
+      if (RACE) { C.mk.race = true; C.mk.size = 1; C.mk.slot = 15; C.mk.course = on && RACE.courses.some(function (c) { return c[0] === on; }) ? on : (RACE.courses[0] || [''])[0]; C.mk.field = fieldOf(C.mk.course); C.mk.length = (RACE.lengths[0] || [''])[0]; C.mk.len = raceLen(C.mk); }
       C.view = 'make'; C.name = ''; C.T = null; C.state = null; C.more = false; C.failed = ''; C.busy = false; C.focus = 'title'; C.ask = null;
       reveal(); if (!C.cups) readList();
     }
