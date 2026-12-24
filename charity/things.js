@@ -33,11 +33,22 @@
   };
   root.thing = (k) => `<svg viewBox="0 0 100 84" aria-hidden="true">${THINGS[k] || ''}</svg>`;
 
-  /** The chain drawn flat, for a browser that can't draw the paper one: rings of the season's colours from both sides, and a strip between. */
-  root.paperRings = (colours) => {
-    const ring = (x, y, i, left) => { const c = colours[i % colours.length], a = i % 2 ? 0 : (left ? 24 : -24); return `<g transform="translate(${x} ${y}) rotate(${a})">` + (i % 2 ? `<ellipse rx="10" ry="25" fill="none" stroke="${c}" stroke-width="13"/>` : `<rect x="-37" y="-17" width="74" height="34" rx="17" fill="none" stroke="${c}" stroke-width="15"/><path d="M-20-24.5h40" stroke="rgba(255,255,255,.4)" stroke-width="2"/>`) + '</g>'; };
-    let s = ''; for (let i = 5; i >= 0; i--) { const x = 150 - i * 46, y = 122 - i * i * 4.6; s += ring(x, y, i, true) + ring(700 - x, y, i + 2, false); }
-    return `<svg viewBox="0 0 700 200" preserveAspectRatio="xMidYMid slice" style="display:block;width:100%;height:100%" aria-hidden="true">${s}<path d="M188 126q162 40 324 0l4 34q-166 40-332 0z" fill="#fffdf6"/><path d="M268 142l-2 34M432 142l2 34" stroke="#22252e" stroke-width="2" stroke-dasharray="2 5"/></svg>`;
+  /** The chain drawn flat, for a browser that can't draw the paper one: the same people, the same strip, the same charity.
+   *    paperRings({ people: ['Ana', 'David'], charity, strip: { left, mid, right }, colours }, closed)   nearest the reader first */
+  root.paperRings = (s, closed) => {
+    const safe = (w) => String(w || '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), INK = '#22252e', PEN = "'Shantell Sans',cursive", DISP = "'Young Serif',Georgia,serif", half = closed ? 50 : 92, back = [], front = [];
+    const dark = (c) => { const v = parseInt(c.slice(1), 16); return 0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255) < 143; };
+    /** Words on one line or two, as big as the paper lets them be. */
+    const write = (w, wide, tall, font, weight, ink) => { const at = [...w].map((c, i) => (c === ' ' ? i : -1)).filter((i) => i > 0).sort((a, b) => Math.abs(a - w.length / 2) - Math.abs(b - w.length / 2))[0], l = at && w.length > 9 ? [w.slice(0, at), w.slice(at + 1)] : [w], z = Math.min(tall / l.length, wide / (Math.max(...l.map((x) => x.length)) * 0.6)); return l.map((x, k) => `<text y="${((k - (l.length - 1) / 2) * z + z * 0.34).toFixed(1)}" text-anchor="middle" font-family="${font}" font-weight="${weight}" font-size="${z.toFixed(1)}" fill="${ink}">${safe(x)}</text>`).join(''); };
+    for (let i = 7; i >= 0; i--) for (const side of [-1, 1]) {
+      const x = 350 + side * (half + 12 + i * 44), y = 128 - i * 4 - i * i * 2.1, tilt = side * -(5 + i * 4.2), c = s.colours[(i + (side > 0 ? 2 : 0)) % s.colours.length];
+      if (i % 2 === 0) { back.push(`<ellipse cx="${x}" cy="${y.toFixed(1)}" rx="25" ry="26" fill="none" stroke="${c}" stroke-width="5"/>`); continue; }
+      const name = side < 0 ? s.people[(i - 1) / 2] : i === 1 ? s.charity : '', paper = name && side > 0 ? '#ffffff' : c;
+      front.push(`<g transform="translate(${x} ${y.toFixed(1)}) rotate(${tilt.toFixed(1)})"><path d="M-32-18q32 7 64 0v36q-32 7-64 0z" fill="${paper}" stroke="rgba(20,24,40,.28)"/><path d="M-32-18q8 2 14 2.700v36q-6-.7-14-2.700z" fill="rgba(20,24,40,.13)"/>${name ? write(name, 56, 24, PEN, 700, dark(paper) ? '#fffdf6' : INK) : ''}</g>`);
+    }
+    const mid = closed ? `<g transform="translate(350 130)"><path d="M-34-19q34 7 68 0v38q-34 7-68 0z" fill="#fffdf6"/>${write(s.strip.mid || '', 56, 26, DISP, 400, INK)}</g>`
+      : `<g transform="translate(350 134)"><path d="M-104-19q104 12 208 0v38q-104 12-208 0z" fill="#fffdf6"/><path d="M-34-13v32M34-13v32" stroke="${INK}" stroke-width="1.6" stroke-dasharray=".1 4.200" stroke-linecap="round"/><g transform="translate(-56 3)">${write(s.strip.left || '', 34, 20, PEN, 700, INK)}</g><g transform="translate(0 5)">${write(s.strip.mid || '', 60, 28, DISP, 400, INK)}</g><g transform="translate(56 3)">${write(s.strip.right || '', 34, 20, PEN, 700, INK)}</g></g>`;
+    return `<svg viewBox="0 0 700 200" preserveAspectRatio="xMidYMid slice" style="display:block;width:100%;height:100%" aria-hidden="true">${mid}${back.join('')}${front.join('')}</svg>`;
   };
 
   /* ── a street on a hill ── */

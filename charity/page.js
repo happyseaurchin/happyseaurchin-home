@@ -59,9 +59,10 @@
     $('tabs').innerHTML = CHARITIES.map((c) => `<button type="button" role="tab" id="tab-${c.id}" data-c="${c.id}" aria-controls="page" aria-selected="${c === C}" tabindex="${c === C ? 0 : -1}" style="background:var(--g);color:var(--i)">${c.tab}</button>`).join('');
   }
   function strip() { return { left: me ? 'from ' + me.name.split(' ')[0] : 'from you', mid: pence ? money(pence) : '£', right: day(new Date()) }; }
+  let flatly = false;
   function hang() {
-    if (!chain) return; const names = came.map((p) => (p.n ? (p.n === 1 ? 'somebody' : `${p.n} people`) : p.short || p.name)).reverse(), s = SEASONS[time];
-    chain.set({ people: own() ? names.slice(1) : names, charity: C.link, strip: strip(), colours: s.colours, bits: s.bits });
+    const names = came.map((p) => (p.n ? (p.n === 1 ? 'somebody' : `${p.n} people`) : p.short || p.name)).reverse(), s = SEASONS[time], drawn = { people: own() ? names.slice(1) : names, charity: C.link, strip: strip(), colours: s.colours, bits: s.bits };
+    if (chain) chain.set(drawn); else if (flatly) $('chain').innerHTML = paperRings(drawn, !!gave); else return;
     $('chain').setAttribute('aria-label', `A paper chain hung across the page: ${names.slice().reverse().join(', then ')}, then ${gave ? 'you' : 'a strip of paper still open, which is yours'}, then ${C.the}.`);
   }
   function hero() {
@@ -150,7 +151,7 @@
   $('tabs').addEventListener('keydown', (e) => { const i = CHARITIES.indexOf(C), n = CHARITIES.length, to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1 }[e.key]; if (to !== undefined) { e.preventDefault(); choose(CHARITIES[(to + n) % n], true); } });
   $('strips').addEventListener('change', (e) => { if (e.target.name === 'give') { $('other').value = ''; pence = +e.target.value; mark(); } });
   $('strips').addEventListener('input', (e) => { if (e.target.id === 'other') { const v = parseFloat(e.target.value); pence = v > 0 ? Math.min(1000000, Math.round(v * 100)) : 0; document.querySelectorAll('#strips [name=give]').forEach((r) => { r.checked = false; }); if (!e.target.value) { $('give-0').checked = true; pence = +$('give-0').value; } mark(); } });
-  function mark() { document.querySelectorAll('#strips .strip').forEach((l) => { const i = l.querySelector('input'); l.classList.toggle('on', i.type === 'radio' ? i.checked : !!i.value); }); where(); if (chain) { if (chain.closed && !gave) chain.open(); hang(); } }
+  function mark() { document.querySelectorAll('#strips .strip').forEach((l) => { const i = l.querySelector('input'); l.classList.toggle('on', i.type === 'radio' ? i.checked : !!i.value); }); where(); if (chain && chain.closed && !gave) chain.open(); hang(); }
   $('go').addEventListener('click', (e) => {
     if (pence < 200) { e.preventDefault(); toast('Give £2 or more, please.'); $('other').focus(); return; }
     const how = modeOf(C); if (!P) store('charity:gave', { id: C.id, p: pence, how, at: Date.now() });
@@ -255,7 +256,7 @@
     const s = SEASONS[time]; chain = PaperChain($('chain'), { scale: (w) => (w < 700 ? 29 : Math.min(46, 30 + w / 80)), colours: s.colours, bits: s.bits, lost: flat }); if (!chain) return flat(); if (still.matches) chain.still(true); still.addEventListener('change', () => chain && chain.still(still.matches)); hang(); if (gave) chain.close(true);
   });
   /** No WebGL: the same chain, flat. */
-  function flat() { chain = null; const c = $('chain'); if (!c) return; const d = document.createElement('div'); d.id = 'chain'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', c.getAttribute('aria-label')); d.innerHTML = paperRings(SEASONS[time].colours); c.replaceWith(d); }
+  function flat() { const c = $('chain'), d = document.createElement('div'); chain = null; flatly = true; d.id = 'chain'; d.setAttribute('role', 'img'); c.replaceWith(d); hang(); }
 
   window.charityPage = { all, set(o) { if (o.time) time = o.time; if (o.came) came = [DAVID, ...o.came]; if (o.law) law = o.law; if ('count' in o) count = o.count; if (o.me !== undefined) me = o.me; if (o.again) afresh(); if (o.for) C = byId(o.for); all(); }, thank, get chain() { return chain; }, get state() { return { C, came, me, pence, time, law, link: linkOf() }; } };
 })();
