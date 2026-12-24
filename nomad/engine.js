@@ -1,7 +1,7 @@
 /* engine.js — NOMAD's core: a world played in words, on pscale blocks.
  *
  * It holds no prompt, no rule's number and no place. Every word a mind is told, and every number a designer may turn,
- * stands in the law, a pscale block (nomad/law.json; function:nomad at a table's own surface when one stands there).
+ * stands in the law, a pscale block (nomad/law.json, and over it the lines a table keeps for itself at rules:nomad).
  * The world, its ground, its hours and what it refuses, is read where it stands, by the references the law names at 5.
  * What is left here is what a block cannot do: walk, count, roll, claim, and hand each call only what it may know.
  *
@@ -9,7 +9,7 @@
  *   2 THE CLOCK  the world's own hours, stepped by what is played
  *   3 THE DICE   the roll, fixed before anyone reads it; an outcome's word; how far it reaches
  *   4 CHEMISTRY  ground, hours and people walked at one address, and a frame cut from them for each call
- *   5 BIOLOGY    the loop: say, weigh, roll, weave, tell, keep
+ *   5 BIOLOGY    the loop: say, weigh, roll, weave, tell, keep; and beside it who may write, who looks on, what is told of it
  *
  * Two doors are handed in and never assumed. WIRE is where blocks live: read(base, block, spindle), write(base, body),
  * append(base, body), as doors.js speaks to a beach. MIND is whoever answers: ask({ system, input, size, max }) → text.
@@ -167,6 +167,7 @@
     String(text).split('\n').forEach((line) => {
       const cells = line.split('|').map((c) => c.trim()), who = names.find((n) => n.toLowerCase() === cells[0].replace(/^[\s*#>-]+|[\s*:]+$/g, '').toLowerCase());
       if (!who || cells.length < 2) return;
+      if (/^\W*CANNOT/i.test(cells[1])) { out[who] = { cannot: (cells[2] || cells[1].replace(/^\W*CANNOT\W*/i, '')).replace(/[.;\s]+$/, '') || 'nobody here could', forces: [], E: 0 }; return; }
       const forces = [], w = { roll: /ROLL/i.test(cells[1]), seeks: cells.some((c) => /^SEEKS\b/i.test(c)), forces, D: 5 };
       cells.slice(2).forEach((c) => {
         const m = /^([CSTBD])\s*([+\-−–]?)\s*(\d+)\s*(.*)$/i.exec(c);
@@ -229,7 +230,10 @@
     async function ground() { const r = ref5('1'), b = await get(r.base, r.block); if (!b) throw new Error('the world\'s ground could not be read'); return { b, f: floorOf(b) }; }
     async function surface(w) {
       const G = await ground(), n = at(G.b, bare(w)), r = [face(n), ...kept(n)].map(refIn).find((x) => x && x.block.startsWith('spatial:'));
-      const canon = r ? await get(r.base, r.block) : null, made = await get(home, 'ground:' + w, 30000), b = merge(canon || undefined, made || undefined);
+      // where only some may write, what stands over the world's own ground is their blocks alone, each under its writer's key
+      const some = writers(), canon = r ? await get(r.base, r.block) : null, made = canon && some ? null : await get(home, 'ground:' + w, 30000);
+      const hands = await Promise.all((some || []).map(async (who) => at(await get(home, 'ground:' + who, 30000), w)));
+      const b = [made, ...hands].reduce((a, x) => (isNode(x) ? merge(a, x) : a), canon || undefined);
       if (!b) return null;
       const f = floorOf(b);
       let door = r && r.at ? r.at : '';
@@ -291,7 +295,7 @@
     const sheetOf = async (name) => (name === me.name && me.sheet) || (await get(home, 'passport:' + name, 15000));
     function person(s, name, how) {
       const L = (k, v) => (v ? `${k}: ${v}` : ''), look = face(at(s, '3')) || face(s);
-      if (how === 'out') return `${name} — ${face(s)}\n  ${[L('looks', look), L('can', face(at(s, '1'))), L('carries', face(at(s, '4')) || 'what anyone would')].filter(Boolean).join('\n  ')}`;
+      if (how === 'out') return `${name} — ${face(s)}\n  ${[L('looks', look), L('can', face(at(s, '1'))), L('carries', face(at(s, '4')) || face(at(law, '24')).replace(/^[^:]*:\s*/, ''))].filter(Boolean).join('\n  ')}`;
       return [face(s), L('What you can do', face(at(s, '1'))), L('What you want', face(at(s, '2'))), L('How you look', look), L('What you carry', face(at(s, '4'))), L('What you know', face(at(s, '6')))].filter(Boolean).join('\n');
     }
     /** The inner ladder, one spindle (spine:character-block): the company kept, the ones close, how they are when asked for something, today's mood. */
@@ -331,16 +335,19 @@
       // what was told at a rung is in the air for as long as nine crossings of it, and then it is history
       above: async (c) => (await Promise.all((await wider(c.place)).slice(0, number('342', 'heard', 5)).map(async (x, i) => {
         const h = await record(x.place, 20000), C = clock(), stale = C.turn(Math.min(i, RUNG.year));
-        return (await Promise.all(h.now.filter((y) => y.e['4'] === 'event' && !(c.t && y.e['2'] && C.since(y.e['2'], c.t) > stale)).slice(-2).map(async (y) => `${nameOf(x.face)}, ${y.e['7'] || '0'}, ${await hourWord(y.e['2'] || c.t)}: ${face(y.e)}`))).join('\n');
+        const set = (await Promise.all((writers() || []).map(async (who) => entries(await get(home, 'events:' + who, 20000)).filter((y) => y.e['6'] === x.place)))).flat();
+        return (await Promise.all([...h.now, ...set].filter((y) => y.e['4'] === 'event' && !(c.t && y.e['2'] && C.since(y.e['2'], c.t) > stale)).sort((a, b) => ((a.e['3'] || '') < (b.e['3'] || '') ? -1 : 1)).slice(-2).map(async (y) => `${nameOf(x.face)}, ${y.e['7'] || '0'}, ${await hourWord(y.e['2'] || c.t)}: ${face(y.e)}`))).join('\n');
       }))).filter(Boolean).join('\n'),
       actors: async (c) => (await Promise.all(c.actors.map(async (n) => person(await sheetOf(n) || {}, n, 'out')))).join('\n'),
       window: (c) => c.lines.map((l) => (l.kind === 'news' ? `(reaches here) ${l.text}` : `${l.who}: ${l.text}`)).join('\n'),
       record: async (c) => { const h = await record(c.place), n = h.now.map((x) => face(x.e)); if (c.woven && n[n.length - 1] === c.woven) n.pop(); return [...h.before, ...n.slice(-5)].join('\n\n'); },
-      dice: (c) => Object.entries(c.dice || {}).map(([n, d]) => (d.simple ? `${n}: simply does it.` : `${n}: ${d.band.toUpperCase()}, ${d.means}. How it went: ${d.course}; ${d.rare}. Help came from ${d.help}; trouble from ${d.trouble}.`)).join('\n'),
+      dice: (c) => Object.entries(c.dice || {}).map(([n, d]) => (d.simple ? `${n}: simply does it.` : d.cannot ? `${n}: CANNOT, ${d.cannot}.` : `${n}: ${d.band.toUpperCase()}, ${d.means}. How it went: ${d.course}; ${d.rare}. Help came from ${d.help}; trouble from ${d.trouble}.`)).join('\n'),
       uncovered: async (c) => { if (!c.found) return ''; const r = await chain(c.place), n = r[r.length - 1]; const here = isNode(n.n) ? DIGITS.flatMap((d) => kept(n.n[d])) : []; return [...n.kept, ...here, ...(r.length > 1 ? r[r.length - 2].kept : [])].join('\n'); },
       ways: async (c) => (await ways(c.place)).map((w) => `[${w.to}] ${w.name} (${w.takes === 'day' || w.takes === 'part' ? 'a ' + w.takes + (w.takes === 'part' ? ' of the day' : '') : 'a ' + w.takes})`).join('\n'),
       near: async (c) => (await living(c.place.split('-')[0])).filter((l) => l.place !== c.place).map((l) => `[${l.place}] ${l.words}`).join('\n'),
       fence: async () => { const r = ref5('3'); return r ? branch(at(await get(r.base, r.block), r.at), 1) : ''; },
+      // the same, a sentence a line, for whoever judges what could be done at all
+      never: async () => { const r = ref5('3'), b = r && at(await get(r.base, r.block), r.at); return isNode(b) ? DIGITS.map((d) => sentences(plain(face(b[d])), 1)).filter(Boolean).join('\n') : ''; },
       arc: async (c) => { const [w, s] = c.place.split('-'), S = s ? await surface(w) : null, k = S && S.name ? await get(S.base, 'keeper:' + S.name) : null; return k ? ['2', '4', '5'].map((d) => branch(k[d], 1)).filter(Boolean).join('\n').slice(0, 14000) : S ? kept(S.b).join('\n') : ''; },
       spindle: async (c) => (await chain(c.ground)).slice(0, -1).map((x) => x.face).filter(Boolean).join('\n'),
       ground: async (c) => ((await chain(c.ground)).pop() || {}).face || '',
@@ -403,6 +410,7 @@
       const w = readWeighing(await ask('13', c, (t) => (Object.keys(readWeighing(t, names)).length ? '' : 'no line named one of THE ACTORS')), names), dice = {};
       for (const n of names) {
         const x = w[n];
+        if (x && x.cannot) { dice[n] = { cannot: x.cannot }; continue; }
         if (!x || !x.roll) { dice[n] = { simple: true }; continue; }
         const r = (o.play && await o.play(n, x, players.find((l) => l.who === n))) || await roll(`nomad:${place}:${stamp}:${n}`);
         dice[n] = { ...outcome(x.E, r.pos, r.neg, bands(), number('341', 'ten', 10), x.forces.reduce((n, f) => n + (f.k === 'T' ? f.v : 0), 0)), forces: x.forces, D: x.D, asks: x.asks, seeks: x.seeks, hand: r.hand };
@@ -457,7 +465,7 @@
       forget('pool:' + place); forget('liquid:pool:' + place);
       return r.ok ? { ok: true, slot: String(r.slot), entry, dice, reach: 0, place, kept: Promise.resolve() } : { ok: false, why: r.error || 'the beach did not take it' };
     }
-    const sums = (d) => `${d.forces.map((f) => `${f.k}${signed(f.v)} ${f.why}`).join(', ')}, D${d.D}${d.asks ? ' ' + d.asks : ''}; dice ${d.pos} − ${d.neg}${d.hand ? ' (by hand)' : ''}; ${signed(d.O)}, ${d.band}`;
+    const sums = (d) => d.cannot ? `cannot: ${d.cannot}` : `${d.forces.map((f) => `${f.k}${signed(f.v)} ${f.why}`).join(', ')}, D${d.D}${d.asks ? ' ' + d.asks : ''}; dice ${d.pos} − ${d.neg}${d.hand ? ' (by hand)' : ''}; ${signed(d.O)}, ${d.band}`;
     /** THE KEEPER, after each moment, on the weaver's own mind and out of everyone's way: the place's standing line, its people's
      *  next intentions, what reaches it, and an act past ten told one scale up for each ten. */
     async function keep(m) {
@@ -548,7 +556,7 @@
       return tell({ _: words.join('\n'), 2: me.t }, a.slot, me.place, '', on, plainly);
     }
     /** THE CARVER: a holding's ground written once, and from then on standing for everyone. */
-    async function carve(w) {
+    async function carve(w, key) {
       hear('carving', { place: w });
       const rows = (t) => String(t).split('\n').map((l) => /^[\s*]*(\d{1,2})\s*\|\s*([^|]+?)\s*(?:\|\s*(.*?)\s*)?$/.exec(l)).filter(Boolean);
       const text = await ask('21', { ground: w, place: w, t: me.t || start(), coming: me.sheet ? face(me.sheet) : '' }, (t) => (rows(t).some((m) => m[1] === '11') && rows(t).some((m) => m[1] === '0') ? '' : 'it needs a line for 0 and one for 11'));
@@ -560,7 +568,8 @@
         if (r) b[a][r] = m[3] ? cell(m) : m[2]; else b[a]._ = cell(m)._;   // what a line keeps goes beneath its own underscore, never beside it
       });
       if (!face(b) || !isNode(b['1'])) throw new Error('the ground could not be written');
-      await wire.write(home, { block: 'ground:' + w, content: b });   // refused if someone else wrote it first: theirs stands
+      // refused if someone else wrote it first: theirs stands. Where only some may write, it is locked as it is made
+      await wire.write(home, { block: 'ground:' + w, content: b, ...(writers() && (key || me.key) ? { new_lock: key || me.key } : {}) });
       forget('ground:' + w);
       return surface(w);
     }
@@ -641,31 +650,86 @@
     }
 
     // ── the author ──
+    // Who may rewrite places and set things happening further out is a rule, so it is a line of the law: 3.74 at a table of one's
+    // own, 3.75 in the open world. 'anyone' writes on the table's own blocks; a name writes in blocks of its own, under its own
+    // key, and nobody else's are heard.
+    const writers = () => { const t = face(at(law, op.open ? '375' : '374')).replace(/^\S+\s+/, '').split(' — ')[0].trim(); return !t || /^anyone\b/i.test(t) ? null : t.split(/\s*,\s*/).filter(Boolean); };
+    const may = (name) => { const w = writers(); return !w || w.includes(name); };
+    const REFUSED = { ok: false, error: 'only the people its rules name may write here' };
+    /** A name's own block, founded under its key the first time it is wanted; answers whether the key opens it. */
+    async function hold(block, voice, key) {
+      const was = await get(home, block, 0);
+      const r = await wire.write(home, was ? { block, spindle: '0', content: face(was), secret: key } : { block, content: voice, new_lock: key, secret: key });
+      forget(block); return r;
+    }
+    const deep = (text, f) => { let b = text; for (let i = 0; i < f; i++) b = { _: b }; return b; };
+    /** Take up the pen: a named writer and their key, proved on the block their hand is heard from. */
+    async function pen(name, key) {
+      if (!may(name)) return REFUSED;
+      if (!writers()) return { ok: true };
+      const G = await ground(), r = await hold('ground:' + name, deep(`The ground as ${name} writes it, at the world's own addresses.`, G.f), key);
+      return r.ok ? r : { ok: false, error: `that key does not open ${name}` };
+    }
     /** Something happens at a wider scale, by an author's hand: from now on it presses, ten for one, on every act that is part of it. */
-    async function happen(rung, text, weight) {
-      const r = await wire.append(home, { block: 'pool:' + rung, content: { _: text, 1: me.name || 'an author', 2: me.t || start(), 3: iso(), 4: 'event', 6: me.place || rung, 7: signed(weight) } });
-      forget('pool:' + rung); return r;
+    async function happen(rung, text, weight, hand) {
+      const h = hand || me, some = writers(); if (!may(h.name)) return REFUSED;
+      const block = some ? 'events:' + h.name : 'pool:' + rung;
+      if (some) { const r = await hold(block, { _: `What ${h.name} has set going, further out.` }, h.key); if (!r.ok) return r; }
+      const r = await wire.append(home, { block, content: { _: text, 1: h.name || 'an author', 2: me.t || start(), 3: iso(), 4: 'event', 6: rung, 7: signed(weight) }, ...(some ? { secret: h.key } : {}) });
+      forget(block); return r;
     }
-    /** A line of a holding's ground, written over the world's own at this table: what anyone sees, and what it keeps. */
-    async function ground2(w, path, seen, keeps) {
-      const S = await surface(w), was = await get(home, 'ground:' + w, 0), b = was || {}; let n = b;
-      const f = S ? S.f : 2, set = (x, v) => { if (isNode(x._)) set(x._, v); else x._ = v; };
-      if (!was) { let m = b; for (let i = 1; i < f; i++) { m._ = {}; m = m._; } m._ = S ? face(S.b) : ''; }
-      for (const d of path) { if (!isNode(n[d])) n[d] = { _: n[d] === undefined ? '' : n[d] }; n = n[d]; }
-      if (keeps) { if (!isNode(n._)) n._ = { _: seen }; else set(n, seen); n._['1'] = keeps; } else set(n, seen);
-      const r = await wire.write(home, { block: 'ground:' + w, content: b, ...(was ? { confirm: true } : {}) });
-      forget('ground:' + w); return r;
+    /** A line of a holding's ground, written over the world's own: what anyone sees, and what it keeps. With no word about what
+     *  it keeps (undefined), that stays exactly as it was. */
+    async function writeLine(w, path, seen, keeps, hand) {
+      const h = hand || me, some = writers(); if (!may(h.name)) return REFUSED;
+      const G = await ground(), S = await surface(w), was = S && at(S.b, path), under = isNode(was) && isNode(was._) ? JSON.parse(JSON.stringify(was._)) : null;
+      const voice = (n) => { let x = n; while (isNode(x._)) x = x._; x._ = seen; return n; };
+      const line = keeps === undefined ? (under ? voice(under) : seen) : keeps ? { ...(under ? voice(under) : { _: seen }), 1: keeps } : path ? seen : deep(seen, S ? S.f - 1 : 1);
+      const block = 'ground:' + (some ? h.name : w), old = await get(home, block, 0), full = (some ? w : '') + path;
+      const b = old || (some ? deep(`The ground as ${h.name} writes it, at the world's own addresses.`, G.f) : { _: deep(S ? face(S.b) : '', S ? S.f - 1 : 1) }); let n = b;
+      for (const d of full) { const k = d === '0' ? '_' : d; if (!isNode(n[k])) n[k] = n[k] === undefined ? {} : { _: n[k] }; n = n[k]; }
+      n._ = line;
+      const r = await wire.write(home, { block, content: b, ...(old ? { confirm: true } : {}), ...(some ? (old ? { secret: h.key } : { new_lock: h.key, secret: h.key }) : {}) });
+      forget(block); return r;
     }
+
+    // ── who is looking on ──
+    /** A watcher keeps one line where they watch, no faster the more of them there are; answers when it wants keeping again. */
+    async function eye(place, id, name, gone) {
+      const block = 'eyes:' + place, all = entries(await get(home, block, 0)), own = all.find((x) => x.e['1'] === id) || (gone ? null : all.find((x) => !face(x.e) || age(x.e) > 9 * pace(all.length)));
+      const content = { _: gone ? '' : name || 'someone', 1: id, 3: iso() };
+      if (own) await wire.write(home, { block, spindle: own.slot, content }); else if (!gone) await wire.append(home, { block, content });
+      forget(block); return pace(all.length);
+    }
+    const eyes = async (place) => { const all = entries(await get(home, 'eyes:' + place, 10000)); return all.filter((x) => face(x.e) && age(x.e) < 4.5 * pace(all.length)).map((x) => face(x.e)); };
 
     // ── the observer: only the public line of each moment, and only what the record holds ──
     async function show(place, form, count) {
       const all = entries(await get(home, 'pool:' + place, 0)).slice(-(count || 12)), t = all.length ? all[all.length - 1].e['2'] : start();
       return all.length ? ask('41', { place, t, stretch: all.map((x) => face(x.e)).join('\n\n'), form }) : '';
     }
+    // A piece is kept under a word of its own in the open world's shelf, whichever table it was made from and without naming it, so
+    // a link to a piece is never a way into somebody's table; and the table keeps a line saying what has been told of it.
+    const shelf = op.shelf || home;
+    async function keepTale(word, piece, key) {
+      const e = await get(home, 'pool:' + piece.place, 4000), all = entries(e), t = all.length ? all[all.length - 1].e['2'] : start(), where = nameOf(((await chain(piece.place)).pop() || {}).face || '');
+      const r = await wire.write(shelf, { block: 'tale:' + word, content: { _: piece.text, 1: piece.by || 'someone looking on', 2: [where, await hourWord(t)].filter(Boolean).map((x) => x.replace(/^(The|An?) /, (m) => m.toLowerCase())).join(', '), 3: iso(), 4: piece.form, ...(piece.at ? { 5: piece.at } : {}) }, new_lock: key });
+      if (!r.ok) return r;
+      await wire.append(home, { block: 'tales', content: { _: sentences(piece.text.replace(/\s+/g, ' '), 1).slice(0, 140), 1: piece.by || 'someone looking on', 2: piece.place, 3: iso(), 4: piece.form, 5: word } }); forget('tales');
+      return { ok: true, word };
+    }
+    const tale = async (word) => { const b = await get(shelf, 'tale:' + word, 60000); return b && face(b) ? { text: face(b), by: face(b['1']), where: face(b['2']), form: face(b['4']), at: face(b['5']) } : null; };
+    const tales = async () => entries(await get(home, 'tales', 8000)).filter((x) => face(x.e) && x.e['5']).map((x) => ({ slot: x.slot, first: face(x.e), by: x.e['1'], form: x.e['4'], word: x.e['5'] })).reverse();
+    /** Whoever made a piece may take it down again: the words go, and the line that led to them. */
+    async function dropTale(word, key) {
+      const r = await wire.write(shelf, { block: 'tale:' + word, content: { _: '' }, confirm: true, secret: key }); cache.delete(shelf + '|tale:' + word); if (!r.ok) return r;
+      const l = (await tales()).find((x) => x.word === word); if (l) { await wire.write(home, { block: 'tales', spindle: l.slot, content: { _: '', 3: iso() } }); forget('tales'); }
+      return r;
+    }
 
     return {
       me, home, law: () => law, setLaw: (l) => { law = l; }, get, forget, chain, ways, doors, surface, hours, hourWord, record, lines, stands, wider, living, lights, mark, seat, roomOf, frame, ask,
-      say, unsay, stage, weave, keep, hear: hearEntry, tell, wonder, enter, look, carve, make, roles, be, show, pay, happen, write: ground2, start, clock,
+      say, unsay, stage, weave, keep, hear: hearEntry, tell, wonder, enter, look, carve, make, roles, be, show, pay, happen, write: writeLine, writers, may, pen, eye, eyes, keepTale, tale, tales, dropTale, start, clock,
       dial: (addr, word, dflt) => number(addr, word, dflt),
       all: async (block) => entries(await get(home, block, 0)),
     };
