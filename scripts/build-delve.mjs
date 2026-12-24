@@ -37,7 +37,8 @@
  *       of scripts/delve-cartridges/ built in as the copies that stand until the beach's own answer; and the few lines of
  *       his that a level needs: a way's cost by its ground, his sound table open to more sounds, a new delve and the
  *       title's view given their level, its words said in place of the keep's, the stairs' choice, a wider view of open
- *       land, a level's draughts said in their own words;
+ *       land, a level's draughts said in their own words, and a creature's words kept whole on the screen when it stands
+ *       near the edge of it;
  *   (14) scripts/delve-together.js inside the page's own script, after everything it drives is made and before the
  *       page first draws: the site's lobby, a character each and up to twelve in a keep (lane delve-patches.1, 22 Dec
  *       2026: whoever arrives coming down the stair, the host handed on; 23 Dec 2026: the world an endless level of
@@ -179,6 +180,9 @@ const CHANGES = [
   ['open land seen from further off, by wheel',
     '    view.cam.z = Math.max(20, Math.min(72, view.cam.z * (e.deltaY > 0 ? 0.9 : 1.1)));',
     '    view.cam.z = Math.max(LEVEL.small(Levels.nameOf(world)), Math.min(72, view.cam.z * (e.deltaY > 0 ? 0.9 : 1.1)));'],
+  ['a creature\'s words kept whole on the screen, however near its edge the creature is',
+    '      var y = s.y - 10 - p * 22 - o.off;\n      ctx.strokeStyle = \'rgba(0,0,0,0.85)\'; ctx.lineWidth = 3.5; ctx.strokeText(o.s, s.x, y);\n      ctx.fillStyle = o.c; ctx.fillText(o.s, s.x, y);',
+    '      var y = s.y - 10 - p * 22 - o.off, most = self.w - 16, half = Math.min(most, ctx.measureText(o.s).width) / 2 + 8;\n      if (s.x > 0 && s.x < self.w) s.x = Math.max(half, Math.min(self.w - half, s.x));   /* whole on the screen (lane delve-levels.1) */\n      ctx.strokeStyle = \'rgba(0,0,0,0.85)\'; ctx.lineWidth = 3.5; ctx.strokeText(o.s, s.x, y, most);\n      ctx.fillStyle = o.c; ctx.fillText(o.s, s.x, y, most);'],
   ['the play-together layer, inside the page\'s own script',
     '  layout();\n  showTitle();\n  requestAnimationFrame(function (t) { last = t; layout(); frame(t); });',
     FRONT + TOGETHER + '  layout();\n  showTitle();\n  requestAnimationFrame(function (t) { last = t; layout(); frame(t); });']
