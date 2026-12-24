@@ -477,6 +477,7 @@
 <div class="keycard hidden" id="keycard" role="region" aria-label="this talk’s key">
   <div class="kc-top"><span class="cap">this talk’s key</span><button type="button" id="kc-x" aria-label="close: the key is kept">✕</button></div>
   <b class="kc-key" id="kc-key"></b>
+  <p class="cap" id="kc-name"></p>
   <div class="kc-row"><button type="button" class="kc-copy" id="kc-copy">copy</button><span class="cap">Whoever holds it can join this talk from a phone of their own, or delete it from any device. Take a screenshot, or keep keys in your shell: settings.</span></div>
 </div>
 <div class="blk-back hidden" id="blk-back" role="dialog" aria-modal="true" aria-label="this talk as a block, as it lands"><iframe id="blk-frame" title="this talk as a block, as it lands" allow="fullscreen" src="about:blank"></iframe></div>
@@ -909,15 +910,18 @@ function beatLine(b){
 async function writeBeats(){
   stackDue = false; stackAt = Date.now();
   const cur = beatOf(Date.now()), said = T.beatSaid || (T.beatSaid = {});
-  const beats = Array.from(new Set(LINES.filter(l => !l.withdrawn).map(l => l.beat))).sort();
+  /* the talk, its key and every line due are taken now, before their turns in the lane: a talk paused and left in one
+     breath still gets its last beat's line (lawNow, below, does the same for the talk's own) */
+  const fam = T.fam, secret = KEY;
+  const due = Array.from(new Set(LINES.filter(l => !l.withdrawn).map(l => l.beat))).sort()
+    .filter(b => b !== cur || !REC)       // the beat in hand says what it holds once it closes
+    .map(b => [b, beatLine(b)]).filter(([b, line]) => line && said[b] !== line);
   let turned = false, failed = '';
-  for (const b of beats){
-    if (b === cur && REC) continue;       // the beat in hand says what it holds once it closes
-    const line = beatLine(b);
-    if (!line || said[b] === line) continue;
-    const r = await inLine(T.fam, () => post({ block: T.fam, spindle: b, content: line, secret: KEY }));
+  for (const [b, line] of due){
+    const r = await inLine(fam, () => post({ block: fam, spindle: b, content: line, secret }));
     if (r && r.ok){ said[b] = line; turned = true; } else failed = (r && r.error) || 'the beach did not take it';
   }
+  if (!T || T.fam !== fam) return;        // left while they landed: the page shows another talk now
   if (turned){ lawSoon(); save(); }
   paintTalk();
   $('stack-at').textContent = failed ? 'not written: ' + failed : 'written ' + local(stackAt);
@@ -1315,10 +1319,19 @@ let lawTimer = 0;
 function lawSoon(){
   if (!own() || T.role === 'joiner') return;
   clearTimeout(lawTimer);
+  lawTimer = setTimeout(lawNow, 2500);
+}
+/* the talk's own line, written as it stands this moment: its words and its key taken now, before its turn in the lane, so
+   a talk left in the next breath (＋ new, another talk, the tab closed) still says it is paused (24 Dec 2026: one left a
+   second after its pause said 'recording since 15:08 UTC' for good) */
+function lawNow(){
+  clearTimeout(lawTimer);
+  if (!own() || T.role === 'joiner') return;
   /* a talk's root is rewritten whole, its line ten underscores deep: a line written alone at 0 sets the underscore one
      step down and cuts the talk's floor from ten to two (bsp-mcp CLAUDE.md, the surgical underscore write) */
-  lawTimer = setTimeout(() => oneTalk() ? inLine(T.fam, () => post({ block: T.fam, spindle: '0', content: floored(talkRoot(), 10), secret: KEY })) :
-    inLine('function:' + T.fam, () => post({ block: 'function:' + T.fam, content: lawTree(), secret: KEY, confirm: true })), 2500);
+  const one = oneTalk(), block = one ? T.fam : 'function:' + T.fam;
+  const body = one ? { block, spindle: '0', content: floored(talkRoot(), 10), secret: KEY } : { block, content: lawTree(), secret: KEY, confirm: true };
+  inLine(block, () => post(body));
 }
 
 /* ── the ticker: the clock's minute closes six seconds after its end, the stack written at most every five ── */
@@ -1640,7 +1653,7 @@ async function pause(quiet){
   setTimeout(() => { if (!REC && own()){ (SUMS ? sumMinute(minuteOf(Date.now())) : Promise.resolve()).then(() => { stackSoon(); writeStack(); }); } }, 4000);
   /* the stack says it is paused at once, not after the last minute is summed: a tab closed straight after the press
      must not leave it saying 'recording now' */
-  lawSoon(); stackSoon(); writeStack(); save(true);
+  lawNow(); stackSoon(); writeStack(); save(true);
   if (!quiet) setStatus('paused: press to go on, in the same talk');
 }
 
@@ -2099,8 +2112,9 @@ window.addEventListener('message', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeBlock(); closeImages(); } });
 $('share').onclick = () => { if (navigator.share && T) navigator.share({ title: 'convo · ' + T.words.replace(/-/g, ' '), text: $('prompt').textContent, url: $('ai-card').dataset.url }).catch(() => {}); };
-/* the talk in hand let go, as it stands on the beach: nothing of it is written after, and its lines still waiting go
-   with it (a line carries its talk); what this device keeps of it stays, under talks ▾ */
+/* the talk in hand let go, as it stands on the beach: what its pause set in the lane still lands (that it is paused, its
+   last beat's line), nothing of it is written after, and its lines still waiting go with it (a line carries its talk);
+   what this device keeps of it stays, under talks ▾ */
 function leave(){
   stopCall(true);
   clearInterval(watchTimer); clearTimeout(saveTimer); clearTimeout(lawTimer);
@@ -2313,9 +2327,12 @@ $('t-pick').addEventListener('change', async () => {
    2026: 'whoever has that should be able to delete them'): the device that recorded it shows the key in the sheet, with
    copy, and any other device takes it typed or pasted into the sheet, for that delete alone, kept nowhere. ── */
 let DELETING = false, SET_SAID = '', WITHDRAWING = false;
-/* the key, shown once as the talk begins: a card at the foot, with copy and ✕ */
+/* the key, shown once as the talk begins: a card at the foot, with copy and ✕. The key and the talk's name look alike,
+   two words each, so the card says which one is shared (24 Dec 2026: 'it gives me a different key and I don't quite
+   understand why … as opposed to the key that's up there Glade quartz', and it went into the call's chat) */
 function showKeyCard(){
   if (!KEY || MODE !== 'own') return;
+  $('kc-name').textContent = 'To share the talk, say its name, ' + T.words.replace(/-/g, ' ') + ', not this key.';
   $('kc-key').textContent = KEY; $('kc-key').classList.toggle('long', !SHAPED.test(KEY));
   $('keycard').classList.remove('hidden');
 }
