@@ -4,6 +4,7 @@ Each note is what a session needs before it touches that file: what the page is,
 
 | note | file | what it is |
 |---|---|---|
+| [2027](2027.md) | `2027.html`, `2027/` | 2027, in our hands (24 Dec 2026, lane declaration-2027.1, made and put up by keel), at `/2027`, the crafted page of `spine:in-our-hands`, which its law names at 6 (`/proposal/in-our-hands` its plain page): a public declaration for the start of the year, one horizon from before dawn to first light, with films of the sea, the declaration written in sand and taken by the tide, twelve questions, each with a picture to press, and the detail folded away |
 | [3-step-startup](3-step-startup.md) | `3-step-startup.html` | the 3-step startup (14 Dec 2026, lane parlour-sweep.1), at `/3-step-startup`: every three-word page on one page, so David can find them: Meet. Scan. Talk., Make. Plug. Play., Make. Ticket. Flow. and, since its crafted page stood the same evening (lane connect-settle-ask.1), Connect. Settle. Ask.; each leads back to it from its footer row (since 17 Dec 2026, lane tidying.1) |
 | [abc-state](abc-state.md) | `abc-state.html` | the ABC State proposal (28 Oct 2026), at `/abc-state`, its snazzy view, which its law names at 6 (`/proposal/abc-state` is its plain page, drawn fr… |
 | [ai-churn](ai-churn.md) | `ai-churn.html` | the AI churn explainer (18 Nov 2026; |
