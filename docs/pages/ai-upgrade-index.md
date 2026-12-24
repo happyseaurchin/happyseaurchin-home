@@ -11,7 +11,7 @@ The name is a working one, taken from the jungle beach's piece AI Upgrade ('what
 | `/ai-upgrade` | the hub | four cards, each its stage, its length, what one leaves with; 'What the beach adds' under them |
 | `/ai-upgrade/twenty-minutes` | 1 · in person | the first twenty minutes as a run sheet, host and newcomer side by side, then 'at twenty minutes' (carry on into a meeting, or part) and afterwards ([note](ai-upgrade-twenty-minutes.md)) |
 | `/ai-upgrade/the-hour` | 2 · a meeting | the same, booked ahead and for a business: the note to send before, the hour in four parts, what they leave with, the host's list ([note](ai-upgrade-the-hour.md)) |
-| `/ai-upgrade/workshop` | 3 · your team | what makes it work, the three hours with what each achieves, what you achieve, the double-decker on day 1 and day 6 and the party, to book ([note](ai-upgrade-workshop.md)) |
+| `/ai-upgrade/workshop` | 3 · your team | the illustrated page since 24 Dec 2026: a take-away, a drawing and a drop-down a section, the options set apart, Book, the background ([note](ai-upgrade-workshop.md)); its every word plainly at `/ai-upgrade/workshop-plain` ([note](ai-upgrade-workshop-plain.md)) |
 | `/ai-upgrade/implementers` | 4 · the network | the intro, what an implementer does, the programme in four steps, membership, where it stands ([note](ai-upgrade-implementers.md)) |
 | `/ai-upgrade/a4/workshop.pdf`, `/ai-upgrade/a4/implementers.pdf` | A4 | one printed sheet each, made from `a4/workshop.html` and `a4/implementers.html` ([note](ai-upgrade-a4-workshop.md), [note](ai-upgrade-a4-implementers.md)) |
 
