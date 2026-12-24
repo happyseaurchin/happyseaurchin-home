@@ -30,22 +30,24 @@
       if (db) for (const b of blocks) for (let i = 0; ; i++) { const r = await db.doc(name(b)).acquire({ holder, ttlMs: 2500 }); if (r.acquired) break; if (i > 14) return { ok: false, error: 'somebody else is writing here' }; await wait(200 + Math.random() * 250); }
       try { return await change(); } catch (e) { return { ok: false, error: (e && e.message) || 'the table did not take it' }; }
     }
-    // a stored block is { b: the block, k: its latch, w: the windows already woven }
-    const mine = (x, secret) => !x || !x.k || x.k === secret;
+    // a stored block is { b: the block, k: a print of the key that latches it, w: the windows already woven }. Whoever can open the
+    // page can read its store, so a key itself is never kept there; a table begun before this was so is put right as it is written.
+    const print = async (block, key) => 'p' + [...new Uint8Array(await root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${block}\n${key}`)))].map((n) => n.toString(16).padStart(2, '0')).join('');
+    const mine = async (x, block, secret) => { if (!x || !x.k) return true; if (!secret) return false; const p = await print(block, secret); if (x.k === secret) x.k = p; return x.k === p; };
     return {
       async read(base, block) { if (base !== home) return copy(world[`${base}|${block}`]) || null; const x = await load(block); return x ? x.b : null; },
       write: (base, body) => hold([body.block], async () => {
         const x = await load(body.block);
-        if (!mine(x, body.secret)) return { ok: false, error: 'that key does not open it', code: 'lock_required' };
+        if (!(await mine(x, body.block, body.secret))) return { ok: false, error: 'that key does not open it', code: 'lock_required' };
         if (x && !body.spindle && !body.confirm) return { ok: false, error: 'it stands already', code: 'confirm_required' };
         const y = x || { b: { _: '' } };
         if (body.content !== undefined) { if (body.spindle) N.put(y.b, body.spindle, body.content); else y.b = body.content; }
-        if (body.new_lock) y.k = body.new_lock;
+        if (body.new_lock) y.k = await print(body.block, body.new_lock);
         await save(body.block, y); return { ok: true };
       }),
       append: (base, body) => { const liquid = 'liquid:' + body.block, claim = body.resolve_window; return hold(claim ? [body.block, liquid] : [body.block], async () => {
         const x = (await load(body.block)) || { b: { _: body.block } };
-        if (!mine(x, body.secret)) return { ok: false, error: 'that key does not open it', code: 'lock_required' };
+        if (!(await mine(x, body.block, body.secret))) return { ok: false, error: 'that key does not open it', code: 'lock_required' };
         let cleared;
         if (claim) {
           if ((x.w || []).includes(claim)) return { ok: false, code: 'window_already_resolved' };

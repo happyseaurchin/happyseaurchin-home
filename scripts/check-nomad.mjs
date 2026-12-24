@@ -41,7 +41,7 @@ function minds(script) {
   const asked = [];
   return { asked, can: true, ask: async (f) => { asked.push(f); const s = script[f.call]; if (s === undefined) throw new Error('no script for ' + f.call); return typeof s === 'function' ? s(f, asked) : s; } };
 }
-const table = (w, law, mind, on) => N.open({ wire: w, mind, home: HOME, law, on });
+const table = (w, law, mind, more) => N.open({ wire: w, mind, home: HOME, law, ...(more || {}) });
 
 head('the law: a pscale block, and everything it names exists');
 {
@@ -50,7 +50,7 @@ head('the law: a pscale block, and everything it names exists');
   const { w, law } = toy(), t = table(w, law, minds({}));
   for (const call of ['11', '12', '13', '14', '15', '16', '21', '22', '41']) { const L = N.at(LAW, call), given = L['1']; is(`${call} names its size and length`, /^(small|large) \d+$/.test(L['3'])); is(`${call} says its shape`, typeof L['2'] === 'string'); is(`${call} is given something`, Object.keys(given).length > 1); }
   t.me.sheet = { _: 'x' }; const f = await t.frame('15', { place: '1110-11', t: t.start(), actors: [], lines: [], moment: 'm' });
-  is('every organ a call names is one the engine keeps', [...new Set(['11', '12', '13', '14', '15', '16', '21', '22', '41'].flatMap((c) => Object.entries(N.at(LAW, c)['1']).filter(([k]) => k !== '_').map(([, v]) => v.split(' — ')[0])))].every((o) => /^(place|hour|self|mine|moment|question|rules|above|actors|window|record|dice|uncovered|ways|fence|arc|kept|near|before|nine|spindle|ground|beside|coming|asked|stretch|form)$/.test(o)));
+  is('every organ a call names is one the engine keeps', [...new Set(['11', '12', '13', '14', '15', '16', '21', '22', '41'].flatMap((c) => Object.entries(N.at(LAW, c)['1']).filter(([k]) => k !== '_').map(([, v]) => v.split(' — ')[0])))].every((o) => /^(place|hour|self|mine|moment|question|rules|above|actors|window|record|dice|uncovered|ways|fence|arc|kept|near|before|nine|spindle|ground|never|beside|coming|asked|stretch|form)$/.test(o)));
   is('a frame carries the call\'s own words', f.system.includes('Keep the world true after a moment'));
 }
 
@@ -228,6 +228,42 @@ head('the author, the designer and the observer each have a hand, and only the b
   is('the world\'s own block is untouched', JSON.stringify(w.B[MILL + '|spatial:mill']).includes('flooded'), false);
   const L = JSON.parse(JSON.stringify(A.law())); L['3']['7']['1'] = 'seats 2'; A.setLaw(L); is('a designer\'s number is read where it stands', A.dial('371', 'seats', 5), 2);
   await A.say('Ada waits.'); const r = await A.weave(); await r.kept; is('an observer is given the record and nothing a place keeps', await A.show('1110-11', 'a ballad'), 'A ballad of the yard.');
+}
+
+head('what cannot be done is not done, and no dice are thrown for it');
+{
+  const { w, law } = toy(); let given = ''; const m = minds({ 13: (f) => { given = f.input; return 'Ada | CANNOT | nobody here flies\nBram | CANNOT | he carries no seal.'; }, 14: (f) => { given += '\n====\n' + f.input; return 'SEEN Ada beats her arms. Bram holds out an empty hand.\nTO Ada You feel foolish.'; }, 15: 'STANDS still', 16: 'x' }), A = table(w, law, m), B = table(w, law, m);
+  is('read as it is said', N.readWeighing('Ada | CANNOT | nobody here flies.\nBram | **CANNOT** — he carries no seal\nCy | ROLL | C+3 x | D5 y', ['Ada', 'Bram', 'Cy']), { Ada: { cannot: 'nobody here flies', forces: [], E: 0 }, Bram: { cannot: 'he carries no seal', forces: [], E: 0 }, Cy: { roll: true, seeks: false, forces: [{ k: 'C', v: 3, why: 'x' }], D: 5, asks: 'y', E: -2 } });
+  for (const [g, n] of [[A, 'Ada'], [B, 'Bram']]) { await g.be(n, 'k', { sheet: { _: 'a ditcher', 3: { _: 'Broad' }, 4: 'a spade' } }); await g.enter('1110-11'); } await A.say('Ada flies over the mill.'); await B.say('Bram takes out the seal he always had.');
+  const r = await A.weave(); await r.kept; is('the judge is shown what the world does not hold, and what each one carries', [/No dragons\./.test(given.split('====')[0]), /carries: a spade/.test(given.split('====')[0])], [true, true]);
+  is('the weaver is told so plainly', /Ada: CANNOT, nobody here flies\.\nBram: CANNOT, he carries no seal\./.test(given.split('====')[1])); is('and it is kept beside their name, with no dice', [r.entry['5']['1']['2'], r.reach], ['cannot: nobody here flies', 0]);
+}
+
+head('who may write is a rule: anyone at a table of your own, and in the open world only the names it gives');
+{
+  const { w, law } = toy(); law['3']['7']['5'] = 'keepers Wren, Moss'; const m = minds({ 11: 'x', 15: 'STANDS still', 16: 'x', 21: '0 | Black posts. | OLD-SECRET\n1 | The landing | \n11 | The steps. | A rope still wet.' }), open = { open: true };
+  const O = table(w, law, m, open), own = table(w, law, m), sees = async (g, p) => { g.forget('ground:Wren'); g.forget('ground:1110'); g.forget('events:Wren'); return (await g.frame('11', { place: p || '1110-11', t: g.start(), moment: 'x' })).input; };
+  is('the names, and anyone', [O.writers(), own.writers(), O.may('Ada'), own.may('Ada')], [['Wren', 'Moss'], null, false, true]);
+  await O.be('Ada', 'key-ada', { sheet: { _: 'a ditcher', 3: { _: 'Broad' } } });
+  is('a player there may not', [(await O.write('1110', '11', 'A palace.', undefined)).ok, (await O.happen('1100', 'A flood.', -2)).ok, (await O.pen('Ada', 'key-ada')).ok], [false, false, false]);
+  w.B[HOME + '|ground:1110'] = { _: { _: { _: 'x' } }, 1: { 1: { _: 'GRAFFITI' } } }; is('and what somebody slips past the page is not heard', (await sees(O)).includes('GRAFFITI'), false); is('though at a table of their own it would be', (await sees(own)).includes('GRAFFITI'));
+  delete w.B[HOME + '|ground:1110']; own.forget('ground:1110'); const wren = { name: 'Wren', key: 'key-wren' };
+  is('a keeper takes up the pen with their key', [(await O.pen('Wren', 'key-wren')).ok, w.L[HOME + '|ground:Wren'], (await O.pen('Wren', 'another')).ok], [true, 'key-wren', false]);
+  is('and writes over the world, at the world\'s own addresses', [(await O.write('1110', '11', 'The yard — flooded to the step.', undefined, wren)).ok, (await sees(O)).includes('flooded to the step'), N.face(N.at(w.B[HOME + '|ground:Wren'], '111011'))], [true, true, 'The yard — flooded to the step.']);
+  is('what that line keeps is still kept, though nobody spoke of it', [(await sees(O)).includes('SECRET-YARD'), (await O.frame('15', { place: '1110-11', t: O.start(), moment: 'x', actors: [], lines: [] })).input.includes('SECRET-YARD')], [false, true]);
+  await O.happen('1100', 'Smoke on the ridge.', -2, wren); is('what a keeper sets going presses on every place beneath it', /Low Fen, −2, .*: Smoke on the ridge\./.test((await O.frame('13', { place: '1110-11', t: O.start(), actors: ['Ada'], lines: [] })).input)); is('and stands in their own block, under their key', [N.entries(w.B[HOME + '|events:Wren']).length, w.L[HOME + '|events:Wren']], [1, 'key-wren']);
+  await O.enter('1120'); is('ground first walked there is locked as it is made', w.L[HOME + '|ground:1120'], 'key-ada'); is('and a keeper may write over that too', [(await O.write('1120', '11', 'The steps — gone.', 'A new secret.', wren)).ok, (await sees(O, '1120-11')).includes('The steps — gone.'), (await sees(O, '1120-11')).includes('A new secret')], [true, true, false]);
+  await own.write('1110', '11', 'The yard — swept.', undefined); is('at a table of your own a line changed keeps its secret too', (await own.frame('15', { place: '1110-11', t: own.start(), moment: 'x', actors: [], lines: [] })).input.includes('SECRET-YARD')); await own.write('1110', '11', 'The yard — swept.', ''); is('until it is taken away on purpose', (await own.frame('15', { place: '1110-11', t: own.start(), moment: 'x', actors: [], lines: [] })).input.includes('SECRET-YARD'), false);
+}
+
+head('a scene knows it is watched, and what is made of it goes out by a word that says nothing of the table');
+{
+  const { w, law } = toy(), m = minds({ 11: 'x', 13: 'Ada | SIMPLE', 14: 'SEEN She waits.', 15: 'STANDS still', 16: 'x', 41: 'The Yard\nA ballad of it.' }), A = table(w, law, m, { shelf: 'http://toy/w/shelf' }), O = table(w, law, m, { shelf: 'http://toy/w/shelf' }); await A.be('Ada', 'k', { sheet: { _: 'a', 3: { _: 'Broad' } } }); await A.enter('1110-11'); await A.say('Ada waits.'); await (await A.weave()).kept;
+  is('nobody, then two', [await A.eyes('1110-11'), (await O.eye('1110-11', 'w1', ''), await O.eye('1110-11', 'w2', 'Moss'), A.forget('eyes:1110-11'), await A.eyes('1110-11'))], [[], ['someone', 'Moss']]); await O.eye('1110-11', 'w1', '', true); A.forget('eyes:1110-11'); is('and one goes', await A.eyes('1110-11'), ['Moss']);
+  await O.eye('1110-11', 'w3', 'Reed'); is('a watcher takes a place somebody left', N.entries(w.B[HOME + '|eyes:1110-11']).length, 2);
+  const text = await O.show('1110-11', 'a ballad'); is('kept', await O.keepTale('amber-cairn-reed', { text, form: 'a ballad', place: '1110-11', by: 'Moss' }, 'tk'), { ok: true, word: 'amber-cairn-reed' });
+  const t = await A.tale('amber-cairn-reed'); is('read by its word alone, with where and when it was', [t.text, t.by, t.form, /^the yard, /.test(t.where)], ['The Yard\nA ballad of it.', 'Moss', 'a ballad', true]); is('and nothing in it leads to the table', JSON.stringify(w.B['http://toy/w/shelf|tale:amber-cairn-reed']).includes('nomad'), false);
+  is('the table has a line of what was told of it', (await A.tales()).map((x) => [x.word, x.form]), [['amber-cairn-reed', 'a ballad']]); is('only its maker takes it down', [(await A.dropTale('amber-cairn-reed', 'no')).ok, (await O.dropTale('amber-cairn-reed', 'tk')).ok, await O.tale('amber-cairn-reed'), (await O.tales()).length], [false, true, null, 0]);
 }
 
 console.log(`${bad ? '✗' : '✓'} ${ok} held${bad ? `, ${bad} did not` : ''}`);
