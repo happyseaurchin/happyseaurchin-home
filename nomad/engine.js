@@ -222,7 +222,8 @@
 
     // ── ground: the world's map, and a holding's own ground beneath it, reached by the reference its line carries ──
     // A place is '<world address>', or '<world address>-<the holding's own address>', each at its full width. A room holds one
-    // table of a few people; when more come it holds more, '…-2', '…-3': one room, one standing line, each its own window and record.
+    // table of a few people; when more come it holds more, '…-2', '…-3', each its own window, record and standing line: what is
+    // quiet stays at its table, and what is loud is told in the room as it is anywhere, one scale up.
     const roomOf = (place) => place.split('-').slice(0, 2).join('-');
     const ref5 = (d) => refIn(face(at(law, '5' + d)));
     async function ground() { const r = ref5('1'), b = await get(r.base, r.block); if (!b) throw new Error('the world\'s ground could not be read'); return { b, f: floorOf(b) }; }
@@ -257,13 +258,15 @@
         h = S.f - p.length;
         for (let i = p.length - 1; i >= 0; i--, h++) { const up = at(S.b, p.slice(0, i)); DIGITS.forEach((d) => { if (d !== p[i] && child(up, d) !== undefined) out.push({ to: land(p.slice(0, i) + d), name: nameOf(face(child(up, d))), h }); }); }
       }
-      const wd = bare(w);
-      for (let i = wd.length - 1; i >= Math.max(wd.length - 3, 1); i--, h++) {
+      // beyond the holding, as far as the map's own scale says: down to what lies within it, across to its neighbours, and wider
+      const wd = bare(w), far = (to, n, up) => { if (n !== undefined) out.push({ to: to.padEnd(G.f, '0'), name: nameOf(plain(face(n))), h: up, far: true }); };
+      DIGITS.forEach((d) => far(wd + d, child(at(G.b, wd), d), G.f - wd.length));
+      for (let i = wd.length - 1; i >= Math.max(wd.length - 3, 1); i--) {
         const up = at(G.b, wd.slice(0, i));
-        if (i === wd.length - 1) out.push({ to: wd.slice(0, i).padEnd(G.f, '0'), name: nameOf(plain(face(up))), h, far: true });
-        DIGITS.forEach((d) => { if (d !== wd[i] && child(up, d) !== undefined) out.push({ to: (wd.slice(0, i) + d).padEnd(G.f, '0'), name: nameOf(plain(face(child(up, d)))), h, far: true }); });
+        if (i === wd.length - 1) far(wd.slice(0, i), up, G.f - i);
+        DIGITS.forEach((d) => { if (d !== wd[i]) far(wd.slice(0, i) + d, child(up, d), G.f - i); });
       }
-      return out.filter((x) => x.name).map((x) => ({ ...x, takes: RUNG_NAME[Math.min(x.h - 2, 6)] }));
+      return out.filter((x) => x.name).map((x) => ({ ...x, takes: RUNG_NAME[Math.max(-2, Math.min(x.h - 2, 6))] }));
     }
     /** Every holding a newcomer may start at: the world's lines that carry a reference to ground of their own. */
     async function doors() {
@@ -297,9 +300,13 @@
     // ── the record, the window, how a place stands ──
     const record = async (place, ms) => head(await get(home, 'pool:' + place, ms == null ? 4000 : ms));
     const lines = async (place, ms) => entries(await get(home, 'liquid:pool:' + place, ms == null ? 1500 : ms)).filter((x) => typeof x.e['1'] === 'string' && x.e['1'] && face(x.e)).map((x) => ({ slot: x.slot, who: x.e['1'], text: face(x.e), kind: x.e['4'] || 'character', first: x.e['6'] || '', ts: x.e['3'] || '' }));
-    const stands = async (place) => face(await get(home, 'stands:' + roomOf(place), 4000));
-    /** The rungs above a table, the nearest first: a room's second table has the room itself above it. */
-    const wider = async (place) => { const r = await chain(place); return (place.split('-')[2] ? r : r.slice(0, -1)).reverse(); };
+    const stands = async (place) => face(await get(home, 'stands:' + place, 4000));
+    /** The rungs above a table, the nearest first. A room's second table has the room itself above it; and a crowd is scales of its
+     *  own, so table 34 has the thirties above it and then the room, nine to a rung as everywhere else. */
+    const wider = async (place) => {
+      const r = (await chain(place)).reverse(), [w, s, k = ''] = place.split('-');
+      return k ? [...k].slice(1).map((_, i) => ({ ...r[0], place: `${w}-${s}-${k.slice(0, k.length - 1 - i).padEnd(k.length, '0')}` })).concat(r) : r.slice(1);
+    };
 
     // ── the organs a frame may be cut from, each named in the law's own lines ──
     const showPlace = async (c, held) => {
@@ -335,7 +342,8 @@
       near: async (c) => (await living(c.place.split('-')[0])).filter((l) => l.place !== c.place).map((l) => `[${l.place}] ${l.words}`).join('\n'),
       fence: async () => { const r = ref5('3'); return r ? branch(at(await get(r.base, r.block), r.at), 1) : ''; },
       arc: async (c) => { const [w, s] = c.place.split('-'), S = s ? await surface(w) : null, k = S && S.name ? await get(S.base, 'keeper:' + S.name) : null; return k ? ['2', '4', '5'].map((d) => branch(k[d], 1)).filter(Boolean).join('\n').slice(0, 14000) : S ? kept(S.b).join('\n') : ''; },
-      spindle: async (c) => (await chain(c.ground)).map((x) => x.face).filter(Boolean).join('\n'),
+      spindle: async (c) => (await chain(c.ground)).slice(0, -1).map((x) => x.face).filter(Boolean).join('\n'),
+      ground: async (c) => ((await chain(c.ground)).pop() || {}).face || '',
       beside: async (c) => (await ways(c.ground)).slice(0, 14).map((w) => w.name).join('; '),
       coming: (c) => c.coming || 'a stranger on foot',
       asked: (c) => c.asked || '', before: (c) => c.before || '', nine: (c) => (c.nine || []).join('\n\n'),
@@ -467,10 +475,10 @@
         if (x.k === 'HEARD' && rest) { const to = (cut[0].match(/\d+-\d+(?:-\d+)?/) || [''])[0]; if (to && to !== place && (await living(place.split('-')[0])).some((l) => l.place === to)) await stage(to, 'the place', rest, 'news'); }
         if (x.k === 'ABOVE' && x.v) did.above = x.v;
       }
-      if (did.stands || m.full) {
-        const block = 'stands:' + roomOf(place), was = await get(home, block, 0), open = m.full ? +(place.split('-')[2] || 1) + 1 : at(was, '4');
-        await wire.write(home, { block, content: { _: did.stands || face(was), 1: m.entry['2'], 2: me.name, 3: new Date().toISOString(), ...(open ? { 4: String(open) } : {}) }, confirm: true }); forget(block);
-      }
+      // a room's own standing line also says, at 4, which of its tables is the first still open
+      const settle = async (spot, words, open) => { const block = 'stands:' + spot, was = await get(home, block, 0), four = open || at(was, '4'); await wire.write(home, { block, content: { _: words || face(was), 1: m.entry['2'], 2: me.name, 3: iso(), ...(four ? { 4: String(four) } : {}) }, confirm: true }); forget(block); };
+      if (did.stands) await settle(place, did.stands);
+      if (m.full) await settle(roomOf(place), '', +(place.split('-')[2] || 1) + 1);
       for (let j = 0; j < n; j++) {
         await wire.append(home, { block: 'pool:' + up[j].place, content: { _: did.above || sentences(face(m.entry), 1), 1: me.name, 2: m.entry['2'], 3: new Date().toISOString(), 4: 'event', 6: place, 7: signed(Math.sign(m.reach) * (n - j)) } });
         await pay('pool:' + up[j].place);
@@ -591,7 +599,7 @@
     // A table keeps one line in its holding's block; the more lines stand there the slower each is kept, so a block is written
     // about as often however many are playing. Above the holdings each rung keeps one count a child, written by whoever finds
     // it stale: nine lines a rung and a write a minute each, up to the whole world. No block runs hotter than a room's.
-    const pace = (n) => Math.max(20000, n * 250), iso = () => new Date().toISOString(), age = (x) => (x && x['3'] ? Date.now() - Date.parse(x['3']) : Infinity);
+    const pace = (n) => Math.max(20000, n * 4000), iso = () => new Date().toISOString(), age = (x) => (x && x['3'] ? Date.now() - Date.parse(x['3']) : Infinity);
     async function living(w) {
       const all = entries(await get(home, 'live:' + w, 8000)), seen = {};
       all.forEach((x) => { const a = age(x.e); if (face(x.e) && a < 4.5 * pace(all.length) && !(seen[x.e['1']] && seen[x.e['1']].age < a)) seen[x.e['1']] = { place: x.e['1'], words: face(x.e), t: x.e['2'], names: String(x.e['5'] || '').split(', ').filter(Boolean), age: a, slot: x.slot }; });
@@ -625,6 +633,7 @@
     async function seat(room, n) {
       const here = await living(room.split('-')[0]), seats = number('371', 'seats', 5);
       for (let k = +at(await get(home, 'stands:' + room, 4000), '4') || 1; ; k++) {
+        if (String(k).includes('0')) continue;   // a zero is the rung above nine tables, never a table
         const place = k > 1 ? `${room}-${k}` : room, l = here.find((x) => x.place === place);
         if (!l || l.names.filter((x) => x !== me.name).length + n <= seats) return place;
       }

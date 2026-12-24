@@ -9,46 +9,12 @@
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { beach } from './nomad-beach.mjs';
 const require = createRequire(import.meta.url), N = require('../nomad/engine.js');
 const LAW = JSON.parse(readFileSync(new URL('../nomad/law.json', import.meta.url), 'utf8'));
 let ok = 0, bad = 0;
 const is = (what, got, want = true) => { const a = JSON.stringify(got), b = JSON.stringify(want); if (a === b) ok++; else { bad++; console.log(`✗ ${what}\n    got  ${a}\n    want ${b}`); } };
 const head = (t) => console.log('· ' + t);
-
-// ── a beach in memory ──
-function beach() {
-  const B = {}, L = {}, claims = {};
-  const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
-  const K = (base, block) => base + '|' + block;
-  return {
-    B, L, reads: 0, writes: 0,
-    async read(base, block) { this.reads++; return clone(B[K(base, block)]) ?? null; },
-    async write(base, body) {
-      this.writes++;
-      const k = K(base, body.block);
-      if (L[k] && L[k] !== body.secret) return { ok: false, status: 403, error: 'secret does not match', code: 'lock_required' };
-      if (body.content !== undefined) {
-        if (!body.spindle) { if (B[k] && !body.confirm) return { ok: false, status: 400, code: 'confirm_required' }; B[k] = clone(body.content); } else { B[k] = B[k] || { _: body.block }; N.put(B[k], body.spindle, clone(body.content)); }
-      }
-      if (body.new_lock) L[k] = body.new_lock;
-      return { ok: true, status: 200 };
-    },
-    async append(base, body) {
-      this.writes++;
-      const k = K(base, body.block); let cleared;
-      if (L[k] && L[k] !== body.secret) return { ok: false, status: 403, code: 'lock_required' };
-      if (body.resolve_window) {
-        const lk = K(base, 'liquid:' + body.block), liquid = B[lk] || {};
-        if (Object.entries(liquid).some(([d, s]) => d !== '_' && N.isNode(s) && s['6'] && s['6'] > body.resolve_seen)) return { ok: false, status: 409, code: 'window_moved' };
-        const c = k + '|' + body.resolve_window;
-        if (claims[c]) return { ok: false, status: 409, code: 'window_already_resolved' };
-        claims[c] = 1; cleared = clone(liquid); B[lk] = { _: 'the window' };
-      }
-      const { b, slot, floor } = N.add(B[k] || { _: body.block }, clone(body.content)); B[k] = b;
-      return { ok: true, status: 200, slot, floor, ...(cleared ? { cleared } : {}) };
-    },
-  };
-}
 
 // ── a toy world: a county, a village with its own map, an empty valley beside it ──
 const HOME = 'http://toy/w/nomad', WORLD = 'http://toy/w/world', MILL = 'http://toy/w/mill';
@@ -84,7 +50,7 @@ head('the law: a pscale block, and everything it names exists');
   const { w, law } = toy(), t = table(w, law, minds({}));
   for (const call of ['11', '12', '13', '14', '15', '16', '21', '22', '41']) { const L = N.at(LAW, call), given = L['1']; is(`${call} names its size and length`, /^(small|large) \d+$/.test(L['3'])); is(`${call} says its shape`, typeof L['2'] === 'string'); is(`${call} is given something`, Object.keys(given).length > 1); }
   t.me.sheet = { _: 'x' }; const f = await t.frame('15', { place: '1110-11', t: t.start(), actors: [], lines: [], moment: 'm' });
-  is('every organ a call names is one the engine keeps', [...new Set(['11', '12', '13', '14', '15', '16', '21', '22', '41'].flatMap((c) => Object.entries(N.at(LAW, c)['1']).filter(([k]) => k !== '_').map(([, v]) => v.split(' — ')[0])))].every((o) => /^(place|hour|self|mine|moment|question|rules|above|actors|window|record|dice|uncovered|ways|fence|arc|kept|near|before|nine|spindle|beside|coming|asked|stretch|form)$/.test(o)));
+  is('every organ a call names is one the engine keeps', [...new Set(['11', '12', '13', '14', '15', '16', '21', '22', '41'].flatMap((c) => Object.entries(N.at(LAW, c)['1']).filter(([k]) => k !== '_').map(([, v]) => v.split(' — ')[0])))].every((o) => /^(place|hour|self|mine|moment|question|rules|above|actors|window|record|dice|uncovered|ways|fence|arc|kept|near|before|nine|spindle|ground|beside|coming|asked|stretch|form)$/.test(o)));
   is('a frame carries the call\'s own words', f.system.includes('Keep the world true after a moment'));
 }
 
@@ -237,6 +203,7 @@ head('a crowd at one door sits at many tables, and no block runs hotter for it')
   is('and stands in the same room', [all[9].roomOf(all[9].me.place), N.nameOf(((await all[9].chain('1110-11-2')).pop() || {}).face)], ['1110-11', 'The yard']);
   const top = await all[0].lights('0'); is('one light a rung, from the whole world down', [top.below.length, top.below[0].name, (await all[0].lights('1100')).below[0].place], [1, 'The March', '1110']);
   all[0].forget('live:1110'); is('two who go together are found one table', [await all[0].seat('1110-11', 2), await all[0].seat('1110-11', 3)].map((x) => x.split('-')[2]), ['5', '6']);
+  is('a crowd is scales of its own: table 34 has the thirties above it, then the room', (await all[0].wider('1110-11-34')).slice(0, 3).map((x) => x.place), ['1110-11-30', '1110-11', '1110-10']);
   // the wider rungs are written by whoever finds them stale, never by everybody
   const n0 = w.writes; for (const g of all) await g.mark(['x']); is('twenty-three tables keeping their lines write about once each', w.writes - n0 <= 23 + 4, true);
 }
