@@ -193,7 +193,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   function peer(kind, body, from) {
     const who = from && from.name;
     if (kind === 'peer') hello();
-    if (kind === 'typing') S.typing[who] = { text: body.text, at: Date.now() };
+    if (kind === 'typing' && who) S.typing[who] = { text: body.text, at: Date.now() };
     if (kind === 'line') { delete S.typing[who]; merge(body); }
     if (kind === 'unsaid') S.lines = S.lines.filter((l) => l.who !== who);
     if (kind === 'stir') refresh();
@@ -366,7 +366,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     edit: async (b) => { S.path = b.dataset.path; const Su = await G.surface(place().split('-')[0]), n = N.at(Su.b, S.path); editor(S.path || 'the whole place', N.face(n), S.held ? N.kept(n)[0] || '' : null); },
     rule: (b) => { S.path = b.dataset.path; editor(S.path || 'the whole law', line(S.path), null); },
     save: async () => {
-      if (S.sheet === 'rules') { const L = JSON.parse(JSON.stringify(LAW())); setAt(L, S.path, $('#seen').value.trim()); G.setLaw(L); S.lawed = true; dev.set('law:' + homeOf(code), L); hint('Changed for you. Keep it at this table, or begin a new one on it.'); return draw(); }
+      if (S.sheet === 'rules') { const L = JSON.parse(JSON.stringify(LAW())); const t = $('#seen').value.trim(); setAt(L, S.path, t); G.setLaw(L); S.lawed = true; dev.set('law:' + homeOf(code), { ...(dev.get('law:' + homeOf(code)) || {}), [S.path]: t }); hint('Changed for you. Keep it at this table, or begin a new one on it.'); return draw(); }
       const r = await G.write(place().split('-')[0], S.path, $('#seen').value.trim(), $('#keeps') ? $('#keeps').value.trim() : ''); hint(r.ok ? 'Written. It stands for everyone at this table.' : r.error || 'The beach did not take it.'); draw();
     },
     carve: async (b) => { hint('Writing it from the lines above it'); try { await G.carve(b.dataset.to); S.at = b.dataset.to; } catch (e) { hint(e.message); } draw(); },
@@ -389,7 +389,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   async function keepLaw(c) {
     const was = await wire.read(homeOf(c), 'function:nomad'); let key = await D.keys.get('law:' + homeOf(c)); if (!key) { key = D.makeKey(); }
     const r = await wire.write(homeOf(c), { block: 'function:nomad', content: LAW(), ...(was ? { confirm: true, secret: key } : { new_lock: key }) });
-    if (r.ok) { await D.keys.set('law:' + homeOf(c), key); hint('These rules stand at this table. This device keeps the key to change them.'); } else hint(was ? 'This table’s rules are somebody else’s to change. Begin a new table on yours.' : r.error);
+    if (r.ok) { await D.keys.set('law:' + homeOf(c), key); if (c === code) { dev.set('law:' + homeOf(c), null); S.lawed = false; } hint('These rules stand at this table. This device keeps the key to change them.'); } else hint(was ? 'This table’s rules are somebody else’s to change. Begin a new table on yours.' : r.error);
     return r.ok;
   }
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (b && b.tagName !== 'SELECT' && b.tagName !== 'INPUT' && ACT[b.dataset.do]) { e.preventDefault(); ACT[b.dataset.do](b); } });
@@ -404,10 +404,14 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   /** Nobody near enough to tell us: look at the window, and at the record when the window has been cleared. */
   setInterval(async () => { if (!G || !G.me.place || S.pick || S.busy || document.hidden || (P.here().length && ++S.look % 4)) return; const was = S.lines.some((l) => l.kind === 'character'); await refresh(); if ((was && !S.lines.some((l) => l.kind === 'character')) || !(++S.beat % 6)) catchUp(); }, 5000); S.look = S.beat = 0;
 
+  /** A watched table is live: drawn again when something new has happened there, unless a piece is being made of it. */
+  setInterval(async () => { const p = $('#piece'); if (S.sheet !== 'watch' || document.hidden || (p && p.innerHTML) || (document.activeElement || {}).id === 'form') return; const n = S.seen ? S.seen + (await G.all('pool:' + S.seen)).length : ''; if (!n || n !== S.drawn) { S.drawn = n; draw(); } }, 6000);
+
   // ── the beginning ──────────────────────────────────────────────────────────
   async function begin() {
-    const law = dev.get('law:' + homeOf(code)) || await wire.read(homeOf(code), 'function:nomad').catch(() => null) || (IN ? IN.law : await (await fetch('/nomad/law.json')).json());
-    S.lawed = !!dev.get('law:' + homeOf(code));
+    // the table's own law, or the one the game came with; and over it the lines this designer has changed for themselves
+    const law = await wire.read(homeOf(code), 'function:nomad').catch(() => null) || (IN ? IN.law : await (await fetch('/nomad/law.json')).json()), changed = dev.get('law:' + homeOf(code)) || {};
+    Object.entries(changed).forEach(([p, t]) => { try { setAt(law, p, t); } catch (e) { /* that line is gone */ } }); S.lawed = Object.keys(changed).length > 0;
     G = N.open({ wire, mind: { get can() { return !!M.can; }, get tells() { return M.tells; }, ask: (f, on) => M.ask(f, on).catch(async (e) => { if (M.kind !== 'ticket' || !/ 401/.test(e.message)) throw e; await punch(); return M.ask(f, on); }) }, home: homeOf(code), law, on: (k, x) => { if (k === 'rolled') say('', x.dice); if (k === 'answered' && x.call === '13') say('The dice fall'); if (k === 'asking' && x.call === '14') setTimeout(() => S.busy && say('The world answers'), 2600); if (k === 'carving') { S.busy = 'Nobody has walked this ground before. It is being written'; now(); } if (k === 'fault') hint(`${x.where}: ${x.error.message}`); } });
     window.nomad = { G, S, P, mind: () => M };
     const c = dev.get('mind'); if (c) M = mindOf(c, await D.keys.get('mind'));
