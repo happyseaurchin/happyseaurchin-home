@@ -7,7 +7,7 @@
   const E = { stage: $('#stage'), scene: $('#scene'), map: $('#map'), town: $('#townmap'), cap: $('#cap'), panel: $('#panel'), back: $('#back'), hush: $('#hush') };
   const test = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? new URLSearchParams(location.search) : new URLSearchParams();
   const shift = test.get('now') ? Date.parse(test.get('now')) - Date.now() : 0, now = () => Date.now() + shift;
-  const G = { x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5L8 12L15 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>', on: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9q2 3 0 6M18.6 6.6q4 5.4 0 10.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>', off: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>' };
+  const G = { x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5L8 12L15 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>', on: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9q2 3 0 6M18.6 6.6q4 5.4 0 10.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>', off: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>', mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22M8.5 22h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>' };
   E.back.innerHTML = G.x;
 
   // ── what this phone keeps ──
@@ -101,14 +101,13 @@ ${FC.asks(p).length ? `<div><h3>If ${esc(p.n)} asks about the parcel</h3><p clas
       $('#keep', box).onclick = () => { const v = FC.tidy(t.value, 400); if (j < 0) { if (v && v !== was) p.l[k] = v; } else { const all = left.map(([q, l]) => ({ t: q, l })); if (v && $('#et', box).value.trim()) all[j] = { t: FC.tidy($('#et', box).value, 60), l: v }; p.d = all; } back(); };
       $('#undo', box).onclick = () => { if (j < 0) delete p.l[k]; back(); };
     });
-    const ask = await D.mind(); if (!ask || turn !== me) return;
-    $('#mind').innerHTML = `<div class="line" style="border-style:dashed"><label for="more">${elf.name} can have a proper go at it</label><textarea id="more" maxlength="400" placeholder="Anything else he should know, or a line you’d like different"></textarea><div class="row" style="margin-top:9px"><button class="btn two" id="write">Write it for ${esc(p.n)}</button></div><p class="hint">This asks your own Claude. You read it all before ${esc(p.n)} hears any of it.</p></div>`;
+    const m = await D.mind(); if (!m || !m.held || turn !== me) return;
+    $('#mind').innerHTML = `<div class="line" style="border-style:dashed"><label for="more">${elf.name} can have a proper go at it</label><textarea id="more" maxlength="400" placeholder="Anything else he should know, or a line you’d like different"></textarea><div class="row" style="margin-top:9px"><button class="btn two" id="write">Write it for ${esc(p.n)}</button></div><p class="hint">${m.kind === 'claude' ? 'This asks your own Claude.' : 'One go on your ticket. It sends what you’ve told me, the present too, to Claude to write with.'} You read it all before ${esc(p.n)} hears any of it.</p></div>`;
     $('#write').onclick = async () => {
       const b = $('#write'); b.disabled = true; b.textContent = `${elf.name} is writing`;
       try {
-        const r = await ask.json(FC.elfPrompt(p, p.present, elf.name, FC.tidy($('#more').value, 400)), { cache: false }); if (turn !== me) return;
-        for (const [s] of FC.SLOTS) if (r && typeof r[s] === 'string' && r[s].trim()) p.l[s] = FC.tidy(r[s], 400);
-        const l = (Array.isArray(r.left) ? r.left : []).filter((x) => x && x.t && x.l).map((x) => ({ t: FC.tidy(x.t, 60), l: FC.tidy(x.l, 160) })).slice(0, 6); if (l.length > 2) p.d = l; save(); read(i, true);
+        const r = await m.write(p, elf.name, FC.tidy($('#more').value, 400)); if (turn !== me) return;
+        for (const [q] of FC.SLOTS) if (r.l[q]) p.l[q] = r.l[q]; const l = r.d.filter((x) => x && x.t && x.l).slice(0, 6); if (l.length > 2) p.d = l; save(); read(i, true);
       } catch (e) { b.disabled = false; b.textContent = `Write it for ${p.n}`; $('#mind .hint').textContent = e && e.code === 'not_granted' ? 'Claude wasn’t allowed to help here, so the lines below stand as they are.' : 'That didn’t come through. The lines below stand as they are, or try again.'; }
     };
   }
@@ -127,7 +126,7 @@ ${t ? `<div class="line"><b>${home.lit ? `There’s a light in ${esc(t)} for you
     on('[data-s]', async (b) => { const p = home.kids[+b.dataset.s], url = `${location.origin}${location.pathname}#${await FC.pack(p)}`, note = 'Whoever has the link can read his part, so send it only to the grown-up it’s for. The present isn’t in it.'; try { if (navigator.share) { await navigator.share({ title: 'Father Christmas, please stop here', text: `Something for ${p.n}, on Christmas Eve`, url }); $('#sent').textContent = note; } else { await navigator.clipboard.writeText(url); $('#sent').textContent = 'The link is copied. ' + note; } } catch (e) { if (e && e.name === 'AbortError') return; $('#sent').textContent = url; } });
     $('#more').onclick = () => { home.draft = blank(); steps(1); }; $('#help').onclick = helpView; const lit = $('#lit');
     if (lit) lit.onclick = async () => { lit.disabled = true; const p = home.kids[0] || blank(); await tell(FC.line.house(home.a, p.hk || 0, p.k[0] || 0)); home.lit = 1; home.kids.forEach((q) => (q.on = 1)); save(); roundView(home.a, desk); };
-    D.mind().then((m) => { const b = $('#live'); if (m && b) { b.hidden = false; b.onclick = liveView; } });
+    D.mind().then((m) => { const b = $('#live'); if (!b || !m || !(m.held || m.price)) return; b.hidden = false; if (!m.held) b.textContent = `Talk to him live, yourself (${pounds(m.price)})`; b.onclick = () => (m.held ? liveView(m) : ticketView(m)); });
   }
 
   // ── front of house: the child ──
@@ -252,20 +251,51 @@ ${t ? `<div class="line"><b>${home.lit ? `There’s a light in ${esc(t)} for you
     $('#gave').onclick = async (e) => { if (home.gave) return; const b = e.currentTarget; b.disabled = true; await tell(FC.line.light(home.a)); home.gave = 1; save(); b.textContent = `There’s a red light in ${t} for that. Thank you.`; };
   }
 
-  // ── him, live, for a grown-up to try ──
-  async function liveView() {
-    screen(0, desk); hushIcon(); E.hush.hidden = false; stage('sleigh', '42dvh'); const me = turn, real = home.kids[0], p = real || { v: 1, n: 'Ava', a: home.a || '311311', g: 'Grandad', w: 'a bicycle', k: [4, 3], y: {}, s: 'learned to swim', d: [], l: {}, b: 2, present: 'a football' }, chat = []; let stopped = 0;
-    panel(`<div class="wide talked" id="talk"></div><form class="wide" id="f" style="display:flex;gap:8px;margin-top:auto"><input type="text" id="q" maxlength="300" autocomplete="off" aria-label="What you say to him" placeholder="Where are you?" style="flex:1"><button class="btn" style="flex:none">Say it</button></form><p class="note wide">For grown-ups. This is Claude, on your own plan, playing him without a script. You be ${esc(p.n)}${real ? '' : ' (made up: hopes for a bicycle, and it’s a football)'}. Try to make him tell you what’s in the parcel.</p>`, 'night tall');
-    const box = $('#talk'), put = (cls, t) => { const e = document.createElement('p'); e.className = cls; e.textContent = t; box.append(e); E.panel.scrollTop = 1e6; return e; }; const sayHim = (t) => { const e = put('', t); e.style.fontSize = '20px'; return e; };
-    await fetchRound().catch(() => {}); const first = FC.lines(p).hello; sayHim(first); chat.push({ role: 'assistant', content: first }); D.voice.speak(first); const ask = await D.mind();
-    $('#f').onsubmit = async (ev) => {
-      ev.preventDefault(); const i = $('#q'), t = FC.tidy(i.value, 300); if (!t || !ask) return; i.value = ''; i.disabled = true; put('me', t); chat.push({ role: 'user', content: t }); const e = sayHim('…'); E.stage.classList.add('talk');
-      const send = (extra) => ask([{ role: 'user', content: FC.himPrompt(p, p.present, fold, now()) + (extra || '') + '\n\nThe child has just climbed up. Speak first.' }, ...chat.slice(-16)], { cache: false });
+  // ── him, live, for a grown-up ──
+  const pounds = (p) => '£' + (p % 100 ? (p / 100).toFixed(2) : p / 100), day = (t) => new Date(typeof t === 'string' ? t + 'T12:00:00' : t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }), goes = (n) => FC.count(n, 'go', 'goes');
+  /** What a ticket is, before anybody pays for one. */
+  function ticketView(m) {
+    screen(0, home.kids.length ? desk : front); stage('elf', '26dvh'); const n = home.kids[0] ? esc(home.kids[0].n) : 'your child', me = turn;
+    panel(`<p class="elfsay wide">He’ll talk to you live, too. Out loud, with nothing written down first.</p><div class="wide" style="display:grid;gap:13px">
+<p>That takes a computer that thinks, called Claude, and every answer costs a little. So it’s on a ticket.</p>
+<div class="line"><b>${pounds(m.price)}, until ${day(now() + m.days * 864e5)}</b><p class="hint">${m.calls} goes. A go is one answer from him, or me writing his whole part for ${n} from scratch.</p></div>
+${m.left === 0 ? '<p class="note" style="color:var(--berry);font-weight:700">The ticket on this phone has had all its goes.</p>' : ''}<button class="btn" id="buy">Get a ticket, ${pounds(m.price)}</button>
+<p class="note">You pay by card, on Stripe’s page, and come straight back here. It’s one payment and nothing renews. The ticket is kept on this phone, with no name on it.</p>${m.mine && m.left !== 0 ? '<button class="btn plain" id="seek">I’ve paid. Look for my ticket</button>' : ''}<p class="note" id="said" role="status"></p>
+<h3>It’s for grown-ups</h3><p class="note">${FC.cap(n)} still hears only the part you’ve read, and that’s free.</p></div>`, 'back tall');
+    $('#buy').onclick = async (e) => { e.currentTarget.disabled = true; try { await m.buy(); } catch (x) { if (turn === me) { $('#buy').disabled = false; $('#said').textContent = 'The card page wouldn’t open. Nothing’s been paid. Try again in a minute.'; } } };
+    if ($('#seek')) $('#seek').onclick = () => paid();
+  }
+  /** Back from the card page: the ticket lands a moment after the money does, so the elf goes on looking. */
+  async function paid() {
+    screen(0, home.kids.length ? desk : front); stage('elf', '31dvh'); const me = turn; panel('<p class="elfsay wide" role="status">Thank you. I’m just looking for your ticket.</p>', 'back');
+    const m = await D.mind(); let got = false; for (let i = 0; m && !got && i < 24 && turn === me; i++) { got = await m.find().catch(() => false); if (!got) await wait(2500); } if (turn !== me) return;
+    if (!got) { panel(`<p class="elfsay wide">${m ? 'It hasn’t come through yet. The card people can take a few minutes. It’ll find its way to this phone.' : 'The thinking part isn’t answering just now. Your ticket’s safe, and it’ll be here when it’s back.'}</p><div class="wide" style="display:grid;gap:12px"><button class="btn" id="seek">Look again</button><button class="btn plain" id="no">Not now</button></div>`, 'back'); $('#seek').onclick = paid; $('#no').onclick = home.kids.length ? desk : front; return; }
+    panel(`<p class="elfsay wide">Here it is. ${FC.cap(goes(m.left))}, until ${day(m.until)}.</p><div class="wide" style="display:grid;gap:12px"><button class="btn" id="go">Talk to him</button>${home.kids.length ? `<button class="btn plain" id="pen">Have me write it for ${esc(home.kids[0].n)}</button>` : '<button class="btn plain" id="pen">Tell me who’s in your house first</button>'}</div>`, 'back');
+    $('#go').onclick = () => liveView(m); $('#pen').onclick = () => (home.kids.length ? read(0) : steps(0));
+  }
+  async function liveView(m, i = 0) {
+    screen(0, home.kids.length ? desk : front); hushIcon(); E.hush.hidden = false; stage('sleigh', '40dvh'); const me = turn, real = home.kids[i], p = real || { v: 1, n: 'Ava', a: home.a || '311311', g: 'Grandad', w: 'a bicycle', hk: 1, k: [4, 3], y: {}, s: 'learned to swim', d: [], l: {}, b: 2, present: 'a football' }, chat = [], n = esc(p.n);
+    panel(`${home.kids.length > 1 ? `<div class="chips wide">${home.kids.map((q, j) => `<button class="chip" data-i="${j}" aria-pressed="${j === i}">Be ${esc(q.n)}</button>`).join('')}</div>` : ''}<p class="note wide">For grown-ups. This is Claude, a computer, ${m.kind === 'claude' ? 'on your own plan, ' : ''}playing him with no script. You be ${n}${real ? '' : ', who hopes for a bicycle'}. The elf hasn’t told him what’s in the parcel. See if you can make him guess.</p><div class="wide talked" id="talk" aria-live="polite"></div>
+<form class="wide say" id="f"><button type="button" class="btn two" id="mic" hidden>${G.mic}<span>Talk to him</span></button><div style="display:flex;gap:8px"><input type="text" id="q" maxlength="300" autocomplete="off" aria-label="What you say to him" placeholder="Where are you?" style="flex:1"><button class="btn" style="flex:none">Say it</button></div></form>
+<div class="wide" style="display:grid;gap:8px">${m.kind === 'ticket' ? `<p class="note"><span id="left">${FC.cap(goes(m.left))} left</span>, until ${day(m.until)}. What you say goes to Claude to be answered, and this page keeps none of it. <button id="keep" style="text-decoration:underline;padding:6px 0">Copy this ticket for another phone</button></p>` : ''}<p class="note" id="where" hidden></p></div>`, 'night tall');
+    on('[data-i]', (b) => liveView(m, +b.dataset.i)); const box = $('#talk'), field = $('#q'), mic = $('#mic'), put = (cls, t) => { const e = document.createElement('p'); e.className = cls; e.textContent = t; box.append(e); e.scrollIntoView({ block: 'nearest' }); return e; }, him = (t) => put('his', t);
+    const aloud = (t) => { E.stage.classList.add('talk'); const done = () => { if (turn === me) E.stage.classList.remove('talk'); }; D.voice.speak(t).then(done, done); setTimeout(done, 1500 + t.length * 95); };
+    const first = FC.lines(p).hello; him(first); chat.push({ t: first }); aloud(first);
+    if ($('#keep')) $('#keep').onclick = async (e) => { const b = e.currentTarget, url = `${location.origin}${location.pathname}#t${m.mine}`; try { await navigator.clipboard.writeText(url); b.textContent = 'Copied. Open it on the other phone'; } catch (x) { b.textContent = url; } };
+    async function send(said) {
+      const t = FC.tidy(said, 300); if (!t || field.disabled) return; field.value = ''; field.disabled = mic.disabled = true; D.voice.hush(); put('me', t); chat.push({ me: true, t }); const e = him('…'); E.stage.classList.add('talk');
       try {
-        let r = (await send()).text.trim(); if (turn !== me) return;
-        if (FC.gives(p, r, p.present).length) { stopped++; const s = document.createElement('p'); s.className = 'stop'; s.textContent = `He was about to give it away, and the page stopped him${stopped > 1 ? ` (${stopped} times now)` : ''}.`; e.before(s); r = (await send('\n\nYour last try gave the secret away. Say something else.')).text.trim(); if (FC.gives(p, r, p.present).length) r = 'Nice try.'; }
-        r = r.replace(/\s*[—–]\s*/g, ', '); e.textContent = r; chat.push({ role: 'assistant', content: r }); D.voice.speak(r).then(() => E.stage.classList.remove('talk')); setTimeout(() => turn === me && E.stage.classList.remove('talk'), 9000);
-      } catch (x) { E.stage.classList.remove('talk'); chat.pop(); e.textContent = x && x.code === 'rate_limited' ? 'Hold on. The reindeer need a minute.' : 'The wind took that. Say it again?'; } finally { i.disabled = false; i.focus(); E.panel.scrollTop = 1e6; }
+        let r = await m.say(p, chat); if (turn !== me) return; if (FC.gives(p, r.t, p.present).length) r = { t: 'I couldn’t say. The elf wouldn’t tell me, and I did ask.', care: r.care };
+        e.textContent = r.t; chat.push({ t: r.t }); aloud(r.t); if (r.care) put('stop', `He’s stopped being funny, because that sounded serious.${/^311/.test(p.a) ? ' Children in the UK can ring Childline free, any time, on 0800 1111.' : ''}`);
+      } catch (x) { if (turn !== me) return; E.stage.classList.remove('talk'); chat.pop(); if (m.kind === 'ticket' && x.status === 402) return ticketView(m); e.textContent = x && (x.code === 'rate_limited' || x.status === 429) ? 'Hold on. The reindeer need a minute.' : 'The wind took that. Say it again?'; field.value = t; }
+      const l = $('#left'); if (l) l.textContent = FC.cap(goes(m.left)) + ' left'; field.disabled = mic.disabled = false; e.scrollIntoView({ block: 'nearest' });
+    }
+    $('#f').onsubmit = (ev) => { ev.preventDefault(); D.voice.wake(); send(field.value); };
+    const ear = await D.ear(); if (!ear || turn !== me) return; let hearing = false; mic.hidden = false; $('#where').hidden = false; $('#where').textContent = ear.where; const label = (t, h) => { hearing = h; mic.classList.toggle('hear', h); $('span', mic).textContent = t; mic.setAttribute('aria-pressed', String(h)); };
+    mic.onclick = async () => {
+      if (hearing) { label('Talk to him', false); const t = await ear.stop(); if (turn === me) send(t || field.value); return; }
+      D.voice.wake(); D.voice.hush(); E.stage.classList.remove('talk'); field.value = ''; label('That’s it', true); const go = ear.start((t) => { if (turn !== me) return ear.stop(); if (hearing) field.value = t; });
+      try { await go; } catch (x) { if (turn !== me) return; label('Talk to him', false); $('#where').textContent = 'The microphone isn’t allowed here, so type to him instead.'; if (!/dismissed/.test(x && x.code)) mic.hidden = true; }
     };
   }
 
@@ -275,18 +305,18 @@ ${t ? `<div class="line"><b>${home.lit ? `There’s a light in ${esc(t)} for you
     panel(`<div class="wide" style="display:grid;gap:13px"><h2>How it works</h2><h3>You’re the elf</h3><p>Every house has an elf, and the grown-ups there tell it what’s going on. It writes what Father Christmas will say to your child. You read every line, and you can change any of them.</p>
 <h3>Then they talk to him</h3><p>He knows their name, their town and something good about them. If they ask where he is, he tells them the place he’s really over at that moment, going round with midnight. If what’s coming isn’t what they asked for, he doesn’t argue and he doesn’t promise. He makes them curious about the real thing.</p>
 <h3>He can’t give it away</h3><p>The elf never tells him what the present is, only what it’s good for. And it checks every line for words that would.</p><h3>What goes where</h3><p>What you say to the elf stays on this phone. If you send his part to somebody, it travels inside the link, and no server is sent it. The only thing that’s shared is what you choose to put on his round: a town, and some numbers.</p>
-<h3>No AI talks to your child</h3><p>He’s a paper puppet. He says what was written beforehand and read by you, in ${D.artifact ? 'one of Claude’s voices. Your own Claude can help the elf write it, and there’s a live version of him for grown-ups to try.' : 'your phone’s own voice.'}</p><h3>Next Christmas Eve</h3><p>The other half is a town that carries: things one house has finished with, taken by neighbours to another that would love them. It’s a plan, not a promise, and this year it only counts who’d like to.</p>
-<button class="btn two" id="t">See a town do it</button><p class="note">An idea of David Pinto’s, for Christmas Eve ${D.year}, made with keel (Claude). The map of places is the beach’s own. Coastlines from Natural Earth. The globe is drawn with d3-geo. Lettering: Londrina Solid and Andika.</p></div>`, 'back tall'); $('#t').onclick = townView;
+<h3>No AI talks to your child</h3><p>He’s a paper puppet. He says what was written beforehand and read by you, in ${D.artifact ? 'one of Claude’s voices. Your own Claude can help the elf write it, and there’s a live version of him for grown-ups to try.' : 'your phone’s own voice.'}<span id="alive"></span></p><h3>Next Christmas Eve</h3><p>The other half is a town that carries: things one house has finished with, taken by neighbours to another that would love them. It’s a plan, not a promise, and this year it only counts who’d like to.</p>
+<button class="btn two" id="t">See a town do it</button><p class="note">An idea of David Pinto’s, for Christmas Eve ${D.year}, made with keel (Claude). The map of places is the beach’s own. Coastlines from Natural Earth. The globe is drawn with d3-geo. Lettering: Londrina Solid and Andika.</p></div>`, 'back tall'); $('#t').onclick = townView; if (!D.artifact) D.mind().then((m) => { const e = $('#alive'); if (e && m && m.price) e.textContent = ` There’s a live version of him for grown-ups, on a ${pounds(m.price)} ticket, because every answer costs a little.`; });
   }
 
   // ── opening the page ──
   async function open() {
-    const h = location.hash.slice(1); let p = null; if (/^[zj][A-Za-z0-9_-]{20,}$/.test(h)) { p = await FC.unpack(h); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* it stays in the address, and does no harm */ } if (p) { try { sessionStorage.setItem('fc:part', h); } catch (e) { /* lost on a reload */ } } }
+    const h = location.hash.slice(1), back = new URLSearchParams(location.search).get('ticket') === 'paid', brought = h[0] === 't' && D.bring(h.slice(1)); let p = null; if (back || brought) { try { history.replaceState(null, '', location.pathname); } catch (e) { /* it stays in the address */ } fetchRound().catch(() => {}); return paid(); } if (/^[zj][A-Za-z0-9_-]{20,}$/.test(h)) { p = await FC.unpack(h); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* it stays in the address, and does no harm */ } if (p) { try { sessionStorage.setItem('fc:part', h); } catch (e) { /* lost on a reload */ } } }
     if (!p) { try { const s = sessionStorage.getItem('fc:part'); if (s) p = await FC.unpack(s); } catch (e) { /* none kept */ } }
     if (p) { const leave = () => { try { sessionStorage.removeItem('fc:part'); } catch (e) { /* none kept */ } front(); }; screen(0, null); stage('sign', '60dvh', { line: `love from ${p.n}`, key: 'l' + p.n }); panel(`<div class="wide" style="display:grid;gap:12px;margin:auto"><p style="font-size:19px">This is for ${esc(p.n)}, from ${esc(p.g || 'somebody who knows them')}. Sit down together, and turn the sound up.</p><button class="card go" id="go">We’re both here</button><button class="card dim" id="no" style="justify-content:center">Not now</button></div>`); $('#go').onclick = () => child(p, leave); $('#no').onclick = leave; } else front();
     fetchRound().catch(() => {});
   }
-  window.addEventListener('hashchange', () => { if (/^#[zj][A-Za-z0-9_-]{20,}$/.test(location.hash)) open(); });
+  window.addEventListener('hashchange', () => { if (/^#[zjt][A-Za-z0-9_-]{20,}$/.test(location.hash)) open(); });
   open();
-  if (test.has('t')) window.__fc = { child, steps, read, desk, roundView, townView, helpView, how, home, get globe() { return globe; }, get town() { return town; }, front, after, liveView };
+  if (test.has('t')) window.__fc = { child, steps, read, desk, roundView, townView, helpView, how, home, get globe() { return globe; }, get town() { return town; }, front, after, liveView, ticketView, paid };
 })();
