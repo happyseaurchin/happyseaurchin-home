@@ -14,4 +14,6 @@ WHAT PLAYING IT TAUGHT (Haiku 5.5, a fresh one for every call, three moments at 
 - **What is said low goes only to the one it was meant for**, the notes saying that something was said.
 - **An echo is not news.** A disaster at the ford pressed on the next attempt there, which made another likely and would have told that one wider still. What is heard further up is now only the act's own part (3.4), and it goes stale (`nomad-engine-js.md`).
 
+New ground (Lowfen, which nobody had written) came back as a hall whose gate scale is out by a thumb's weight, a sack each holding hides for sowing, and sick seed under a layer of good. Reading that answer through the engine is also what showed that what a carved room keeps was landing where players could see it; it goes beneath the line's own underscore now, and the check stands in the room itself.
+
 The keeper needed nothing changed: given everything, it had a sleepless man start down the track with a lantern, a woman draw breath to call and not call, and a door barred up the hill, and never said why.

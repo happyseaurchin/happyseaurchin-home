@@ -138,20 +138,21 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     else if (said.length) { const w = waiting(said); out.push(`<p class="wait">${w.length ? `Waiting for ${esc(w.map((p) => p.as).join(', '))}, ${Math.max(0, Math.ceil(left(said)))}` : ''}${me ? ' <button class="do" data-do="push">make it happen</button>' : ''}</p>`); }
     const html = out.join(''); if (html !== now.was) { $('#now').innerHTML = now.was = html; }
   }
-  const fallen = (d) => Object.entries(d).filter(([, x]) => !x.simple).map(([n, x]) => `<span>${esc(n)} <i class="d">${x.pos}</i> <i class="d against">${x.neg}</i></span>`).join(' ') || 'It simply happens';
+  // what comes from another player's page, or from a block anyone may write, is words and numbers and never markup
+  const fallen = (d) => Object.entries(d).filter(([, x]) => x && !x.simple).map(([n, x]) => `<span>${esc(n)} <i class="d">${+x.pos || 0}</i> <i class="d against">${+x.neg || 0}</i></span>`).join(' ') || 'It simply happens';
 
   // ── a question put to the player in the story itself, answered by a tap or in their own words ──
   function pick(q, chips, o) {
     const op = o || {}; if (q) put(op.kind || 'small', q);
     return new Promise((ok) => {
       now.was = null; $('#now').innerHTML = `<div class="chips">${chips.map(([v, label, small], i) => `<button class="chip${i ? '' : ' main'}" data-do="picked" data-v="${esc(v)}">${esc(label)}${small ? `<small>${esc(small)}</small>` : ''}</button>`).join('')}</div>`;
-      box.placeholder = op.words || ''; box.value = ''; box.classList.toggle('secret', !!op.secret); $('#say').hidden = !op.words; $('#say').style.display = op.words ? '' : 'none'; $('#ask').style.display = 'none'; $('#go').textContent = 'go on'; $('#now').className = 'asking';
+      box.placeholder = op.words || ''; box.value = ''; box.classList.toggle('secret', !!op.secret); $('#say').style.display = op.words ? '' : 'none'; $('#ask').style.display = 'none'; $('#go').textContent = 'go on'; $('#now').className = 'asking';
       if (op.words && matchMedia('(min-width:860px)').matches) box.focus();
       S.pick = (v) => { const c = chips.find((x) => x[0] === v); if (!c && !String(v).trim()) return; S.pick = null; box.classList.remove('secret'); box.value = ''; grow(); $('#now').innerHTML = ''; if (!op.secret && !op.quiet) put('reply', c ? c[1] : v); ok(String(v).trim()); };
     });
   }
   /** The questions are done: the page is cleared for the story. */
-  function playing() { S.pick = null; story.querySelectorAll('.title,.answer,.small,.reply').forEach((n) => n.remove()); $('#now').className = ''; $('#say').hidden = false; $('#say').style.display = ''; $('#ask').style.display = ''; $('#go').textContent = 'do it'; box.placeholder = 'What do you do?'; box.classList.remove('secret'); now(); }
+  function playing() { S.pick = null; story.querySelectorAll('.title,.answer,.small,.reply').forEach((n) => n.remove()); $('#now').className = ''; $('#say').style.display = ''; $('#ask').style.display = ''; $('#go').textContent = 'do it'; box.placeholder = 'What do you do?'; box.classList.remove('secret'); now(); }
 
   // ── who answers for the world ──────────────────────────────────────────────
   const byHand = (f) => new Promise((ok, no) => { over(`<h2>${esc({ 13: 'Weigh it', 14: 'Make it happen', 15: 'Keep the world', 16: 'Fold nine', 12: 'Ask your senses', 21: 'Write the ground', 22: 'Make the person', 41: 'Tell it' }[f.call] || 'Ask your AI')}</h2><p>Copy this into any AI, and paste what it says back here.</p><p><button class="do" data-do="copy">Copy the words</button></p><textarea id="paste" aria-label="the answer" placeholder="its answer"></textarea><p><button class="do" data-do="pasted">That is the answer</button> &nbsp; <button data-do="putdown">Leave it</button></p>`); over.copy = `${f.system}\n\n${f.input}`; over.done = (v) => { over(''); if (v) ok(v); else no(new Error('left for now')); }; });
@@ -168,7 +169,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     if (how === 'ticket') return G.me.name ? punch() : setMind({ kind: 'ticket' }, '');
     const c = { kind: 'key', house: 'Anthropic', pair: 'quick' };
     if (how === 'other') { c.house = await pick('Whose?', Object.keys(D.HOUSES).map((h) => [h, h])); }
-    const key = /machine/.test(c.house) ? '' : await pick(`Paste the key. It is kept in this browser, and goes only to ${c.house}.`, [['', 'Leave it']].slice(1), { words: 'your key', secret: true });
+    const key = /machine/.test(c.house) ? '' : await pick(`Paste the key. It is kept in this browser, and goes only to ${c.house}.`, [], { words: 'your key', secret: true });
     if (how === 'other') {
       const all = await D.models({ ...c, key }).catch((e) => { put('note', e.message); return []; }), like = all.filter((m) => !/embed|image|audio|tts|whisper|moderation|dall|video|realtime|transcribe/i.test(m)).slice(-40);
       const m = await pick('Which of its models?', like.map((x) => [x, x]), { words: 'the model’s name' }); c.models = { small: m, large: m };
@@ -275,21 +276,24 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   // ── the socket: a game may stand where the dice would fall ──
   const LUCK = (l) => { const k = Math.max(-8, Math.min(8, Math.round(l))); return { pos: k < 0 ? 9 + k : 9, neg: k < 0 ? 9 : 9 - k, hand: true }; };
   async function socket(name, w, l) {
-    const words = `${l.text} ${w.asks || ''}`, row = DIGITS.map((d) => line('36' + d).split(' — ')).find(([acts, to]) => to && acts.split(/,\s*/).some((a) => new RegExp(`\\b${a.replace(/[^\w ]/g, '')}\\b`, 'i').test(words)));
+    const words = `${l.text} ${w.asks || ''}`, row = DIGITS.find((d) => { const [acts, to] = line('36' + d).split(' — '); return to && acts.split(/,\s*/).some((a) => new RegExp(`\\b${a.replace(/[^\w ]/g, '')}\\b`, 'i').test(words)); });
     if (!row) return null;
-    const ask = { n: ++S.seed, E: w.E, asks: w.asks || '', to: row[1] };
+    const ask = { n: ++S.seed, E: w.E, asks: w.asks || '', row };
     if (name === G.me.name) return offer(ask);
     const p = P.here().find((x) => x.as === name); if (!p) return null;
     return new Promise((ok) => { S.wait = { n: ask.n, ok }; P.send('socket', ask, { to: p.id }); setTimeout(() => ok(null), 45000); });
   }
+  /** Which game it is is read from this page's own law, never taken from whoever asks. */
   function offer(a) {
+    const to = line('36' + String(a.row || '').slice(0, 1)).split(' — ')[1], E = +a.E || 0;
     return new Promise((ok) => {
+      if (!to) return ok(null);
       const end = (r) => { clearTimeout(t); over(''); ok(r); }, t = setTimeout(() => end(null), 42000);
       over(`<h2>${esc(up(a.asks || 'By your own hand'))}</h2><p>Play it with your own hands, or let the dice fall. A better hand has an easier lock.</p><p><button class="do" data-do="hands">With my own hands</button> &nbsp; <button data-do="dice">The dice</button></p>`);
       over.dice = () => end(null);
       over.hands = () => {
-        if (a.to !== 'pin') { over(`<iframe title="a game" sandbox="allow-scripts" src="${esc(a.to)}${a.to.includes('?') ? '&' : '?'}nomad=1&E=${a.E}"></iframe>`); const f = $('#over iframe'); window.addEventListener('message', function heard(e) { if (e.source === f.contentWindow && e.data && e.data.nomad === 'done') { window.removeEventListener('message', heard); end(LUCK(+e.data.luck || 0)); } }); return; }
-        const wide = Math.max(.1, Math.min(.5, .26 + a.E * .018)), quick = Math.max(1.1, 2.1 - a.E * .06); let round = 0, sum = 0, at = .5, c = 0, live = true, t0;
+        if (to !== 'pin') { over(`<iframe title="a game" sandbox="allow-scripts" src="${esc(to)}${to.includes('?') ? '&' : '?'}nomad=1&E=${E}"></iframe>`); const f = $('#over iframe'); window.addEventListener('message', function heard(e) { if (e.source === f.contentWindow && e.data && e.data.nomad === 'done') { window.removeEventListener('message', heard); end(LUCK(+e.data.luck || 0)); } }); return; }
+        const wide = Math.max(.1, Math.min(.5, .26 + E * .018)), quick = Math.max(1.1, 2.1 - E * .06); let round = 0, sum = 0, at = .5, c = 0, live = true, t0;
         const next = () => { c = .15 + Math.random() * .7; $('#over .lock i').style.cssText = `left:${(c - wide / 2) * 100}%;width:${wide * 100}%`; t0 = performance.now() + Math.random() * 900; };
         over('<h2>Three pins</h2><p>Press when the pick is over the notch.</p><div class="lock"><i></i><b></b></div><p><button class="chip main" data-do="press">Press</button></p>'); next();
         (function move(t1) { if (!live) return; at = .5 + .5 * Math.sin((t1 - t0) / 1000 * quick * (1 + round * .25)); const b = $('#over .lock b'); if (!b) return; b.style.left = at * 100 + '%'; requestAnimationFrame(move); })(performance.now());
@@ -344,7 +348,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
         const e = (await G.all('pool:' + S.seen)).slice(-12);
         return `<h2>${esc(N.nameOf(((await G.chain(S.seen)).pop() || {}).face || ''))}</h2><p><button class="do" data-do="unsee">another table</button></p>${e.map((x) => `<p>${esc(N.face(x.e))}</p>`).join('') || '<p>Nothing has happened here yet.</p>'}<h3>Tell it to people who were not there</h3><div class="chips">${DIGITS.map((d) => line('42' + d)).filter(Boolean).map((t) => `<button class="chip" data-do="form" data-v="${esc(t)}">${esc(t.split(' — ')[0])}</button>`).join('')}</div><textarea id="form" rows="2" aria-label="another form" placeholder="or in a form of your own"></textarea><p><button class="do" data-do="form">Make it</button></p><div id="piece"></div>`;
       }
-      return `<h2>Who is playing, and where</h2><p>${esc(name)} ${up1}</p>${L.below.map((x) => `<button class="way" data-do="rung" data-to="${x.place}"><span>${esc(x.name)}</span><small>${x.count} playing</small></button>`).join('')}${L.tables.map((x) => `<button class="way" data-do="see" data-to="${x.place}"><span>${esc(x.words)}</span><small>watch</small></button>`).join('')}${L.below.length + L.tables.length ? '' : '<p>No lights on just now.</p>'}${place() ? `<h3>Here</h3><button class="way" data-do="see" data-to="${place()}"><span>${esc(S.name)}</span><small>read what has happened</small></button>` : ''}`;
+      return `<h2>Who is playing, and where</h2><p>${esc(name)} ${up1}</p>${L.below.map((x) => `<button class="way" data-do="rung" data-to="${x.place}"><span>${esc(x.name)}</span><small>${x.count} playing</small></button>`).join('')}${L.tables.map((x) => `<button class="way" data-do="see" data-to="${esc(x.place)}"><span>${esc(x.words)}</span><small>watch</small></button>`).join('')}${L.below.length + L.tables.length ? '' : '<p>No lights on just now.</p>'}${place() ? `<h3>Here</h3><button class="way" data-do="see" data-to="${place()}"><span>${esc(S.name)}</span><small>read what has happened</small></button>` : ''}`;
     },
   };
   async function draw() { const k = S.sheet, s = $('#sheet'); if (!k) { s.hidden = true; return; } const html = await SHEETS[k]().catch((e) => `<p>${esc(e.message)}</p>`); if (S.sheet !== k) return; const y = s.dataset.k === k ? s.scrollTop : 0; s.innerHTML = `<button class="shut" data-do="shut">close</button>${html}`; s.dataset.k = k; s.hidden = false; s.scrollTop = y; }

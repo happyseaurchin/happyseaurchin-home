@@ -186,7 +186,9 @@ head('ground nobody has written is written once, from the lines above it');
   const { w, law } = toy(), m = minds({ 21: '0 | Black posts in slack water. | The ferryman, Orl, has not been seen since the frost.\n1 | The landing | \n11 | The top of the steps. | A rope still wet.\n12 | The net loft. | Orl is in it.', 15: 'STANDS still' }), A = table(w, law, m);
   await A.be('Ada', 'k', { sheet: { _: 'a ditcher', 3: { _: 'Broad' } } }); const e = await A.enter('1120');
   is('entered at the room the road comes in by', [e.place, e.name], ['1120-11', 'The top of the steps.']); is('it was written from the spindle above', m.asked[0].input.includes('Eel Hythe') && m.asked[0].input.includes('Low Fen'));
-  is('what it keeps is kept', /Orl/.test((await A.frame('11', { place: '1120-11', t: A.me.t, moment: 'x' })).input), false); is('and the keeper has it', /Orl/.test((await A.frame('15', { place: '1120-11', t: A.me.t, moment: 'x', actors: [], lines: [] })).input));
+  const given = async (call, found) => { const t = (await A.frame(call, { place: '1120-11', t: A.me.t, moment: 'x', actors: [], lines: [], found })).input; return [/rope still wet/.test(t), /Orl is in it/.test(t)]; };
+  is('what the room you stand in keeps, and the next one, is in no telling', await given('11'), [false, false]); is('nor given to whoever weaves', await given('14', false), [false, false]);
+  is('until an act that sought it comes off, and then only here', await given('14', true), [true, false]); is('and the keeper has it always', (await given('15'))[0]);
   const B = table(w, law, minds({ 15: '' })); await B.be('Bram', 'k', { sheet: { _: 'b' } }); is('the next to come finds the same ground', (await B.enter('1120')).name, 'The top of the steps.');
 }
 

@@ -557,7 +557,7 @@
         if (m[1] === '0') { b._ = m[3] ? { _: m[2], 1: m[3] } : { _: m[2] }; return; }
         const [a, r] = m[1]; if (a === '0' || r === '0') return;
         b[a] = b[a] || { _: '' };
-        if (r) b[a][r] = cell(m)._; else b[a]._ = cell(m)._;
+        if (r) b[a][r] = m[3] ? cell(m) : m[2]; else b[a]._ = cell(m)._;   // what a line keeps goes beneath its own underscore, never beside it
       });
       if (!face(b) || !isNode(b['1'])) throw new Error('the ground could not be written');
       await wire.write(home, { block: 'ground:' + w, content: b });   // refused if someone else wrote it first: theirs stands
