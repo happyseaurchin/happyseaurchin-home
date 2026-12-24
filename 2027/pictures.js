@@ -36,12 +36,30 @@ function pair(id,fn){const b=$$('#'+id+' button');b.forEach((x,i)=>x.addEventLis
 /* once, when something first comes into view */
 function first(el,fn,at){if(!el)return;const o=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){o.disconnect();fn()}},{rootMargin:'0px 0px '+(at||'-28%')+' 0px'});o.observe(el)}
 
+/* ── the year, behind the sea. Half of it stands above the horizon as 2027 begins, and it climbs a little every month. edge.js knows where the top of the sea is in every frame of the film, so a wave that comes in front of the year covers it ── */
+const shape=()=>innerWidth>innerHeight?'l':'p';
+const year=(()=>{const h=$('#hero'),y=$('.year'),g=$('.glint'),v=$('#hero .v'),E=window.EDGE,rows={};let T=0,K=shape(),R=.5,G=null;
+ const rise=k=>{if(rows[k])return rows[k];const e=E[k],a=new Float32Array(e.w*e.n);let i=0,f=0;for(let j=0;j<e.n;j++){let r=f+=e.d.charCodeAt(i)-79;a[i++]=r;for(let c=1;c<e.w;c++){r+=e.d.charCodeAt(i)-79;a[i++]=r}}return rows[k]=a};
+ /* the film fills its box as a cover does, its horizon held at e.y of the way down; everything here is measured from the year's own corner */
+ const measure=()=>{const o=h.getBoundingClientRect(),b=y.getBoundingClientRect(),e=E[K],W=v.clientWidth,H=v.clientHeight,fw=K==='l'?16/9:9/16,s=Math.max(W/fw,H);
+  G={w:b.width,x:(W-fw*s)/2-(b.left-o.left),st:fw*s*e.u,y:v.offsetTop+H*e.y-(b.top-o.top),q:e.q*s,full:b.width*.366*R}};
+ const cut=t=>{T=t;if(!E)return;if(!G)measure();const e=E[K],a=rise(K),j=t*e.n/12%e.n,j0=Math.floor(j),A=j0*e.w,B=(j0+1)%e.n*e.w,p=[];let up=0,n=0;
+  for(let c=Math.max(0,Math.floor(-G.x/G.st)-1);c<e.w;c++){const x=G.x+(c+.31)*G.st,q=G.y-mix(a[A+c],a[B+c],j-j0)*G.q;p.push(x.toFixed(1)+'px '+(q+.6).toFixed(1)+'px');up+=clamp(q/G.full,0,1);n++;if(x>G.w)break}
+  y.style.clipPath='polygon(-2px -2px,'+(G.w+2).toFixed(0)+'px -2px,'+p.reverse().join(',')+')';g.style.opacity=(.32*(up/n)**3).toFixed(3)};
+ const fresh=(k=K,t=T)=>{K=k;G=null;cut(t)};
+ /* the sundial's own year, season and month: 2026 4 3 is December */
+ const climb=a=>{const m=(+a.slice(0,4)-2027)*12+(+a[4]-1)*3+ +a[5];if(!(m>-1e4))return;R=.5+.5*clamp(m/12,0,1);h.style.setProperty('--r',R.toFixed(3));$('#dawn').setAttribute('y2',(372*R).toFixed(0));fresh()};
+ const on=/[?&]on=(\d{4})-(\d\d)/.exec(location.search),d=on?new Date(+on[1],+on[2]-1,1):new Date();climb(''+d.getFullYear()+(Math.floor(d.getMonth()/3)+1)+(d.getMonth()%3+1));
+ addEventListener('resize',()=>fresh());if(!on)window.sundial=climb;return{cut,fresh}})();
+
 /* ── the sea: a still at once, the film when it can play ── */
 $$('[data-sea]').forEach(v=>{
- const name=v.dataset.sea;let film=null;
+ const name=v.dataset.sea;let film=null,k='';
  const make=()=>{if(film||stopped)return;const c=navigator.connection;if(c&&c.saveData)return;
   film=document.createElement('video');film.muted=true;film.loop=true;film.playsInline=true;film.setAttribute('playsinline','');film.setAttribute('aria-hidden','true');film.preload='auto';film.tabIndex=-1;
-  film.src=OWN+name+(innerWidth>innerHeight?'_l':'_p')+'.mp4';film.addEventListener('playing',()=>film.classList.add('on'));v.append(film)};
+  k=shape();film.src=OWN+(name==='night'&&window.EDGE?EDGE[k].f:name+'_'+k+'.mp4');film.addEventListener('playing',()=>film&&film.classList.add('on'));v.append(film);
+  if(name==='night'){const f=film,own=!!f.requestVideoFrameCallback,step=own?(_,m)=>{if(f===film){year.cut(m.mediaTime);f.requestVideoFrameCallback(step)}}:()=>{if(f===film){if(!f.paused)year.cut(f.currentTime);requestAnimationFrame(step)}};year.fresh(k,0);own?f.requestVideoFrameCallback(step):step()}};
+ addEventListener('resize',()=>{if(k&&k!==shape()){k=shape();if(film){film.remove();film=null}if(name==='night')year.fresh(k,0);was=false;play()}});
  let io=false,was=false;const play=()=>{const near=io&&(!tall()||seen(v,name==='day'?.6*deep():0))&&!stopped;if(near){make();if(film&&film.paused){const p=film.play();if(p)p.catch(()=>{})}}else if(was&&film)film.pause();was=near};
  new IntersectionObserver(e=>{io=e[e.length-1].isIntersecting;play()},{rootMargin:name==='day'?'900px':'60px'}).observe(v);turns.push(play);nudges.push(()=>{if(tall())play()});
 });
