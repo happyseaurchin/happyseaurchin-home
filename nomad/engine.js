@@ -78,6 +78,19 @@
     }
     return out;
   }
+  /** Put a node at an address, and add one at the next free slot, the block wrapped whole when its nines are full: what a
+   *  beach does for itself, here for a table kept anywhere else. Both change the block they are given. */
+  function put(b, addr, v) {
+    const p = String(addr).padStart(floorOf(b), '0'); let n = b;
+    for (const d of p.slice(0, -1)) { const k = d === '0' ? '_' : d; if (!isNode(n[k])) n[k] = n[k] === undefined ? {} : { _: n[k] }; n = n[k]; }
+    n[p.slice(-1) === '0' ? '_' : p.slice(-1)] = v;
+    return b;
+  }
+  function add(b, v) {
+    const free = (x) => { const f = floorOf(x); for (let i = 0; i < 9 ** f; i++) { let s = ''; for (let j = 0, k = i; j < f; j++, k = Math.floor(k / 9)) s = ((k % 9) + 1) + s; if (at(x, s) === undefined) return s; } return ''; };
+    let slot = free(b); if (!slot) { b = { _: b }; slot = free(b); }
+    return { b: put(b, slot, v), slot, floor: floorOf(b) };
+  }
   function merge(a, b) {
     if (!isNode(a) || !isNode(b)) return b === undefined ? a : b;
     const out = { ...a };
@@ -113,7 +126,10 @@
       const s = d.join('');
       return `${s.slice(0, -FINE)}.${s.slice(-FINE)}`;
     };
-    return { first, step };
+    /** How many breaths one turn of a rung holds, and how many have passed between two moments. */
+    const turn = (p) => { let n = 1; for (let q = 0; q < p + FINE; q++) n *= turns[q] || 9; return n; };
+    const count = (t) => t.replace('.', '').split('').reverse().reduce((n, d, q) => n + d * turn(q - FINE), 0);
+    return { first, step, turn, since: (a, b) => count(b) - count(a) };
   }
   const later = (...ts) => ts.filter(Boolean).reduce((a, b) => (b > a ? b : a), '');
 
@@ -132,15 +148,17 @@
     const k = Math.floor(total / 10), f = total % 10, w = f <= 3 ? 'the world' : f <= 6 ? 'others' : 'themselves';
     return k ? `${side > 0 ? 'the whole above them' : 'the parts beneath them'} (${w})` : w;
   };
-  /** The outcome of an act: E is every force less what it asks; the word is read off the law's own ladder. */
-  function outcome(E, pos, neg, bands, ten) {
+  /** The outcome of an act: E is every force less what it asks; the word is read off the law's own ladder. What is heard further
+   *  up is only the act's own part, less what pressed on it from there (T): an echo is not news, and what is done against the
+   *  press of the whole is. So however loud a place has been, it tells the world no more than any other. */
+  function outcome(E, pos, neg, bands, ten, T) {
     const luck = pos - neg, O = E + luck, band = bands.find((b) => O >= b.edge) || bands[bands.length - 1];
     const course = O === 0 ? 'held level' : E === 0 ? 'chance decided it'
       : luck === 0 || Math.sign(luck) === Math.sign(E) ? (Math.abs(luck) >= Math.abs(E) ? 'fortune made it' : 'as it was likely to go')
       : Math.sign(O) === Math.sign(E) ? `in spite of ${luck > 0 ? 'good' : 'bad'} fortune` : 'against the odds';
     const span = pos + neg, far = Math.abs(luck);
     const rare = far >= 27 || span >= 43 ? 'something people will not believe' : far >= 15 || span >= 29 ? 'rare' : far >= 6 || span >= 18 ? 'out of the ordinary' : 'ordinary';
-    const reach = Math.abs(O) > ten ? Math.sign(O) * Math.floor((Math.abs(O) - 1) / ten) : 0;
+    const own = O - (T || 0), reach = Math.abs(own) > ten ? Math.sign(own) * Math.floor((Math.abs(own) - 1) / ten) : 0;
     return { E, pos, neg, luck, O, band: band.word, means: band.means, course, rare, help: pushedBy(pos, 1), trouble: pushedBy(neg, -1), reach };
   }
   /** The weigher's lines: `Bram | ROLL | C+8 seasoned climber | S-3 rain | D5 a wall | SEEKS`. The sums are done here, never by a mind. */
@@ -303,9 +321,10 @@
       moment: (c) => c.moment || '',
       question: (c) => c.question || '',
       rules: () => [face(at(law, '31')), face(at(law, '311'))].join('\n'),
-      above: async (c) => (await Promise.all((await wider(c.place)).slice(0, number('342', 'heard', 5)).map(async (x) => {
-        const h = await record(x.place, 20000);
-        return (await Promise.all(h.now.filter((y) => y.e['4'] === 'event').slice(-2).map(async (y) => `${nameOf(x.face)}, ${y.e['7'] || '0'}, ${await hourWord(y.e['2'] || c.t)}: ${face(y.e)}`))).join('\n');
+      // what was told at a rung is in the air for as long as nine crossings of it, and then it is history
+      above: async (c) => (await Promise.all((await wider(c.place)).slice(0, number('342', 'heard', 5)).map(async (x, i) => {
+        const h = await record(x.place, 20000), C = clock(), stale = C.turn(Math.min(i, RUNG.year));
+        return (await Promise.all(h.now.filter((y) => y.e['4'] === 'event' && !(c.t && y.e['2'] && C.since(y.e['2'], c.t) > stale)).slice(-2).map(async (y) => `${nameOf(x.face)}, ${y.e['7'] || '0'}, ${await hourWord(y.e['2'] || c.t)}: ${face(y.e)}`))).join('\n');
       }))).filter(Boolean).join('\n'),
       actors: async (c) => (await Promise.all(c.actors.map(async (n) => person(await sheetOf(n) || {}, n, 'out')))).join('\n'),
       window: (c) => c.lines.map((l) => (l.kind === 'news' ? `(reaches here) ${l.text}` : `${l.who}: ${l.text}`)).join('\n'),
@@ -378,7 +397,7 @@
         const x = w[n];
         if (!x || !x.roll) { dice[n] = { simple: true }; continue; }
         const r = (o.play && await o.play(n, x, players.find((l) => l.who === n))) || await roll(`nomad:${place}:${stamp}:${n}`);
-        dice[n] = { ...outcome(x.E, r.pos, r.neg, bands(), number('341', 'ten', 10)), forces: x.forces, D: x.D, asks: x.asks, seeks: x.seeks, hand: r.hand };
+        dice[n] = { ...outcome(x.E, r.pos, r.neg, bands(), number('341', 'ten', 10), x.forces.reduce((n, f) => n + (f.k === 'T' ? f.v : 0), 0)), forces: x.forces, D: x.D, asks: x.asks, seeks: x.seeks, hand: r.hand };
       }
       c.dice = dice; c.found = names.some((n) => dice[n].seeks && dice[n].O > 0);
       hear('rolled', { place, dice });
@@ -407,8 +426,8 @@
       forget(block); forget('liquid:' + block);
       if (r.code === 'window_moved' && !o.again) return weave({ ...o, again: true });
       if (!r.ok) return { ok: false, why: r.code === 'window_already_resolved' ? 'someone else made it happen' : r.error || 'the beach did not take it', lost: r.code === 'window_already_resolved' };
-      // what one of the place's people did while this was being woven was cleared with the window: it stands again
-      const late = Object.values(r.cleared || {}).filter((x) => isNode(x) && x['4'] && x['4'] !== 'character' && !all.some((l) => l.text === face(x)));
+      // a line that landed while this was being woven was cleared with the window and is in nobody's moment: it stands again
+      const late = r.cleared ? entries(r.cleared).map((x) => x.e).filter((x) => x['1'] && x['4'] && face(x) && !all.some((l) => l.who === x['1'] && l.text === face(x))) : [];
       for (const x of late) await stage(place, x['1'], face(x), x['4']);
       const landed = { ok: true, slot: String(r.slot), entry, dice, reach, place, full: r.floor > 3 };
       hear('landed', landed);
@@ -640,7 +659,7 @@
     };
   }
 
-  const API = { open, face, floorOf, child, at, kept, entries, head, owed, merge, refIn, plain, nameOf, sentences, makeClock, later, RUNG, roll, outcome, readWeighing, keyed, named, quotes, flat, signed, isNode };
+  const API = { open, face, floorOf, child, at, kept, entries, head, owed, put, add, merge, refIn, plain, nameOf, sentences, makeClock, later, RUNG, roll, outcome, readWeighing, keyed, named, quotes, flat, signed, isNode };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.Nomad = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

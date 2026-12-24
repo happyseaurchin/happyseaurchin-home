@@ -93,7 +93,9 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   let code = word(Q.get('t')), G, M = D.mind({ kind: 'none' });
   const homeOf = (c) => `${BEACH}/w/nomad${c ? '-' + c : ''}`, linkOf = (c) => { const u = new URLSearchParams(LOCAL ? ['beach', 'room'].filter((k) => Q.get(k)).map((k) => [k, Q.get(k)]) : []); if (c) u.set('t', c); return `${location.origin}${location.pathname}${`${u}` ? '?' + u : ''}`; };
   const S = { name: '', at: '', lines: [], typing: {}, heard: 0, wove: 0, busy: '', peer: null, push: false, due: 0, hold: 0, pick: null, sheet: '', seed: 1 };
-  const wire = D.wire(), P = D.people(peer), story = $('#story'), box = $('#line');
+  // Inside a Claude artifact the world comes with the page, the table is the artifact's own, and the mind is the viewer's Claude (nomad/claude.js).
+  const IN = window.NomadClaude && document.getElementById('world') ? JSON.parse(document.getElementById('world').textContent) : null;
+  const wire = IN ? window.NomadClaude.wire(IN.world, homeOf('')) : D.wire(), P = IN ? window.NomadClaude.people(peer) : D.people(peer), story = $('#story'), box = $('#line');
 
   // ── drawing ────────────────────────────────────────────────────────────────
   const hint = (t) => { const h = $('#hint'); h.textContent = t; h.classList.add('on'); clearTimeout(hint.t); hint.t = setTimeout(() => h.classList.remove('on'), 5200); };
@@ -153,12 +155,17 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
 
   // ── who answers for the world ──────────────────────────────────────────────
   const byHand = (f) => new Promise((ok, no) => { over(`<h2>${esc({ 13: 'Weigh it', 14: 'Make it happen', 15: 'Keep the world', 16: 'Fold nine', 12: 'Ask your senses', 21: 'Write the ground', 22: 'Make the person', 41: 'Tell it' }[f.call] || 'Ask your AI')}</h2><p>Copy this into any AI, and paste what it says back here.</p><p><button class="do" data-do="copy">Copy the words</button></p><textarea id="paste" aria-label="the answer" placeholder="its answer"></textarea><p><button class="do" data-do="pasted">That is the answer</button> &nbsp; <button data-do="putdown">Leave it</button></p>`); over.copy = `${f.system}\n\n${f.input}`; over.done = (v) => { over(''); if (v) ok(v); else no(new Error('left for now')); }; });
-  async function setMind(c, key) { M = D.mind({ ...c, key }, { byHand }); M.tells = c.kind !== 'hand'; dev.set('mind', c); if (key !== undefined) await D.keys.set('mind', key); hello(); }
+  const mindOf = (c, key) => { const m = D.mind({ ...c, key }, { byHand }); m.tells = c.kind !== 'hand'; if (c.kind === 'ticket') m.can = !!c.pass; return m; };
+  async function setMind(c, key) { M = mindOf(c, key); dev.set('mind', c); if (key !== undefined) await D.keys.set('mind', key); hello(); }
   async function chooseMind() {
+    if (IN) return setMind({ kind: 'claude' });
+    const house = await fetch('/api/mind').then((r) => r.json()).catch(() => ({}));   // the house's own, only where it has been switched on
     const how = await pick('Who speaks for the world? Everyone brings their own: it plays the people, the weather and the doors, and tells you what you see.', [
       ['claude', 'My own Claude key', 'about a tenth of a penny a moment'], ['other', 'Another AI’s key', 'OpenAI, Google, xAI, or one on your own machine'],
+      ...(house.open ? [['ticket', 'My ticket', 'the house brings the mind']] : []),
       ['hand', 'Any AI app, by hand', 'free: copy the words across, paste the answer back'], ['none', 'Nobody of mine', 'the two dice alone, or whoever else is at the table']]);
     if (how === 'none' || how === 'hand') return setMind({ kind: how }, '');
+    if (how === 'ticket') return G.me.name ? punch() : setMind({ kind: 'ticket' }, '');
     const c = { kind: 'key', house: 'Anthropic', pair: 'quick' };
     if (how === 'other') { c.house = await pick('Whose?', Object.keys(D.HOUSES).map((h) => [h, h])); }
     const key = /machine/.test(c.house) ? '' : await pick(`Paste the key. It is kept in this browser, and goes only to ${c.house}.`, [['', 'Leave it']].slice(1), { words: 'your key', secret: true });
@@ -171,6 +178,16 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     return setMind(c, key);
   }
 
+  /** A ticket is held by a name, and only that name's own key can write in its passport: so the house gives a word, this writes
+   *  it there, and the house reads it back. The key itself goes nowhere but the beach. */
+  async function punch() {
+    const ask = (b) => fetch('/api/mind', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: G.me.name, home: homeOf(code), ...b }) }).then((r) => r.json()).catch(() => ({ error: 'The house did not answer' }));
+    const w = await ask({}); if (w.word) await wire.write(homeOf(code), { block: 'passport:' + G.me.name, spindle: '3.9', content: w.word, secret: G.me.key });
+    const r = w.word ? await ask({ word: w.word }) : w;
+    if (r.pass) return setMind({ kind: 'ticket', pass: r.pass }, '');
+    put('note', '', `${esc(up(r.error || 'The house did not answer'))}. ${r.door ? `<a class="do" href="${esc(r.door)}">Get one</a>, or play` : 'You can play'} on the two dice meanwhile, or bring another mind under your name.`); return setMind({ kind: 'none' }, '');
+  }
+
   // ── the others at the table ────────────────────────────────────────────────
   const hello = () => { if (G && G.me.name) P.send('hello-nomad', { as: G.me.name, can: !!M.can, wove: S.wove }); };
   function peer(kind, body, from) {
@@ -181,7 +198,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     if (kind === 'unsaid') S.lines = S.lines.filter((l) => l.who !== who);
     if (kind === 'stir') refresh();
     if (kind === 'busy') S.peer = body.what ? { what: body.dice ? fallen(body.dice) : esc(body.what), at: Date.now() } : null;
-    if (kind === 'landed') { S.peer = null; take(body.entry, body.slot, body.place); }
+    if (kind === 'landed') { S.peer = null; if (body.entry) take(body.entry, body.slot, body.place); else catchUp(); }
     if (kind === 'push') S.push = true;
     if (kind === 'socket') offer(body).then((r) => P.send('played', { n: body.n, r }, { to: from.id }));
     if (kind === 'played' && S.wait && S.wait.n === body.n) S.wait.ok(body.r);
@@ -231,7 +248,9 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     if (place !== G.me.place || +slot <= S.heard) return;
     S.heard = +slot;
     if (entry['4'] !== 'moment') { if (entry['1'] !== G.me.name) put('small', N.face(entry)); return; }
+    const said = mine(), acted = Object.values(entry['5'] || {}).some((x) => x['1'] === G.me.name);
     S.lines = S.lines.filter((l) => l.kind !== 'character'); now();
+    if (said && !acted) G.say(said.text).then((r) => { if (r.ok) { merge(r.line); P.send('line', r.line); now(); } });   // mine came too late for this one: it stands for the next
     const h = await G.hear(entry, slot, place); if (!h) return;
     dice(h.numbers);
     const n = put('told', M.can && M.tells !== false ? '…' : ''); writing(n)(await G.tell(entry, slot, place, h.only, writing(n)));
@@ -291,9 +310,9 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
       const s = G.me.sheet, m = dev.get('mind') || { kind: 'none' }, sp = M.spent, light = dev.get('light') || 'hour', opt = (v, l) => `<option value="${v}"${light === v ? ' selected' : ''}>${l}</option>`;
       const row = (k, v) => (v ? `<h3>${k}</h3><p>${esc(v)}</p>` : '');
       return `${s ? `<h2>${esc(G.me.name)}</h2><p>${esc(N.face(s))}</p>${row('What you can do', N.face(s['1']))}${row('What you want', N.face(s['2']))}${row('What you carry', N.face(s['4']) || 'What anyone would')}${row('What you know', N.face(s['6']))}<h3>Your story</h3><p><button class="do" data-do="mine">Read it from the beginning</button></p><div id="mine"></div>` : '<h2>Nobody yet</h2>'}
-      <h3>Who speaks for the world</h3><p>${esc(m.kind === 'key' ? `${m.house}${m.house === 'Anthropic' ? (m.pair === 'rich' ? ', the larger mind for the world' : ', the quick mind for everything') : ', ' + (m.models || {}).large}` : m.kind === 'hand' ? 'Any AI, by hand' : 'The two dice')}. ${sp.calls ? `This sitting: ${sp.calls} calls${sp.usd ? `, $${sp.usd.toFixed(4)}` : ''}.` : ''}</p>
-      ${m.kind === 'key' && m.house === 'Anthropic' ? `<p><button class="do" data-do="pair" data-v="${m.pair === 'rich' ? 'quick' : 'rich'}">${m.pair === 'rich' ? 'Use the quick mind for everything' : 'Give the world a larger mind, about ten times the cost'}</button></p>` : ''}<p><button class="do" data-do="mind">Change it</button></p>
-      <h3>The table</h3><p>${code ? `This is the table called <b>${esc(code)}</b>.` : 'This is the open world: anyone may be on the road.'} <button class="do" data-do="share">Copy its link</button></p><p>${code ? `<a class="do" href="${esc(linkOf(''))}">Go to the open world</a>` : ''} <button class="do" data-do="table">Begin a table of our own</button></p>
+      <h3>Who speaks for the world</h3><p>${esc(m.kind === 'key' ? `${m.house}${m.house === 'Anthropic' ? (m.pair === 'rich' ? ', the larger mind for the world' : ', the quick mind for everything') : ', ' + (m.models || {}).large}` : m.kind === 'hand' ? 'Any AI, by hand' : m.kind === 'claude' ? 'Your own Claude, on your own plan' : m.kind === 'ticket' ? `The house, on your ticket${sp.left == null ? '' : `, ${sp.left} calls left`}` : 'The two dice')}. ${sp.calls ? `This sitting: ${sp.calls} calls${sp.usd ? `, $${sp.usd.toFixed(4)}` : ''}.` : ''}</p>
+      ${m.kind === 'key' && m.house === 'Anthropic' ? `<p><button class="do" data-do="pair" data-v="${m.pair === 'rich' ? 'quick' : 'rich'}">${m.pair === 'rich' ? 'Use the quick mind for everything' : 'Give the world a larger mind, about ten times the cost'}</button></p>` : ''}${IN ? '' : `<p><button class="do" data-do="mind">Change it</button></p>
+      <h3>The table</h3><p>${code ? `This is the table called <b>${esc(code)}</b>.` : 'This is the open world: anyone may be on the road.'} <button class="do" data-do="share">Copy its link</button></p><p>${code ? `<a class="do" href="${esc(linkOf(''))}">Go to the open world</a>` : ''} <button class="do" data-do="table">Begin a table of our own</button></p>`}
       ${G.me.key ? '<h3>Your key</h3><p>It is how you come back as this person on another device. <button class="do" data-do="key">Copy it</button></p>' : ''}
       <h3>The light</h3><select data-do="light" aria-label="the light">${opt('hour', 'By the hour where I stand')}${opt('light', 'Always light')}${opt('dark', 'Always dark')}</select>
       ${s ? '<p><button class="do" data-do="leave">Put this person down on this device</button></p>' : ''}`;
@@ -315,7 +334,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
       return `<h2>The rules</h2><p>One block of plain words. The minds read it as it stands and the code reads its numbers, so a line changed here is a rule changed.</p>
       <h3>What the dice give, when the forces come to <output>${N.signed(E)}</output></h3><input type="range" min="-12" max="12" value="${E}" data-do="odds" aria-label="the forces, summed"><div class="odds">${bands.map((b, i) => `<span>${esc(b.word)}</span><i style="width:${(odds[i] * 100).toFixed(1)}%"></i><span>${Math.round(odds[i] * 100)}%</span>`).join('')}</div>
       <div id="edit"></div><h3>Every line${S.lawed ? ', as you have changed them' : ''}</h3>${rows.map(([p, t]) => `<button class="rung" data-do="rule" data-path="${p}"><small>${p || '0'}</small> ${esc(t.length > 150 ? t.slice(0, 150) + '…' : t)}</button>`).join('')}
-      <p><button class="do" data-do="keeplaw">Keep these rules at this table</button></p><p><button class="do" data-do="lawtable">Begin a new table on these rules</button></p>${S.lawed ? '<p><button data-do="lawback">Put them back as they were</button></p>' : ''}`;
+      <p><button class="do" data-do="keeplaw">Keep these rules at this table</button></p>${IN ? '' : '<p><button class="do" data-do="lawtable">Begin a new table on these rules</button></p>'}${S.lawed ? '<p><button data-do="lawback">Put them back as they were</button></p>' : ''}`;
     },
     async watch() {
       let r = S.rung || '0', L = await G.lights(r);
@@ -334,7 +353,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   const editor = (label, seen, keeps) => { const e = $('#edit'); e.innerHTML = `<h3>${esc(label)}</h3><textarea id="seen" rows="6" aria-label="the line">${esc(seen)}</textarea>${keeps === null ? '' : `<textarea id="keeps" rows="3" aria-label="what it keeps" placeholder="what this place keeps, and how it might be found out">${esc(keeps)}</textarea>`}<p><button class="do" data-do="save">Save this line</button></p>`; e.scrollIntoView({ block: 'center' }); };
 
   // ── what a press does ──────────────────────────────────────────────────────
-  const copy = (t, said) => navigator.clipboard.writeText(t).then(() => hint(said), () => prompt('Copy this', t));
+  const copy = (t, said) => navigator.clipboard.writeText(t).then(() => hint(said), () => { over(`<p>Copy this:</p><textarea readonly>${esc(t)}</textarea><p><button class="do" data-do="putdown">Close</button></p>`); over.done = () => over(''); });
   const ACT = {
     picked: (b) => S.pick && S.pick(b.dataset.v), open: (b) => show(S.sheet === b.dataset.sheet ? '' : b.dataset.sheet), shut: () => show(''), face: (b) => show(b.dataset.face === 'play' || S.sheet === b.dataset.face ? '' : b.dataset.face),
     ask: () => go(box.value, true), push: () => { S.push = true; P.send('push', {}); S.hold = 0; tick(); }, unsay: async () => { const l = mine(); await G.unsay(); P.send('unsaid', {}); S.push = false; await refresh(); if (l && !box.value) { box.value = l.text; grow(); box.focus(); } },
@@ -357,7 +376,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     form: async (b) => {
       const form = b.dataset.v || $('#form').value.trim(), out = $('#piece'); if (!form) return; if (!M.can) return hint('It takes a mind of your own to tell it: choose one under your name.');
       out.innerHTML = '<p>…</p>'; const text = await G.show(S.seen, form).catch((e) => e.message); if (!$('#piece')) return;
-      S.piece = text; out.innerHTML = `<p class="piece">${esc(text)}</p><p><button class="do" data-do="piece">Copy it</button>${/picture|image|photograph/i.test(form) ? ' &nbsp; <button class="do" data-do="picture">Make the picture</button>' : ''}</p>`;
+      S.piece = text; out.innerHTML = `<p class="piece">${esc(text)}</p><p><button class="do" data-do="piece">Copy it</button>${!IN && /picture|image|photograph/i.test(form) ? ' &nbsp; <button class="do" data-do="picture">Make the picture</button>' : ''}</p>`;
     },
     piece: () => copy(S.piece, 'Copied'),
     picture: async () => {
@@ -387,16 +406,16 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
 
   // ── the beginning ──────────────────────────────────────────────────────────
   async function begin() {
-    const law = dev.get('law:' + homeOf(code)) || await wire.read(homeOf(code), 'function:nomad').catch(() => null) || await (await fetch('/nomad/law.json')).json();
+    const law = dev.get('law:' + homeOf(code)) || await wire.read(homeOf(code), 'function:nomad').catch(() => null) || (IN ? IN.law : await (await fetch('/nomad/law.json')).json());
     S.lawed = !!dev.get('law:' + homeOf(code));
-    G = N.open({ wire, mind: { get can() { return !!M.can; }, get tells() { return M.tells; }, ask: (f, on) => M.ask(f, on) }, home: homeOf(code), law, on: (k, x) => { if (k === 'rolled') say('', x.dice); if (k === 'answered' && x.call === '13') say('The dice fall'); if (k === 'asking' && x.call === '14') setTimeout(() => S.busy && say('The world answers'), 2600); if (k === 'carving') { S.busy = 'Nobody has walked this ground before. It is being written'; now(); } if (k === 'fault') hint(`${x.where}: ${x.error.message}`); } });
+    G = N.open({ wire, mind: { get can() { return !!M.can; }, get tells() { return M.tells; }, ask: (f, on) => M.ask(f, on).catch(async (e) => { if (M.kind !== 'ticket' || !/ 401/.test(e.message)) throw e; await punch(); return M.ask(f, on); }) }, home: homeOf(code), law, on: (k, x) => { if (k === 'rolled') say('', x.dice); if (k === 'answered' && x.call === '13') say('The dice fall'); if (k === 'asking' && x.call === '14') setTimeout(() => S.busy && say('The world answers'), 2600); if (k === 'carving') { S.busy = 'Nobody has walked this ground before. It is being written'; now(); } if (k === 'fault') hint(`${x.where}: ${x.error.message}`); } });
     window.nomad = { G, S, P, mind: () => M };
-    const c = dev.get('mind'); if (c) { M = D.mind({ ...c, key: await D.keys.get('mind') }, { byHand }); M.tells = c.kind !== 'hand'; }
+    const c = dev.get('mind'); if (c) M = mindOf(c, await D.keys.get('mind'));
     put('title', 'Nomad'); put('answer', 'A world played in words. You say what you do. Two dice, and the people who live there, answer.');
     const doors = await G.doors(), known = (dev.get('last') || {})[homeOf(code)]; S.at = doors[0].place; bar();
     if (Q.get('watch')) { S.seen = Q.get('watch'); show('watch'); }
     for (;;) {
-      const how = await pick(code ? `This table is called ${code}. Whoever has its link sits here with you.` : '', [...(known ? [['on', `Go on as ${known}`]] : []), ['in', known ? 'Come in as somebody new' : 'Come in'], ...(code ? [] : [['table', 'A table of our own', 'for you and your friends, by a link']]), ['back', 'I have a name and a key'], ['watch', 'Only watch']], { quiet: true });
+      const how = await pick(code ? `This table is called ${code}. Whoever has its link sits here with you.` : '', [...(known ? [['on', `Go on as ${known}`]] : []), ['in', known ? 'Come in as somebody new' : 'Come in'], ...(code || IN ? [] : [['table', 'A table of our own', 'for you and your friends, by a link']]), ['back', 'I have a name and a key'], ['watch', 'Only watch']], { quiet: true });
       if (how === 'watch') { show('watch'); continue; }
       if (how === 'table') { ACT.table(); return; }
       if (how === 'on' || how === 'back') { if (await resume(how === 'on' ? known : await pick('Your name here?', [], { words: 'your name' }), how === 'back')) return; continue; }
@@ -414,14 +433,15 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
       made = made || role || await (M.can ? G.make(says, at) : Promise.resolve({ sheet: { _: says, 1: '', 2: '', 3: { _: says }, 4: '', 6: '' }, inner: null })).catch((e) => { put('note', e.message); return { sheet: { _: says, 1: '', 2: '', 3: { _: says }, 4: '', 6: '' }, inner: null }; }); S.busy = '';
       const key = D.makeKey(), r = await G.be(name, key, made); if (!r.ok) { put('note', r.why); continue; }
       await remember(name, key); put('note', '', `You are <b>${esc(name)}</b> here, and your key is <b>${esc(key)}</b>. This device keeps it; it is how you come back on another. <button class="do" data-do="key">Copy it</button>`);
-      playing(); await walk(at, ''); return;
+      playing(); await minded(); await walk(at, ''); return;
     }
   }
+  const minded = async () => { if (!dev.get('mind')) await chooseMind(); if ((dev.get('mind') || {}).kind === 'ticket') await punch(); };
   const remember = (name, key) => { dev.set('last', { ...(dev.get('last') || {}), [homeOf(code)]: name }); return D.keys.set(`who:${homeOf(code)}:${name}`, key); };
   async function resume(name, asked) {
     let key = asked ? '' : await D.keys.get(`who:${homeOf(code)}:${name}`); if (!key) key = await pick(`The key for ${name}?`, [], { words: 'its key', secret: true });
     const r = await G.be(name, key); if (!r.ok) { put('note', up(r.why) + '.'); return false; }
-    await remember(name, key); if (!dev.get('mind')) await chooseMind(); playing();
+    await remember(name, key); await minded(); playing();
     if (!r.place) { await walk(S.at, ''); return true; }
     const old = (await G.all('history:' + name)).slice(-2); old.forEach((x) => put('told', N.face(x.e)));
     const heard = +(N.face(N.at(G.me.sheet, '33')).split(':')[1] || 0), missed = (await G.all('pool:' + r.place)).filter((x) => +x.slot > heard && x.e['4'] !== 'arrival'), since = []; let next = '';
@@ -431,7 +451,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   }
   begin().catch((e) => put('note', `The world could not be reached: ${e.message}`));
   /** The room plug, tried again if it does not come; without it the page plays on by reading the record, only slower. */
-  (function load(n) { const r = document.createElement('script'); r.src = `${LOCAL && Q.get('room') ? Q.get('room') : 'https://beach.happyseaurchin.com'}/button/room.js`; r.dataset.game = 'nomad'; if (LOCAL) r.dataset.beach = BEACH; r.onerror = () => { r.remove(); if (n < 5) setTimeout(() => load(n + 1), 1200 * n); }; document.head.append(r); })(1);
+  if (!IN) (function load(n) { const r = document.createElement('script'); r.src = `${LOCAL && Q.get('room') ? Q.get('room') : 'https://beach.happyseaurchin.com'}/button/room.js`; r.dataset.game = 'nomad'; if (LOCAL) r.dataset.beach = BEACH; r.onerror = () => { r.remove(); if (n < 5) setTimeout(() => load(n + 1), 1200 * n); }; document.head.append(r); })(1);
 })();
 </script>
 </body>

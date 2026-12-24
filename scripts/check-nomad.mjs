@@ -20,7 +20,6 @@ function beach() {
   const B = {}, L = {}, claims = {};
   const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
   const K = (base, block) => base + '|' + block;
-  const put = (b, addr, v) => { const f = N.floorOf(b), p = String(addr).padStart(f, '0'); let n = b; for (const d of p.slice(0, -1)) { const k = d === '0' ? '_' : d; if (!N.isNode(n[k])) n[k] = n[k] === undefined ? {} : { _: n[k] }; n = n[k]; } n[p.slice(-1) === '0' ? '_' : p.slice(-1)] = v; };
   return {
     B, L, reads: 0, writes: 0,
     async read(base, block) { this.reads++; return clone(B[K(base, block)]) ?? null; },
@@ -29,7 +28,7 @@ function beach() {
       const k = K(base, body.block);
       if (L[k] && L[k] !== body.secret) return { ok: false, status: 403, error: 'secret does not match', code: 'lock_required' };
       if (body.content !== undefined) {
-        if (!body.spindle) { if (B[k] && !body.confirm) return { ok: false, status: 400, code: 'confirm_required' }; B[k] = clone(body.content); } else { B[k] = B[k] || { _: body.block }; put(B[k], body.spindle, clone(body.content)); }
+        if (!body.spindle) { if (B[k] && !body.confirm) return { ok: false, status: 400, code: 'confirm_required' }; B[k] = clone(body.content); } else { B[k] = B[k] || { _: body.block }; N.put(B[k], body.spindle, clone(body.content)); }
       }
       if (body.new_lock) L[k] = body.new_lock;
       return { ok: true, status: 200 };
@@ -45,11 +44,8 @@ function beach() {
         if (claims[c]) return { ok: false, status: 409, code: 'window_already_resolved' };
         claims[c] = 1; cleared = clone(liquid); B[lk] = { _: 'the window' };
       }
-      let b = B[k] || { _: body.block }, f = N.floorOf(b), slot = null;
-      const next = () => { for (let i = 0; i < 9 ** f; i++) { let s = '', x = i; for (let j = 0; j < f; j++) { s = String((x % 9) + 1) + s; x = Math.floor(x / 9); } if (N.at(b, s) === undefined) return s; } return null; };
-      slot = next(); if (!slot) { b = { _: b }; f++; slot = next(); }
-      put(b, slot, clone(body.content)); B[k] = b;
-      return { ok: true, status: 200, slot, ...(cleared ? { cleared } : {}) };
+      const { b, slot, floor } = N.add(B[k] || { _: body.block }, clone(body.content)); B[k] = b;
+      return { ok: true, status: 200, slot, floor, ...(cleared ? { cleared } : {}) };
     },
   };
 }
@@ -137,6 +133,15 @@ head('the scaling law: every rung of the world hears the same number of lines');
   is('with skill in the world the number is higher, and still the same at every wide rung', new Set([2, 3, 4, 5].map((j) => heard(6, j).toFixed(2))).size, 1);
 }
 
+head('an echo is not news: what already presses on an act is never told again');
+{
+  const bands = [{ edge: 1, word: 'done', means: '' }, { edge: -999, word: 'not', means: '' }], r = (E, pos, neg, T) => N.outcome(E, pos, neg, bands, 10, T).reach;
+  is('a failure under the press of the last one stays where it is', [r(-13, 1, 8, -10), r(-13, 1, 8, 0)], [0, -1]);
+  is('the same thing done against that press is heard', [r(-13, 25, 3, -10), r(-3, 13, 3, 0)], [1, 0]);
+  const C = N.makeClock([9, 9, 9, 7, 7, 5, 3, 4]); is('breaths in a minute, a beat, a part, a day', [C.turn(-1), C.turn(0), C.turn(1), C.turn(2)], [9, 81, 729, 5103]);
+  is('and between two moments', [C.since('12000311151.21', '12000311151.31'), C.since('12000311159.99', '12000311161.11')], [9, 1]);
+}
+
 head('the fence: what each call is given, and what it is never given');
 {
   const { w, law } = toy(), t = table(w, law, minds({}));
@@ -196,6 +201,14 @@ head('a line that is lost is asked for again; a telling that invents a voice is 
   is('woven twice, the second time with what was said', [n, N.face(r.entry).includes('Is anyone there at all?')], [2, true]); is('told twice, the invented voice gone', [await A.tell(r.entry, r.slot, '1110-11', ''), k], ['You call.', 2]);
 }
 
+head('a line that lands while somebody is weaving is nobody\'s lost word');
+{
+  const { w, law } = toy(); let B; const slow = async () => { await B.stage('1110-11', 'Bram', 'Bram shouts.', 'character'); const l = w.B[HOME + '|liquid:pool:1110-11']; N.entries(l).filter((x) => x.e['1'] === 'Bram').forEach((x) => { x.e['6'] = '2000-01-01T00:00:00.000Z'; }); return 'SEEN She waits.'; };
+  const m = minds({ 13: 'Ada | SIMPLE', 14: 'SEEN She waits.', 15: 'STANDS still', 11: 'x', 16: 'x' }), ask0 = m.ask; m.ask = async (f) => (f.call === '14' ? slow() : ask0(f)); const A = table(w, law, m); B = table(w, law, m);
+  await A.be('Ada', 'k', { sheet: { _: 'a', 3: { _: 'Broad' } } }); await B.be('Bram', 'k', { sheet: { _: 'b', 3: { _: 'Thin' } } }); await A.enter('1110-11'); await B.enter('1110-11'); await A.say('Ada waits.');
+  const r = await A.weave(); await r.kept; is('it was not woven', Object.values(r.entry['5']).map((x) => x['1']), ['Ada']); is('and it still stands for the next moment', (await A.lines('1110-11', 0)).filter((l) => l.kind === 'character').map((l) => l.who + ': ' + l.text), ['Bram: Bram shouts.']);
+}
+
 head('ground nobody has written is written once, from the lines above it');
 {
   const { w, law } = toy(), m = minds({ 21: '0 | Black posts in slack water. | The ferryman, Orl, has not been seen since the frost.\n1 | The landing | \n11 | The top of the steps. | A rope still wet.\n12 | The net loft. | Orl is in it.', 15: 'STANDS still' }), A = table(w, law, m);
@@ -230,6 +243,7 @@ head('the author, the designer and the observer each have a hand, and only the b
 {
   const { w, law } = toy(), m = minds({ 11: 'x', 13: 'Ada | SIMPLE', 14: 'SEEN She waits.', 15: 'STANDS still', 16: 'x', 41: (f) => (f.input.includes('SECRET') ? 'LEAK' : 'A ballad of the yard.') }), A = table(w, law, m);
   await A.be('Ada', 'k', { sheet: { _: 'a ditcher', 3: { _: 'Broad' } } }); await A.enter('1110-11');
+  await A.happen('1110-10', 'A cart went over.', -1); const near = async (t) => /A cart went over/.test((await A.frame('13', { place: '1110-11', t, actors: ['Ada'], lines: [] })).input), t0 = A.me.t; is('news of the next room is stale in a beat', [await near(t0), await near(A.clock().step(A.clock().step(t0, 0), 0))], [true, false]);
   await A.happen('1100', 'Smoke on the ridge.', -2); is('an author\'s event presses on every place beneath it', /Low Fen, −2, .*: Smoke on the ridge\./.test((await A.frame('13', { place: '1110-11', t: A.me.t, actors: ['Ada'], lines: [] })).input));
   await A.write('1110', '11', 'The yard — flooded to the step.', 'NEW-SECRET an eel-trap'); const f11 = (await A.frame('11', { place: '1110-11', t: A.me.t, moment: 'x' })).input, f15 = (await A.frame('15', { place: '1110-11', t: A.me.t, moment: 'x', actors: [], lines: [] })).input;
   is('a line of ground is rewritten at this table, over the world\'s own', [f11.includes('flooded to the step'), f11.includes('NEW-SECRET'), f15.includes('NEW-SECRET')], [true, false, true]);
