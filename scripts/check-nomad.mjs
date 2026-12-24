@@ -211,5 +211,33 @@ head('with no mind in the room the two dice still answer');
   const r = await A.weave(); is('a yes or a no, and how far', [r.ok, /^Ada tries the door\.\n— .+; help from .+, trouble from .+\.$/.test(N.face(r.entry))], [true, true]);
 }
 
+head('a crowd at one door sits at many tables, and no block runs hotter for it');
+{
+  const { w, law } = toy(), quiet = minds({ 11: 'You see the yard.', 15: 'STANDS still', 16: 'x' }), all = [];
+  for (let i = 0; i < 23; i++) { const g = table(w, law, quiet); await g.be('P' + i, 'k', { sheet: { _: 'a ditcher', 3: { _: 'Broad' } } }); await g.enter('1110-11'); all.push(g); }
+  const at = {}; all.forEach((g) => { at[g.me.place] = (at[g.me.place] || 0) + 1; });
+  is('five to a table, the next table opened as each fills', at, { '1110-11': 5, '1110-11-2': 5, '1110-11-3': 5, '1110-11-4': 5, '1110-11-5': 3 });
+  all[0].forget('live:1110'); is('one line a table, in the holding\'s own block', (await all[0].living('1110')).map((l) => l.names.length), [5, 5, 5, 5, 3]);
+  is('a second table hears the room it is in before anything wider', (await all[9].wider('1110-11-2')).map((x) => x.place), ['1110-11', '1110-10', '1110', '1100', '1000', '0']);
+  is('and stands in the same room', [all[9].roomOf(all[9].me.place), N.nameOf(((await all[9].chain('1110-11-2')).pop() || {}).face)], ['1110-11', 'The yard']);
+  const top = await all[0].lights('0'); is('one light a rung, from the whole world down', [top.below.length, top.below[0].name, (await all[0].lights('1100')).below[0].place], [1, 'The March', '1110']);
+  all[0].forget('live:1110'); is('two who go together are found one table', [await all[0].seat('1110-11', 2), await all[0].seat('1110-11', 3)].map((x) => x.split('-')[2]), ['5', '6']);
+  // the wider rungs are written by whoever finds them stale, never by everybody
+  const n0 = w.writes; for (const g of all) await g.mark(['x']); is('twenty-three tables keeping their lines write about once each', w.writes - n0 <= 23 + 4, true);
+}
+
+head('the author, the designer and the observer each have a hand, and only the block it lands in is different');
+{
+  const { w, law } = toy(), m = minds({ 11: 'x', 13: 'Ada | SIMPLE', 14: 'SEEN She waits.', 15: 'STANDS still', 16: 'x', 41: (f) => (f.input.includes('SECRET') ? 'LEAK' : 'A ballad of the yard.') }), A = table(w, law, m);
+  await A.be('Ada', 'k', { sheet: { _: 'a ditcher', 3: { _: 'Broad' } } }); await A.enter('1110-11');
+  await A.happen('1100', 'Smoke on the ridge.', -2); is('an author\'s event presses on every place beneath it', /Low Fen, −2, .*: Smoke on the ridge\./.test((await A.frame('13', { place: '1110-11', t: A.me.t, actors: ['Ada'], lines: [] })).input));
+  await A.write('1110', '11', 'The yard — flooded to the step.', 'NEW-SECRET an eel-trap'); const f11 = (await A.frame('11', { place: '1110-11', t: A.me.t, moment: 'x' })).input, f15 = (await A.frame('15', { place: '1110-11', t: A.me.t, moment: 'x', actors: [], lines: [] })).input;
+  is('a line of ground is rewritten at this table, over the world\'s own', [f11.includes('flooded to the step'), f11.includes('NEW-SECRET'), f15.includes('NEW-SECRET')], [true, false, true]);
+  await A.write('1110', '13', 'The cart shed — dry.', ''); is('and a place added beside it', (await A.ways('1110-11')).some((x) => x.name === 'The cart shed'));
+  is('the world\'s own block is untouched', JSON.stringify(w.B[MILL + '|spatial:mill']).includes('flooded'), false);
+  const L = JSON.parse(JSON.stringify(A.law())); L['3']['7']['1'] = 'seats 2'; A.setLaw(L); is('a designer\'s number is read where it stands', A.dial('371', 'seats', 5), 2);
+  await A.say('Ada waits.'); const r = await A.weave(); await r.kept; is('an observer is given the record and nothing a place keeps', await A.show('1110-11', 'a ballad'), 'A ballad of the yard.');
+}
+
 console.log(`${bad ? '✗' : '✓'} ${ok} held${bad ? `, ${bad} did not` : ''}`);
 process.exit(bad ? 1 : 0);

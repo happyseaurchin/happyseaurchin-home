@@ -9,8 +9,9 @@
  *                       ticket   the house's key inside a ticket's price (/api/mind), once the house has switched it on
  *                       hand     any AI app at all: the call is shown to copy, and its answer pasted back
  *                       none     the two dice alone (Nomad plex 0)
- *   people(game)      the others here, phone to phone, through the beach's room plug (button/room.js)
- *   keys              kept wrapped under a key this browser will not hand out, never in plain text */
+ *   people(on)        the others here, phone to phone, through the beach's room plug (button/room.js)
+ *   keys              kept wrapped under a key this browser will not hand out, never in plain text
+ *   picture(p, c)     an observer's picture, by the maker they hold a key for */
 (function (root) {
   'use strict';
   const PATH = '/.well-known/pscale-beach';
@@ -52,22 +53,32 @@
     const c = choice || { kind: 'none' }, spent = { calls: 0, in: 0, out: 0, usd: 0, known: true };
     const count = (model, i, o) => { spent.calls++; spent.in += i || 0; spent.out += o || 0; const p = PRICES[model]; if (p) spent.usd += ((i || 0) * p[0] + (o || 0) * p[1]) / 1e6; else spent.known = false; };
     const said = async (r, who) => { const t = await r.text().catch(() => ''); let m = ''; try { const d = JSON.parse(t); m = (d.error && (d.error.message || d.error)) || ''; } catch (e) { /* not JSON */ } return new Error(`${who} answered ${r.status}${m ? ': ' + String(m).slice(0, 160) : ''}`); };
+    /** A reply read as it is written: each data line handed on whole. */
+    const stream = async (r, each) => { const rd = r.body.getReader(), td = new TextDecoder(); let buf = ''; for (;;) { const { done, value } = await rd.read(); if (done) return; buf += td.decode(value, { stream: true }); for (let i; (i = buf.indexOf('\n')) >= 0; buf = buf.slice(i + 1)) { const l = buf.slice(0, i).trim(); if (l.startsWith('data:') && l.slice(5).trim() !== '[DONE]') { let d = null; try { d = JSON.parse(l.slice(5)); } catch (e) { /* half a line */ } if (d) each(d); } } } };
     const ways = {
-      async key(f) {
+      async key(f, on) {
         if ((c.house || 'Anthropic') === 'Anthropic') {
           const model = (c.models || PAIRS[c.pair] || PAIRS.quick)[f.size] || PAIRS.quick.small, quick = /haiku/.test(model);
           // a quick model answers without thinking first; a larger one always thinks, so it is given room for that beside its answer
-          const body = { model, max_tokens: quick ? f.max : f.max + 3000, system: f.system, messages: [{ role: 'user', content: f.input }], output_config: { effort: 'low' }, ...(quick ? { thinking: { type: 'disabled' } } : {}) };
+          const body = { model, max_tokens: quick ? f.max : f.max + 3000, system: f.system, messages: [{ role: 'user', content: f.input }], output_config: { effort: 'low' }, ...(quick ? { thinking: { type: 'disabled' } } : {}), ...(on ? { stream: true } : {}) };
           const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': c.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'content-type': 'application/json' }, body: JSON.stringify(body) });
           if (!r.ok) throw await said(r, 'Claude');
+          if (on) {
+            let text = '', stop = '', i = 0, o = 0, fault = '';
+            await stream(r, (d) => { const u = (d.message && d.message.usage) || {}; if (d.type === 'message_start') i = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); if (d.delta && d.delta.type === 'text_delta') on(text += d.delta.text); if (d.type === 'message_delta') { stop = d.delta.stop_reason; o = (d.usage || {}).output_tokens; } if (d.type === 'error') fault = (d.error || {}).message || 'an error'; });
+            count(model, i, o);
+            if (fault || stop === 'refusal') throw new Error(fault ? 'Claude stopped: ' + fault : 'Claude would not write this moment');
+            return text;
+          }
           const d = await r.json(), u = d.usage || {};
           count(model, (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0), u.output_tokens);
           if (d.stop_reason === 'refusal') throw new Error('Claude would not write this moment');
           return (d.content || []).filter((x) => x.type === 'text').map((x) => x.text).join('');
         }
         const base = (HOUSES[c.house] || c.base || '').replace(/\/+$/, ''), model = (c.models || {})[f.size] || (c.models || {}).large || (c.models || {}).small;
-        const r = await fetch(base + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(c.key ? { Authorization: 'Bearer ' + c.key } : {}) }, body: JSON.stringify({ model, messages: [{ role: 'system', content: f.system }, { role: 'user', content: f.input }], [/api\.openai\.com/.test(base) ? 'max_completion_tokens' : 'max_tokens']: f.max + 2000 }) });
+        const r = await fetch(base + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(c.key ? { Authorization: 'Bearer ' + c.key } : {}) }, body: JSON.stringify({ model, messages: [{ role: 'system', content: f.system }, { role: 'user', content: f.input }], [/api\.openai\.com/.test(base) ? 'max_completion_tokens' : 'max_tokens']: f.max + 2000, ...(on ? { stream: true } : {}) }) });
         if (!r.ok) throw await said(r, c.house || 'your model');
+        if (on) { let text = ''; await stream(r, (d) => { const t = (((d.choices || [])[0] || {}).delta || {}).content; if (t) on(text += t); }); count('', 0, 0); return text; }
         const d = await r.json(), u = d.usage || {};
         count(model, u.prompt_tokens, u.completion_tokens);
         return ((d.choices || [])[0] || { message: {} }).message.content || '';
@@ -87,7 +98,7 @@
       },
       async hand(f) { spent.calls++; spent.known = false; return op.byHand(f); },
     };
-    return { kind: c.kind, can: !!ways[c.kind], spent, ask: (f) => ways[c.kind](f) };
+    return { kind: c.kind, can: !!ways[c.kind], spent, ask: (f, on) => ways[c.kind](f, on) };
   }
   /** The models a house offers, for a player to choose from: asked of the house, never listed here. */
   async function models(c) {
@@ -101,7 +112,7 @@
    *  player is alone with the record, which is read again every few seconds, so play goes on, slower. */
   function people(on) {
     const plug = () => root.beachRoom, state = { word: '', me: null, here: {} };
-    let wired = false;
+    let wired = false, turn = 0;
     function listen() {
       if (wired || !plug()) return; wired = true;
       plug().on('message', (m) => { if (!m || !m.kind) return; state.here[m.from] = { ...(state.here[m.from] || {}), id: m.from, name: m.name, at: Date.now(), ...(m.kind === 'hello-nomad' ? m.body : {}) }; on(m.kind, m.body, { id: m.from, name: (state.here[m.from] || {}).as || m.name }); });
@@ -110,17 +121,32 @@
     }
     return {
       async join(word, name) {
-        if (!plug()) return { ok: false };
+        const mine = ++turn;
+        for (let i = 0; !plug() && i < 80; i++) await wait(250);   // the plug may still be on its way
+        if (!plug() || mine !== turn) return { ok: false };
         listen(); if (state.word) await this.leave();
         const r = await plug().join({ with: word, name }).catch((e) => ({ ok: false, error: String(e) }));
         if (r.ok) { state.word = word; state.me = r.id; }
         return r;
       },
       async leave() { state.word = ''; state.here = {}; if (plug()) try { await plug().leave(); } catch (e) { /* left already */ } },
-      send(kind, body, loose) { if (plug() && state.word) try { plug().send(kind, body, { reliable: !loose }); } catch (e) { /* nobody to hear it */ } },
+      send(kind, body, o) { if (plug() && state.word) try { plug().send(kind, body, { reliable: !(o && o.loose), ...(o && o.to ? { to: o.to } : {}) }); } catch (e) { /* nobody to hear it */ } },
       here: () => { const ids = new Set(plug() && state.word ? plug().peers().map((p) => p.id) : []); return Object.values(state.here).filter((p) => ids.has(p.id)); },
       id: () => state.me,
     };
+  }
+
+  // ── pictures ─────────────────────────────────────────────────────────────
+  /** One picture from one line of words, on the observer's own key: an address the page can show. */
+  async function picture(prompt, c) {
+    const post = async (url, head, body) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...head }, body: JSON.stringify(body) }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(`${c.house} answered ${r.status}${d.error ? ': ' + (d.error.message || d.error) : ''}`); return d; };
+    if (c.house === 'Google') {
+      const d = await post('https://generativelanguage.googleapis.com/v1beta/interactions', { 'x-goog-api-key': c.key }, { model: 'gemini-3.1-flash-image', input: [{ type: 'text', text: prompt }], response_format: { type: 'image', mime_type: 'image/jpeg', aspect_ratio: '16:9' } });
+      const find = (n) => { if (!n || typeof n !== 'object') return ''; if (typeof n.data === 'string' && n.data.length > 1000) return n.data; for (const k in n) { const v = find(n[k]); if (v) return v; } return ''; };
+      return 'data:image/jpeg;base64,' + find(d);
+    }
+    const xai = c.house === 'xAI', d = await post(xai ? 'https://api.x.ai/v1/images/generations' : 'https://api.openai.com/v1/images/generations', { Authorization: 'Bearer ' + c.key }, xai ? { model: 'grok-imagine-image-2.0', prompt, aspect_ratio: '16:9', response_format: 'b64_json' } : { model: 'gpt-image-1', prompt, size: '1536x1024', n: 1 }), it = (d.data || [])[0] || {};
+    return it.b64_json ? 'data:image/png;base64,' + it.b64_json : it.url || '';
   }
 
   // ── keys ─────────────────────────────────────────────────────────────────
@@ -139,7 +165,7 @@
   const makeKey = () => `${WORDS[pick(WORDS.length)]}-${WORDS[pick(WORDS.length)]}-${WORDS[pick(WORDS.length)]}-${100 + pick(900)}`;
   const makeCode = () => `${WORDS[pick(WORDS.length)]}-${10 + pick(90)}`;
 
-  const API = { wire, mind, models, people, keys, makeKey, makeCode, PAIRS, HOUSES, PRICES };
+  const API = { wire, mind, models, people, picture, keys, makeKey, makeCode, PAIRS, HOUSES, PRICES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.NomadDoors = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

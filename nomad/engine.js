@@ -170,7 +170,7 @@
       const m = re.exec(l);
       if (m) out.push({ k: m[1], v: m[2] }); else if (out.length && l.trim()) out[out.length - 1].v += '\n' + l.trim();
     });
-    return out.map((x) => ({ k: x.k, v: x.v.trim() }));
+    return out.map((x) => ({ k: x.k, v: x.v.replace(/^\s*[-•·*]\s+/gm, '').trim() }));
   }
   /** `Ann Whit · the rest` → the name among those given, and the rest. */
   function named(v, names) {
@@ -184,6 +184,8 @@
   function open(op) {
     const { wire, mind } = op, home = op.home.replace(/\/+$/, ''), hear = op.on || (() => {});
     let law = op.law;
+    /** Can my mind be asked for the small things too? One worked by hand is asked only for what everyone needs. */
+    const tells = () => mind.can !== false && mind.tells !== false;
     const me = { name: '', key: '', sheet: null, inner: null, place: '', t: '' };
     const cache = new Map();
     /** A block read once and held a while: the world's own for ten minutes, what play changes only as long as asked. */
@@ -201,7 +203,9 @@
     const partNames = () => face(at(law, '352')).replace(/^parts\s+/, '').split(/\s*,\s*/);
 
     // ── ground: the world's map, and a holding's own ground beneath it, reached by the reference its line carries ──
-    // A place is '<world address>' or '<world address>-<the holding's own address>', each at its full width.
+    // A place is '<world address>', or '<world address>-<the holding's own address>', each at its full width. A room holds one
+    // table of a few people; when more come it holds more, '…-2', '…-3': one room, one standing line, each its own window and record.
+    const roomOf = (place) => place.split('-').slice(0, 2).join('-');
     const ref5 = (d) => refIn(face(at(law, '5' + d)));
     async function ground() { const r = ref5('1'), b = await get(r.base, r.block); if (!b) throw new Error('the world\'s ground could not be read'); return { b, f: floorOf(b) }; }
     async function surface(w) {
@@ -275,8 +279,9 @@
     // ── the record, the window, how a place stands ──
     const record = async (place, ms) => head(await get(home, 'pool:' + place, ms == null ? 4000 : ms));
     const lines = async (place, ms) => entries(await get(home, 'liquid:pool:' + place, ms == null ? 1500 : ms)).filter((x) => typeof x.e['1'] === 'string' && x.e['1'] && face(x.e)).map((x) => ({ slot: x.slot, who: x.e['1'], text: face(x.e), kind: x.e['4'] || 'character', first: x.e['6'] || '', ts: x.e['3'] || '' }));
-    const stands = async (place) => face(await get(home, 'stands:' + place, 4000));
-    const wider = async (place) => (await chain(place)).slice(0, -1).reverse();
+    const stands = async (place) => face(await get(home, 'stands:' + roomOf(place), 4000));
+    /** The rungs above a table, the nearest first: a room's second table has the room itself above it. */
+    const wider = async (place) => { const r = await chain(place); return (place.split('-')[2] ? r : r.slice(0, -1)).reverse(); };
 
     // ── the organs a frame may be cut from, each named in the law's own lines ──
     const showPlace = async (c, held) => {
@@ -300,7 +305,7 @@
       rules: () => [face(at(law, '31')), face(at(law, '311'))].join('\n'),
       above: async (c) => (await Promise.all((await wider(c.place)).slice(0, number('342', 'heard', 5)).map(async (x) => {
         const h = await record(x.place, 20000);
-        return (await Promise.all(h.now.slice(-2).map(async (y) => `${nameOf(x.face)}, ${y.e['7'] || '0'}, ${await hourWord(y.e['2'] || c.t)}: ${face(y.e)}`))).join('\n');
+        return (await Promise.all(h.now.filter((y) => y.e['4'] === 'event').slice(-2).map(async (y) => `${nameOf(x.face)}, ${y.e['7'] || '0'}, ${await hourWord(y.e['2'] || c.t)}: ${face(y.e)}`))).join('\n');
       }))).filter(Boolean).join('\n'),
       actors: async (c) => (await Promise.all(c.actors.map(async (n) => person(await sheetOf(n) || {}, n, 'out')))).join('\n'),
       window: (c) => c.lines.map((l) => (l.kind === 'news' ? `(reaches here) ${l.text}` : `${l.who}: ${l.text}`)).join('\n'),
@@ -308,7 +313,7 @@
       dice: (c) => Object.entries(c.dice || {}).map(([n, d]) => (d.simple ? `${n}: simply does it.` : `${n}: ${d.band.toUpperCase()}, ${d.means}. How it went: ${d.course}; ${d.rare}. Help came from ${d.help}; trouble from ${d.trouble}.`)).join('\n'),
       uncovered: async (c) => { if (!c.found) return ''; const r = await chain(c.place), n = r[r.length - 1]; const here = isNode(n.n) ? DIGITS.flatMap((d) => kept(n.n[d])) : []; return [...n.kept, ...here, ...(r.length > 1 ? r[r.length - 2].kept : [])].join('\n'); },
       ways: async (c) => (await ways(c.place)).map((w) => `[${w.to}] ${w.name} (${w.takes === 'day' || w.takes === 'part' ? 'a ' + w.takes + (w.takes === 'part' ? ' of the day' : '') : 'a ' + w.takes})`).join('\n'),
-      near: async (c) => (await living()).filter((l) => l.place !== c.place && l.place.split('-')[0] === c.place.split('-')[0]).map((l) => `[${l.place}] ${l.words}`).join('\n'),
+      near: async (c) => (await living(c.place.split('-')[0])).filter((l) => l.place !== c.place).map((l) => `[${l.place}] ${l.words}`).join('\n'),
       fence: async () => { const r = ref5('3'); return r ? branch(at(await get(r.base, r.block), r.at), 1) : ''; },
       arc: async (c) => { const [w, s] = c.place.split('-'), S = s ? await surface(w) : null, k = S && S.name ? await get(S.base, 'keeper:' + S.name) : null; return k ? ['2', '4', '5'].map((d) => branch(k[d], 1)).filter(Boolean).join('\n').slice(0, 14000) : S ? kept(S.b).join('\n') : ''; },
       spindle: async (c) => (await chain(c.ground)).map((x) => x.face).filter(Boolean).join('\n'),
@@ -331,12 +336,12 @@
       return { call, system: `${face(at(law, call[0]))}\n\n${face(L)}\n\nANSWER IN THIS SHAPE:\n${face(child(L, '2'))}`, input: parts.join('\n\n'), size, max: +max || 600 };
     }
     /** Ask, look the answer over, and ask once more with the fault named where it does not hold. */
-    async function ask(call, c, fault) {
+    async function ask(call, c, fault, on) {
       const f = await frame(call, c);
       hear('asking', { call, frame: f });
-      let text = String(await mind.ask(f)).trim();
+      let text = String(await mind.ask(f, on)).trim();
       const wrong = fault && fault(text);
-      if (wrong) text = String(await mind.ask({ ...f, input: `${f.input}\n\n[YOUR FIRST ANSWER WAS NOT KEPT: ${wrong}. Answer again, in the shape asked.]` })).trim();
+      if (wrong) text = String(await mind.ask({ ...f, input: `${f.input}\n\n[YOUR FIRST ANSWER WAS NOT KEPT: ${wrong}. Answer again, in the shape asked.]` }, on)).trim();
       hear('answered', { call, text });
       return text;
     }
@@ -381,7 +386,7 @@
       const text = await ask('14', c, (t) => {
         const seenText = keyed(t, KEYS).filter((x) => x.k === 'SEEN').map((x) => x.v).join(' ');
         if (!seenText) return 'there was no SEEN line';
-        const lost = players.flatMap((l) => quotes(l.text)).find((q) => !flat(seenText).includes(flat(q).slice(0, 40)));
+        const lost = players.flatMap((l) => quotes(l.text)).find((q) => !flat(t).includes(flat(q).slice(0, 40)));
         return lost ? `it left out what was said: “${lost}”` : '';
       });
       const told = keyed(text, KEYS), one = (k) => told.filter((x) => x.k === k), seenText = one('SEEN').map((x) => x.v).join('\n') || text;
@@ -392,6 +397,10 @@
         const go = (of('WAY').match(/\d+(?:-\d+)?/) || [''])[0], way = wayList.find((y) => y.to === go), d = dice[n];
         people[i + 1] = { _: of('TO'), 1: n, ...(d.simple ? {} : { 2: sums(d) }), ...(way ? { 3: way.to, 4: clock().step(t, RUNG[way.takes]) } : {}), ...(of('HOLDS') ? { 5: of('HOLDS') } : {}) };
       });
+      for (const to of new Set(Object.values(people).map((x) => x['3']).filter((x) => x && x.includes('-')))) {
+        const going = Object.values(people).filter((x) => x['3'] === to), table = await seat(to, going.length);
+        going.forEach((x) => { x['3'] = table; });
+      }
       const reach = names.map((n) => dice[n].reach || 0).sort((a, b) => Math.abs(b) - Math.abs(a))[0] || 0;
       const entry = { _: seenText, 1: me.name, 2: t, 3: new Date().toISOString(), 4: 'moment', 5: people };
       const r = await wire.append(home, { block, content: entry, resolve_window: stamp, resolve_seen: seen });
@@ -401,7 +410,7 @@
       // what one of the place's people did while this was being woven was cleared with the window: it stands again
       const late = Object.values(r.cleared || {}).filter((x) => isNode(x) && x['4'] && x['4'] !== 'character' && !all.some((l) => l.text === face(x)));
       for (const x of late) await stage(place, x['1'], face(x), x['4']);
-      const landed = { ok: true, slot: String(r.slot), entry, dice, reach, place };
+      const landed = { ok: true, slot: String(r.slot), entry, dice, reach, place, full: r.floor > 3 };
       hear('landed', landed);
       landed.kept = Promise.all([pay('pool:' + place), keep(landed)]).catch((e) => hear('fault', { where: 'keeping', error: e }));
       return landed;
@@ -430,12 +439,16 @@
       const did = { stands: '', does: [], above: '' };
       for (const x of said) {
         const cut = x.v.split(/\s+[·|]\s+/), rest = cut.slice(1).join(' · ');
-        if (x.k === 'STANDS' && x.v) { did.stands = x.v; await wire.write(home, { block: 'stands:' + place, content: { _: x.v, 1: m.entry['2'], 2: me.name, 3: new Date().toISOString() }, confirm: true }); forget('stands:' + place); }
-        if (x.k === 'DOES' && rest && did.does.length < 3) { did.does.push({ who: cut[0], text: rest }); await stage(place, cut[0].slice(0, 80), rest, 'figure'); }
+        if (x.k === 'STANDS' && x.v) did.stands = x.v;
+        if (x.k === 'DOES' && rest && did.does.length < 3) { did.does.push({ who: cut[0], text: rest }); await stage(place, cut[0].slice(0, 120), rest, 'figure'); }
         if (x.k === 'GONE' && x.v) { const l = people.find((y) => flat(y.who) === flat(x.v)); if (l) await wire.write(home, { block: 'liquid:pool:' + place, spindle: l.slot, content: { _: '', 1: '', 3: new Date().toISOString() } }); }
         if (x.k === 'NEWS' && x.v) { did.does.push({ who: '', text: x.v }); await stage(place, 'the place', x.v, 'news'); }
-        if (x.k === 'HEARD' && rest) { const to = (cut[0].match(/\d+-\d+/) || [''])[0]; if (to && to !== place && (await living()).some((l) => l.place === to)) await stage(to, 'the place', rest, 'news'); }
+        if (x.k === 'HEARD' && rest) { const to = (cut[0].match(/\d+-\d+(?:-\d+)?/) || [''])[0]; if (to && to !== place && (await living(place.split('-')[0])).some((l) => l.place === to)) await stage(to, 'the place', rest, 'news'); }
         if (x.k === 'ABOVE' && x.v) did.above = x.v;
+      }
+      if (did.stands || m.full) {
+        const block = 'stands:' + roomOf(place), was = await get(home, block, 0), open = m.full ? +(place.split('-')[2] || 1) + 1 : at(was, '4');
+        await wire.write(home, { block, content: { _: did.stands || face(was), 1: m.entry['2'], 2: me.name, 3: new Date().toISOString(), ...(open ? { 4: String(open) } : {}) }, confirm: true }); forget(block);
       }
       for (let j = 0; j < n; j++) {
         await wire.append(home, { block: 'pool:' + up[j].place, content: { _: did.above || sentences(face(m.entry), 1), 1: me.name, 2: m.entry['2'], 3: new Date().toISOString(), 4: 'event', 6: place, 7: signed(Math.sign(m.reach) * (n - j)) } });
@@ -446,7 +459,7 @@
     }
     /** What a record owes at its zero slots, paid by whoever's line opened the container. */
     async function pay(block, secret) {
-      if (mind.can === false) return;
+      if (!tells()) return;
       const b = await get(home, block, 0);
       for (const o of owed(b)) if (o.nine.length) await wire.write(home, { block, spindle: o.address, content: await ask('16', o), ...(secret ? { secret } : {}) });
       forget(block);
@@ -467,34 +480,42 @@
       return { only: mineOf ? mineOf._ : '', numbers: mineOf ? mineOf['2'] || '' : '', next };
     }
     /** THE TELLING: the moment as my character lived it, kept as their own story. With no mind, the record's own words stand. */
-    async function tell(entry, slot, place, only) {
+    async function tell(entry, slot, place, only, on) {
       const seen = face(entry), moment = only ? `${seen}\nOnly you: ${only}` : seen;
       let text = moment.replace('\nOnly you: ', '\n\n');
-      if (mind.can !== false) {
+      if (tells()) {
         const known = flat(`${moment} ${face(me.sheet)}`);
-        text = await ask('11', { place, t: entry['2'] || me.t, moment }, (x) => { const made = quotes(x).find((q) => !known.includes(flat(q).slice(0, 30))); return made ? `nobody said “${made}”` : ''; }).catch((e) => { hear('fault', { where: 'telling', error: e }); return text; });
+        text = await ask('11', { place, t: entry['2'] || me.t, moment }, (x) => { const made = quotes(x).find((q) => !known.includes(flat(q).slice(0, 30))); return made ? `nobody said “${made}”` : ''; }, on).catch((e) => { hear('fault', { where: 'telling', error: e }); return text; });
       }
-      if (me.key) { await wire.append(home, { block: 'history:' + me.name, content: { _: text, 1: me.name, 2: `${place}:${slot}`, 3: new Date().toISOString(), 4: 'character' }, secret: me.key }); forget('history:' + me.name); if (mind.can !== false) pay('history:' + me.name, me.key).catch(() => {}); }
+      if (me.key) { await wire.append(home, { block: 'history:' + me.name, content: { _: text, 1: me.name, 2: `${place}:${slot}`, 3: new Date().toISOString(), 4: 'character' }, secret: me.key }); forget('history:' + me.name); if (tells()) pay('history:' + me.name, me.key).catch(() => {}); }
       return text;
     }
-    const wonder = (question) => record(me.place).then((h) => ask('12', { place: me.place, t: me.t, question, moment: h.now.length ? face(h.now[h.now.length - 1].e) : '' }));
+    const wonder = (question, on) => record(me.place).then((h) => ask('12', { place: me.place, t: me.t, question, moment: h.now.length ? face(h.now[h.now.length - 1].e) : '' }, null, on));
 
     /** Come into a place. Ground nobody has written is written now, from the lines above it. */
     async function enter(place, from) {
-      let [w, s] = place.split('-');
+      let [w, s, table] = place.split('-');
       let S = await surface(w);
       if (!S) S = await carve(w);
       if (!s) s = S ? S.door : '';
-      me.place = s ? `${w}-${s}` : w;
+      me.place = table ? place : await seat(`${w}-${s}`, 1);
       const past = await record(me.place, 0), last = past.now.length ? past.now[past.now.length - 1].e['2'] : '';
       me.t = later(me.t, last) || start();
+      if (me.name) { const at = (await living(w)).find((l) => l.place === me.place); await mark([...new Set([...(at ? at.names : []), me.name])]); }
       const r = await chain(me.place), look = face(at(me.sheet, '3')) || face(me.sheet), came = from ? nameOf(((await chain(from)).pop() || {}).face || '') : '';
       const low = (x) => x.replace(/^(The|An?) /, (m) => m.toLowerCase()), first = (x) => x.charAt(0).toLowerCase() + x.slice(1);
       const entry = { _: `Someone comes in${came ? ' from ' + low(came) : ' off the road'}: ${first(sentences(look, 1).split(/[;—]/)[0].trim().replace(/\.$/, '')) || 'a stranger'}.`, 1: me.name, 2: me.t, 3: new Date().toISOString(), 4: 'arrival' };
       const a = await wire.append(home, { block: 'pool:' + me.place, content: entry });
       forget('pool:' + me.place);
       if (me.sheet) { me.sheet['3'] = { _: look, 1: me.place, 2: me.t, 3: `${me.place}:${a.slot}` }; if (me.key) await wire.write(home, { block: 'passport:' + me.name, spindle: '3', content: me.sheet['3'], secret: me.key }); }
-      return { place: me.place, name: nameOf(r[r.length - 1].face), entry, slot: String(a.slot), quiet: !(await lines(me.place)).some((l) => l.kind === 'figure') };
+      return { place: me.place, name: nameOf(r[r.length - 1].face), came, entry, slot: String(a.slot), quiet: !(await lines(me.place)).some((l) => l.kind === 'figure') };
+    }
+    /** What a newcomer sees before anything happens; or, for one who stood by, what happened meanwhile. */
+    async function look(a, on) {
+      const about = (await lines(me.place, 0)).filter((l) => l.who !== me.name).map((l) => `${l.who}: ${l.text}`), here = (await chain(me.place)).pop();
+      if (!tells()) return [here.face, await stands(me.place), ...(a.since || [])].filter(Boolean).join('\n\n');
+      const words = a.since ? [face(at(law, '115')), ...a.since] : [face(at(law, '114')).replace('{from}', a.came ? 'from ' + a.came : 'off the road'), ...about];
+      return tell({ _: words.join('\n'), 2: me.t }, a.slot, me.place, '', on);
     }
     /** THE CARVER: a holding's ground written once, and from then on standing for everyone. */
     async function carve(w) {
@@ -545,18 +566,64 @@
       return { ok: true };
     }
 
-    // ── who is playing where: one line a place, kept by one hand there ──
-    async function living() {
-      const now = Date.now(), seen = {};
-      entries(await get(home, 'live', 10000)).forEach((x) => { const age = now - Date.parse(x.e['3']); if (face(x.e) && age < 90000 && !(seen[x.e['1']] && seen[x.e['1']].age < age)) seen[x.e['1']] = { place: x.e['1'], words: face(x.e), t: x.e['2'], names: String(x.e['5'] || '').split(', ').filter(Boolean), age, slot: x.slot }; });
+    // ── who is playing where ──
+    // A table keeps one line in its holding's block; the more lines stand there the slower each is kept, so a block is written
+    // about as often however many are playing. Above the holdings each rung keeps one count a child, written by whoever finds
+    // it stale: nine lines a rung and a write a minute each, up to the whole world. No block runs hotter than a room's.
+    const pace = (n) => Math.max(20000, n * 250), iso = () => new Date().toISOString(), age = (x) => (x && x['3'] ? Date.now() - Date.parse(x['3']) : Infinity);
+    async function living(w) {
+      const all = entries(await get(home, 'live:' + w, 8000)), seen = {};
+      all.forEach((x) => { const a = age(x.e); if (face(x.e) && a < 4.5 * pace(all.length) && !(seen[x.e['1']] && seen[x.e['1']].age < a)) seen[x.e['1']] = { place: x.e['1'], words: face(x.e), t: x.e['2'], names: String(x.e['5'] || '').split(', ').filter(Boolean), age: a, slot: x.slot }; });
       return Object.values(seen);
     }
+    /** Keep my table's line; answers in how many milliseconds it wants keeping again. */
     async function mark(names) {
-      const b = await get(home, 'live', 0), all = entries(b), now = Date.now(), r = await chain(me.place);
-      const own = all.find((x) => x.e['1'] === me.place) || all.find((x) => !(now - Date.parse(x.e['3']) < 180000));
-      const e = { _: names.length ? `${nameOf(r[r.length - 1].face)} — ${names.join(', ')}` : '', 1: me.place, 2: me.t, 3: new Date().toISOString(), 5: names.join(', ') };
-      await (own ? wire.write(home, { block: 'live', spindle: own.slot, content: e }) : wire.append(home, { block: 'live', content: e }));
-      forget('live');
+      const w = me.place.split('-')[0], block = 'live:' + w, all = entries(await get(home, block, 0)), r = await chain(me.place);
+      const own = all.find((x) => x.e['1'] === me.place) || all.find((x) => age(x.e) > 9 * pace(all.length));
+      const e = { _: names.length ? `${nameOf(r[r.length - 1].face)} — ${names.join(', ')}` : '', 1: me.place, 2: me.t, 3: iso(), 5: names.join(', ') };
+      await (own ? wire.write(home, { block, spindle: own.slot, content: e }) : wire.append(home, { block, content: e }));
+      forget(block);
+      let count = (await living(w)).reduce((n, l) => n + l.names.length, 0);
+      const wd = bare(w), G = await ground();
+      for (let i = wd.length - 1; i >= 0; i--) {
+        const up = 'lit:' + (i ? wd.slice(0, i).padEnd(G.f, '0') : '0'), L = await get(home, up, 0), was = child(L, wd[i]);
+        if (age(was) < 60000 && !(+face(was) === 0 && count)) break;
+        await wire.write(home, { block: up, ...(L ? { spindle: wd[i], content: { _: String(count), 3: iso() } } : { content: { _: 'How many are playing beneath here, one line a rung below.', [wd[i]]: { _: String(count), 3: iso() } } }) });
+        forget(up);
+        count += DIGITS.reduce((n, d) => n + (d !== wd[i] && age(child(L, d)) < 180000 ? +face(child(L, d)) || 0 : 0), 0);
+      }
+      return pace(all.length);
+    }
+    /** The lights on beneath a rung, for someone looking for play: the wider places with people in them, and the tables here. */
+    async function lights(rung) {
+      const G = await ground(), p = rung === '0' ? '' : bare(rung), L = await get(home, 'lit:' + rung, 5000), n = at(G.b, p);
+      const below = DIGITS.filter((d) => age(child(L, d)) < 180000 && +face(child(L, d))).map((d) => ({ place: (p + d).padEnd(G.f, '0'), name: nameOf(plain(face(child(n, d)))), count: +face(child(L, d)) }));
+      return { below, tables: rung === '0' ? [] : await living(rung) };
+    }
+    /** A table with room for n in a room: the first with seats to spare whose record is not yet full. */
+    async function seat(room, n) {
+      const here = await living(room.split('-')[0]), seats = number('371', 'seats', 5);
+      for (let k = +at(await get(home, 'stands:' + room, 4000), '4') || 1; ; k++) {
+        const place = k > 1 ? `${room}-${k}` : room, l = here.find((x) => x.place === place);
+        if (!l || l.names.filter((x) => x !== me.name).length + n <= seats) return place;
+      }
+    }
+
+    // ── the author ──
+    /** Something happens at a wider scale, by an author's hand: from now on it presses, ten for one, on every act that is part of it. */
+    async function happen(rung, text, weight) {
+      const r = await wire.append(home, { block: 'pool:' + rung, content: { _: text, 1: me.name || 'an author', 2: me.t || start(), 3: iso(), 4: 'event', 6: me.place || rung, 7: signed(weight) } });
+      forget('pool:' + rung); return r;
+    }
+    /** A line of a holding's ground, written over the world's own at this table: what anyone sees, and what it keeps. */
+    async function ground2(w, path, seen, keeps) {
+      const S = await surface(w), was = await get(home, 'ground:' + w, 0), b = was || {}; let n = b;
+      const f = S ? S.f : 2, set = (x, v) => { if (isNode(x._)) set(x._, v); else x._ = v; };
+      if (!was) { let m = b; for (let i = 1; i < f; i++) { m._ = {}; m = m._; } m._ = S ? face(S.b) : ''; }
+      for (const d of path) { if (!isNode(n[d])) n[d] = { _: n[d] === undefined ? '' : n[d] }; n = n[d]; }
+      if (keeps) { if (!isNode(n._)) n._ = { _: seen }; else set(n, seen); n._['1'] = keeps; } else set(n, seen);
+      const r = await wire.write(home, { block: 'ground:' + w, content: b, ...(was ? { confirm: true } : {}) });
+      forget('ground:' + w); return r;
     }
 
     // ── the observer: only the public line of each moment, and only what the record holds ──
@@ -566,8 +633,8 @@
     }
 
     return {
-      me, home, law: () => law, setLaw: (l) => { law = l; }, get, forget, chain, ways, doors, surface, hours, hourWord, record, lines, stands, wider, living, mark, frame, ask,
-      say, unsay, stage, weave, keep, hear: hearEntry, tell, wonder, enter, carve, make, roles, be, show, pay, start, clock,
+      me, home, law: () => law, setLaw: (l) => { law = l; }, get, forget, chain, ways, doors, surface, hours, hourWord, record, lines, stands, wider, living, lights, mark, seat, roomOf, frame, ask,
+      say, unsay, stage, weave, keep, hear: hearEntry, tell, wonder, enter, look, carve, make, roles, be, show, pay, happen, write: ground2, start, clock,
       dial: (addr, word, dflt) => number(addr, word, dflt),
       all: async (block) => entries(await get(home, block, 0)),
     };
