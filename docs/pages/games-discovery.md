@@ -1,0 +1,16 @@
+# `games/discovery/`
+
+Discovery (24 Dec 2026, by keel, in the claude.ai Project Keel, at David's words of that morning and evening), at `/games/discovery` (`/discovery` a short way in): happyseaurchin's game, built by keel. A quiet exploring game in 3D for a phone or a desk. You wake in an autumn valley at the end of the day with nothing, not even a shape. Touch the ground to walk, touch a thing to find out what it does, bring one thing to another, hold a finger on a thing to lean in, and pinch, or slide the bead at the right, from the whole valley down to an egg in a nest. The sun goes down for real; a fire is lit with what lies about.
+
+THE FIRST GAME HERE WITH VERSIONS (`games-versions-js.md`): each stands in its own folder, `games/discovery/v1/` and on, listed in `versions.json` with what is new in it and what it was made from; `/games/discovery` plays whichever David has made official, and `/games/discovery/v1` always plays v1. The versions so far:
+- **v1**, as David walked it on 24 December: one answer about yourself (*I can read*, at the milestone) and all of you is there.
+
+THE DESIGN IS ONE NUMBER, z: 0 is here, 1 the place, 2 the valley, -1 one thing, down to -5. It sets how wide you see (3.3 times a scale), how fast the world goes (9 times a scale) and what a touch means. The valley is nine places of nine spots, numbered by where they stand (the oak is 555.21, a part of it one digit longer). Things, shapes and rules are written on short lines (`law.js`, `valley.js` in the page): *flint | a dark stone with an edge | is stone, hard 6 …*. Whatever is brought to whatever is answered in order: the thing's own rule, what has been settled in this walk, the law, then Claude, then one of the lines for nobody knowing; what Claude says is written as a rule and kept, so it is asked once.
+
+CLAUDE IN IT. The page was made as a claude.ai artifact, where it asks its viewer's own Claude. Here it runs unchanged but for two lines of `ui.js` that say *key* for *plan* and offer Bring Claude; `games/claude.js` stands in for claude.ai's door, and `games/mind.js`, on the frame page, asks on the player's own key, which the game never sees. With no key the valley answers with the 107 rules written in it.
+
+ITS PAGE holds all of itself, each part under its name (`══ law.js ══`, `valley.js`, `engine.js`, `shape.js`, `look.js`, `land.js`, `view.js`, `mind.js`, `sound.js`, `ui.js`), but three.js, loaded from `/vendor/three.r160.min.js`; so whoever opens `/games/discovery/v1/game` can read it, and fork it. Its typeface is Alegreya (SIL Open Font License 1.1). Its link's picture, `animations/discovery.jpg`, is taken from the game itself.
+
+A NEW VERSION: `node scripts/game-version.mjs discovery --page <page or folder> --line "<what is new>"`, with `--fork v1` for a fork of one (`scripts.md`). Making it official is David's, in the drawer.
+
+CHECKED. The engine alone: 75 checks, and random touching for thousands of steps with nothing lost or broken. Here, served as Vercel serves it with the game's header, under software drawing at phone size: it opens by both addresses, reaches nothing the site keeps, keeps a walk between visits (`games-pack-js.md`), and asks Claude through the frame, with a stand-in answering in Anthropic's own shapes. NOT YET: a real Anthropic key, how smoothly it runs on a real phone, its sounds by ear.

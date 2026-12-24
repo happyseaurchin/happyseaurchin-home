@@ -9,12 +9,15 @@
  * address (?with=<code>, or ?join=1 for an open one).
  *
  *   <iframe id="game" sandbox="allow-scripts …"></iframe>
- *   <script src="/games/frame.js" data-game="<game>"></script>                                                   */
+ *   <script src="/games/frame.js" data-game="<game>"></script>
+ *
+ * A game with more than one version (games/versions.js; 24 Dec 2026, lane discovery.1) names the one to play as
+ * data-version="v2", and its page is /games/<game>/v2/game, under the same sandbox. Without one, nothing differs. */
 (function () {
   'use strict';
   var me = document.currentScript, GAME = String((me && me.getAttribute('data-game')) || '');
-  var held = document.getElementById('game');
-  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(GAME) || !held) return;
+  var held = document.getElementById('game'), AT = String((me && me.getAttribute('data-version')) || '');
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(GAME) || !held || (AT && !/^v\d{1,3}(-\d{1,3}){0,5}$/.test(AT))) return;
   var PRE = 'games:' + GAME + ':', KEYS = 200, VALUE = 20000, SHARE = 200000;
   function kept() {
     var out = {};
@@ -32,7 +35,7 @@
   var frame = document.createElement('iframe');
   for (var i = 0; i < held.attributes.length; i++) frame.setAttribute(held.attributes[i].name, held.attributes[i].value);
   frame.name = 'games-bridge:' + JSON.stringify({ game: GAME, store: kept() });
-  frame.src = '/games/' + GAME + '/game' + location.search + location.hash;
+  frame.src = '/games/' + GAME + (AT ? '/' + AT : '') + '/game' + location.search + location.hash;
   held.parentNode.replaceChild(frame, held);
   window.addEventListener('message', function (e) {
     if (!frame.contentWindow || e.source !== frame.contentWindow) return;   // the game's own frame, and nothing else
