@@ -1690,6 +1690,10 @@
    * tables, and these list each other. [page, label] — the path is the page. */
   var SITE = [
     ['entrance',    'the entrance'],
+    /* one page to point a person at: four ways in by where they are coming from, technical, relational, social or an
+     * organisation, each with its number, /entrances/4 opening the fourth (lane joshua.1, 24 Dec 2026, at David's word:
+     * 'I should have a go-to that I should be able to point at … and so this might be entrance number 4') */
+    ['entrances',   'entrances, by number'],
     ['welcome',     'come in'],
     /* the crafted page that took the old /connect's place (David, 27 Nov 2026: 'Instead of the dull /connection page'),
      * named here at his list of 11 Dec 2026 (keel at pool:weft 1248, lane sweep.1); /connect still stands, and a hand's
@@ -1826,6 +1830,8 @@
     'ai-upgrade': 'standard',
     /* at David's word of 18 Dec 2026 (lane glass.1): 'so I can find it relatively easily' */
     glass: 'standard',
+    /* at David's word of 24 Dec 2026 (lane joshua.1): 'I should have a go-to that I should be able to point at' */
+    entrances: 'standard',
     /* the private lines between two, 23 Dec 2026 */
     couplet: 'simple'
   };
