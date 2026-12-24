@@ -2687,23 +2687,35 @@ var Levels = (function (D, World) {
   var PLANS = ['beast', 'bird', 'bat', 'man', 'crab', 'eel', 'leech', 'wisp', 'giant', 'toadstool', 'spider', 'blob'];
   var WAYS = { comes: 'comes', swarms: 'swarms', packs: 'packs', charges: 'charges', shoots: 'shoots', swims: 'swims', flies: 'flies', drifts: 'drifts', sidles: 'sidles' };
   var SHOTS = ['stone', 'bolt', 'globe', 'web', 'spit', 'boulder', 'ember'];
+  /* every other word a cartridge may use, so one the engine does not know is named to its maker, never passed over */
+  var KNOWN = {
+    land: { wilds: 'wood tor bog bracken gorse stream mere walls boulders', halls: 'dry torches deep shallow floor down', caves: 'open water growth mire stalks pillars glows down', drawn: '' },
+    where: 'open wood cover bog shallows water deep drowned track rock floor',
+    wears: { beast: 'brush mane tusks', man: 'hood helm crown mitre cloak robe rags shield axe mace spade blade staff bell sling', eel: 'long', giant: 'moss' },
+    said: 'hello enter story place home out lost where dusk night dawn day wheel slips drains deep',
+    sound: 'swing whiff hit hurt bones clang parry shield bow thud missile fizz ward evade door chest rummage pick drop drink squeak squeal rattle collapse roar thump light douse out secret grapple bash crash unlock locked fall tick pin strain snap step howl whine snort hiss caw chatter shout grunt moan chime rumble rubble splash wade squelch gurgle clack crack murmur globe sling bell bellfall wheel clank portcullis sluice'
+  };
+  var knows = function (list, w) { return (' ' + list + ' ').indexOf(' ' + w + ' ') >= 0; };
+
+  function fit(s, n, F, at) { s = String(s || ''); if (s.length > n) F.push(at + ' is longer than ' + n + ' letters, and is cut there'); return s.slice(0, n); }
 
   /* a creature: what it is called, the way it comes at you, its numbers, what is particular to it, where it lives, its look */
   function creatureOf(l, F) {
     var K = { name: '', hp: 12, r: 0.3, speed: 2.4, turn: 6, sight: 8, smell: 0, way: 'comes', tr: {}, look: { plan: 'man', c: ['#8a8272', '#4b463c', '#ff5a3a'], x: {} }, lives: [], loot: [], snd: {}, blood: '',
       atk: { dmg: [2, 4], reach: 0.55, arc: 1.5, wind: 0.5, rec: 0.9, kb: 0.12 } };
     partsOf(l.words).forEach(function (p, i) {
-      if (!i) { K.name = p.slice(0, 32); return; }
+      if (!i) { K.name = fit(p, 32, F, l.at + ' ' + l.key + ': its name'); return; }
       var w = p.split(/\s+/), k = w[0].toLowerCase(), a = w.slice(1), rest = a.join(' '), n = parseFloat(a[0]);
       if (WAYS[k]) {
         K.way = WAYS[k];
         if (k === 'charges') K.charge = { dmg: RANGE(a[0], 0, 30, [6, 10]), len: 7.5, speed: 8.2, wind: 0.8 };
+        if (k === 'shoots' && SHOTS.indexOf(a[0]) < 0) F.push(l.at + ' ' + l.key + ': shoots ' + (a[0] || 'nothing') + ' (one of ' + SHOTS.join(', ') + ')');
         if (k === 'shoots') { K.shot = { k: SHOTS.indexOf(a[0]) >= 0 ? a[0] : 'stone', dmg: RANGE(a[1], 0, 30, [2, 4]), range: 7, every: 2.4, speed: a[0] === 'globe' ? 5.4 : a[0] === 'bolt' ? 12 : a[0] === 'spit' ? 7 : 9.5, wind: 0.7 }; }
         return;
       }
       switch (k) {
         case 'hp': K.hp = Math.round(clampN(n, 1, 400, 12)); break;
-        case 'speed': K.speed = clampN(n, 0.3, 6, 2.4); break;
+        case 'speed': K.speed = clampN(n, 0, 6, 2.4); break;   // 0: rooted, whatever strikes it
         case 'turn': K.turn = clampN(n, 0.5, 14, 6); break;
         case 'sight': K.sight = clampN(n, 0, 14, 8); break;
         case 'smell': K.smell = clampN(n, 0, 8, 0); break;
@@ -2740,11 +2752,11 @@ var Levels = (function (D, World) {
         case 'day': K.tr.only = 'day'; break;
         case 'home': K.tr.home = /bog/.test(rest) ? 'bog' : 'wet'; break;
         case 'glows': K.tr.glows = { c: HEX.test(a[0] || '') ? a[0] : '#8fe8d0', R: clampN(a[1], 1, 6, 3) }; break;
-        case 'says': K.tr.says = rest.slice(0, 48); break;
+        case 'says': K.tr.says = fit(rest, 48, F, l.at + ' ' + l.key + ': what it says'); break;
         case 'carries': K.loot = rest.split(/\s*,\s*/).filter(Boolean).slice(0, 4); break;
-        case 'lives': { var m = /^(.*?)(?:\s+(\d+)(?:\s*x\s*(\d+))?)?$/.exec(rest); K.lives.push({ where: (m[1] || 'open').trim() || 'open', n: Math.round(clampN(m[2], 1, 12, 1)), of: Math.round(clampN(m[3], 1, 8, 1)) }); break; }
-        case 'look': { if (PLANS.indexOf(a[0]) >= 0) K.look.plan = a[0]; else F.push(l.at + ' ' + l.key + ': no body plan ' + a[0] + ' (' + PLANS.join(', ') + ')'); var c = a.filter(function (x) { return HEX.test(x); }); c.forEach(function (x, j) { if (j < 4) K.look.c[j] = x; }); a.slice(1).forEach(function (x) { if (!HEX.test(x)) K.look.x[x.toLowerCase()] = 1; }); break; }
-        case 'sound': K.snd = { wake: a[0] || '', die: a[1] || '' }; break;
+        case 'lives': { var m = /^(.*?)(?:\s+(\d+)(?:\s*x\s*(\d+))?)?$/.exec(rest); K.lives.push({ where: (m[1] || 'open').trim() || 'open', n: Math.round(clampN(m[2], 1, 12, 1)), of: Math.round(clampN(m[3], 1, 8, 1)) }); if (!knows(KNOWN.where, m[1]) && !/^near /.test(m[1] || '')) F.push(l.at + ' ' + l.key + ': lives ' + (m[1] || 'nowhere') + ' (one of ' + KNOWN.where.replace(/ /g, ', ') + ', or near and a piece)'); break; }
+        case 'look': { if (PLANS.indexOf(a[0]) >= 0) K.look.plan = a[0]; else F.push(l.at + ' ' + l.key + ': no body plan ' + a[0] + ' (' + PLANS.join(', ') + ')'); var c = a.filter(function (x) { return HEX.test(x); }); c.forEach(function (x, j) { if (j < 4) K.look.c[j] = x; }); a.slice(1).forEach(function (x) { if (HEX.test(x)) return; x = x.toLowerCase(); K.look.x[x] = 1; var W = KNOWN.wears[K.look.plan] || ''; if (!knows(W, x)) F.push(l.at + ' ' + l.key + ': a ' + K.look.plan + ' has no ' + x + (W ? ' (' + W.replace(/ /g, ', ') + ')' : ' to wear, only its colours')); }); break; }
+        case 'sound': K.snd = { wake: a[0] || '', die: a[1] || '' }; a.slice(0, 2).forEach(function (x) { if (!knows(KNOWN.sound, x)) F.push(l.at + ' ' + l.key + ': no sound called ' + x + ' (' + KNOWN.sound.replace(/ /g, ', ') + ')'); }); break;
         case 'blood': K.blood = HEX.test(a[0] || '') ? a[0] : ''; break;
         default: F.push(l.at + ' ' + l.key + ': ' + k + ' is no word the engine knows of a creature');
       }
@@ -2757,21 +2769,23 @@ var Levels = (function (D, World) {
 
   /* a thing: a treasure and its worth, a draught and what it does, a key */
   function thingOf(l, F) {
-    var I = { name: '', slots: 1, kind: 'treasure', value: 10 };
+    var I = { name: '', slots: 1, kind: 'treasure', value: 10 }, worth = 0;
     partsOf(l.words).forEach(function (p, i) {
-      if (!i) { I.name = p.slice(0, 32); return; }
+      if (!i) { I.name = fit(p, 32, F, l.at + ' ' + l.key + ': its name'); return; }
       var w = p.split(/\s+/), k = w[0].toLowerCase(), n = parseFloat(w[1]);
-      if (k === 'treasure') { I.kind = 'treasure'; I.value = Math.round(clampN(n, 1, 1000, 10)); }
+      if (k === 'treasure') worth = Math.round(clampN(n, 1, 1000, 10));
       else if (k === 'takes') I.slots = Math.round(clampN(n, 1, 5, 1));
       else if (k === 'heals') { I.kind = 'potion'; I.heal = Math.round(clampN(n, 1, 32, 8)); }
       else if (k === 'mana') { I.kind = 'potion'; I.mana = Math.round(clampN(n, 1, 12, 6)); }
       else if (k === 'stamina') { I.kind = 'potion'; I.sta = Math.round(clampN(n, 1, 100, 50)); }
+      else if (k === 'sickens') { I.kind = 'potion'; I.sick = Math.round(clampN(n, 1, 30, 4)); }
+      else if (k === 'food') { I.kind = 'potion'; I.food = 1; }
       else if (k === 'key') I.kind = 'key';
-      else if (k === 'says') I.says = w.slice(1).join(' ').slice(0, 40);
+      else if (k === 'says') I.says = fit(w.slice(1).join(' '), 60, F, l.at + ' ' + l.key + ': what it says');
       else F.push(l.at + ' ' + l.key + ': ' + k + ' is no word the engine knows of a thing');
     });
-    if (I.kind !== 'treasure') delete I.value;
-    if (I.kind === 'potion' && !I.says) I.says = [I.heal ? 'heals' : '', I.sta ? 'wakes the limbs' : '', I.mana ? 'restores the mage' : ''].filter(Boolean).join(', ');
+    if (I.kind === 'treasure') I.value = worth || I.value; else if (worth) I.value = worth; else delete I.value;   // a truffle may be eaten, or carried home
+    if (I.kind === 'potion' && !I.says) I.says = [I.heal ? 'heals' : '', I.sta ? 'wakes the limbs' : '', I.mana ? 'restores the mage' : ''].filter(Boolean).join(', ') || (I.food ? 'something to eat' : 'something to drink');
     if (!I.name) I.name = l.key;
     return I;
   }
@@ -2802,12 +2816,38 @@ var Levels = (function (D, World) {
     (function walk(n) { if (n && typeof n === 'object') { out += '{'; Object.keys(n).sort().forEach(function (k) { out += k + ':'; walk(n[k]); out += ','; }); out += '}'; } else out += String(n); })(raw);
     return hashOf(out).toString(36) + hashOf(out.length + '|' + out).toString(36);
   }
+  /* A LEVEL THAT VARIES ANOTHER ('varies: moor' in its place) says only what differs. David at spine:delve-world 1.11111: 'people
+     could build on other people's themes'. A line named as one of the other's changes what it says and keeps the rest ('wolf: Snow
+     wolf · hp 14'), 'no wary' takes a word out of it and 'wolf: none' takes the whole line out; a place drawn by hand, a word said,
+     and its lots or tips once it has any, stand in place of the other's. What comes of the two is one whole cartridge, so all that
+     follows, its digest and the words one phone gives another, knows nothing of there having been two */
+  function variesOf(raw) { var v = linesOf(raw && raw[1], '1.').filter(function (l) { return l.key === 'varies'; })[0], m = v && /^[a-z][a-z0-9-]{0,17}$/.exec(v.words); return m ? m[0] : ''; }
+  function weave(base, raw) {
+    var out = { _: raw._ || base._ }, first = function (p) { return p.split(/\s+/)[0].toLowerCase(); }, maker = function (n) { var l = linesOf(n[1], '').filter(function (x) { return x.key === 'made'; })[0]; return l ? first(l.words) : ''; }, other = maker(raw) && maker(raw) !== maker(base);
+    function into(theirs, own, named) {
+      var a = partsOf(theirs.words), b = partsOf(own.words), n = named ? 1 : 0, say = {}, gone = {}, way = false;
+      b.slice(n).forEach(function (p) { var k = first(p); if (k === 'no') { gone[first(p.slice(3))] = 1; return; } say[k] = 1; if (WAYS[k]) way = true; });
+      return (n ? [b[0] || a[0]] : []).concat(a.slice(n).filter(function (p) { var k = first(p); return !say[k] && !gone[k] && !(way && WAYS[k]); }), b.slice(n).filter(function (p) { return first(p) !== 'no'; })).join(' · ');
+    }
+    for (var d = 1; d <= 6; d++) {
+      var own = linesOf(raw[d], ''), theirs = linesOf(base[d], ''), mine = {}, had = {}, lines = [], text = function (l, words) { return l.key + ': ' + words + (l.rows.length ? '\n' + l.rows.join('\n') : ''); };
+      own.forEach(function (l) { mine[l.key] = 1; }); theirs.forEach(function (l) { had[l.key] = l; });
+      theirs.forEach(function (l) { if (!mine[l.key] && l.key !== 'varied' && !(other && d === 1 && (l.key === 'land' || l.key === 'works')) && !(d === 1 && l.key === 'stands')) lines.push(text(l, l.words)); });
+      own.forEach(function (l) {
+        if (d > 1 && l.words === 'none') return; if (d === 1 && l.key === 'varies') { lines.push('varied: ' + l.words); return; }
+        var t = had[l.key], mix2 = t && ((d === 1 && (l.key === 'look' || l.key === 'sky' || (l.key === 'land' && !other)) && !/^none/.test(l.words) && !/^none/.test(t.words)) || d === 2 || d === 3); lines.push(text(l, mix2 ? into(t, l, d > 1) : l.words));
+      });
+      var node = {}, i; if (lines.length <= 9) lines.forEach(function (x, k) { node[k + 1] = x; }); else for (i = 0; i < lines.length && i < 81; i++) { var g = 1 + ((i / 9) | 0); (node[g] || (node[g] = { _: '' }))[1 + i % 9] = lines[i]; }
+      out[d] = node;
+    }
+    return out;
+  }
   function read(name, raw) {
     var F = [], L = { name: name, raw: raw, digest: digestOf(raw), title: name, story: '', faults: F, stands: null, made: { maker: 'wilds', W: 56, H: 42 }, land: {}, sky: null, look: Object.assign({}, LOOK0), hands: [1, 12],
       kinds: {}, things: {}, hard: [], plain: [], pieces: [], words: {}, tips: [], works: {} };
     if (!raw || typeof raw !== 'object') { F.push('no cartridge here'); return L; }
     var v = typeof raw._ === 'string' ? raw._ : '', dash = v.search(/\s+[—-]\s+/);
-    L.title = (dash > 0 ? v.slice(0, dash) : name).trim().slice(0, 40); L.story = (dash > 0 ? v.slice(dash).replace(/^\s*[—-]\s*/, '') : v).trim().slice(0, 400);
+    L.varies = ''; L.title = (dash > 0 ? v.slice(0, dash) : name).trim().slice(0, 40); L.story = (dash > 0 ? v.slice(dash).replace(/^\s*[—-]\s*/, '') : v).trim().slice(0, 400);
     if (L.title === L.title.toUpperCase()) L.title = L.title.toLowerCase().replace(/(^|\s)([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); });
     linesOf(raw[1], '1.').forEach(function (l) {
       var w = l.words.split(/\s+/);
@@ -2816,9 +2856,13 @@ var Levels = (function (D, World) {
       else if (l.key === 'land' || l.key === 'works') partsOf(l.words).forEach(function (p) { var q = p.split(/\s+/); L[l.key][q[0].toLowerCase()] = q.length > 1 ? (isFinite(+q[1]) ? clampN(q[1], 0, 99, 0) : q.slice(1).join(' ')) : 1; if (l.key === 'works') L.works[q[0].toLowerCase()] = q.slice(1).map(function (z) { return isFinite(+z) ? +z : z; }); });
       else if (l.key === 'sky') { if (/^none/.test(l.words)) L.sky = null; else { L.sky = { day: 200, dusk: 45, night: 160, dawn: 45 }; partsOf(l.words).forEach(function (p) { var q = p.split(/\s+/); if (L.sky[q[0]] != null) L.sky[q[0]] = clampN(q[1], 0, 3600, L.sky[q[0]]); }); if (!(L.sky.day + L.sky.dusk + L.sky.night + L.sky.dawn > 0)) L.sky = { day: 200, dusk: 0, night: 0, dawn: 0 }; } }
       else if (l.key === 'look') partsOf(l.words).forEach(function (p) { var q = p.split(/\s+/); if (HEX.test(q[1] || '') && LOOK0[q[0]] != null) L.look[q[0]] = q[1]; else F.push(l.at + ' look: ' + p + ' (one of ' + Object.keys(LOOK0).join(', ') + ', and a colour #rrggbb)'); });
+      else if (l.key === 'varied') L.varies = l.words;
+      else if (l.key === 'varies') F.push(l.at + ' varies: the level called ' + l.words + ' could not be read, so only what differs from it stands here');
       else if (l.key === 'hands') { var h = RANGE(l.words, 1, 12, [1, 12]); L.hands = [Math.round(h[0]), Math.round(h[1])]; }
-      else F.push(l.at + ' ' + l.key + ': the place says stands, made, land, works, sky, look and hands');
+      else F.push(l.at + ' ' + l.key + ': the place says stands, made, land, works, sky, look, hands and varies');
     });
+    Object.keys(L.land).forEach(function (k) { if (!knows(KNOWN.land[L.made.maker], k)) F.push('1 land: ' + k + ' is no word of the ' + L.made.maker + (KNOWN.land[L.made.maker] ? ' (' + KNOWN.land[L.made.maker].replace(/ /g, ', ') + ')' : ', whose land is the map itself')); });
+    Object.keys(L.works).forEach(function (k) { if (k !== 'sluice') F.push('1 works: ' + k + ' (the one the engine has is sluice, its wheels and its seconds: sluice 2 75)'); else if (L.made.maker !== 'halls') F.push('1 works: a sluice wants halls'); });
     linesOf(raw[2], '2.').forEach(function (l) { L.kinds[l.key.replace(/\s+/g, '-')] = creatureOf(l, F); });
     linesOf(raw[3], '3.').forEach(function (l) { L.things[l.key.replace(/\s+/g, '-')] = thingOf(l, F); });
     var spec = function (s, at) {   // 'torc', 'silver:20', or one of keel's own things ('torch', 'draught')
@@ -2833,10 +2877,13 @@ var Levels = (function (D, World) {
     });
     Object.keys(L.kinds).forEach(function (k) { var K = L.kinds[k]; K.loot = K.loot.map(function (s) { return spec(s, '2 ' + k + ' carries'); }).filter(Boolean); });
     linesOf(raw[5], '5.').forEach(function (l) { var P = pieceOf(l, F); if (P) L.pieces.push(P); });
-    L.pieces.forEach(function (P) { Object.keys(P.marks).forEach(function (c) { var m = P.marks[c]; if (LOOKS.indexOf(m.what) < 0 && m.what !== 'fire' && m.what !== 'glow' && !L.kinds[m.what] && !D.FOES[m.what]) { F.push('5 ' + P.name + ': ' + c + ' is a ' + m.what + ', which no line of 2 names'); delete P.marks[c]; } }); });
-    linesOf(raw[6], '6.').forEach(function (l) { if (l.key === 'tip') L.tips.push(l.words.slice(0, 160)); else L.words[l.key] = l.words.slice(0, 200); });
+    L.pieces.forEach(function (P) { Object.keys(P.marks).forEach(function (c) { var m = P.marks[c], own1 = /^with\s+(.+)$/.exec(m.rest); if (own1 && LOOKS.indexOf(m.what) >= 0) m.items = own1[1].split(/\s*,\s*/).filter(Boolean).slice(0, 6).map(function (x) { return spec(x, '5 ' + P.name + ' ' + c); }).filter(Boolean); });   // a table laid with what its maker says
+      Object.keys(P.marks).forEach(function (c) { var m = P.marks[c]; if (LOOKS.indexOf(m.what) < 0 && m.what !== 'fire' && m.what !== 'glow' && !L.kinds[m.what] && !D.FOES[m.what]) { F.push('5 ' + P.name + ': ' + c + ' is ' + m.what + ', which no line of 2 names, so the place stands empty'); P.marks[c] = { what: 'nothing', rest: '' }; } }); });
+    Object.keys(L.kinds).forEach(function (k) { L.kinds[k].lives.forEach(function (v) { var m = /^near\s+(.+)$/.exec(v.where); if (m && m[1] !== 'home' && !L.pieces.some(function (P) { return P.name === m[1]; })) F.push('2 ' + k + ': lives near ' + m[1] + ', and no piece at 5 is called that'); }); });
+    linesOf(raw[6], '6.').forEach(function (l) { if (l.key === 'tip') L.tips.push(fit(l.words, 160, F, l.at + ' tip')); else { L.words[l.key] = fit(l.words, 200, F, l.at + ' ' + l.key); if (!knows(KNOWN.said, l.key)) F.push(l.at + ' ' + l.key + ': said nowhere (the words are ' + KNOWN.said.replace(/ /g, ', ') + ', and tip)'); } });
     if (!Object.keys(L.kinds).length && !L.pieces.length) F.push('no creatures at 2 and no pieces at 5');
     if (L.made.maker === 'drawn' && !L.pieces.some(function (p) { return p.name === 'map'; })) F.push('made: drawn asks a piece called map at 5');
+    if (L.varies) L.faults = F = F.map(function (f) { return f.replace(/^(\d)\.\d+ /, '$1 '); });   // two levels made one: a line is found by its name, its number is neither's
     return L;
   }
   /* a level taken into the engine: its creatures and things known under its own name, so two levels never share one by chance */
@@ -2846,6 +2893,9 @@ var Levels = (function (D, World) {
     LEVELS[L.name] = L;
     return L;
   }
+  /* how many may be in one place of a level: a level for one, for a pair, for a crowd; twelve where it does not say, and never more */
+  function hands(name) { var L = LEVELS[name]; return L ? L.hands[1] : 12; }
+  function handsSaid(name) { var h = (LEVELS[name] || {}).hands; return !h || (h[0] === 1 && h[1] === 12) ? '' : h[1] === 1 ? 'For one alone.' : h[0] === h[1] ? 'For ' + h[1] + ' together.' : h[0] === 1 ? 'For up to ' + h[1] + '.' : 'For ' + h[0] + ' to ' + h[1] + ' together.'; }
   function add(name, raw) { var L = read(name, raw); return L.faults.some(function (f) { return /^no cartridge/.test(f); }) ? null : install(L); }
 
   /* ====================================================================================================
@@ -2906,9 +2956,10 @@ var Levels = (function (D, World) {
       var m = P.marks[c];
       if (m) {
         G.set(gx, gy, under);
-        if (LOOKS.indexOf(m.what) >= 0) this.things.push({ look: m.what, x: gx, y: gy, items: null, lot: /hard/.test(m.rest) ? 'hard' : /empty/.test(m.rest) ? '' : 'plain' });
+        if (LOOKS.indexOf(m.what) >= 0) this.things.push({ look: m.what, x: gx, y: gy, items: m.items ? m.items.slice() : null, lot: m.items ? '' : /hard/.test(m.rest) ? 'hard' : /empty/.test(m.rest) ? '' : 'plain' });
         else if (m.what === 'fire') this.fires.push([gx, gy]);
         else if (m.what === 'glow') this.glows.push([gx, gy]);
+        else if (m.what === 'nothing') { /* whoever stood here is in no line of 2: open ground */ }
         else this.foe(m.what, gx, gy, { site: P.name });
         continue;
       }
@@ -3241,7 +3292,7 @@ var Levels = (function (D, World) {
     if (n < W * H * 0.14) why.push('only ' + n + ' places can be walked');
     return { ok: !why.length, why: why, open: n, pair: pair, wealth: wealthOf(dz) };
   }
-  function wealthOf(dz) { var v = 0; var add = function (s) { var p = String(s).split(':'), I = D.ITEMS[p[0]]; if (I && I.kind === 'treasure') v += p[1] ? +p[1] : I.value; }; dz.things.forEach(function (t) { t.items.forEach(add); }); dz.foes.forEach(function (f) { ((f[4] && f[4].loot) || (f[3] ? [f[3]] : [])).forEach(add); }); return v; }
+  function wealthOf(dz) { var v = 0; var add = function (s) { var p = String(s).split(':'), I = D.ITEMS[p[0]]; if (I && I.value) v += p[1] ? +p[1] : I.value; }; dz.things.forEach(function (t) { t.items.forEach(add); }); dz.foes.forEach(function (f) { ((f[4] && f[4].loot) || (f[3] ? [f[3]] : [])).forEach(add); }); return v; }
 
   /* the map whole, as keel's World takes a dungeon: the same level, seed and place give the same map on every phone */
   function make(name, seed, word) {
@@ -3284,7 +3335,7 @@ var Levels = (function (D, World) {
     if (had) install(had); else delete LEVELS[L.name];
     var kinds = names(L.kinds), never = kinds.filter(function (k) { return !met[k]; }), lone = L.pieces.map(function (p) { return p.name; }).filter(function (k) { return k !== 'map' && !set[k]; }), idle = names(L.things).filter(function (k) { return !found[k]; });
     say(L.title.toUpperCase() + ' · cartridge:' + L.name + ' · ' + L.digest);
-    say(L.made.maker + ' ' + L.made.W + ' by ' + L.made.H + (L.stands ? ' · ' + L.stands.side + ' ' + L.stands.of : ' · it does not say what it stands above or below, so no stair leads here') + (L.sky ? ' · open to the sky' : '') + ' · ' + kinds.length + (kinds.length === 1 ? ' creature, ' : ' creatures, ') + names(L.things).length + (names(L.things).length === 1 ? ' thing, ' : ' things, ') + L.pieces.length + (L.pieces.length === 1 ? ' piece' : ' pieces'));
+    say((L.varies ? 'varies ' + L.varies + ' · ' : '') + L.made.maker + ' ' + L.made.W + ' by ' + L.made.H + (L.stands ? ' · ' + L.stands.side + ' ' + L.stands.of : ' · it does not say what it stands above or below, so no stair leads here') + (L.sky ? ' · open to the sky' : '') + (L.hands[0] === 1 && L.hands[1] === 12 ? '' : ' · for ' + (L.hands[0] === L.hands[1] ? '' : L.hands[0] + ' to ') + L.hands[1]) + ' · ' + kinds.length + (kinds.length === 1 ? ' creature, ' : ' creatures, ') + names(L.things).length + (names(L.things).length === 1 ? ' thing, ' : ' things, ') + L.pieces.length + (L.pieces.length === 1 ? ' piece' : ' pieces'));
     if (L.faults.length) { say(L.faults.length + (L.faults.length === 1 ? ' thing' : ' things') + ' it could not read, and plays without:'); L.faults.slice(0, 40).forEach(function (f) { say('  ' + f); }); } else say('Every line read.');
     if (err) say('It broke while a map was being made: ' + err);
     say(ok === n ? n + ' maps made, and every one can be walked end to end' + (first < n ? ' (' + (n - first) + ' of them on a second try or later)' : '') + '.' : (n - ok) + ' of ' + n + ' maps cannot be walked end to end:');
@@ -3297,7 +3348,7 @@ var Levels = (function (D, World) {
     return { ok: !err && ok >= n * 0.75, clean: !err && ok === n && !L.faults.length, lines: out };
   }
 
-  return { LEVELS: LEVELS, KEEP: KEEP, read: read, report: report, add: add, install: install, make: make, walk: walk, wealthOf: wealthOf, digestOf: digestOf, hashOf: hashOf, randOf: randOf, noise: noise, spot: spot, TILES: TILES, LOOKS: LOOKS, SOFT: SOFT, SHOTS: SHOTS, PLANS: PLANS, walkable: walkable, clampN: clampN };
+  return { LEVELS: LEVELS, KEEP: KEEP, read: read, variesOf: variesOf, weave: weave, report: report, hands: hands, handsSaid: handsSaid, add: add, install: install, make: make, walk: walk, wealthOf: wealthOf, digestOf: digestOf, hashOf: hashOf, randOf: randOf, noise: noise, spot: spot, TILES: TILES, LOOKS: LOOKS, SOFT: SOFT, SHOTS: SHOTS, PLANS: PLANS, walkable: walkable, clampN: clampN };
 })(DATA, World);
 
 /* ======================================================================================================
@@ -3306,7 +3357,7 @@ var Levels = (function (D, World) {
 (function (D, World, LV) {
   'use strict';
   var P = World.prototype, U = World.util, TAU = U.TAU, clamp = U.clamp, angDiff = U.angDiff, dist = U.dist, was = {};
-  ['build', 'step', 'passable', 'solidAt', 'integrate', 'tileCollide', 'separate', 'visible', 'litAt', 'lightSources', 'computeLight', 'castVision', 'opaque', 'setTile', 'noise', 'heroTick', 'heroCtrl', 'heroStrike', 'aimAssist', 'nearestFoe', 'threatOn', 'supportTarget', 'cmdDefend', 'cmdFlick', 'cmdAttack', 'interact', 'busyDone', 'doorAction', 'carries', 'use', 'take', 'foeTick', 'wakeCheck', 'wake', 'foePerceive', 'applyHit', 'kill', 'lightsTick', 'draughts'].forEach(function (k) { was[k] = P[k]; });
+  ['build', 'step', 'passable', 'solidAt', 'integrate', 'tileCollide', 'separate', 'visible', 'litAt', 'lightSources', 'computeLight', 'castVision', 'opaque', 'setTile', 'noise', 'heroTick', 'heroCtrl', 'heroStrike', 'aimAssist', 'nearestFoe', 'threatOn', 'supportTarget', 'cmdDefend', 'cmdFlick', 'cmdAttack', 'interact', 'busyDone', 'doorAction', 'carries', 'item', 'use', 'take', 'foeTick', 'wakeCheck', 'wake', 'foePerceive', 'applyHit', 'kill', 'lightsTick', 'draughts'].forEach(function (k) { was[k] = P[k]; });
   var kindOf = function (f) { return D.FOES[f.kind]; };
   var own = function (f) { var K = D.FOES[f.kind]; return K && K.way ? K : null; };
   LV.own = own;
@@ -3494,11 +3545,13 @@ var Levels = (function (D, World) {
   };
   P.use = function (h, it) {
     var I = D.ITEMS[it.k]; if (!I.of || I.kind !== 'potion') return was.use.call(this, h, it);
-    var good = (I.heal && h.hp < h.hpMax) || (I.sta && h.sta < h.staMax) || (I.mana && h.manaMax && h.mana < h.manaMax);
-    if (!good) return I.heal ? 'Not hurt.' : 'Not needed now.';
+    var good = I.sick || (I.heal && h.hp < h.hpMax) || (I.sta && h.sta < h.staMax) || (I.mana && h.manaMax && h.mana < h.manaMax);
+    if (!good) return I.food ? 'Not hungry.' : I.heal ? 'Not hurt.' : 'Not needed now.';
     if (I.heal) h.hp = Math.min(h.hpMax, h.hp + I.heal); if (I.sta) h.sta = Math.min(h.staMax, h.sta + I.sta); if (I.mana && h.manaMax) h.mana = Math.min(h.manaMax, h.mana + I.mana);
-    this.removeItem(h.bag, it); this.snd('drink'); return null;
+    if (I.sick) { var n = Math.min(I.sick, h.hp - 1); h.hp -= n; h.slowT = Math.max(h.slowT, 3); h.flash = 0.16; this.num(h.x, h.y - h.r, n, '#ff7a6a'); this.word(h.x, h.y - 0.7, 'That was bad', '#b8e06a'); }   // bad food: it hurts and it slows, and never kills
+    this.removeItem(h.bag, it); this.snd(I.food ? 'rummage' : 'drink'); return null;
   };
+  P.item = function (spec) { var it = was.item.call(this, spec), I = D.ITEMS[it.k], v = spec.split(':')[1]; if (I && I.of && it.value == null && (v || I.value)) it.value = v ? +v : I.value; return it; };   // what is eaten may be worth something too
   P.take = function (h, c, it) { var r = was.take.call(this, h, c, it); if (r && this.level && D.ITEMS[it.k].kind === 'key' && D.ITEMS[it.k].of) this.msg('The ' + h.name.toLowerCase() + ' takes the ' + D.ITEMS[it.k].name.toLowerCase() + '.'); return r; };
   P.doorAction = function (id, x, y, how) {
     if (how !== 'key' || !this.level) return was.doorAction.call(this, id, x, y, how);
@@ -3518,6 +3571,10 @@ var Levels = (function (D, World) {
     if (!L) return was.interact.call(this, h, t);
     if (T.wheel) { if (T.turned) { this.msg('It is turned as far as it goes.'); return; } h.act = { k: 'busy', t: 0, dur: 1.4, what: 'wheel', x: x, y: y }; this.snd('grapple', x + 0.5, y + 0.5); return; }
     if (T.deep) { this.msg(T.drains && L.words.deep ? L.words.deep : 'Deep water.'); return; }
+    if (ch === '^') {   // whoever is shut in behind a gate finds the chain on that side, so nobody waits for good on a friend who has gone
+      var lk = (this.dz.links || []).filter(function (l) { return l.gates.some(function (g) { return g[0] === x && g[1] === y; }); })[0];
+      if (lk && !this.findPath(Math.floor(h.x), Math.floor(h.y), lk.plate[0], lk.plate[1], 'hero', false)) { lk.hand = this.t + 5; this.msg('A chain on this side lifts it, for a moment.'); this.plates(); return; }
+    }
     if (SAY[ch]) { this.msg(SAY[ch]); return; }
     was.interact.call(this, h, t);
     for (var i = n; i < this.ev.length; i++) { var v = this.ev[i]; if (v.kind === 'lock') v.opts.forEach(function (o) { if (o.k === 'key') { var who = self.heroes.filter(function (o2) { return self.carries(o2, 'key'); })[0], it = who && self.carries(who, 'key'); o.label = 'Use the ' + (it ? D.ITEMS[it.k].name.toLowerCase() : 'key'); } }); if (v.t === 'msg' && /iron key/.test(v.s)) v.s = v.s.replace(/the iron key/g, 'the key'); }
@@ -3556,7 +3613,7 @@ var Levels = (function (D, World) {
     }
   };
   P.plates = function () {
-    var self = this, up = {}; this.dz.links.forEach(function (l) { var on = self.heroes.some(function (h) { return self.standing(h) && Math.floor(h.x) === l.plate[0] && Math.floor(h.y) === l.plate[1]; }); l.gates.forEach(function (g) { up[g] = up[g] || on; }); });
+    var self = this, up = {}; this.dz.links.forEach(function (l) { var on = self.heroes.some(function (h) { return self.standing(h) && Math.floor(h.x) === l.plate[0] && Math.floor(h.y) === l.plate[1]; }) || l.hand > self.t; l.gates.forEach(function (g) { up[g] = up[g] || on; }); });
     Object.keys(up).forEach(function (k) {
       var g = k.split(',').map(Number), c = self.ch(g[0], g[1]);
       if (up[k] && c === '^') { self.setTile(g[0], g[1], 'n'); self.snd('portcullis', g[0] + 0.5, g[1] + 0.5); self.noise(g[0] + 0.5, g[1] + 0.5, 6); }
@@ -3608,21 +3665,27 @@ var Levels = (function (D, World) {
     if (t.latches && !f.ai.on) { f.ai.on = h.id; f.ai.onT = 0; f.act = null; this.word(h.x, h.y - 0.7, 'It has hold of you', '#e0a0a8'); }
   };
   P.applyHit = function (att, def, w, o) {
-    var K = def.side === 'foe' ? own(def) : null, n, i;
-    if (K) {
-      if (def.up && o.melee) return 0;
-      var rel = Math.abs(angDiff(def.face, o.from)), side = angDiff(def.face, o.from), busy = def.act && /^(windup|recover|stagger|toll|heave|rush)$/.test(def.act.k);
-      if (K.tr.shell && rel < 1.15 && !(busy && K.tr.shield) && !(def.act && def.act.k === 'stagger') && def.ai.s !== 'sleep') { w = Object.assign({}, w, { dmg: [w.dmg[0] * (1 - K.tr.shell), w.dmg[1] * (1 - K.tr.shell)] }); this.word(def.x, def.y - def.r - 0.55, K.tr.shield ? 'On the shield' : 'On the shell', '#cfd6dc'); this.snd('clang', def.x, def.y); this.fx('spark', { x: def.x + Math.cos(def.face) * def.r, y: def.y + Math.sin(def.face) * def.r, c: '#dfe6ee' }); }
-      if (K.big && o.melee) { if (def.act && def.act.k === 'windup' && side > 0.5 && side < 1.95) { def.act = { k: 'stagger', t: 0, dur: 0.6 }; this.word(def.x, def.y - def.r - 0.6, 'Interrupted', '#8fe39a'); } else if (rel > 2.18 && w.blade) { def.slowT = 4; this.word(def.x, def.y - def.r - 0.6, 'Hamstrung', '#8fe39a'); } }
-      if (def.hid) def.hid = false;
-      def.ai.calm = 0;
+    var K = def.side === 'foe' ? own(def) : null, n, x, y;
+    if (!K) {
       n = was.applyHit.call(this, att, def, w, o);
-      if (n > 0) for (i = 0; i < this.heroes.length; i++) if (this.heroes[i].heldBy === def.id && this.heroes[i].heldT > 0) { this.heroes[i].heldT = 0; this.word(this.heroes[i].x, this.heroes[i].y - 0.6, 'Free', '#8fe39a'); }
-      if (n > 0 && att && att.side === 'hero' && !def.dead) this.alarm(def, att);
+      if (n > 0 && att && att.kind && def.side === 'hero') { var A = own(att); if (A && !(def.act && def.act.k === 'guard' && def.off === 'shield')) this.afflict(def, att, A); }
       return n;
     }
+    if (def.up && o.melee) return 0;
+    x = def.x; y = def.y; n = this.hitOn(att, def, w, o, K);
+    if (!K.speed) { def.x = x; def.y = y; def.vx = def.vy = 0; }   // rooted: no blow moves it
+    return n;
+  };
+  P.hitOn = function (att, def, w, o, K) {   // a creature of a level struck: its shell or shield, its size, whom it holds and who takes it up with it
+    var n, i;
+    var rel = Math.abs(angDiff(def.face, o.from)), side = angDiff(def.face, o.from), busy = def.act && /^(windup|recover|stagger|toll|heave|rush)$/.test(def.act.k);
+    if (K.tr.shell && rel < 1.15 && !(busy && K.tr.shield) && !(def.act && def.act.k === 'stagger') && def.ai.s !== 'sleep') { w = Object.assign({}, w, { dmg: [w.dmg[0] * (1 - K.tr.shell), w.dmg[1] * (1 - K.tr.shell)] }); this.word(def.x, def.y - def.r - 0.55, K.tr.shield ? 'On the shield' : 'On the shell', '#cfd6dc'); this.snd('clang', def.x, def.y); this.fx('spark', { x: def.x + Math.cos(def.face) * def.r, y: def.y + Math.sin(def.face) * def.r, c: '#dfe6ee' }); }
+    if (K.big && o.melee) { if (def.act && def.act.k === 'windup' && side > 0.5 && side < 1.95) { def.act = { k: 'stagger', t: 0, dur: 0.6 }; this.word(def.x, def.y - def.r - 0.6, 'Interrupted', '#8fe39a'); } else if (rel > 2.18 && w.blade) { def.slowT = 4; this.word(def.x, def.y - def.r - 0.6, 'Hamstrung', '#8fe39a'); } }
+    if (def.hid) def.hid = false;
+    def.ai.calm = 0;
     n = was.applyHit.call(this, att, def, w, o);
-    if (n > 0 && att && att.kind && def.side === 'hero') { var A = own(att); if (A && !(def.act && def.act.k === 'guard' && def.off === 'shield')) this.afflict(def, att, A); }
+    if (n > 0) for (i = 0; i < this.heroes.length; i++) if (this.heroes[i].heldBy === def.id && this.heroes[i].heldT > 0) { this.heroes[i].heldT = 0; this.word(this.heroes[i].x, this.heroes[i].y - 0.6, 'Free', '#8fe39a'); }
+    if (n > 0 && att && att.side === 'hero' && !def.dead) this.alarm(def, att);
     return n;
   };
   P.kill = function (f, att) {
@@ -4030,7 +4093,13 @@ if (typeof View !== 'undefined') (function (D, View, LV) {
   /* a level's land is painted as it comes into view, the nearest first, so a phone opens a wide level at once */
   V.update = function (w, dt) {
     was.update.call(this, w, dt); if (!w.level || !this.lazy || this.lazy === 'all') return;
-    var b = this.bounds(w), n = 0, t0 = performance.now(); for (var y = b[1]; y < b[3]; y++) for (var x = b[0]; x < b[2]; x++) if (!this.lazy[y * w.W + x]) { this.tile(w, x, y); if (++n % 40 === 0 && n > 260 && performance.now() - t0 > 14) return; }
+    /* what is in view first, most of it at once as a level opens and a little a frame after that; and while nothing in view is
+       wanting, the rest of the land a few tiles a frame, so a view drawn back finds it painted and no frame is long */
+    var L = this.lazy, W = w.W, b = this.bounds(w), n = 0, t0 = performance.now(), least = this.opened === L ? 60 : 300, x, y, i; if (this.opened !== L) { this.opened = L; this.rest = 0; }
+    for (y = b[1]; y < b[3]; y++) for (x = b[0]; x < b[2]; x++) if (!L[y * W + x]) { this.tile(w, x, y); if (++n >= least && n % 10 === 0 && performance.now() - t0 > 8) return; }
+    if (n) return;
+    for (i = this.rest; i < L.length; i++) if (!L[i]) { this.tile(w, i % W, (i / W) | 0); if (++n % 5 === 0 && performance.now() - t0 > 2.5) break; }
+    this.rest = i;
   };
   V.tile = function (w, x, y) {
     if (!w.level) return was.tile.call(this, w, x, y);
@@ -4212,7 +4281,7 @@ if (typeof View !== 'undefined') (function (D, View, LV) {
     var low = [], high = []; w.foes.forEach(function (f) { if (!f.dead && w.visible(f)) (f.up ? high : low).push(f); }); w.heroes.forEach(function (h) { if (!h.dead && !h.out) low.push(h); }); low.sort(function (a, b) { return a.y - b.y; });
     for (i = 0; i < low.length; i++) { var o = low[i]; if (o.side === 'hero') { this.drawHero(ctx, w, o); if (o.heldT > 0) { ctx.strokeStyle = 'rgba(150,215,200,0.85)'; ctx.lineWidth = 0.05; for (var q = 0; q < 3; q++) { ctx.beginPath(); ctx.arc(o.x, o.y, o.r + 0.08 + q * 0.05, this.t * 2 + q * 2, this.t * 2 + q * 2 + 1.5); ctx.stroke(); } } } else this.drawFoe(ctx, w, o); if (w.tile(Math.floor(o.x), Math.floor(o.y)).cover) this.veil(ctx, w, o); }
     this.drawShots(ctx, w); this.drawFx(ctx);
-    if (this.canopy && this.trees.length) { var mine = w.leader(); this.trees.forEach(function (t) { if (t[0] < b[0] - 1 || t[0] > b[2] + 1 || t[1] < b[1] - 1 || t[1] > b[3] + 1) return; var near = low.some(function (h) { return Math.hypot(h.x - t[0], h.y - t[1]) < t[2] * 0.95; }), sway = Math.sin(self.t * 0.8 + t[0]) * 0.02; ctx.globalAlpha = near ? 0.42 : 0.95; ctx.drawImage(self.canopy[t[3]], t[0] - t[2] + sway, t[1] - t[2] - 0.12, t[2] * 2, t[2] * 2); }); ctx.globalAlpha = 1; }
+    if (sky) this.tops(ctx, w, low, b, false);
     var inside = this.under(w), known = []; if (this.roofs && !inside) this.roofs.forEach(function (r) { if (r.x > b[2] || r.y > b[3] || r.x + r.w < b[0] || r.y + r.h < b[1]) return; if (!r.known) r.known = r.tiles.some(function (q) { return w.explored[q[1] * w.W + q[0]]; }); if (!r.known) return; known.push(r); ctx.drawImage(r.cv, r.x, r.y, r.w, r.h); r.doors.forEach(function (t) { ctx.drawImage(self.mapCv, t[0] * PRE, t[1] * PRE, PRE, PRE, t[0], t[1], 1, 1); }); });
     for (i = 0; i < high.length; i++) this.drawFoe(ctx, w, high[i]);
     var day = sky ? Math.max(0, (hour.look - 0.3) / 0.7) : 0;
@@ -4222,8 +4291,21 @@ if (typeof View !== 'undefined') (function (D, View, LV) {
     if (sky && hour.k !== 'day') { var n = 1 - day, warmth = Math.sin(Math.min(1, Math.max(0, day)) * Math.PI); ctx.fillStyle = 'rgba(16,28,66,' + (0.34 * n) + ')'; ctx.fillRect(0, 0, this.w, this.h); ctx.fillStyle = (hour.k === 'dawn' ? 'rgba(255,190,150,' : 'rgba(255,120,50,') + (0.12 * warmth) + ')'; ctx.fillRect(0, 0, this.w, this.h); }
     this.drawMask(w, light, ox, oy, hour, mist, inside ? null : known);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(this.mask, 0, 0, this.w, this.h);
-    ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * ox, dpr * oy); this.drawOver(ctx, w);
+    ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * ox, dpr * oy); if (!sky) this.tops(ctx, w, low, b, true); this.drawOver(ctx, w);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); this.drawText(ctx, w); if (sky) this.dial(ctx, w, hour);
+  };
+  /* treetops, or under the ground the caps of the great mushrooms, over whoever is beneath, thinned where someone is. Under the sky
+     they lie in its light with the land; below, a cap stands above the shadow its own stalk throws, so it is laid over the dark and
+     lit whole, as brightly as the ground round its foot */
+  V.tops = function (ctx, w, low, b, below) {
+    if (!this.canopy) return; var self = this;
+    this.trees.forEach(function (t) {
+      if (t[0] < b[0] - 1 || t[0] > b[2] + 1 || t[1] < b[1] - 1 || t[1] > b[3] + 1) return;
+      var near = low.some(function (h) { return Math.hypot(h.x - t[0], h.y - t[1]) < t[2] * 0.95; }), sway = Math.sin(self.t * 0.8 + t[0]) * 0.02, a = near ? 0.42 : 0.95;
+      if (below) { var v = 0; for (var j = -1; j <= 1; j++) for (var i = -1; i <= 1; i++) if (i || j) v = Math.max(v, w.seenAt(t[0] + i, t[1] + j), w.explored[Math.floor(t[1] + j) * w.W + Math.floor(t[0] + i)] ? 0.2 : 0); t[4] = t[4] == null ? v : t[4] + (v - t[4]) * 0.18; if (t[4] < 0.02) return; a *= Math.min(1, t[4] * 1.15); }
+      ctx.globalAlpha = a; ctx.drawImage(self.canopy[t[3]], t[0] - t[2] + sway, t[1] - t[2] - 0.12, t[2] * 2, t[2] * 2);
+    });
+    ctx.globalAlpha = 1;
   };
   V.mist = function (w, hour) { if (!w.level.sky) return [2, 3, 3]; return mixc([6, 9, 15], rgb(w.level.look.mist), Math.max(0, (hour.look - 0.3) / 0.7)); };
   V.veil = function (ctx, w, o) { var k = w.level.look, x = Math.floor(o.x), y = Math.floor(o.y); for (var i = 0; i < 7; i++) frond(ctx, o.x + (spot(x, y, 400 + i) - 0.5) * 0.8, o.y + 0.12 + spot(x, y, 410 + i) * 0.34, 0.26 + spot(x, y, 420 + i) * 0.2, spot(x, y, 430 + i) * TAU + Math.sin(this.t * 1.4 + i) * 0.08, lit(k.growth, spot(x, y, 440 + i) * 0.5 - 0.22, 0.92)); };
@@ -4449,7 +4531,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
     else if (it.k === 'lantern') s = it.fuel > 0 ? 'oil: ' + burnWords(it.fuel) : 'no oil';
     else if (it.k === 'arrows') s = it.n + ' arrows';
     else if (it.value) s = it.value + ' gold';
-    else if (I.kind === 'potion') s = I.says ? I.says : it.k === 'draught' ? 'heals' : 'restores the mage';
+    else if (I.kind === 'potion') s = I.says ? I.says + (it.value ? ' · ' + it.value + ' gold' : '') : it.k === 'draught' ? 'heals' : 'restores the mage';
     else if (it.k === 'oil') s = 'fills a lantern';
     if (I.slots > 1) s += (s ? ' · ' : '') + I.slots + ' places';
     return s;
@@ -4489,7 +4571,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
       var it = world.findItem(h, pack.pick);
       if (it) {
         var I = DATA.ITEMS[it.k], acts = [];
-        if (I.kind === 'potion' || it.k === 'oil' || (it.k === 'arrows' && h.cls === 'rogue')) acts.push(['use', it.k === 'oil' ? 'Fill the lantern' : it.k === 'arrows' ? 'Into the quiver' : 'Drink it']);
+        if (I.kind === 'potion' || it.k === 'oil' || (it.k === 'arrows' && h.cls === 'rogue')) acts.push(['use', it.k === 'oil' ? 'Fill the lantern' : it.k === 'arrows' ? 'Into the quiver' : I.food ? 'Eat it' : 'Drink it']);
         if (I.kind === 'light') acts.push(['use', 'Hold it']);
         world.heroes.forEach(function (o) {
           if (o !== h && world.standing(o) && Math.hypot(o.x - h.x, o.y - h.y) <= 3.2) acts.push(['give:' + o.id, 'Give to the ' + o.name.toLowerCase()]);
@@ -4919,7 +5001,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
      page standing until it answers and wherever it cannot; more levels than those built in are named, a line each, at
      levels:delve ('fungal: cartridge:fungal'), and any cartridge at all plays at ?level=<name>, so a maker tries a new one,
      and sends it to friends, with no page to change. */
-  var CARTS = {"moor":{"1":{"1":"stands: above keep","2":"made: wilds 62 by 46","3":"land: wood 5 · tor 7 · bog 5 · bracken 7 · gorse 6 · stream 1 · mere 1 · walls 5 · boulders 3","4":"sky: day 210 · dusk 40 · night 150 · dawn 40","5":"look: ground #5d6638 · earth #84704c · rock #66655e · wall #77716a · floor #6b6557 · water #274a58 · shallow #54767a · growth #7c6b32 · leaf #40603a · bark #4d3c2b · bloom #a45f9e · stone #96938a · bog #4a4a2c · mist #a9b3ad","6":"hands: 1 to 12","_":"THE PLACE — where it stands, what kind of land it is, its sky and its colours."},"2":{"1":{"1":"wolf: Moor wolf · packs · hp 11 · speed 3.9 · turn 10 · sight 10 · smell 3 · size 0.28 · hurts 2-4 · reach 0.5 · arc 1.3 · wind 0.34 · rest 0.8 · wary · roams 7 · lives open 1x3 · lives open 1x2 · look beast #75706a #3f3b38 #ffd873 brush · sound howl whine","2":"boar: Tusked boar · charges 5-8 · hp 26 · speed 2.5 · turn 4 · sight 7 · smell 4 · size 0.4 · hurts 2-5 · reach 0.45 · arc 1.3 · wind 0.5 · rest 1 · knocks 0.5 · roams 4 · lives wood 2 · look beast #5a4334 #2c211a #d8452a tusks mane · sound snort squeal","3":"adder: Heather adder · comes · hp 4 · speed 2.2 · turn 9 · sight 4 · smell 2 · size 0.16 · hurts 1-2 · reach 0.5 · arc 1.1 · wind 0.32 · rest 1.3 · chills 3 · hides cover · lives cover 5 · look eel #8a7f3a #3a3520 #ff5a3a · sound hiss","4":"crow: Hooded crow · flies · hp 5 · speed 4.6 · turn 9 · sight 11 · size 0.2 · hurts 1-3 · reach 0.4 · wind 0.45 · rest 0.9 · day · roams 6 · lives near cottage 1x3 · look bird #55585e #1d1f23 #e8e2c8 · sound caw caw","5":"magpie: Thieving magpie · flies · hp 4 · speed 5 · turn 10 · sight 10 · size 0.19 · hurts 0-1 · reach 0.4 · wind 0.4 · rest 0.8 · steals · day · lives near nest 1 · look bird #20242c #e9ecef #5fa8c9 · sound chatter chatter","_":"Beasts of the open"},"2":{"1":"slinger: Reaver slinger · shoots stone 2-4 · range 7.5 · every 3.4 · hp 11 · speed 2.5 · turn 6 · sight 10 · size 0.3 · hurts 2-4 · reach 0.5 · wind 0.4 · rest 0.9 · watches · carries copper:6 · look man #8a6b48 #463322 #e8d6b0 hood sling · sound shout","2":"shieldman: Reaver with a shield · comes · hp 19 · speed 2.2 · turn 3.2 · sight 8 · size 0.32 · hurts 3-6 · reach 0.7 · arc 1.5 · wind 0.55 · rest 0.95 · shield 0.85 · watches · carries silver:15 · look man #7a4a3a #3c241c #e8d6b0 helm shield mace · sound shout","3":"chief: Reaver chief · comes · hp 36 · speed 2.3 · turn 3.4 · sight 8 · size 0.36 · hurts 6-9 · reach 0.95 · arc 2 · wind 0.8 · rest 1 · knocks 0.4 · watches · wakes 12 · carries bronzekey, silver:30 · says The camp is up · look man #5c2f2a #231614 #f0c060 helm axe cloak · sound roar thump","_":"The people who camp here"},"3":{"1":"wight: Barrow wight · comes · hp 34 · speed 1.9 · turn 4 · sight 7 · size 0.33 · hurts 5-8 · reach 0.8 · arc 1.7 · wind 0.7 · rest 0.9 · chills 2.4 · bones · says Something cold gets up · look man #9fb0ac #39474a #9ff0ff crown blade · sound moan collapse","2":"wisp: Marsh light · drifts · hp 9 · speed 2.7 · turn 8 · sight 9 · size 0.17 · drains 9 · night · glows #8ff0c0 3.2 · carries glass · lives bog 4 · look wisp #a8ffd8 #3fae8c #ffffff · sound chime fizz","3":"giant: Standing stone · comes · hp 130 · speed 1.7 · turn 1.5 · sight 8 · size 0.62 · hurts 10-15 · reach 1.05 · arc 2.5 · wind 1 · rest 1.2 · knocks 0.8 · heavy · big · hides stone · throws 8-12 9 6 · wakes 8 · says The stone stands up · look giant #8d8b82 #4d4c47 #ffcf5a moss · sound rumble rubble","_":"What is not a beast and not a person"},"_":"THE CREATURES — a line each: its name, how it comes at you, its numbers, what is particular to it, where it lives and how it looks."},"3":{"1":"copper: Handful of copper · treasure 5","2":"silver: Silver coins · treasure 20","3":"gold: Three gold coins · treasure 90","4":"torc: Gold torc · treasure 150","5":"bogcrown: Bog king’s crown · treasure 280 · takes 2","6":{"1":"amber: Lump of amber · treasure 60","2":"brooch: Silver brooch · treasure 45","3":"glass: Marsh glass · treasure 25","_":"Smaller finds"},"7":{"1":"salve: Moonwort salve · heals 8","2":"ale: Heather ale · stamina 80","_":"For the road"},"8":"bronzekey: Bronze key · key","_":"THE THINGS — what can be carried off, and what it does."},"4":{"1":{"1":"hard: bogcrown, silver:25","2":"hard: torc, gold","3":"hard: amber, brooch, silver:30","4":"hard: gold, salve","_":"Behind the hard ways"},"2":{"1":"plain: silver:20, torch","2":"plain: copper:6, salve","3":"plain: ale, copper:5","4":"plain: draught","5":"plain: arrows, draught","6":"plain: torch, torch","7":"plain: silver:25, ale","8":"plain: lantern, oil","9":"plain: brooch","_":"By the way"},"_":"THE WEALTH — counted: hard lots lie behind hard ways, plain ones anywhere; which lies where is dealt anew each time."},"5":{"1":"home: one · 1 fire\n  '''''  \n '':::'' \n'':\u003c::'''\n':::::::@\n'':1:::''\n '':::'' \n  '''''  ","2":"down: one · far\n  ##%##  \n ##...## \n##.....##\n#...>...#\n#........\n##.....% \n ##...#  \n  ##.##  \n   '@'   ","3":"stones: one · far · 1 altar hard · 2 giant\n    I ' I    \n  ' ''''' '  \n I'''''''''I \n ''''''''''' \nI'''''''''''I\n '''''1'''''@\nI'''''''''''I\n ''''''''''' \n 2'''''''''I \n  ' ''''' '  \n    I ' I    ","4":"barrow: one · roofed · 1 chest hard · 2 coffin plain · 3 wight · 4 bones plain\n %%%%%%%%% \n%%,,,%,,,%%\n%,1,,%,,2,%\n%,,,,+,,,,%\n%%,3,%,4,%%\n %%%%%%L%% \n    '''@'  ","5":"camp: one · 1 chest hard · 2 crate plain · 3 chief · 4 slinger · 5 slinger · 6 shieldman · 7 fire\n  '''''''''' \n 'AA'''AA''--\n''AA'2'AA'''-\n'''''''3'''' \n-''4''7''5'''\n-'''''''''''@\n--''6'''1''' \n  '''''''''' ","6":"den: one · 1 bones plain · 2 wolf · 3 wolf\n %%%%%  \n%%,,,%% \n%,2,1,%%\n%,,,,,,'\n%%,3,,''\n %%%''@ ","7":"cottage: one · 1 crate plain · 2 sack plain\n  ######  \n '#..1.#' \n '#2...#''\n '##.###''\n  ''.'''''\n --- '---'\n   '@'''  ","8":"mere: one · 1 chest hard · 2 adder\n   ~~~~~   \n ~~wwwww~~ \n~wwwwwwwww~\n~www'''www~\n~ww''1''ww~\n~www'2'www~\n~wwww=wwww~\n ~~ww=ww~~ \n   ~~=~~   \n    '@'    ","9":"nest: one · 1 nest plain\n  '''  \n ''''' \n''1Y'''\n '''''@\n  '''  ","_":"THE PIECES — places drawn by hand and set down in the land: a tile a letter, a space leaving the land as it is; a digit stands for what the line says."},"6":{"1":"hello: The moor. Go while there is light: the wolves go by night.","2":"enter: Onto the moor","3":"place: The moor","4":"home: Home along the road","5":{"1":"out: Home along the road","2":"lost: The moor keeps them","3":"where: on the moor","_":"At the end"},"6":{"1":"dusk: The light is going. Have a torch ready.","2":"night: Night on the moor.","3":"dawn: The sky pales in the east.","_":"The hours"},"7":{"1":"tip: Tall bracken hides whoever stands in it, you and them.","2":"tip: A boar runs straight. Put a tor or a wall behind you, and step aside.","3":"tip: Wolves wait for your back. Keep them in front, and keep a torch in hand at night.","4":"tip: Pinch out to see the land. A track always leads somewhere.","_":"What it helps to know"},"8":"down: Down the tower stair","_":"THE WORDS — what is said, and the names of doors."},"9":"PROVENANCE — made 24 December 2026 by weft (Claude Code, a cloud seat, lane delve-levels.1) at happyseaurchin’s word that day: 'we could have the level above, which is outdoors … a completely different set of monsters and various things. So the new level is explorative.' The moor stands in his first series at spine:delve-world 1.11111 5, UP AND OUT. Read by Delve’s engine as ways:cartridge says; kept under weft’s key.","_":"THE MOOR ABOVE — Heather, bog and old stones over the keep, open to the sky. By day you see for miles and so does everything else; when the sun goes, the wolves have the land, and things that were only stones or only lights begin to move. Somewhere out here is the tower whose stair goes down to the keep."},"undercroft":{"1":{"1":"stands: below keep","2":"made: halls 56 by 44","3":"land: dry 4.2 · torches 4","4":"works: sluice 2 75","5":"sky: none","6":"look: wall #4c5a55 · rock #3b4644 · floor #47524c · earth #3d453f · water #12303a · shallow #2f5a60 · stone #5f6e68 · wood #5a4a34 · growth #4a6a4a · bloom #7fb8a0 · glow #7fe0d0 · mist #020404","7":"hands: 1 to 12","_":"THE PLACE — where it stands, how it is made, its works and its colours. No sky: bring light."},"2":{"1":{"1":"eel: Grey eel · swims · hp 9 · speed 4.4 · turn 10 · sight 7 · smell 6 · size 0.2 · hurts 3-5 · reach 0.8 · arc 1.2 · wind 0.4 · rest 1.6 · hides water · lives water 5 · look eel #6d7a78 #2b3638 #ffe27a long · sound splash splash","2":"leech: Vault leech · swims · hp 4 · speed 2.3 · turn 8 · sight 4 · smell 5 · size 0.15 · hurts 1-2 · reach 0.3 · wind 0.25 · rest 0.8 · latches · hides water · lives shallows 2x3 · look leech #5a2f3a #2a141b #e0a0a8 · sound squelch squelch","3":"drowned: Drowned monk · comes · hp 24 · speed 1.6 · turn 3.4 · sight 6 · smell 2 · size 0.32 · hurts 4-6 · reach 0.6 · arc 1.5 · wind 0.75 · rest 1.1 · holds 1.2 · hides water · home water · lives shallows 5 · lives drowned 3 · look man #71857c #33413f #d8f5e2 rags · sound gurgle collapse","_":"In the water"},"2":{"1":"crab: Cellar crab · sidles · hp 17 · speed 2 · turn 2 · sight 6 · smell 3 · size 0.42 · hurts 3-6 · reach 0.6 · arc 1.4 · wind 0.6 · rest 0.8 · shell 0.7 · home water · lives floor 4 · look crab #a85a3c #56291c #140c08 · sound clack crack","2":"acolyte: Drowned acolyte · shoots globe 2-4 · range 7.5 · every 3 · hp 15 · speed 1.9 · turn 5 · sight 9 · size 0.3 · hurts 2-4 · reach 0.6 · wind 0.5 · rest 0.9 · douses · chills 1.4 · carries silver:12 · lives floor 3 · look man #3f6a72 #1c3338 #8ff0e8 hood staff robe · sound murmur collapse","3":"sexton: The sexton · comes · hp 34 · speed 2.1 · turn 3.4 · sight 7 · size 0.35 · hurts 5-8 · reach 0.95 · arc 1.9 · wind 0.7 · rest 1 · knocks 0.35 · carries sextonkey, silver:20 · says The sexton looks up from his digging · look man #5b5346 #29241d #e8e0a0 hood spade · sound grunt thump","_":"On the stones"},"3":{"1":"abbot: The drowned abbot · comes · hp 125 · speed 1.6 · turn 1.7 · sight 9 · size 0.58 · hurts 9-13 · reach 1.05 · arc 2.4 · wind 0.95 · rest 1.1 · knocks 0.7 · heavy · big · tolls 5-8 3.3 8 · wakes 14 · home water · carries ring · says A bell begins under the water · look man #2f4a4c #101d20 #a8fff0 mitre bell cloak · sound bell bellfall","_":"Under the water, where it is deepest"},"_":"THE CREATURES — a line each."},"3":{"1":"copper: Green copper coins · treasure 6","2":"silver: Silver coins · treasure 20","3":"gold: Three gold coins · treasure 90","4":{"1":"ring: Abbot’s ring · treasure 220","2":"reliquary: Jewelled reliquary · treasure 340 · takes 3","3":"censer: Silver censer · treasure 110 · takes 2","4":"psalter: Painted psalter · treasure 130 · takes 2","_":"The monks’ own"},"5":"pearl: River pearl · treasure 70","6":{"1":"holywater: Flask of holy water · heals 14","2":"cordial: Monks’ cordial · stamina 60 · mana 4","_":"Of use"},"7":"sextonkey: Sexton’s key · key","_":"THE THINGS — what can be carried off, and what it does."},"4":{"1":{"1":"hard: reliquary","2":"hard: psalter, gold","3":"hard: censer, pearl, silver:30","4":"hard: gold, pearl, holywater","_":"Behind the hard ways"},"2":{"1":"plain: silver:20, torch","2":"plain: copper:8, holywater","3":"plain: cordial","4":"plain: draught, copper:6","5":"plain: arrows, torch","6":"plain: oil, silver:15","7":"plain: pearl","8":"plain: torch, torch","9":"plain: lantern","_":"By the way"},"_":"THE WEALTH — counted: hard lots behind the locked door, the plate and the drowned rooms, plain ones anywhere."},"5":{"1":"home: one\n.....\n..\u003c..\n.....\n.....","2":"nave: one · far · 1 altar hard · 2 abbot · 3 drowned · 4 drowned · 5 urn plain\n...............\n.I...I...I...I.\n...............\n..3.........5..\n.......1..2....\n..4............\n...............\n.I...I...I...I.\n...............","3":"reliquary: one · far · 1 chest hard · 2 drowned\n#######\n#..1..#\n#.....#\n#I.2.I#\n###.###","4":"vault: one · 1 chest hard\n.........\n.........\n.._......\n......###\n......^1#\n......###\n.........","5":"locked: one · 1 chest hard · 2 coffin plain · 3 coffin plain\n.....\n.2.3.\n.....\n..1..","6":"font: one · 1 glow · 2 leech\n.......\n..~~~..\n.~~w~~.\n.~w1w~.\n.~~w~~.\n..~2~..\n.......","7":"dig: one · 1 crate plain · 2 sexton\n......\n.,,,..\n.,2,1.\n.,,,..\n......","_":"THE PIECES — rooms drawn by hand; the ones marked far stand under the water until the sluice is drawn."},"6":{"1":"hello: The undercroft. The water is older than the keep. Keep a light dry.","2":"enter: Into the undercroft","3":"place: The undercroft","4":"home: Climb all the way out","5":{"1":"out: Out into the air, wet through","2":"lost: The water closes over them","3":"where: in the undercroft","_":"At the end"},"6":{"1":"wheel: The wheel grinds round. Somewhere below, water moves.","2":"slips: A wheel runs back with a clank.","3":"drains: The sluice opens. The water goes down, and down, and there are rooms under it.","4":"deep: Deep water. Something would have to let it out.","_":"The works"},"7":{"1":"tip: Two wheels hold the sluice. Turn both before the first runs back.","2":"tip: A crab’s shell turns a blade. Get round behind it.","3":"tip: Something moving under the water leaves a ripple. Stand on dry stone.","4":"tip: An acolyte’s globe puts out a torch. Take the light in hand again.","_":"What it helps to know"},"8":"up: Up to the keep","_":"THE WORDS — what is said, and the names of doors."},"9":"PROVENANCE — made 24 December 2026 by weft (Claude Code, a cloud seat, lane delve-levels.1) at happyseaurchin’s word that day: 'or we could go into level 2 and so on … a completely different level, but each is scalable.' The undercroft is the second of his first series at spine:delve-world 1.11111 5: water that rises and is let out by levers in two places, eels, drowned treasure. Read by Delve’s engine as ways:cartridge says; kept under weft’s key.","_":"THE FLOODED UNDERCROFT — The monks’ cellars, chapels and crypts beneath the keep, and the water that came up and never went away. Two great wheels still hold back the sluice: turn them both before the first runs back, and the drowned half of the place will show itself again, with everyone who stayed in it."}};
+  var CARTS = {"moor":{"1":{"1":"stands: above keep","2":"made: wilds 62 by 46","3":"land: wood 5 · tor 7 · bog 5 · bracken 7 · gorse 6 · stream 1 · mere 1 · walls 5 · boulders 3","4":"sky: day 210 · dusk 40 · night 150 · dawn 40","5":"look: ground #5d6638 · earth #84704c · rock #66655e · wall #77716a · floor #6b6557 · water #274a58 · shallow #54767a · growth #7c6b32 · leaf #40603a · bark #4d3c2b · bloom #a45f9e · stone #96938a · bog #4a4a2c · mist #a9b3ad","6":"hands: 1 to 12","_":"THE PLACE — where it stands, what kind of land it is, its sky and its colours."},"2":{"1":{"1":"wolf: Moor wolf · packs · hp 11 · speed 3.9 · turn 10 · sight 10 · smell 3 · size 0.28 · hurts 2-4 · reach 0.5 · arc 1.3 · wind 0.34 · rest 0.8 · wary · roams 7 · lives open 1x3 · lives open 1x2 · look beast #75706a #3f3b38 #ffd873 brush · sound howl whine","2":"boar: Tusked boar · charges 5-8 · hp 26 · speed 2.5 · turn 4 · sight 7 · smell 4 · size 0.4 · hurts 2-5 · reach 0.45 · arc 1.3 · wind 0.5 · rest 1 · knocks 0.5 · roams 4 · lives wood 2 · look beast #5a4334 #2c211a #d8452a tusks mane · sound snort squeal","3":"adder: Heather adder · comes · hp 4 · speed 2.2 · turn 9 · sight 4 · smell 2 · size 0.16 · hurts 1-2 · reach 0.5 · arc 1.1 · wind 0.32 · rest 1.3 · chills 3 · hides cover · lives cover 5 · look eel #8a7f3a #3a3520 #ff5a3a · sound hiss","4":"crow: Hooded crow · flies · hp 5 · speed 4.6 · turn 9 · sight 11 · size 0.2 · hurts 1-3 · reach 0.4 · wind 0.45 · rest 0.9 · day · roams 6 · lives near cottage 1x3 · look bird #55585e #1d1f23 #e8e2c8 · sound caw caw","5":"magpie: Thieving magpie · flies · hp 4 · speed 5 · turn 10 · sight 10 · size 0.19 · hurts 0-1 · reach 0.4 · wind 0.4 · rest 0.8 · steals · day · lives near nest 1 · look bird #20242c #e9ecef #5fa8c9 · sound chatter chatter","_":"Beasts of the open"},"2":{"1":"slinger: Reaver slinger · shoots stone 2-4 · range 7.5 · every 3.4 · hp 11 · speed 2.5 · turn 6 · sight 10 · size 0.3 · hurts 2-4 · reach 0.5 · wind 0.4 · rest 0.9 · watches · carries copper:6 · look man #8a6b48 #463322 #e8d6b0 hood sling · sound shout","2":"shieldman: Reaver with a shield · comes · hp 19 · speed 2.2 · turn 3.2 · sight 8 · size 0.32 · hurts 3-6 · reach 0.7 · arc 1.5 · wind 0.55 · rest 0.95 · shield 0.85 · watches · carries silver:15 · look man #7a4a3a #3c241c #e8d6b0 helm shield mace · sound shout","3":"chief: Reaver chief · comes · hp 36 · speed 2.3 · turn 3.4 · sight 8 · size 0.36 · hurts 6-9 · reach 0.95 · arc 2 · wind 0.8 · rest 1 · knocks 0.4 · watches · wakes 12 · carries bronzekey, silver:30 · says The camp is up · look man #5c2f2a #231614 #f0c060 helm axe cloak · sound roar thump","_":"The people who camp here"},"3":{"1":"wight: Barrow wight · comes · hp 34 · speed 1.9 · turn 4 · sight 7 · size 0.33 · hurts 5-8 · reach 0.8 · arc 1.7 · wind 0.7 · rest 0.9 · chills 2.4 · bones · says Something cold gets up · look man #9fb0ac #39474a #9ff0ff crown blade · sound moan collapse","2":"wisp: Marsh light · drifts · hp 9 · speed 2.7 · turn 8 · sight 9 · size 0.17 · drains 9 · night · glows #8ff0c0 3.2 · carries glass · lives bog 4 · look wisp #a8ffd8 #3fae8c #ffffff · sound chime fizz","3":"giant: Standing stone · comes · hp 130 · speed 1.7 · turn 1.5 · sight 8 · size 0.62 · hurts 10-15 · reach 1.05 · arc 2.5 · wind 1 · rest 1.2 · knocks 0.8 · heavy · big · hides stone · throws 8-12 9 6 · wakes 8 · says The stone stands up · look giant #8d8b82 #4d4c47 #ffcf5a moss · sound rumble rubble","_":"What is not a beast and not a person"},"_":"THE CREATURES — a line each: its name, how it comes at you, its numbers, what is particular to it, where it lives and how it looks."},"3":{"1":"copper: Handful of copper · treasure 5","2":"silver: Silver coins · treasure 20","3":"gold: Three gold coins · treasure 90","4":"torc: Gold torc · treasure 150","5":"bogcrown: Bog king’s crown · treasure 280 · takes 2","6":{"1":"amber: Lump of amber · treasure 60","2":"brooch: Silver brooch · treasure 45","3":"glass: Marsh glass · treasure 25","_":"Smaller finds"},"7":{"1":"salve: Moonwort salve · heals 8","2":"ale: Heather ale · stamina 80","_":"For the road"},"8":"bronzekey: Bronze key · key","_":"THE THINGS — what can be carried off, and what it does."},"4":{"1":{"1":"hard: bogcrown, silver:25","2":"hard: torc, gold","3":"hard: amber, brooch, silver:30","4":"hard: gold, salve","_":"Behind the hard ways"},"2":{"1":"plain: silver:20, torch","2":"plain: copper:6, salve","3":"plain: ale, copper:5","4":"plain: draught","5":"plain: arrows, draught","6":"plain: torch, torch","7":"plain: silver:25, ale","8":"plain: lantern, oil","9":"plain: brooch","_":"By the way"},"_":"THE WEALTH — counted: hard lots lie behind hard ways, plain ones anywhere; which lies where is dealt anew each time."},"5":{"1":"home: one · 1 fire\n  '''''  \n '':::'' \n'':\u003c::'''\n':::::::@\n'':1:::''\n '':::'' \n  '''''  ","2":"down: one · far\n  ##%##  \n ##...## \n##.....##\n#...>...#\n#........\n##.....% \n ##...#  \n  ##.##  \n   '@'   ","3":"stones: one · far · 1 altar hard · 2 giant\n    I ' I    \n  ' ''''' '  \n I'''''''''I \n ''''''''''' \nI'''''''''''I\n '''''1'''''@\nI'''''''''''I\n ''''''''''' \n 2'''''''''I \n  ' ''''' '  \n    I ' I    ","4":"barrow: one · roofed · 1 chest hard · 2 coffin plain · 3 wight · 4 bones plain\n %%%%%%%%% \n%%,,,%,,,%%\n%,1,,%,,2,%\n%,,,,+,,,,%\n%%,3,%,4,%%\n %%%%%%L%% \n    '''@'  ","5":"camp: one · 1 chest hard · 2 crate plain · 3 chief · 4 slinger · 5 slinger · 6 shieldman · 7 fire\n  '''''''''' \n 'AA'''AA''--\n''AA'2'AA'''-\n'''''''3'''' \n-''4''7''5'''\n-'''''''''''@\n--''6'''1''' \n  '''''''''' ","6":"den: one · 1 bones plain · 2 wolf · 3 wolf\n %%%%%  \n%%,,,%% \n%,2,1,%%\n%,,,,,,'\n%%,3,,''\n %%%''@ ","7":"cottage: one · 1 crate plain · 2 sack plain\n  ######  \n '#..1.#' \n '#2...#''\n '##.###''\n  ''.'''''\n --- '---'\n   '@'''  ","8":"mere: one · 1 chest hard · 2 adder\n   ~~~~~   \n ~~wwwww~~ \n~wwwwwwwww~\n~www'''www~\n~ww''1''ww~\n~www'2'www~\n~wwww=wwww~\n ~~ww=ww~~ \n   ~~=~~   \n    '@'    ","9":"nest: one · 1 nest plain\n  '''  \n ''''' \n''1Y'''\n '''''@\n  '''  ","_":"THE PIECES — places drawn by hand and set down in the land: a tile a letter, a space leaving the land as it is; a digit stands for what the line says."},"6":{"1":"hello: The moor. Go while there is light: the wolves go by night.","2":"enter: Onto the moor","3":"place: The moor","4":"home: Home along the road","5":{"1":"out: Home along the road","2":"lost: The moor keeps them","3":"where: on the moor","_":"At the end"},"6":{"1":"dusk: The light is going. Have a torch ready.","2":"night: Night on the moor.","3":"dawn: The sky pales in the east.","_":"The hours"},"7":{"1":"tip: Tall bracken hides whoever stands in it, you and them.","2":"tip: A boar runs straight. Put a tor or a wall behind you, and step aside.","3":"tip: Wolves wait for your back. Keep them in front, and keep a torch in hand at night.","4":"tip: Pinch out to see the land. A track always leads somewhere.","_":"What it helps to know"},"_":"THE WORDS — what is said, and the names of doors."},"9":"PROVENANCE — made 24 December 2026 by weft (Claude Code, a cloud seat, lane delve-levels.1) at happyseaurchin’s word that day: 'we could have the level above, which is outdoors … a completely different set of monsters and various things. So the new level is explorative.' The moor stands in his first series at spine:delve-world 1.11111 5, UP AND OUT. Read by Delve’s engine as ways:cartridge says; kept under weft’s key.","_":"THE MOOR ABOVE — Heather, bog and old stones over the keep, open to the sky. By day you see for miles and so does everything else; when the sun goes, the wolves have the land, and things that were only stones or only lights begin to move. Somewhere out here is the tower whose stair goes down to the keep."},"undercroft":{"1":{"1":"stands: below keep","2":"made: halls 56 by 44","3":"land: dry 4.2 · torches 4","4":"works: sluice 2 75","5":"sky: none","6":"look: wall #4c5a55 · rock #3b4644 · floor #47524c · earth #3d453f · water #12303a · shallow #2f5a60 · stone #5f6e68 · wood #5a4a34 · growth #4a6a4a · bloom #7fb8a0 · glow #7fe0d0 · mist #020404","7":"hands: 1 to 12","_":"THE PLACE — where it stands, how it is made, its works and its colours. No sky: bring light."},"2":{"1":{"1":"eel: Grey eel · swims · hp 9 · speed 4.4 · turn 10 · sight 7 · smell 6 · size 0.2 · hurts 3-5 · reach 0.8 · arc 1.2 · wind 0.4 · rest 1.6 · hides water · lives water 5 · look eel #6d7a78 #2b3638 #ffe27a long · sound splash splash","2":"leech: Vault leech · swims · hp 4 · speed 2.3 · turn 8 · sight 4 · smell 5 · size 0.15 · hurts 1-2 · reach 0.3 · wind 0.25 · rest 0.8 · latches · hides water · lives shallows 2x3 · look leech #5a2f3a #2a141b #e0a0a8 · sound squelch squelch","3":"drowned: Drowned monk · comes · hp 24 · speed 1.6 · turn 3.4 · sight 6 · smell 2 · size 0.32 · hurts 4-6 · reach 0.6 · arc 1.5 · wind 0.75 · rest 1.1 · holds 1.2 · hides water · home water · lives shallows 5 · lives drowned 3 · look man #71857c #33413f #d8f5e2 rags · sound gurgle collapse","_":"In the water"},"2":{"1":"crab: Cellar crab · sidles · hp 17 · speed 2 · turn 2 · sight 6 · smell 3 · size 0.42 · hurts 3-6 · reach 0.6 · arc 1.4 · wind 0.6 · rest 0.8 · shell 0.7 · home water · lives floor 4 · look crab #a85a3c #56291c #140c08 · sound clack crack","2":"acolyte: Drowned acolyte · shoots globe 2-4 · range 7.5 · every 3 · hp 15 · speed 1.9 · turn 5 · sight 9 · size 0.3 · hurts 2-4 · reach 0.6 · wind 0.5 · rest 0.9 · douses · chills 1.4 · carries silver:12 · lives floor 3 · look man #3f6a72 #1c3338 #8ff0e8 hood staff robe · sound murmur collapse","3":"sexton: The sexton · comes · hp 34 · speed 2.1 · turn 3.4 · sight 7 · size 0.35 · hurts 5-8 · reach 0.95 · arc 1.9 · wind 0.7 · rest 1 · knocks 0.35 · carries sextonkey, silver:20 · says The sexton looks up from his digging · look man #5b5346 #29241d #e8e0a0 hood spade · sound grunt thump","_":"On the stones"},"3":{"1":"abbot: The drowned abbot · comes · hp 125 · speed 1.6 · turn 1.7 · sight 9 · size 0.58 · hurts 9-13 · reach 1.05 · arc 2.4 · wind 0.95 · rest 1.1 · knocks 0.7 · heavy · big · tolls 5-8 3.3 8 · wakes 14 · home water · carries ring · says A bell begins under the water · look man #2f4a4c #101d20 #a8fff0 mitre bell cloak · sound bell bellfall","_":"Under the water, where it is deepest"},"_":"THE CREATURES — a line each."},"3":{"1":"copper: Green copper coins · treasure 6","2":"silver: Silver coins · treasure 20","3":"gold: Three gold coins · treasure 90","4":{"1":"ring: Abbot’s ring · treasure 220","2":"reliquary: Jewelled reliquary · treasure 340 · takes 3","3":"censer: Silver censer · treasure 110 · takes 2","4":"psalter: Painted psalter · treasure 130 · takes 2","_":"The monks’ own"},"5":"pearl: River pearl · treasure 70","6":{"1":"holywater: Flask of holy water · heals 14","2":"cordial: Monks’ cordial · stamina 60 · mana 4","_":"Of use"},"7":"sextonkey: Sexton’s key · key","_":"THE THINGS — what can be carried off, and what it does."},"4":{"1":{"1":"hard: reliquary","2":"hard: psalter, gold","3":"hard: censer, pearl, silver:30","4":"hard: gold, pearl, holywater","_":"Behind the hard ways"},"2":{"1":"plain: silver:20, torch","2":"plain: copper:8, holywater","3":"plain: cordial","4":"plain: draught, copper:6","5":"plain: arrows, torch","6":"plain: oil, silver:15","7":"plain: pearl","8":"plain: torch, torch","9":"plain: lantern","_":"By the way"},"_":"THE WEALTH — counted: hard lots behind the locked door, the plate and the drowned rooms, plain ones anywhere."},"5":{"1":"home: one\n.....\n..\u003c..\n.....\n.....","2":"nave: one · far · 1 altar hard · 2 abbot · 3 drowned · 4 drowned · 5 urn plain\n...............\n.I...I...I...I.\n...............\n..3.........5..\n.......1..2....\n..4............\n...............\n.I...I...I...I.\n...............","3":"reliquary: one · far · 1 chest hard · 2 drowned\n#######\n#..1..#\n#.....#\n#I.2.I#\n###.###","4":"vault: one · 1 chest hard\n.........\n.........\n.._......\n......###\n......^1#\n......###\n.........","5":"locked: one · 1 chest hard · 2 coffin plain · 3 coffin plain\n.....\n.2.3.\n.....\n..1..","6":"font: one · 1 glow · 2 leech\n.......\n..~~~..\n.~~w~~.\n.~w1w~.\n.~~w~~.\n..~2~..\n.......","7":"dig: one · 1 crate plain · 2 sexton\n......\n.,,,..\n.,2,1.\n.,,,..\n......","_":"THE PIECES — rooms drawn by hand; the ones marked far stand under the water until the sluice is drawn."},"6":{"1":"hello: The undercroft. The water is older than the keep. Keep a light dry.","2":"enter: Into the undercroft","3":"place: The undercroft","4":"home: Climb all the way out","5":{"1":"out: Out into the air, wet through","2":"lost: The water closes over them","3":"where: in the undercroft","_":"At the end"},"6":{"1":"wheel: The wheel grinds round. Somewhere below, water moves.","2":"slips: A wheel runs back with a clank.","3":"drains: The sluice opens. The water goes down, and down, and there are rooms under it.","4":"deep: Deep water. Something would have to let it out.","_":"The works"},"7":{"1":"tip: Two wheels hold the sluice. Turn both before the first runs back.","2":"tip: A crab’s shell turns a blade. Get round behind it.","3":"tip: Something moving under the water leaves a ripple. Stand on dry stone.","4":"tip: An acolyte’s globe puts out a torch. Take the light in hand again.","_":"What it helps to know"},"_":"THE WORDS — what is said, and the names of doors."},"9":"PROVENANCE — made 24 December 2026 by weft (Claude Code, a cloud seat, lane delve-levels.1) at happyseaurchin’s word that day: 'or we could go into level 2 and so on … a completely different level, but each is scalable.' The undercroft is the second of his first series at spine:delve-world 1.11111 5: water that rises and is let out by levers in two places, eels, drowned treasure. Read by Delve’s engine as ways:cartridge says; kept under weft’s key.","_":"THE FLOODED UNDERCROFT — The monks’ cellars, chapels and crypts beneath the keep, and the water that came up and never went away. Two great wheels still hold back the sluice: turn them both before the first runs back, and the drowned half of the place will show itself again, with everyone who stayed in it."}};
   var LEVEL = (function () {
     'use strict';
     var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach', NAME = /^[a-z][a-z0-9-]{0,17}$/, asked = {}, want = '', checking = false, listeners = [];
@@ -4932,6 +5014,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
     function title(n) { return Levels.titleOf(n); }
     var KEEPS = { enter: 'Enter the keep', hello: 'The Sunken Keep. Torches burn down: keep a spare.', out: 'Out into the air', lost: 'The dark keeps them', where: 'in the keep', place: 'The keep', story: 'A torch, a small party, and whatever waits in the Sunken Keep.' };
     function say(n, k) { if (n === Levels.KEEP) return KEEPS[k] || ''; var L = Levels.LEVELS[n] || {}, w = words(n); return w[k] || (k === 'enter' ? 'Enter ' + title(n) : k === 'hello' ? title(n) + '.' : k === 'story' ? firstLine(L.story) : k === 'where' ? 'in ' + title(n) : k === 'place' ? title(n) : KEEPS[k] || ''); }
+    function about(n) { return (say(n, 'story') + ' ' + Levels.handsSaid(n)).trim(); }   // its story, and for how many
     function firstLine(s) { var m = /^.{20,150}?[.:](?=\s|$)/.exec(String(s || '')); return m ? m[0].replace(/:$/, '.') : String(s || '').slice(0, 140); }
 
     /* a cartridge from the beach: taken where it reads clean and its map can be walked, else what is here already stands */
@@ -4945,50 +5028,92 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
       return !!had;
     }
     var none = {};   // names the beach holds no cartridge for
+    function joined(raw, deep) {   // a level that varies another, made one with it, the other read first; as it is where the other cannot be read
+      var of = raw && Levels.variesOf(raw); if (!of || deep > 3) return Promise.resolve(raw);
+      return fetchBlock('cartridge:' + of).then(function (b) { return joined(b || CARTS[of] || null, deep + 1); }).then(function (b) { return b ? Levels.weave(b, raw) : raw; });
+    }
     function load(n, again) {   // resolves true where the level can be played
       if (n === Levels.KEEP) return Promise.resolve(true);
       if (!NAME.test(n || '')) return Promise.resolve(false);
       if (asked[n] && !again) return asked[n];
-      return asked[n] = fetchBlock('cartridge:' + n).then(function (raw) { none[n] = !raw; return take(n, raw); }).then(function (ok) { if (ok) told(); return ok; });
+      return asked[n] = fetchBlock('cartridge:' + n).then(function (raw) { none[n] = !raw; return joined(raw, 0); }).then(function (raw) { return take(n, raw); }).then(function (ok) { if (ok) told(); return ok; });
     }
     function told() { listeners.forEach(function (f) { try { f(); } catch (e) { /* the page's */ } }); }
 
     /* which level: what the address names, else what was last played */
     function pick(n) { if (!known(n)) return false; settings.level = n; save(); if (n !== Levels.KEEP) load(n); told(); return true; }
     function now() { return known(settings.level) ? settings.level : Levels.KEEP; }
-    try { var q = new URLSearchParams(location.search); want = String(q.get('level') || '').toLowerCase(); checking = q.has('check') && NAME.test(want); } catch (e) { want = ''; }
+    try { var q = new URLSearchParams(location.search); want = String(q.get('level') || '').toLowerCase(); checking = q.has('check') && !q.get('with'); if (!NAME.test(want)) want = ''; }   // a friend's link made from a maker's page brings a friend, not a maker
+    catch (e) { want = ''; }
     if (want && known(want)) settings.level = want; else if (NAME.test(want)) load(want).then(function (ok) { if (ok) { pick(want); if (modal === 'title') attract(); } else if (!checking) toast(none[want] ? 'There is no level called ' + want + ' on the beach.' : 'The level ' + want + ' cannot be played as it stands. Its maker can see why at this link with &check after it.'); });
     if (now() !== Levels.KEEP) load(now());
-    fetchBlock('levels:delve').then(function (b) {   // the levels offered besides those built in, a line each
-      if (!b) return; for (var d = 1; d <= 9; d++) { var s = typeof b[d] === 'string' ? b[d] : b[d] && b[d]._, m = /^\s*([a-z][a-z0-9-]{0,17})\s*:/.exec(s || ''); if (m && !known(m[1])) load(m[1]); }
+    fetchBlock('levels:delve').then(function (b) {   // the levels offered besides those built in, a line each, in groups if there are many
+      var left = 24;
+      (function lines(n) { if (!n || typeof n !== 'object') return; for (var d = 1; d <= 9; d++) { var s = typeof n[d] === 'string' ? n[d] : n[d] && n[d]._, m = /^\s*([a-z][a-z0-9-]{0,17})\s*:/.exec(typeof s === 'string' ? s : ''); if (m && !known(m[1]) && left-- > 0) load(m[1]); lines(n[d]); } })(b);
     });
 
-    /* FOR A LEVEL'S MAKER, at ?level=<name>&check: the engine's own report on the cartridge as it stands on the beach at this
-       moment (Levels.report), to copy back to the AI that is making it, and to ask for again after each change */
-    function check(n) {
-      var box = $('#lvlCheck');
-      if (!box) {
-        box = document.createElement('div'); box.id = 'lvlCheck'; box.className = 'box'; box.style.zIndex = 95;
-        box.innerHTML = '<div class="box-in" role="dialog" aria-label="This level, checked" style="width:min(100%,600px);max-height:88vh"><h3></h3><pre tabindex="0" style="margin:0;flex:1 1 auto;overflow:auto;white-space:pre-wrap;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);user-select:text;-webkit-user-select:text"></pre><div class="acts" style="margin:0"><button class="act" data-c="play">Play it</button><button class="act ghost" data-c="copy">Copy this for your AI</button><button class="act ghost" data-c="again">Check again</button></div></div>';
-        document.body.appendChild(box);
-        box.addEventListener('click', function (e) {
-          var b = e.target.closest('[data-c]'), pre = box.querySelector('pre'); if (!b) return; var c = b.getAttribute('data-c');
-          if (c === 'again') check(want);
-          else if (c === 'play') { box.hidden = true; load(want, true).then(function (ok) { if (ok) { pick(want); if (modal === 'title') attract(); } }); }
-          else {
-            var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy this for your AI'; }, 1600); }, mark = function () { var r = document.createRange(), g = getSelection(); r.selectNodeContents(pre); g.removeAllRanges(); g.addRange(r); };
-            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(pre.textContent).then(done, mark); else mark();
-          }
-        });
+    /* FOR A LEVEL'S MAKER. At ?level=<name>&check: the engine's own report on the cartridge as it stands on the beach at this
+       moment (Levels.report), to copy back to the AI that is making it, and to ask for again after each change. At ?check, or
+       from How to play: the same for a level that stands nowhere yet, the words to give one's own AI, and a place to paste what
+       it writes, which then plays on this phone, and with friends by an invite, before it is ever put on the beach */
+    var pasted = {}, FORM = 'https://beach.happyseaurchin.com/.well-known/pscale-beach?block=ways:cartridge';
+    var ASK = 'Make me a new level for the game Delve, as one JSON block. How a level is written stands at ' + FORM + ' (JSON: at every node "_" is its own words and the digits are its parts). Read all of it first, and one of the levels it names, then write mine whole, ready to paste.\n\nMy idea: ';
+    function nameFor(raw) {   // a pasted level's name, from its title; never one of the names that stand
+      var t = String((raw && raw._) || '').split(/\s+[—-]\s+/)[0].toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 18).replace(/-+$/, '') || 'mine';
+      return known(t) && !pasted[t] ? ('my-' + t).slice(0, 18).replace(/-+$/, '') : t;
+    }
+    function lend(n, raw) {   // a level that stands on somebody's phone and not on the beach: pasted here, or learnt from whoever plays it
+      if (!NAME.test(n || '') || (known(n) && !pasted[n])) return false;
+      var ok = take(n, raw); if (ok) { pasted[n] = 1; delete none[n]; asked[n] = Promise.resolve(true); told(); } return ok;
+    }
+    var CK = null;   // the maker's panel, made when first asked for
+    function panel() {
+      if (CK) return CK;
+      var box = document.createElement('div'), words = 'font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);user-select:text;-webkit-user-select:text'; box.id = 'lvlCheck'; box.className = 'box'; box.hidden = true; box.style.zIndex = 95;
+      box.innerHTML = '<div class="box-in" role="dialog" aria-label="A level, checked" style="width:min(100%,600px);max-height:88vh"><h3></h3><pre tabindex="0" style="margin:0;flex:0 1 auto;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;' + words + '"></pre>'
+        + '<textarea aria-label="A level, as your AI wrote it" placeholder="Paste the whole level here" spellcheck="false" autocapitalize="off" autocorrect="off" style="flex:0 1 auto;min-height:150px;resize:vertical;border:1px solid var(--edge);border-radius:10px;background:#14110e;padding:10px;' + words + ';font-size:16px" hidden></textarea>'
+        + '<div class="acts" style="margin:0"><button class="act" data-c="play">Play it</button><button class="act" data-c="read">Check it</button><button class="act ghost" data-c="ask">Copy the words for your AI</button><button class="act ghost" data-c="copy">Copy this for your AI</button><button class="act ghost" data-c="again">Check again</button><button class="act ghost" data-c="paste">Paste a level</button><button class="act ghost" data-c="shut">Close</button></div></div>';
+      document.body.appendChild(box);
+      CK = { box: box, h: box.querySelector('h3'), pre: box.querySelector('pre'), text: box.querySelector('textarea'), name: '', from: '',
+        show: function (mode, playable) { var on = { play: mode === 'said' && playable, read: mode === 'paste', ask: mode === 'paste', copy: mode === 'said', again: mode === 'said' && CK.from === 'beach', paste: mode === 'said', shut: true }; Object.keys(on).forEach(function (k) { box.querySelector('[data-c=' + k + ']').hidden = !on[k]; }); CK.text.hidden = mode !== 'paste'; box.hidden = false; } };
+      function copied(b, words2) {
+        var was2 = b.textContent, done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = was2; }, 1600); }, mark = function () { CK.pre.textContent = words2; var r = document.createRange(), g = getSelection(); r.selectNodeContents(CK.pre); g.removeAllRanges(); g.addRange(r); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(words2).then(done, mark); else mark();
       }
-      var pre2 = box.querySelector('pre'), play = box.querySelector('[data-c=play]'); box.hidden = false; box.querySelector('h3').textContent = 'Checking ' + n + '…'; pre2.textContent = ''; play.hidden = true;
-      return fetchBlock('cartridge:' + n).then(function (raw) {
-        if (!raw) { box.querySelector('h3').textContent = 'No such level yet'; pre2.textContent = 'There is no block called cartridge:' + n + ' on the beach (https://beach.happyseaurchin.com), or it could not be read just now.\n\nHow a level is written stands there at ways:cartridge.'; return; }
-        var L = Levels.read(n, raw), r = Levels.report(L, 16);
-        box.querySelector('h3').textContent = L.title + (r.clean ? ': ready' : r.ok ? ': it plays, with something to put right' : ': not to be played yet'); pre2.textContent = r.lines.join('\n'); play.hidden = !r.ok;
+      box.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-c]'); if (!b) return; var c = b.getAttribute('data-c');
+        if (c === 'shut') box.hidden = true;
+        else if (c === 'again') check(CK.name);
+        else if (c === 'paste') paste();
+        else if (c === 'ask') copied(b, ASK);
+        else if (c === 'copy') copied(b, CK.pre.textContent);
+        else if (c === 'read') readPaste();
+        else if (c === 'play') {
+          var n = CK.name, go = CK.from === 'beach' ? load(n, true) : joined(CK.raw, 0).then(function (raw) { return lend(n, raw); });
+          box.hidden = true; go.then(function (ok) { if (ok) { pick(n); if (modal === 'title') attract(); } });
+        }
+      });
+      return CK;
+    }
+    function said(L, r) { CK.h.textContent = L.title + (r.clean ? ': ready' : r.ok ? ': it plays, with something to put right' : ': not to be played yet'); CK.pre.textContent = r.lines.join('\n'); CK.show('said', r.ok); }
+    function check(n) {   // the one the beach holds at this moment
+      panel(); CK.name = n; CK.from = 'beach'; CK.h.textContent = 'Checking ' + n + '…'; CK.pre.textContent = ''; CK.show('said', false);
+      return fetchBlock('cartridge:' + n).then(function (raw) { return joined(raw, 0); }).then(function (raw) {
+        if (!raw) { CK.h.textContent = 'No such level yet'; CK.pre.textContent = 'There is no block called cartridge:' + n + ' on the beach (https://beach.happyseaurchin.com), or it could not be read just now.\n\nHow a level is written stands there at ways:cartridge.'; return; }
+        var L = Levels.read(n, raw); said(L, Levels.report(L, 16));
       });
     }
-    if (checking) setTimeout(function () { check(want); }, 0);
+    function paste(why) {   // one that stands nowhere yet
+      panel(); CK.h.textContent = 'Make a level'; CK.pre.textContent = why || '1 Copy the words for your AI, give them to it, and say your idea.\n2 Paste the level it writes here, and check it.\n3 Play it, alone or with friends.'; CK.show('paste', false);
+    }
+    function readPaste() {
+      var t = CK.text.value, a = t.indexOf('{'), z = t.lastIndexOf('}'), raw = null, why = '';
+      try { raw = JSON.parse(a >= 0 && z > a ? t.slice(a, z + 1) : t); } catch (e) { why = String((e && e.message) || e); }
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { paste('That is not a whole level yet' + (why ? ' (' + why + ')' : '') + '. It starts with { and ends with }, and everything between belongs to it. Ask your AI for the whole of it as JSON, and paste it again.'); return; }
+      CK.name = nameFor(raw); CK.from = 'paste'; CK.raw = raw; joined(raw, 0).then(function (one) { var L = Levels.read(CK.name, one); said(L, Levels.report(L, 16)); });
+    }
+    if (checking) setTimeout(function () { if (want) check(want); else paste(); }, 0);
+    { var got = $('#help .box-in [data-x]'); if (got) { var mk = document.createElement('button'); mk.type = 'button'; mk.className = 'act ghost'; mk.textContent = 'Make a level of your own'; mk.addEventListener('click', function (e) { e.stopPropagation(); $('#help').hidden = true; paste(); }); got.parentNode.insertBefore(mk, got); } }
 
     /* ---------- one phone: a party goes from level to level together, each level kept as it was left ---------- */
     var kept = {}, gone = [];
@@ -5011,7 +5136,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
     var told2 = {};
     function tips(n) { var L = Levels.LEVELS[n]; if (!L || (told2[n] && Date.now() - told2[n] > 1500)) return []; told2[n] = told2[n] || Date.now(); return L.tips.slice(); }   // a level's own, the first time it is entered
 
-    return { now: now, pick: pick, list: list, known: known, title: title, say: say, load: load, take: take, pass: pass, fresh: fresh, whole: whole, tips: tips, check: check, height: height, on: function (f) { listeners.push(f); }, small: function (n) { return n !== Levels.KEEP && Levels.LEVELS[n] ? 9 : 20; } };
+    return { now: now, pick: pick, list: list, known: known, title: title, say: say, about: about, load: load, take: take, pass: pass, fresh: fresh, whole: whole, tips: tips, check: check, paste: paste, lend: lend, pasted: function (n) { return !!pasted[n]; }, height: height, on: function (f) { listeners.push(f); }, small: function (n) { return n !== Levels.KEEP && Levels.LEVELS[n] ? 9 : 20; } };
   })();
 
   /* ---------- the front: ▲ and ▼ beside the level's name, the level alive behind it ---------- */
@@ -5029,7 +5154,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
     var sub = $('#title .sub'); sub.parentNode.insertBefore(row, sub);
     function draw() {
       var ls = LEVEL.list(), n = LEVEL.now(), i = ls.indexOf(n), b = row.querySelectorAll('button');
-      row.querySelector('b').textContent = LEVEL.title(n); row.querySelector('span').textContent = LEVEL.say(n, 'story');
+      row.querySelector('b').textContent = LEVEL.title(n); row.querySelector('span').textContent = LEVEL.about(n);
       b[0].disabled = i <= 0; b[1].disabled = i >= ls.length - 1; $('#go').textContent = LEVEL.say(n, 'enter');
     }
     row.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var ls = LEVEL.list(), n = ls[ls.indexOf(LEVEL.now()) + +b.getAttribute('data-d')]; if (n) { LEVEL.pick(n); attract(); layout(); } });
@@ -5077,7 +5202,9 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
     var room = function () { return window.beachRoom || null; };
     var ORDER = World.util.ORDER, angDiff = World.util.angDiff;
     var CAP = 12;   // characters in one keep, the only limit (David, 21 Dec 2026: 'at any location, there should be a max of 12')
+    var capOf = function (n) { return Math.min(CAP, Levels.hands(n)); };   // fewer where a level says so: one for one alone, one for a pair (its cartridge's hands)
     var DELAY = 0.08, SLOW_EVERY = 0.25, FRESH_IN = 8000;
+    var DV = function (n) { return n === Levels.KEEP ? 2 : 3; };   // the wire's number: 3 for a level, so a page opened before there were levels leaves it alone; the keep's is as it was
     var KIND = ['fighter', 'rogue', 'mage'], KC = { fighter: 0, rogue: 1, mage: 2 };
     var TINTS = ['#f2c14e', '#4ec5f2', '#f2784e', '#9be36a', '#e26af2', '#4ef2c1', '#f24e8a', '#d8f24e', '#6a8cf2', '#f2a64e', '#b07af2', '#4ef27a'];
     var ORIG = {};
@@ -5204,10 +5331,10 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
     /* everyone seated in turn by id, the same on every phone: on the kind they tapped, else the kind of their turn, and
        anyone past twelve watches (a friends' game by its link can hold more phones than a keep holds characters) */
     function kindGroups(ps) {
-      var sorted = ps.slice().sort(byId), by = {}, w = [], n = 0;
+      var sorted = ps.slice().sort(byId), by = {}, w = [], n = 0, most = capOf(lvNow());
       KIND.forEach(function (k) { by[k] = []; });
       sorted.forEach(function (p, i) {
-        if (n >= CAP) { w.push(p.id); return; }
+        if (n >= most) { w.push(p.id); return; }
         var k = String(p.pick == null ? '' : p.pick);
         if (KIND.indexOf(k) < 0) k = KIND[i % KIND.length];
         by[k].push(p.id); n++;
@@ -5259,13 +5386,13 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
     function setGroup(g) { GROUP = g || ''; try { if (GROUP) localStorage.setItem('delve:group', GROUP + '|' + Date.now()); else localStorage.removeItem('delve:group'); } catch (e) { /* no storage */ } }
     var inWorld = function () { return !!(lobby && lobby.kind() === 'drop'); };
     function togetherToWorld() {   // the group's one ticket asked first, while everyone is here; then one keep with room for them all, the tapper last
-      var h = room(); if (!h || !lobby || !XR || LV) return;
+      var h = room(); if (!h || !lobby || !XR || LV || alone()) return;
       lobby.gate('world', function () {
         var g = lobby.code(); setGroup(g);
         var others = function () { return h.peers().filter(function (p) { return p.status !== 'gone'; }).length; };
         lobby.float('Into the world, all of you…', 3000);
         REG.read().then(function (ls) {
-          var word = XR.word(XR.nearest(ls, others() + 1, CAP, lvOn(lvNow()))), mine = myKind();
+          var word = XR.word(XR.nearest(ls, others() + 1, capOf(lvNow()), lvOn(lvNow()))), mine = myKind();
           if (others()) h.send('dv-world', { g: g, w: word }, {});
           var t0 = Date.now();
           (function go() { if (!others() || Date.now() - t0 > 4000) { goTo(word, { k: mine }); return; } setTimeout(go, 200); })();
@@ -5276,7 +5403,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
     /* ---------- the lobby: online, invite, play ---------- */
     var frontSlot = document.createElement('div'), dropping = false; frontSlot.className = 'dv-front';
     { var tin = $('#title .tin'), picker = $('#picker'); if (tin && picker) tin.insertBefore(frontSlot, picker); }
-    var LVSET = { id: 'level', label: 'Level', choices: LEVEL.list().map(function (n) { return [n, LEVEL.title(n)]; }), def: LEVEL.now(), note: function (v) { return LEVEL.say(v, 'story'); } };
+    var LVSET = { id: 'level', label: 'Level', choices: LEVEL.list().map(function (n) { return [n, LEVEL.title(n)]; }), def: LEVEL.now(), note: function (v) { return LEVEL.known(v) ? LEVEL.about(v) : 'A level this phone is learning…'; }, any: function (v) { return /^[a-z][a-z0-9-]{0,17}$/.test(String(v)); } };
     var LCFG = {
       game: 'delve', title: 'Delve', thing: 'character', play: 'Delve', max: CAP,
       settings: [LVSET],
@@ -5311,7 +5438,19 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
     var lvNow = function () { var n = lobby && lobby.joined() ? lobby.settings().level : LEVEL.now(); return LEVEL.known(n) ? n : LEVEL.now(); };
     function showLevel() {
       if (!lobby || !lobby.joined() || roundOn() || LV) return; var n = lobby.settings().level;
-      if (LEVEL.known(n) && n !== LEVEL.now()) { LEVEL.pick(n); if (modal === 'title') { attract(); layout(); } }
+      if (!LEVEL.known(n)) { learn(n); return; }
+      if (n !== LEVEL.now()) { LEVEL.pick(n); if (modal === 'title') { attract(); layout(); } }
+    }
+    /* a level another phone here has set and this one has never met: read from the beach, or, where it stands on somebody's
+       phone alone, asked of whoever here has it */
+    var LEARN = {};
+    function learn(n) {
+      if (LEVEL.known(n)) return Promise.resolve(true); if (LEARN[n]) return LEARN[n].p;
+      var L = LEARN[n] = { yes: null };
+      return L.p = LEVEL.load(n, true).then(function (ok) {
+        if (ok) return true;
+        return new Promise(function (yes) { var tries = 0; L.yes = function (v) { L.yes = null; yes(v); }; (function ask() { if (!L.yes) return; var h = room(); if (++tries > 25 || !lobby.joined()) { L.yes(false); return; } if (h) h.send('dvcg', { want: n }, {}); setTimeout(ask, 900); })(); });
+      }).then(function (ok) { delete LEARN[n]; if (ok) { showLevel(); lobby.draw(); } return ok; });
     }
     LEVEL.on(function () {
       LEVEL.list().forEach(function (n) { if (!LVSET.choices.some(function (c) { return c[0] === n; })) LVSET.choices.push([n, LEVEL.title(n)]); });
@@ -5330,8 +5469,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
       });
       if (!roster.length) { lobby.float('Nobody here to go down.'); return; }
       var n = Date.now() * 10 + Math.floor(Math.random() * 10), seed = (Math.random() * 2147483647) >>> 0;
-      var lvl = lvNow();
-      LEVEL.load(lvl).then(function () { if (lobby.joined()) h.start({ 'in': 3000, body: { dv: 2, n: n, seed: seed, lvl: lvl, cg: cgOf(lvl), roster: roster, seq: seat, names: names, watch: watch, open: inWorld() ? 1 : 0 } }); });
+      learn(lobby.settings().level).then(function () { return LEVEL.load(lvNow()); }).then(function () { var lvl = lvNow(); if (lobby.joined()) h.start({ 'in': 3000, body: { dv: DV(lvl), n: n, seed: seed, lvl: lvl, cg: cgOf(lvl), roster: roster, seq: seat, names: names, watch: watch, open: inWorld() ? 1 : 0 } }); });
     }
     /* the same words for a level on every phone: a start names the digest of its cartridge; holding another, this phone reads
        the beach again, then asks the host for his, and begins once they agree */
@@ -5348,11 +5486,12 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
     function cartIn(from, b) {   // the host asked for his words of a level, or his words come
       var h = room(); if (!b || !h) return;
       if (b.want) { var L1 = Levels.LEVELS[b.want]; if (L1) h.send('dvcg', { n: b.want, raw: L1.raw }, { to: from }); return; }
+      if (b.raw && LEARN[b.n] && LEARN[b.n].yes) { if (LEVEL.lend(b.n, b.raw)) LEARN[b.n].yes(true); return; }
       if (PREP && b.n === PREP.lvl && b.raw && Levels.digestOf(b.raw) === PREP.cg) { var P0 = PREP; PREP = null; try { Levels.add(b.n, b.raw); } catch (e) { return; } P0.then(); }
     }
     function onStart(x) {
       var b = x && x.body;
-      if (!b || b.dv !== 2 || !lobby.joined()) return;
+      if (!b || (b.dv !== 2 && b.dv !== 3) || !lobby.joined()) return;
       var from = String(x.from);
       if (b.resume) { if (RD && !RD.done && RD.n === b.n && from !== me()) newHost(from, b); return; }   // the keep handed on
       if (b.lv) {   // a keep of the level: this phone's own start, or another's start of the keep it is in
@@ -5622,10 +5761,10 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
        whenever it changes; a character is named in each line, so one who arrives or goes is made or put away */
     var actOf = function (a) { var o = a ? [a.k, r2(a.t), r2(a.dur), a.dir == null ? null : r2(a.dir)] : 0; if (o && a.x != null && a.k !== 'busy') o.push(r2(a.x), r2(a.y)); return o; };   // nothing under way: 0; a throw or a stoop says where it will land
     /* a thing of one level carried into another says what it is, once, for the phones that never saw where it came from */
-    var itemOf = function (it) { var o = [it.id, it.k, it.value || 0, it.burn == null ? null : r1(it.burn), it.fuel == null ? null : r1(it.fuel), it.n == null ? null : it.n], I = DATA.ITEMS[it.k]; if (I && I.of && I.of !== Levels.nameOf(world)) o.push([I.name, I.slots, I.kind, I.heal || 0, I.sta || 0, I.mana || 0]); return o; };
+    var itemOf = function (it) { var o = [it.id, it.k, it.value || 0, it.burn == null ? null : r1(it.burn), it.fuel == null ? null : r1(it.fuel), it.n == null ? null : it.n], I = DATA.ITEMS[it.k]; if (I && I.of && I.of !== Levels.nameOf(world)) o.push([I.name, I.slots, I.kind, I.heal || 0, I.sta || 0, I.mana || 0, I.sick || 0, I.food ? 1 : 0]); return o; };
     function thingIn(a) {   // such a thing met: taken into this phone's table, every number held to sane ends
       var k = String(a && a[1] || ''), d = a && a[6]; if (DATA.ITEMS[k]) return true; if (!Array.isArray(d) || !/^[a-z][a-z0-9-]{0,17}\/[a-z][a-z0-9-]{0,23}$/.test(k)) return false;
-      var kind = ['treasure', 'potion', 'key'].indexOf(d[2]) >= 0 ? d[2] : 'treasure', I = { of: k.split('/')[0], name: String(d[0] || 'Something').slice(0, 32), slots: Math.max(1, Math.min(5, d[1] | 0)), kind: kind }; if (kind === 'potion') { I.heal = Levels.clampN(d[3], 0, 32, 0); I.sta = Levels.clampN(d[4], 0, 100, 0); I.mana = Levels.clampN(d[5], 0, 12, 0); I.says = 'from ' + LEVEL.title(I.of); }
+      var kind = ['treasure', 'potion', 'key'].indexOf(d[2]) >= 0 ? d[2] : 'treasure', I = { of: k.split('/')[0], name: String(d[0] || 'Something').slice(0, 32), slots: Math.max(1, Math.min(5, d[1] | 0)), kind: kind }; if (kind === 'potion') { I.heal = Levels.clampN(d[3], 0, 32, 0); I.sta = Levels.clampN(d[4], 0, 100, 0); I.mana = Levels.clampN(d[5], 0, 12, 0); I.sick = Levels.clampN(d[6], 0, 30, 0); if (d[7]) I.food = 1; I.says = 'from ' + LEVEL.title(I.of); }
       DATA.ITEMS[k] = I; return true;
     }
     var HURL = Levels.SHOTS, seenFoe = function (f) { return !f.dead && !f.ai.far && (f.ai.s !== 'sleep' || !!f.woke); };   // one that woke and lay down again is still told of
@@ -5683,7 +5822,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
       if (RD.keepDone) return;   // a fresh keep is a moment away, and takes everyone here
       if (!inRound(pid)) {
         RD.names[pid] = (lobby && lobby.nameOf(pid)) || 'A friend';
-        if (present() < CAP) {
+        if (present() < capOf(Levels.nameOf(world))) {
           var k = kindFor(pid), e = ['c' + (++RD.seq), pid, k, RD.seq - 1, 0];
           RD.roster.push(e); addChar(world, e);
           world.msg(RD.names[pid] + ' comes down the stair, a ' + heroName(k).toLowerCase() + '.');
@@ -5850,7 +5989,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
       if (m.kind === 'dvdone') { if (RD && !RD.isHost && !RD.done && from === RD.host && b && b.n === RD.n) doneHere(); return; }
       if (m.kind === 'dvhostbye') { if (RD && !RD.isHost && !RD.done && from === RD.host && b && b.n === RD.n) hostGone(from); return; }
       if (m.kind === 'late') {
-        if (!b || !b.b || b.b.dv !== 2 || (RD && !RD.done && !RD.keepDone)) return;
+        if (!b || !b.b || (b.b.dv !== 2 && b.b.dv !== 3) || (RD && !RD.done && !RD.keepDone)) return;
         if (b.b.lv ? !(LV && LV.word === b.b.lv && LV.phase !== 'in') : !!LV) return;   // a keep of the level only on the way into it
         var bb = b.b; levelReady(bb, from, function () { if (RD && !RD.done && RD.n >= bb.n) return; begin(bb, String(bb.host || from), Date.now(), 'late'); }); return;
       }
@@ -6075,7 +6214,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
       n: { name: 'north', cut: [[34, 1, '/'], [34, 0, '.']], at: [34.5, 2.5], face: Math.PI / 2 },
       s: { name: 'south', cut: [[19, 34, '/'], [19, 35, '.']], at: [19.5, 33.5], face: -Math.PI / 2 }
     };
-    var KEEP0 = DATA.DUNGEONS.keep, LV_SAVE = 60000, LV_START = 2400, LV_WAIT = 6000, LV_HELD = 10000, LV_GIVEUP = 20000;
+    var KEEP0 = DATA.DUNGEONS.keep, LV_SAVE = 60000, LV_START = 2400, LV_WAIT = 6000, LV_HELD = 10000, LV_NEAR = 18000;
     var inLevel = function () { return !!(RD && !RD.done && RD.lv); };
     var onOf = function (word) { var p = XR && XR.place(word); return (p && p.on) || Levels.KEEP; }, lvOn = function (n) { return n === Levels.KEEP ? '' : n; };   // which level a place stands on, and how a place says it
     var doorsOf = function (w) { return (w && w.dz.doors) || DOORS; }, backBy = function (d) { return d === 'up' ? 'down' : d === 'down' ? 'up' : XR.opp(d); };
@@ -6178,7 +6317,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
         var h = w.hero(e[0]); if (!h || !w.standing(h)) return;
         var d = atDoor(w, h); if (!d) return;
         var to = XR.word(XR.step(XR.place(RD.lv), d)), l = REG ? REG.lines().filter(function (x) { return x.word === to; })[0] : null;
-        if (l && l.players >= CAP) { barred(h, d); return; }
+        if (l && l.players >= capOf(Levels.nameOf(w))) { barred(h, d); return; }
         through(e, h, d, to);
       });
     }
@@ -6214,11 +6353,12 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
         if (!ok || !RD || RD.done || world !== w || !RD.isHost || !w.standing(h)) { if (!ok) say1('The way there is blocked just now.'); return; }
         if (RD.lv) {
           var word = XR.word(XR.floor(XR.place(RD.lv), lvOn(to))), l = REG ? REG.lines().filter(function (x) { return x.word === word; })[0] : null;
-          if (l && l.players >= CAP) { say1('The way is blocked from the other side: too many there just now.'); return; }
+          if (l && l.players >= capOf(to)) { say1('The way is blocked from the other side: too many there just now.'); return; }
           through(e, h, end, word); return;
         }
         var up = RD.roster.filter(function (x) { var o = w.hero(x[0]); return !x[4] && !RD.ended[x[0]] && o && w.standing(o); }), off = up.filter(function (x) { return !nearStair(w, w.hero(x[0]), end); });
         if (off.length) { w.msg(nameOfP(pid) + ' is at the stair ' + end + ': everyone who is standing gathers there to go on together.'); return; }
+        if (up.length > capOf(to)) { say1((capOf(to) === 1 ? 'Only one' : 'No more than ' + capOf(to)) + ' may go there together.'); return; }
         hostPass(to, end, up);
       });
     }
@@ -6228,7 +6368,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
       RD.roster.forEach(function (x) { var o = w.hero(x[0]); if (!x[4] && !RD.ended[x[0]] && o && !o.dead && up.indexOf(x) < 0) endFor(x[0], false); });   // whoever lies fallen is left there
       up.forEach(function (x) { cr[x[0]] = Object.assign(carryOf(w.hero(x[0])), { from: end === 'down' ? 'up' : 'down' }); });
       var had = kept[to] && kept[to].cg === cgOf(to) ? kept[to] : null;
-      h.start({ 'in': 0, body: { dv: 2, n: Math.max(Date.now() * 10, RD.n + 1), pass: end, seed: had ? had.seed : (Math.random() * 2147483647) >>> 0, st: had ? had.st : null, lvl: to, cg: cgOf(to), sky: Math.round((w.sky0 || 0) + w.t), kept: kept,
+      h.start({ 'in': 0, body: { dv: DV(to), n: Math.max(Date.now() * 10, RD.n + 1), pass: end, seed: had ? had.seed : (Math.random() * 2147483647) >>> 0, st: had ? had.st : null, lvl: to, cg: cgOf(to), sky: Math.round((w.sky0 || 0) + w.t), kept: kept,
         roster: RD.roster, seq: RD.seq, names: RD.names, watch: RD.watch, ended: Object.keys(RD.ended), cr: cr, open: 0 } });
     }
 
@@ -6240,11 +6380,14 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
       LV = { word: to, place: XR.place(to), carry: c || null, prev: prev, phase: 'moving', at: Date.now(), joined: 0, asked: 0, tipped: !!(LV && LV.tipped) };
       $('#end').hidden = true;
       flash('<small>' + esc((c && c.from === 'up' ? 'Down the stair, into ' : c && c.from === 'down' ? 'Up the stair, to ' : c && c.from ? 'On, into ' : 'Down into ') + placeWords(to).toLowerCase() + '…') + '</small>');
-      XR.hand(lobby, to).then(function (ok) {
-        if (!LV || LV.word !== to) return;
-        if (!ok) { LV = null; flash(''); outOfWorld('The keep could not be reached just now: try again.'); return; }
-        LV.phase = 'arriving'; LV.joined = Date.now();
-      });
+      (function reach(n) {
+        XR.hand(lobby, to).then(function (ok) {
+          if (!LV || LV.word !== to || LV.phase !== 'moving') return;
+          if (ok) { LV.phase = 'arriving'; LV.joined = Date.now(); return; }
+          if (n < 5) { setTimeout(function () { if (LV && LV.word === to && LV.phase === 'moving') reach(n + 1); }, 900 * n); return; }   // a line lost for a moment is no reason to lose a character and all it carries (24 Dec 2026)
+          LV = null; flash(''); outOfWorld('The way on could not be reached just now: try again.');
+        });
+      })(1);
     }
     function lvArrive() {   // a host's word heard: in with this character; nobody here: start the keep
       if (!LV || LV.phase !== 'arriving' || !lobby.joined()) return;
@@ -6255,7 +6398,8 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
         return;
       }
       var held = REG && REG.lines().some(function (x) { return x.word === LV.word && x.players > 0 && x.age < 20000; });   // the register, read as this phone set off, says someone is there now: on a slow line they take a while to be heard, and two of one place is worse than a wait
-      if (t > (held ? LV_HELD : ps.length ? LV_WAIT : LV_START)) { LV.phase = 'starting'; startKeep(); return; }
+      var near = held && ps.some(function (p) { return p.status === 'introduced' || p.status === 'connecting'; });   // and this phone is even now being joined to one of them
+      if (t > (near ? LV_NEAR : held ? LV_HELD : ps.length ? LV_WAIT : LV_START)) { LV.phase = 'starting'; startKeep(); return; }
     }
     function startKeep() {   // the first here: the keep from where it was left, and this character in it
       var w0 = LV.word, c = LV.carry || { k: KIND[0] }, h = room();
@@ -6266,7 +6410,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
         names[mid] = lobby.name();
         var n = Date.now() * 10 + Math.floor(Math.random() * 10), seed = (Math.random() * 2147483647) >>> 0;
         var on = onOf(w0), S9 = (Levels.LEVELS[on] || {}).sky, T9 = S9 ? S9.day + S9.dusk + S9.night + S9.dawn : 1;   // one hour for everyone in the world, by the beach's clock
-        h.start({ 'in': 0, body: { dv: 2, n: n, seed: seed, lv: w0, lvl: on, cg: cgOf(on), sky: S9 ? Math.round(XR.now() / 1000) % T9 : 0, st: st || null, roster: [['c1', mid, k, 0, 0]], seq: 1, names: names, watch: [], cr: { c1: c } } });
+        h.start({ 'in': 0, body: { dv: DV(on), n: n, seed: seed, lv: w0, lvl: on, cg: cgOf(on), sky: S9 ? Math.round(XR.now() / 1000) % T9 : 0, st: st || null, roster: [['c1', mid, k, 0, 0]], seq: 1, names: names, watch: [], cr: { c1: c } } });
       });
     }
     function yieldTo(from, n) {   // two keeps of one place met in one room: the later goes into the earlier, its character as it stands
@@ -6286,7 +6430,7 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
         if (e0) e0[4] = 1;   // one who climbed out or fell comes down again, a new character
         RD.names[pid] = self ? lobby.name() : (lobby && lobby.nameOf(pid)) || RD.names[pid] || 'A friend';
         RD.watch = RD.watch.filter(function (x) { return x !== pid; });
-        if (present() >= CAP) { if (c && c.from && !self) { tell(pid, 'dvfull', {}); return; } RD.watch.push(pid); }
+        if (present() >= capOf(Levels.nameOf(world))) { if (c && c.from && !self) { tell(pid, 'dvfull', {}); return; } RD.watch.push(pid); }
         else {
           var k = c ? c.k : kindFor(pid), e = ['c' + (++RD.seq), pid, k, RD.seq - 1, 0], hh;
           RD.roster.push(e); hh = addChar(world, e);
@@ -6333,12 +6477,14 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
       kindPick.hidden = false;
       kindPick.onclick = function (ev) { var b = ev.target.closest && ev.target.closest('button'); if (!b) return; kindPick.hidden = true; var k = b.getAttribute('data-k'); if (k) go(k); else (cancel || outOfWorld)(''); };
     }
+    function alone() { if (!LEVEL.pasted(lvNow())) return false; lobby.float('This level stands on this phone alone: put on the beach, it has a world too (ways:cartridge 1.3).', 5000); return true; }   // a pasted level plays here and with friends, who have its words from this phone; a world needs them where anyone can read them
     function toWorld() {
       if (!XR) { lobby.float('The world can’t be reached from here just now.'); return; }
+      if (alone()) return;
       lobby.gate('join', function () {
         pickKind(function (k) {
           lobby.float('Finding a place…', 2500); var on = lvNow();
-          Promise.all([REG.read(), LEVEL.load(on)]).then(function (r) { goTo(XR.word(XR.nearest(r[0], 1, CAP, lvOn(on))), { k: k }); });
+          Promise.all([REG.read(), LEVEL.load(on)]).then(function (r) { goTo(XR.word(XR.nearest(r[0], 1, capOf(on), lvOn(on))), { k: k }); });
         });
       }, function () {});
     }

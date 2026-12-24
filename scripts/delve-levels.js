@@ -94,23 +94,35 @@ var Levels = (function (D, World) {
   var PLANS = ['beast', 'bird', 'bat', 'man', 'crab', 'eel', 'leech', 'wisp', 'giant', 'toadstool', 'spider', 'blob'];
   var WAYS = { comes: 'comes', swarms: 'swarms', packs: 'packs', charges: 'charges', shoots: 'shoots', swims: 'swims', flies: 'flies', drifts: 'drifts', sidles: 'sidles' };
   var SHOTS = ['stone', 'bolt', 'globe', 'web', 'spit', 'boulder', 'ember'];
+  /* every other word a cartridge may use, so one the engine does not know is named to its maker, never passed over */
+  var KNOWN = {
+    land: { wilds: 'wood tor bog bracken gorse stream mere walls boulders', halls: 'dry torches deep shallow floor down', caves: 'open water growth mire stalks pillars glows down', drawn: '' },
+    where: 'open wood cover bog shallows water deep drowned track rock floor',
+    wears: { beast: 'brush mane tusks', man: 'hood helm crown mitre cloak robe rags shield axe mace spade blade staff bell sling', eel: 'long', giant: 'moss' },
+    said: 'hello enter story place home out lost where dusk night dawn day wheel slips drains deep',
+    sound: 'swing whiff hit hurt bones clang parry shield bow thud missile fizz ward evade door chest rummage pick drop drink squeak squeal rattle collapse roar thump light douse out secret grapple bash crash unlock locked fall tick pin strain snap step howl whine snort hiss caw chatter shout grunt moan chime rumble rubble splash wade squelch gurgle clack crack murmur globe sling bell bellfall wheel clank portcullis sluice'
+  };
+  var knows = function (list, w) { return (' ' + list + ' ').indexOf(' ' + w + ' ') >= 0; };
+
+  function fit(s, n, F, at) { s = String(s || ''); if (s.length > n) F.push(at + ' is longer than ' + n + ' letters, and is cut there'); return s.slice(0, n); }
 
   /* a creature: what it is called, the way it comes at you, its numbers, what is particular to it, where it lives, its look */
   function creatureOf(l, F) {
     var K = { name: '', hp: 12, r: 0.3, speed: 2.4, turn: 6, sight: 8, smell: 0, way: 'comes', tr: {}, look: { plan: 'man', c: ['#8a8272', '#4b463c', '#ff5a3a'], x: {} }, lives: [], loot: [], snd: {}, blood: '',
       atk: { dmg: [2, 4], reach: 0.55, arc: 1.5, wind: 0.5, rec: 0.9, kb: 0.12 } };
     partsOf(l.words).forEach(function (p, i) {
-      if (!i) { K.name = p.slice(0, 32); return; }
+      if (!i) { K.name = fit(p, 32, F, l.at + ' ' + l.key + ': its name'); return; }
       var w = p.split(/\s+/), k = w[0].toLowerCase(), a = w.slice(1), rest = a.join(' '), n = parseFloat(a[0]);
       if (WAYS[k]) {
         K.way = WAYS[k];
         if (k === 'charges') K.charge = { dmg: RANGE(a[0], 0, 30, [6, 10]), len: 7.5, speed: 8.2, wind: 0.8 };
+        if (k === 'shoots' && SHOTS.indexOf(a[0]) < 0) F.push(l.at + ' ' + l.key + ': shoots ' + (a[0] || 'nothing') + ' (one of ' + SHOTS.join(', ') + ')');
         if (k === 'shoots') { K.shot = { k: SHOTS.indexOf(a[0]) >= 0 ? a[0] : 'stone', dmg: RANGE(a[1], 0, 30, [2, 4]), range: 7, every: 2.4, speed: a[0] === 'globe' ? 5.4 : a[0] === 'bolt' ? 12 : a[0] === 'spit' ? 7 : 9.5, wind: 0.7 }; }
         return;
       }
       switch (k) {
         case 'hp': K.hp = Math.round(clampN(n, 1, 400, 12)); break;
-        case 'speed': K.speed = clampN(n, 0.3, 6, 2.4); break;
+        case 'speed': K.speed = clampN(n, 0, 6, 2.4); break;   // 0: rooted, whatever strikes it
         case 'turn': K.turn = clampN(n, 0.5, 14, 6); break;
         case 'sight': K.sight = clampN(n, 0, 14, 8); break;
         case 'smell': K.smell = clampN(n, 0, 8, 0); break;
@@ -147,11 +159,11 @@ var Levels = (function (D, World) {
         case 'day': K.tr.only = 'day'; break;
         case 'home': K.tr.home = /bog/.test(rest) ? 'bog' : 'wet'; break;
         case 'glows': K.tr.glows = { c: HEX.test(a[0] || '') ? a[0] : '#8fe8d0', R: clampN(a[1], 1, 6, 3) }; break;
-        case 'says': K.tr.says = rest.slice(0, 48); break;
+        case 'says': K.tr.says = fit(rest, 48, F, l.at + ' ' + l.key + ': what it says'); break;
         case 'carries': K.loot = rest.split(/\s*,\s*/).filter(Boolean).slice(0, 4); break;
-        case 'lives': { var m = /^(.*?)(?:\s+(\d+)(?:\s*x\s*(\d+))?)?$/.exec(rest); K.lives.push({ where: (m[1] || 'open').trim() || 'open', n: Math.round(clampN(m[2], 1, 12, 1)), of: Math.round(clampN(m[3], 1, 8, 1)) }); break; }
-        case 'look': { if (PLANS.indexOf(a[0]) >= 0) K.look.plan = a[0]; else F.push(l.at + ' ' + l.key + ': no body plan ' + a[0] + ' (' + PLANS.join(', ') + ')'); var c = a.filter(function (x) { return HEX.test(x); }); c.forEach(function (x, j) { if (j < 4) K.look.c[j] = x; }); a.slice(1).forEach(function (x) { if (!HEX.test(x)) K.look.x[x.toLowerCase()] = 1; }); break; }
-        case 'sound': K.snd = { wake: a[0] || '', die: a[1] || '' }; break;
+        case 'lives': { var m = /^(.*?)(?:\s+(\d+)(?:\s*x\s*(\d+))?)?$/.exec(rest); K.lives.push({ where: (m[1] || 'open').trim() || 'open', n: Math.round(clampN(m[2], 1, 12, 1)), of: Math.round(clampN(m[3], 1, 8, 1)) }); if (!knows(KNOWN.where, m[1]) && !/^near /.test(m[1] || '')) F.push(l.at + ' ' + l.key + ': lives ' + (m[1] || 'nowhere') + ' (one of ' + KNOWN.where.replace(/ /g, ', ') + ', or near and a piece)'); break; }
+        case 'look': { if (PLANS.indexOf(a[0]) >= 0) K.look.plan = a[0]; else F.push(l.at + ' ' + l.key + ': no body plan ' + a[0] + ' (' + PLANS.join(', ') + ')'); var c = a.filter(function (x) { return HEX.test(x); }); c.forEach(function (x, j) { if (j < 4) K.look.c[j] = x; }); a.slice(1).forEach(function (x) { if (HEX.test(x)) return; x = x.toLowerCase(); K.look.x[x] = 1; var W = KNOWN.wears[K.look.plan] || ''; if (!knows(W, x)) F.push(l.at + ' ' + l.key + ': a ' + K.look.plan + ' has no ' + x + (W ? ' (' + W.replace(/ /g, ', ') + ')' : ' to wear, only its colours')); }); break; }
+        case 'sound': K.snd = { wake: a[0] || '', die: a[1] || '' }; a.slice(0, 2).forEach(function (x) { if (!knows(KNOWN.sound, x)) F.push(l.at + ' ' + l.key + ': no sound called ' + x + ' (' + KNOWN.sound.replace(/ /g, ', ') + ')'); }); break;
         case 'blood': K.blood = HEX.test(a[0] || '') ? a[0] : ''; break;
         default: F.push(l.at + ' ' + l.key + ': ' + k + ' is no word the engine knows of a creature');
       }
@@ -164,21 +176,23 @@ var Levels = (function (D, World) {
 
   /* a thing: a treasure and its worth, a draught and what it does, a key */
   function thingOf(l, F) {
-    var I = { name: '', slots: 1, kind: 'treasure', value: 10 };
+    var I = { name: '', slots: 1, kind: 'treasure', value: 10 }, worth = 0;
     partsOf(l.words).forEach(function (p, i) {
-      if (!i) { I.name = p.slice(0, 32); return; }
+      if (!i) { I.name = fit(p, 32, F, l.at + ' ' + l.key + ': its name'); return; }
       var w = p.split(/\s+/), k = w[0].toLowerCase(), n = parseFloat(w[1]);
-      if (k === 'treasure') { I.kind = 'treasure'; I.value = Math.round(clampN(n, 1, 1000, 10)); }
+      if (k === 'treasure') worth = Math.round(clampN(n, 1, 1000, 10));
       else if (k === 'takes') I.slots = Math.round(clampN(n, 1, 5, 1));
       else if (k === 'heals') { I.kind = 'potion'; I.heal = Math.round(clampN(n, 1, 32, 8)); }
       else if (k === 'mana') { I.kind = 'potion'; I.mana = Math.round(clampN(n, 1, 12, 6)); }
       else if (k === 'stamina') { I.kind = 'potion'; I.sta = Math.round(clampN(n, 1, 100, 50)); }
+      else if (k === 'sickens') { I.kind = 'potion'; I.sick = Math.round(clampN(n, 1, 30, 4)); }
+      else if (k === 'food') { I.kind = 'potion'; I.food = 1; }
       else if (k === 'key') I.kind = 'key';
-      else if (k === 'says') I.says = w.slice(1).join(' ').slice(0, 40);
+      else if (k === 'says') I.says = fit(w.slice(1).join(' '), 60, F, l.at + ' ' + l.key + ': what it says');
       else F.push(l.at + ' ' + l.key + ': ' + k + ' is no word the engine knows of a thing');
     });
-    if (I.kind !== 'treasure') delete I.value;
-    if (I.kind === 'potion' && !I.says) I.says = [I.heal ? 'heals' : '', I.sta ? 'wakes the limbs' : '', I.mana ? 'restores the mage' : ''].filter(Boolean).join(', ');
+    if (I.kind === 'treasure') I.value = worth || I.value; else if (worth) I.value = worth; else delete I.value;   // a truffle may be eaten, or carried home
+    if (I.kind === 'potion' && !I.says) I.says = [I.heal ? 'heals' : '', I.sta ? 'wakes the limbs' : '', I.mana ? 'restores the mage' : ''].filter(Boolean).join(', ') || (I.food ? 'something to eat' : 'something to drink');
     if (!I.name) I.name = l.key;
     return I;
   }
@@ -209,12 +223,38 @@ var Levels = (function (D, World) {
     (function walk(n) { if (n && typeof n === 'object') { out += '{'; Object.keys(n).sort().forEach(function (k) { out += k + ':'; walk(n[k]); out += ','; }); out += '}'; } else out += String(n); })(raw);
     return hashOf(out).toString(36) + hashOf(out.length + '|' + out).toString(36);
   }
+  /* A LEVEL THAT VARIES ANOTHER ('varies: moor' in its place) says only what differs. David at spine:delve-world 1.11111: 'people
+     could build on other people's themes'. A line named as one of the other's changes what it says and keeps the rest ('wolf: Snow
+     wolf · hp 14'), 'no wary' takes a word out of it and 'wolf: none' takes the whole line out; a place drawn by hand, a word said,
+     and its lots or tips once it has any, stand in place of the other's. What comes of the two is one whole cartridge, so all that
+     follows, its digest and the words one phone gives another, knows nothing of there having been two */
+  function variesOf(raw) { var v = linesOf(raw && raw[1], '1.').filter(function (l) { return l.key === 'varies'; })[0], m = v && /^[a-z][a-z0-9-]{0,17}$/.exec(v.words); return m ? m[0] : ''; }
+  function weave(base, raw) {
+    var out = { _: raw._ || base._ }, first = function (p) { return p.split(/\s+/)[0].toLowerCase(); }, maker = function (n) { var l = linesOf(n[1], '').filter(function (x) { return x.key === 'made'; })[0]; return l ? first(l.words) : ''; }, other = maker(raw) && maker(raw) !== maker(base);
+    function into(theirs, own, named) {
+      var a = partsOf(theirs.words), b = partsOf(own.words), n = named ? 1 : 0, say = {}, gone = {}, way = false;
+      b.slice(n).forEach(function (p) { var k = first(p); if (k === 'no') { gone[first(p.slice(3))] = 1; return; } say[k] = 1; if (WAYS[k]) way = true; });
+      return (n ? [b[0] || a[0]] : []).concat(a.slice(n).filter(function (p) { var k = first(p); return !say[k] && !gone[k] && !(way && WAYS[k]); }), b.slice(n).filter(function (p) { return first(p) !== 'no'; })).join(' · ');
+    }
+    for (var d = 1; d <= 6; d++) {
+      var own = linesOf(raw[d], ''), theirs = linesOf(base[d], ''), mine = {}, had = {}, lines = [], text = function (l, words) { return l.key + ': ' + words + (l.rows.length ? '\n' + l.rows.join('\n') : ''); };
+      own.forEach(function (l) { mine[l.key] = 1; }); theirs.forEach(function (l) { had[l.key] = l; });
+      theirs.forEach(function (l) { if (!mine[l.key] && l.key !== 'varied' && !(other && d === 1 && (l.key === 'land' || l.key === 'works')) && !(d === 1 && l.key === 'stands')) lines.push(text(l, l.words)); });
+      own.forEach(function (l) {
+        if (d > 1 && l.words === 'none') return; if (d === 1 && l.key === 'varies') { lines.push('varied: ' + l.words); return; }
+        var t = had[l.key], mix2 = t && ((d === 1 && (l.key === 'look' || l.key === 'sky' || (l.key === 'land' && !other)) && !/^none/.test(l.words) && !/^none/.test(t.words)) || d === 2 || d === 3); lines.push(text(l, mix2 ? into(t, l, d > 1) : l.words));
+      });
+      var node = {}, i; if (lines.length <= 9) lines.forEach(function (x, k) { node[k + 1] = x; }); else for (i = 0; i < lines.length && i < 81; i++) { var g = 1 + ((i / 9) | 0); (node[g] || (node[g] = { _: '' }))[1 + i % 9] = lines[i]; }
+      out[d] = node;
+    }
+    return out;
+  }
   function read(name, raw) {
     var F = [], L = { name: name, raw: raw, digest: digestOf(raw), title: name, story: '', faults: F, stands: null, made: { maker: 'wilds', W: 56, H: 42 }, land: {}, sky: null, look: Object.assign({}, LOOK0), hands: [1, 12],
       kinds: {}, things: {}, hard: [], plain: [], pieces: [], words: {}, tips: [], works: {} };
     if (!raw || typeof raw !== 'object') { F.push('no cartridge here'); return L; }
     var v = typeof raw._ === 'string' ? raw._ : '', dash = v.search(/\s+[—-]\s+/);
-    L.title = (dash > 0 ? v.slice(0, dash) : name).trim().slice(0, 40); L.story = (dash > 0 ? v.slice(dash).replace(/^\s*[—-]\s*/, '') : v).trim().slice(0, 400);
+    L.varies = ''; L.title = (dash > 0 ? v.slice(0, dash) : name).trim().slice(0, 40); L.story = (dash > 0 ? v.slice(dash).replace(/^\s*[—-]\s*/, '') : v).trim().slice(0, 400);
     if (L.title === L.title.toUpperCase()) L.title = L.title.toLowerCase().replace(/(^|\s)([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); });
     linesOf(raw[1], '1.').forEach(function (l) {
       var w = l.words.split(/\s+/);
@@ -223,9 +263,13 @@ var Levels = (function (D, World) {
       else if (l.key === 'land' || l.key === 'works') partsOf(l.words).forEach(function (p) { var q = p.split(/\s+/); L[l.key][q[0].toLowerCase()] = q.length > 1 ? (isFinite(+q[1]) ? clampN(q[1], 0, 99, 0) : q.slice(1).join(' ')) : 1; if (l.key === 'works') L.works[q[0].toLowerCase()] = q.slice(1).map(function (z) { return isFinite(+z) ? +z : z; }); });
       else if (l.key === 'sky') { if (/^none/.test(l.words)) L.sky = null; else { L.sky = { day: 200, dusk: 45, night: 160, dawn: 45 }; partsOf(l.words).forEach(function (p) { var q = p.split(/\s+/); if (L.sky[q[0]] != null) L.sky[q[0]] = clampN(q[1], 0, 3600, L.sky[q[0]]); }); if (!(L.sky.day + L.sky.dusk + L.sky.night + L.sky.dawn > 0)) L.sky = { day: 200, dusk: 0, night: 0, dawn: 0 }; } }
       else if (l.key === 'look') partsOf(l.words).forEach(function (p) { var q = p.split(/\s+/); if (HEX.test(q[1] || '') && LOOK0[q[0]] != null) L.look[q[0]] = q[1]; else F.push(l.at + ' look: ' + p + ' (one of ' + Object.keys(LOOK0).join(', ') + ', and a colour #rrggbb)'); });
+      else if (l.key === 'varied') L.varies = l.words;
+      else if (l.key === 'varies') F.push(l.at + ' varies: the level called ' + l.words + ' could not be read, so only what differs from it stands here');
       else if (l.key === 'hands') { var h = RANGE(l.words, 1, 12, [1, 12]); L.hands = [Math.round(h[0]), Math.round(h[1])]; }
-      else F.push(l.at + ' ' + l.key + ': the place says stands, made, land, works, sky, look and hands');
+      else F.push(l.at + ' ' + l.key + ': the place says stands, made, land, works, sky, look, hands and varies');
     });
+    Object.keys(L.land).forEach(function (k) { if (!knows(KNOWN.land[L.made.maker], k)) F.push('1 land: ' + k + ' is no word of the ' + L.made.maker + (KNOWN.land[L.made.maker] ? ' (' + KNOWN.land[L.made.maker].replace(/ /g, ', ') + ')' : ', whose land is the map itself')); });
+    Object.keys(L.works).forEach(function (k) { if (k !== 'sluice') F.push('1 works: ' + k + ' (the one the engine has is sluice, its wheels and its seconds: sluice 2 75)'); else if (L.made.maker !== 'halls') F.push('1 works: a sluice wants halls'); });
     linesOf(raw[2], '2.').forEach(function (l) { L.kinds[l.key.replace(/\s+/g, '-')] = creatureOf(l, F); });
     linesOf(raw[3], '3.').forEach(function (l) { L.things[l.key.replace(/\s+/g, '-')] = thingOf(l, F); });
     var spec = function (s, at) {   // 'torc', 'silver:20', or one of keel's own things ('torch', 'draught')
@@ -240,10 +284,13 @@ var Levels = (function (D, World) {
     });
     Object.keys(L.kinds).forEach(function (k) { var K = L.kinds[k]; K.loot = K.loot.map(function (s) { return spec(s, '2 ' + k + ' carries'); }).filter(Boolean); });
     linesOf(raw[5], '5.').forEach(function (l) { var P = pieceOf(l, F); if (P) L.pieces.push(P); });
-    L.pieces.forEach(function (P) { Object.keys(P.marks).forEach(function (c) { var m = P.marks[c]; if (LOOKS.indexOf(m.what) < 0 && m.what !== 'fire' && m.what !== 'glow' && !L.kinds[m.what] && !D.FOES[m.what]) { F.push('5 ' + P.name + ': ' + c + ' is a ' + m.what + ', which no line of 2 names'); delete P.marks[c]; } }); });
-    linesOf(raw[6], '6.').forEach(function (l) { if (l.key === 'tip') L.tips.push(l.words.slice(0, 160)); else L.words[l.key] = l.words.slice(0, 200); });
+    L.pieces.forEach(function (P) { Object.keys(P.marks).forEach(function (c) { var m = P.marks[c], own1 = /^with\s+(.+)$/.exec(m.rest); if (own1 && LOOKS.indexOf(m.what) >= 0) m.items = own1[1].split(/\s*,\s*/).filter(Boolean).slice(0, 6).map(function (x) { return spec(x, '5 ' + P.name + ' ' + c); }).filter(Boolean); });   // a table laid with what its maker says
+      Object.keys(P.marks).forEach(function (c) { var m = P.marks[c]; if (LOOKS.indexOf(m.what) < 0 && m.what !== 'fire' && m.what !== 'glow' && !L.kinds[m.what] && !D.FOES[m.what]) { F.push('5 ' + P.name + ': ' + c + ' is ' + m.what + ', which no line of 2 names, so the place stands empty'); P.marks[c] = { what: 'nothing', rest: '' }; } }); });
+    Object.keys(L.kinds).forEach(function (k) { L.kinds[k].lives.forEach(function (v) { var m = /^near\s+(.+)$/.exec(v.where); if (m && m[1] !== 'home' && !L.pieces.some(function (P) { return P.name === m[1]; })) F.push('2 ' + k + ': lives near ' + m[1] + ', and no piece at 5 is called that'); }); });
+    linesOf(raw[6], '6.').forEach(function (l) { if (l.key === 'tip') L.tips.push(fit(l.words, 160, F, l.at + ' tip')); else { L.words[l.key] = fit(l.words, 200, F, l.at + ' ' + l.key); if (!knows(KNOWN.said, l.key)) F.push(l.at + ' ' + l.key + ': said nowhere (the words are ' + KNOWN.said.replace(/ /g, ', ') + ', and tip)'); } });
     if (!Object.keys(L.kinds).length && !L.pieces.length) F.push('no creatures at 2 and no pieces at 5');
     if (L.made.maker === 'drawn' && !L.pieces.some(function (p) { return p.name === 'map'; })) F.push('made: drawn asks a piece called map at 5');
+    if (L.varies) L.faults = F = F.map(function (f) { return f.replace(/^(\d)\.\d+ /, '$1 '); });   // two levels made one: a line is found by its name, its number is neither's
     return L;
   }
   /* a level taken into the engine: its creatures and things known under its own name, so two levels never share one by chance */
@@ -253,6 +300,9 @@ var Levels = (function (D, World) {
     LEVELS[L.name] = L;
     return L;
   }
+  /* how many may be in one place of a level: a level for one, for a pair, for a crowd; twelve where it does not say, and never more */
+  function hands(name) { var L = LEVELS[name]; return L ? L.hands[1] : 12; }
+  function handsSaid(name) { var h = (LEVELS[name] || {}).hands; return !h || (h[0] === 1 && h[1] === 12) ? '' : h[1] === 1 ? 'For one alone.' : h[0] === h[1] ? 'For ' + h[1] + ' together.' : h[0] === 1 ? 'For up to ' + h[1] + '.' : 'For ' + h[0] + ' to ' + h[1] + ' together.'; }
   function add(name, raw) { var L = read(name, raw); return L.faults.some(function (f) { return /^no cartridge/.test(f); }) ? null : install(L); }
 
   /* ====================================================================================================
@@ -313,9 +363,10 @@ var Levels = (function (D, World) {
       var m = P.marks[c];
       if (m) {
         G.set(gx, gy, under);
-        if (LOOKS.indexOf(m.what) >= 0) this.things.push({ look: m.what, x: gx, y: gy, items: null, lot: /hard/.test(m.rest) ? 'hard' : /empty/.test(m.rest) ? '' : 'plain' });
+        if (LOOKS.indexOf(m.what) >= 0) this.things.push({ look: m.what, x: gx, y: gy, items: m.items ? m.items.slice() : null, lot: m.items ? '' : /hard/.test(m.rest) ? 'hard' : /empty/.test(m.rest) ? '' : 'plain' });
         else if (m.what === 'fire') this.fires.push([gx, gy]);
         else if (m.what === 'glow') this.glows.push([gx, gy]);
+        else if (m.what === 'nothing') { /* whoever stood here is in no line of 2: open ground */ }
         else this.foe(m.what, gx, gy, { site: P.name });
         continue;
       }
@@ -648,7 +699,7 @@ var Levels = (function (D, World) {
     if (n < W * H * 0.14) why.push('only ' + n + ' places can be walked');
     return { ok: !why.length, why: why, open: n, pair: pair, wealth: wealthOf(dz) };
   }
-  function wealthOf(dz) { var v = 0; var add = function (s) { var p = String(s).split(':'), I = D.ITEMS[p[0]]; if (I && I.kind === 'treasure') v += p[1] ? +p[1] : I.value; }; dz.things.forEach(function (t) { t.items.forEach(add); }); dz.foes.forEach(function (f) { ((f[4] && f[4].loot) || (f[3] ? [f[3]] : [])).forEach(add); }); return v; }
+  function wealthOf(dz) { var v = 0; var add = function (s) { var p = String(s).split(':'), I = D.ITEMS[p[0]]; if (I && I.value) v += p[1] ? +p[1] : I.value; }; dz.things.forEach(function (t) { t.items.forEach(add); }); dz.foes.forEach(function (f) { ((f[4] && f[4].loot) || (f[3] ? [f[3]] : [])).forEach(add); }); return v; }
 
   /* the map whole, as keel's World takes a dungeon: the same level, seed and place give the same map on every phone */
   function make(name, seed, word) {
@@ -691,7 +742,7 @@ var Levels = (function (D, World) {
     if (had) install(had); else delete LEVELS[L.name];
     var kinds = names(L.kinds), never = kinds.filter(function (k) { return !met[k]; }), lone = L.pieces.map(function (p) { return p.name; }).filter(function (k) { return k !== 'map' && !set[k]; }), idle = names(L.things).filter(function (k) { return !found[k]; });
     say(L.title.toUpperCase() + ' · cartridge:' + L.name + ' · ' + L.digest);
-    say(L.made.maker + ' ' + L.made.W + ' by ' + L.made.H + (L.stands ? ' · ' + L.stands.side + ' ' + L.stands.of : ' · it does not say what it stands above or below, so no stair leads here') + (L.sky ? ' · open to the sky' : '') + ' · ' + kinds.length + (kinds.length === 1 ? ' creature, ' : ' creatures, ') + names(L.things).length + (names(L.things).length === 1 ? ' thing, ' : ' things, ') + L.pieces.length + (L.pieces.length === 1 ? ' piece' : ' pieces'));
+    say((L.varies ? 'varies ' + L.varies + ' · ' : '') + L.made.maker + ' ' + L.made.W + ' by ' + L.made.H + (L.stands ? ' · ' + L.stands.side + ' ' + L.stands.of : ' · it does not say what it stands above or below, so no stair leads here') + (L.sky ? ' · open to the sky' : '') + (L.hands[0] === 1 && L.hands[1] === 12 ? '' : ' · for ' + (L.hands[0] === L.hands[1] ? '' : L.hands[0] + ' to ') + L.hands[1]) + ' · ' + kinds.length + (kinds.length === 1 ? ' creature, ' : ' creatures, ') + names(L.things).length + (names(L.things).length === 1 ? ' thing, ' : ' things, ') + L.pieces.length + (L.pieces.length === 1 ? ' piece' : ' pieces'));
     if (L.faults.length) { say(L.faults.length + (L.faults.length === 1 ? ' thing' : ' things') + ' it could not read, and plays without:'); L.faults.slice(0, 40).forEach(function (f) { say('  ' + f); }); } else say('Every line read.');
     if (err) say('It broke while a map was being made: ' + err);
     say(ok === n ? n + ' maps made, and every one can be walked end to end' + (first < n ? ' (' + (n - first) + ' of them on a second try or later)' : '') + '.' : (n - ok) + ' of ' + n + ' maps cannot be walked end to end:');
@@ -704,7 +755,7 @@ var Levels = (function (D, World) {
     return { ok: !err && ok >= n * 0.75, clean: !err && ok === n && !L.faults.length, lines: out };
   }
 
-  return { LEVELS: LEVELS, KEEP: KEEP, read: read, report: report, add: add, install: install, make: make, walk: walk, wealthOf: wealthOf, digestOf: digestOf, hashOf: hashOf, randOf: randOf, noise: noise, spot: spot, TILES: TILES, LOOKS: LOOKS, SOFT: SOFT, SHOTS: SHOTS, PLANS: PLANS, walkable: walkable, clampN: clampN };
+  return { LEVELS: LEVELS, KEEP: KEEP, read: read, variesOf: variesOf, weave: weave, report: report, hands: hands, handsSaid: handsSaid, add: add, install: install, make: make, walk: walk, wealthOf: wealthOf, digestOf: digestOf, hashOf: hashOf, randOf: randOf, noise: noise, spot: spot, TILES: TILES, LOOKS: LOOKS, SOFT: SOFT, SHOTS: SHOTS, PLANS: PLANS, walkable: walkable, clampN: clampN };
 })(DATA, World);
 
 /* ======================================================================================================
@@ -713,7 +764,7 @@ var Levels = (function (D, World) {
 (function (D, World, LV) {
   'use strict';
   var P = World.prototype, U = World.util, TAU = U.TAU, clamp = U.clamp, angDiff = U.angDiff, dist = U.dist, was = {};
-  ['build', 'step', 'passable', 'solidAt', 'integrate', 'tileCollide', 'separate', 'visible', 'litAt', 'lightSources', 'computeLight', 'castVision', 'opaque', 'setTile', 'noise', 'heroTick', 'heroCtrl', 'heroStrike', 'aimAssist', 'nearestFoe', 'threatOn', 'supportTarget', 'cmdDefend', 'cmdFlick', 'cmdAttack', 'interact', 'busyDone', 'doorAction', 'carries', 'use', 'take', 'foeTick', 'wakeCheck', 'wake', 'foePerceive', 'applyHit', 'kill', 'lightsTick', 'draughts'].forEach(function (k) { was[k] = P[k]; });
+  ['build', 'step', 'passable', 'solidAt', 'integrate', 'tileCollide', 'separate', 'visible', 'litAt', 'lightSources', 'computeLight', 'castVision', 'opaque', 'setTile', 'noise', 'heroTick', 'heroCtrl', 'heroStrike', 'aimAssist', 'nearestFoe', 'threatOn', 'supportTarget', 'cmdDefend', 'cmdFlick', 'cmdAttack', 'interact', 'busyDone', 'doorAction', 'carries', 'item', 'use', 'take', 'foeTick', 'wakeCheck', 'wake', 'foePerceive', 'applyHit', 'kill', 'lightsTick', 'draughts'].forEach(function (k) { was[k] = P[k]; });
   var kindOf = function (f) { return D.FOES[f.kind]; };
   var own = function (f) { var K = D.FOES[f.kind]; return K && K.way ? K : null; };
   LV.own = own;
@@ -901,11 +952,13 @@ var Levels = (function (D, World) {
   };
   P.use = function (h, it) {
     var I = D.ITEMS[it.k]; if (!I.of || I.kind !== 'potion') return was.use.call(this, h, it);
-    var good = (I.heal && h.hp < h.hpMax) || (I.sta && h.sta < h.staMax) || (I.mana && h.manaMax && h.mana < h.manaMax);
-    if (!good) return I.heal ? 'Not hurt.' : 'Not needed now.';
+    var good = I.sick || (I.heal && h.hp < h.hpMax) || (I.sta && h.sta < h.staMax) || (I.mana && h.manaMax && h.mana < h.manaMax);
+    if (!good) return I.food ? 'Not hungry.' : I.heal ? 'Not hurt.' : 'Not needed now.';
     if (I.heal) h.hp = Math.min(h.hpMax, h.hp + I.heal); if (I.sta) h.sta = Math.min(h.staMax, h.sta + I.sta); if (I.mana && h.manaMax) h.mana = Math.min(h.manaMax, h.mana + I.mana);
-    this.removeItem(h.bag, it); this.snd('drink'); return null;
+    if (I.sick) { var n = Math.min(I.sick, h.hp - 1); h.hp -= n; h.slowT = Math.max(h.slowT, 3); h.flash = 0.16; this.num(h.x, h.y - h.r, n, '#ff7a6a'); this.word(h.x, h.y - 0.7, 'That was bad', '#b8e06a'); }   // bad food: it hurts and it slows, and never kills
+    this.removeItem(h.bag, it); this.snd(I.food ? 'rummage' : 'drink'); return null;
   };
+  P.item = function (spec) { var it = was.item.call(this, spec), I = D.ITEMS[it.k], v = spec.split(':')[1]; if (I && I.of && it.value == null && (v || I.value)) it.value = v ? +v : I.value; return it; };   // what is eaten may be worth something too
   P.take = function (h, c, it) { var r = was.take.call(this, h, c, it); if (r && this.level && D.ITEMS[it.k].kind === 'key' && D.ITEMS[it.k].of) this.msg('The ' + h.name.toLowerCase() + ' takes the ' + D.ITEMS[it.k].name.toLowerCase() + '.'); return r; };
   P.doorAction = function (id, x, y, how) {
     if (how !== 'key' || !this.level) return was.doorAction.call(this, id, x, y, how);
@@ -925,6 +978,10 @@ var Levels = (function (D, World) {
     if (!L) return was.interact.call(this, h, t);
     if (T.wheel) { if (T.turned) { this.msg('It is turned as far as it goes.'); return; } h.act = { k: 'busy', t: 0, dur: 1.4, what: 'wheel', x: x, y: y }; this.snd('grapple', x + 0.5, y + 0.5); return; }
     if (T.deep) { this.msg(T.drains && L.words.deep ? L.words.deep : 'Deep water.'); return; }
+    if (ch === '^') {   // whoever is shut in behind a gate finds the chain on that side, so nobody waits for good on a friend who has gone
+      var lk = (this.dz.links || []).filter(function (l) { return l.gates.some(function (g) { return g[0] === x && g[1] === y; }); })[0];
+      if (lk && !this.findPath(Math.floor(h.x), Math.floor(h.y), lk.plate[0], lk.plate[1], 'hero', false)) { lk.hand = this.t + 5; this.msg('A chain on this side lifts it, for a moment.'); this.plates(); return; }
+    }
     if (SAY[ch]) { this.msg(SAY[ch]); return; }
     was.interact.call(this, h, t);
     for (var i = n; i < this.ev.length; i++) { var v = this.ev[i]; if (v.kind === 'lock') v.opts.forEach(function (o) { if (o.k === 'key') { var who = self.heroes.filter(function (o2) { return self.carries(o2, 'key'); })[0], it = who && self.carries(who, 'key'); o.label = 'Use the ' + (it ? D.ITEMS[it.k].name.toLowerCase() : 'key'); } }); if (v.t === 'msg' && /iron key/.test(v.s)) v.s = v.s.replace(/the iron key/g, 'the key'); }
@@ -963,7 +1020,7 @@ var Levels = (function (D, World) {
     }
   };
   P.plates = function () {
-    var self = this, up = {}; this.dz.links.forEach(function (l) { var on = self.heroes.some(function (h) { return self.standing(h) && Math.floor(h.x) === l.plate[0] && Math.floor(h.y) === l.plate[1]; }); l.gates.forEach(function (g) { up[g] = up[g] || on; }); });
+    var self = this, up = {}; this.dz.links.forEach(function (l) { var on = self.heroes.some(function (h) { return self.standing(h) && Math.floor(h.x) === l.plate[0] && Math.floor(h.y) === l.plate[1]; }) || l.hand > self.t; l.gates.forEach(function (g) { up[g] = up[g] || on; }); });
     Object.keys(up).forEach(function (k) {
       var g = k.split(',').map(Number), c = self.ch(g[0], g[1]);
       if (up[k] && c === '^') { self.setTile(g[0], g[1], 'n'); self.snd('portcullis', g[0] + 0.5, g[1] + 0.5); self.noise(g[0] + 0.5, g[1] + 0.5, 6); }
@@ -1015,21 +1072,27 @@ var Levels = (function (D, World) {
     if (t.latches && !f.ai.on) { f.ai.on = h.id; f.ai.onT = 0; f.act = null; this.word(h.x, h.y - 0.7, 'It has hold of you', '#e0a0a8'); }
   };
   P.applyHit = function (att, def, w, o) {
-    var K = def.side === 'foe' ? own(def) : null, n, i;
-    if (K) {
-      if (def.up && o.melee) return 0;
-      var rel = Math.abs(angDiff(def.face, o.from)), side = angDiff(def.face, o.from), busy = def.act && /^(windup|recover|stagger|toll|heave|rush)$/.test(def.act.k);
-      if (K.tr.shell && rel < 1.15 && !(busy && K.tr.shield) && !(def.act && def.act.k === 'stagger') && def.ai.s !== 'sleep') { w = Object.assign({}, w, { dmg: [w.dmg[0] * (1 - K.tr.shell), w.dmg[1] * (1 - K.tr.shell)] }); this.word(def.x, def.y - def.r - 0.55, K.tr.shield ? 'On the shield' : 'On the shell', '#cfd6dc'); this.snd('clang', def.x, def.y); this.fx('spark', { x: def.x + Math.cos(def.face) * def.r, y: def.y + Math.sin(def.face) * def.r, c: '#dfe6ee' }); }
-      if (K.big && o.melee) { if (def.act && def.act.k === 'windup' && side > 0.5 && side < 1.95) { def.act = { k: 'stagger', t: 0, dur: 0.6 }; this.word(def.x, def.y - def.r - 0.6, 'Interrupted', '#8fe39a'); } else if (rel > 2.18 && w.blade) { def.slowT = 4; this.word(def.x, def.y - def.r - 0.6, 'Hamstrung', '#8fe39a'); } }
-      if (def.hid) def.hid = false;
-      def.ai.calm = 0;
+    var K = def.side === 'foe' ? own(def) : null, n, x, y;
+    if (!K) {
       n = was.applyHit.call(this, att, def, w, o);
-      if (n > 0) for (i = 0; i < this.heroes.length; i++) if (this.heroes[i].heldBy === def.id && this.heroes[i].heldT > 0) { this.heroes[i].heldT = 0; this.word(this.heroes[i].x, this.heroes[i].y - 0.6, 'Free', '#8fe39a'); }
-      if (n > 0 && att && att.side === 'hero' && !def.dead) this.alarm(def, att);
+      if (n > 0 && att && att.kind && def.side === 'hero') { var A = own(att); if (A && !(def.act && def.act.k === 'guard' && def.off === 'shield')) this.afflict(def, att, A); }
       return n;
     }
+    if (def.up && o.melee) return 0;
+    x = def.x; y = def.y; n = this.hitOn(att, def, w, o, K);
+    if (!K.speed) { def.x = x; def.y = y; def.vx = def.vy = 0; }   // rooted: no blow moves it
+    return n;
+  };
+  P.hitOn = function (att, def, w, o, K) {   // a creature of a level struck: its shell or shield, its size, whom it holds and who takes it up with it
+    var n, i;
+    var rel = Math.abs(angDiff(def.face, o.from)), side = angDiff(def.face, o.from), busy = def.act && /^(windup|recover|stagger|toll|heave|rush)$/.test(def.act.k);
+    if (K.tr.shell && rel < 1.15 && !(busy && K.tr.shield) && !(def.act && def.act.k === 'stagger') && def.ai.s !== 'sleep') { w = Object.assign({}, w, { dmg: [w.dmg[0] * (1 - K.tr.shell), w.dmg[1] * (1 - K.tr.shell)] }); this.word(def.x, def.y - def.r - 0.55, K.tr.shield ? 'On the shield' : 'On the shell', '#cfd6dc'); this.snd('clang', def.x, def.y); this.fx('spark', { x: def.x + Math.cos(def.face) * def.r, y: def.y + Math.sin(def.face) * def.r, c: '#dfe6ee' }); }
+    if (K.big && o.melee) { if (def.act && def.act.k === 'windup' && side > 0.5 && side < 1.95) { def.act = { k: 'stagger', t: 0, dur: 0.6 }; this.word(def.x, def.y - def.r - 0.6, 'Interrupted', '#8fe39a'); } else if (rel > 2.18 && w.blade) { def.slowT = 4; this.word(def.x, def.y - def.r - 0.6, 'Hamstrung', '#8fe39a'); } }
+    if (def.hid) def.hid = false;
+    def.ai.calm = 0;
     n = was.applyHit.call(this, att, def, w, o);
-    if (n > 0 && att && att.kind && def.side === 'hero') { var A = own(att); if (A && !(def.act && def.act.k === 'guard' && def.off === 'shield')) this.afflict(def, att, A); }
+    if (n > 0) for (i = 0; i < this.heroes.length; i++) if (this.heroes[i].heldBy === def.id && this.heroes[i].heldT > 0) { this.heroes[i].heldT = 0; this.word(this.heroes[i].x, this.heroes[i].y - 0.6, 'Free', '#8fe39a'); }
+    if (n > 0 && att && att.side === 'hero' && !def.dead) this.alarm(def, att);
     return n;
   };
   P.kill = function (f, att) {
@@ -1437,7 +1500,13 @@ if (typeof View !== 'undefined') (function (D, View, LV) {
   /* a level's land is painted as it comes into view, the nearest first, so a phone opens a wide level at once */
   V.update = function (w, dt) {
     was.update.call(this, w, dt); if (!w.level || !this.lazy || this.lazy === 'all') return;
-    var b = this.bounds(w), n = 0, t0 = performance.now(); for (var y = b[1]; y < b[3]; y++) for (var x = b[0]; x < b[2]; x++) if (!this.lazy[y * w.W + x]) { this.tile(w, x, y); if (++n % 40 === 0 && n > 260 && performance.now() - t0 > 14) return; }
+    /* what is in view first, most of it at once as a level opens and a little a frame after that; and while nothing in view is
+       wanting, the rest of the land a few tiles a frame, so a view drawn back finds it painted and no frame is long */
+    var L = this.lazy, W = w.W, b = this.bounds(w), n = 0, t0 = performance.now(), least = this.opened === L ? 60 : 300, x, y, i; if (this.opened !== L) { this.opened = L; this.rest = 0; }
+    for (y = b[1]; y < b[3]; y++) for (x = b[0]; x < b[2]; x++) if (!L[y * W + x]) { this.tile(w, x, y); if (++n >= least && n % 10 === 0 && performance.now() - t0 > 8) return; }
+    if (n) return;
+    for (i = this.rest; i < L.length; i++) if (!L[i]) { this.tile(w, i % W, (i / W) | 0); if (++n % 5 === 0 && performance.now() - t0 > 2.5) break; }
+    this.rest = i;
   };
   V.tile = function (w, x, y) {
     if (!w.level) return was.tile.call(this, w, x, y);
@@ -1619,7 +1688,7 @@ if (typeof View !== 'undefined') (function (D, View, LV) {
     var low = [], high = []; w.foes.forEach(function (f) { if (!f.dead && w.visible(f)) (f.up ? high : low).push(f); }); w.heroes.forEach(function (h) { if (!h.dead && !h.out) low.push(h); }); low.sort(function (a, b) { return a.y - b.y; });
     for (i = 0; i < low.length; i++) { var o = low[i]; if (o.side === 'hero') { this.drawHero(ctx, w, o); if (o.heldT > 0) { ctx.strokeStyle = 'rgba(150,215,200,0.85)'; ctx.lineWidth = 0.05; for (var q = 0; q < 3; q++) { ctx.beginPath(); ctx.arc(o.x, o.y, o.r + 0.08 + q * 0.05, this.t * 2 + q * 2, this.t * 2 + q * 2 + 1.5); ctx.stroke(); } } } else this.drawFoe(ctx, w, o); if (w.tile(Math.floor(o.x), Math.floor(o.y)).cover) this.veil(ctx, w, o); }
     this.drawShots(ctx, w); this.drawFx(ctx);
-    if (this.canopy && this.trees.length) { var mine = w.leader(); this.trees.forEach(function (t) { if (t[0] < b[0] - 1 || t[0] > b[2] + 1 || t[1] < b[1] - 1 || t[1] > b[3] + 1) return; var near = low.some(function (h) { return Math.hypot(h.x - t[0], h.y - t[1]) < t[2] * 0.95; }), sway = Math.sin(self.t * 0.8 + t[0]) * 0.02; ctx.globalAlpha = near ? 0.42 : 0.95; ctx.drawImage(self.canopy[t[3]], t[0] - t[2] + sway, t[1] - t[2] - 0.12, t[2] * 2, t[2] * 2); }); ctx.globalAlpha = 1; }
+    if (sky) this.tops(ctx, w, low, b, false);
     var inside = this.under(w), known = []; if (this.roofs && !inside) this.roofs.forEach(function (r) { if (r.x > b[2] || r.y > b[3] || r.x + r.w < b[0] || r.y + r.h < b[1]) return; if (!r.known) r.known = r.tiles.some(function (q) { return w.explored[q[1] * w.W + q[0]]; }); if (!r.known) return; known.push(r); ctx.drawImage(r.cv, r.x, r.y, r.w, r.h); r.doors.forEach(function (t) { ctx.drawImage(self.mapCv, t[0] * PRE, t[1] * PRE, PRE, PRE, t[0], t[1], 1, 1); }); });
     for (i = 0; i < high.length; i++) this.drawFoe(ctx, w, high[i]);
     var day = sky ? Math.max(0, (hour.look - 0.3) / 0.7) : 0;
@@ -1629,8 +1698,21 @@ if (typeof View !== 'undefined') (function (D, View, LV) {
     if (sky && hour.k !== 'day') { var n = 1 - day, warmth = Math.sin(Math.min(1, Math.max(0, day)) * Math.PI); ctx.fillStyle = 'rgba(16,28,66,' + (0.34 * n) + ')'; ctx.fillRect(0, 0, this.w, this.h); ctx.fillStyle = (hour.k === 'dawn' ? 'rgba(255,190,150,' : 'rgba(255,120,50,') + (0.12 * warmth) + ')'; ctx.fillRect(0, 0, this.w, this.h); }
     this.drawMask(w, light, ox, oy, hour, mist, inside ? null : known);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(this.mask, 0, 0, this.w, this.h);
-    ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * ox, dpr * oy); this.drawOver(ctx, w);
+    ctx.setTransform(dpr * z, 0, 0, dpr * z, dpr * ox, dpr * oy); if (!sky) this.tops(ctx, w, low, b, true); this.drawOver(ctx, w);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); this.drawText(ctx, w); if (sky) this.dial(ctx, w, hour);
+  };
+  /* treetops, or under the ground the caps of the great mushrooms, over whoever is beneath, thinned where someone is. Under the sky
+     they lie in its light with the land; below, a cap stands above the shadow its own stalk throws, so it is laid over the dark and
+     lit whole, as brightly as the ground round its foot */
+  V.tops = function (ctx, w, low, b, below) {
+    if (!this.canopy) return; var self = this;
+    this.trees.forEach(function (t) {
+      if (t[0] < b[0] - 1 || t[0] > b[2] + 1 || t[1] < b[1] - 1 || t[1] > b[3] + 1) return;
+      var near = low.some(function (h) { return Math.hypot(h.x - t[0], h.y - t[1]) < t[2] * 0.95; }), sway = Math.sin(self.t * 0.8 + t[0]) * 0.02, a = near ? 0.42 : 0.95;
+      if (below) { var v = 0; for (var j = -1; j <= 1; j++) for (var i = -1; i <= 1; i++) if (i || j) v = Math.max(v, w.seenAt(t[0] + i, t[1] + j), w.explored[Math.floor(t[1] + j) * w.W + Math.floor(t[0] + i)] ? 0.2 : 0); t[4] = t[4] == null ? v : t[4] + (v - t[4]) * 0.18; if (t[4] < 0.02) return; a *= Math.min(1, t[4] * 1.15); }
+      ctx.globalAlpha = a; ctx.drawImage(self.canopy[t[3]], t[0] - t[2] + sway, t[1] - t[2] - 0.12, t[2] * 2, t[2] * 2);
+    });
+    ctx.globalAlpha = 1;
   };
   V.mist = function (w, hour) { if (!w.level.sky) return [2, 3, 3]; return mixc([6, 9, 15], rgb(w.level.look.mist), Math.max(0, (hour.look - 0.3) / 0.7)); };
   V.veil = function (ctx, w, o) { var k = w.level.look, x = Math.floor(o.x), y = Math.floor(o.y); for (var i = 0; i < 7; i++) frond(ctx, o.x + (spot(x, y, 400 + i) - 0.5) * 0.8, o.y + 0.12 + spot(x, y, 410 + i) * 0.34, 0.26 + spot(x, y, 420 + i) * 0.2, spot(x, y, 430 + i) * TAU + Math.sin(this.t * 1.4 + i) * 0.08, lit(k.growth, spot(x, y, 440 + i) * 0.5 - 0.22, 0.92)); };

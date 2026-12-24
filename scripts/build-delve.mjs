@@ -60,7 +60,7 @@ const GAME = 'delve', LANE = 'delve.1';
 const WORD = 'Please upload this game to the beach … put it on arcade, and then can you plug it into the beach so that it\'s multiplayer is enabled';
 const META = {
   title: 'Delve', sha: 'bcc089c8f8772fee1d280c4047b9634da2788cfa1496a2f55064220cb67039f8', bytes: 186593,
-  what: 'Delve: a torch, a small party, and three places to go: the Sunken Keep, the open moor above it and the flooded undercroft below, joined by their stairs. Drag a fighter, a rogue and a mage; strike, parry and flick; fill your packs and come home with what you carry. Alone, with friends, or in the world, where each level goes on without end, a character each on your own phones, up to twelve in a place. Anyone can make a level. happyseaurchin\'s game, built by keel.'
+  what: 'Delve: a torch, a small party, and four places to go, joined by their stairs: the Sunken Keep, the open moor above it, the flooded undercroft below and the Fungal Deep under that. Drag a fighter, a rogue and a mage; strike, parry and flick; fill your packs and come home with what you carry. Alone, with friends, or in the world, where each level goes on without end, a character each on your own phones, up to twelve in a place. Anyone can make a level. happyseaurchin\'s game, built by keel.'
 };
 
 const args = process.argv.slice(2);
@@ -166,7 +166,10 @@ const CHANGES = [
     ' : \'LOST \' + LEVEL.say(Levels.nameOf(world), \'where\') + \' · \' + o.slain'],
   ['a level\'s draught said in its own words',
     '    else if (I.kind === \'potion\') s = it.k === \'draught\'',
-    '    else if (I.kind === \'potion\') s = I.says ? I.says : it.k === \'draught\''],
+    '    else if (I.kind === \'potion\') s = I.says ? I.says + (it.value ? \' · \' + it.value + \' gold\' : \'\') : it.k === \'draught\''],
+  ['food is eaten, not drunk',
+    ': \'Drink it\']);',
+    ': I.food ? \'Eat it\' : \'Drink it\']);'],
   ['the stairs on to another level',
     '    if (e.kind === \'lock\' && k !== \'none\') world.doorAction(e.hero, e.x, e.y, k);',
     '    if (e.kind === \'lock\' && k !== \'none\') world.doorAction(e.hero, e.x, e.y, k);\n    if (k.indexOf(\'to:\') === 0) { if (NETD && NETD.on) NETD.stair(e, k.slice(3)); else LEVEL.pass(e, k.slice(3)); }   /* (lane delve-levels.1) */'],

@@ -40,7 +40,9 @@
     var room = function () { return window.beachRoom || null; };
     var ORDER = World.util.ORDER, angDiff = World.util.angDiff;
     var CAP = 12;   // characters in one keep, the only limit (David, 21 Dec 2026: 'at any location, there should be a max of 12')
+    var capOf = function (n) { return Math.min(CAP, Levels.hands(n)); };   // fewer where a level says so: one for one alone, one for a pair (its cartridge's hands)
     var DELAY = 0.08, SLOW_EVERY = 0.25, FRESH_IN = 8000;
+    var DV = function (n) { return n === Levels.KEEP ? 2 : 3; };   // the wire's number: 3 for a level, so a page opened before there were levels leaves it alone; the keep's is as it was
     var KIND = ['fighter', 'rogue', 'mage'], KC = { fighter: 0, rogue: 1, mage: 2 };
     var TINTS = ['#f2c14e', '#4ec5f2', '#f2784e', '#9be36a', '#e26af2', '#4ef2c1', '#f24e8a', '#d8f24e', '#6a8cf2', '#f2a64e', '#b07af2', '#4ef27a'];
     var ORIG = {};
@@ -167,10 +169,10 @@
     /* everyone seated in turn by id, the same on every phone: on the kind they tapped, else the kind of their turn, and
        anyone past twelve watches (a friends' game by its link can hold more phones than a keep holds characters) */
     function kindGroups(ps) {
-      var sorted = ps.slice().sort(byId), by = {}, w = [], n = 0;
+      var sorted = ps.slice().sort(byId), by = {}, w = [], n = 0, most = capOf(lvNow());
       KIND.forEach(function (k) { by[k] = []; });
       sorted.forEach(function (p, i) {
-        if (n >= CAP) { w.push(p.id); return; }
+        if (n >= most) { w.push(p.id); return; }
         var k = String(p.pick == null ? '' : p.pick);
         if (KIND.indexOf(k) < 0) k = KIND[i % KIND.length];
         by[k].push(p.id); n++;
@@ -222,13 +224,13 @@
     function setGroup(g) { GROUP = g || ''; try { if (GROUP) localStorage.setItem('delve:group', GROUP + '|' + Date.now()); else localStorage.removeItem('delve:group'); } catch (e) { /* no storage */ } }
     var inWorld = function () { return !!(lobby && lobby.kind() === 'drop'); };
     function togetherToWorld() {   // the group's one ticket asked first, while everyone is here; then one keep with room for them all, the tapper last
-      var h = room(); if (!h || !lobby || !XR || LV) return;
+      var h = room(); if (!h || !lobby || !XR || LV || alone()) return;
       lobby.gate('world', function () {
         var g = lobby.code(); setGroup(g);
         var others = function () { return h.peers().filter(function (p) { return p.status !== 'gone'; }).length; };
         lobby.float('Into the world, all of you…', 3000);
         REG.read().then(function (ls) {
-          var word = XR.word(XR.nearest(ls, others() + 1, CAP, lvOn(lvNow()))), mine = myKind();
+          var word = XR.word(XR.nearest(ls, others() + 1, capOf(lvNow()), lvOn(lvNow()))), mine = myKind();
           if (others()) h.send('dv-world', { g: g, w: word }, {});
           var t0 = Date.now();
           (function go() { if (!others() || Date.now() - t0 > 4000) { goTo(word, { k: mine }); return; } setTimeout(go, 200); })();
@@ -239,7 +241,7 @@
     /* ---------- the lobby: online, invite, play ---------- */
     var frontSlot = document.createElement('div'), dropping = false; frontSlot.className = 'dv-front';
     { var tin = $('#title .tin'), picker = $('#picker'); if (tin && picker) tin.insertBefore(frontSlot, picker); }
-    var LVSET = { id: 'level', label: 'Level', choices: LEVEL.list().map(function (n) { return [n, LEVEL.title(n)]; }), def: LEVEL.now(), note: function (v) { return LEVEL.say(v, 'story'); } };
+    var LVSET = { id: 'level', label: 'Level', choices: LEVEL.list().map(function (n) { return [n, LEVEL.title(n)]; }), def: LEVEL.now(), note: function (v) { return LEVEL.known(v) ? LEVEL.about(v) : 'A level this phone is learning…'; }, any: function (v) { return /^[a-z][a-z0-9-]{0,17}$/.test(String(v)); } };
     var LCFG = {
       game: 'delve', title: 'Delve', thing: 'character', play: 'Delve', max: CAP,
       settings: [LVSET],
@@ -274,7 +276,19 @@
     var lvNow = function () { var n = lobby && lobby.joined() ? lobby.settings().level : LEVEL.now(); return LEVEL.known(n) ? n : LEVEL.now(); };
     function showLevel() {
       if (!lobby || !lobby.joined() || roundOn() || LV) return; var n = lobby.settings().level;
-      if (LEVEL.known(n) && n !== LEVEL.now()) { LEVEL.pick(n); if (modal === 'title') { attract(); layout(); } }
+      if (!LEVEL.known(n)) { learn(n); return; }
+      if (n !== LEVEL.now()) { LEVEL.pick(n); if (modal === 'title') { attract(); layout(); } }
+    }
+    /* a level another phone here has set and this one has never met: read from the beach, or, where it stands on somebody's
+       phone alone, asked of whoever here has it */
+    var LEARN = {};
+    function learn(n) {
+      if (LEVEL.known(n)) return Promise.resolve(true); if (LEARN[n]) return LEARN[n].p;
+      var L = LEARN[n] = { yes: null };
+      return L.p = LEVEL.load(n, true).then(function (ok) {
+        if (ok) return true;
+        return new Promise(function (yes) { var tries = 0; L.yes = function (v) { L.yes = null; yes(v); }; (function ask() { if (!L.yes) return; var h = room(); if (++tries > 25 || !lobby.joined()) { L.yes(false); return; } if (h) h.send('dvcg', { want: n }, {}); setTimeout(ask, 900); })(); });
+      }).then(function (ok) { delete LEARN[n]; if (ok) { showLevel(); lobby.draw(); } return ok; });
     }
     LEVEL.on(function () {
       LEVEL.list().forEach(function (n) { if (!LVSET.choices.some(function (c) { return c[0] === n; })) LVSET.choices.push([n, LEVEL.title(n)]); });
@@ -293,8 +307,7 @@
       });
       if (!roster.length) { lobby.float('Nobody here to go down.'); return; }
       var n = Date.now() * 10 + Math.floor(Math.random() * 10), seed = (Math.random() * 2147483647) >>> 0;
-      var lvl = lvNow();
-      LEVEL.load(lvl).then(function () { if (lobby.joined()) h.start({ 'in': 3000, body: { dv: 2, n: n, seed: seed, lvl: lvl, cg: cgOf(lvl), roster: roster, seq: seat, names: names, watch: watch, open: inWorld() ? 1 : 0 } }); });
+      learn(lobby.settings().level).then(function () { return LEVEL.load(lvNow()); }).then(function () { var lvl = lvNow(); if (lobby.joined()) h.start({ 'in': 3000, body: { dv: DV(lvl), n: n, seed: seed, lvl: lvl, cg: cgOf(lvl), roster: roster, seq: seat, names: names, watch: watch, open: inWorld() ? 1 : 0 } }); });
     }
     /* the same words for a level on every phone: a start names the digest of its cartridge; holding another, this phone reads
        the beach again, then asks the host for his, and begins once they agree */
@@ -311,11 +324,12 @@
     function cartIn(from, b) {   // the host asked for his words of a level, or his words come
       var h = room(); if (!b || !h) return;
       if (b.want) { var L1 = Levels.LEVELS[b.want]; if (L1) h.send('dvcg', { n: b.want, raw: L1.raw }, { to: from }); return; }
+      if (b.raw && LEARN[b.n] && LEARN[b.n].yes) { if (LEVEL.lend(b.n, b.raw)) LEARN[b.n].yes(true); return; }
       if (PREP && b.n === PREP.lvl && b.raw && Levels.digestOf(b.raw) === PREP.cg) { var P0 = PREP; PREP = null; try { Levels.add(b.n, b.raw); } catch (e) { return; } P0.then(); }
     }
     function onStart(x) {
       var b = x && x.body;
-      if (!b || b.dv !== 2 || !lobby.joined()) return;
+      if (!b || (b.dv !== 2 && b.dv !== 3) || !lobby.joined()) return;
       var from = String(x.from);
       if (b.resume) { if (RD && !RD.done && RD.n === b.n && from !== me()) newHost(from, b); return; }   // the keep handed on
       if (b.lv) {   // a keep of the level: this phone's own start, or another's start of the keep it is in
@@ -585,10 +599,10 @@
        whenever it changes; a character is named in each line, so one who arrives or goes is made or put away */
     var actOf = function (a) { var o = a ? [a.k, r2(a.t), r2(a.dur), a.dir == null ? null : r2(a.dir)] : 0; if (o && a.x != null && a.k !== 'busy') o.push(r2(a.x), r2(a.y)); return o; };   // nothing under way: 0; a throw or a stoop says where it will land
     /* a thing of one level carried into another says what it is, once, for the phones that never saw where it came from */
-    var itemOf = function (it) { var o = [it.id, it.k, it.value || 0, it.burn == null ? null : r1(it.burn), it.fuel == null ? null : r1(it.fuel), it.n == null ? null : it.n], I = DATA.ITEMS[it.k]; if (I && I.of && I.of !== Levels.nameOf(world)) o.push([I.name, I.slots, I.kind, I.heal || 0, I.sta || 0, I.mana || 0]); return o; };
+    var itemOf = function (it) { var o = [it.id, it.k, it.value || 0, it.burn == null ? null : r1(it.burn), it.fuel == null ? null : r1(it.fuel), it.n == null ? null : it.n], I = DATA.ITEMS[it.k]; if (I && I.of && I.of !== Levels.nameOf(world)) o.push([I.name, I.slots, I.kind, I.heal || 0, I.sta || 0, I.mana || 0, I.sick || 0, I.food ? 1 : 0]); return o; };
     function thingIn(a) {   // such a thing met: taken into this phone's table, every number held to sane ends
       var k = String(a && a[1] || ''), d = a && a[6]; if (DATA.ITEMS[k]) return true; if (!Array.isArray(d) || !/^[a-z][a-z0-9-]{0,17}\/[a-z][a-z0-9-]{0,23}$/.test(k)) return false;
-      var kind = ['treasure', 'potion', 'key'].indexOf(d[2]) >= 0 ? d[2] : 'treasure', I = { of: k.split('/')[0], name: String(d[0] || 'Something').slice(0, 32), slots: Math.max(1, Math.min(5, d[1] | 0)), kind: kind }; if (kind === 'potion') { I.heal = Levels.clampN(d[3], 0, 32, 0); I.sta = Levels.clampN(d[4], 0, 100, 0); I.mana = Levels.clampN(d[5], 0, 12, 0); I.says = 'from ' + LEVEL.title(I.of); }
+      var kind = ['treasure', 'potion', 'key'].indexOf(d[2]) >= 0 ? d[2] : 'treasure', I = { of: k.split('/')[0], name: String(d[0] || 'Something').slice(0, 32), slots: Math.max(1, Math.min(5, d[1] | 0)), kind: kind }; if (kind === 'potion') { I.heal = Levels.clampN(d[3], 0, 32, 0); I.sta = Levels.clampN(d[4], 0, 100, 0); I.mana = Levels.clampN(d[5], 0, 12, 0); I.sick = Levels.clampN(d[6], 0, 30, 0); if (d[7]) I.food = 1; I.says = 'from ' + LEVEL.title(I.of); }
       DATA.ITEMS[k] = I; return true;
     }
     var HURL = Levels.SHOTS, seenFoe = function (f) { return !f.dead && !f.ai.far && (f.ai.s !== 'sleep' || !!f.woke); };   // one that woke and lay down again is still told of
@@ -646,7 +660,7 @@
       if (RD.keepDone) return;   // a fresh keep is a moment away, and takes everyone here
       if (!inRound(pid)) {
         RD.names[pid] = (lobby && lobby.nameOf(pid)) || 'A friend';
-        if (present() < CAP) {
+        if (present() < capOf(Levels.nameOf(world))) {
           var k = kindFor(pid), e = ['c' + (++RD.seq), pid, k, RD.seq - 1, 0];
           RD.roster.push(e); addChar(world, e);
           world.msg(RD.names[pid] + ' comes down the stair, a ' + heroName(k).toLowerCase() + '.');
@@ -813,7 +827,7 @@
       if (m.kind === 'dvdone') { if (RD && !RD.isHost && !RD.done && from === RD.host && b && b.n === RD.n) doneHere(); return; }
       if (m.kind === 'dvhostbye') { if (RD && !RD.isHost && !RD.done && from === RD.host && b && b.n === RD.n) hostGone(from); return; }
       if (m.kind === 'late') {
-        if (!b || !b.b || b.b.dv !== 2 || (RD && !RD.done && !RD.keepDone)) return;
+        if (!b || !b.b || (b.b.dv !== 2 && b.b.dv !== 3) || (RD && !RD.done && !RD.keepDone)) return;
         if (b.b.lv ? !(LV && LV.word === b.b.lv && LV.phase !== 'in') : !!LV) return;   // a keep of the level only on the way into it
         var bb = b.b; levelReady(bb, from, function () { if (RD && !RD.done && RD.n >= bb.n) return; begin(bb, String(bb.host || from), Date.now(), 'late'); }); return;
       }
@@ -1038,7 +1052,7 @@
       n: { name: 'north', cut: [[34, 1, '/'], [34, 0, '.']], at: [34.5, 2.5], face: Math.PI / 2 },
       s: { name: 'south', cut: [[19, 34, '/'], [19, 35, '.']], at: [19.5, 33.5], face: -Math.PI / 2 }
     };
-    var KEEP0 = DATA.DUNGEONS.keep, LV_SAVE = 60000, LV_START = 2400, LV_WAIT = 6000, LV_HELD = 10000, LV_GIVEUP = 20000;
+    var KEEP0 = DATA.DUNGEONS.keep, LV_SAVE = 60000, LV_START = 2400, LV_WAIT = 6000, LV_HELD = 10000, LV_NEAR = 18000;
     var inLevel = function () { return !!(RD && !RD.done && RD.lv); };
     var onOf = function (word) { var p = XR && XR.place(word); return (p && p.on) || Levels.KEEP; }, lvOn = function (n) { return n === Levels.KEEP ? '' : n; };   // which level a place stands on, and how a place says it
     var doorsOf = function (w) { return (w && w.dz.doors) || DOORS; }, backBy = function (d) { return d === 'up' ? 'down' : d === 'down' ? 'up' : XR.opp(d); };
@@ -1141,7 +1155,7 @@
         var h = w.hero(e[0]); if (!h || !w.standing(h)) return;
         var d = atDoor(w, h); if (!d) return;
         var to = XR.word(XR.step(XR.place(RD.lv), d)), l = REG ? REG.lines().filter(function (x) { return x.word === to; })[0] : null;
-        if (l && l.players >= CAP) { barred(h, d); return; }
+        if (l && l.players >= capOf(Levels.nameOf(w))) { barred(h, d); return; }
         through(e, h, d, to);
       });
     }
@@ -1177,11 +1191,12 @@
         if (!ok || !RD || RD.done || world !== w || !RD.isHost || !w.standing(h)) { if (!ok) say1('The way there is blocked just now.'); return; }
         if (RD.lv) {
           var word = XR.word(XR.floor(XR.place(RD.lv), lvOn(to))), l = REG ? REG.lines().filter(function (x) { return x.word === word; })[0] : null;
-          if (l && l.players >= CAP) { say1('The way is blocked from the other side: too many there just now.'); return; }
+          if (l && l.players >= capOf(to)) { say1('The way is blocked from the other side: too many there just now.'); return; }
           through(e, h, end, word); return;
         }
         var up = RD.roster.filter(function (x) { var o = w.hero(x[0]); return !x[4] && !RD.ended[x[0]] && o && w.standing(o); }), off = up.filter(function (x) { return !nearStair(w, w.hero(x[0]), end); });
         if (off.length) { w.msg(nameOfP(pid) + ' is at the stair ' + end + ': everyone who is standing gathers there to go on together.'); return; }
+        if (up.length > capOf(to)) { say1((capOf(to) === 1 ? 'Only one' : 'No more than ' + capOf(to)) + ' may go there together.'); return; }
         hostPass(to, end, up);
       });
     }
@@ -1191,7 +1206,7 @@
       RD.roster.forEach(function (x) { var o = w.hero(x[0]); if (!x[4] && !RD.ended[x[0]] && o && !o.dead && up.indexOf(x) < 0) endFor(x[0], false); });   // whoever lies fallen is left there
       up.forEach(function (x) { cr[x[0]] = Object.assign(carryOf(w.hero(x[0])), { from: end === 'down' ? 'up' : 'down' }); });
       var had = kept[to] && kept[to].cg === cgOf(to) ? kept[to] : null;
-      h.start({ 'in': 0, body: { dv: 2, n: Math.max(Date.now() * 10, RD.n + 1), pass: end, seed: had ? had.seed : (Math.random() * 2147483647) >>> 0, st: had ? had.st : null, lvl: to, cg: cgOf(to), sky: Math.round((w.sky0 || 0) + w.t), kept: kept,
+      h.start({ 'in': 0, body: { dv: DV(to), n: Math.max(Date.now() * 10, RD.n + 1), pass: end, seed: had ? had.seed : (Math.random() * 2147483647) >>> 0, st: had ? had.st : null, lvl: to, cg: cgOf(to), sky: Math.round((w.sky0 || 0) + w.t), kept: kept,
         roster: RD.roster, seq: RD.seq, names: RD.names, watch: RD.watch, ended: Object.keys(RD.ended), cr: cr, open: 0 } });
     }
 
@@ -1203,11 +1218,14 @@
       LV = { word: to, place: XR.place(to), carry: c || null, prev: prev, phase: 'moving', at: Date.now(), joined: 0, asked: 0, tipped: !!(LV && LV.tipped) };
       $('#end').hidden = true;
       flash('<small>' + esc((c && c.from === 'up' ? 'Down the stair, into ' : c && c.from === 'down' ? 'Up the stair, to ' : c && c.from ? 'On, into ' : 'Down into ') + placeWords(to).toLowerCase() + '…') + '</small>');
-      XR.hand(lobby, to).then(function (ok) {
-        if (!LV || LV.word !== to) return;
-        if (!ok) { LV = null; flash(''); outOfWorld('The keep could not be reached just now: try again.'); return; }
-        LV.phase = 'arriving'; LV.joined = Date.now();
-      });
+      (function reach(n) {
+        XR.hand(lobby, to).then(function (ok) {
+          if (!LV || LV.word !== to || LV.phase !== 'moving') return;
+          if (ok) { LV.phase = 'arriving'; LV.joined = Date.now(); return; }
+          if (n < 5) { setTimeout(function () { if (LV && LV.word === to && LV.phase === 'moving') reach(n + 1); }, 900 * n); return; }   // a line lost for a moment is no reason to lose a character and all it carries (24 Dec 2026)
+          LV = null; flash(''); outOfWorld('The way on could not be reached just now: try again.');
+        });
+      })(1);
     }
     function lvArrive() {   // a host's word heard: in with this character; nobody here: start the keep
       if (!LV || LV.phase !== 'arriving' || !lobby.joined()) return;
@@ -1218,7 +1236,8 @@
         return;
       }
       var held = REG && REG.lines().some(function (x) { return x.word === LV.word && x.players > 0 && x.age < 20000; });   // the register, read as this phone set off, says someone is there now: on a slow line they take a while to be heard, and two of one place is worse than a wait
-      if (t > (held ? LV_HELD : ps.length ? LV_WAIT : LV_START)) { LV.phase = 'starting'; startKeep(); return; }
+      var near = held && ps.some(function (p) { return p.status === 'introduced' || p.status === 'connecting'; });   // and this phone is even now being joined to one of them
+      if (t > (near ? LV_NEAR : held ? LV_HELD : ps.length ? LV_WAIT : LV_START)) { LV.phase = 'starting'; startKeep(); return; }
     }
     function startKeep() {   // the first here: the keep from where it was left, and this character in it
       var w0 = LV.word, c = LV.carry || { k: KIND[0] }, h = room();
@@ -1229,7 +1248,7 @@
         names[mid] = lobby.name();
         var n = Date.now() * 10 + Math.floor(Math.random() * 10), seed = (Math.random() * 2147483647) >>> 0;
         var on = onOf(w0), S9 = (Levels.LEVELS[on] || {}).sky, T9 = S9 ? S9.day + S9.dusk + S9.night + S9.dawn : 1;   // one hour for everyone in the world, by the beach's clock
-        h.start({ 'in': 0, body: { dv: 2, n: n, seed: seed, lv: w0, lvl: on, cg: cgOf(on), sky: S9 ? Math.round(XR.now() / 1000) % T9 : 0, st: st || null, roster: [['c1', mid, k, 0, 0]], seq: 1, names: names, watch: [], cr: { c1: c } } });
+        h.start({ 'in': 0, body: { dv: DV(on), n: n, seed: seed, lv: w0, lvl: on, cg: cgOf(on), sky: S9 ? Math.round(XR.now() / 1000) % T9 : 0, st: st || null, roster: [['c1', mid, k, 0, 0]], seq: 1, names: names, watch: [], cr: { c1: c } } });
       });
     }
     function yieldTo(from, n) {   // two keeps of one place met in one room: the later goes into the earlier, its character as it stands
@@ -1249,7 +1268,7 @@
         if (e0) e0[4] = 1;   // one who climbed out or fell comes down again, a new character
         RD.names[pid] = self ? lobby.name() : (lobby && lobby.nameOf(pid)) || RD.names[pid] || 'A friend';
         RD.watch = RD.watch.filter(function (x) { return x !== pid; });
-        if (present() >= CAP) { if (c && c.from && !self) { tell(pid, 'dvfull', {}); return; } RD.watch.push(pid); }
+        if (present() >= capOf(Levels.nameOf(world))) { if (c && c.from && !self) { tell(pid, 'dvfull', {}); return; } RD.watch.push(pid); }
         else {
           var k = c ? c.k : kindFor(pid), e = ['c' + (++RD.seq), pid, k, RD.seq - 1, 0], hh;
           RD.roster.push(e); hh = addChar(world, e);
@@ -1296,12 +1315,14 @@
       kindPick.hidden = false;
       kindPick.onclick = function (ev) { var b = ev.target.closest && ev.target.closest('button'); if (!b) return; kindPick.hidden = true; var k = b.getAttribute('data-k'); if (k) go(k); else (cancel || outOfWorld)(''); };
     }
+    function alone() { if (!LEVEL.pasted(lvNow())) return false; lobby.float('This level stands on this phone alone: put on the beach, it has a world too (ways:cartridge 1.3).', 5000); return true; }   // a pasted level plays here and with friends, who have its words from this phone; a world needs them where anyone can read them
     function toWorld() {
       if (!XR) { lobby.float('The world can’t be reached from here just now.'); return; }
+      if (alone()) return;
       lobby.gate('join', function () {
         pickKind(function (k) {
           lobby.float('Finding a place…', 2500); var on = lvNow();
-          Promise.all([REG.read(), LEVEL.load(on)]).then(function (r) { goTo(XR.word(XR.nearest(r[0], 1, CAP, lvOn(on))), { k: k }); });
+          Promise.all([REG.read(), LEVEL.load(on)]).then(function (r) { goTo(XR.word(XR.nearest(r[0], 1, capOf(on), lvOn(on))), { k: k }); });
         });
       }, function () {});
     }

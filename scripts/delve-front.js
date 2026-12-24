@@ -19,6 +19,7 @@
     function title(n) { return Levels.titleOf(n); }
     var KEEPS = { enter: 'Enter the keep', hello: 'The Sunken Keep. Torches burn down: keep a spare.', out: 'Out into the air', lost: 'The dark keeps them', where: 'in the keep', place: 'The keep', story: 'A torch, a small party, and whatever waits in the Sunken Keep.' };
     function say(n, k) { if (n === Levels.KEEP) return KEEPS[k] || ''; var L = Levels.LEVELS[n] || {}, w = words(n); return w[k] || (k === 'enter' ? 'Enter ' + title(n) : k === 'hello' ? title(n) + '.' : k === 'story' ? firstLine(L.story) : k === 'where' ? 'in ' + title(n) : k === 'place' ? title(n) : KEEPS[k] || ''); }
+    function about(n) { return (say(n, 'story') + ' ' + Levels.handsSaid(n)).trim(); }   // its story, and for how many
     function firstLine(s) { var m = /^.{20,150}?[.:](?=\s|$)/.exec(String(s || '')); return m ? m[0].replace(/:$/, '.') : String(s || '').slice(0, 140); }
 
     /* a cartridge from the beach: taken where it reads clean and its map can be walked, else what is here already stands */
@@ -32,50 +33,92 @@
       return !!had;
     }
     var none = {};   // names the beach holds no cartridge for
+    function joined(raw, deep) {   // a level that varies another, made one with it, the other read first; as it is where the other cannot be read
+      var of = raw && Levels.variesOf(raw); if (!of || deep > 3) return Promise.resolve(raw);
+      return fetchBlock('cartridge:' + of).then(function (b) { return joined(b || CARTS[of] || null, deep + 1); }).then(function (b) { return b ? Levels.weave(b, raw) : raw; });
+    }
     function load(n, again) {   // resolves true where the level can be played
       if (n === Levels.KEEP) return Promise.resolve(true);
       if (!NAME.test(n || '')) return Promise.resolve(false);
       if (asked[n] && !again) return asked[n];
-      return asked[n] = fetchBlock('cartridge:' + n).then(function (raw) { none[n] = !raw; return take(n, raw); }).then(function (ok) { if (ok) told(); return ok; });
+      return asked[n] = fetchBlock('cartridge:' + n).then(function (raw) { none[n] = !raw; return joined(raw, 0); }).then(function (raw) { return take(n, raw); }).then(function (ok) { if (ok) told(); return ok; });
     }
     function told() { listeners.forEach(function (f) { try { f(); } catch (e) { /* the page's */ } }); }
 
     /* which level: what the address names, else what was last played */
     function pick(n) { if (!known(n)) return false; settings.level = n; save(); if (n !== Levels.KEEP) load(n); told(); return true; }
     function now() { return known(settings.level) ? settings.level : Levels.KEEP; }
-    try { var q = new URLSearchParams(location.search); want = String(q.get('level') || '').toLowerCase(); checking = q.has('check') && NAME.test(want); } catch (e) { want = ''; }
+    try { var q = new URLSearchParams(location.search); want = String(q.get('level') || '').toLowerCase(); checking = q.has('check') && !q.get('with'); if (!NAME.test(want)) want = ''; }   // a friend's link made from a maker's page brings a friend, not a maker
+    catch (e) { want = ''; }
     if (want && known(want)) settings.level = want; else if (NAME.test(want)) load(want).then(function (ok) { if (ok) { pick(want); if (modal === 'title') attract(); } else if (!checking) toast(none[want] ? 'There is no level called ' + want + ' on the beach.' : 'The level ' + want + ' cannot be played as it stands. Its maker can see why at this link with &check after it.'); });
     if (now() !== Levels.KEEP) load(now());
-    fetchBlock('levels:delve').then(function (b) {   // the levels offered besides those built in, a line each
-      if (!b) return; for (var d = 1; d <= 9; d++) { var s = typeof b[d] === 'string' ? b[d] : b[d] && b[d]._, m = /^\s*([a-z][a-z0-9-]{0,17})\s*:/.exec(s || ''); if (m && !known(m[1])) load(m[1]); }
+    fetchBlock('levels:delve').then(function (b) {   // the levels offered besides those built in, a line each, in groups if there are many
+      var left = 24;
+      (function lines(n) { if (!n || typeof n !== 'object') return; for (var d = 1; d <= 9; d++) { var s = typeof n[d] === 'string' ? n[d] : n[d] && n[d]._, m = /^\s*([a-z][a-z0-9-]{0,17})\s*:/.exec(typeof s === 'string' ? s : ''); if (m && !known(m[1]) && left-- > 0) load(m[1]); lines(n[d]); } })(b);
     });
 
-    /* FOR A LEVEL'S MAKER, at ?level=<name>&check: the engine's own report on the cartridge as it stands on the beach at this
-       moment (Levels.report), to copy back to the AI that is making it, and to ask for again after each change */
-    function check(n) {
-      var box = $('#lvlCheck');
-      if (!box) {
-        box = document.createElement('div'); box.id = 'lvlCheck'; box.className = 'box'; box.style.zIndex = 95;
-        box.innerHTML = '<div class="box-in" role="dialog" aria-label="This level, checked" style="width:min(100%,600px);max-height:88vh"><h3></h3><pre tabindex="0" style="margin:0;flex:1 1 auto;overflow:auto;white-space:pre-wrap;font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);user-select:text;-webkit-user-select:text"></pre><div class="acts" style="margin:0"><button class="act" data-c="play">Play it</button><button class="act ghost" data-c="copy">Copy this for your AI</button><button class="act ghost" data-c="again">Check again</button></div></div>';
-        document.body.appendChild(box);
-        box.addEventListener('click', function (e) {
-          var b = e.target.closest('[data-c]'), pre = box.querySelector('pre'); if (!b) return; var c = b.getAttribute('data-c');
-          if (c === 'again') check(want);
-          else if (c === 'play') { box.hidden = true; load(want, true).then(function (ok) { if (ok) { pick(want); if (modal === 'title') attract(); } }); }
-          else {
-            var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy this for your AI'; }, 1600); }, mark = function () { var r = document.createRange(), g = getSelection(); r.selectNodeContents(pre); g.removeAllRanges(); g.addRange(r); };
-            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(pre.textContent).then(done, mark); else mark();
-          }
-        });
+    /* FOR A LEVEL'S MAKER. At ?level=<name>&check: the engine's own report on the cartridge as it stands on the beach at this
+       moment (Levels.report), to copy back to the AI that is making it, and to ask for again after each change. At ?check, or
+       from How to play: the same for a level that stands nowhere yet, the words to give one's own AI, and a place to paste what
+       it writes, which then plays on this phone, and with friends by an invite, before it is ever put on the beach */
+    var pasted = {}, FORM = 'https://beach.happyseaurchin.com/.well-known/pscale-beach?block=ways:cartridge';
+    var ASK = 'Make me a new level for the game Delve, as one JSON block. How a level is written stands at ' + FORM + ' (JSON: at every node "_" is its own words and the digits are its parts). Read all of it first, and one of the levels it names, then write mine whole, ready to paste.\n\nMy idea: ';
+    function nameFor(raw) {   // a pasted level's name, from its title; never one of the names that stand
+      var t = String((raw && raw._) || '').split(/\s+[—-]\s+/)[0].toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^[^a-z]+/, '').slice(0, 18).replace(/-+$/, '') || 'mine';
+      return known(t) && !pasted[t] ? ('my-' + t).slice(0, 18).replace(/-+$/, '') : t;
+    }
+    function lend(n, raw) {   // a level that stands on somebody's phone and not on the beach: pasted here, or learnt from whoever plays it
+      if (!NAME.test(n || '') || (known(n) && !pasted[n])) return false;
+      var ok = take(n, raw); if (ok) { pasted[n] = 1; delete none[n]; asked[n] = Promise.resolve(true); told(); } return ok;
+    }
+    var CK = null;   // the maker's panel, made when first asked for
+    function panel() {
+      if (CK) return CK;
+      var box = document.createElement('div'), words = 'font:14px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);user-select:text;-webkit-user-select:text'; box.id = 'lvlCheck'; box.className = 'box'; box.hidden = true; box.style.zIndex = 95;
+      box.innerHTML = '<div class="box-in" role="dialog" aria-label="A level, checked" style="width:min(100%,600px);max-height:88vh"><h3></h3><pre tabindex="0" style="margin:0;flex:0 1 auto;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;' + words + '"></pre>'
+        + '<textarea aria-label="A level, as your AI wrote it" placeholder="Paste the whole level here" spellcheck="false" autocapitalize="off" autocorrect="off" style="flex:0 1 auto;min-height:150px;resize:vertical;border:1px solid var(--edge);border-radius:10px;background:#14110e;padding:10px;' + words + ';font-size:16px" hidden></textarea>'
+        + '<div class="acts" style="margin:0"><button class="act" data-c="play">Play it</button><button class="act" data-c="read">Check it</button><button class="act ghost" data-c="ask">Copy the words for your AI</button><button class="act ghost" data-c="copy">Copy this for your AI</button><button class="act ghost" data-c="again">Check again</button><button class="act ghost" data-c="paste">Paste a level</button><button class="act ghost" data-c="shut">Close</button></div></div>';
+      document.body.appendChild(box);
+      CK = { box: box, h: box.querySelector('h3'), pre: box.querySelector('pre'), text: box.querySelector('textarea'), name: '', from: '',
+        show: function (mode, playable) { var on = { play: mode === 'said' && playable, read: mode === 'paste', ask: mode === 'paste', copy: mode === 'said', again: mode === 'said' && CK.from === 'beach', paste: mode === 'said', shut: true }; Object.keys(on).forEach(function (k) { box.querySelector('[data-c=' + k + ']').hidden = !on[k]; }); CK.text.hidden = mode !== 'paste'; box.hidden = false; } };
+      function copied(b, words2) {
+        var was2 = b.textContent, done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = was2; }, 1600); }, mark = function () { CK.pre.textContent = words2; var r = document.createRange(), g = getSelection(); r.selectNodeContents(CK.pre); g.removeAllRanges(); g.addRange(r); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(words2).then(done, mark); else mark();
       }
-      var pre2 = box.querySelector('pre'), play = box.querySelector('[data-c=play]'); box.hidden = false; box.querySelector('h3').textContent = 'Checking ' + n + '…'; pre2.textContent = ''; play.hidden = true;
-      return fetchBlock('cartridge:' + n).then(function (raw) {
-        if (!raw) { box.querySelector('h3').textContent = 'No such level yet'; pre2.textContent = 'There is no block called cartridge:' + n + ' on the beach (https://beach.happyseaurchin.com), or it could not be read just now.\n\nHow a level is written stands there at ways:cartridge.'; return; }
-        var L = Levels.read(n, raw), r = Levels.report(L, 16);
-        box.querySelector('h3').textContent = L.title + (r.clean ? ': ready' : r.ok ? ': it plays, with something to put right' : ': not to be played yet'); pre2.textContent = r.lines.join('\n'); play.hidden = !r.ok;
+      box.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-c]'); if (!b) return; var c = b.getAttribute('data-c');
+        if (c === 'shut') box.hidden = true;
+        else if (c === 'again') check(CK.name);
+        else if (c === 'paste') paste();
+        else if (c === 'ask') copied(b, ASK);
+        else if (c === 'copy') copied(b, CK.pre.textContent);
+        else if (c === 'read') readPaste();
+        else if (c === 'play') {
+          var n = CK.name, go = CK.from === 'beach' ? load(n, true) : joined(CK.raw, 0).then(function (raw) { return lend(n, raw); });
+          box.hidden = true; go.then(function (ok) { if (ok) { pick(n); if (modal === 'title') attract(); } });
+        }
+      });
+      return CK;
+    }
+    function said(L, r) { CK.h.textContent = L.title + (r.clean ? ': ready' : r.ok ? ': it plays, with something to put right' : ': not to be played yet'); CK.pre.textContent = r.lines.join('\n'); CK.show('said', r.ok); }
+    function check(n) {   // the one the beach holds at this moment
+      panel(); CK.name = n; CK.from = 'beach'; CK.h.textContent = 'Checking ' + n + '…'; CK.pre.textContent = ''; CK.show('said', false);
+      return fetchBlock('cartridge:' + n).then(function (raw) { return joined(raw, 0); }).then(function (raw) {
+        if (!raw) { CK.h.textContent = 'No such level yet'; CK.pre.textContent = 'There is no block called cartridge:' + n + ' on the beach (https://beach.happyseaurchin.com), or it could not be read just now.\n\nHow a level is written stands there at ways:cartridge.'; return; }
+        var L = Levels.read(n, raw); said(L, Levels.report(L, 16));
       });
     }
-    if (checking) setTimeout(function () { check(want); }, 0);
+    function paste(why) {   // one that stands nowhere yet
+      panel(); CK.h.textContent = 'Make a level'; CK.pre.textContent = why || '1 Copy the words for your AI, give them to it, and say your idea.\n2 Paste the level it writes here, and check it.\n3 Play it, alone or with friends.'; CK.show('paste', false);
+    }
+    function readPaste() {
+      var t = CK.text.value, a = t.indexOf('{'), z = t.lastIndexOf('}'), raw = null, why = '';
+      try { raw = JSON.parse(a >= 0 && z > a ? t.slice(a, z + 1) : t); } catch (e) { why = String((e && e.message) || e); }
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { paste('That is not a whole level yet' + (why ? ' (' + why + ')' : '') + '. It starts with { and ends with }, and everything between belongs to it. Ask your AI for the whole of it as JSON, and paste it again.'); return; }
+      CK.name = nameFor(raw); CK.from = 'paste'; CK.raw = raw; joined(raw, 0).then(function (one) { var L = Levels.read(CK.name, one); said(L, Levels.report(L, 16)); });
+    }
+    if (checking) setTimeout(function () { if (want) check(want); else paste(); }, 0);
+    { var got = $('#help .box-in [data-x]'); if (got) { var mk = document.createElement('button'); mk.type = 'button'; mk.className = 'act ghost'; mk.textContent = 'Make a level of your own'; mk.addEventListener('click', function (e) { e.stopPropagation(); $('#help').hidden = true; paste(); }); got.parentNode.insertBefore(mk, got); } }
 
     /* ---------- one phone: a party goes from level to level together, each level kept as it was left ---------- */
     var kept = {}, gone = [];
@@ -98,7 +141,7 @@
     var told2 = {};
     function tips(n) { var L = Levels.LEVELS[n]; if (!L || (told2[n] && Date.now() - told2[n] > 1500)) return []; told2[n] = told2[n] || Date.now(); return L.tips.slice(); }   // a level's own, the first time it is entered
 
-    return { now: now, pick: pick, list: list, known: known, title: title, say: say, load: load, take: take, pass: pass, fresh: fresh, whole: whole, tips: tips, check: check, height: height, on: function (f) { listeners.push(f); }, small: function (n) { return n !== Levels.KEEP && Levels.LEVELS[n] ? 9 : 20; } };
+    return { now: now, pick: pick, list: list, known: known, title: title, say: say, about: about, load: load, take: take, pass: pass, fresh: fresh, whole: whole, tips: tips, check: check, paste: paste, lend: lend, pasted: function (n) { return !!pasted[n]; }, height: height, on: function (f) { listeners.push(f); }, small: function (n) { return n !== Levels.KEEP && Levels.LEVELS[n] ? 9 : 20; } };
   })();
 
   /* ---------- the front: ▲ and ▼ beside the level's name, the level alive behind it ---------- */
@@ -116,7 +159,7 @@
     var sub = $('#title .sub'); sub.parentNode.insertBefore(row, sub);
     function draw() {
       var ls = LEVEL.list(), n = LEVEL.now(), i = ls.indexOf(n), b = row.querySelectorAll('button');
-      row.querySelector('b').textContent = LEVEL.title(n); row.querySelector('span').textContent = LEVEL.say(n, 'story');
+      row.querySelector('b').textContent = LEVEL.title(n); row.querySelector('span').textContent = LEVEL.about(n);
       b[0].disabled = i <= 0; b[1].disabled = i >= ls.length - 1; $('#go').textContent = LEVEL.say(n, 'enter');
     }
     row.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var ls = LEVEL.list(), n = ls[ls.indexOf(LEVEL.now()) + +b.getAttribute('data-d')]; if (n) { LEVEL.pick(n); attract(); layout(); } });

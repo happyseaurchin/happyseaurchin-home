@@ -26,7 +26,9 @@
  *     game, title, thing,                 the game's name (pool:<game>), its title, what one plays ('tank', 'bird')
  *     play: 'Play',                       the main act's word
  *     max: 12,                            an open game holds this many; the next is opened beside it
- *     settings: [{ id, label, choices: [[value, label], …], def, note, hidden, show(settings, players) }],
+ *     settings: [{ id, label, choices: [[value, label], …], def, note, hidden, show(settings, players), any(value) }],
+ *                                              any: a value another phone here has set and this one has no choice for yet, taken all the same where it says
+ *                                              so (a level of Delve's this phone has still to learn, 24 Dec 2026), never dropped for this phone's own
  *     groups(players, settings) → [{ key, team, name, color, ids }],   who plays with whom (optional)
  *     pick: true,                         a tap on a group moves you into it (when groups()); a group marked
  *                                         full (one place, taken) is not offered, and one marked watch is drawn dim
@@ -433,7 +435,7 @@
       draw();
     }
     function adopt(s, v) {
-      DEFS.forEach(function (d) { if (s[d.id] != null && d.choices.some(function (c) { return c[0] === s[d.id]; })) S.sets[d.id] = s[d.id]; });
+      DEFS.forEach(function (d) { var v1 = s[d.id]; if (v1 != null && (d.choices.some(function (c) { return c[0] === v1; }) || (typeof d.any === 'function' && d.any(v1)))) S.sets[d.id] = v1; });
       S.sets.names = {}; if (s.names && typeof s.names === 'object') Object.keys(s.names).slice(0, 12).forEach(function (k) { var n = groupNameOk(s.names[k]); if (n) S.sets.names[k] = n; });
       if (s.place === 'world' || s.place === 'own') S.sets.place = s.place;
       if (TEAMS) { if (s.vs === 'each' || s.vs === 'team') S.sets.vs = s.vs; S.sets.find = s.find ? 1 : 0; }
