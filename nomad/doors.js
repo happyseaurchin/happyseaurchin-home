@@ -35,7 +35,8 @@
         try { r = await fetch(url(base), { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) }); } catch (e) { if (i > 3) return { ok: false, error: 'the beach could not be reached' }; await wait(300 * (i + 1)); continue; }
         const d = (await r.json().catch(() => null)) || {};
         // an append that got no clear answer is never sent twice: a claim that landed would read as somebody else's
-        if ((r.status === 503 || r.status === 429) && i < 5) { await wait((r.status === 429 ? 2500 : 200) * (i + 1)); continue; }
+        // a board's fill for the minute is waited out; a beach's fill of new blocks for the hour is not
+        if ((r.status === 503 || (r.status === 429 && d.code === 'cap_appends')) && i < 5) { await wait((r.status === 429 ? 2500 : 200) * (i + 1)); continue; }
         return { ...d, ok: r.ok && d.ok !== false, status: r.status };
       }
     }
