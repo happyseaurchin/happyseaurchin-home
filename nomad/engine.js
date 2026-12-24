@@ -436,13 +436,15 @@
     }
     /** NOMAD PLEX 0: no mind in the room, so the two dice answer alone, a yes or a no and how far, for the player to imagine. */
     async function oracle(place, t0, players, stamp, seen) {
-      const dice = {}, people = {}, said = [];
+      const dice = {}, people = {}, said = [], phrase = flat(face(at(law, '373')).replace(/^way\s+/, '')), out = await ways(place), t = clock().step(t0, RUNG.minute);
       for (const [i, l] of players.entries()) {
+        const to = flat(l.text).startsWith(phrase) && out.find((x) => flat(l.text).slice(phrase.length).replace(/^ the /, ' ').startsWith(' ' + flat(x.name).replace(/^the /, '')));
+        if (to) { said.push(l.text); dice[l.who] = { simple: true }; people[i + 1] = { _: '', 1: l.who, 3: to.to.includes('-') ? await seat(to.to, 1) : to.to, 4: clock().step(t, RUNG[to.takes]) }; continue; }
         const r = await roll(`nomad:${place}:${stamp}:${l.who}`), d = dice[l.who] = { ...outcome(0, r.pos, r.neg, bands(), number('341', 'ten', 10)), forces: [], D: 0 };
         said.push(`${l.text}\n— ${d.means.charAt(0).toUpperCase() + d.means.slice(1)}; help from ${d.help}, trouble from ${d.trouble}.`);
         people[i + 1] = { _: '', 1: l.who, 2: `dice ${d.pos} − ${d.neg}; ${signed(d.O)}, ${d.band}` };
       }
-      const entry = { _: said.join('\n\n'), 1: me.name, 2: clock().step(t0, RUNG.minute), 3: new Date().toISOString(), 4: 'moment', 5: people };
+      const entry = { _: said.join('\n\n'), 1: me.name, 2: t, 3: new Date().toISOString(), 4: 'moment', 5: people };
       const r = await wire.append(home, { block: 'pool:' + place, content: entry, resolve_window: stamp, resolve_seen: seen });
       forget('pool:' + place); forget('liquid:pool:' + place);
       return r.ok ? { ok: true, slot: String(r.slot), entry, dice, reach: 0, place, kept: Promise.resolve() } : { ok: false, why: r.error || 'the beach did not take it' };

@@ -1,0 +1,7 @@
+# `api/mind.js`
+
+the house's own mind inside a ticket's price (24 Dec 2026), for a player of `/nomad` who brings no key of their own. SHUT until its owner sets two variables on the Vercel project: `MIND_KEY`, an Anthropic key kept for this alone with its own monthly limit set at Anthropic, and `MIND_SECRET`, any long random words; shut again the moment either goes. `MIND_CALLS` is what a ticket holds (1000 unless set; a moment is four calls for whoever weaves it and one for each other player), `MIND_LARGE` a larger model for the calls that shape the world. While it is shut the page never offers it.
+
+WHO IS ASKING is proved without their key coming here: the house gives a word, the player's page writes it in their own passport (3.9), which only their key can do, and the house reads it back. A LIVE TICKET is `games/ticket.js` `check({ game: 'nomad' })`, so a ticket line in Nomad's law on the beach is what puts it on sale (`ways:tickets`; none stands yet). WHAT A TICKET HAS SPENT is one latched block a ticket, `meter:nomad-<holder>-<until>` at `/w/nomad`, a line a call, the beach's own numbering of the lines being the count: one act, no race, nothing shared between players. Every call is clamped (60,000 characters in, 2,000 tokens out), so tickets sold times calls held is the most it can spend.
+
+CHECKED: `scripts/check-nomad-mind.mjs`, offline, 19, twenty calls at once among them. Never run against a real key.

@@ -221,6 +221,8 @@ head('ground nobody has written is written once, from the lines above it');
 head('with no mind in the room the two dice still answer');
 {
   const { w, law } = toy(), A = table(w, law, { can: false }); await A.be('Ada', 'k', { sheet: { _: 'a ditcher' } }); await A.enter('1110-11'); await A.say('Ada tries the door.');
+  const tick = () => new Promise((r) => setTimeout(r, 4)), way = async (t) => { await tick(); await A.say(t); const r = await A.weave(); return r.entry['5']['1']['3']; };
+  is('and a way can still be taken, without the dice', [await way('I take the way to the Lane.'), await way('I take the way to nowhere.')], ['1110-21', undefined]); await tick(); await A.say('Ada tries the door.');
   const r = await A.weave(); is('a yes or a no, and how far', [r.ok, /^Ada tries the door\.\n— .+; help from .+, trouble from .+\.$/.test(N.face(r.entry))], [true, true]);
 }
 
