@@ -20,8 +20,10 @@ what a private talk is sealed with (25 Dec 2026, weft, lane sealed-and-writing.1
 
 **Not built.** Sealing a talk already recorded open. Shutting out an AI once let in: it could have kept what it read, so a new talk is the answer.
 
+**The slow step, beside the page.** Argon2id over 64 MB holds a slow phone's page still for seconds, just after the press. So it runs in a worker, one a time asked (`aside`), with the library the seal would load itself; where a browser will not run one, the page does it (`inPage`). Slowed to a sixth of this machine's speed, the page's longest pause from the press to the first line landing was 0.3 s.
+
 The seal itself is the beach's own `button/seal.js`, loaded from `https://beach.happyseaurchin.com` when a page first needs it. Where it cannot be had, nothing is written: a talk never falls back to open. At a community's own door (`api/convo.js`, `api/sea.js`) this file is loaded by its full address, since that site serves `theme.js` and no other script of this one.
 
 **Lists leave a private talk out.** `window.pscaleNames.betweenTwo(name, all)` (theme.js) names a talk's key, and with the beach's index in hand its other blocks and its listeners' own; `/lately`, `/colours`, `/self`, the String's colours and `api/news.js` leave them out, as the connector's own footer does (bsp-mcp-server `src/looks.ts`).
 
-**Checked** by `scripts/smoke-convo-private.mjs`: the real pages in headless Chromium against the real beach handler on this machine, with the real connector reading beside them (80 checks), nothing reaching the live beach. `BEACH_DIR=../pscale-beach ROUTER_DIR=../bsp-mcp-server NODE_PATH=$(npm root -g) node scripts/smoke-convo-private.mjs`
+**Checked** by `scripts/smoke-convo-private.mjs`: the real pages in headless Chromium against the real beach handler on this machine, with the real connector reading beside them (87 checks), nothing reaching the live beach. `BEACH_DIR=../pscale-beach ROUTER_DIR=../bsp-mcp-server NODE_PATH=$(npm root -g) node scripts/smoke-convo-private.mjs`

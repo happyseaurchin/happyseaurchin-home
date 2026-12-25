@@ -56,6 +56,7 @@ const names = async () => ((await (await fetch(WIRE)).json()).blocks || []).map(
 const SENT = [];
 const browser = await chromium.launch();
 const errors = [];
+let SLOW_ROOT = 0;   // held back, a talk's own line as it is first read
 async function device(name, { width = 390, height = 844, dark = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: dark ? 'dark' : 'light', permissions: ['clipboard-read', 'clipboard-write'], deviceScaleFactor: 1 });
   await ctx.route('**/*', async route => {
@@ -63,6 +64,7 @@ async function device(name, { width = 390, height = 844, dark = true } = {}) {
     if (u.origin === SITE) return route.continue();
     if (u.origin !== LIVE) return route.abort();
     if (u.pathname.startsWith('/button/')) { const f = under(BEACH_DIR, u.pathname); return f ? route.fulfill({ status: 200, contentType: TYPES[extname(f)], body: readFileSync(f), headers: { 'access-control-allow-origin': '*' } }) : route.fulfill({ status: 404 }); }
+    if (SLOW_ROOT && /[?&]block=convo%3A[a-z-]+&spindle=0$/.test(u.search)) await wait(SLOW_ROOT);
     SENT.push({ name, method: req.method(), url: req.url(), body: req.postData() || '' });
     const r = await fetch(LOCAL + u.pathname + u.search, { method: req.method(), headers: { 'content-type': 'application/json', accept: 'application/json' }, ...(req.postData() ? { body: req.postData() } : {}) }).catch(() => null);
     if (!r) return route.abort();
@@ -89,6 +91,7 @@ let rtr = null, keelSession = null;   // a fresh session of keel's own connector
 try {
   console.log('\n=== a new talk is private, with nothing pressed ===');
   const A = await device('A');
+  let workers = 0; A.page.on('worker', () => workers++);
   await open(A, '/convo');
   ok(await text(A, '#go-tag') === 'private', 'the button says private', await text(A, '#go-tag'));
   let s = await oneScreen(A);
@@ -106,6 +109,7 @@ try {
   ok(s.top >= 0 && s.bottom >= 0 && s.over <= 0, 'the card is whole on the screen', JSON.stringify(s));
   const landed = n => until(() => A.page.evaluate(k => document.querySelectorAll('#live .ln.landed').length >= k, n));
   if (!ok(await landed(1), 'the line lands on the beach')) throw new Error('nothing after this can be judged');
+  ok(workers >= 2, 'what is drawn from its key is drawn in workers, so the page is not held still by the press', workers);
   await say(A, 'and nobody else should ever read it');
   ok(await landed(2), 'and the next');
   const blocks = (await names()).filter(b => b.includes(WORDS)).sort();
@@ -151,6 +155,17 @@ try {
   ok(await until(async () => /harbour master/.test(await words(C))), 'the link opens the talk at once');
   ok(!(await C.page.evaluate(() => location.href)).includes(KEY) && !(await C.page.evaluate(() => location.hash)), 'and leaves no key in the address bar');
 
+  const J = await device('J'); SLOW_ROOT = 900;
+  await J.page.goto(SITE + '/convo?talk=' + WORDS + '#k=' + KEY); await J.page.waitForFunction(() => window.convoHand && window.convoHand.talk());
+  const early = await seen(J, '#join');
+  SLOW_ROOT = 0;
+  ok(!early && await until(() => seen(J, '#join'), 14000) && await text(J, '#join .s') === 'as a voice of your own', 'join shows once the talk is known to be private and is open here, never before');
+  await J.ctx.close();
+  const H = await device('H');
+  await H.ctx.addInitScript(() => { delete window.Worker; });
+  await H.page.goto(link); await H.page.waitForFunction(() => window.convoHand && window.convoHand.talk());
+  ok(await until(async () => /harbour master/.test(await words(H)), 14000), 'a browser that will not run a worker opens it all the same');
+  await H.ctx.close();
   const G = await device('G');
   await open(G, '/convo?talk=' + WORDS); await until(() => seen(G, '#open-it'));
   await G.page.evaluate(k => { location.hash = '#k=' + k; }, KEY);
@@ -231,13 +246,13 @@ try {
     ok(await text(F, '#ai-s') === 'your own AI · tap to copy', 'on a device that keeps its person’s own name, their own AI is let in with nothing typed', await text(F, '#ai-s'));
     ok(/the room: My own AI may hear this/.test(await keel('bsp', { agent_id: LOCAL, block: HERS, spindle: '0', enc_secret: 'vault' })), 'and reads the talk');
     /* grown past what one read delivers whole, it is read as the invitation says, by a session that has opened nothing yet */
-    await F.page.evaluate(async () => { for (let i = 0; i < 46; i++) { window.__say('line number ' + i + ' of a long talk, with enough said in it that the whole no longer comes in a single read of the block, ' + 'and then some more '.repeat(4)); await new Promise(r => setTimeout(r, 25)); } });
+    await F.page.evaluate(async () => { for (let i = 0; i < 9; i++) { window.__say('line number ' + i + ' of a long talk, with enough said in it that the whole no longer comes in a single read of the block, ' + 'and then some more '.repeat(45)); await new Promise(r => setTimeout(r, 320)); } });
     await until(() => F.page.evaluate(() => document.querySelectorAll('#live .ln:not(.landed)').length === 0 && document.querySelectorAll('#live .ln').length > 5), 25000);
     await F.page.click('#kc-x'); await F.page.click('#go'); await until(async () => /BEAT — /.test(await raw(HERS)));
     const again = await keelSession(), first = await again('bsp', { agent_id: LOCAL, block: HERS, enc_secret: 'vault' });
     const beats = [...first.matchAll(/(\d{10})\]?[^\n]*BEAT — /g)].map(m => m[1]), beat = beats[beats.length - 1];
     const newest = await again('bsp', { agent_id: LOCAL, block: HERS, spindle: beat, pscale_attention: -4, enc_secret: 'vault' });
-    ok(beat && /lines, sealed/.test(first) && !/line number 4/i.test(first) && /the room: Line number 45/i.test(newest), 'a long one is read as its invitation says: its beats first, then the newest beat whole', (beat || 'no beat') + ' | ' + first.slice(0, 500) + ' | ' + newest.slice(0, 300));
+    ok(beat && /lines, sealed/.test(first) && !/line number \d/i.test(first) && /the room: Line number 8/i.test(newest), 'a long one is read as its invitation says: its beats first, then the newest beat whole', (beat || 'no beat') + ' | ' + first.slice(0, 500) + ' | ' + newest.slice(0, 300));
     await F.page.goto(SITE + '/convo?talk=' + WORDS + '#k=' + KEY); await until(() => seen(F, '#join'));
     const copies = async () => Object.keys(JSON.parse(await raw('colour:convo-' + WORDS))[1][1]).filter(k => /^[1-9]$/.test(k)).length + ((await raw('colour:convo-' + WORDS)).match(/"_":\s*""/g) || []).length, was = await copies();
     await F.page.click('#join'); await until(() => seen(F, '#join-back')); await F.page.fill('#join-name', 'Keel’s person'); await F.page.click('#join-go');
@@ -300,10 +315,28 @@ try {
   await shot(E, '8-sea');
 
   console.log('\n=== what left the phones ===');
-  const said = /harbour|ledger|nobody else|third thing|tide table|forged|keel is listening|lantern|my own AI|Matthew/i, parts = KEY.split('-');
+  const said = /harbour|ledger|nobody else|third thing|tide table|forged|keel is listening|lantern|my own AI|seal was being made|second talk|Matthew/i, parts = KEY.split('-');
   const posts = SENT.filter(x => x.method !== 'GET');
   ok(posts.length > 12 && !posts.some(x => said.test(x.body)), posts.length + ' writes left them, and not one carried a word said or a name', (posts.find(x => said.test(x.body)) || {}).body);
   ok(!SENT.some(x => x.body.includes(KEY) || decodeURIComponent(x.url).includes(KEY) || (x.body.includes(parts[1]) && x.body.includes(parts[2]) && x.body.includes(parts[3]))), 'and nothing at all carried the key', (SENT.find(x => x.body.includes(KEY)) || {}).url);
+
+  console.log('\n=== pressed, and left at once ===');
+  const K = await device('K');
+  await K.ctx.addInitScript(() => { window.confirm = () => true; });
+  await open(K, '/convo');
+  await K.page.click('#go'); await until(() => K.page.evaluate(() => window.__ear && window.__ear.on), 9000, 5);
+  const one = await K.page.evaluate(() => { window.__say('said as the seal was being made'); const f = window.convoHand.talk().fam; document.getElementById('who-on').checked = false; document.getElementById('who-on').dispatchEvent(new Event('change')); document.getElementById('t-new').click(); return f; });
+  ok(await until(async () => (await K.page.evaluate(() => window.convoHand.talk())).fam !== one, 14000), 'a new talk takes its place once it stands');
+  ok(await until(async () => { const t = await raw(one); return t && /"gray"/.test(t) && /private convo/.test(t); }) && !/seal was being made/.test(await raw(one)), 'what was said in it is kept, and sealed, though the switch was flipped after the press', (await raw(one) || 'nothing stands').slice(0, 300));
+  await K.page.click('#go'); await until(() => K.page.evaluate(() => window.__ear && window.__ear.on)); await say(K, 'the first line of the second talk');
+  await until(() => K.page.evaluate(() => window.convoHand.talk().founded && document.querySelectorAll('#live .ln.landed').length));
+  ok(!/seal was being made/.test(await K.page.evaluate(() => document.getElementById('live').textContent)), 'with none of the first talk’s words among its own');
+  const two = await K.page.evaluate(() => window.convoHand.talk());
+  await K.page.click('#kc-x').catch(() => {}); await K.page.click('#go');
+  const L = await device('L');
+  await L.page.goto(SITE + '/convo?talk=' + two.words + '#k=' + two.key); await L.page.waitForFunction(() => window.convoHand && window.convoHand.talk());
+  ok(two.fam !== one && await until(async () => /first line of the second talk/i.test(await words(L)), 12000), 'and the talk after it opens with its own key', await words(L));
+  await K.ctx.close(); await L.ctx.close();
 
   console.log('\n=== opened on purpose, and private again ===');
   await A.page.click('#go'); await until(() => A.page.evaluate(() => !window.__ear.on));

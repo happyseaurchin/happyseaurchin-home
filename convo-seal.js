@@ -43,7 +43,7 @@
 (function (root) {
   'use strict';
   if (root.convoSeal) return;
-  var SEAL = 'https://beach.happyseaurchin.com/button/seal.js';
+  var SEAL = 'https://beach.happyseaurchin.com/button/seal.js', SLOW = 'https://beach.happyseaurchin.com/button/vendor/argon2.umd.min.js';
   var MARK = /SEALED IN (colour:convo-[a-z0-9-]+)/;
   var FOURS = 4;
 
@@ -56,9 +56,32 @@
     return m ? m[1] + '-' + m[2].toLowerCase().split(/[^a-z]+/).filter(Boolean).join('-') : s;
   }
 
+  /* THE SLOW STEP, BESIDE THE PAGE. What is drawn from a talk's key is drawn slowly on purpose (Argon2id over 64 MB), and on
+     a phone that holds a page still for a second or two, just after the press. So it is done in a worker, one a time asked,
+     with the library the seal itself would load, and set where the seal looks for that library (window.hashwasm). Where a
+     browser will not run one, the library is loaded here and the page does it. */
+  function aside(o) {
+    return new Promise(function (ok, no) {
+      var at = root.URL.createObjectURL(new root.Blob(['importScripts("' + SLOW + '");onmessage=function(e){hashwasm.argon2id(e.data).then(function(h){postMessage(h)},function(x){setTimeout(function(){throw x})})}'], { type: 'text/javascript' }));
+      var w = new root.Worker(at), over = function () { w.terminate(); root.URL.revokeObjectURL(at); };
+      w.onmessage = function (e) { over(); ok(e.data); };
+      w.onerror = function (e) { if (e.preventDefault) e.preventDefault(); over(); no(new Error('no worker')); };
+      w.postMessage(o);
+    });
+  }
+  var lib = null;
+  function inPage(o) {
+    return (lib || (lib = new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = SLOW;
+      s.onload = function () { ok(root.hashwasm); }; s.onerror = function () { lib = null; no(new Error('the seal could not be reached')); };
+      document.head.appendChild(s);
+    }))).then(function (h) { return h.argon2id(o); });
+  }
+
   /* the beach's own seal, and its two libraries, ready */
   var loading = null;
   function ready() {
+    if (!root.hashwasm && root.Worker && root.Blob) root.hashwasm = { argon2id: function (o) { return aside(o).catch(function () { return inPage(o); }); } };
     return (root.beachSeal ? Promise.resolve(root.beachSeal) : loading || (loading = new Promise(function (ok, no) {
       var s = document.createElement('script'); s.src = SEAL; s.async = true;
       s.onload = function () { if (root.beachSeal) ok(root.beachSeal); else { loading = null; no(new Error('the seal did not load')); } };
@@ -86,8 +109,8 @@
   function make(fam, word, halves) {
     return ready().then(function (S) {
       var K, latch;
-      return S.latch(word, fam).then(function (l) { latch = l; return S.group.key(); }).then(function (k) { K = k; return S.pair(word, fam); })
-        .then(function (pair) { return Promise.all([unnamed(S, K, halves), S.group.wrap(K, fam, S.b64(pair.xpub)), S.colour.half(K)]); })
+      return Promise.all([S.group.key(), S.latch(word, fam), S.pair(word, fam)])
+        .then(function (r) { K = r[0]; latch = r[1]; return Promise.all([unnamed(S, K, halves), S.group.wrap(K, fam, S.b64(r[2].xpub)), S.colour.half(K)]); })
         .then(function (r) {
           return {
             lock: { fam: fam, word: word, latch: latch, keys: { '1': K }, turn: '1', S: S },
@@ -108,10 +131,12 @@
     return ready().then(function (S) {
       var turns = S.colour.turns(tree), keys = {};
       if (!turns.length) return null;
+      var latched = S.latch(word, fam);
+      latched.catch(function () {});
       return turns.reduce(function (p, t) { return p.then(function () { return S.colour.keyOf(t, word, fam); }).then(function (K) { if (K) keys[t.address] = K; }); }, Promise.resolve())
         .then(function () {
           var now = turns[turns.length - 1].address;
-          return keys[now] ? S.latch(word, fam).then(function (latch) { return { fam: fam, word: word, latch: latch, keys: keys, turn: now, S: S }; }) : null;
+          return keys[now] ? latched.then(function (latch) { return { fam: fam, word: word, latch: latch, keys: keys, turn: now, S: S }; }) : null;
         });
     });
   }

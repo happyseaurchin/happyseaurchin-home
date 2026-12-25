@@ -673,7 +673,10 @@ function gone(fam){
   if (Date.now() - at > 86400000){ store.del(goneKey(fam)); return false; }
   GONE.add(fam); return true;
 }
+/* a private talk's key, by its shape: the beach is sent what is drawn from it and never the key, whatever path led here */
+const PRIVATE_KEY = /^\d{3}(?:-[a-z]+){3}$/, KEPT_HERE = { ok: false, code: 'kept', error: 'a private talk’s key is never sent to the beach' };
 async function post(body){
+  if (PRIVATE_KEY.test(body.secret || '') || PRIVATE_KEY.test(body.new_lock || '')) return KEPT_HERE;
   const fam = famOf(body && body.block);
   if (gone(fam)) return { ok: false, status: 410, code: 'gone', error: 'this talk was deleted' };
   if (fam && T && T.founded && MODE === 'own' && T.fam === fam && !DELETING && await stillStands(fam) === false){
@@ -1105,10 +1108,12 @@ async function upgradeTalk(){
   hint('“' + mine.words.replace(/-/g, ' ') + '” is brought up to date: the talk is one block under its own name, ' + fam + '.');
 }
 async function foundTalk(){
+  /* everything here is this talk's: where another has taken its place while the beach or the seal was waited on, it stops */
+  const mine = T, still = x => { if (T !== mine) throw new Error('that talk was left before it stood on the beach'); return x; };
   T.words = wordsOf(T.words) || newWords(); T.fam = 'convo:' + T.words;
   /* the words are free where no talk stands under them, by either name (convo-<words> before the evening of 5 Dec 2026) */
   for (let i = 0; i < 6; i++){
-    const stands = await Promise.all([read('spine:' + T.fam), read('spine:convo-' + T.words)].map(p => p.catch(() => null)));
+    const stands = still(await Promise.all([read('spine:' + T.fam), read('spine:convo-' + T.words)].map(p => p.catch(() => null))));
     if (!stands[0] && !stands[1]) break;
     if (i === 5) throw new Error('every name tried stands already');
     T.words = newWords(); T.fam = 'convo:' + T.words;
@@ -1128,29 +1133,28 @@ async function foundTalk(){
   let colour = null;
   if (T.sealed){
     if (!window.convoSeal) throw new Error('the seal did not load, so nothing was written. Open the page again, or make the talk open in settings.');
-    if (window.siteKeys) await siteKeys.ready();
-    KEY = await makeKey(3);
-    const let_in = await halvesOf(keptReaders());
+    if (window.siteKeys) still(await siteKeys.ready());
+    const key = still(await makeKey(3)), let_in = still(await halvesOf(keptReaders()));
+    const made = still(await convoSeal.make(T.fam, key, let_in.map(x => x.half)));
     T.readers = let_in.map(x => x.name);
-    const made = await convoSeal.make(T.fam, KEY, let_in.map(x => x.half));
-    HOLD = holdLock(made.lock); colour = made.block;
-  } else { KEY = await makeKey(); HOLD = holdOpen(KEY); }
+    KEY = key; HOLD = holdLock(made.lock); colour = made.block;
+  } else { KEY = still(await makeKey()); HOLD = holdOpen(KEY); }
   const LATCH = HOLD.latch;
-  if (window.siteKeys){ await siteKeys.ready(); await siteKeys.set(keyName(T.fam), KEY); }
-  if (T.own){ OWNKEY = await makeKey(); if (window.siteKeys) await siteKeys.set(ownName(T.fam, 'k'), OWNKEY); }
-  const spine = await post({ block: 'spine:' + T.fam, content: { _: floored(spineText(), 10) }, new_lock: LATCH });
+  if (window.siteKeys){ still(await siteKeys.ready()); still(await siteKeys.set(keyName(T.fam), KEY)); }
+  if (T.own){ OWNKEY = still(await makeKey()); if (window.siteKeys) still(await siteKeys.set(ownName(T.fam, 'k'), OWNKEY)); }
+  const spine = still(await post({ block: 'spine:' + T.fam, content: { _: floored(spineText(), 10) }, new_lock: LATCH }));
   if (!spine.ok) throw new Error('the beach would not found the talk: ' + (spine.error || spine.status));
   /* the key stands before anything is sealed with it, and the law names it, so a listener's own notes are sealed too
      (bsp-mcp proposals/2026-11-23-a-law-names-its-colour.md) */
   if (colour){
-    const k = await post({ block: convoSeal.colourOf(T.fam), content: colour, new_lock: LATCH });
+    const k = still(await post({ block: convoSeal.colourOf(T.fam), content: colour, new_lock: LATCH }));
     if (!k.ok) throw new Error('the beach would not take the talk’s seal, so nothing was written: ' + (k.error || k.status));
   }
-  const talk = await post({ block: T.fam, content: { _: floored(talkRoot(), 10) }, new_lock: LATCH });
+  const talk = still(await post({ block: T.fam, content: { _: floored(talkRoot(), 10) }, new_lock: LATCH }));
   if (!talk.ok) throw new Error('the beach would not found the talk: ' + (talk.error || talk.status));
-  const law = await post({ block: 'function:' + T.fam, content: Object.assign({ _: 'function:convo' }, colour ? { 1: 'SEALED IN ' + convoSeal.colourOf(T.fam) + ': every line said in this talk, and every listener’s own reading of it, so that only those who hold its key can open them.' } : {}), new_lock: LATCH });
+  const law = still(await post({ block: 'function:' + T.fam, content: Object.assign({ _: 'function:convo' }, colour ? { 1: 'SEALED IN ' + convoSeal.colourOf(T.fam) + ': every line said in this talk, and every listener’s own reading of it, so that only those who hold its key can open them.' } : {}), new_lock: LATCH }));
   if (!law.ok) throw new Error('the beach would not take the talk’s law: ' + (law.error || law.status));
-  T.founded = true; MODE = 'own';
+  delete T.founding; T.founded = true; MODE = 'own';
   STANDS_FAM = T.fam; STANDS_AT = Date.now(); STANDS = Promise.resolve(true);
   try { history.replaceState(null, '', location.pathname + '?talk=' + T.words + (FRAMED ? '&framed' : '')); } catch(e){}
   save(true);
@@ -1744,15 +1748,20 @@ async function record(){
   T.quality = QUALITY; EAR_KIND = QUALITY;
   if (!T.founded){
     setStatus('founding the talk on the beach…');
+    const mine = T;
+    T.founding = true; paintName();      // its name, and whether it is private, are fixed from the press
     READY = foundTalk();
     READY.then(() => {
+      if (T !== mine) return;
       setStatus(''); paintAll();
       LINES.filter(l => !l.landed).forEach(touch);
       keepOrShow();
     }, e => {
+      if (T !== mine) return;
       hint(e.message, true); setStatus('The talk could not be founded: press again to try once more.');
       if (REC) pause(true);
-      setGo('off'); T.founded = false; MODE = 'new'; KEY = ''; HOLD = null;
+      delete T.founding;
+      setGo('off'); T.founded = false; MODE = 'new'; KEY = ''; HOLD = null; paintName();
     });
   }
   /* the ear starts in the press itself: a phone lets the microphone and its audio wake only from a tap */
@@ -1825,7 +1834,7 @@ function paintStatus(){
     audio ? 'ElevenLabs about $' + scribe.toFixed(3) + ' on your key' : ''].filter(Boolean).join(' · ') + (SUMS && S.err ? ' · ' + S.err : '');
 }
 function paintLine(l){
-  if (!l) return;
+  if (!l || (T && l.fam && l.fam !== T.fam)) return;      // landed after its talk was left: never shown among the next one's
   $('empty') && $('empty').remove();
   let row = document.getElementById('ln-' + l.id);
   const box = $('live'), stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
@@ -1961,7 +1970,7 @@ function paintPrompt(){
   $('ai-s').textContent = !(T && T.founded) ? 'after the first press' : sealed() ? names.length ? names.map(called).join(', ') + ' · tap to copy' : 'let one in, by name' : 'tap to copy';
   $('join').querySelector('.s').textContent = sealed() ? 'as a voice of your own' : 'with the talk’s key';
   paintBlockLink(); paintWho();
-  $('join').classList.toggle('hidden', !(MODE === 'watch' && T && T.founded && !T.missing && (!sealed() || (HOLD && HOLD.seal))));
+  $('join').classList.toggle('hidden', !(MODE === 'watch' && T && T.founded && T.seen && !T.missing && (!sealed() || (HOLD && HOLD.seal))));
   $('bring').classList.toggle('hidden', !(T && T.founded && !T.missing && sealed() && keyInHand()));
   $('copy').classList.toggle('hidden', !!(MODE === 'watch' && sealed()));
   if (!T || !T.founded){ $('prompt').textContent = 'The invitation stands once the talk does: press record first.'; $('watch').classList.add('hidden'); $('share').classList.add('hidden'); return; }
@@ -1973,7 +1982,7 @@ function paintPrompt(){
 }
 const TITLE = document.title;
 function paintName(){
-  const fixed = T && T.founded;
+  const fixed = T && (T.founded || T.founding);
   $('t-input').classList.toggle('hidden', !!fixed);
   $('t-shown').classList.toggle('hidden', !fixed);
   if (fixed){ $('t-shown').textContent = T.words.replace(/-/g, ' '); $('t-shown').title = T.words.replace(/-/g, ' '); document.title = 'convo · ' + T.words.replace(/-/g, ' '); }
@@ -2090,12 +2099,13 @@ async function watch(fam){
   $('lede').textContent = 'Watching the talk as it is written onto the beach. The words below are the stack’s newest minutes; the recorder’s device holds the button.';
   paintName(); paintPrompt(); setGo('off');
   const root = rootText(await read(fam, '0').catch(() => null));
+  if (!T || T.fam !== fam || MODE !== 'watch') return;      // left for another talk while it was read
   if (root) return watchOne(fam, root);
   const tick = async () => {
     try {
       const tree = await read('stack:' + fam);
       if (!tree){ if (T && T.fam === fam) T.missing = true; $('stack').innerHTML = '<p class="empty">No talk called ' + esc(fam.replace(/^convo[-:]/, '').replace(/-/g, ' ')) + ' stands on the beach.</p>'; return; }
-      if (T && T.fam === fam) T.missing = false;
+      if (T && T.fam === fam){ T.missing = false; if (!T.seen){ T.seen = true; paintPrompt(); } }
       paintStack(tree);
       /* a talk where each keeps their own words: its stack holds none, so they are read from each voice's own mirror */
       if (String(tree._ || '').indexOf(OWN_STACK) >= 0){
@@ -2119,15 +2129,16 @@ async function watch(fam){
 /* a talk of one block, watched: its root read each tick, then its newest beat and the beat in hand (the one before as
    well in a beat's first two minutes), the newest two minutes shown, each line named */
 async function watchOne(fam, root){
-  T.one = true;
+  T.one = T.seen = true;
   /* a private talk: opened with the key its address carried or this device keeps, else asked for where the words would be */
   if (window.convoSeal ? convoSeal.sealedIn(root) : /SEALED IN colour:convo-/.test(root)){
     T.sealed = true;
     const lock = window.convoSeal ? await convoSeal.here(fam, read).catch(() => null) : null;
     if (!T || T.fam !== fam) return;
     if (lock) HOLD = holdLock(lock);
-    askKey(); paintPrompt();
+    askKey();
   }
+  paintPrompt();
   const tick = async () => {
     try {
       const top = rootText(await read(fam, '0'));
@@ -2166,7 +2177,7 @@ function askKey(){
   else if (sealed()) $('lede').textContent = 'Watching a private talk as it is written onto the beach, its lines opened here with the talk’s key.';
 }
 let WATCH_NOW = null;
-if (window.convoSeal) convoSeal.box($('open-it'), () => T && T.fam, read, async lock => { HOLD = holdLock(lock); askKey(); paintPrompt(); paintTalks(); if (WATCH_NOW) await WATCH_NOW(); });
+if (window.convoSeal) convoSeal.box($('open-it'), () => T && MODE === 'watch' && T.fam, read, async lock => { if (!T || T.fam !== lock.fam || MODE !== 'watch') return; HOLD = holdLock(lock); askKey(); paintPrompt(); paintTalks(); if (WATCH_NOW) await WATCH_NOW(); });
 else $('open-it').onsubmit = e => { e.preventDefault(); $('open-says').textContent = 'The seal did not load. Open this page again.'; };
 /* the voices of a talk where each keeps their own words, as the talk's root names them (or, in a talk begun before 17
    Dec 2026, its law at 1 and 4), each read from its own mirror (a 304 while it is unchanged): the newest two minutes
@@ -2272,7 +2283,7 @@ $('e-key').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventD
 $('t-input').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('t-input').blur(); } });
 $('t-input').addEventListener('input', () => { const el = $('t-input'); if (/[\r\n]/.test(el.value)) el.value = el.value.replace(/[\r\n]+/g, ' '); fitName(); });
 document.querySelector('.tn-name').addEventListener('click', e => { if (e.target === e.currentTarget && !$('t-input').classList.contains('hidden')) $('t-input').focus(); });
-$('t-input').addEventListener('change', () => { if (T && !T.founded){ const w = wordsOf($('t-input').value) || newWords(); T.words = w; T.fam = 'convo:' + w; paintName(); } });
+$('t-input').addEventListener('change', () => { if (T && !T.founded && !T.founding){ const w = wordsOf($('t-input').value) || newWords(); T.words = w; T.fam = 'convo:' + w; paintName(); } });
 $('copy').onclick = async () => {
   if (!T || !T.founded){ hint('The invitation stands once the talk does: press record first.'); return; }
   /* a private talk is read by an AI let in by name: the first is named in settings, and its invitation copied as it is */
@@ -2339,9 +2350,13 @@ function takeUp(fam){
   hold.ready.then(() => { if (HOLD === hold && !FRAMED) (T.one ? writeStack() : upgradeTalk().catch(() => {})); }, e => { if (HOLD === hold) keyShut(e); });   // framed, nothing is written until the press
   return true;
 }
+/* a talk left while the beach and its seal are still waited on (a second or two after the press) is let stand first, so
+   what was said in it is kept; never waited on for long */
+const letStand = () => Promise.race([READY.catch(() => {}), new Promise(r => setTimeout(r, 8000))]);
 async function newTalk(){
   if (REC && !confirm('Stop this talk and start a new one?')) return;
   if (REC) await pause(true);
+  if (T && T.founding) await letStand();      // no wait otherwise: the sea begins a new talk and presses in one breath
   const was = own() ? T.words : '';
   if (was) save(true);
   store.del('convo:current');
@@ -2498,6 +2513,7 @@ $('t-pick').addEventListener('change', async () => {
   if (!fam || !T || fam === T.fam){ paintTalks(); return; }
   if (REC && !confirm('Stop this talk and take up “' + fam.replace(/^convo[-:]/, '').replace(/-/g, ' ') + '”?')){ paintTalks(); return; }
   if (REC) await pause(true);
+  if (T && T.founding) await letStand();      // no wait otherwise: the sea begins a new talk and presses in one breath
   if (own()) save(true);
   leave();
   if (!takeUp(fam)){
@@ -2555,6 +2571,7 @@ async function talkKey(){
   return siteKeys.get(keyName(T.fam)) || '';
 }
 async function wipe(block, key){
+  if (PRIVATE_KEY.test(key || '')) return KEPT_HERE;
   let r;
   try { r = await fetch(WIRE, { method: 'DELETE', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ block, confirm: true, secret: key }) }); }
   catch(e){ return { ok: false, net: true }; }
@@ -2657,12 +2674,12 @@ $('ai-chips').addEventListener('click', e => {
   keepReaders(keptReaders().filter(n => n !== b.dataset.name)); paintPrompt(); paintSettings();
 });
 $('who-on').addEventListener('change', () => {
-  if (!T || T.founded || MODE === 'watch') return paintSettings();
+  if (!T || T.founded || T.founding || MODE === 'watch') return paintSettings();
   T.sealed = $('who-on').checked; sumsFor();
   paintPrompt(); paintSettings();
 });
 function paintWhoCan(){
-  const w = $('who-on'), can = !!T && !T.founded && MODE !== 'watch', shut = sealed(), names = readersOf(), stands = !!(T && T.founded);
+  const w = $('who-on'), can = !!T && !T.founded && !T.founding && MODE !== 'watch', shut = sealed(), names = readersOf(), stands = !!(T && T.founded);
   w.checked = shut; w.disabled = !can;
   $('who-says').textContent = can ? (shut ? 'On, as every new talk is: each line is sealed on this device before it goes onto the beach. The talk’s key opens it: give it to the people taking part, as words, a link or a code to scan.' :
       'Off for this talk: anyone given its name can read it as it is said. The next talk is private again.') :
@@ -3101,7 +3118,7 @@ function openJoin(){
 }
 function closeJoin(){ $('join-back').classList.add('hidden'); $('join-key').value = ''; }
 async function joinTalk(){
-  const shut = sealed(), lock = shut && HOLD && HOLD.seal ? HOLD.seal : null;
+  const shut = sealed(); let lock = shut && HOLD && HOLD.seal ? HOLD.seal : null;
   const name = clip($('join-name').value, 24), key = lock ? lock.word : keyOf($('join-key').value), fam = T && T.fam, said = t => { $('join-says').textContent = t; };
   if (!fam || MODE !== 'watch') return;
   if (!name){ $('join-name').focus(); said('Give your name: it names your voice in the talk.'); return; }
@@ -3110,6 +3127,11 @@ async function joinTalk(){
   try {
     const spine = await read('spine:' + fam).catch(() => null);
     if (!spine) throw new Error('That talk does not stand on the beach.');
+    if (shut && !lock){
+      if (!window.convoSeal) throw new Error('The seal did not load. Open this page again.');
+      lock = await convoSeal.open(fam, key, await read(convoSeal.colourOf(fam)));
+      if (!lock) throw new Error('That key does not open this talk. Check it, and try again.');
+    }
     const latch = lock ? lock.latch : key;
     const proof = await post({ block: 'spine:' + fam, content: spine, secret: latch, confirm: true });
     if (!proof.ok) throw new Error(proof.status === 429 ? 'The beach is refusing for a few minutes after a wrong key: wait, then try again.' : 'The beach did not take that key: check it, and try again.');
@@ -3129,9 +3151,10 @@ async function joinTalk(){
     }
     if (!id) throw new Error('No voice could be made for this phone in that talk.');
     talk.phone = id; talk.voices[id] = { label: name, founded: true }; talk.order = [id];
+    if (window.siteKeys){ await siteKeys.ready(); await siteKeys.set(keyName(fam), key); if (ownT) await siteKeys.set(ownName(fam, id), ownKey); }
+    if (!T || T.fam !== fam || MODE !== 'watch') return;      // another talk was opened meanwhile
     clearInterval(watchTimer);
     KEY = key; OWNKEY = ownKey; HOLD = lock ? holdLock(lock) : holdOpen(key); READY = HOLD.ready;
-    if (window.siteKeys){ await siteKeys.ready(); await siteKeys.set(keyName(fam), key); if (ownT) await siteKeys.set(ownName(fam, id), ownKey); }
     T = talk; MODE = 'own'; LINES = []; SEQ = 0; S = blankSums(); sumsFor();
     STANDS_FAM = fam; STANDS_AT = Date.now(); STANDS = Promise.resolve(true);
     store.set('convo:name', name); store.set('convo:current', fam); save(true);
