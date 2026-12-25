@@ -290,6 +290,26 @@ pair('notes-b',i=>{$('#notes').classList.toggle('with',!!i);say($('#notes-c'),i?
 /* ── what it could save ── */
 (()=>{const r=[1,2,3].map(i=>$('#r'+i));if(!r[0])return;const f=()=>{const[b,h,w]=r.map(x=>+x.value),T=(b+h*w)*.5*.6;$('#o1').textContent='£'+b+' a month';$('#o2').textContent=h+' hours a month';$('#o3').textContent='£'+w;[.15,.5,.9].forEach((k,i)=>{$('#s'+(i+1)).textContent='£'+Math.round(T*k).toLocaleString('en-GB')})};r.forEach(x=>x.addEventListener('input',f));f()})();
 
+/* ── write up your objectives: the now, the walk and recency, drawn small from the reader's own date. The same span is lit in all three at once, from a lifetime down to today ── */
+(()=>{const box=$('#trio');if(!box)return;const pic=$$('svg',box),at=/[?&]on=(\d{4})-(\d\d)/.exec(location.search),d=at?new Date(+at[1],+at[2]-1,1):new Date();
+ const y=d.getFullYear(),m=d.getMonth(),q=Math.floor(m/3),days=i=>new Date(y,i+1,0).getDate(),D=d.getDate()-1,w=Math.floor(D/7),weeks=i=>Math.ceil(days(i)/7),Y=k=>30.5+k*17.4,r=rnd(27);
+ const top='<path class="ln" d="M0 16.5H120"/><circle class="dot" cx="9.5" cy="8.5" r="2.5"/><path class="tx" d="M16.5 8.5h17M97 8.5h13"/>';
+ /* the now: words in a column, and what somebody wrote beside each */
+ const ink=(x,y,n)=>{let s='';for(let k=0;k<n&&x<104;k++){s+='M'+x.toFixed(1)+' '+y;for(let i=0,l=3+Math.floor(r()*4),u=1;i<l&&x<110;i++,u=-u){const h=(1.6+r()*3)*u;s+='q'+(1.3).toFixed(1)+' '+(-h).toFixed(1)+' 2.6 0';x+=2.6}x+=3.6}return s};
+ pic[0].innerHTML=top+['Lifetime','Decade','Year','Season','Month','Week','Today'].map((t,k)=>'<g class="k'+k+'"><text x="9" y="'+(Y(k)+4).toFixed(1)+'">'+t+'</text><path class="hand" d="'+ink(64,(Y(k)+.5).toFixed(1),3)+'"/></g>').join('');
+ /* the walk: a row of cards for each span, now in the middle, with the one before and the one after where there is one */
+ const card=(x,k,c)=>'<g class="card '+c+'"><rect x="'+x+'" y="'+(Y(k)-6.6).toFixed(1)+'" width="50" height="13.2" rx="3.2"/><path d="M'+(x+6.5)+' '+(Y(k)-1.9).toFixed(1)+'h'+[24,18,14,22,21,17,19][k]+'M'+(x+6.5)+' '+(Y(k)+2.5).toFixed(1)+'h'+[31,33,28,36,30,34,26][k]+'"/></g>';
+ pic[1].innerHTML=top+[[0,0],[1,1],[1,1],[q>0,q<3],[m%3>0,m%3<2],[w>0,w<weeks(m)-1],[D%7>0,D%7<6&&D<days(m)-1]].map((s,k)=>(s[0]?card(-21,k,'by'):'')+(s[1]?card(91,k,'by'):'')+card(35,k,'k'+k)).join('');
+ /* recency: the year at the middle, its seasons, months and weeks around it, and a hand at today. Within the year, the decade and the lifetime: a tap on the middle steps out to them */
+ const pt=(R,a)=>(60+R*Math.sin(a)).toFixed(2)+' '+(83-R*Math.cos(a)).toFixed(2),seg=(a,b,i,n,o,z,c)=>{const s=o+(z-o)*i/n,e=o+(z-o)*(i+1)/n;return'<path class="'+c+'" d="M'+pt(a,s)+'L'+pt(b,s)+'A'+b+' '+b+' 0 0 1 '+pt(b,e)+'L'+pt(a,e)+'A'+a+' '+a+' 0 0 0 '+pt(a,s)+'Z"/>'},c=(i,n,k)=>i<n?'was':i>n?'yet':'is k'+k;
+ let s='';for(let i=0;i<4;i++)s+=seg(15,28,i,4,0,TAU,c(i,q,3));
+ for(let i=0;i<12;i++){s+=seg(28,41,i,12,0,TAU,c(i,m,4));const a=TAU*i/12,n=weeks(i);for(let j=0;j<n;j++)s+=seg(41,52,j,n,a,a+TAU/12,c(i*9+j,m*9+w,5))}
+ const n=weeks(m),now=TAU/12*(m+(w+(D%7+.5)/Math.min(7,days(m)-w*7))/n);
+ pic[2].innerHTML=top+s+[[15,2],[10,1],[5,0]].map(v=>'<circle class="is k'+v[1]+'" cx="60" cy="83" r="'+v[0]+'"/>').join('')+'<g class="k6"><path class="day" d="M'+pt(15,now)+'L'+pt(54,now)+'"/><circle class="tip" cx="'+pt(55,now).replace(' ','" cy="')+'" r="3"/></g>';
+ const span=[0,1,2,3,4,5,6].map(k=>$$('.k'+k,box));let i=2,h=0,on=false;const show=()=>span.forEach((g,k)=>g.forEach(e=>e.classList.toggle('lit',k===i)));show();
+ const go=()=>{clearInterval(h);if(stopped){i=2;show();return}if(on)h=setInterval(()=>{i=(i+1)%7;show()},1500)};
+ new IntersectionObserver(e=>{on=e[e.length-1].isIntersecting;on?go():clearInterval(h)}).observe(box);turns.push(go)})();
+
 /* ── widening suns ── */
 (()=>{const box=$('#suns'),d=$$('#stages details');if(!box)return;const R=[60,128,206,292,392];
  box.innerHTML='<svg viewBox="0 0 640 420"><clipPath id="over"><rect x="-60" y="-60" width="760" height="444"/></clipPath><g clip-path="url(#over)">'+R.slice().reverse().map((q,i)=>'<circle cx="320" cy="384" r="'+q+'" data-i="'+(4-i)+'"/>').join('')+'</g><line x1="-40" x2="680" y1="384" y2="384" stroke="#14212a" stroke-width="2.4"/></svg>';
