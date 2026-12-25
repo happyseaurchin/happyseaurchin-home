@@ -36,9 +36,9 @@ function pair(id,fn){const b=$$('#'+id+' button');b.forEach((x,i)=>x.addEventLis
 /* once, when something first comes into view */
 function first(el,fn,at){if(!el)return;const o=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting)){o.disconnect();fn()}},{rootMargin:'0px 0px '+(at||'-28%')+' 0px'});o.observe(el)}
 
-/* ── the year, behind the sea. Half of it stands above the horizon as 2027 begins, and it climbs a little every month. edge.js knows where the top of the sea is in every frame of the film, so a wave that comes in front of the year covers it ── */
+/* ── the year, behind the sea. Three quarters of it stand above the horizon as 2027 begins, and it climbs a little every month. edge.js knows where the top of the sea is in every frame of the film, so a wave that comes in front of the year covers it ── */
 const shape=()=>innerWidth>innerHeight?'l':'p';
-const year=(()=>{const h=$('#hero'),y=$('.year'),g=$('.glint'),v=$('#hero .v'),E=window.EDGE,rows={};let T=0,K=shape(),R=.5,G=null;
+const year=(()=>{const h=$('#hero'),y=$('.year'),g=$('.glint'),v=$('#hero .v'),E=window.EDGE,rows={};let T=0,K=shape(),R=.75,G=null;
  const rise=k=>{if(rows[k])return rows[k];const e=E[k],a=new Float32Array(e.w*e.n);let i=0,f=0;for(let j=0;j<e.n;j++){let r=f+=e.d.charCodeAt(i)-79;a[i++]=r;for(let c=1;c<e.w;c++){r+=e.d.charCodeAt(i)-79;a[i++]=r}}return rows[k]=a};
  /* the film fills its box as a cover does, its horizon held at e.y of the way down; everything here is measured from the year's own corner */
  const measure=()=>{const o=h.getBoundingClientRect(),b=y.getBoundingClientRect(),e=E[K],W=v.clientWidth,H=v.clientHeight,fw=K==='l'?16/9:9/16,s=Math.max(W/fw,H);
@@ -48,7 +48,7 @@ const year=(()=>{const h=$('#hero'),y=$('.year'),g=$('.glint'),v=$('#hero .v'),E
   y.style.clipPath='polygon(-2px -2px,'+(G.w+2).toFixed(0)+'px -2px,'+p.reverse().join(',')+')';g.style.opacity=(.32*(up/n)**3).toFixed(3)};
  const fresh=(k=K,t=T)=>{K=k;G=null;cut(t)};
  /* the sundial's own year, season and month: 2026 4 3 is December */
- const climb=a=>{const m=(+a.slice(0,4)-2027)*12+(+a[4]-1)*3+ +a[5];if(!(m>-1e4))return;R=.5+.5*clamp(m/12,0,1);h.style.setProperty('--r',R.toFixed(3));$('#dawn').setAttribute('y2',(372*R).toFixed(0));fresh()};
+ const climb=a=>{const m=(+a.slice(0,4)-2027)*12+(+a[4]-1)*3+ +a[5];if(!(m>-1e4))return;R=.75+.25*clamp(m/12,0,1);h.style.setProperty('--r',R.toFixed(3));$('#dawn').setAttribute('y2',(372*R).toFixed(0));fresh()};
  const on=/[?&]on=(\d{4})-(\d\d)/.exec(location.search),d=on?new Date(+on[1],+on[2]-1,1):new Date();climb(''+d.getFullYear()+(Math.floor(d.getMonth()/3)+1)+(d.getMonth()%3+1));
  addEventListener('resize',()=>fresh());if(!on)window.sundial=climb;return{cut,fresh}})();
 
@@ -373,4 +373,8 @@ pair('notes-b',i=>{$('#notes').classList.toggle('with',!!i);say($('#notes-c'),i?
  new ResizeObserver(()=>{mark();on()}).observe(document.body);mark();on();
 })();
 window.page2027={still:()=>stopped};
+
+/* ── a link to one part of the page (/2027#aims): the answers arrive a moment later and lengthen what is above it, so keep to the place until the reader moves ── */
+(()=>{const el=location.hash.length>1&&document.getElementById(location.hash.slice(1));if(!el)return;const o=new ResizeObserver(()=>el.scrollIntoView({behavior:'instant',block:'start'})),off=()=>o.disconnect();o.observe(document.body);
+ ['wheel','touchstart','pointerdown','keydown','hashchange'].forEach(n=>addEventListener(n,off,{once:true,passive:true}));setTimeout(off,9000)})();
 })();
