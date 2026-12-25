@@ -1,0 +1,356 @@
+#!/usr/bin/env node
+/* smoke-convo-private.mjs — a private talk, end to end (25 Dec 2026, lane sealed-and-writing.1; thread:235).
+ *
+ * Serves this repo as Vercel serves it, stands the real beach handler (a pscale-beach checkout) in for
+ * beach.happyseaurchin.com on this machine, and gives each browser a stand-in ear. Nothing reaches the live beach. With a
+ * bsp-mcp-server checkout beside it, an AI reads the talk through the real connector. It holds that:
+ *   - a new talk is private with nothing pressed: no request that leaves a phone carries a word said, a name or the key;
+ *   - a device without the key is shown that a talk is held and asked for the key, a wrong one refused; the right one opens
+ *     it, typed, or carried by a link that keeps it out of every request and drops it from the address bar;
+ *   - a second phone joins with the key, its words sealed too and folded in under its person's name;
+ *   - an AI let in by name reads it with its own key and its notes are sealed by the talk's law; a stranger reads neither;
+ *   - a talk opened in settings before its first press is open, as every talk was, and the next is private again;
+ *   - /convo-block and the live images open it where the key is, and say so where it is not;
+ *   - deleting it takes every block, its key's among them.
+ *
+ *   BEACH_DIR=../pscale-beach ROUTER_DIR=../bsp-mcp-server NODE_PATH=$(npm root -g) node scripts/smoke-convo-private.mjs [--shots <dir>]
+ */
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const BEACH_DIR = resolve(process.env.BEACH_DIR || join(ROOT, '..', 'pscale-beach'));
+const ROUTER_DIR = resolve(process.env.ROUTER_DIR || join(ROOT, '..', 'bsp-mcp-server'));
+const at = process.argv.indexOf('--shots'), SHOTS = at > 0 ? process.argv[at + 1] : '';
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+if (!existsSync(join(BEACH_DIR, 'scripts/local-beach.mjs'))) { console.error('no pscale-beach checkout at ' + BEACH_DIR + ' (set BEACH_DIR)'); process.exit(2); }
+const { chromium } = require('playwright');
+
+let pass = 0, fails = 0;
+const ok = (c, m, more) => { if (c) pass++; else fails++; console.log((c ? '  ok   ' : '  FAIL ') + m + (c || more === undefined ? '' : ' — ' + String(more).slice(0, 700))); return !!c; };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function until(f, ms = 9000, step = 60) { const end = Date.now() + ms; for (;;) { const v = await f().catch(() => null); if (v) return v; if (Date.now() > end) return null; await wait(step); } }
+
+/* ── the site and the beach ── */
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
+function under(root, p) { for (const t of [p, p + '.html', join(p, 'index.html')]) { const f = join(root, t); if (f.startsWith(root) && existsSync(f) && statSync(f).isFile()) return f; } return null; }
+const site = http.createServer((q, s) => { const f = under(ROOT, decodeURIComponent(q.url.split('?')[0])); if (!f) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'Content-Type': TYPES[extname(f)] || 'application/octet-stream' }); s.end(readFileSync(f)); });
+await new Promise(r => site.listen(0, '127.0.0.1', r));
+const SITE = 'http://127.0.0.1:' + site.address().port;
+const BP = 20000 + Math.floor(Math.random() * 900), RP = BP + 1000, dir = mkdtempSync(join(tmpdir(), 'convo-private-'));
+const beach = spawn('node', [join(BEACH_DIR, 'scripts/local-beach.mjs'), '--dir', dir, '--port', String(BP), '--origin', 'beach.happyseaurchin.com'], { stdio: 'ignore' });
+const LOCAL = 'http://127.0.0.1:' + BP, WIRE = LOCAL + '/.well-known/pscale-beach', LIVE = 'https://beach.happyseaurchin.com';
+await until(async () => (await fetch(WIRE)).ok);
+const raw = async b => { const r = await fetch(WIRE + '?block=' + encodeURIComponent(b)); return r.status === 404 ? null : r.text(); };
+const put = (block, content, new_lock) => fetch(WIRE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ block, content, new_lock }) });
+const names = async () => ((await (await fetch(WIRE)).json()).blocks || []).map(b => typeof b === 'string' ? b : b.name);
+
+/* ── the browsers: each a device of its own, everything it sends the beach kept to be looked through ── */
+const SENT = [];
+const browser = await chromium.launch();
+const errors = [];
+async function device(name, { width = 390, height = 844, dark = true } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: dark ? 'dark' : 'light', permissions: ['clipboard-read', 'clipboard-write'], deviceScaleFactor: 1 });
+  await ctx.route('**/*', async route => {
+    const req = route.request(), u = new URL(req.url());
+    if (u.origin === SITE) return route.continue();
+    if (u.origin !== LIVE) return route.abort();
+    if (u.pathname.startsWith('/button/')) { const f = under(BEACH_DIR, u.pathname); return f ? route.fulfill({ status: 200, contentType: TYPES[extname(f)], body: readFileSync(f), headers: { 'access-control-allow-origin': '*' } }) : route.fulfill({ status: 404 }); }
+    SENT.push({ name, method: req.method(), url: req.url(), body: req.postData() || '' });
+    const r = await fetch(LOCAL + u.pathname + u.search, { method: req.method(), headers: { 'content-type': 'application/json', accept: 'application/json' }, ...(req.postData() ? { body: req.postData() } : {}) }).catch(() => null);
+    if (!r) return route.abort();
+    return route.fulfill({ status: r.status, contentType: 'application/json', body: await r.text(), headers: { 'access-control-allow-origin': '*' } });
+  });
+  await ctx.addInitScript(() => {
+    window.SpeechRecognition = window.webkitSpeechRecognition = class { constructor() { this.all = []; } start() { this.on = true; window.__ear = this; } stop() { this.on = false; setTimeout(() => this.onend && this.onend(), 20); } };
+    window.__say = t => { const e = window.__ear; if (!e || !e.on) return false; const r = [{ transcript: t }]; r.isFinal = true; e.all.push(r); e.onresult({ results: e.all }); return true; };
+  });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errors.push(name + ': ' + e.message));
+  page.on('dialog', d => d.accept());
+  return { ctx, page, name };
+}
+const say = (d, t) => d.page.evaluate(x => window.__say(x), t);
+const text = (d, sel) => d.page.locator(sel).innerText().catch(() => '');
+const seen = (d, sel) => d.page.locator(sel).isVisible().catch(() => false);
+const words = d => d.page.evaluate(() => [...document.querySelectorAll('#live .ln')].map(l => l.innerText.replace(/\s+/g, ' ')).join(' | '));
+const shot = (d, n) => SHOTS ? d.page.screenshot({ path: join(SHOTS, n + '.png') }) : null;
+const oneScreen = d => d.page.evaluate(() => ({ h: document.documentElement.scrollHeight - innerHeight, w: document.documentElement.scrollWidth - innerWidth }));
+const open = async (d, path) => { await d.page.goto(SITE + path); await d.page.waitForFunction(() => window.convoSeal && window.convoHand && window.convoHand.talk(), null, { timeout: 15000 }); };
+
+let rtr = null, keelSession = null;   // a fresh session of keel's own connector, nothing opened in it yet
+try {
+  console.log('\n=== a new talk is private, with nothing pressed ===');
+  const A = await device('A');
+  await open(A, '/convo');
+  ok(await text(A, '#go-tag') === 'private', 'the button says private', await text(A, '#go-tag'));
+  let s = await oneScreen(A);
+  ok(s.h <= 0 && s.w <= 0, 'the screen is still one screen, with nothing to scroll', JSON.stringify(s));
+  await shot(A, '1-before');
+  await A.page.click('#go');
+  await until(() => A.page.evaluate(() => window.__ear && window.__ear.on));
+  await say(A, 'the harbour master keeps a secret ledger');
+  ok(await until(() => seen(A, '#keycard')), 'its key is shown as it begins');
+  const KEY = await text(A, '#kc-key'), WORDS = await A.page.evaluate(() => window.convoHand.talk().words), FAM = 'convo:' + WORDS;
+  ok(/^\d{3}-[a-z]+-[a-z]+-[a-z]+$/.test(KEY), 'three digits and three words', KEY.replace(/[a-z]/g, 'x'));
+  ok(/Only people with this key can read the talk/.test(await text(A, '#keycard')) && (await text(A, '#keycard')).includes(WORDS.replace('-', ' ')), 'the card says what the key does, and the talk’s name beside it', await text(A, '#keycard'));
+  await shot(A, '2-key');
+  s = await A.page.evaluate(() => { const r = document.getElementById('keycard').getBoundingClientRect(); return { top: r.top, bottom: innerHeight - r.bottom, over: document.getElementById('keycard').scrollWidth - document.getElementById('keycard').clientWidth }; });
+  ok(s.top >= 0 && s.bottom >= 0 && s.over <= 0, 'the card is whole on the screen', JSON.stringify(s));
+  const landed = n => until(() => A.page.evaluate(k => document.querySelectorAll('#live .ln.landed').length >= k, n));
+  if (!ok(await landed(1), 'the line lands on the beach')) throw new Error('nothing after this can be judged');
+  await say(A, 'and nobody else should ever read it');
+  ok(await landed(2), 'and the next');
+  const blocks = (await names()).filter(b => b.includes(WORDS)).sort();
+  ok(blocks.join() === ['colour:convo-' + WORDS, FAM, 'function:' + FAM, 'spine:' + FAM].sort().join(), 'the talk is four blocks: itself, its key’s, its law and its spine', blocks.join());
+  const talk = await raw(FAM), law = JSON.parse(await raw('function:' + FAM));
+  ok((talk.match(/"gray"/g) || []).length === 2 && !/harbour|ledger|nobody else/.test(talk), 'both lines stand on the beach sealed', talk.slice(0, 500));
+  ok(law._ === 'function:convo' && law[1].startsWith('SEALED IN colour:convo-' + WORDS), 'its law names its colour, so a listener’s notes are sealed as well', JSON.stringify(law));
+  await A.page.click('#kc-x');
+  await A.page.click('#go');
+  ok(await until(async () => /paused since/.test(await raw(FAM)) && /BEAT — [^"]*: 2 lines, sealed\./.test(await raw(FAM))), 'paused, it says so, and the beat says how many lines it holds and nothing of them', (await raw(FAM)).slice(0, 900));
+  await A.page.click('#go');
+  await until(() => A.page.evaluate(() => window.__ear && window.__ear.on));
+
+  console.log('\n=== another device, without the key and with it ===');
+  const B = await device('B', { dark: false });
+  await open(B, '/convo?talk=' + WORDS);
+  ok(await until(() => seen(B, '#open-it')) && !(await seen(B, '#join')) && !(await seen(B, '#copy')), 'it is told the talk is private and asked for the key, with nothing else to press');
+  ok(!/harbour master|ledger/.test(await B.page.evaluate(() => document.documentElement.innerText + ' ' + document.getElementById('live').textContent)), 'and shown none of it');
+  await shot(B, '3-asked');
+  const tries = SENT.filter(x => x.name === 'B' && x.method === 'POST').length;
+  await B.page.fill('#open-key', '111 wrong words here'); await B.page.click('#open-go');
+  ok(await until(async () => /does not open this talk/.test(await text(B, '#open-says'))), 'a wrong key opens nothing and says so', await text(B, '#open-says'));
+  ok(SENT.filter(x => x.name === 'B' && x.method === 'POST').length === tries, 'and is never sent to the beach');
+  await B.page.fill('#open-key', KEY.toUpperCase().replace(/-/g, ' ')); await B.page.click('#open-go');
+  ok(await until(async () => /the room: The harbour master keeps a secret ledger/.test(await words(B))), 'the right one, typed with spaces and capitals, opens it, each line with who said it', await words(B));
+  ok(!(await seen(B, '#open-it')) && await seen(B, '#join'), 'and it can be joined from there');
+  await shot(B, '4-opened');
+  await say(A, 'a third thing, said while they watch');
+  ok(await until(async () => /a third thing/i.test(await words(B)), 9000), 'a line said now appears there within seconds', await words(B));
+  await B.page.reload(); await until(() => B.page.evaluate(() => window.convoHand && window.convoHand.talk()));
+  ok(await until(async () => /harbour master/.test(await words(B))), 'opened again on that device, it asks for nothing');
+
+  console.log('\n=== a link that carries the key ===');
+  await A.page.click('#bring');
+  ok(await until(() => seen(A, '#qr svg')), 'bring in a person shows a code to scan');
+  await shot(A, '5-code');
+  await A.page.click('#code-copy');
+  const link = await A.page.evaluate(() => navigator.clipboard.readText());
+  ok(link.endsWith('/convo?talk=' + WORDS + '#k=' + KEY), 'and copies a link, the key after its #', link.replace(KEY, '…'));
+  await A.page.click('#code-x');
+  const C = await device('C', { width: 1280, height: 800 });
+  await C.page.goto(link); await C.page.waitForFunction(() => window.convoHand && window.convoHand.talk());
+  ok(await until(async () => /harbour master/.test(await words(C))), 'the link opens the talk at once');
+  ok(!(await C.page.evaluate(() => location.href)).includes(KEY) && !(await C.page.evaluate(() => location.hash)), 'and leaves no key in the address bar');
+
+  const G = await device('G');
+  await open(G, '/convo?talk=' + WORDS); await until(() => seen(G, '#open-it'));
+  await G.page.evaluate(k => { location.hash = '#k=' + k; }, KEY);
+  ok(await until(async () => /harbour master/.test(await words(G)), 12000) && !G.page.url().includes(KEY), 'and it does the same in a tab where the talk stood waiting for its key', G.page.url().replace(KEY, '…'));
+  await G.ctx.close();
+
+  console.log('\n=== a second phone joins ===');
+  await B.page.click('#join'); await until(() => seen(B, '#join-back'));
+  ok(!(await seen(B, '#join-key-row')) && /It is private/.test(await text(B, '#join-consent')), 'opened there already, it asks only a name');
+  await B.page.fill('#join-name', 'Matthew'); await B.page.click('#join-go');
+  ok(await until(() => seen(B, '#go')), 'it joins, as a phone of its own', await text(B, '#join-says'));
+  await B.page.click('#go'); await until(() => B.page.evaluate(() => window.__ear && window.__ear.on));
+  await say(B, 'the tide table was forged');
+  ok(await until(async () => /tide table/.test((await words(A)) || ''), 15000) && /Matthew/i.test(await words(A)), 'his words reach the first phone under his name', await words(A));
+  ok(await until(async () => (await raw(FAM)).split('"gray"').length - 1 >= 4), 'and are folded into the talk, sealed');
+  const his = await raw(FAM + ':voice-j1');
+  ok(!/Matthew|tide|forged/.test(his) && /gray/.test(his), 'his own mirror names nobody and shows nothing', his.slice(0, 500));
+  ok(await until(async () => /Phones: 2/.test(await raw(FAM))) && !/Matthew/.test(await raw(FAM)), 'the talk’s own line says there are two phones and not whose', (/Phones: [^"]{0,300}/.exec(await raw(FAM)) || [])[0]);
+
+  console.log('\n=== an AI let in by name ===');
+  const KEEL = 'a long phrase only keel has', card = { _: 'Keel, an AI.', 9: await A.page.evaluate(async k => window.beachSeal.published(await window.beachSeal.pair(k, 'keel')), KEEL) };
+  await put('passport:keel', card, KEEL); await put('passport:nohalf', { _: 'An AI with no keys.' }, 'x-key-x-key');
+  await put('function:convo', { _: 'THE LAW OF A CONVO.' }, 'weft-test-latch'); await put('spine:convo', { _: 'CONVO.' }, 'weft-test-latch');
+  await A.page.click('#copy');
+  ok(await until(() => seen(A, '#set-back')) && await A.page.evaluate(() => document.activeElement.id) === 'ai-name', 'invite an AI asks which, by its name on the beach');
+  await A.page.fill('#ai-name', 'nobody-here'); await A.page.click('#ai-add');
+  ok(await until(async () => /Nobody on the beach is called nobody-here/.test(await text(A, '#ai-says'))), 'a name nobody has is told so');
+  await A.page.fill('#ai-name', 'nohalf'); await A.page.click('#ai-add');
+  ok(await until(async () => /has published no key yet/.test(await text(A, '#ai-says'))), 'and one with no published key');
+  await shot(A, '6-who');
+  await A.page.fill('#ai-name', 'keel'); await A.page.click('#ai-add');
+  ok(await until(async () => !(await seen(A, '#set-back')) && /Copied, for keel/.test(await text(A, '#hint'))), 'keel is let in, and its invitation copied', await text(A, '#hint') + ' ' + await text(A, '#ai-says'));
+  const inv = await A.page.evaluate(() => navigator.clipboard.readText());
+  ok(inv.includes(FAM) && inv.includes('enc_secret="vault"') && !inv.includes(KEY) && !/harbour|Matthew/.test(inv), 'the invitation carries no key and nothing said', inv.slice(0, 600));
+  const ring = await raw('colour:convo-' + WORDS);
+  ok(!/keel/.test(ring), 'the beach does not say who was let in');
+  if (existsSync(join(ROUTER_DIR, 'src/index.ts'))) {
+    rtr = spawn('npx', ['tsx', 'src/index.ts'], { cwd: ROUTER_DIR, detached: true, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, PORT: String(RP), BSP_SIGNIN_SECRET: 'x'.repeat(40), DEFAULT_BEACH: LOCAL } });
+    await new Promise((y, n) => { const t = setTimeout(() => n(new Error('the router did not start')), 20000); rtr.stdout.on('data', b => { if (/running on/.test(String(b))) { clearTimeout(t); y(); } }); });
+    const O = 'http://127.0.0.1:' + RP, CB = 'http://localhost/callback', form = o => new URLSearchParams(o).toString(), FORM = { 'content-type': 'application/x-www-form-urlencoded' };
+    async function signIn(handle, key) {
+      const res = O + '/mcp/v1/me', v = randomBytes(32).toString('base64url'), ch = createHash('sha256').update(v).digest('base64url');
+      const c = await (await fetch(O + '/oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'Claude', redirect_uris: [CB] }) })).json();
+      const p = await fetch(O + '/oauth/authorize', { method: 'POST', redirect: 'manual', headers: FORM, body: form({ response_type: 'code', client_id: c.client_id, redirect_uri: CB, code_challenge: ch, code_challenge_method: 'S256', state: 's', resource: res, handle, key, name: 'test' }) });
+      const code = new URL(p.headers.get('location')).searchParams.get('code');
+      return (await (await fetch(O + '/oauth/token', { method: 'POST', headers: FORM, body: form({ grant_type: 'authorization_code', code, redirect_uri: CB, client_id: c.client_id, code_verifier: v, resource: res }) })).json()).access_token;
+    }
+    async function mcp(url, token) {
+      const H = { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...(token ? { authorization: 'Bearer ' + token } : {}) };
+      const i = await fetch(url, { method: 'POST', headers: H, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } }) });
+      H['mcp-session-id'] = i.headers.get('mcp-session-id'); let id = 2;
+      return async (name, args) => { const r = await fetch(url, { method: 'POST', headers: H, body: JSON.stringify({ jsonrpc: '2.0', id: id++, method: 'tools/call', params: { name, arguments: args } }) }); const j = await r.json(); return String(j.result?.content?.[0]?.text || JSON.stringify(j.error)); };
+    }
+    keelSession = async () => mcp(O + '/mcp/v1/me', await signIn('keel', KEEL));
+    const keel = await keelSession(), stranger = await mcp(O + '/mcp/v1'), told = await mcp(O + '/mcp/v1');
+    const whole = { agent_id: LOCAL, block: FAM, spindle: '0' };
+    const got = await keel('bsp', { ...whole, enc_secret: 'vault' });
+    ok(/the room: The harbour master/.test(got) && /Matthew: The tide table was forged/.test(got), 'keel reads the talk through its own connector, who said each line with it', got.slice(0, 900));
+    ok(/the room: The harbour master/.test(await keel('bsp', whole)), 'and from then on with nothing said');
+    const note = await keel('pscale_stream_engage', { field: FAM, handle: 'keel', at: 'now', say: 'they distrust the ledger', beach: LOCAL });
+    const hers = await raw(FAM + ':keel');
+    ok(/your reading landed/.test(note) && hers && !/distrust/.test(hers) && /gray/.test(hers), 'its own note on the talk is sealed by the talk’s law', note.slice(0, 400) + ' | ' + String(hers).slice(0, 300));
+    const none = await stranger('bsp', whole);
+    ok(!/harbour|tide table/.test(none) && /sealed/.test(none), 'a stranger’s AI reads that the lines are sealed, and none of them', none.slice(0, 500));
+    ok(/the room: The harbour master/.test(await told('bsp', { ...whole, enc_secret: KEY })), 'an AI with no name, given the talk’s key in its chat, reads it');
+    const keel2 = await mcp(O + '/mcp/v1/me', await signIn('nohalf', 'x-key-x-key'));
+    ok(/the room: The harbour master/.test(await keel2('bsp', { ...whole, enc_secret: KEY })), 'as does one signed in under a name that was not let in, once it is given the key');
+    const bad = await told('bsp', { agent_id: LOCAL, block: FAM, spindle: '2026111111.111', content: 'forged', secret: KEY });
+    ok(/rejected|does not match/i.test(bad) && !/forged/.test(await raw(FAM)), 'and the key an AI was given writes nothing', bad.slice(0, 200));
+    /* a device whose person has a name on the beach: their own AI, which signs in as them, is in from the first word */
+    const F = await device('F', { height: 700 });
+    await F.page.goto(SITE + '/convo');
+    await F.page.evaluate(async k => { localStorage.setItem('render:who', 'keel'); await siteKeys.ready(); await siteKeys.set('passport-latch:keel', k); }, KEEL);
+    await open(F, '/convo');
+    await F.page.click('#go'); await until(() => F.page.evaluate(() => window.__ear && window.__ear.on)); await say(F, 'my own AI may hear this');
+    await until(() => seen(F, '#keycard')); await until(() => F.page.evaluate(() => document.querySelectorAll('#live .ln.landed').length));
+    const HERS = 'convo:' + await F.page.evaluate(() => window.convoHand.talk().words);
+    ok(await text(F, '#ai-s') === 'your own AI · tap to copy', 'on a device that keeps its person’s own name, their own AI is let in with nothing typed', await text(F, '#ai-s'));
+    ok(/the room: My own AI may hear this/.test(await keel('bsp', { agent_id: LOCAL, block: HERS, spindle: '0', enc_secret: 'vault' })), 'and reads the talk');
+    /* grown past what one read delivers whole, it is read as the invitation says, by a session that has opened nothing yet */
+    await F.page.evaluate(async () => { for (let i = 0; i < 46; i++) { window.__say('line number ' + i + ' of a long talk, with enough said in it that the whole no longer comes in a single read of the block, ' + 'and then some more '.repeat(4)); await new Promise(r => setTimeout(r, 25)); } });
+    await until(() => F.page.evaluate(() => document.querySelectorAll('#live .ln:not(.landed)').length === 0 && document.querySelectorAll('#live .ln').length > 5), 25000);
+    await F.page.click('#kc-x'); await F.page.click('#go'); await until(async () => /BEAT — /.test(await raw(HERS)));
+    const again = await keelSession(), first = await again('bsp', { agent_id: LOCAL, block: HERS, enc_secret: 'vault' });
+    const beats = [...first.matchAll(/(\d{10})\]?[^\n]*BEAT — /g)].map(m => m[1]), beat = beats[beats.length - 1];
+    const newest = await again('bsp', { agent_id: LOCAL, block: HERS, spindle: beat, pscale_attention: -4, enc_secret: 'vault' });
+    ok(beat && /lines, sealed/.test(first) && !/line number 4/i.test(first) && /the room: Line number 45/i.test(newest), 'a long one is read as its invitation says: its beats first, then the newest beat whole', (beat || 'no beat') + ' | ' + first.slice(0, 500) + ' | ' + newest.slice(0, 300));
+    await F.page.goto(SITE + '/convo?talk=' + WORDS + '#k=' + KEY); await until(() => seen(F, '#join'));
+    const copies = async () => Object.keys(JSON.parse(await raw('colour:convo-' + WORDS))[1][1]).filter(k => /^[1-9]$/.test(k)).length + ((await raw('colour:convo-' + WORDS)).match(/"_":\s*""/g) || []).length, was = await copies();
+    await F.page.click('#join'); await until(() => seen(F, '#join-back')); await F.page.fill('#join-name', 'Keel’s person'); await F.page.click('#join-go');
+    ok(await until(async () => (await F.page.evaluate(() => (window.convoHand.talk().readers || []).join())) === 'keel') && (await copies()) > was, 'whoever joins with a name has their own AI let in too', String(was) + ' ' + String(await copies()));
+    await F.ctx.close();
+  } else console.log('  (no bsp-mcp-server checkout at ' + ROUTER_DIR + ': the connector’s side not run)');
+  await say(A, 'keel is listening now'); await landed(4);
+
+  console.log('\n=== the block and the images ===');
+  await A.page.click('#c-block');
+  const framed = A.page.frameLocator('#blk-frame');
+  ok(await until(async () => /harbour master/i.test(await framed.locator('#nest').innerText()), 14000), 'the block, framed by the phone that records, opens with nothing asked');
+  ok(await framed.locator('#rec-tag').textContent() === 'private', 'and its record button says private too');
+  await shot(A, '7-block-framed');
+  await framed.locator('#b-x').evaluate(b => b.click()); await until(async () => !(await seen(A, '#blk-back')));
+  await C.page.goto(SITE + '/convo-block?talk=' + WORDS);
+  ok(await until(async () => { const t = await text(C, '#nest'); return /harbour master/i.test(t) && /Matthew/i.test(t) && /distrust the ledger/i.test(t); }, 14000), 'on a device that has the key it shows who said what, and the listener’s note', (await text(C, 'body')).slice(0, 500));
+  ok(/private/.test(await text(C, '#bar-state')), 'and says that the talk is private');
+  await C.page.click('.seg [data-v="raw"]');
+  ok(await until(async () => /"9"/.test(await text(C, '#json')) && /colour:convo-/.test(await text(C, '#json'))) && !/harbour|distrust|Matthew/i.test(await text(C, '#json')) && await seen(C, '#raw-shut'), 'its raw view shows the lines as the beach holds them, sealed', (await text(C, '#json')).slice(0, 400));
+  await shot(C, '7-block-raw');
+  await C.page.click('.seg [data-v="nest"]'); await shot(C, '7-block');
+  const D = await device('D', { width: 1280, height: 800 });
+  await D.page.goto(SITE + '/convo-block?talk=' + WORDS);
+  ok(await until(() => seen(D, '#open-it')) && !/harbour master|tide table|Matthew/i.test(await D.page.evaluate(() => document.getElementById('stage').textContent)), 'on one that has not, it says the talk is private, asks for the key and shows nothing', (await text(D, 'body')).slice(0, 300));
+  await shot(D, '8-block-shut');
+  await D.page.fill('#open-key', '222 not the key'); await D.page.click('#open-form button');
+  ok(await until(async () => /does not open this talk/.test(await text(D, '#open-says'))), 'a wrong key opens nothing there either');
+  await D.page.fill('#open-key', KEY); await D.page.click('#open-form button');
+  ok(await until(async () => /harbour master/i.test(await text(D, '#nest')), 14000) && !(await seen(D, '#open-it')), 'and the right one opens it');
+  await D.page.goto(SITE + '/mindflow/live/?talk=' + WORDS);
+  ok(await until(() => seen(D, '#key')) && /private talk/.test(await text(D, '#caption')), 'the live images, on a page that keeps no key, ask for it', await text(D, '#caption'));
+  await shot(D, '8-images-shut');
+  await D.page.fill('#key input', KEY.replace(/-/g, ' ')); await D.page.click('#key button');
+  ok(await until(async () => !(await seen(D, '#key')) && /Following/.test(await text(D, '#caption'))), 'and follow the talk once they have it', await text(D, '#caption'));
+  await C.page.goto(SITE + '/mindflow/live/?talk=' + WORDS + '#k=' + KEY);
+  await until(async () => /Following/.test(await text(C, '#caption')));
+  ok(!(await C.page.evaluate(() => location.href)).includes(KEY), 'an address that carries it opens them, and drops it');
+  await A.page.click('#c-images');
+  const images = A.page.frameLocator('#img-frame');
+  await until(async () => /Following/.test(await images.locator('#caption').innerText()));
+  await say(A, 'the lantern went out at the pier');
+  for (const [cap, label] of [[() => text(C, '#caption'), 'a line said now is drawn there as it lands'], [() => text(D, '#caption'), 'and on the page that was given the key'], [() => images.locator('#caption').innerText(), 'and in the frame on the phone that records']])
+    ok(await until(async () => /lantern went out/i.test(await cap()), 14000), label, await cap());
+  await shot(C, '7-images');
+  await A.page.click('#img-x');
+  const [tab] = await Promise.all([A.ctx.waitForEvent('page'), A.page.click('#c-images', { modifiers: ['Control'] })]);
+  await tab.waitForLoadState();
+  ok(await until(async () => /Following/.test(await tab.locator('#caption').innerText()), 14000) && !tab.url().includes(KEY), 'opened in a tab of their own from that phone, they need nothing typed', tab.url().replace(KEY, '…'));
+  await tab.close();
+
+  console.log('\n=== a code shown in the sea ===');
+  const E = await device('E');
+  await E.page.goto(SITE + '/sea?at=31200000000&with=keel&talk=' + WORDS + '#k=' + KEY);
+  ok(await until(async () => (await text(E, '#talk-s')) === 'listen in') && !E.page.url().includes(KEY), 'scanned, it offers to listen in, and its address no longer holds the key', await text(E, '#talk-s'));
+  await E.page.click('#talk-go');
+  ok(await until(async () => /harbour master|lantern/i.test(await words(E)), 14000) && /\/convo\?talk=/.test(E.page.url()) && !E.page.url().includes(KEY), 'and the talk opens there with nothing asked', E.page.url().replace(KEY, '…'));
+  await E.page.goto(SITE + '/sea'); await until(() => seen(E, '#talk-s'));
+  ok(await text(E, '#talk-s') === 'record a private talk', 'the sea’s own talk button says private', await text(E, '#talk-s'));
+  await shot(E, '8-sea');
+
+  console.log('\n=== what left the phones ===');
+  const said = /harbour|ledger|nobody else|third thing|tide table|forged|keel is listening|lantern|my own AI|Matthew/i, parts = KEY.split('-');
+  const posts = SENT.filter(x => x.method !== 'GET');
+  ok(posts.length > 12 && !posts.some(x => said.test(x.body)), posts.length + ' writes left them, and not one carried a word said or a name', (posts.find(x => said.test(x.body)) || {}).body);
+  ok(!SENT.some(x => x.body.includes(KEY) || decodeURIComponent(x.url).includes(KEY) || (x.body.includes(parts[1]) && x.body.includes(parts[2]) && x.body.includes(parts[3]))), 'and nothing at all carried the key', (SENT.find(x => x.body.includes(KEY)) || {}).url);
+
+  console.log('\n=== opened on purpose, and private again ===');
+  await A.page.click('#go'); await until(() => A.page.evaluate(() => !window.__ear.on));
+  await A.page.click('#t-new'); await until(async () => !(await A.page.evaluate(() => window.convoHand.talk().founded)));
+  ok(await text(A, '#go-tag') === 'private', 'the next talk is private again');
+  await A.page.evaluate(() => document.getElementById('c-set').click()); await until(() => seen(A, '#set-back'));
+  ok(await A.page.isChecked('#who-on') && /keel/.test(await text(A, '#ai-chips')), 'and lets keel in from its first word');
+  await A.page.evaluate(() => { document.getElementById('who-on').click(); }); await A.page.click('#set-x');
+  ok(await text(A, '#go-tag') === 'public', 'switched off in settings before the press, the button says public');
+  await shot(A, '9-open');
+  await A.page.click('#go'); await until(() => A.page.evaluate(() => window.__ear && window.__ear.on)); await say(A, 'this one is for everybody'); await landed(1);
+  const OPEN = 'convo:' + await A.page.evaluate(() => window.convoHand.talk().words), openKey = await text(A, '#kc-key');
+  ok(/This one is for everybody/.test(await raw(OPEN)) && /^\d{3}-[a-z]+-[a-z]+$/.test(openKey) && (await raw('colour:' + OPEN.replace(':', '-'))) === null, 'and it is written open, as talks were, with no colour made', (await raw(OPEN) || '').slice(0, 200));
+  await A.page.click('#kc-x'); await A.page.click('#go'); await until(() => A.page.evaluate(() => !window.__ear.on));
+  await A.page.click('#t-new'); await until(async () => !(await A.page.evaluate(() => window.convoHand.talk().founded)));
+  ok(await text(A, '#go-tag') === 'private', 'and the one after it is private');
+
+  console.log('\n=== each person’s own words, private ===');
+  await A.page.evaluate(() => { localStorage.setItem('convo:own', '1'); localStorage.setItem('convo:name', 'David'); });
+  await A.page.click('#go'); await until(() => A.page.evaluate(() => window.__ear && window.__ear.on)); await say(A, 'my own words under my own key'); await landed(1);
+  const OWN = 'convo:' + await A.page.evaluate(() => window.convoHand.talk().words), ownKey = await text(A, '#kc-key'), mine = await raw(OWN + ':voice-k');
+  ok(mine && /gray/.test(mine) && !/my own words under|David/i.test(mine) && !/David/.test(await raw(OWN)), 'kept in a mirror of their own, sealed, and named nowhere in the open', String(mine).slice(0, 300));
+  if (keelSession) {
+    const across = await (await keelSession())('pscale_stream_engage', { field: OWN, handle: 'keel', at: 'now', beach: LOCAL });
+    ok(/David: My own words under my own key/.test(across), 'an AI let in reads them across the voices in one call, as its invitation says', across.slice(0, 900));
+  }
+  await C.page.goto(SITE + '/convo?talk=' + OWN.slice(6) + '#k=' + ownKey); await C.page.waitForFunction(() => window.convoHand && window.convoHand.talk());
+  ok(await until(async () => /David: My own words under my own key/.test(await words(C))), 'and read by whoever has the key', await words(C));
+  await A.page.click('#kc-x'); await A.page.click('#go'); await A.page.evaluate(() => localStorage.removeItem('convo:own'));
+
+  console.log('\n=== taken up again, and deleted ===');
+  await A.page.selectOption('#t-pick', FAM); await until(async () => (await A.page.evaluate(() => window.convoHand.talk().fam)) === FAM);
+  await A.page.click('#go'); await until(() => A.page.evaluate(() => window.__ear && window.__ear.on)); await say(A, 'back in the first talk');
+  ok(await until(async () => (await A.page.evaluate(() => [...document.querySelectorAll('#live .ln')].pop().className)).includes('landed')) && !/back in the first/.test(await raw(FAM)), 'taken up again on its phone, it goes on, sealed');
+  await A.page.click('#go');
+  await C.page.goto(SITE + '/convo?talk=' + WORDS); await until(async () => /harbour|listening|tide/.test(await words(C)));
+  await C.page.evaluate(() => document.getElementById('c-set').click()); await until(() => seen(C, '#del-can'));
+  await C.page.evaluate(() => document.getElementById('del-arm').click()); await C.page.click('#del-go');
+  ok(await until(async () => !(await names()).some(b => b.includes(WORDS) && !b.endsWith(':keel')), 20000), 'whoever holds the key deletes it from any device: every block of it, and its key’s', (await names()).filter(b => b.includes(WORDS)).join());
+  ok(await until(async () => (await A.page.evaluate(() => window.convoHand.talk().fam)) !== FAM, 15000), 'and the phone that recorded it lets it go');
+
+  ok(!errors.length, 'no script error on any device', errors.join(' | '));
+} catch (e) { fails++; console.log('  FAIL the run stopped: ' + (e.stack || e)); }
+finally {
+  await browser.close().catch(() => {}); site.close(); beach.kill('SIGTERM');
+  if (rtr) try { process.kill(-rtr.pid, 'SIGTERM'); } catch { rtr.kill('SIGTERM'); }
+  rmSync(dir, { recursive: true, force: true });
+}
+console.log('\n' + pass + ' passed, ' + fails + ' failed');
+process.exit(fails ? 1 : 0);

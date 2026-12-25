@@ -37,6 +37,7 @@ export function atDoor(html, door) {
   return html
     .replace('<link rel="icon" href="/assets/torus.png" type="image/png">', () => '<link rel="icon" href="' + q(d.icon) + '" type="image/svg+xml">\n<link rel="apple-touch-icon" href="' + q(d.touch) + '">')
     .replace('<script src="/theme.js"></script>', () => '<script src="/theme.js"></script>\n<script id="voice" src="' + q(d.beach) + '/button/voice.js"></script>')
+    .replace('<script src="/convo-seal.js"></script>', () => '<script src="https://happyseaurchin.com/convo-seal.js"></script>')   // the door's own site serves theme.js and no other script of this one
     .replace('<span class="dot" id="dot"></span>', () => d.mark + '<span class="dot" id="dot"></span>')
     .replace('<span class="where">convo · ', () => '<span class="where">' + q(d.name) + ' · convo · ');
 }

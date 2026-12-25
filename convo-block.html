@@ -13,6 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Space+Mono:wght@400;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/theme.css">
 <script src="/theme.js"></script>
+<script src="/convo-seal.js"></script>
 <script>try { if (localStorage.getItem('convo-block:words') === '1') document.documentElement.classList.add('wo'); } catch(e){}</script>
 <style>
   /* the voices' own colours, as /convo gives them, in both registers; the listeners' (an AI's reading in its own
@@ -231,6 +232,7 @@
   .cb.rec{border-color:rgba(var(--solid-rgb),0.65);color:var(--foam)}
   .cb.rec i{width:10px;height:10px;border-radius:50%;background:var(--solid)}
   .cb.rec .tag{font-size:10px;letter-spacing:0.04em;color:var(--solid);border:1px solid rgba(var(--solid-rgb),0.55);border-radius:4px;padding:0 5px}
+  .cb.rec .tag.shut{color:var(--liquid);border-color:rgba(var(--liquid-rgb),0.55)}
   .cb.rec.on{border-color:rgba(var(--liquid-rgb),0.8);background:rgba(var(--liquid-rgb),0.16)}
   .cb.rec.on i{border-radius:2px;background:var(--liquid)}
   .cb.rec.on .tag{display:none}
@@ -248,7 +250,8 @@
   .pick-list{display:flex;flex-direction:column;gap:8px;width:min(480px,100%)}
   .pick-list a{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;border:1px solid var(--line-strong);border-radius:12px;color:var(--foam);font-family:var(--display);font-weight:700;font-size:18px}
   .pick-list a span{font-family:var(--mono);font-weight:400;font-size:11.5px;color:var(--vapour-dim);align-self:center}
-  .pick form{display:flex;gap:8px;width:min(480px,100%)}
+  .pick form{display:flex;flex-wrap:wrap;gap:8px;width:min(480px,100%)}
+  .pick form .cap{flex:1 1 100%;text-align:center}
   .pick input{flex:1;min-width:0;min-height:46px;border-radius:10px;border:1px solid var(--line-strong);background:rgba(var(--well-rgb),0.6);color:var(--foam);font-family:var(--mono);font-size:16px;padding:8px 12px}
 
   /* the depth, with the words (ways:low-word 4) */
@@ -328,6 +331,7 @@
       </div>
       <div class="pane hidden" id="raw-pane" aria-label="the raw block, as the beach stores it">
         <p class="cap wds">One mirror exactly as the beach stores it and hands it to any AI: the address is the path of keys from the top, a 0 written _; a speaker’s line {_: the words, 6: when said, 3: when last revised}, a listener’s reading at the underscore of the rung it reads. Beats other than the newest are folded.</p>
+        <p class="cap hidden" id="raw-shut">Sealed, as the beach holds it: this device opens it with the talk’s key.</p>
         <div class="vtabs" id="vtabs"></div>
         <div class="scroll"><div class="json" id="json"></div></div>
       </div>
@@ -340,6 +344,12 @@
       <form id="pick-form"><input id="pick-in" placeholder="a talk’s two words" aria-label="a talk’s two words" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="44"><button type="submit" class="cb go">show</button></form>
     </section>
 
+    <section class="pick hidden" id="open-it" aria-labelledby="open-k">
+      <h2 id="open-k">A private talk</h2>
+      <p class="cap">Its key opens it: three digits and three words, from whoever is taking part.</p>
+      <form id="open-form" autocomplete="off"><input id="open-key" placeholder="the talk’s key" aria-label="the talk’s key" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="80"><button type="submit" class="cb go">open</button><p class="cap" id="open-says" aria-live="polite"></p></form>
+    </section>
+
     <nav class="ctl" id="ctl" aria-label="how to see it">
       <div class="seg" role="group" aria-label="nest, ring, mirrors, raw or both">
         <button type="button" data-v="nest" aria-pressed="true">nest</button>
@@ -348,7 +358,7 @@
         <button type="button" data-v="raw" aria-pressed="false">raw</button>
         <button type="button" data-v="both" aria-pressed="false" id="v-both">both</button>
       </div>
-      <button type="button" class="cb rec hidden" id="rec" aria-pressed="false" title="convo’s own button: record, or pause"><i></i><span id="rec-w">record</span><span class="tag">public</span></button>
+      <button type="button" class="cb rec hidden" id="rec" aria-pressed="false" title="convo’s own button: record, or pause"><i></i><span id="rec-w">record</span><span class="tag" id="rec-tag">public</span></button>
       <span class="chip hidden" id="live-chip"><i></i>live</span>
       <button type="button" class="cb go hidden" id="rp-go">▶ replay</button>
       <button type="button" class="cb hidden" id="rp-speed" title="how fast the replay runs">×10</button>
@@ -373,6 +383,7 @@
     <details data-k="how"><summary>how a line, and a reading, is written</summary>
       <p>The recorder at /convo writes each line into the talk the moment it is heard, at the second it was said: <code>{_: the words, 1: who said it, 6: when said, 3: when last revised}</code>; a phone that joins writes its own person into its own block, and the phone that began the talk adds it in; in a talk whose words are each speaker’s own, each voice keeps its own block and the talk holds none. (An older talk, recorded before the talk became one block, wrote each voice into its own block.) A second line of one voice in the same second stands one digit deeper, beneath the first. A revision rewrites the same place. No model sums it.</p>
       <p>An AI invited to listen keeps its own reading in its own mirror, <code>convo:&lt;the words&gt;:&lt;its handle&gt;</code>, under its own key, on the same clock: a note at the second something turns, a reading of each minute at the minute’s address, of the beat at the beat’s, of the day at the day’s, each rung true of everything beneath it. Read across at one address, the words and the readings of them stand side by side, and nobody merges them.</p>
+      <p>A talk is private unless it was opened before its first press. In a private one each line is sealed on the phone that heard it, who said it with what was said, and so is every listener’s reading: the beach holds the second it was said and the seal, and only the talk’s key, or an AI let in by name, opens it. This page opens the lines on this device, with the key it was given; raw shows them as they stand.</p>
       <p>The talk itself is one block under its own name, <code>convo:&lt;the words&gt;</code>: every line at the second it was said, naming who said it, its root saying what the talk is and each closed beat what it holds; this page draws each speaker’s lines from it as that voice’s own column, and its law is one line, <code>function:convo</code>. An older talk keeps a stack beside its mirrors, rewritten whole within seconds of each word, and a law that names the voices, until the device that recorded it opens it again. This page finds every mirror of the talk in the beach’s index, reads each as anyone can, again as it changes, and writes nothing.</p>
       <p><a href="/eye/function:convo">the law of every convo</a> · <a href="/convo">convo</a> · <a href="/convo-app">the proposal</a></p>
     </details>
@@ -399,8 +410,15 @@
  * again every second and a half (a 304 when nothing changed) and the index every two minutes, and /convo, framing it,
  * says at once when a line has landed; after, it replays the talk line by line.
  *
+ *
+ * A PRIVATE TALK (25 Dec 2026, lane sealed-and-writing.1; convo-seal.js): its law names the colour its lines are sealed
+ * in, and they are opened here, on this device, with the talk's key: the one /convo around this page holds, the one its
+ * address carried after a #, the one this device keeps, or the one typed into the box shown in the talk's place. Raw
+ * shows the lines as the beach holds them, sealed.
+ *
  *   ?talk=<words>     the talk (convo:<words>, or convo-<words> for a talk begun before 5 Dec 2026)
  *   &framed           inside /convo's sheet: no go menu, ✕ and Escape close it there
+ *   #k=<the key>      a private talk's key, taken out of the address as it is read
  * ───────────────────────────────────────────────────────────────────────────── */
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -497,7 +515,20 @@ async function readRaw(block){
 }
 
 /* ── the talk, and every mirror of it ── */
-const TALK = { words: wordsOf(Q.get('talk')), fam: '', law: null, live: false, stateText: '', missing: false, gone: false, err: '', one: false, own: false };
+const TALK = { words: wordsOf(Q.get('talk')), fam: '', law: null, live: false, stateText: '', missing: false, gone: false, err: '', one: false, own: false, sealed: false };
+/* a private talk's lock, once this page has it, and the key last tried, so that a wrong one is not tried at every read */
+let LOCK = null, TRIED = '';
+const colourTree = async block => { LAST.delete(block); return (await readRaw(block)).tree || null; };
+async function unlock(){
+  if (!window.convoSeal){ $('open-says').textContent = 'The seal did not load: open this page again.'; return false; }
+  let hand = ''; try { hand = HAND ? HAND.talk().key || '' : ''; } catch(e){}
+  const key = hand + '|' + convoSeal.held(TALK.fam);
+  if (key === TRIED) return false;
+  LOCK = await convoSeal.here(TALK.fam, colourTree, hand);
+  TRIED = key;
+  return !!LOCK;
+}
+const nodeAt = (tree, digits) => { let n = tree; for (const c of digits) n = n && typeof n === 'object' ? n[c === '0' ? '_' : c] : undefined; return n; };
 const MIRRORS = new Map();   // the block's last name ('voice-1', 'keel') → { key, block, tree, missing, checkedAt, order, label, into, guess }
 const ITEMS = new Map();     // '<key>|<digits>' → { k, m, digits, addr, rung, words, ms, rev, at, placed, el, cel }
 let FOCUS = null;            // what the address strip stands on: the newest to land
@@ -583,7 +614,7 @@ function linesOf(tree){
   const out = [];
   const walk = (n, digits) => {
     if (!n || typeof n !== 'object') return;
-    if (digits.length >= 13 && typeof n._ === 'string') out.push({ digits, words: n._, ms: Date.parse(n[6]) || 0, rev: Date.parse(n[3]) || 0 });
+    if (digits.length >= 13 && typeof n._ === 'string') out.push({ digits, words: n._, who: typeof n[1] === 'string' ? n[1] : '', ms: Date.parse(n[6]) || 0, rev: Date.parse(n[3]) || 0 });
     Object.keys(n).forEach(k => {
       if (k === '_'){ if (digits.length < 13 && n._ && typeof n._ === 'object') walk(n._, digits + '0'); return; }
       if (/^[1-9]$/.test(k) && n[k] && typeof n[k] === 'object') walk(n[k], digits + k);
@@ -651,7 +682,7 @@ async function readLaw(){
   if (got.same) return;
   TALK.law = got.tree;
   /* a talk of one block: its law is one line, function:convo, and the talk's own root says the rest (readTalk) */
-  if (TALK.law && TALK.law._ === 'function:convo'){ TALK.one = true; return; }
+  if (TALK.law && TALK.law._ === 'function:convo'){ TALK.one = true; TALK.sealed = /^SEALED IN colour:convo-/.test(TALK.law[1]); return; }
   voicesOf(TALK.law).forEach((x, i) => Object.assign(addMirror('voice-' + x.id), { label: x.label, into: x.into, guess: x.guess, order: i }));
   const st = typeof TALK.law[3] === 'string' ? TALK.law[3] : '';
   TALK.live = /recording since/i.test(st);
@@ -694,6 +725,11 @@ async function readMirror(m, force){
   m.missing = false;
   if (got.same) return [];
   m.tree = got.tree;
+  if (LOCK){
+    m.raw = got.tree; m.tree = await convoSeal.tree(LOCK, got.tree, isVoice(m.key));
+    /* in a private talk who a voice is stands sealed with its lines, not in the talk's own line */
+    if (isVoice(m.key)){ const last = linesOf(m.tree).filter(l => l.who).pop(); if (last) m.label = last.who; }
+  }
   return absorb(m);
 }
 /* what a read brings: things not seen before, and things said again in place (a line revised, a beat's reading said
@@ -739,16 +775,17 @@ async function readTalk(){
   let got;
   try { got = await readRaw(TALK.fam); } catch(e){ TALK.err = e.message; return []; }
   if (got.missing || got.same) return [];
-  const root = talkRootOf(got.tree);
+  const tree = LOCK ? await convoSeal.tree(LOCK, got.tree, true) : got.tree;
+  const root = talkRootOf(tree);
   TALK.live = /^TALK — [^;]*; recording/.test(root);
   const st = /happyseaurchin\.com\/convo; ([^;]+)/.exec(root); TALK.stateText = st ? st[1] : '';
   TALK.own = root.indexOf('each speaker’s own') >= 0;
   if (TALK.own){
-    root.replace(/:voice-([a-z0-9]+) \(([^)]+)\)/g, (x, id, name) => { const m = addMirror('voice-' + id); if (name !== 'withdrawn') m.label = name; return x; });
+    root.replace(/:voice-([a-z0-9]+) \(([^)]+)\)/g, (x, id, name) => { const m = addMirror('voice-' + id); if (name !== 'withdrawn' && name !== 'sealed') m.label = name; return x; });
     relabel(); return [];
   }
   const by = new Map();
-  talkLinesOf(got.tree).forEach(l => { const k = voiceKeyOf(l.who); if (!by.has(k)) by.set(k, { who: l.who, lines: [] }); by.get(k).lines.push(l); });
+  talkLinesOf(tree).forEach(l => { const k = voiceKeyOf(l.who); if (!by.has(k)) by.set(k, { who: l.who, lines: [] }); by.get(k).lines.push(l); });
   const fresh = [];
   let i = 0;
   by.forEach((v, k) => {
@@ -757,6 +794,7 @@ async function readTalk(){
     const vt = {};
     v.lines.forEach(l => putIn(vt, l.digits, { _: l.text, 6: l.said, 3: l.rev }));
     m.tree = vt;
+    if (LOCK){ m.raw = {}; v.lines.forEach(l => { const r = nodeAt(got.tree, l.digits) || {}; putIn(m.raw, l.digits, { _: r._, 6: r[6], 3: r[3] }); }); }
     fresh.push.apply(fresh, absorb(m));
   });
   relabel();
@@ -779,6 +817,11 @@ async function cycle(){
     if (!INDEX_AT || (live() && !document.hidden && Date.now() - INDEX_AT > 120000)) jobs.push(readIndex());
     await Promise.all(jobs);
     if (TALK.gone) return;
+    if (TALK.sealed && !LOCK){
+      try { if (await unlock()) LAST.clear(); } catch(e){ TALK.err = e.message; }   // what was read shut is read again
+      showStage(!!LOCK); $('open-it').classList.toggle('hidden', !!LOCK);
+      if (!LOCK) return;
+    }
     if (live() && RP.on) replayEnd();   // recording again: the live talk takes the stage back from a replay
     expectListeners();
     const got = await Promise.all(Array.from(MIRRORS.values()).map(m => readMirror(m, FIRST)));
@@ -1287,17 +1330,18 @@ $('vtabs').addEventListener('click', e => {
 });
 /* a mirror rebuilt from what has landed so far, as it stood then (the replay) */
 function treeAsLanded(m){
-  const root = {};
-  if (m.tree && m.tree._ !== undefined) root._ = m.tree._;
+  const root = {}, top = m.raw || m.tree;
+  if (top && top._ !== undefined) root._ = top._;
   Array.from(ITEMS.values()).filter(it => it.m === m.key && it.placed).sort((a, b) => a.digits.length - b.digits.length).forEach(it => {
-    const ds = it.digits;
+    const ds = it.digits, stood = m.raw ? nodeAt(m.raw, ds) : null;
+    const words = !stood ? it.words : typeof stood === 'object' && !LOCK.S.isEnvelope(stood) ? stood._ : stood;   // sealed, where it stands sealed
     let n = root;
     for (let i = 0; i < ds.length; i++){
       const k = ds[i] === '0' ? '_' : ds[i];
       if (i < ds.length - 1){ if (!n[k] || typeof n[k] !== 'object') n[k] = typeof n[k] === 'string' ? { _: n[k] } : {}; n = n[k]; continue; }
-      if (it.rung === 'sec'){ const was = n[k] && typeof n[k] === 'object' ? n[k] : {}; n[k] = Object.assign(was, { 3: new Date(it.rev || it.ms).toISOString(), 6: new Date(it.ms).toISOString(), _: it.words }); }
-      else if (n[k] && typeof n[k] === 'object') n[k]._ = it.words;
-      else n[k] = it.words;
+      if (it.rung === 'sec'){ const was = n[k] && typeof n[k] === 'object' ? n[k] : {}; n[k] = Object.assign(was, { 3: new Date(it.rev || it.ms).toISOString(), 6: new Date(it.ms).toISOString(), _: words }); }
+      else if (n[k] && typeof n[k] === 'object') n[k]._ = words;
+      else n[k] = words;
     }
   });
   return root;
@@ -1331,7 +1375,8 @@ function paintRaw(jump){
   const own = Array.from(ITEMS.values()).filter(it => it.m === key && it.placed);
   const focus = FOCUS && FOCUS.m === key ? FOCUS : own.reduce((x, it) => !x || it.at > x.at ? it : x, null);
   /* a reading of a rung stands at the rung's underscore, or as the rung itself where nothing is beneath it */
-  $('json').innerHTML = jsonHtml(RP.on ? treeAsLanded(m) : m.tree, focus ? focus.digits : '', colourOf(key), isVoice(key) ? ['line', 'lines'] : ['reading', 'readings']);
+  $('raw-shut').classList.toggle('hidden', !m.raw);
+  $('json').innerHTML = jsonHtml(RP.on ? treeAsLanded(m) : m.raw || m.tree, focus ? focus.digits : '', colourOf(key), isVoice(key) ? ['line', 'lines'] : ['reading', 'readings']);
   const h = $('json').querySelector('.jl.hl');
   if (h && (FOLLOW['nest-scroll'] || jump)){
     const sc = h.closest('.scroll'), r = h.getBoundingClientRect(), b = sc.getBoundingClientRect();
@@ -1462,11 +1507,12 @@ function paintState(){
   else if (!TALK.words) word = 'choose a talk';
   else if (TALK.err){ word = 'the beach could not be read'; cls = 'off'; }
   else if (!TALK.fam) word = FRAMED ? 'nothing stands yet' : 'not on the beach';
+  else if (TALK.sealed && !LOCK) word = 'private: its key opens it';
   else if (RP.on) word = (RP.playing ? 'replay ×' + RP.speed : 'replay, paused');
   else if (live()){ word = 'live'; cls = 'on'; }
   else if (FIRST) word = 'reading';
   else word = TALK.stateText ? TALK.stateText.replace(/,\s*\w+day,.*$/, '') : 'paused';
-  s.textContent = word; dot.className = 'dot' + (cls ? ' ' + cls : '');
+  s.textContent = word + (LOCK && !TALK.gone ? ' · private' : ''); dot.className = 'dot' + (cls ? ' ' + cls : '');
   document.title = 'the block · ' + (TALK.words ? TALK.words.replace(/-/g, ' ') : 'a talk') + (live() ? ' · live' : '');
   paintReplay();
 }
@@ -1493,7 +1539,7 @@ function paintLinks(){
   rows.push('<span><b>every mirror in step</b> · <a href="' + esc(eyeLink() || '/eye') + '" target="_blank" rel="noopener">in the Magic Eye ↗</a></span>');
   if (TALK.one) rows.push('<span><b>the talk</b> · ' + esc(TALK.fam) + ', every line at the second it was said, naming who said it · <a href="' + esc(raw(TALK.fam)) + '" target="_blank" rel="noopener">the block ↗</a></span>');
   else rows.push('<span><b>the stack</b> · stack:' + esc(TALK.fam) + ', the newest words at the clock’s widths, rewritten whole as it records · <a href="' + esc(raw('stack:' + TALK.fam)) + '" target="_blank" rel="noopener">the block ↗</a> · <a href="/eye/stack:' + esc(TALK.fam) + '?axis=eye" target="_blank" rel="noopener">in the Magic Eye ↗</a></span>');
-  rows.push('<span><b>the talk’s law</b> · function:' + esc(TALK.fam) + (TALK.one ? ', one line: function:convo, the law of every talk' : ', who each voice is, how it is heard, its state') + ' · <a href="/eye/function:' + esc(TALK.fam) + '" target="_blank" rel="noopener">in the eye ↗</a></span>');
+  rows.push('<span><b>the talk’s law</b> · function:' + esc(TALK.fam) + (TALK.sealed ? ': function:convo, the law of every talk, and the colour this one is sealed in' : TALK.one ? ', one line: function:convo, the law of every talk' : ', who each voice is, how it is heard, its state') + ' · <a href="/eye/function:' + esc(TALK.fam) + '" target="_blank" rel="noopener">in the eye ↗</a></span>');
   rows.push('<span><b>the talk itself</b> · <a href="/convo?talk=' + esc(TALK.words) + '">in convo</a>, watched from another device</span>');
   $('links').innerHTML = rows.join('');
 }
@@ -1515,6 +1561,7 @@ function takenDown(){
   TALK.gone = true; clearTimeout(pollTimer);
   if (RP.on){ RP.on = false; RP.playing = false; cancelAnimationFrame(RP.raf); }
   clearAll(); ITEMS.clear(); FOCUS = null;
+  $('open-it').classList.add('hidden'); showStage(true);
   $('nest').innerHTML = '<p class="empty">This talk was taken down with its key: nothing of it stands on the beach now.</p>';
   $('mir-empty').textContent = 'This talk was taken down.';
   $('json').innerHTML = ''; paintStrip(null, false); $('to-eye').classList.add('hidden'); paintChips(); paintRing(true);
@@ -1568,6 +1615,8 @@ function paintRec(){
   b.classList.toggle('hidden', !st || st === 'watching');
   b.classList.toggle('on', HAND_LIVE);
   b.disabled = st === 'waking';
+  let shut = false; try { shut = !!HAND.talk().sealed; } catch(e){}
+  $('rec-tag').textContent = shut ? 'private' : 'public'; $('rec-tag').classList.toggle('shut', shut);
   $('rec-w').textContent = HAND_LIVE ? 'pause' : st === 'paused' ? 'go on' : st === 'waking' ? 'waking' : 'record';
   b.setAttribute('aria-pressed', HAND_LIVE ? 'true' : 'false');
   if (was !== HAND_LIVE){ paintState(); if (HAND_LIVE){ if (RP.on) replayEnd(); schedule(); } }
@@ -1599,6 +1648,9 @@ document.addEventListener('keydown', e => {
 });
 let hintTimer = 0;
 function hint(t, err){ const h = $('hint'); h.textContent = t; h.className = 'hint show' + (err ? ' err' : ''); clearTimeout(hintTimer); hintTimer = setTimeout(() => { h.className = 'hint'; }, err ? 6000 : 3500); }
+
+if (window.convoSeal) convoSeal.box($('open-form'), () => TALK.fam, colourTree, async lock => { LOCK = lock; LAST.clear(); $('open-it').classList.add('hidden'); showStage(true); LAW_AT = 0; await cycle(); schedule(); });
+else $('open-form').onsubmit = e => e.preventDefault();
 
 /* ── on arrival ── */
 buildTiles();

@@ -21,6 +21,7 @@ const salt = DOORS.salt, door = atDoor(page, 'salt');
 ok(!!salt && salt.beach === 'https://beach.bringingtheflavour.com' && salt.mark && salt.icon, 'the doors are the String’s, SALT’s among them');
 ok(once(door, '<html lang="en" class="no-js" data-door="salt">'), 'the page is told its door');
 ok(once(door, '<script src="/theme.js"></script>\n<script id="voice" src="https://beach.bringingtheflavour.com/button/voice.js"></script>'), 'the door’s own voice loads in the head, right after theme.js');
+ok(once(page, '<script src="/convo-seal.js"></script>') && once(door, '<script src="https://happyseaurchin.com/convo-seal.js"></script>') && !door.includes('src="/convo-seal.js"'), 'what seals a private talk comes from this site by its full address, since the door’s own site serves only theme.js');
 ok(once(door, '<link rel="icon" href="https://www.bringingtheflavour.com/favicon.svg" type="image/svg+xml">') && !door.includes('/assets/torus.png'), 'the door’s icon, and no torus');
 ok(once(door, salt.mark + '<span class="dot" id="dot"></span>'), 'the door’s mark stands beside the recording light, the light kept');
 ok(once(door, '<span class="where">SALT · convo · '), 'the bar opens with the door’s name');
@@ -51,7 +52,9 @@ ok(/async function crystal\(\)\{[\s\S]{0,260}await askMonth\(\);\s*if \(memberRu
 ok(/let SUMS = !DOOR && store\.get\(SUMKEY\) === 'on';/.test(page) && /function sumsFor\(\)\{ SUMS = !DOOR && /.test(page), 'no summaries on this site’s key at a door');
 ok(/html\[data-door\] #copy, html\[data-door\] #share,[\s\S]{0,400}\{display:none !important\}/.test(page), 'what reaches beyond the door’s beach stands down');
 ok(/siteDoors\(DOOR\s*\? \{ here: 'convo', door: \{ name: DOOR\.name, beach: DOOR\.beach,[\s\S]{0,120}rung: memberRung,/.test(page), 'go is the door’s, with the reader’s rung');
-ok(!page.includes('data-door="') && page.includes('<span class="dot" id="dot"></span>') && page.includes('<span class="tag">public</span>'), 'the open page carries none of the door');
+ok(!page.includes('data-door="') && page.includes('<span class="dot" id="dot"></span>') && page.includes('<span class="tag shut" id="go-tag">private</span>'), 'the open page carries none of the door, and its button says private');
+ok(/tag\.textContent = shut \? 'private' : DOOR \? DOOR\.name : 'public';/.test(page) && /const privateTalk = words => Object\.assign\(blankTalk\(words\), \{ sealed: true \}\);/.test(page)
+  && (page.match(/T = privateTalk\(newWords\(\)\);/g) || []).length === 2 && !/T = blankTalk\(newWords\(\)\)/.test(page), 'every new talk begins private, at a door as in the open, and an open one says whose it is');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall well');
 process.exit(fails ? 1 : 0);

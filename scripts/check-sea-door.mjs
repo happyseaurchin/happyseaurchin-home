@@ -31,6 +31,7 @@ ok(ANCHORS.every((a) => once(page, a)) && (head(page).match(/<title>/g) || []).l
 ok(!!salt && salt.beach === 'https://beach.bringingtheflavour.com' && salt.mark && salt.icon && salt.touch, 'the doors are the String’s, SALT’s among them');
 ok(once(door, '<html lang="en" class="no-js" data-family="sea" data-door="salt" data-ai-door="off">'), 'the page is told its door, and the site’s door for an AI stands down');
 ok(once(door, '<script src="/theme.js"></script>\n<script id="voice" src="https://beach.bringingtheflavour.com/button/voice.js"></script>'), 'the door’s own voice loads in the head, right after theme.js');
+ok(once(page, '<script src="/convo-seal.js"></script>') && once(door, '<script src="https://happyseaurchin.com/convo-seal.js"></script>') && !door.includes('src="/convo-seal.js"'), 'what opens a private talk comes from this site by its full address, since the door’s own site serves only theme.js');
 ok(once(door, '<link rel="canonical" href="https://www.bringingtheflavour.com/sea">\n<link rel="icon" href="https://www.bringingtheflavour.com/favicon.svg" type="image/svg+xml">\n<link rel="apple-touch-icon" href="https://www.bringingtheflavour.com/apple-touch-icon.png">'), 'the door’s own address and icons');
 ok(once(door, '<meta property="og:url" content="https://www.bringingtheflavour.com/sea">') && !door.includes('"https://happyseaurchin.com/sea"'), 'a preview names the door’s sea, never the open one');
 ok(once(door, salt.mark + '<span class="dot" id="dot"></span>'), 'the door’s mark stands beside the reading light, the light kept');
@@ -72,7 +73,7 @@ ok(page.includes('if (DOOR || !F || !F.short') && page.includes("if (DOOR || !g 
   && page.includes('if (DOOR || (S.who && S.who.toLowerCase() === h.toLowerCase())) return;') && page.includes('const show = !DOOR && !!(S.who && S.known'), 'and in the script: the map asked to grow, the tickets and the AI card');
 ok(page.includes("(DOOR ? DOOR.home : HOME + '/sea') + '?at='") && page.includes("f.src = CONVO + '?framed';") && page.includes("(DOOR && !passHere())) return;"), 'the code opens the door’s sea, and the talk is the door’s own Convo, framed for a member alone');
 ok(/siteDoors\(DOOR\s*\? \{ here: 'sea', door: \{ name: DOOR\.name, beach: DOOR\.beach,[\s\S]{0,120}rung: memberRung,/.test(page), 'go is the door’s, with the reader’s rung');
-ok(!page.includes('data-door="') && page.includes('<span class="tag" title="anyone can see where you are, as exactly as you chose, the notes you say here, and the talk you record">public</span>')
+ok(!page.includes('data-door="') && page.includes('<span class="tag" title="anyone can see where you are, as exactly as you chose, and the notes you say here; the talk you record is private, unless you open it in convo’s settings">public</span>')
   && page.includes('<a href="/social-brain" id="l-brain"'), 'the open page carries none of the door');
 
 /* ── the page's own script, run: a stand-in DOM, the door's voice and theme.js's keys stood in for, every request answered
@@ -138,8 +139,8 @@ function element(id, tag = 'div') {
 }
 const rejected = [];
 process.on('unhandledRejection', (e) => { rejected.push(e); });
-function run({ at = null, pass = null, month = null, search = '', keys = {} } = {}) {
-  const env = { log: [], prompts: [], keyGets: [], keySets: [], forNames: [], doors: null, errors: [], month, pass, reloads: 0, docOn: {} };
+function run({ at = null, pass = null, month = null, search = '', keys = {}, hash = '' } = {}) {
+  const env = { kept: [], log: [], prompts: [], keyGets: [], keySets: [], forNames: [], doors: null, errors: [], month, pass, reloads: 0, docOn: {} };
   const els = new Map(), byId = (id) => { if (!els.has(id)) els.set(id, element(id)); return els.get(id); };
   const root = element('html', 'html');
   if (at) root.setAttribute('data-door', at);
@@ -161,6 +162,7 @@ function run({ at = null, pass = null, month = null, search = '', keys = {} } = 
     siteKeys: { ready: async () => {}, get: (n) => { env.keyGets.push(n); return keyStore.get(n) || ''; },
       set: (n, v) => { env.keySets.push([n, v]); keyStore.set(n, v); return Promise.resolve(true); },
       forName: (h) => { env.forNames.push(h); return 'APEX-KEY'; } },
+    convoSeal: { fromAddress: () => hash, keep: (fam, k) => { env.kept.push([fam, k]); return Promise.resolve(true); }, held: () => '', sealedIn: (t) => (/SEALED IN (colour:convo-[a-z0-9-]+)/.exec(t) || [])[1] || '' },
     beachVoice: { beach: DOORB, pass: () => (env.pass ? { name: env.pass, pass: 'pass-of-' + env.pass, expires: new Date(Date.now() + 3600000).toISOString() } : null) }
   };
   ctx.window = ctx;
@@ -235,6 +237,30 @@ await click(cry, 'talk-go');
 ok(cry.$('cv-hold').kids.length === 1 && cry.$('cv-hold').kids[0].src === 'https://www.bringingtheflavour.com/convo?framed', 'the talk frames SALT’s own Convo');
 await click(cry, 'show-code');
 ok(/^https:\/\/www\.bringingtheflavour\.com\/sea\?at=\d{11}&with=dana&via=\d{10}\.[1-9]{3}$/.test(cry.$('code-url').textContent), 'the code opens SALT’s sea, with the showing at its via');
+
+// a private talk: convo's hand stood in for, first a private talk recording, then an open one
+const KEY = '783-torrent-thrill-running', talkOf = (more) => ({ state: () => 'listening', press: () => true, fresh: () => true,
+  talk: () => Object.assign({ words: 'dawn-fox', fam: 'convo:dawn-fox', founded: true, last: NOWMS, sealed: false, key: '', readers: [] }, more) });
+const words = (env) => env.$('talk-say').textContent;
+cry.$('cv-hold').kids[0].contentWindow = { convoHand: talkOf({ sealed: true, key: KEY }) };
+const lines = posts(cry).length;
+await click(cry, 'talk-go'); await click(cry, 'show-code');
+ok(cry.$('code-url').textContent.endsWith('&talk=dawn-fox#k=' + KEY) && /my private talk “dawn fox”: the code carries its key/.test(cry.$('code-talk-txt').textContent), 'a code shown while a private talk records brings them into it, its key after the #, and says so');
+ok(posts(cry).slice(lines).every((r) => !/dawn-fox|torrent/.test(JSON.stringify(r.body))), 'nothing the sea writes names the private talk or its key, and it is put at no place');
+cry.$('cv-hold').kids[0].contentWindow = { convoHand: talkOf({}) };
+await click(cry, 'talk-go'); await click(cry, 'show-code');
+ok(cry.$('code-url').textContent.endsWith('&talk=dawn-fox') && posts(cry).some((r) => /a talk recorded here, convo:dawn-fox/.test(String(r.body.content))), 'an open talk is named by its words alone, and is put at its place as before');
+const mine = run(); await settle(); await click(mine, 'talk-go');
+mine.$('cv-hold').kids[0].contentWindow = { convoHand: talkOf({ sealed: true, key: KEY }) }; await click(mine, 'talk-go');
+ok(words(mine) === 'private: open convo to let your AI in', 'in the open sea a private talk nobody’s AI was let into says so');
+mine.$('cv-hold').kids[0].contentWindow = { convoHand: talkOf({ sealed: true, key: KEY, readers: ['dana'] }) }; await click(mine, 'talk-go');
+ok(words(mine) === 'give these two words to your AI', 'and once one is, its two words are all it needs');
+
+// whoever scans that code
+const met = run({ search: '?at=' + PLACE + '&with=dana&talk=dawn-fox', hash: KEY });
+await settle();
+ok(!met.errors.length && met.kept.length === 1 && met.kept[0].join() === 'convo:dawn-fox,' + KEY && !met.log.some((r) => r.url.includes('torrent')), 'scanned, the key is kept on that device as convo keeps a talk’s, and is in no request');
+ok(!rejected.length && [mine, met].every((e) => !e.errors.length), 'no script error in either');
 ok(!rejected.length && [open, stranger, taste, cry].every((e) => !e.errors.length), 'no script error, in any of the four');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall well');

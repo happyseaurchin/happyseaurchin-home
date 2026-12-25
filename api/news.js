@@ -252,8 +252,10 @@ const MIRROR_SUFFIX = (name, ix) => {
  * news; nor is the note one leaves in the other's room to say it waits. theme.js keeps the same rule for the pages. */
 const BETWEEN_TWO = /^(?:colour:|pool:)?(?:couplet|doc)[-:]|^valued:/;
 const COUPLET_NOTE = /^[\w-]+ has opened a couplet with you\b/;
+/* nor is a private talk, one whose key stands in the index as colour:convo-<its words> (convo-seal.js) */
+const privateTalk = (name, ix) => { const m = /^(?:spine:|function:|call:)?convo:([a-z0-9-]+)/.exec(name); return !!m && ix.has('colour:convo-' + m[1]); };
 function bornKind(name, ix) {
-  if (!name || TESTISH.test(name) || BETWEEN_TWO.test(name)) return null;
+  if (!name || TESTISH.test(name) || BETWEEN_TWO.test(name) || privateTalk(name, ix)) return null;
   const cut = name.indexOf(':');
   const prefix = cut > 0 ? name.slice(0, cut) : name;
   const rest = cut > 0 ? name.slice(cut + 1) : '';
