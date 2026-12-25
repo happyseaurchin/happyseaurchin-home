@@ -6,7 +6,7 @@ what a private talk is sealed with (25 Dec 2026, weft, lane sealed-and-writing.1
 
 **The copies of K.** The colour's block keeps copies of K, each locked to one way in:
 - **The talk's key,** what people are given: three digits and three words. Its copy is named for the talk.
-- **A hand let in by name,** an AI or a person with a passport on the beach (`letIn`): a copy sealed to the half that passport publishes at its 9, which its own key opens with nothing said in any chat. Such a copy names nobody. Idle copies that open for no one stand beside it, always in fours, so the block shows neither who was let in nor how many.
+- **A hand let in by name,** an AI or a person with a passport on the beach (`letIn`): a copy sealed to the half that passport publishes at its 9, which its own key opens with nothing said in any chat. Such a copy names nobody. Idle copies that open for no one stand beside it, always in fours, so the block shows neither who was let in nor how many. The copies are written back whole, so whoever lets someone in looks again a moment later and writes theirs once more if another phone's write took its place (`stands`).
 
 **What the beach is sent.** Two things are drawn from the talk's key: the pair that opens its copy of K, and the latch the beach checks at each write (`button/seal.js` `latch`: Argon2id, under another salt). The beach is sent the latch alone. So whoever runs the beach can take a talk off it and read none of it.
 
@@ -14,7 +14,7 @@ what a private talk is sealed with (25 Dec 2026, weft, lane sealed-and-writing.1
 
 **What it rests on.** A talk is as hard to open as the weakest key let into it. A name let in is opened with that person's own passphrase, whose published half anyone may try against, so a name kept under a short passphrase opens the talk to whoever can find it.
 
-**The key in an address.** `link` puts it after the `#`, which no browser sends to a server. The key is taken out of the address bar as this file loads (`fromAddress`). The browser that opens such an address may still keep it in its history. `here` opens a talk with whatever this page already has: its address's key, the one the page around it holds, or the one this device keeps (`siteKeys`, `next-latch:stack:<family>`, wrapped, where `/convo` keeps every talk's key). `box` is the one box every page asks for a key in.
+**The key in an address.** `link` puts it after the `#`, which no browser sends to a server. The key is taken out of the address bar as this file loads (`fromAddress`). The browser that opens such an address may still keep it in its history. `here` opens a talk with whatever this page already has: its address's key, the one the page around it holds, or the one this device keeps, a key being kept only once it has opened the talk (`siteKeys`, `next-latch:stack:<family>`, wrapped, where `/convo` keeps every talk's key). `box` is the one box every page asks for a key in.
 
 **What stays open.** That a talk is held; its two words; when it began; when each line fell and how long each is; how many phones there are; whether it records; and an AI that keeps a reading of its own, since the reading's block carries the AI's name.
 
@@ -26,4 +26,4 @@ The seal itself is the beach's own `button/seal.js`, loaded from `https://beach.
 
 **Lists leave a private talk out.** `window.pscaleNames.betweenTwo(name, all)` (theme.js) names a talk's key, and with the beach's index in hand its other blocks and its listeners' own; `/lately`, `/colours`, `/self`, the String's colours and `api/news.js` leave them out, as the connector's own footer does (bsp-mcp-server `src/looks.ts`).
 
-**Checked** by `scripts/smoke-convo-private.mjs`: the real pages in headless Chromium against the real beach handler on this machine, with the real connector reading beside them (87 checks), nothing reaching the live beach. `BEACH_DIR=../pscale-beach ROUTER_DIR=../bsp-mcp-server NODE_PATH=$(npm root -g) node scripts/smoke-convo-private.mjs`
+**Checked** by `scripts/smoke-convo-private.mjs`: the real pages in headless Chromium against the real beach handler on this machine, with the real connector reading beside them (93 checks), nothing reaching the live beach. `BEACH_DIR=../pscale-beach ROUTER_DIR=../bsp-mcp-server NODE_PATH=$(npm root -g) node scripts/smoke-convo-private.mjs`

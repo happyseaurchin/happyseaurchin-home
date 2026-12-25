@@ -56,15 +56,15 @@ const names = async () => ((await (await fetch(WIRE)).json()).blocks || []).map(
 const SENT = [];
 const browser = await chromium.launch();
 const errors = [];
-let SLOW_ROOT = 0;   // held back, a talk's own line as it is first read
 async function device(name, { width = 390, height = 844, dark = true } = {}) {
+  const rules = [];   // what this device's beach answers late, or not at all: { of: what the request must match, ms, drop }
   const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: dark ? 'dark' : 'light', permissions: ['clipboard-read', 'clipboard-write'], deviceScaleFactor: 1 });
   await ctx.route('**/*', async route => {
     const req = route.request(), u = new URL(req.url());
     if (u.origin === SITE) return route.continue();
     if (u.origin !== LIVE) return route.abort();
     if (u.pathname.startsWith('/button/')) { const f = under(BEACH_DIR, u.pathname); return f ? route.fulfill({ status: 200, contentType: TYPES[extname(f)], body: readFileSync(f), headers: { 'access-control-allow-origin': '*' } }) : route.fulfill({ status: 404 }); }
-    if (SLOW_ROOT && /[?&]block=convo%3A[a-z-]+&spindle=0$/.test(u.search)) await wait(SLOW_ROOT);
+    for (const r of rules) if (r.of.test(req.method() + ' ' + decodeURIComponent(u.search) + ' ' + (req.postData() || ''))) { if (r.ms) await wait(r.ms); if (r.drop) { r.drop--; return route.abort(); } }
     SENT.push({ name, method: req.method(), url: req.url(), body: req.postData() || '' });
     const r = await fetch(LOCAL + u.pathname + u.search, { method: req.method(), headers: { 'content-type': 'application/json', accept: 'application/json' }, ...(req.postData() ? { body: req.postData() } : {}) }).catch(() => null);
     if (!r) return route.abort();
@@ -77,7 +77,7 @@ async function device(name, { width = 390, height = 844, dark = true } = {}) {
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(name + ': ' + e.message));
   page.on('dialog', d => d.accept());
-  return { ctx, page, name };
+  return { ctx, page, name, rules };
 }
 const say = (d, t) => d.page.evaluate(x => window.__say(x), t);
 const text = (d, sel) => d.page.locator(sel).innerText().catch(() => '');
@@ -155,10 +155,9 @@ try {
   ok(await until(async () => /quartermaster/.test(await words(C))), 'the link opens the talk at once');
   ok(!(await C.page.evaluate(() => location.href)).includes(KEY) && !(await C.page.evaluate(() => location.hash)), 'and leaves no key in the address bar');
 
-  const J = await device('J'); SLOW_ROOT = 900;
+  const J = await device('J'); J.rules.push({ of: /^GET \?block=convo:[a-z-]+&spindle=0 /, ms: 900 });
   await J.page.goto(SITE + '/convo?talk=' + WORDS + '#k=' + KEY); await J.page.waitForFunction(() => window.convoHand && window.convoHand.talk());
   const early = await seen(J, '#join');
-  SLOW_ROOT = 0;
   ok(!early && await until(() => seen(J, '#join'), 14000) && await text(J, '#join .s') === 'as a voice of your own', 'join shows once the talk is known to be private and is open here, never before');
   await J.ctx.close();
   const H = await device('H');
@@ -315,7 +314,7 @@ try {
   await shot(E, '8-sea');
 
   console.log('\n=== what left the phones ===');
-  const said = /quartermaster|ledger|nobody else|third thing|almanac|forged|keel is listening|gaslight|my own AI|seal was being made|second talk|Matthew/i, parts = KEY.split('-');
+  const said = /quartermaster|ledger|nobody else|third thing|almanac|forged|keel is listening|gaslight|my own AI|seal was being made|second talk|rather this|may stay|its own key|still is|of two|first press|Ada\b|Matthew/i, parts = KEY.split('-');
   const posts = SENT.filter(x => x.method !== 'GET');
   ok(posts.length > 12 && !posts.some(x => said.test(x.body)), posts.length + ' writes left them, and not one carried a word said or a name', (posts.find(x => said.test(x.body)) || {}).body);
   ok(!SENT.some(x => x.body.includes(KEY) || decodeURIComponent(x.url).includes(KEY) || (x.body.includes(parts[1]) && x.body.includes(parts[2]) && x.body.includes(parts[3]))), 'and nothing at all carried the key', (SENT.find(x => x.body.includes(KEY)) || {}).url);
@@ -366,6 +365,63 @@ try {
   await C.page.goto(SITE + '/convo?talk=' + OWN.slice(6) + '#k=' + ownKey); await C.page.waitForFunction(() => window.convoHand && window.convoHand.talk());
   ok(await until(async () => /David: My own words under my own key/.test(await words(C))), 'and read by whoever has the key', await words(C));
   await A.page.click('#kc-x'); await A.page.click('#go'); await A.page.evaluate(() => localStorage.removeItem('convo:own'));
+
+  console.log('\n=== in rare moments ===');
+  const begin = async (d, words) => { await open(d, '/convo'); await d.page.click('#go'); await until(() => d.page.evaluate(() => window.__ear && window.__ear.on), 9000, 10); if (words) await say(d, words); };
+  const landsOne = d => until(() => d.page.evaluate(() => window.convoHand.talk().founded && document.querySelectorAll('#live .ln.landed').length));
+  const inHand = d => d.page.evaluate(() => window.convoHand.talk());
+  const copiesOf = async fam => ((await raw('colour:' + fam.replace(':', '-'))) || '').split('"2":').length;
+  await Promise.all([
+    (async () => {   /* one line withdrawn from a talk of each person's own words */
+      const d = await device('withdraws'); await d.page.goto(SITE + '/convo'); await d.page.evaluate(() => { localStorage.setItem('convo:own', '1'); localStorage.setItem('convo:name', 'Ada'); localStorage.setItem('convo:words', '1'); });
+      await begin(d, 'I would rather this were not kept'); await landsOne(d); await wait(1600); await say(d, 'this one may stay');
+      await until(() => d.page.evaluate(() => document.querySelectorAll('#live .ln.landed').length === 2));
+      const t = await inHand(d), before = (await raw(t.fam + ':voice-k')).split('"gray"').length;
+      await d.page.click('#kc-x'); await shot(d, '10-withdraw'); await d.page.evaluate(() => document.querySelector('#live .ln .wd').click());
+      const gone = await until(async () => (await raw(t.fam + ':voice-k')).split('"gray"').length === before - 1);
+      const w = await device('reads-it'); await w.page.goto(SITE + '/convo?talk=' + t.words + '#k=' + t.key);
+      ok(gone && await until(async () => /This one may stay/.test(await words(w))) && !/rather this/.test(await words(w)), 'a line withdrawn from a private talk is gone from the beach', String(gone) + ' ' + await words(w));
+    })(),
+    (async () => {   /* a link made with another key, opened on the phone that holds the right one */
+      const d = await device('holds'); await begin(d, 'kept under its own key'); await landsOne(d); const t = await inHand(d);
+      await d.page.goto(SITE + '/sea?at=31200000000&with=x&talk=' + t.words + '#k=111-wrong-wrong-wrong'); await wait(2500);
+      await d.page.goto(SITE + '/convo?talk=' + t.words + '#k=222-not-the-key'); await d.page.waitForFunction(() => window.convoHand && window.convoHand.talk());
+      await d.page.click('#go'); await until(() => d.page.evaluate(() => window.__ear && window.__ear.on)); await say(d, 'and it still is');
+      ok((await inHand(d)).key === t.key && await until(async () => ((await raw(t.fam)) || '').split('"gray"').length === 3), 'a link made with a wrong key takes nothing from the phone that holds the right one');
+    })(),
+    (async () => {   /* an AI let in as the person moves to another talk */
+      const d = await device('moves'); await begin(d, 'the first of two'); await landsOne(d); const one = await inHand(d);
+      await d.page.click('#kc-x'); await d.page.click('#go'); await d.page.click('#t-new'); await until(async () => !(await inHand(d)).founded);
+      await d.page.click('#go'); await until(() => d.page.evaluate(() => window.__ear && window.__ear.on)); await say(d, 'the second of two'); await landsOne(d); const two = await inHand(d);
+      await d.page.click('#kc-x'); await d.page.click('#go');
+      const was = [await copiesOf(one.fam), await copiesOf(two.fam)];
+      d.rules.push({ of: /block=passport:keel/, ms: 1300 });
+      await d.page.click('#copy'); await until(() => seen(d, '#set-back')); await d.page.fill('#ai-name', 'keel'); await d.page.click('#ai-add'); await d.page.click('#set-x'); await d.page.selectOption('#t-pick', one.fam);
+      ok(await until(async () => (await copiesOf(two.fam)) > was[1]) && (await copiesOf(one.fam)) === was[0], 'an AI is let into the talk it was let into, though another was opened before the beach answered', JSON.stringify([was, await copiesOf(one.fam), await copiesOf(two.fam)]));
+    })(),
+    (async () => {   /* pressed, paused and pressed again while the beach is slow */
+      const d = await device('hesitates'); d.rules.push({ of: /./, ms: 300 }); await begin(d, 'said at the first press');
+      await d.page.click('#go'); await until(() => d.page.evaluate(() => !window.__ear.on), 3000, 10); await d.page.click('#go'); await until(() => d.page.evaluate(() => window.__ear && window.__ear.on), 9000, 10); await say(d, 'and at the second');
+      ok(await until(() => d.page.evaluate(() => document.querySelectorAll('#live .ln.landed').length === 2), 15000) && ((await raw((await inHand(d)).fam)) || '').split('"gray"').length === 3, 'pressed, paused and pressed again before it stands, a talk is founded once and keeps both lines', await words(d));
+    })(),
+    (async () => {   /* the first read of a talk lost on the way */
+      const d = await device('loses'); d.rules.push({ of: /^GET \?block=convo:[a-z-]+&spindle=0 /, drop: 1 });
+      await d.page.goto(SITE + '/convo?talk=' + WORDS + '#k=' + KEY);
+      ok(await until(async () => /quartermaster|almanac|listening|gaslight/i.test(await words(d)), 14000) && await seen(d, '#join'), 'a talk whose first read was lost is found at the next', await words(d));
+    })(),
+    (async () => {   /* a talk recorded before 17 December: its voices in mirrors, its newest words in a stack */
+      const fam = 'convo:old-orchard', key = '321-old-latch', ms = Date.now() - 3 * 86400000, deep = (v, n) => { for (let i = 0; i < n; i++) v = { _: v }; return v; };
+      const d = await device('older'); await d.page.goto(SITE + '/convo');
+      const at = await d.page.evaluate(m => { const w = new Date(m), s = w.getUTCHours() * 3600 + w.getUTCMinutes() * 60 + w.getUTCSeconds() + w.getUTCMilliseconds() / 1000, p = 9600, b = p / 9, P = Math.floor(s / p), B = Math.floor((s - P * p) / b); let r = s - P * p - B * b, x = b; const f = []; for (let i = 0; i < 3; i++) { x /= 9; const g = Math.min(8, Math.floor(r / x)); f.push(g + 1); r -= g * x; } return [String(w.getUTCFullYear()), Math.floor(w.getUTCMonth() / 3) + 1, w.getUTCMonth() % 3 + 1, Math.floor((w.getUTCDate() - 1) / 7) + 1, (w.getUTCDate() - 1) % 7 + 1, P + 1, B + 1, ...f].join(''); }, ms);
+      const line = { _: 'an old line', 6: new Date(ms).toISOString(), 3: new Date(ms).toISOString() }, tree = deep('MIRROR — the room’s voice', 10); let n = tree; [...at].forEach((c, i) => { const k = c === '0' ? '_' : c; if (i === at.length - 1) n[k] = line; else n = n[k] = n[k] && typeof n[k] === 'object' ? n[k] : {}; });
+      for (const [b, c] of [['spine:' + fam, deep('SPINE — the talk “old-orchard”, a convo.', 10)], ['function:' + fam, { _: 'function:convo', 1: 'THE VOICES — voice-room is the room, its speakers not told apart.' }], ['stack:' + fam, { _: 'STACK — the talk so far.' }], [fam + ':voice-room', tree]]) await put(b, c, key);
+      await d.page.evaluate(async ([fam, key, ms]) => { await siteKeys.ready(); await siteKeys.set('next-latch:stack:' + fam, key); localStorage.setItem('convo:talk:' + fam, JSON.stringify({ T: { fam, words: 'old-orchard', startMs: ms, quality: 'free', voices: { room: { founded: true } }, order: ['room'], founded: true, pausedAt: ms, nextVoice: 0, role: 'keeper', phone: 'k', phones: {} }, S: null, LINES: [] })); }, [fam, key, ms]);
+      d.rules.push({ of: /^POST .*"block":"(function|spine):convo:old-orchard"/, ms: 500 });
+      await d.page.goto(SITE + '/convo?talk=old-orchard'); await d.page.waitForFunction(() => window.convoHand && window.convoHand.talk());
+      await until(async () => await raw(fam)); await d.page.click('#t-new');       // and left while it is still being brought up to date
+      ok(await until(async () => (await raw('stack:' + fam)) === null && JSON.parse(await raw('function:' + fam))._ === 'function:convo' && !JSON.parse(await raw('function:' + fam))[1]) && /an old line/.test(await raw(fam)) && /SPINE — the talk “old-orchard”/.test(await raw('spine:' + fam)), 'an older talk is made one block, open as it was, though it was left while that was done', ((await raw('spine:' + fam)) || '').slice(0, 200));
+    })(),
+  ]);
 
   console.log('\n=== taken up again, and deleted ===');
   await A.page.selectOption('#t-pick', FAM); await until(async () => (await A.page.evaluate(() => window.convoHand.talk().fam)) === FAM);

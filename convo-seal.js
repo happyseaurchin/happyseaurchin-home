@@ -30,7 +30,8 @@
  *   convoSeal.latch(fam, word)            what the beach is sent for that key
  *   convoSeal.seal(lock, who, words)      one line, sealed → the envelope for the line's underscore
  *   convoSeal.tree(lock, tree, said)      a block as read, every sealed line in it opened in place; said: 'who: words' parted
- *   convoSeal.letIn(lock, ring, half)     the ring with one more hand let in
+ *   convoSeal.letIn(lock, ring, half)     one more hand let in → { ring, copies }: the ring to write, and the copies new in it
+ *   convoSeal.stands(lock, copies, ring)  whether those copies stand in the ring as read back
  *   convoSeal.half(node)                  the half a passport's 9 publishes, or ''
  *   convoSeal.keyOf(v)                    a key as a person types, says or pastes it
  *   convoSeal.held(fam) · keep(fam, word) the key this device keeps for a talk (siteKeys, wrapped)
@@ -144,7 +145,11 @@
   function latch(fam, word) { return ready().then(function (S) { return S.latch(keyOf(word), fam); }); }
   /* the current turn's ring with one more hand let in, three idle copies beside it so that it is still counted in fours */
   function letIn(lock, ring, half) {
-    return unnamed(lock.S, lock.keys[lock.turn], [half]).then(function (more) { return lock.S.group.ring(more.concat(lock.S.group.copies(ring)), 'the copies of this talk’s key'); });
+    return unnamed(lock.S, lock.keys[lock.turn], [half]).then(function (more) { return { copies: more, ring: lock.S.group.ring(more.concat(lock.S.group.copies(ring)), 'the copies of this talk’s key') }; });
+  }
+  function stands(lock, copies, ring) {
+    var there = {}; lock.S.group.copies(ring).forEach(function (c) { there[c['1']] = true; });
+    return copies.every(function (c) { return there[c['1']]; });
   }
   function half(node) {
     if (!node || typeof node !== 'object') return '';
@@ -226,6 +231,6 @@
     });
   }
 
-  root.convoSeal = { ready: ready, colourOf: colourOf, sealedIn: sealedIn, keyOf: keyOf, make: make, open: open, latch: latch, letIn: letIn, half: half,
+  root.convoSeal = { ready: ready, colourOf: colourOf, sealedIn: sealedIn, keyOf: keyOf, make: make, open: open, latch: latch, letIn: letIn, stands: stands, half: half,
     seal: seal, tree: tree, held: held, keep: keep, fromAddress: fromAddress, link: link, here: here, box: box };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -140,7 +140,7 @@ function element(id, tag = 'div') {
 const rejected = [];
 process.on('unhandledRejection', (e) => { rejected.push(e); });
 function run({ at = null, pass = null, month = null, search = '', keys = {}, hash = '' } = {}) {
-  const env = { kept: [], log: [], prompts: [], keyGets: [], keySets: [], forNames: [], doors: null, errors: [], month, pass, reloads: 0, docOn: {} };
+  const env = { tried: [], log: [], prompts: [], keyGets: [], keySets: [], forNames: [], doors: null, errors: [], month, pass, reloads: 0, docOn: {} };
   const els = new Map(), byId = (id) => { if (!els.has(id)) els.set(id, element(id)); return els.get(id); };
   const root = element('html', 'html');
   if (at) root.setAttribute('data-door', at);
@@ -153,7 +153,7 @@ function run({ at = null, pass = null, month = null, search = '', keys = {}, has
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); },
       key: (i) => [...store.keys()][i] ?? null, get length() { return store.size; } },
     fetch: standIn(env), navigator: {},
-    location: { search, origin: 'https://www.bringingtheflavour.com', href: 'https://www.bringingtheflavour.com/sea' + search, pathname: '/sea', reload() { env.reloads++; } },
+    location: env.at = { search, origin: 'https://www.bringingtheflavour.com', href: 'https://www.bringingtheflavour.com/sea' + search, pathname: '/sea', reload() { env.reloads++; } },
     setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0,
     MutationObserver: class { observe() {} disconnect() {} }, getComputedStyle: () => ({ columnGap: '0' }),
     innerWidth: 390, innerHeight: 800, isSecureContext: true, addEventListener() {},
@@ -162,11 +162,11 @@ function run({ at = null, pass = null, month = null, search = '', keys = {}, has
     siteKeys: { ready: async () => {}, get: (n) => { env.keyGets.push(n); return keyStore.get(n) || ''; },
       set: (n, v) => { env.keySets.push([n, v]); keyStore.set(n, v); return Promise.resolve(true); },
       forName: (h) => { env.forNames.push(h); return 'APEX-KEY'; } },
-    convoSeal: { fromAddress: () => hash, keep: (fam, k) => { env.kept.push([fam, k]); return Promise.resolve(true); }, held: () => '', sealedIn: (t) => (/SEALED IN (colour:convo-[a-z0-9-]+)/.exec(t) || [])[1] || '' },
+    convoSeal: { fromAddress: () => hash, here: (fam) => { env.tried.push([fam, hash]); return Promise.resolve(null); }, held: () => '', sealedIn: (t) => (/SEALED IN (colour:convo-[a-z0-9-]+)/.exec(t) || [])[1] || '' },
     beachVoice: { beach: DOORB, pass: () => (env.pass ? { name: env.pass, pass: 'pass-of-' + env.pass, expires: new Date(Date.now() + 3600000).toISOString() } : null) }
   };
   ctx.window = ctx;
-  env.$ = byId; env.store = store;
+  env.$ = byId; env.store = store; env.href = () => env.at.href;
   vm.createContext(ctx);
   try { vm.runInContext(script, ctx, { filename: 'sea.html' }); } catch (e) { env.errors.push(e); }
   return env;
@@ -259,7 +259,9 @@ ok(words(mine) === 'give these two words to your AI', 'and once one is, its two 
 // whoever scans that code
 const met = run({ search: '?at=' + PLACE + '&with=dana&talk=dawn-fox', hash: KEY });
 await settle();
-ok(!met.errors.length && met.kept.length === 1 && met.kept[0].join() === 'convo:dawn-fox,' + KEY && !met.log.some((r) => r.url.includes('torrent')), 'scanned, the key is kept on that device as convo keeps a talk’s, and is in no request');
+ok(!met.errors.length && met.tried.length === 1 && met.tried[0].join() === 'convo:dawn-fox,' + KEY && !met.keySets.length && !met.log.some((r) => r.url.includes('torrent')), 'scanned, the key is tried on that talk before the device keeps it, and is in no request');
+await click(met, 'talk-go');
+ok(met.href() === '/convo?talk=dawn-fox#k=' + KEY, 'and listening in takes it to convo, after the #', met.href());
 ok(!rejected.length && [mine, met].every((e) => !e.errors.length), 'no script error in either');
 ok(!rejected.length && [open, stranger, taste, cry].every((e) => !e.errors.length), 'no script error, in any of the four');
 

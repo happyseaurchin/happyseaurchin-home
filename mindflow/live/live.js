@@ -705,6 +705,7 @@ addEventListener('message', e => {   // from /convo, around this frame: a line i
 // ── Keys, the cursor, the debug line ───────────────────────
 
 addEventListener('keydown', e => {
+  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.key !== 'Escape') return;      // a key being typed
   if (e.key === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
   else if (e.key === 'Escape' && FRAMED && !document.fullscreenElement) parent.postMessage({ convo: 'images-close' }, location.origin);
   else if (e.key === '0' || e.key === 'Escape') propose({ why: 'manual', film: null });

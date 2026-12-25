@@ -674,7 +674,7 @@ function gone(fam){
   GONE.add(fam); return true;
 }
 /* a private talk's key, by its shape: the beach is sent what is drawn from it and never the key, whatever path led here */
-const PRIVATE_KEY = /^\d{3}(?:-[a-z]+){3}$/, KEPT_HERE = { ok: false, code: 'kept', error: 'a private talk’s key is never sent to the beach' };
+const PRIVATE_KEY = /^(?:\d{3}(?:-[a-z]+){3}|private-.+)$/, KEPT_HERE = { ok: false, code: 'kept', error: 'a private talk’s key is never sent to the beach' };
 async function post(body){
   if (PRIVATE_KEY.test(body.secret || '') || PRIVATE_KEY.test(body.new_lock || '')) return KEPT_HERE;
   const fam = famOf(body && body.block);
@@ -776,7 +776,7 @@ async function makeKey(words){
     const W = await Promise.race([beachWords(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 6000))]);
     const a = new Uint32Array(n + 1); crypto.getRandomValues(a);   // 4,096 divides 2^32: no word is likelier than another
     return [String(100 + a[0] % 900)].concat(Array.from(a.slice(1), x => W[x % 4096])).join('-');
-  } catch(e){ return randomKey(); }
+  } catch(e){ return (n > 2 ? 'private-' : '') + randomKey(); }
 }
 /* a key as a person types or pastes it: spaces or dashes between its parts, any capitals, the digits anywhere first */
 function keyOf(v){
@@ -798,8 +798,8 @@ const holdOpen = key => ({ latch: key, seal: null, ready: Promise.resolve() });
 const holdLock = lock => ({ latch: lock.latch, seal: lock, ready: Promise.resolve() });
 function holdSealed(fam, key){
   const h = { latch: '', seal: null, ready: null };
-  h.ready = (window.convoSeal ? read(convoSeal.colourOf(fam)).then(t => convoSeal.open(fam, key, t)) : Promise.reject(new Error('the seal did not load')))
-    .then(lock => { if (!lock) throw new Error('its key does not open it'); h.latch = lock.latch; h.seal = lock; }, e => { h.failed = true; throw e; });
+  h.ready = (window.convoSeal ? read(convoSeal.colourOf(fam)).then(t => convoSeal.open(fam, key, t)).then(lock => lock || convoSeal.here(fam, read)) : Promise.reject(new Error('the seal did not load')))
+    .then(lock => { if (!lock) throw new Error('its key does not open it'); h.latch = lock.latch; h.seal = lock; if (lock.word !== key && HOLD === h) KEY = lock.word; }, e => { h.failed = true; throw e; });
   h.ready.catch(() => { h.failed = true; });
   return h;
 }
@@ -840,10 +840,11 @@ function save(now){
   if (!T || !T.founded || gone(T.fam)) return;
   /* in a talk where each keeps their own words, another phone's lines are shown here as they stand in that phone's own
      mirror and kept nowhere on this device: read again from there when the talk is taken up */
-  const job = () => { if (!T || !T.founded || gone(T.fam)) return; store.set('convo:talk:' + T.fam, JSON.stringify({ T, S, LINES: LINES.filter(l => !(T.own && l.remote)).slice(-600).map(l => Object.assign({}, l, { t: undefined })) })); store.set('convo:current', T.fam); };
+  const job = () => { if (!T || !T.founded || gone(T.fam)) return; keepTalk(T, S, LINES); store.set('convo:current', T.fam); };
   clearTimeout(saveTimer);
   if (now) job(); else saveTimer = setTimeout(job, 1500);
 }
+function keepTalk(t, s, lines){ store.set('convo:talk:' + t.fam, JSON.stringify({ T: t, S: s, LINES: lines.filter(l => !(t.own && l.remote)).slice(-600).map(l => Object.assign({}, l, { t: undefined })) })); }
 function restore(fam){
   try {
     const d = JSON.parse(store.get('convo:talk:' + fam) || 'null');
@@ -1077,7 +1078,7 @@ function putAt(tree, addr, value){
 async function upgradeTalk(){
   const mine = T;
   if (!mine || mine.one || !KEY || FRAMED || MODE !== 'own' || mine.role === 'joiner' || gone(mine.fam)) return;
-  const fam = mine.fam;
+  const fam = mine.fam, key = KEY;      // its own, whatever talk is in hand by the time each write goes
   const ids = Array.from(new Set(Object.keys(mine.voices || {}).concat(Object.keys(mine.phones || {}))));
   const got = [];
   for (const id of ids){
@@ -1098,12 +1099,13 @@ async function upgradeTalk(){
   if (!mine.own) for (const l of LINES.filter(l => l.taddr && l.taddr.length === 14)) putAt(tree, l.taddr, await talkNode(l, null));
   mine.beatSaid = {};
   Array.from(new Set(LINES.map(l => l.beat))).forEach(b => { const line = beatLine(b); if (line){ putAt(tree, b, line); mine.beatSaid[b] = line; } });
-  const r = await post({ block: fam, content: tree, new_lock: KEY });
+  const spine = floored(spineText(), 10), lines = LINES, sums = S;
+  const r = await post({ block: fam, content: tree, new_lock: key });
   if (!r.ok){ mine.one = false; mine.beatSaid = {}; return; }
-  await post({ block: 'function:' + fam, content: { _: 'function:convo' }, secret: KEY, confirm: true });
-  await post({ block: 'spine:' + fam, spindle: '0', content: floored(spineText(), 10), secret: KEY });
-  await wipe('stack:' + fam, KEY);
-  if (T !== mine) return;
+  await post({ block: 'function:' + fam, content: { _: 'function:convo' }, secret: key, confirm: true });
+  await post({ block: 'spine:' + fam, spindle: '0', content: spine, secret: key });
+  await wipe('stack:' + fam, key);
+  if (T !== mine){ keepTalk(mine, sums, lines); return; }
   save(true); paintAll();
   hint('“' + mine.words.replace(/-/g, ' ') + '” is brought up to date: the talk is one block under its own name, ' + fam + '.');
 }
@@ -1111,23 +1113,24 @@ async function foundTalk(){
   /* everything here is this talk's: where another has taken its place while the beach or the seal was waited on, it stops */
   const mine = T, still = x => { if (T !== mine) throw new Error('that talk was left before it stood on the beach'); return x; };
   T.words = wordsOf(T.words) || newWords(); T.fam = 'convo:' + T.words;
-  /* the words are free where no talk stands under them, by either name (convo-<words> before the evening of 5 Dec 2026) */
-  for (let i = 0; i < 6; i++){
-    const stands = still(await Promise.all([read('spine:' + T.fam), read('spine:convo-' + T.words)].map(p => p.catch(() => null))));
-    if (!stands[0] && !stands[1]) break;
-    if (i === 5) throw new Error('every name tried stands already');
-    T.words = newWords(); T.fam = 'convo:' + T.words;
-  }
-  T.startMs = Date.now(); T.one = true; T.beatSaid = {};
-  GONE.delete(T.fam); store.del(goneKey(T.fam));     // the words free again after a talk under them was deleted
   /* each keeps their own words, as this device was set before the press (settings, whose words): this phone records
-     its own person alone, as voice-k, named, under a key of its own; never in a talk the sea frames */
+     its own person alone, as voice-k, named, under a key of its own; never in a talk the sea frames. Said before anything
+     is waited on, so the first words heard are already theirs */
   T.own = !FRAMED && store.get('convo:own') === '1';
   if (T.own){
     T.token = randomKey().slice(0, 12);
     ensureVoice('k', clip(store.get('convo:name') || '', 24) || 'the first phone');
   }
   sumsFor();
+  /* the words are free where no talk stands under them, by either name (convo-<words> before the evening of 5 Dec 2026) */
+  for (let i = 0; i < 6; i++){
+    const stands = still(await Promise.all([read('spine:' + T.fam), read('spine:convo-' + T.words)].map(p => p.catch(() => null))));
+    if (!stands[0] && !stands[1]) break;
+    if (i === 5) throw new Error('every name tried stands already');
+    T.words = newWords(); T.fam = 'convo:' + T.words; LINES.forEach(l => { l.fam = T.fam; });      // what was heard meanwhile goes with it
+  }
+  T.startMs = Date.now(); T.one = true; T.beatSaid = {};
+  GONE.delete(T.fam); store.del(goneKey(T.fam));     // the words free again after a talk under them was deleted
   /* private: the talk's colour made here, a copy of its key for the talk's own key and one for each AI let in by name;
      where the seal cannot be had, nothing is written and the press says so: a talk never falls back to open */
   let colour = null;
@@ -1251,6 +1254,7 @@ function sumMinute(m){ SUMQ = SUMQ.then(() => summarise(m)).catch(e => { S.err =
 async function summarise(m){
   const lines = LINES.filter(l => l.min === m || (!l.summed && l.min < m)).sort((a, b) => a.ms - b.ms).slice(-160);
   if (!lines.length){ if (!(m in S.minutes)) S.minutes[m] = ''; return; }
+  const mine = T, hold = HOLD;
   const b = m.slice(0, 10), ppl = persons();
   const ask = [
     'The talk “' + T.words + '”, begun ' + utc(T.startMs) + ' UTC' + (ppl.length ? '; the voices: ' + ppl.map(p => p.label).join(', ') : '') + '.',
@@ -1281,6 +1285,7 @@ async function summarise(m){
     }
     if (r && (r.status === 400 || r.status === 401 || r.status === 403)) break;
   }
+  if (T !== mine) return;      // its talk was left while the model answered
   if (!j){
     /* no summary to be had: the minute stands as its own words, cut short, and the page says why */
     S.err = !r ? 'the summaries could not be reached' : r.status === 401 ? 'no model key for the summaries' :
@@ -1292,7 +1297,7 @@ async function summarise(m){
   S.err = '';
   const s = v => typeof v === 'string' ? clip(v, 1000) : '';
   if (lines.some(l => l.min === m)) S.minutes[m] = s(j.minute);
-  if (oneTalk() && !T.own && S.minutes[m]) inLine(T.fam, () => post({ block: T.fam, spindle: m, content: 'MINUTE — ' + S.minutes[m], secret: KEY }));
+  if (oneTalk() && !T.own && S.minutes[m]) inLine(T.fam, () => post({ block: T.fam, spindle: m, content: 'MINUTE — ' + S.minutes[m], secret: hold.latch }));
   if (s(j.beat)) S.beats[b] = s(j.beat);
   if (s(j.talk)) S.talk = s(j.talk);
   const spoke = Array.isArray(j.people) ? j.people : j.people && typeof j.people === 'object' ? Object.keys(j.people).map(name => Object.assign({ name }, j.people[name])) : [];
@@ -1746,7 +1751,7 @@ async function record(){
   setGo('waking');
   if (T.founded && T.quality && T.quality !== QUALITY) T.mixed = true;
   T.quality = QUALITY; EAR_KIND = QUALITY;
-  if (!T.founded){
+  if (!T.founded && !T.founding){      // paused and pressed again while it is founded: the same founding goes on
     setStatus('founding the talk on the beach…');
     const mine = T;
     T.founding = true; paintName();      // its name, and whether it is private, are fixed from the press
@@ -1961,7 +1966,7 @@ function promptPrivate(){
 /* the address that brings a person in: in a private talk it carries the key after its #, which never leaves the browser
    that opens it (convo-seal.js) */
 const talkLink = () => { const base = DOOR ? DOOR.home : location.origin + location.pathname, k = sealed() ? keyInHand() : ''; return k ? convoSeal.link(base, T.words, k) : base + '?talk=' + T.words; };
-const keyInHand = () => KEY || (window.convoSeal && T ? convoSeal.held(T.fam) : '');
+const keyInHand = () => KEY || (HOLD && HOLD.seal && HOLD.seal.word) || (window.convoSeal && T ? convoSeal.held(T.fam) : '');
 function paintPrompt(){
   const card = $('ai-card');
   /* the setup page, handed the talk's own words once it stands */
@@ -2098,13 +2103,25 @@ async function watch(fam){
   $('app').classList.add('watching'); paintVoices(); layout();
   $('lede').textContent = 'Watching the talk as it is written onto the beach. The words below are the stack’s newest minutes; the recorder’s device holds the button.';
   paintName(); paintPrompt(); setGo('off');
-  const root = rootText(await read(fam, '0').catch(() => null));
-  if (!T || T.fam !== fam || MODE !== 'watch') return;      // left for another talk while it was read
+  const mine = T;
+  let root = '';
+  for (;;){
+    try { root = rootText(await read(fam, '0')); break; }
+    catch(e){ if (T !== mine) return; $('stack-at').textContent = 'the beach could not be read'; $('live').innerHTML = '<p class="empty">The beach could not be reached: trying again…</p>'; }
+    await new Promise(ok => setTimeout(ok, 3000));
+    if (T !== mine) return;
+  }
+  if (T !== mine) return;      // left for another talk while it was read
   if (root) return watchOne(fam, root);
   const tick = async () => {
     try {
       const tree = await read('stack:' + fam);
-      if (!tree){ if (T && T.fam === fam) T.missing = true; $('stack').innerHTML = '<p class="empty">No talk called ' + esc(fam.replace(/^convo[-:]/, '').replace(/-/g, ' ')) + ' stands on the beach.</p>'; return; }
+      if (!tree){
+        const top = rootText(await read(fam, '0'));      // begun since this page was opened
+        if (T !== mine) return false;
+        if (top){ clearInterval(watchTimer); watchOne(fam, top); return true; }
+        T.missing = true; $('stack').innerHTML = '<p class="empty">No talk called ' + esc(fam.replace(/^convo[-:]/, '').replace(/-/g, ' ')) + ' stands on the beach.</p>'; return false;
+      }
       if (T && T.fam === fam){ T.missing = false; if (!T.seen){ T.seen = true; paintPrompt(); } }
       paintStack(tree);
       /* a talk where each keeps their own words: its stack holds none, so they are read from each voice's own mirror */
@@ -2123,19 +2140,20 @@ async function watch(fam){
       $('stack-at').textContent = 'read ' + local(Date.now());
     } catch(e){ $('stack-at').textContent = 'the beach could not be read'; }
   };
-  await tick();
+  if (await tick() || T !== mine) return;
   clearInterval(watchTimer); watchTimer = setInterval(tick, 4000);
 }
 /* a talk of one block, watched: its root read each tick, then its newest beat and the beat in hand (the one before as
    well in a beat's first two minutes), the newest two minutes shown, each line named */
 async function watchOne(fam, root){
-  T.one = T.seen = true;
+  T.one = T.seen = true; T.missing = false;
   /* a private talk: opened with the key its address carried or this device keeps, else asked for where the words would be */
   if (window.convoSeal ? convoSeal.sealedIn(root) : /SEALED IN colour:convo-/.test(root)){
     T.sealed = true;
     const lock = window.convoSeal ? await convoSeal.here(fam, read).catch(() => null) : null;
     if (!T || T.fam !== fam) return;
     if (lock) HOLD = holdLock(lock);
+    else if (SHELL.name && window.convoSeal) shellOpens(fam).then(k => { if (k && T && T.fam === fam && MODE === 'watch' && !(HOLD && HOLD.seal)){ HOLD = holdLock(k); askKey(); paintPrompt(); if (WATCH_NOW) WATCH_NOW(); } }, () => {});
     askKey();
   }
   paintPrompt();
@@ -2166,7 +2184,14 @@ async function watchOne(fam, root){
   };
   WATCH_NOW = tick;
   await tick();
+  if (!T || T.fam !== fam || MODE !== 'watch') return;
   clearInterval(watchTimer); watchTimer = setInterval(tick, 4000);
+}
+/* a private talk whose key its person keeps in their shell opens on every device where they have switched that on */
+async function shellOpens(fam){
+  if (!SHELL.read) await readShell();
+  const s = SHELL.talks.find(x => x.fam === fam);
+  return s && s.key ? convoSeal.open(fam, s.key, await read(convoSeal.colourOf(fam))) : null;
 }
 /* THE KEY, ASKED FOR where the words would stand; taken, it is kept on this device as the recorder keeps its own, so the
    talk opens here again, can be joined from here, and can be deleted from here */
@@ -2630,19 +2655,32 @@ async function halvesOf(names){
 /* a name let into the talk in hand, a copy of its key sealed to the half that name's passport publishes: '' once it is, or
    before a talk once it could be; else why not */
 async function admit(name){
+  const talk = T, hold = HOLD;
   const card = await read('passport:' + name);
   if (!card) return 'Nobody on the beach is called ' + name + '. Check the name, and its capitals.';
   const half = convoSeal.half(card[9]);
   if (!half) return name + ' has published no key yet, so nothing can be sealed for it. Ask it to publish its keys on the beach, then try again.';
-  if (!T || !T.founded || !sealed() || !HOLD || (T.readers || []).includes(name)) return '';
-  await HOLD.ready;
-  const talk = T, hold = HOLD, block = convoSeal.colourOf(talk.fam);
-  const r = await inLine(block, async () => {
+  if (!talk || !talk.founded || !talk.sealed || !hold || (talk.readers || []).includes(name)) return '';
+  await hold.ready;
+  const block = convoSeal.colourOf(talk.fam);
+  const put = () => inLine(block, async () => {
     const ring = await read(block, '1.1');
-    if (!ring) return { ok: false, error: 'the talk’s key was not found' };
-    return post({ block, spindle: '1.1', content: await convoSeal.letIn(hold.seal, ring, half), secret: hold.latch });
+    if (!ring) throw new Error('the talk’s key was not found');
+    const next = await convoSeal.letIn(hold.seal, ring, half), r = await post({ block, spindle: '1.1', content: next.ring, secret: hold.latch });
+    if (!r.ok) throw new Error(r.error || 'the beach did not take it');
+    return next.copies;
   });
-  if (!r.ok) return name + ' was not let in: ' + (r.error || 'the beach did not take it') + '.';
+  let copies;
+  try { copies = await put(); } catch(e){ return name + ' was not let in: ' + e.message + '.'; }
+  /* the copies are written back whole, so two phones letting someone in at one moment could lose one of them: each looks
+     again a moment later, and writes its own once more where it is gone */
+  (async () => {
+    for (let i = 0; i < 4; i++){
+      await new Promise(ok => setTimeout(ok, 300 + 900 * Math.random()));
+      if (convoSeal.stands(hold.seal, copies, await read(block, '1.1'))) return;
+      copies = await put();
+    }
+  })().catch(() => {});
   talk.readers = (talk.readers || []).concat([name]);
   if (T === talk) save(true);
   return '';
@@ -3191,7 +3229,7 @@ function cutAt(tree, addr){
   const ds = String(addr).replace('.', '').split('').map(d => d === '0' ? '_' : d), path = [tree];
   for (const k of ds){ const n = path[path.length - 1]; if (!n || typeof n !== 'object' || !n[k] || typeof n[k] !== 'object') return false; path.push(n[k]); }
   const node = path[path.length - 1];
-  if (typeof node._ !== 'string') return false;
+  if (typeof node._ !== 'string' && !(node._ && node._[9])) return false;      // its words, or the seal they stand in
   delete node._; delete node[3]; delete node[6];
   for (let i = path.length - 1; i > 0; i--){ if (Object.keys(path[i]).length) break; delete path[i - 1][ds[i - 1]]; }
   return true;

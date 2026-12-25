@@ -1032,10 +1032,11 @@ const S = {
 (function(){
   const at = String(Q.get('at') || '').replace(/\D/g, '');
   if (/^3\d{10}$/.test(at)) S.code = { a: at, p: pOf(at), with: clean(Q.get('with') || ''), talk: wordsOf(Q.get('talk') || ''), via: VIA_RE.test(Q.get('via') || '') ? Q.get('via') : '' };
-  /* a private talk's key rides after the code's #, never sent anywhere: taken out of the address and kept as /convo keeps
-     a talk's key, so that 'listen in' opens the talk there (convo-seal.js; 25 Dec 2026, lane sealed-and-writing.1) */
+  /* a private talk's key rides after the code's #, never sent anywhere: taken out of the address, and tried before it is
+     kept as /convo keeps a talk's key (below, as the page opens), so a link made with another key never takes the place of
+     the one this device holds (convo-seal.js; 25 Dec 2026, lane sealed-and-writing.1) */
   const key = window.convoSeal ? convoSeal.fromAddress() : '';
-  if (key && S.code && S.code.talk){ S.code.sealed = true; S.code.key = key; convoSeal.keep('convo:' + S.code.talk, key).catch(() => {}); }
+  if (key && S.code && S.code.talk){ S.code.sealed = true; S.code.key = key; }
 })();
 const lastToday = () => S.last && clockAt(S.last.ms).day === clockAt(NOW()).day ? S.last : null;
 
@@ -2591,7 +2592,7 @@ async function wake(){
   }
   drawWho();
   if (S.code){ setPlace(S.code.a, 'code', S.code.p); drawArrive(); checkThread(); }
-  if (S.code && S.code.talk) famOf(S.code.talk).then(f => { S.code.fam = f; drawAI(); });
+  if (S.code && S.code.talk) famOf(S.code.talk).then(f => { S.code.fam = f; drawAI(); if (S.code.key) convoSeal.here(f, b => readBlock(b)).catch(() => {}); });
   S.talk = await myTalk(); paintTalk();
   /* convo, out of sight, once the page stands idle: the talk's press is then convo's own, inside the tap */
   setTimeout(() => (window.requestIdleCallback || (fn => setTimeout(fn, 0)))(armTalk, { timeout: 4000 }), 800);
