@@ -23,9 +23,13 @@
   const day = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), up = (s) => s[0].toUpperCase() + s.slice(1);
   const DAVID = { handle: 'happyseaurchin', name: 'David Pinto', short: 'David', photo: (P ? '' : '/') + 'charity/david.jpg' };
 
+  /** Whoever this device is: the name put to a link here, or David, where the site already signs as him (render:who, as theme.js reads it).
+   *  Nothing hangs on it but the link he sends, which then comes straight from him and not by way of somebody. */
+  const whoIs = () => { if (P) return null; let w = ''; try { w = localStorage.getItem('render:who') || localStorage.getItem('venture:who') || ''; } catch (e) {} return store('charity:me') || (w.replace(/[^a-z0-9_-]/gi, '').toLowerCase() === DAVID.handle ? { ...DAVID, for: '', words: '', root: true } : null); };
+
   // ── the state ──
   const byId = (id) => CHARITIES.find((c) => c.id === id);
-  let C = byId(q.get('for')) || CHARITIES[0], came = [DAVID], me = P ? null : store('charity:me'), pence = 0, chain = null, gave = null, time = (P && P.season) || seasonOf(new Date()).key, law = {}, count = null, pic = '';
+  let C = byId(q.get('for')) || CHARITIES[0], came = [DAVID], me = whoIs(), pence = 0, chain = null, gave = null, time = (P && P.season) || seasonOf(new Date()).key, law = {}, count = null, pic = '';
   const modeOf = (c) => (law[c.id] && law[c.id].how) || 'straight', givesOf = (c) => c.gives[time] || c.gives[0], last = () => came[came.length - 1], nearest = () => (last().n ? came[came.length - 2] : last()), own = () => !!me && nearest().handle === me.handle && !last().n;
 
   // ── the beach ──
@@ -108,8 +112,8 @@
   function people() {
     const s = SEASONS[time].colours, how = modeOf(C), t = law[C.id] || {}, rows = [], paper = (i) => s[(i * 2) % s.length], small = (i) => s[(i * 2 + 1) % s.length];
     const row = (cls, ring, b, w, i) => rows.push(`<li class="${cls}" style="--p:${paper(i)};--q:${small(i)}"><span class="ring">${ring}</span><div><b>${b}</b>${w}</div></li>`);
-    came.forEach((p, i) => { if (i && own() && i === came.length - 1) return; if (p.n) row('', '<span class="face" aria-hidden="true">·</span>', p.n === 1 ? 'Somebody' : `${up(many(p.n))} people`, `<span>${p.n === 1 ? 'passed it on, without a name' : 'passed it on, without their names'}</span>`, i); else row(i === 0 && how === 'theirs' ? 'past' : '', face(p), esc(p.name), i === 0 ? `<span>${how === 'theirs' ? 'started this, and answered for it until they said yes' : how === 'ticket' ? 'started this, holds the money and answers for it' : 'started this, and answers for it'}</span>` : says(p) || '<span>passed it on</span>', i); });
-    const k = came.length; row('you', me ? face(me) : `<span class="face" aria-hidden="true">you</span>`, me ? `You, ${esc(me.name)}` : 'You', `<span>${gave ? 'gave, and can pass it on' : 'can give, or pass it on, or both'}</span>`, k);
+    came.forEach((p, i) => { if (i && own() && i === came.length - 1) return; if (p.n) row('', '<span class="face" aria-hidden="true">·</span>', p.n === 1 ? 'Somebody' : `${up(many(p.n))} people`, `<span>${p.n === 1 ? 'passed it on, without a name' : 'passed it on, without their names'}</span>`, i); else row(i === 0 && how === 'theirs' ? 'past' : '', face(p), (i === 0 && me && me.root && own() ? 'You, ' : '') + esc(p.name), i === 0 ? `<span>${how === 'theirs' ? 'started this, and answered for it until they said yes' : how === 'ticket' ? 'started this, holds the money and answers for it' : 'started this, and answers for it'}</span>` : says(p) || '<span>passed it on</span>', i); });
+    const k = came.length; if (!(me && me.root && own())) row('you', me ? face(me) : `<span class="face" aria-hidden="true">you</span>`, me ? `You, ${esc(me.name)}` : 'You', `<span>${gave ? 'gave, and can pass it on' : 'can give, or pass it on, or both'}</span>`, k);
     how === 'theirs' ? row('', `<span class="face" aria-hidden="true">✓</span>`, esc(t.who), `<span>said yes for ${C.the}, takes the money and answers for it</span>`, k + 1) : row('open', '', up(C.the), `<span>Nobody there has said yes yet. Whoever does takes this place, and from then on the money is theirs to answer for.</span>`, k + 1);
     $('links').innerHTML = rows.join('');
   }
@@ -131,11 +135,12 @@
   const saying = () => `I’m raising money for ${C.mid}. Give what you like, or just pass it on.`;
   function pass() {
     $('mine').innerHTML = `${esc(saying())} <span>${esc(linkOf().replace('https://', '')).replace(/\/|\?|&amp;/g, '<wbr>$&')}</span>`;
-    $('pass-p').textContent = me ? 'Whoever opens your link sees you first, then the people before you, one by one, back to me.' : 'Whoever opens your link sees who it came from, one by one, back to me. If you don’t give a name you’re just “somebody”, and that’s fine.';
-    $('name-f').hidden = !!me && !editing; const m = $('made'); m.hidden = !me || editing;
-    if (me) m.innerHTML = `<h3>You’re in the chain</h3><div class="as">${face(me)}<div><b>${esc(me.name)}</b> is raising money for ${(byId(me.for) || C).mid}.${says(me, true)}</div></div><p class="sm">Your link: <b>happyseaurchin.com/charity/${esc(me.handle)}</b></p><button type="button" class="btn" id="edit">Change it</button><button type="button" class="btn line" id="drop">Take it down</button><p class="told" id="told-2" role="status" aria-live="polite"></p>`;
+    $('pass-p').textContent = me && me.root ? 'Whoever opens it sees that it came straight from you.' : me ? 'Whoever opens your link sees you first, then the people before you, one by one, back to me.' : 'Whoever opens your link sees who it came from, one by one, back to me. If you don’t give a name you’re just “somebody”, and that’s fine.';
+    $('name-f').hidden = !!me && !editing && !other; const m = $('made'); m.hidden = !$('name-f').hidden;
+    if (me && me.root) m.innerHTML = `<h3>You’re where it starts</h3><div class="as">${face(me)}<div><b>${esc(me.name)}</b> is raising money for ${C.mid}.</div></div><p class="sm">This device knows you, so what you send from here comes straight from you.</p><button type="button" class="btn line" id="as-other">Make a link under another name</button>`;
+    else if (me) m.innerHTML = `<h3>You’re in the chain</h3><div class="as">${face(me)}<div><b>${esc(me.name)}</b> is raising money for ${(byId(me.for) || C).mid}.${says(me, true)}</div></div><p class="sm">Your link: <b>happyseaurchin.com/charity/${esc(me.handle)}</b></p><button type="button" class="btn" id="edit">Change it</button><button type="button" class="btn line" id="drop">Take it down</button><p class="told" id="told-2" role="status" aria-live="polite"></p>`;
   }
-  let editing = false, tapped = 0, thanks = false;
+  let editing = false, tapped = 0, thanks = false, other = false;
   function all() {
     document.body.dataset.c = C.id; $('page').setAttribute('aria-labelledby', 'tab-' + C.id); const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.body).getPropertyValue('--g').trim();
     document.querySelectorAll('#tabs button').forEach((b) => { const on = b.dataset.c === C.id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
@@ -177,7 +182,11 @@
 
   // ── a name in the chain ──
   const WORDS = 'acorn amber anchor apple apron arrow attic autumn bacon badge badger baker bamboo banjo barley basil basket beach beacon beaver beetle bell berry birch biscuit blanket blossom bonnet bottle bracken bramble brass bread breeze brick bridge brook broom bubble bucket butter button cabin cactus camel canal candle canoe canvas caramel carpet carrot castle cedar cellar chalk cherry chimney cider cinder circle clay clock clover cobble cocoa comet compass copper coral corner cotton cradle crane crayon cricket crumb crystal cuckoo cup curtain custard daisy dapple dolphin donkey drum duck dune eagle easel echo elbow elder ember engine falcon feather fern ferry fiddle fig finch flannel flint flute forest fossil fox fudge garden garlic gate gentle ginger glacier glove goose gorse grape gravel guitar hammer harbour harvest hazel heather hedge heron hill hinge holly honey hood island ivory ivy jacket jam jasmine jelly jetty jigsaw juniper kettle kipper kite kitten ladder lagoon lamp lantern lark laurel lemon lentil lilac lily linen lizard lobster locket lupin magnet magpie mallet mango maple marble marsh meadow melon mill mint mirror mitten moat moon moss moth mountain muffin mustard napkin needle nettle nutmeg oak oat ocean olive onion orange orchard otter oven owl oyster paddle paint pancake panda paper parcel parrot parsley pastry path peach pear pebble pencil penguin pepper piano pickle pigeon pillow pine planet plum pocket poem pond poppy porridge potato pottery puddle puffin pumpkin purple quill quilt rabbit radish rain raven ribbon river robin rocket roof rose rowan rudder saddle saffron sail salad salmon sand saucer scarf seal seaweed shadow shed shell silver skate skylark sleigh slipper snail snow sock soup sparrow spindle spoon spring squash stable star stone stove straw stream sugar summer sunny swallow swan syrup table tapestry teacup thimble thistle thrush thunder tiger timber toast toffee tomato torch towel tram treacle tulip tunnel turnip turtle twig umbrella valley vanilla velvet violet violin waffle wagon walnut walrus water wheat whistle willow window winter wool wren yarn yellow yoghurt zebra zinnia'.split(' ');
-  const phrase = () => { const s = new Set(); while (s.size < 4) s.add(WORDS[crypto.getRandomValues(new Uint32Array(1))[0] % WORDS.length]); return [...s].join(' '); };
+  /** Two words and three digits, run together: easy to write down, with no noughts or ones to take for letters,
+   *  and no letter doubled where the words meet. */
+  const phrase = () => { const n = (m) => crypto.getRandomValues(new Uint32Array(1))[0] % m; for (;;) { const a = WORDS[n(WORDS.length)], b = WORDS[n(WORDS.length)]; if (a.length > 3 && b.length > 3 && !a.endsWith(b[0])) return a + b + [2, 2, 2].map((d) => d + n(8)).join(''); } };
+  /** Gaps and capitals never count, so nobody has to remember whether there were any. */
+  const plain = (s) => s.replace(/\s+/g, '').toLowerCase();
   $('key').value = phrase();
   const tell = (s) => { $('told').textContent = s; };
   /** A photo, cut square and made small here in the browser: nothing bigger ever leaves the phone. */
@@ -215,27 +224,28 @@
   let busy = false;
   $('name-f').addEventListener('submit', async (e) => {
     e.preventDefault(); if (busy) return; const name = $('name').value.replace(/\s+/g, ' ').trim(), words = $('words').value.replace(/\s+/g, ' ').trim(), key = $('key').value.trim(), handle = editing ? me.handle : slugOf(name);
-    if (!handle) { tell('Write your name first, with at least one letter in it.'); $('name').focus(); return; } if (key.length < 10) { tell('Make the passphrase a bit longer: ten letters or more.'); $('key').focus(); return; }
+    if (!handle) { tell('Write your name first, with at least one letter in it.'); $('name').focus(); return; } if (plain(key).length < 10) { tell('Make the passphrase a bit longer: ten letters or more.'); $('key').focus(); return; }
     if (['happyseaurchin', 'david-pinto'].includes(handle)) { tell('That one’s mine. Add something to your name.'); return; }
     busy = true; $('make').disabled = true; tell('Putting you in the chain…');
     try {
-      let h = handle, old = null, r = null;
+      let h = handle, old = null, r = null, used = ''; const keys = [...new Set([plain(key), key])];       // as written too: a passport's own passphrase may have gaps, and so did this page's first ones
       for (let i = 1; i < 40; i++) {
         h = i === 1 ? handle : `${handle.slice(0, 28)}-${i}`; old = CharityLine.person(h, await wire.read('charity:' + h)); const m = { handle: h, name, for: C.id, words, photo: pic, path: old ? old.path : wayBack() }, b = blockOf(m, SITE);
-        r = await wire.send('POST', old ? { block: 'charity:' + h, content: b, secret: key, confirm: true } : { block: 'charity:' + h, content: b, new_lock: key });
-        if (r.ok) { me = m; break; } if (editing || r.code === 'handle_bound') break;                 // somebody else has this one, so try the next: ana, then ana-2
+        for (const k of keys) { r = await wire.send('POST', old ? { block: 'charity:' + h, content: b, secret: k, confirm: true } : { block: 'charity:' + h, content: b, new_lock: k }); if (r.ok) used = k; if (r.ok || r.status !== 403) break; }
+        if (r.ok) { me = m; other = false; break; } if (editing || r.status !== 403 || r.code === 'handle_bound') break;                 // somebody else has this one, so try the next: ana, then ana-2
       }
       if (!r.ok) { tell(r.code === 'handle_bound' ? 'That name belongs to somebody on the beach already. If it’s you, use the passphrase you have there. If not, add something to it.' : r.status === 403 ? 'That isn’t the passphrase for this link.' : 'The beach didn’t take it. Try again in a minute.'); return; }
-      const kept = await keepKey(me.handle, key); if (!P) { store('charity:me', { handle: me.handle, name: me.name, for: me.for, words: me.words, photo: me.photo }); store('charity:draft', null); } editing = false; $('make').textContent = 'Make my link'; tell(''); pass(); people(); hero(); hang();
-      $('told-2').textContent = P ? 'That’s how it goes. This is only a preview, so nothing has been saved.' : kept ? 'Done. Write your passphrase down as well, in case you change your phone.' : `Done. Write your passphrase down: ${key}. This browser can’t keep it for you.`; $('made').scrollIntoView({ block: 'center', behavior: still.matches ? 'auto' : 'smooth' });
+      const kept = await keepKey(me.handle, used); if (!P) { store('charity:me', { handle: me.handle, name: me.name, for: me.for, words: me.words, photo: me.photo }); store('charity:draft', null); } editing = false; $('make').textContent = 'Make my link'; tell(''); pass(); people(); hero(); hang();
+      $('told-2').textContent = P ? 'That’s how it goes. This is only a preview, so nothing has been saved.' : `Done. Your passphrase is ${used}. Write it down${kept ? ', in case you change your phone' : ': this browser can’t keep it for you'}.`; $('made').scrollIntoView({ block: 'center', behavior: still.matches ? 'auto' : 'smooth' });
     } catch (x) { tell('I can’t reach the beach just now. Try again in a minute.'); } finally { busy = false; $('make').disabled = false; }
   });
   $('made').addEventListener('click', async (e) => {
     if (e.target.id === 'edit') { editing = true; $('name').value = me.name; $('words').value = me.words; pic = me.photo || ''; showPic(); $('key').value = await myKey(me.handle); $('make').textContent = 'Save it'; pass(); $('name').focus(); }
+    if (e.target.id === 'as-other') { other = true; pass(); $('name').focus(); }
     if (e.target.id === 'drop') {
       if (Date.now() - tapped > 6000) { tapped = Date.now(); e.target.textContent = 'Press again to take it down'; return; } const key = await myKey(me.handle); if (!key) { $('told-2').textContent = 'Press “Change it” and write your passphrase there first.'; return; }
       const r = await wire.send('DELETE', { block: 'charity:' + me.handle, secret: key, confirm: true }).catch(() => ({ ok: false })); if (!r.ok) { $('told-2').textContent = 'It wouldn’t come down. Try again in a minute, or write to me.'; return; }
-      if (!P) { store('charity:me', null); try { localStorage.removeItem(keyAt(me.handle)); } catch (x) {} } me = null; pic = ''; showPic(); $('name').value = $('words').value = ''; $('key').value = phrase(); all(); toast('Taken down. You’re “somebody” again.');
+      if (!P) { store('charity:me', null); try { localStorage.removeItem(keyAt(me.handle)); } catch (x) {} } me = whoIs(); pic = ''; showPic(); $('name').value = $('words').value = ''; $('key').value = phrase(); all(); toast(me ? 'Taken down.' : 'Taken down. You’re “somebody” again.');
     }
   });
 
