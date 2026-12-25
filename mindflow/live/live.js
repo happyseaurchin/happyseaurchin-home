@@ -9,7 +9,8 @@
 //   ?listen                hear this room through this computer's own microphone (Chrome's speech
 //                          recognition), by keywords alone: no key ever lives on this computer
 //   ?talk=<its words>      follow a Convo talk from the beach, each line as it lands, by keywords alone:
-//                          no microphone and no key here (&replay plays it from its start, &speed=4 faster)
+//                          no microphone and no key here (&replay plays it from its start, &speed=4 faster); a private
+//                          talk is opened with its own key, after a # (#k=<the key>) or typed in
 //   ?mode=films            the films, one at a time, instead of the cloud
 //   ?hold=30               (films) the least seconds a film stays before a weaker match may replace it
 //   ?film=<name>           open on one film (to check it on the projector)
@@ -509,7 +510,7 @@ const BEACH_WIRE = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
 const TALK = {
   words: String(params.get('talk') || '').toLowerCase().trim().replace(/^convo[-:]/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40),
   fam: '', live: false, one: false, lawText: '', lawAt: 0, voices: new Map(), seen: new Set(), newest: 0, begun: false,
-  timer: 0, busy: false, again: false,
+  timer: 0, busy: false, again: false, sealed: false, lock: null, tried: null,
 };
 const SEED_MS = 2 * 60 * 1000;   // arriving, the talk's last two minutes seed the images
 const REPLAY = params.has('replay'), SPEED = Math.min(60, Math.max(0.25, parseFloat(params.get('speed')) || 1));
@@ -517,6 +518,28 @@ const FRAMED = params.has('framed') && window.parent !== window;
 const REPLAYING = [];
 let replayBusy = false;
 const talkName = () => TALK.words.replace(/-/g, ' ');
+
+// A PRIVATE TALK (25 Dec 2026, lane sealed-and-writing.1; /convo-seal.js): its law names the colour its lines are sealed
+// in, and they are opened here with the talk's key: the one /convo around this frame holds, the one the address carried
+// after its #, or the one typed into the box shown in the images' place. This page keeps no key: opened again, it asks.
+const keyBox = document.getElementById('key');
+const colourTree = async block => (await readTalkBlock(block)).tree || null;
+function opened(lock) { TALK.lock = lock; keyBox.style.display = 'none'; TALK.voices.forEach(v => { v.last = ''; }); }
+async function openTalk() {
+  if (!window.convoSeal) { hint('This talk is private, and its seal did not load: open this page again.'); return; }
+  let hand = '';
+  try { hand = FRAMED ? parent.convoHand.talk().key || '' : ''; } catch (e) {}
+  if (TALK.tried !== hand) {
+    const lock = await convoSeal.here(TALK.fam, colourTree, hand);
+    TALK.tried = hand;
+    if (lock) return opened(lock);
+  }
+  if (keyBox.style.display === 'flex') return;
+  keyBox.style.display = 'flex';
+  hint('“' + talkName() + '” is a private talk: its key opens its images.');
+}
+if (window.convoSeal) convoSeal.box(keyBox, () => TALK.fam, colourTree, lock => { opened(lock); return talkCycle(); });
+else keyBox.onsubmit = e => e.preventDefault();
 
 async function readTalkBlock(block, last) {   // a 304 when nothing changed, so a read every second and a half costs little
   const r = await fetch(BEACH_WIRE + '?block=' + encodeURIComponent(block), { cache: 'no-cache', headers: { Accept: 'application/json' } });
@@ -552,7 +575,7 @@ async function readTalkLaw() {
   TALK.lawAt = Date.now();
   const got = await readTalkBlock('function:' + TALK.fam, TALK.lawText);
   if (got.missing) { TALK.fam = ''; TALK.live = false; return; }   // taken down with its key: wait, as for a talk not yet begun
-  if (got.tree) TALK.one = got.tree._ === 'function:convo';
+  if (got.tree) { TALK.one = got.tree._ === 'function:convo'; TALK.sealed = /^SEALED IN colour:convo-/.test(got.tree[1]); }
   if (TALK.one) { TALK.lawText = got.text || TALK.lawText; return readTalkRoot(); }
   if (got.same) return;
   TALK.lawText = got.text;
@@ -591,12 +614,14 @@ async function talkCycle() {
       for (const fam of ['convo:' + TALK.words, 'convo-' + TALK.words]) {
         if ((await readTalkBlock('spine:' + fam)).missing) continue;
         TALK.fam = fam; TALK.lawText = ''; TALK.lawAt = 0; TALK.one = false; TALK.voices.clear();
+        TALK.sealed = false; TALK.lock = null; TALK.tried = null;
         break;
       }
       if (!TALK.fam) { setDot('lost'); if (!TALK.begun) hint('Waiting for the talk “' + talkName() + '” to begin.'); return; }
     }
     if (!TALK.lawAt || Date.now() - TALK.lawAt > (TALK.live ? 5000 : 20000)) await readTalkLaw();
     if (!TALK.fam) return;
+    if (TALK.sealed && !TALK.lock) { await openTalk(); if (!TALK.lock) { setDot('lost'); return; } }
     const fresh = [];
     let failed = false;
     await Promise.all(Array.from(TALK.voices.values()).map(async v => {
@@ -606,8 +631,9 @@ async function talkCycle() {
       v.checkedAt = Date.now();
       v.missing = !!got.missing;
       if (!got.tree) return;
+      const tree = TALK.lock ? await convoSeal.tree(TALK.lock, got.tree, true) : got.tree;
       v.last = got.text;
-      talkLines(got.tree).forEach(l => {
+      talkLines(tree).forEach(l => {
         const k = v.id + '|' + l.digits;
         if (!TALK.seen.has(k)) { TALK.seen.add(k); fresh.push(l); }
       });
@@ -679,6 +705,7 @@ addEventListener('message', e => {   // from /convo, around this frame: a line i
 // ── Keys, the cursor, the debug line ───────────────────────
 
 addEventListener('keydown', e => {
+  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.key !== 'Escape') return;      // a key being typed
   if (e.key === 'f') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
   else if (e.key === 'Escape' && FRAMED && !document.fullscreenElement) parent.postMessage({ convo: 'images-close' }, location.origin);
   else if (e.key === '0' || e.key === 'Escape') propose({ why: 'manual', film: null });

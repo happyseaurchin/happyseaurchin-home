@@ -10,4 +10,4 @@ the couplet, on a page (23 Dec 2026, lane grain-privacy.1): a private line betwe
 
 A long couplet is read whole here and only what is new in it by the connector; when one grows past a few hundred lines this file should read its tail first.
 
-**What lists leave out.** A couplet's halves, key and lists, and the documents shared along one, are nobody else's news: `window.pscaleNames.betweenTwo(name)` (theme.js) names them, and `/lately`, `/colours`, `/self` and `api/news.js` leave them out (23 Dec 2026). A new page that lists blocks of every kind asks it too.
+**What lists leave out.** A couplet's halves, key and lists, and the documents shared along one, are nobody else's news: `window.pscaleNames.betweenTwo(name)` (theme.js) names them, and `/lately`, `/colours`, `/self` and `api/news.js` leave them out (23 Dec 2026). Given the beach's index as well, `betweenTwo(name, all)`, it names a private talk's blocks too (25 Dec 2026, `convo-seal-js.md`). A new page that lists blocks of every kind asks it too.
