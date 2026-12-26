@@ -5,3 +5,5 @@ what NOMAD's engine is handed (24 Dec 2026; `nomad-engine-js.md`), defining `win
 A key goes to the house it belongs to and nowhere else. PRICES holds Anthropic's list of 10 December 2026, for the running cost shown under a player's name; other houses' costs are not known here and the page says nothing of them.
 
 CHECKED by the page's own runs (`nomad.md`), against a scripted model in the OpenAI shape, streamed and whole. NOT YET with a real key.
+
+THE PASS (26 Dec 2026): `makePass()` makes the word an invitation to a table of friends carries after its `#`, and `print(...)` the hash of it with two pages' ids, which is all one page ever shows another, so that whoever has come by the link can be lent an AI and nobody else (`nomad.md`, ONE AI FOR A WHOLE TABLE).

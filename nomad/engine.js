@@ -244,7 +244,7 @@
     (said.got || []).forEach((g) => {
       const n = g.who, t = what(g.thing), a = whose(g.from); if (!lists[n] || !t || people[n].got.some((x) => find([x], t) === 0)) return;
       if (a && a !== n) { const i = find(lists[a], t); if (i < 0) return; land(n, `${partOf(t, lists[a][i]) ? t : what(leave(a, i))} — from ${a}`); return; }
-      const lay = /\b(here|ground|floor|lying)\b/i.test(g.from || '') ? find(place, t) : -1; if (lay >= 0) { land(n, `${place.splice(lay, 1)[0]} — picked up at ${spot || 'the roadside'}`); return; }
+      const lay = /\b(here|ground|floor|lying)\b/i.test(g.from || '') ? find(place, t) : -1; if (lay >= 0) { land(n, `${place.splice(lay, 1)[0]} — picked up at ${(spot || 'the roadside').replace(/^The /, 'the ')}`); return; }
       if (!lists[n].some((x) => flat(what(x)) === flat(t))) land(n, `${t} — from ${String(g.from || spot || 'here').replace(/^from\s+/i, '')}`);
     });
     return { people, lying: place, moved: `${place}` !== `${lying || []}` };

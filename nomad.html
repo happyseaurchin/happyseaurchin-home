@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Nomad: a world played in words</title>
 <meta name="description" content="A text adventure for a few friends at a time, in one world that many tables share. Say what you do; two dice and the people who live there answer.">
-<meta property="og:type" content="website"><meta property="og:title" content="Nomad"><meta property="og:description" content="A text adventure for a few friends at a time, in one world that many tables share. Say what you do; two dice and the people who live there answer.">
+<meta name="game" content="nomad"><meta property="og:type" content="website"><meta property="og:title" content="Nomad"><meta property="og:description" content="A text adventure for a few friends at a time, in one world that many tables share. Say what you do; two dice and the people who live there answer.">
 <meta property="og:image" content="https://happyseaurchin.com/animations/nomad.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&display=swap">
@@ -167,7 +167,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   // ── who answers for the world ──────────────────────────────────────────────
   const byHand = (f) => new Promise((ok, no) => { over(`<h2>${esc({ 13: 'Weigh it', 14: 'Make it happen', 15: 'Keep the world', 16: 'Fold nine', 12: 'Ask your senses', 21: 'Write the ground', 22: 'Make the person', 41: 'Tell it' }[f.call] || 'Ask your AI')}</h2><p>Copy this into any AI, and paste what it says back here.</p><p><button class="do" data-do="copy">Copy the words</button></p><textarea id="paste" aria-label="the answer" placeholder="its answer"></textarea><p><button class="do" data-do="pasted">That is the answer</button> &nbsp; <button data-do="putdown">Leave it</button></p>`); over.copy = `${f.system}\n\n${f.input}`; over.done = (v) => { over(''); if (v) ok(v); else no(new Error('left for now')); }; });
   const mindOf = (c, key) => { const m = D.mind({ ...c, key }, { byHand }); m.tells = c.kind !== 'hand'; if (c.kind === 'ticket') m.can = !!c.pass; return m; };
-  async function setMind(c, key) { M = mindOf(c, key); dev.set('mind', c); if (key !== undefined) await D.keys.set('mind', key); hello(); }
+  async function setMind(c, key) { M = mindOf(c, key); dev.set('mind', c); invites(); if (key !== undefined) await D.keys.set('mind', key); hello(); }
   async function chooseMind() {
     if (IN) return setMind({ kind: 'claude' });
     const house = await fetch('/api/mind').then((r) => r.json()).catch(() => ({}));   // the house's own, only where it has been switched on
@@ -199,6 +199,21 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     put('note', '', `${esc(up(r.error || 'The house did not answer'))}. ${r.door ? `<a class="do" href="${esc(r.door)}">Get one</a>, or play` : 'You can play'} on the two dice meanwhile, or bring another mind under your name.`); return setMind({ kind: 'none' }, '');
   }
 
+  // ── the open world's ticket ────────────────────────────────────────────────
+  /** Asked only where Nomad's law on the beach says that a ticket opens the open world (function:nomad, 'ticket: … · opens open play'),
+   *  as the arcade's other games ask theirs (games/ticket.js); never at a table of your own, and never of those who only watch. */
+  const gate = () => (window.GameTicket ? Promise.resolve(window.GameTicket) : new Promise((ok) => { const r = document.createElement('script'); r.src = '/games/ticket.js'; r.onload = () => ok(window.GameTicket); r.onerror = () => ok(null); document.head.append(r); }));
+  const asked = async (name) => { const T = code || IN ? null : await gate(), c = T && await T.check({ game: 'nomad', name: name ? (T.holder ? T.holder(name) : name) : '' }).catch(() => null); return c && c.ok && c.gated && !c.held ? c : null; };
+  const costs = (c) => `£${(c.price / 100).toFixed(2).replace(/\.00$/, '')} for ${c.days} days`;
+  async function ticketed() {
+    for (let c; (c = await asked(G.me.name));) {
+      if (c.free && (await (await gate()).take({ game: 'nomad', name: (await gate()).holder(G.me.name) }).catch(() => ({}))).ok) return true;
+      put('note', '', `The open world asks a ticket: ${esc(costs(c))}, held by <b>${esc(G.me.name)}</b>. <a class="do" href="${esc(c.door)}" target="_blank" rel="noopener">Get it here</a>, then come back to this page.`);
+      if (await pick('', [['have', 'I have it now'], ['table', 'A table of our own instead', 'for you and your friends, and free']], { quiet: true }) === 'table') { ACT.table(); return false; }
+    }
+    return true;
+  }
+
   // ── one AI for a whole table ───────────────────────────────────────────────
   /** At a table of friends whoever brought a mind lends it to those who brought none: their page sends across what the mind is to be
    *  given, this one asks, and sends the answer back. The key never leaves the page that holds it; what a call says is read from this
@@ -206,6 +221,8 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   const LENDS = ['11', '12', '13', '14', '15', '16', '21', '22'], asks = {}, parts = {}, gave = [];
   const owns = () => !!M.can && M.kind !== 'lent', lends = () => !!code && !IN && !!passOf(code) && owns() && M.kind !== 'hand' && dev.get('lend') !== false;
   const lender = () => (code && passOf(code) ? P.here().find((p) => p.lends) : undefined);
+  /** Whoever brings an AI to a table that has no invitation yet makes one. */
+  const invites = () => { if (code && !IN && owns() && !passOf(code)) dev.set('pass:' + code, D.makePass()); };
   const LENT = { kind: 'lent', get can() { return !!lender(); }, tells: true, spent: { calls: 0, usd: 0 }, ask: async (f) => {
     const to = lender(); if (!to) throw new Error('whoever brought the AI has left the table');
     const n = `${ID}-${++S.seed}`, pass = await D.print(passOf(code), P.id(), to.id);
@@ -220,7 +237,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   }
   async function think(q, from) {
     const back = (x) => post('thought', { n: q.n, ...x }, from), t = Date.now(); while (gave.length && t - gave[0] > 60000) gave.shift();
-    if (!lends() || !LENDS.includes(q.call) || typeof q.input !== 'string' || q.input.length > 60000 || q.pass !== await D.print(passOf(code), from, P.id())) return back({ why: 'this table’s AI is lent only to those who came by its invitation' });
+    if (!lends() || !LENDS.includes(q.call) || typeof q.input !== 'string' || q.input.length > 60000 || q.pass !== await D.print(passOf(code), from, P.id())) return back({ why: 'this table’s AI is lent only to those who came by its link; ask for the link again' });
     if (gave.length >= 40) return back({ why: 'too much was asked at once; try again in a minute' });
     gave.push(t); try { back({ text: await M.ask({ ...G.callOf(q.call), input: q.input }) }); } catch (e) { hint(`Your AI did not answer for the table: ${e.message}`); back({ why: 'the AI at this table did not answer' }); }
   }
@@ -509,7 +526,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     S.base = IN ? IN.law : await (await fetch('/nomad/law.json')).json(); const { _: voice, ...over } = await wire.read(homeOf(code), 'rules:nomad').catch(() => null) || {}; S.voice = voice; S.over = over; S.lawed = Object.keys(changes()).length > 0;
     G = N.open({ wire, mind: { get can() { return !!M.can; }, get tells() { return M.tells; }, ask: (f, on) => M.ask(f, on).catch(async (e) => { if (M.kind !== 'ticket' || !/ 401/.test(e.message)) throw e; await punch(); return M.ask(f, on); }) }, home: homeOf(code), law: lawNow(), open: !code && !IN, ...(IN ? {} : { shelf: homeOf('') }), on: (k, x) => { if (k === 'rolled') say('', x.dice); if (k === 'answered' && x.call === '13') say('The dice fall'); if (k === 'asking' && x.call === '14') setTimeout(() => S.busy && say('The world answers'), 2600); if (k === 'carving') { S.busy = 'Nobody has walked this ground before. It is being written'; now(); } if (k === 'fault') hint(`${x.where}: ${x.error.message}`); } });
     window.nomad = { G, S, P, mind: () => M };
-    const c = dev.get('mind'); if (c) M = mindOf(c, await D.keys.get('mind'));
+    const c = dev.get('mind'); if (c) M = mindOf(c, await D.keys.get('mind')); invites();
     const word3 = Q.get('tale'), told = word3 && /^[a-z]+(-[a-z]+){2}$/.test(word3) ? await G.tale(word3) : null; let piece = null;
     if (told) { put('small', `${up(String(told.form || 'a piece').split(' — ')[0].slice(0, 60))}, made by ${told.by} from what happened at ${told.where}.`); piece = put('tale', told.text); } else if (word3) put('small', 'That piece has been taken down, or its link is not whole.');
     if (!told) put('title', 'Nomad'); put('answer', `${told ? 'This happened in Nomad, a' : 'A'} world played in words. You say what you do. Two dice, and the people who live there, answer.`); if (piece) follow(piece);
@@ -520,6 +537,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
       const how = await pick(code ? `This table is called ${code}. Whoever has its link sits here with you.` : '', [...(known ? [['on', `Go on as ${known}`]] : []), ['in', known ? 'Come in as somebody new' : 'Come in'], ...(code || IN ? [] : [['table', 'A table of our own', 'for you and your friends, by a link']]), ['back', 'I have a name and a key'], ['watch', told && told.at ? 'See where it happened' : 'Only watch']], { quiet: true });
       if (how === 'watch') { if (told && told.at) S.seen = told.at; show('watch'); continue; }
       if (how === 'table') { ACT.table(); return; }
+      if (how === 'in') { const c = await asked(''); if (c && !c.free) put('small', `The open world is everybody’s, and asks a ticket: ${costs(c)}, once you have somebody to play. A table of your own is free.`); }
       if (how === 'on' || how === 'back') { if (await resume(how === 'on' ? known : await pick('Your name here?', [], { words: 'your name' }), how === 'back')) return; continue; }
       break;
     }
@@ -535,6 +553,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
       made = made || await (role ? G.outfit(role, at) : M.can ? G.make(says, at) : Promise.resolve({ sheet: { _: says, 1: '', 2: '', 3: { _: says }, 4: '', 6: '' }, inner: null })).catch((e) => { put('note', e.message); return { sheet: { _: says, 1: '', 2: '', 3: { _: says }, 4: '', 6: '' }, inner: null }; }); S.busy = '';
       const key = D.makeKey(), r = await G.be(name, key, made); if (!r.ok) { put('note', r.why); continue; }
       await remember(name, key); put('note', '', `You are <b>${esc(name)}</b> here, and your key is <b>${esc(key)}</b>. This device keeps it; it is how you come back on another. <button class="do" data-do="key">Copy it</button>`);
+      if (!(await ticketed())) return;
       playing(); await minded(); await walk(at, ''); return;
     }
   }
@@ -545,7 +564,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   async function resume(name, asked) {
     let key = asked ? '' : await D.keys.get(`who:${homeOf(code)}:${name}`); if (!key) key = await pick(`The key for ${name}?`, [], { words: 'its key', secret: true });
     const r = await G.be(name, key); if (!r.ok) { put('note', up(r.why) + '.'); return false; }
-    await remember(name, key); await minded(); playing();
+    await remember(name, key); if (!(await ticketed())) return true; await minded(); playing();
     if (!r.place) { await walk(S.at, ''); return true; }
     const old = (await G.all('history:' + name)).slice(-2); old.forEach((x) => put('told', N.face(x.e)));
     const heard = +(N.face(N.at(G.me.sheet, '33')).split(':')[1] || 0), missed = (await G.all('pool:' + r.place)).filter((x) => +x.slot > heard && x.e['4'] !== 'arrival'), since = []; let next = '';
