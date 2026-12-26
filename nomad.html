@@ -43,6 +43,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
 .asked{color:var(--fire)}
 .reply{color:var(--dim)}
 .tale{white-space:pre-line;text-wrap:pretty}.cannot{color:var(--dim);font:500 1rem/1.35 "Alegreya Sans",sans-serif}
+.kept{font:500 1rem/1.4 "Alegreya Sans",sans-serif;color:var(--fire);margin-top:-.2rem}.kit{list-style:none;padding:0;margin:.2rem 0 .8rem}.kit li{padding:.22rem 0;border-bottom:1px solid var(--line)}.kit small{display:block;color:var(--dim);line-height:1.25}
 .note{color:var(--dim);font-size:1rem;border-left:2px solid var(--line);padding-left:.8rem}.note b{color:var(--ink)}
 .dice{font-size:1rem;color:var(--dim)}.dice summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:.35rem}.dice summary::-webkit-details-marker{display:none}.dice span{margin-left:.3rem}
 .dice ul{list-style:none;margin:.45rem 0 0;padding:0}.dice li b{display:inline-block;width:2.6em;text-align:right;margin-right:.6em;color:var(--ink)}.dice .sum{border-top:1px solid var(--line);margin-top:.2rem;padding-top:.2rem}
@@ -94,7 +95,9 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   const word = (w) => String(w || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 14);
   const dev = { get: (k) => { try { return JSON.parse(localStorage.getItem('nomad:' + k)); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem('nomad:' + k, JSON.stringify(v)); } catch (e) { /* a browser that keeps nothing */ } } };
   let code = word(Q.get('t')), G, M = D.mind({ kind: 'none' });
-  const homeOf = (c) => `${BEACH}/w/nomad${c ? '-' + c : ''}`, linkOf = (c) => { const u = new URLSearchParams(LOCAL ? ['beach', 'room'].filter((k) => Q.get(k)).map((k) => [k, Q.get(k)]) : []); if (c) u.set('t', c); return `${location.origin}${location.pathname}${`${u}` ? '?' + u : ''}`; };
+  /** An invitation carries, after its #, a word nobody could guess: it goes to no server, and only those who came by it are lent an AI. */
+  const homeOf = (c) => `${BEACH}/w/nomad${c ? '-' + c : ''}`, passOf = (c) => dev.get('pass:' + c) || '', linkOf = (c) => { const u = new URLSearchParams(LOCAL ? ['beach', 'room'].filter((k) => Q.get(k)).map((k) => [k, Q.get(k)]) : []); if (c) u.set('t', c); return `${location.origin}${location.pathname}${`${u}` ? '?' + u : ''}${c && passOf(c) ? '#k=' + passOf(c) : ''}`; };
+  const came = /^#k=([a-z0-9-]{8,60})$/.exec(location.hash); if (code && came) dev.set('pass:' + code, came[1]);
   const S = { name: '', at: '', lines: [], typing: {}, heard: 0, wove: 0, busy: '', peer: null, push: false, due: 0, hold: 0, failed: 0, pick: null, sheet: '', seed: 1, eyes: [], over: {}, base: null, hand: null };
   // Inside a Claude artifact the world comes with the page, the table is the artifact's own, and the mind is the viewer's Claude (nomad/claude.js).
   const IN = window.NomadClaude && document.getElementById('world') ? JSON.parse(document.getElementById('world').textContent) : null;
@@ -127,9 +130,11 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     document.documentElement.dataset.part = light === 'light' ? (part > 4 ? 3 : part) : light === 'dark' ? (part < 5 ? 6 : part) : part;
     $('#sun').style.left = `${((part - 1 + ((+d.slice(-1) || 1) - .5) / 9) / 7 * 100).toFixed(1)}%`;
     $('#where').innerHTML = `<b>${esc(S.name)}</b><span>${esc([h.day, h.part].filter(Boolean).join(', '))}</span>`;
-    const others = P.here().map((p) => p.as).filter(Boolean);
-    $('#who').innerHTML = `<b>${esc(G.me.name || '')}</b>${others.length ? `<span>with ${esc(others.join(', '))}</span>` : ''}${G.me.name && S.eyes.length ? `<span>${others.length ? '· ' : ''}watched by ${S.eyes.length}</span>` : ''}`;
+    const others = near().map((p) => p.as), away = P.here().filter((p) => p.as && !near().includes(p)).map((p) => p.where ? `${p.as} at ${p.where.replace(/^The /, 'the ')}` : p.as);
+    $('#who').innerHTML = `<b>${esc(G.me.name || '')}</b>${others.length ? `<span>with ${esc(others.join(', '))}</span>` : ''}${away.length ? `<span>${esc(away.join(', '))}</span>` : ''}${G.me.name && S.eyes.length ? `<span>${others.length ? '· ' : ''}watched by ${S.eyes.length}</span>` : ''}`;
   }
+  /** A table of friends is one room wherever its people are; the open world is a room a place. */
+  const near = () => P.here().filter((p) => p.as && (!code || p.spot === G.me.place));
   const mine = () => S.lines.find((l) => l.who === G.me.name && l.kind === 'character');
   function now() {
     if (S.pick) return;
@@ -140,6 +145,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     if (me) out.push(`<p class="line"><b>You</b>${esc(me.text)} ${busy ? '' : '<button class="do" data-do="unsay">take it back</button>'}</p>`);
     if (busy) out.push(`<p class="wait">${busy}</p>`);
     else if (said.length) { const w = waiting(said); out.push(`<p class="wait">${w.length ? `Waiting for ${esc(w.map((p) => p.as).join(', '))}, ${Math.max(0, Math.ceil(left(said)))}` : ''}${me ? ' <button class="do" data-do="push">make it happen</button>' : ''}</p>`); }
+    else if (code && !P.here().some((p) => p.as)) out.push('<p class="wait">Only you at this table so far. <button class="do" data-do="share">Invite somebody</button></p>');
     const html = out.join(''); if (html !== now.was) { $('#now').innerHTML = now.was = html; }
   }
   // what comes from another player's page, or from a block anyone may write, is words and numbers and never markup
@@ -165,7 +171,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   async function chooseMind() {
     if (IN) return setMind({ kind: 'claude' });
     const house = await fetch('/api/mind').then((r) => r.json()).catch(() => ({}));   // the house's own, only where it has been switched on
-    const how = await pick('Who speaks for the world? Everyone brings their own: it plays the people, the weather and the doors, and tells you what you see.', [
+    const how = await pick(`Who speaks for the world? ${code ? 'One AI is enough for a whole table: whoever brings one lends it to the rest.' : 'Everyone brings their own.'} It plays the people, the weather and the doors, and tells you what you see.`, [
       ['claude', 'My own Claude key', 'about a tenth of a penny a moment'], ['other', 'Another AI’s key', 'OpenAI, Google, xAI, or one on your own machine'],
       ...(house.open ? [['ticket', 'My ticket', 'the house brings the mind']] : []),
       ['hand', 'Any AI app, by hand', 'free: copy the words across, paste the answer back'], ['none', 'Nobody of mine', 'the two dice alone, or whoever else is at the table']]);
@@ -193,11 +199,47 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     put('note', '', `${esc(up(r.error || 'The house did not answer'))}. ${r.door ? `<a class="do" href="${esc(r.door)}">Get one</a>, or play` : 'You can play'} on the two dice meanwhile, or bring another mind under your name.`); return setMind({ kind: 'none' }, '');
   }
 
+  // ── one AI for a whole table ───────────────────────────────────────────────
+  /** At a table of friends whoever brought a mind lends it to those who brought none: their page sends across what the mind is to be
+   *  given, this one asks, and sends the answer back. The key never leaves the page that holds it; what a call says is read from this
+   *  page's own law and never taken from whoever asks; and it is lent only to those who came by the invitation, never in the open world. */
+  const LENDS = ['11', '12', '13', '14', '15', '16', '21', '22'], asks = {}, parts = {}, gave = [];
+  const owns = () => !!M.can && M.kind !== 'lent', lends = () => !!code && !IN && !!passOf(code) && owns() && M.kind !== 'hand' && dev.get('lend') !== false;
+  const lender = () => (code && passOf(code) ? P.here().find((p) => p.lends) : undefined);
+  const LENT = { kind: 'lent', get can() { return !!lender(); }, tells: true, spent: { calls: 0, usd: 0 }, ask: async (f) => {
+    const to = lender(); if (!to) throw new Error('whoever brought the AI has left the table');
+    const n = `${ID}-${++S.seed}`, pass = await D.print(passOf(code), P.id(), to.id);
+    return new Promise((ok, no) => { const t = setTimeout(() => done(no, new Error('the AI at this table did not answer')), 90000), done = (f, x) => { clearTimeout(t); delete asks[n]; f(x); }; asks[n] = { ok: (x) => done(ok, x), no: (x) => done(no, x) }; post('think', { n, pass, call: f.call, input: f.input }, to.id); });
+  } };
+  /** A long thing goes across in pieces, and is put together where it lands. */
+  function post(kind, body, to) { const s = JSON.stringify(body), id = `${ID}-${++S.seed}`, of = Math.ceil(s.length / 12000); for (let i = 0; i < of; i++) P.send(kind, { id, i, of, s: s.slice(i * 12000, (i + 1) * 12000) }, { to }); }
+  function whole(m, from) {
+    const k = `${from} ${m && m.id}`, p = parts[k] = parts[k] || { n: 0, s: [], at: Date.now() }; Object.keys(parts).forEach((x) => { if (Date.now() - parts[x].at > 60000) delete parts[x]; });
+    if (!(m.of >= 1 && m.of <= 8) || !(m.i >= 0 && m.i < m.of) || p.s[m.i] !== undefined || typeof m.s !== 'string' || m.s.length > 12000) return null;
+    p.s[m.i] = m.s; if (++p.n < m.of) return null; delete parts[k]; try { return JSON.parse(p.s.join('')); } catch (e) { return null; }
+  }
+  async function think(q, from) {
+    const back = (x) => post('thought', { n: q.n, ...x }, from), t = Date.now(); while (gave.length && t - gave[0] > 60000) gave.shift();
+    if (!lends() || !LENDS.includes(q.call) || typeof q.input !== 'string' || q.input.length > 60000 || q.pass !== await D.print(passOf(code), from, P.id())) return back({ why: 'this table’s AI is lent only to those who came by its invitation' });
+    if (gave.length >= 40) return back({ why: 'too much was asked at once; try again in a minute' });
+    gave.push(t); try { back({ text: await M.ask({ ...G.callOf(q.call), input: q.input }) }); } catch (e) { hint(`Your AI did not answer for the table: ${e.message}`); back({ why: 'the AI at this table did not answer' }); }
+  }
+  /** Take what is lent as soon as there is somebody lending, and say so when they have gone. */
+  function borrow() {
+    const l = lender(); if (!G || owns() || M.kind === 'hand') return;
+    if (l && M.kind !== 'lent') { M = LENT; hello(); if (S.sheet) draw(); } else if (!l && M.kind === 'lent') { M = D.mind({ kind: 'none' }); hello(); if (G.me.place) hint('Whoever brought the AI has left the table. Until they are back it is the two dice alone, or bring one yourself under your name.'); }
+  }
+
   // ── the others at the table ────────────────────────────────────────────────
-  const hello = () => { if (G && G.me.name) P.send('hello-nomad', { as: G.me.name, can: !!M.can, wove: S.wove }); };
+  const hello = () => { if (G && (G.me.name || code)) P.send('hello-nomad', { as: G.me.place ? G.me.name : '', can: owns(), wove: S.wove, spot: G.me.place, where: S.name, lends: lends() }); };
+  /** Said to those in the same place; at a table of friends the others hear nothing of it. */
+  const tell = (kind, body, o) => P.send(kind, { ...body, spot: G.me.place }, o);
   function peer(kind, body, from) {
     const who = from && from.name;
+    if (kind === 'think' || kind === 'thought') { const x = whole(body, from.id); if (x && kind === 'think') think(x, from.id); if (x && kind === 'thought' && asks[x.n]) (typeof x.text === 'string' ? asks[x.n].ok(x.text) : asks[x.n].no(new Error(String(x.why || 'the AI at this table did not answer').slice(0, 160)))); return; }
     if (kind === 'peer') hello();
+    if (kind === 'hello-nomad' || kind === 'gone') borrow();
+    if (!G || (kind !== 'hello-nomad' && body && body.spot && body.spot !== G.me.place)) return;
     if (kind === 'typing' && who) S.typing[who] = { text: body.text, at: Date.now() };
     if (kind === 'line') { delete S.typing[who]; merge(body); }
     if (kind === 'unsaid') S.lines = S.lines.filter((l) => l.who !== who);
@@ -205,15 +247,15 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     if (kind === 'busy') S.peer = body.what ? { what: body.dice ? fallen(body.dice) : esc(body.what), at: Date.now() } : null;
     if (kind === 'landed') { S.peer = null; if (body.entry) take(body.entry, body.slot, body.place); else catchUp(); }
     if (kind === 'push') S.push = true;
-    if (kind === 'eyes') { S.eyes = Array.isArray(body) ? body.slice(0, 99).map((x) => String(x).slice(0, 40)) : []; bar(); }
-    if (kind === 'socket') offer(body).then((r) => P.send('played', { n: body.n, r }, { to: from.id }));
+    if (kind === 'eyes') { S.eyes = Array.isArray(body.who) ? body.who.slice(0, 99).map((x) => String(x).slice(0, 40)) : []; bar(); }
+    if (kind === 'socket') offer(body).then((r) => tell('played', { n: body.n, r }, { to: from.id }));
     if (kind === 'played' && S.wait && S.wait.n === body.n) S.wait.ok(body.r);
     if (kind === 'gone' || kind === 'hello-nomad' || kind === 'peer') bar();
     now();
   }
   const merge = (l) => { S.lines = S.lines.filter((x) => x.who !== l.who).concat(l); };
   const refresh = async () => { S.lines = await G.lines(G.me.place, 0); now(); };
-  const all = () => [{ id: P.id() || 'me', as: G.me.name, can: !!M.can, wove: S.wove, me: true }, ...P.here().filter((p) => p.as)];
+  const all = () => [{ id: P.id() || 'me', as: G.me.name, can: owns(), wove: S.wove, me: true }, ...near()];
   const waiting = (said) => all().filter((p) => !said.some((l) => l.who === p.as));
   const left = (said) => G.dial('372', 'span', 90) - (Date.now() - Date.parse(said.map((l) => l.first || l.ts).sort()[0])) / 1000;
 
@@ -226,7 +268,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
       const n = put('answer', '…'); await G.wonder(text, writing(n)).then(writing(n)).catch((e) => writing(n)(e.message)); return;
     }
     const r = await G.say(text); if (!r.ok) { box.value = text; return hint(r.error || 'The beach did not take it. Try again.'); }
-    merge(r.line); P.send('line', r.line); S.failed = 0; S.push = S.push || all().length === 1; now(); tick();
+    merge(r.line); tell('line', r.line); S.failed = 0; S.push = S.push || all().length === 1; now(); tick();
   }
   /** When everyone here has said, or the time is up, or somebody presses: the one with a mind who has woven least makes it happen. */
   function tick() {
@@ -237,15 +279,15 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     const here = all(), able = here.filter((p) => p.can), order = (able.length ? able : here).sort((a, b) => (a.wove || 0) - (b.wove || 0) || (a.id < b.id ? -1 : 1)), rank = order.findIndex((p) => p.me);
     if (rank >= 0 && Date.now() - S.due >= rank * 8000) weave();
   }
-  const say = (what, dice) => { S.busy = dice ? fallen(dice) : esc(what); P.send('busy', { what, dice }); now(); };
+  const say = (what, dice) => { S.busy = dice ? fallen(dice) : esc(what); tell('busy', { what, dice }); now(); };
   async function weave() {
     S.push = false; S.due = 0; say('The moment is weighed');
     const r = await G.weave({ live: all().length > 1, play: socket }).catch((e) => ({ ok: false, why: e.message }));
-    S.busy = ''; P.send('busy', {});
+    S.busy = ''; tell('busy', {});
     if (!r.ok) { S.hold = Date.now() + (r.lost ? 1500 : 12000); if (r.lost) await catchUp(); else if (r.why !== 'nobody has said anything yet') { S.failed++; put('note', `It would not come: ${r.why}. Your words still stand${S.failed < 2 ? '; it will be tried once more' : ': press “make it happen” when you want it tried again, or change who speaks for the world under your name'}.`); } return refresh(); }
     S.failed = 0; S.wove++; hello(); S.lines = S.lines.filter((l) => l.kind !== 'character');
-    P.send('landed', { entry: r.entry, slot: r.slot, place: r.place });
-    r.kept.then(() => { P.send('stir', {}); if (G.me.place === r.place) refresh(); });
+    tell('landed', { entry: r.entry, slot: r.slot, place: r.place });
+    r.kept.then(() => { tell('stir', {}); if (G.me.place === r.place) refresh(); });
     take(r.entry, r.slot, r.place); now();
   }
   let queue = Promise.resolve();
@@ -254,29 +296,35 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     if (place !== G.me.place || +slot <= S.heard) return;
     S.heard = +slot;
     if (entry['4'] !== 'moment') { if (entry['1'] !== G.me.name) put('small', N.face(entry)); return; }
-    const said = mine(), acted = Object.values(entry['5'] || {}).some((x) => x['1'] === G.me.name);
+    const said = mine(), acted = Object.values(entry['5'] || {}).some((x) => x['1'] === G.me.name && !x['6']);
     S.lines = S.lines.filter((l) => l.kind !== 'character'); now();
-    if (said && !acted) G.say(said.text).then((r) => { if (r.ok) { merge(r.line); P.send('line', r.line); now(); } });   // mine came too late for this one: it stands for the next
+    if (said && !acted) G.say(said.text).then((r) => { if (r.ok) { merge(r.line); tell('line', r.line); now(); } });   // mine came too late for this one: it stands for the next
     const h = await G.hear(entry, slot, place); if (!h) return;
     dice(h.numbers);
     const n = put('told', M.can && M.tells !== false ? '…' : ''); writing(n)(await G.tell(entry, slot, place, h.only, writing(n)));
-    bar(); if (S.sheet) draw();
+    changed(h.turn); bar(); if (S.sheet) draw();
     if (h.next) await walk(h.next, place);
+  }
+  /** What the moment left in your hands, or took out of them, and how it left you: said once, plainly, beneath the telling. */
+  function changed(t) {
+    if (!t) return; const low = (x) => x.replace(/ — /g, ', ');
+    const out = [t.got.length && `Yours now: ${t.got.map(low).join('; ')}.`, t.lost.length && `No longer yours: ${t.lost.join('; ')}.`, t.hurt && (/^unhurt$/i.test(t.hurt) ? 'You are whole again.' : `You are hurt: ${t.hurt}.`)].filter(Boolean);
+    if (out.length) follow(put('kept', out.join(' ')));
   }
   /** Whatever the record holds that this page has not heard. */
   async function catchUp() { for (const x of await G.all('pool:' + G.me.place)) if (+x.slot > S.heard) take(x.e, x.slot, G.me.place); }
-  async function walk(place, from) { P.leave(); S.lines = []; S.busy = 'On the way'; now(); try { arrive(await G.enter(place, from)); } catch (e) { put('note', `The way is lost: ${e.message}`); } S.busy = ''; now(); }
+  async function walk(place, from) { if (!code) P.leave(); S.lines = []; S.busy = 'On the way'; now(); try { arrive(await G.enter(place, from)); } catch (e) { put('note', `The way is lost: ${e.message}`); } S.busy = ''; now(); }
   async function arrive(a) {
     S.heard = +a.slot || 0; S.lines = []; S.typing = {}; S.eyes = []; S.at = G.me.place; S.name = N.nameOf(((await G.chain(G.me.place)).pop() || {}).face || ''); bar();
-    await Promise.race([P.join(`${code || 'open'}-${G.me.place}`.slice(0, 32), G.me.name).then(() => { hello(); bar(); }), new Promise((ok) => setTimeout(ok, 2500))]);
-    if (a.entry) P.send('landed', { entry: a.entry, slot: a.slot, place: a.place });
+    if (code && P.id()) { hello(); bar(); } else await Promise.race([P.join(code || `open-${G.me.place}`.slice(0, 32), G.me.name).then(() => { hello(); bar(); }), new Promise((ok) => setTimeout(ok, 2500))]);
+    if (a.entry) tell('landed', { entry: a.entry, slot: a.slot, place: a.place });
     clearTimeout(S.mark); keepLine();
     await refresh();
-    if (a.quiet && M.can && !P.here().length) G.keep({ place: a.place, entry: a.entry, reach: 0 }).then(refresh).catch((e) => hint(e.message));
+    if (a.quiet && M.can && !near().length) G.keep({ place: a.place, entry: a.entry, reach: 0 }).then(refresh).catch((e) => hint(e.message));
     if (a.say !== false) { const n = put('told', '…'); writing(n)(await G.look(a, writing(n)).catch((e) => e.message)); }
   }
   /** One hand here keeps the line that says who is playing where. */
-  async function keepLine() { let wait = 20000; if (G.me.place && !document.hidden && all().sort((a, b) => (a.id < b.id ? -1 : 1))[0].me) { wait = await G.mark(all().map((p) => p.as)).catch(() => 30000); const who = await G.eyes(G.me.place).catch(() => S.eyes); if (`${who}` !== `${S.eyes}`) { S.eyes = who; P.send('eyes', who); bar(); } } S.mark = setTimeout(keepLine, wait); }
+  async function keepLine() { let wait = 20000; if (G.me.place && !document.hidden && all().sort((a, b) => (a.id < b.id ? -1 : 1))[0].me) { wait = await G.mark(all().map((p) => p.as)).catch(() => 30000); const who = await G.eyes(G.me.place).catch(() => S.eyes); if (`${who}` !== `${S.eyes}`) { S.eyes = who; tell('eyes', { who }); bar(); } } S.mark = setTimeout(keepLine, wait); }
   /** Whoever looks on says so where they look, and takes it back when they turn away: a scene knows it is watched. */
   const ID = Math.random().toString(36).slice(2, 12);
   async function lookOn() {
@@ -292,8 +340,8 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     if (!row) return null;
     const ask = { n: ++S.seed, E: w.E, asks: w.asks || '', row };
     if (name === G.me.name) return offer(ask);
-    const p = P.here().find((x) => x.as === name); if (!p) return null;
-    return new Promise((ok) => { S.wait = { n: ask.n, ok }; P.send('socket', ask, { to: p.id }); setTimeout(() => ok(null), 45000); });
+    const p = near().find((x) => x.as === name); if (!p) return null;
+    return new Promise((ok) => { S.wait = { n: ask.n, ok }; tell('socket', ask, { to: p.id }); setTimeout(() => ok(null), 45000); });
   }
   /** Which game it is is read from this page's own law, never taken from whoever asks. */
   function offer(a) {
@@ -325,10 +373,10 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     async you() {
       const s = G.me.sheet, m = dev.get('mind') || { kind: 'none' }, sp = M.spent, light = dev.get('light') || 'hour', opt = (v, l) => `<option value="${v}"${light === v ? ' selected' : ''}>${l}</option>`;
       const row = (k, v) => (v ? `<h3>${k}</h3><p>${esc(v)}</p>` : '');
-      return `${s ? `<h2>${esc(G.me.name)}</h2><p>${esc(N.face(s))}</p>${row('What you can do', N.face(s['1']))}${row('What you want', N.face(s['2']))}${row('What you carry', N.face(s['4']) || up(line('24').replace(/^[^:]*:\s*/, '')))}${row('What you know', N.face(s['6']))}<h3>Your story</h3><p><button class="do" data-do="mine">Read it from the beginning</button></p><div id="mine"></div>` : '<h2>Nobody yet</h2>'}
+      return `${s ? `<h2>${esc(G.me.name)}</h2><p>${esc(N.face(s))}</p>${row('What you can do', N.face(s['1']))}${row('What you want', N.face(s['2']))}<h3>How you are</h3><p>${esc(up(G.hurtOf(s) || 'unhurt'))}</p><h3>What you carry</h3>${G.carried(s).length ? `<ul class="kit">${G.carried(s).map((x) => { const [thing, ...from] = x.split(' — '); return `<li>${esc(up(thing))}${from.length ? `<small>${esc(from.join(' — '))}</small>` : ''}</li>`; }).join('')}</ul>` : '<p>Nothing.</p>'}${row('What you know', N.face(s['6']))}<h3>Your story</h3><p><button class="do" data-do="mine">Read it from the beginning</button></p><div id="mine"></div>` : '<h2>Nobody yet</h2>'}
       ${S.eyes.length ? `<h3>Looking on</h3><p>${esc(S.eyes.join(', '))}. They read what anyone standing here could see, and nothing that is only yours.</p>` : ''}
-      <h3>Who speaks for the world</h3><p>${esc(m.kind === 'key' ? `${m.house}${m.house === 'Anthropic' ? (m.pair === 'rich' ? ', the larger mind for the world' : ', the quick mind for everything') : ', ' + (m.models || {}).large}` : m.kind === 'hand' ? 'Any AI, by hand' : m.kind === 'claude' ? 'Your own Claude, on your own plan' : m.kind === 'ticket' ? `The house, on your ticket${sp.left == null ? '' : `, ${sp.left} calls left`}` : 'The two dice')}. ${sp.calls ? `This sitting: ${sp.calls} calls${sp.usd ? `, $${sp.usd.toFixed(4)}` : ''}.` : ''}</p>
-      ${m.kind === 'key' && m.house === 'Anthropic' ? `<p><button class="do" data-do="pair" data-v="${m.pair === 'rich' ? 'quick' : 'rich'}">${m.pair === 'rich' ? 'Use the quick mind for everything' : 'Give the world a larger mind, about ten times the cost'}</button></p>` : ''}${IN ? '' : `<p><button class="do" data-do="mind">Change it</button></p>
+      <h3>Who speaks for the world</h3><p>${esc(m.kind === 'key' ? `${m.house}${m.house === 'Anthropic' ? (m.pair === 'rich' ? ', the larger mind for the world' : ', the quick mind for everything') : ', ' + (m.models || {}).large}` : m.kind === 'hand' ? 'Any AI, by hand' : m.kind === 'claude' ? 'Your own Claude, on your own plan' : m.kind === 'lent' ? `${(lender() || {}).as || 'Somebody at this table'}’s AI, lent to the table` : m.kind === 'ticket' ? `The house, on your ticket${sp.left == null ? '' : `, ${sp.left} calls left`}` : 'The two dice')}. ${sp.calls ? `This sitting: ${sp.calls} calls${sp.usd ? `, $${sp.usd.toFixed(4)}` : ''}.` : ''}</p>
+      ${m.kind === 'key' && m.house === 'Anthropic' ? `<p><button class="do" data-do="pair" data-v="${m.pair === 'rich' ? 'quick' : 'rich'}">${m.pair === 'rich' ? 'Use the quick mind for everything' : 'Give the world a larger mind, about ten times the cost'}</button></p>` : ''}${code && owns() && m.kind !== 'hand' ? `<p>${dev.get('lend') === false ? 'It speaks only for you.' : 'It speaks for everyone who came by this table’s link, so nobody you invite needs one.'} <button class="do" data-do="lend">${dev.get('lend') === false ? 'Lend it to the table' : 'Keep it to yourself'}</button></p>` : ''}${IN ? '' : `<p><button class="do" data-do="mind">Change it</button></p>
       <h3>The table</h3><p>${code ? `This is the table called <b>${esc(code)}</b>.` : 'This is the open world: anyone may be on the road.'} <button class="do" data-do="share">Copy its link</button></p><p>${code ? `<a class="do" href="${esc(linkOf(''))}">Go to the open world</a>` : ''} <button class="do" data-do="table">Begin a table of our own</button></p>`}
       ${G.me.key ? '<h3>Your key</h3><p>It is how you come back as this person on another device. <button class="do" data-do="key">Copy it</button></p>' : ''}
       <h3>The light</h3><select data-do="light" aria-label="the light">${opt('hour', 'By the hour where I stand')}${opt('light', 'Always light')}${opt('dark', 'Always dark')}</select>
@@ -378,10 +426,11 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   const copy = (t, said) => navigator.clipboard.writeText(t).then(() => hint(said), () => { over(`<p>Copy this:</p><textarea readonly>${esc(t)}</textarea><p><button class="do" data-do="putdown">Close</button></p>`); over.done = () => over(''); });
   const ACT = {
     picked: (b) => S.pick && S.pick(b.dataset.v), open: (b) => show(S.sheet === b.dataset.sheet ? '' : b.dataset.sheet), shut: () => show(''), face: (b) => show(b.dataset.face === 'play' || S.sheet === b.dataset.face ? '' : b.dataset.face),
-    ask: () => go(box.value, true), push: () => { S.push = true; P.send('push', {}); S.hold = 0; tick(); }, unsay: async () => { const l = mine(); await G.unsay(); P.send('unsaid', {}); S.push = false; await refresh(); if (l && !box.value) { box.value = l.text; grow(); box.focus(); } },
+    ask: () => go(box.value, true), push: () => { S.push = true; tell('push', {}); S.hold = 0; tick(); }, unsay: async () => { const l = mine(); await G.unsay(); tell('unsaid', {}); S.push = false; await refresh(); if (l && !box.value) { box.value = l.text; grow(); box.focus(); } },
     way: (b) => { show(''); box.value = `${line('373').replace(/^way\s+/, '')} ${b.dataset.name.replace(/^The /, 'the ')}. `; grow(); box.focus(); },
     copy: () => copy(over.copy, 'Copied. Paste it into your AI.'), pasted: () => { const v = $('#paste').value.trim(); if (v) over.done(v); }, putdown: () => over.done(''), hands: () => over.hands(), dice: () => over.dice(), press: () => over.press(),
-    share: () => copy(linkOf(code), 'The link is copied. Whoever opens it sits at this table.'), key: () => copy(G.me.key, 'Your key is copied. Keep it somewhere safe.'), table: () => { location.href = linkOf(D.makeCode()); },
+    share: () => (navigator.share && matchMedia('(pointer:coarse)').matches ? navigator.share({ title: 'Nomad', text: code ? 'Come and play. This link brings you to our table.' : 'Come and play.', url: linkOf(code) }).catch(() => {}) : copy(linkOf(code), code ? 'The link is copied. Whoever opens it sits at this table.' : 'The link is copied.')),
+    lend: () => { dev.set('lend', dev.get('lend') === false); hello(); draw(); }, key: () => copy(G.me.key, 'Your key is copied. Keep it somewhere safe.'), table: () => { const c = D.makeCode(); dev.set('pass:' + c, D.makePass()); location.href = linkOf(c); },
     mind: async () => { show(''); await chooseMind(); playing(); }, pair: async (b) => { await setMind({ ...dev.get('mind'), pair: b.dataset.v }, await D.keys.get('mind')); draw(); }, leave: () => { const l = dev.get('last') || {}; delete l[homeOf(code)]; dev.set('last', l); location.reload(); },
     mine: async () => { $('#mine').innerHTML = (await G.all('history:' + G.me.name)).map((x) => `<p>${esc(N.face(x.e)).replace(/\n+/g, '<br>')}</p>`).join('') || '<p>Nothing yet.</p>'; },
     held: () => { S.held = !S.held; draw(); }, room: async () => { const Su = await G.surface(place().split('-')[0]), p = place().split('-')[1].replace(/0+$/, '').slice(0, -1), n = N.at(Su.b, p), d = DIGITS.find((x) => N.child(n, x) === undefined); if (!d) return hint('Nine places stand here already'); S.path = p + d; editor('A new place, ' + S.path, '', ''); },
@@ -396,7 +445,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     happen: async () => { const t = $('#event').value.trim(); if (!t) return; const r = await G.happen($('#rung').value, t, +$('#weight').value, S.hand || undefined); hint(r.ok ? 'It has happened.' : r.error); if (r.ok) $('#event').value = ''; },
     pen: async () => { const name = $('#penname').value.trim(), key = $('#penkey').value.trim(); if (!name || !key) return; const r = await G.pen(name, key); if (!r.ok) return hint(up(r.error || 'The beach did not take it') + '.'); S.hand = { name, key }; dev.set('pen:' + homeOf(code), name); await D.keys.set('pen:' + homeOf(code), key); hint(`You have the pen, ${name}.`); draw(); },
     lawkey: () => { const k = $('#lawkey').value.trim(); if (k) keepLaw(code, k).then(() => draw()); },
-    keeplaw: () => keepLaw(code), lawtable: async () => { const c = D.makeCode(); if (await keepLaw(c)) location.href = linkOf(c); }, lawback: () => { dev.set('law:' + homeOf(code), null); location.reload(); },
+    keeplaw: () => keepLaw(code), lawtable: async () => { const c = D.makeCode(); dev.set('pass:' + c, D.makePass()); if (await keepLaw(c)) location.href = linkOf(c); }, lawback: () => { dev.set('law:' + homeOf(code), null); location.reload(); },
     rung: (b) => { S.rung = b.dataset.to; draw(); }, see: (b) => { S.seen = b.dataset.to; lookOn(); draw(); }, unsee: () => { S.seen = ''; lookOn(); draw(); },
     tale: async (b) => { const t = await G.tale(b.dataset.v), o = $('#tale'); if (!o) return; o.innerHTML = t ? `<p class="piece">${esc(t.text)}</p><p>${esc(up(String(t.form || '').split(' — ')[0].slice(0, 60)))}, made by ${esc(t.by)} from what happened at ${esc(t.where)}. ${IN ? '' : `<button class="do" data-do="tellon" data-v="${esc(b.dataset.v)}">Share it</button> `}${(dev.get('tales') || []).includes(b.dataset.v) ? `<button data-do="takedown" data-v="${esc(b.dataset.v)}">Take it down</button>` : ''}</p>` : '<p>That one has been taken down.</p>'; o.scrollIntoView({ block: 'nearest' }); },
     form: async (b) => {
@@ -442,14 +491,14 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (b && b.tagName !== 'SELECT' && b.tagName !== 'INPUT' && ACT[b.dataset.do]) { e.preventDefault(); ACT[b.dataset.do](b); } });
   document.addEventListener('change', (e) => { if (e.target.dataset.do === 'light') { dev.set('light', e.target.value); bar(); } if (e.target.dataset.do === 'odds') { S.E = +e.target.value; draw(); } });
   const grow = () => { if (!box.offsetParent) return; box.style.height = 'auto'; box.style.height = Math.min(box.scrollHeight + 2, innerHeight * .32) + 'px'; };
-  let last = 0; box.addEventListener('input', () => { grow(); if (!S.pick && Date.now() - last > 350) { last = Date.now(); P.send('typing', { text: box.value.slice(-160) }, { loose: true }); } });
+  let last = 0; box.addEventListener('input', () => { grow(); if (!S.pick && Date.now() - last > 350) { last = Date.now(); tell('typing', { text: box.value.slice(-160) }, { loose: true }); } });
   const send = () => { const v = box.value; if (S.pick) S.pick(v); else if (v.trim().startsWith('?')) go(v.trim().slice(1), true); else go(v); };
   box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
   $('#say').addEventListener('submit', (e) => { e.preventDefault(); send(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') show(''); });
   setInterval(() => { if (G && G.me.place && !S.pick) { tick(); now(); } }, 1000);
   /** Nobody near enough to tell us: look at the window, and at the record when the window has been cleared. */
-  setInterval(async () => { if (!G || !G.me.place || S.pick || S.busy || document.hidden || (P.here().length && ++S.look % 4)) return; const was = S.lines.some((l) => l.kind === 'character'); await refresh(); if ((was && !S.lines.some((l) => l.kind === 'character')) || !(++S.beat % 6)) catchUp(); }, 5000); S.look = S.beat = 0;
+  setInterval(async () => { if (!G || !G.me.place || S.pick || S.busy || document.hidden || (near().length && ++S.look % 4)) return; const was = S.lines.some((l) => l.kind === 'character'); await refresh(); if ((was && !S.lines.some((l) => l.kind === 'character')) || !(++S.beat % 6)) catchUp(); }, 5000); S.look = S.beat = 0;
 
   /** A watched table is live: drawn again when something new has happened there, unless a piece is being made of it. */
   setInterval(async () => { const p = $('#piece'); if (S.sheet !== 'watch' || document.hidden || (p && p.innerHTML) || (document.activeElement || {}).id === 'form') return; const n = S.seen ? S.seen + (await G.all('pool:' + S.seen)).length : ''; if (!n || n !== S.drawn) { S.drawn = n; draw(); } }, 6000);
@@ -465,6 +514,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     if (told) { put('small', `${up(String(told.form || 'a piece').split(' — ')[0].slice(0, 60))}, made by ${told.by} from what happened at ${told.where}.`); piece = put('tale', told.text); } else if (word3) put('small', 'That piece has been taken down, or its link is not whole.');
     if (!told) put('title', 'Nomad'); put('answer', `${told ? 'This happened in Nomad, a' : 'A'} world played in words. You say what you do. Two dice, and the people who live there, answer.`); if (piece) follow(piece);
     const doors = await G.doors(), known = (dev.get('last') || {})[homeOf(code)]; S.at = doors[0].place; bar();
+    if (code && !IN) P.join(code, known || 'at the door').then(hello);   // a table of friends is met at its door
     if (Q.get('watch')) { S.seen = Q.get('watch'); show('watch'); }
     for (;;) {
       const how = await pick(code ? `This table is called ${code}. Whoever has its link sits here with you.` : '', [...(known ? [['on', `Go on as ${known}`]] : []), ['in', known ? 'Come in as somebody new' : 'Come in'], ...(code || IN ? [] : [['table', 'A table of our own', 'for you and your friends, by a link']]), ['back', 'I have a name and a key'], ['watch', told && told.at ? 'See where it happened' : 'Only watch']], { quiet: true });
@@ -475,20 +525,22 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     }
     const counts = await Promise.all(doors.map((d) => G.living(d.place.split('-')[0]).then((l) => l.reduce((n, x) => n + x.names.length, 0)).catch(() => 0)));
     const at = doors.length > 1 ? await pick('The road comes down to a few places. Where does it bring you?', doors.map((d, i) => [d.place, d.name, `${counts[i] ? counts[i] + ' there now. ' : ''}${N.sentences(d.line.split(' — ').slice(1).join(' — '), 1)}`])) : doors[0].place;
-    S.at = at; if (!dev.get('mind')) await chooseMind();
+    S.at = at; if (!dev.get('mind') || (code && dev.get('mind').kind === 'none')) { if (code) await someone(counts.some(Boolean)); if (M.kind !== 'lent' && !dev.get('mind')) await chooseMind(); }
     const roles = await G.roles(at), says = await pick('Who is it that comes?', roles.map((r, i) => ['role ' + i, r.name, N.sentences(N.face(r.sheet).split(' — ').slice(1).join(' — '), 1)]), { words: 'or in your own words' });
     const role = /^role \d$/.test(says) ? roles[+says.slice(5)] : null, names = line('23').replace(/^[^:]*:\s*/, '').split(/,\s*/).sort(() => Math.random() - .5).slice(0, 4);
     for (let made = null; ;) {
       const name = (await pick('What are they called?', names.map((n) => [n, n]), { words: 'a name' })).replace(/[^\p{L}\p{N} '-]/gu, '').slice(0, 30).trim(); if (!name) continue;
       if (await wire.read(homeOf(code), 'passport:' + name)) { put('small', `There is already a ${name} here.`); continue; }
-      if (!made && !role && M.can) { S.busy = 'Someone is taking shape'; put('small', 'Someone is taking shape.'); }
-      made = made || role || await (M.can ? G.make(says, at) : Promise.resolve({ sheet: { _: says, 1: '', 2: '', 3: { _: says }, 4: '', 6: '' }, inner: null })).catch((e) => { put('note', e.message); return { sheet: { _: says, 1: '', 2: '', 3: { _: says }, 4: '', 6: '' }, inner: null }; }); S.busy = '';
+      if (!made && M.can) { S.busy = 'Someone is taking shape'; put('small', 'Someone is taking shape.'); }
+      made = made || await (role ? G.outfit(role, at) : M.can ? G.make(says, at) : Promise.resolve({ sheet: { _: says, 1: '', 2: '', 3: { _: says }, 4: '', 6: '' }, inner: null })).catch((e) => { put('note', e.message); return { sheet: { _: says, 1: '', 2: '', 3: { _: says }, 4: '', 6: '' }, inner: null }; }); S.busy = '';
       const key = D.makeKey(), r = await G.be(name, key, made); if (!r.ok) { put('note', r.why); continue; }
       await remember(name, key); put('note', '', `You are <b>${esc(name)}</b> here, and your key is <b>${esc(key)}</b>. This device keeps it; it is how you come back on another. <button class="do" data-do="key">Copy it</button>`);
       playing(); await minded(); await walk(at, ''); return;
     }
   }
-  const minded = async () => { if (!dev.get('mind')) await chooseMind(); if ((dev.get('mind') || {}).kind === 'ticket') await punch(); };
+  /** Has somebody here brought an AI for the table? Waited for only while the table says that people are at it. */
+  async function someone(busy) { if (!passOf(code)) return; const till = Date.now() + (busy ? 12000 : 3000); if (busy && !lender()) put('small', 'Seeing who is at the table.'); while (!lender() && Date.now() < till) await new Promise((ok) => setTimeout(ok, 250)); borrow(); if (M.kind === 'lent') put('small', `${lender().as || 'Somebody here'} has brought the AI for this table. There is nothing for you to set up.`); }
+  const minded = async () => { if (code && !owns()) await someone(false); if (M.kind === 'lent') return; if (!dev.get('mind')) await chooseMind(); if ((dev.get('mind') || {}).kind === 'ticket') await punch(); };
   const remember = (name, key) => { dev.set('last', { ...(dev.get('last') || {}), [homeOf(code)]: name }); return D.keys.set(`who:${homeOf(code)}:${name}`, key); };
   async function resume(name, asked) {
     let key = asked ? '' : await D.keys.get(`who:${homeOf(code)}:${name}`); if (!key) key = await pick(`The key for ${name}?`, [], { words: 'its key', secret: true });
@@ -497,7 +549,9 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     if (!r.place) { await walk(S.at, ''); return true; }
     const old = (await G.all('history:' + name)).slice(-2); old.forEach((x) => put('told', N.face(x.e)));
     const heard = +(N.face(N.at(G.me.sheet, '33')).split(':')[1] || 0), missed = (await G.all('pool:' + r.place)).filter((x) => +x.slot > heard && x.e['4'] !== 'arrival'), since = []; let next = '';
-    for (const x of missed.slice(-5)) { const h = x.e['4'] === 'moment' ? await G.hear(x.e, x.slot, r.place) : null; since.push(N.face(x.e) + (h && h.only ? `\nOnly you: ${h.only}` : '')); next = (h && h.next) || next; }
+    const mineIn = (x) => Object.values(x.e['5'] || {}).some((y) => y['1'] === name), told = missed.slice(-5), sum = { got: [], lost: [], hurt: '' };
+    for (const x of missed) { if (!told.includes(x) && !mineIn(x)) continue; const h = x.e['4'] === 'moment' ? await G.hear(x.e, x.slot, r.place) : null; if (h) { sum.got.push(...h.turn.got); sum.lost.push(...h.turn.lost); sum.hurt = h.turn.hurt || sum.hurt; next = h.next || next; } if (told.includes(x)) since.push(N.face(x.e) + (h && h.only ? `\nOnly you: ${h.only}` : '')); }
+    changed(sum);
     if (next) { await walk(next, r.place); return true; }
     await arrive({ place: r.place, slot: missed.length ? missed[missed.length - 1].slot : heard, since, say: since.length > 0 || !old.length }); return true;
   }

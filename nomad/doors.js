@@ -166,9 +166,12 @@
   const makeKey = () => `${WORDS[pick(WORDS.length)]}-${WORDS[pick(WORDS.length)]}-${WORDS[pick(WORDS.length)]}-${100 + pick(900)}`;
   /** A word for a piece made from play: three of them, so nobody comes on it by guessing. */
   const makeWord = () => [1, 2, 3].map(() => WORDS[pick(WORDS.length)]).join('-');
+  /** What an invitation carries that nobody can guess, and the print of it one page shows another: the thing itself never goes across. */
+  const makePass = () => `${WORDS[pick(WORDS.length)]}-${WORDS[pick(WORDS.length)]}-${WORDS[pick(WORDS.length)]}-${WORDS[pick(WORDS.length)]}-${100 + pick(900)}`;
+  const print = async (...x) => [...new Uint8Array(await root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(x.join('\n'))))].slice(0, 16).map((n) => n.toString(16).padStart(2, '0')).join('');
   const makeCode = () => `${WORDS[pick(WORDS.length)]}-${10 + pick(90)}`;
 
-  const API = { wire, mind, models, people, picture, keys, makeKey, makeCode, makeWord, PAIRS, HOUSES, PRICES };
+  const API = { wire, mind, models, people, picture, keys, makeKey, makeCode, makeWord, makePass, print, PAIRS, HOUSES, PRICES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.NomadDoors = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

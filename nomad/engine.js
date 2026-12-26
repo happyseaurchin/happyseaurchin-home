@@ -199,6 +199,57 @@
   const quotes = (t) => [...String(t).matchAll(/[“"]([^“”"]{6,}?)[”"]/g)].map((m) => m[1]);
   const flat = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+  // ── what people carry: a list the code keeps, each thing with where it came from ──
+  /** One line of belongings, taken apart: its things, and whatever it says of a hurt. */
+  function kit(line) {
+    const out = { list: [], hurt: '' }, hurt = /\b(hurts?|wound(ed|s)?|gash(ed)?|bruis(e|es|ed)|bleeding|sprain(ed)?|burnt?|limp(ing)?|broken (arm|leg|ribs?|wrist|hand|fingers?|nose|foot))\b/i;
+    String(line || '').replace(/[.\s]+$/, '').split(/\s*;\s*/).flatMap((x) => (/\s—\s/.test(x) ? [x] : x.split(/\s*,\s*(?![^(]*\))/))).map((x) => x.replace(/^and\s+/i, '').trim()).filter(Boolean).forEach((x) => {
+      if (/^(unhurt|unharmed|not hurt|no (hurts?|wounds?|harm))$/i.test(x) || /^nothing\b/i.test(x)) return;
+      if (hurt.test(x) && !/\s—\s/.test(x)) out.hurt += (out.hurt ? ', ' : '') + x; else out.list.push(x);
+    });
+    return out;
+  }
+  const unpack = (n) => (isNode(n) ? DIGITS.flatMap((d) => (n[d] === undefined ? [] : isNode(n[d]) ? unpack(n[d]) : [String(n[d])])) : kit(n).list);
+  /** Nine to a digit; past nine, the rest stand one deeper. */
+  const pack = (list, word) => { const b = { _: word || 'what they carry' }, over = list.length > 9; list.slice(0, over ? 8 : 9).forEach((x, i) => { b[i + 1] = x; }); if (over) b['9'] = pack(list.slice(8), 'and also'); return b; };
+  const what = (x) => String(x).split(/\s+—\s+/)[0].trim();
+  const nouns = (x) => flat(String(x).replace(/\([^)]*\)/g, ' ')).split(' ').map((w) => w.replace(/^(.{3,})s$/, '$1')).filter((w) => w && !/^(a|an|the|of|his|her|their|its|some|one|two|my|your|and|with|in|old|new|small|little|good)$/.test(w));
+  const headOf = (x) => { const n = nouns(what(x).split(/\s+(?:of|in|for|with)\s+/)[0]); return n[n.length - 1] || ''; };
+  /** Which thing on a list is meant: the same words, the same kind of thing, or one that names the other. */
+  function find(list, x) {
+    const w = nouns(what(x)), h = headOf(x); let best = -1, most = 0;
+    list.forEach((y, i) => {
+      const v = nouns(what(y)), k = headOf(y), both = w.filter((z) => v.includes(z)).length;
+      const n = flat(what(x)) === flat(what(y)) ? 100 : h && h === k ? 50 + both : (h && v.includes(h)) || (k && w.includes(k)) ? 20 + both : 0;
+      if (n > most) { most = n; best = i; }
+    });
+    return best;
+  }
+  /** A heel of the bread is not the bread. */
+  const partOf = (x, y) => /^(an? |the |some )?(heel|piece|bit|half|part|handful|mouthful|sip|pinch|few|slice|corner|crust|share|scrap|length)\b/i.test(what(x)) && headOf(x) !== headOf(y);
+  /** THE LEDGER: what changed hands in a moment, settled once, by the code and for everybody. A thing is in one place at a time:
+   *  what is given leaves one list as it lands on another, nobody loses or hands on what they had not got, and what is put down
+   *  lies where it was put, for anyone. `who` is each one's list, `said` what the weaver says was gained and lost. */
+  function ledger(who, lying, said, spot) {
+    const names = Object.keys(who), lists = {}, people = {}, place = [...(lying || [])];
+    names.forEach((n) => { lists[n] = [...who[n]]; people[n] = { got: [], lost: [] }; });
+    const whose = (t) => [...names].sort((a, b) => b.length - a.length).find((n) => ` ${flat(t || '')} `.includes(` ${flat(n)} `));
+    const land = (n, x) => { lists[n].push(x); people[n].got.push(x); };
+    const leave = (n, i) => { const x = lists[n].splice(i, 1)[0], j = people[n].got.indexOf(x); if (j >= 0) people[n].got.splice(j, 1); else people[n].lost.push(x); return x; };
+    (said.lost || []).forEach((l) => {
+      const i = lists[l.who] ? find(lists[l.who], l.thing) : -1; if (i < 0 || partOf(l.thing, lists[l.who][i])) return;
+      const x = leave(l.who, i), b = whose(l.to);
+      if (b && b !== l.who) land(b, `${what(x)} — from ${l.who}`); else if (/\b(here|left|down|ground|floor)\b/i.test(l.to || '')) place.push(what(x));
+    });
+    (said.got || []).forEach((g) => {
+      const n = g.who, t = what(g.thing), a = whose(g.from); if (!lists[n] || !t || people[n].got.some((x) => find([x], t) === 0)) return;
+      if (a && a !== n) { const i = find(lists[a], t); if (i < 0) return; land(n, `${partOf(t, lists[a][i]) ? t : what(leave(a, i))} — from ${a}`); return; }
+      const lay = /\b(here|ground|floor|lying)\b/i.test(g.from || '') ? find(place, t) : -1; if (lay >= 0) { land(n, `${place.splice(lay, 1)[0]} — picked up at ${spot || 'the roadside'}`); return; }
+      if (!lists[n].some((x) => flat(what(x)) === flat(t))) land(n, `${t} — from ${String(g.from || spot || 'here').replace(/^from\s+/i, '')}`);
+    });
+    return { people, lying: place, moved: `${place}` !== `${lying || []}` };
+  }
+
   // ═══ 4 CHEMISTRY AND 5 BIOLOGY ═══════════════════════════════════════════
   function open(op) {
     const { wire, mind } = op, home = op.home.replace(/\/+$/, ''), hear = op.on || (() => {});
@@ -295,16 +346,21 @@
     const sheetOf = async (name) => (name === me.name && me.sheet) || (await get(home, 'passport:' + name, 15000));
     function person(s, name, how) {
       const L = (k, v) => (v ? `${k}: ${v}` : ''), look = face(at(s, '3')) || face(s);
-      if (how === 'out') return `${name} — ${face(s)}\n  ${[L('looks', look), L('can', face(at(s, '1'))), L('carries', face(at(s, '4')) || face(at(law, '24')).replace(/^[^:]*:\s*/, ''))].filter(Boolean).join('\n  ')}`;
-      return [face(s), L('What you can do', face(at(s, '1'))), L('What you want', face(at(s, '2'))), L('How you look', look), L('What you carry', face(at(s, '4'))), L('What you know', face(at(s, '6')))].filter(Boolean).join('\n');
+      if (how === 'out') return `${name} — ${face(s)}\n  ${[L('looks', look), L('can', face(at(s, '1'))), L('carries', carried(s).map(what).join('; ') || 'nothing'), L('hurt', hurtOf(s))].filter(Boolean).join('\n  ')}`;
+      return [face(s), L('What you can do', face(at(s, '1'))), L('What you want', face(at(s, '2'))), L('How you look', look), L('What you carry', carried(s).join('; ') || 'nothing'), L('How you are', hurtOf(s) || 'unhurt'), L('What you know', face(at(s, '6')))].filter(Boolean).join('\n');
     }
+    /** What a sheet says is carried, thing by thing; where nothing was ever written, what anybody has on them. */
+    const usual = () => kit(face(at(law, '24')).replace(/^[^:]*:\s*/, '')).list.map((x) => x + ' — from the start');
+    const carried = (s) => { const n = at(s, '4'); return isNode(n) ? unpack(n) : face(n) ? kit(n).list : usual(); };
+    const hurtOf = (s) => { const n = at(s, '5'), t = n === undefined ? kit(isNode(at(s, '4')) ? '' : face(at(s, '4'))).hurt : face(n); return /^(unhurt|)$/i.test(t.trim()) ? '' : t.trim(); };
     /** The inner ladder, one spindle (spine:character-block): the company kept, the ones close, how they are when asked for something, today's mood. */
     const ladder = (b) => { const out = []; let n = b; while (isNode(n)) { n = n['1']; const f = face(n); if (f) out.push(f); } return out.join('\n'); };
 
     // ── the record, the window, how a place stands ──
     const record = async (place, ms) => head(await get(home, 'pool:' + place, ms == null ? 4000 : ms));
     const lines = async (place, ms) => entries(await get(home, 'liquid:pool:' + place, ms == null ? 1500 : ms)).filter((x) => typeof x.e['1'] === 'string' && x.e['1'] && face(x.e)).map((x) => ({ slot: x.slot, who: x.e['1'], text: face(x.e), kind: x.e['4'] || 'character', first: x.e['6'] || '', ts: x.e['3'] || '' }));
-    const stands = async (place) => face(await get(home, 'stands:' + place, 4000));
+    const lying = async (place) => { const n = at(await get(home, 'stands:' + place, 4000), '5'); return isNode(n) ? unpack(n) : []; };
+    const stands = async (place) => { const l = await lying(place); return [face(await get(home, 'stands:' + place, 4000)), l.length ? `Lying here, for anyone to take: ${l.join('; ')}.` : ''].filter(Boolean).join(' '); };
     /** The rungs above a table, the nearest first. A room's second table has the room itself above it; and a crowd is scales of its
      *  own, so table 34 has the thirties above it and then the room, nine to a rung as everywhere else. */
     const wider = async (place) => {
@@ -366,9 +422,10 @@
         const text = String(await ORGANS[organ](c) || '').trim();
         if (text) parts.push(`[${title}${gloss.length ? ' — ' + gloss.join(' — ') : ''}]\n${text}`);
       }
-      const [size, max] = face(child(L, '3')).split(' ');
-      return { call, system: `${face(at(law, call[0]))}\n\n${face(L)}\n\nANSWER IN THIS SHAPE:\n${face(child(L, '2'))}`, input: parts.join('\n\n'), size, max: +max || 600 };
+      return { ...callOf(call), input: parts.join('\n\n') };
     }
+    /** A call's own words alone, from my table's law, for a page that lends its mind: whoever borrows says which call, never what it says. */
+    const callOf = (call) => { const L = at(law, call), [size, max] = face(child(L, '3')).split(' '); return { call, system: `${face(at(law, call[0]))}\n\n${face(L)}\n\nANSWER IN THIS SHAPE:\n${face(child(L, '2'))}`, size, max: +max || 600 }; };
     /** Ask, look the answer over, and ask once more with the fault named where it does not hold. */
     async function ask(call, c, fault, on) {
       const f = await frame(call, c);
@@ -417,7 +474,7 @@
       }
       c.dice = dice; c.found = names.some((n) => dice[n].seeks && dice[n].O > 0);
       hear('rolled', { place, dice });
-      const KEYS = ['SEEN', 'TO', 'WAY', 'HOLDS', 'WHEN'], wayList = await ways(place);
+      const KEYS = ['SEEN', 'TO', 'WAY', 'GAINS', 'LOSES', 'HURT', 'WHEN'], wayList = await ways(place);
       const text = await ask('14', c, (t) => {
         const seenText = keyed(t, KEYS).filter((x) => x.k === 'SEEN').map((x) => x.v).join(' ');
         if (!seenText) return 'there was no SEEN line';
@@ -430,7 +487,18 @@
       names.slice(0, 9).forEach((n, i) => {
         const of = (k) => { const x = one(k).map((y) => named(y.v, names)).find((y) => y && y.who === n); return x ? x.rest : ''; };
         const go = (of('WAY').match(/\d+(?:-\d+)?/) || [''])[0], way = wayList.find((y) => y.to === go), d = dice[n];
-        people[i + 1] = { _: of('TO'), 1: n, ...(d.simple ? {} : { 2: sums(d) }), ...(way ? { 3: way.to, 4: clock().step(t, RUNG[way.takes]) } : {}), ...(of('HOLDS') ? { 5: of('HOLDS') } : {}) };
+        people[i + 1] = { _: of('TO'), 1: n, ...(d.simple ? {} : { 2: sums(d) }), ...(way ? { 3: way.to, 4: clock().step(t, RUNG[way.takes]) } : {}) };
+      });
+      // what changed hands, and who is hurt, for everyone here whether or not they had a line
+      const near = (((await living(place.split('-')[0])).find((l) => l.place === place) || {}).names || []).filter((n) => !names.includes(n)).slice(0, 5), here = [...names, ...near], lay = await lying(place);
+      const changed = (k) => one(k).map((x) => { const m = named(x.v, here); if (!m) return null; const [thing, ...rest] = m.rest.split(/\s+[·|]\s+/); return { who: m.who, thing: thing.trim(), way: rest.join(' ').replace(/^(from|to)\s+/i, '').trim() }; }).filter((x) => x && x.thing);
+      const book = ledger(Object.fromEntries(await Promise.all(here.map(async (n) => [n, carried(await sheetOf(n))]))), lay, { got: changed('GAINS').map((x) => ({ ...x, from: x.way })), lost: changed('LOSES').map((x) => ({ ...x, to: x.way })) }, nameOf(((await chain(place)).pop() || {}).face || ''));
+      const hurts = Object.fromEntries(one('HURT').map((x) => named(x.v, here)).filter((x) => x && x.rest).map((x) => [x.who, x.rest.replace(/[.\s]+$/, '')]));
+      here.forEach((n) => {
+        const { got, lost } = book.people[n], b = { ...(got.length ? { 1: pack(got, 'gained') } : {}), ...(lost.length ? { 2: pack(lost, 'gone') } : {}), ...(hurts[n] ? { 3: hurts[n] } : {}) };
+        if (!Object.keys(b).length) return;
+        const at5 = Object.values(people).find((x) => x['1'] === n), free = DIGITS.find((d) => !people[d]);
+        if (at5) at5['5'] = { _: 'what changed', ...b }; else if (free) people[free] = { _: '', 1: n, 5: { _: 'what changed', ...b }, 6: 'stood by' };
       });
       for (const to of new Set(Object.values(people).map((x) => x['3']).filter((x) => x && x.includes('-')))) {
         const going = Object.values(people).filter((x) => x['3'] === to), table = await seat(to, going.length);
@@ -445,6 +513,7 @@
       // a line that landed while this was being woven was cleared with the window and is in nobody's moment: it stands again
       const late = r.cleared ? entries(r.cleared).map((x) => x.e).filter((x) => x['1'] && x['4'] && face(x) && !all.some((l) => l.who === x['1'] && l.text === face(x))) : [];
       for (const x of late) await stage(place, x['1'], face(x), x['4']);
+      if (book.moved) { const block = 'stands:' + place, was = await get(home, block, 0); await wire.write(home, { block, content: { ...(was || { _: sentences(seenText, 1) }), 5: pack(book.lying, 'lying here') }, ...(was ? { confirm: true } : {}) }); forget(block); }
       const landed = { ok: true, slot: String(r.slot), entry, dice, reach, place, full: r.floor > 3 };
       hear('landed', landed);
       landed.kept = Promise.all([pay('pool:' + place), keep(landed)]).catch((e) => hear('fault', { where: 'keeping', error: e }));
@@ -457,7 +526,7 @@
         const to = flat(l.text).startsWith(phrase) && out.find((x) => flat(l.text).slice(phrase.length).replace(/^ the /, ' ').startsWith(' ' + flat(x.name).replace(/^the /, '')));
         if (to) { said.push(l.text); dice[l.who] = { simple: true }; people[i + 1] = { _: '', 1: l.who, 3: to.to.includes('-') ? await seat(to.to, 1) : to.to, 4: clock().step(t, RUNG[to.takes]) }; continue; }
         const r = await roll(`nomad:${place}:${stamp}:${l.who}`), d = dice[l.who] = { ...outcome(0, r.pos, r.neg, bands(), number('341', 'ten', 10)), forces: [], D: 0 };
-        said.push(`${l.text}\n— ${d.means.charAt(0).toUpperCase() + d.means.slice(1)}; help from ${d.help}, trouble from ${d.trouble}.`);
+        said.push(`${l.text}\n— ${d.means.charAt(0).toUpperCase() + d.means.slice(1)}.`);
         people[i + 1] = { _: '', 1: l.who, 2: `dice ${d.pos} − ${d.neg}; ${signed(d.O)}, ${d.band}` };
       }
       const entry = { _: said.join('\n\n'), 1: me.name, 2: t, 3: new Date().toISOString(), 4: 'moment', 5: people };
@@ -484,7 +553,7 @@
         if (x.k === 'ABOVE' && x.v) did.above = x.v;
       }
       // a room's own standing line also says, at 4, which of its tables is the first still open
-      const settle = async (spot, words, open) => { const block = 'stands:' + spot, was = await get(home, block, 0), four = open || at(was, '4'); await wire.write(home, { block, content: { _: words || face(was), 1: m.entry['2'], 2: me.name, 3: iso(), ...(four ? { 4: String(four) } : {}) }, confirm: true }); forget(block); };
+      const settle = async (spot, words, open) => { const block = 'stands:' + spot, was = await get(home, block, 0), four = open || at(was, '4'), five = at(was, '5'); await wire.write(home, { block, content: { _: words || face(was), 1: m.entry['2'], 2: me.name, 3: iso(), ...(four ? { 4: String(four) } : {}), ...(five ? { 5: five } : {}) }, confirm: true }); forget(block); };
       if (did.stands) await settle(place, did.stands);
       if (m.full) await settle(roomOf(place), '', +(place.split('-')[2] || 1) + 1);
       for (let j = 0; j < n; j++) {
@@ -502,8 +571,8 @@
       forget(block);
     }
 
-    /** What a moment means for my own character, and for nobody else's: where they go, when it now is, what they carry. Each sheet is
-     *  its holder's own reading of the record, under its holder's own key. */
+    /** What a moment means for my own character, and for nobody else's: where they go, when it now is, what they carry, how they are.
+     *  Each sheet is its holder's own reading of the record, under its holder's own key. */
     async function hearEntry(entry, slot, place) {
       const mineOf = Object.values(entry['5'] || {}).find((x) => x['1'] === me.name) || null, s = me.sheet;
       if (!s || place !== me.place) return null;
@@ -511,10 +580,19 @@
       if (three['3'] === `${place}:${slot}`) return null;
       const next = (mineOf && mineOf['3']) || '';
       me.t = later(me.t, (mineOf && mineOf['4']) || entry['2']);
-      if (mineOf && mineOf['5']) { s['4'] = mineOf['5']; if (me.key) await wire.write(home, { block: 'passport:' + me.name, spindle: '4', content: s['4'], secret: me.key }); }
+      const ch = mineOf && mineOf['5'], turn = { got: [], lost: [], hurt: '' };
+      if (ch) {
+        const list = carried(s), old = isNode(ch) ? null : kit(ch), was = hurtOf(s);   // a moment from before the ledger gave the whole line
+        if (old) { s['4'] = pack(old.list); s['5'] = old.hurt || 'unhurt'; } else {
+          unpack(ch['2'] || {}).forEach((x) => { const i = find(list, x); if (i >= 0) { list.splice(i, 1); turn.lost.push(what(x)); } });
+          unpack(ch['1'] || {}).forEach((x) => { list.push(x); turn.got.push(x); });
+          s['4'] = pack(list); s['5'] = face(ch['3']) || was || 'unhurt'; if (ch['3'] !== undefined) turn.hurt = s['5'];
+        }
+        if (me.key) for (const d of ['4', '5']) await wire.write(home, { block: 'passport:' + me.name, spindle: d, content: s[d], secret: me.key });
+      }
       s['3'] = { ...three, 1: place, 2: me.t, 3: `${place}:${slot}` };
       if (me.key) await wire.write(home, { block: 'passport:' + me.name, spindle: '3', content: s['3'], secret: me.key });
-      return { only: mineOf ? mineOf._ : '', numbers: mineOf ? mineOf['2'] || '' : '', next };
+      return { only: mineOf ? mineOf._ : '', numbers: mineOf ? mineOf['2'] || '' : '', next, turn };
     }
     /** THE TELLING: the moment as my character lived it, kept as their own story. With no mind, the record's own words stand. */
     async function tell(entry, slot, place, only, on, plainly) {
@@ -580,6 +658,8 @@
       const got = Object.fromEntries(keyed(await ask('22', { asked: says, ground: place.split('-')[0], place, t: start() }, (t) => (keyed(t, FIELDS).length >= 5 ? '' : 'most of the lines were missing')), FIELDS).map((x) => [x.k, x.v]));
       return { sheet: { _: got.IS || says, 1: got.CAN || '', 2: got.WANTS || '', 3: { _: got.LOOKS || '' }, 4: got.CARRIES || '', 6: got.KNOWS || '' }, inner: rungs(got.IS || says, [got.COMPANY, got.CLOSE, got.SCENE, got.MOOD]) };
     }
+    /** One of the roles a holding offers, with what such a person would have on them; as it stands, where there is nobody to ask. */
+    const outfit = async (role, place) => { if (!tells()) return role; const m = await make(`${face(role.sheet)}\nTo look at: ${face(at(role.sheet, '3'))}`, place).catch(() => null); return m ? { ...role, sheet: { ...role.sheet, 4: face(at(m.sheet, '4')) } } : role; };
     const rungs = (is, down) => { const b = { _: { _: { _: is } } }; let n = b; down.filter(Boolean).forEach((x) => { n['1'] = { _: x }; n = n['1']; }); return b; };
     async function roles(place) {
       const S = await surface(place.split('-')[0]), b = S && S.name ? await get(S.base, 'roster:' + S.name) : null;
@@ -596,6 +676,8 @@
       }
       if (stood) return { ok: false, why: `${name} is already somebody here`, taken: true };
       if (!made) return { ok: false, why: 'nobody here is called ' + name, none: true };
+      const k = kit(isNode(at(made.sheet, '4')) ? '' : face(at(made.sheet, '4')));
+      made.sheet = { ...made.sheet, 4: pack(carried(made.sheet)), 5: k.hurt || 'unhurt' };
       const r = await wire.write(home, { block: 'passport:' + name, content: made.sheet, new_lock: key });
       if (!r.ok) return { ok: false, why: r.error || 'the beach did not take it' };
       if (made.inner) await wire.write(home, { block: 'character:' + name, content: made.inner, new_lock: key, secret: key });
@@ -729,13 +811,13 @@
 
     return {
       me, home, law: () => law, setLaw: (l) => { law = l; }, get, forget, chain, ways, doors, surface, hours, hourWord, record, lines, stands, wider, living, lights, mark, seat, roomOf, frame, ask,
-      say, unsay, stage, weave, keep, hear: hearEntry, tell, wonder, enter, look, carve, make, roles, be, show, pay, happen, write: writeLine, writers, may, pen, eye, eyes, keepTale, tale, tales, dropTale, start, clock,
+      say, unsay, stage, weave, keep, carried, hurtOf, lying, hear: hearEntry, tell, wonder, enter, look, carve, make, outfit, callOf, roles, be, show, pay, happen, write: writeLine, writers, may, pen, eye, eyes, keepTale, tale, tales, dropTale, start, clock,
       dial: (addr, word, dflt) => number(addr, word, dflt),
       all: async (block) => entries(await get(home, block, 0)),
     };
   }
 
-  const API = { open, face, floorOf, child, at, kept, entries, head, owed, put, add, merge, refIn, plain, nameOf, sentences, makeClock, later, RUNG, roll, outcome, readWeighing, keyed, named, quotes, flat, signed, isNode };
+  const API = { open, kit, pack, unpack, ledger, what, face, floorOf, child, at, kept, entries, head, owed, put, add, merge, refIn, plain, nameOf, sentences, makeClock, later, RUNG, roll, outcome, readWeighing, keyed, named, quotes, flat, signed, isNode };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.Nomad = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
