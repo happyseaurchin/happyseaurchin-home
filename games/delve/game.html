@@ -6170,14 +6170,20 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
       RD.lastHeard = arrive; RD.gotSnap = true;
       if (s.e) for (var j = 0; j < s.e.length; j++) world.ev.push(s.e[j]);   // the host's words, sounds and marks, said here now
     }
-    var itemFrom = function (a) { thingIn(a); var it = { id: a[0], k: a[1] }; if (a[2]) it.value = a[2]; if (a[3] != null) it.burn = a[3]; if (a[4] != null) it.fuel = a[4]; if (a[5] != null) it.n = a[5]; return it; };
-    var isThing = function (it) { return !!DATA.ITEMS[it.k]; };
+    /* what comes from another phone, or from a keep left on the beach, where anybody may write, is taken as what it should be
+       or not at all: a number a number, a look a word, a thing and a tile ones there are. The pack's sheet is drawn from them
+       as markup, and a keep that made no sense stopped the page (27 Dec 2026, lane group-lists.1, the day a keep left was
+       first read back) */
+    var real = function (v) { v = +v; return isFinite(v) ? v : 0; }, whole = function (v) { return Math.max(0, Math.floor(real(v))); }, many = function (v) { return Array.isArray(v) ? v.filter(Array.isArray) : []; }, among = function (o, k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k); };
+    var itemFrom = function (a) { a = a || []; thingIn(a); var it = { id: whole(a[0]), k: a[1] }; if (a[2]) it.value = real(a[2]); if (a[3] != null) it.burn = real(a[3]); if (a[4] != null) it.fuel = real(a[4]); if (a[5] != null) it.n = whole(a[5]); return it; };
+    var isThing = function (it) { return among(DATA.ITEMS, it.k); };
+    var contFrom = function (c) { return { id: whole(c[0]), look: /^[a-z]{2,12}$/.test(c[1]) ? String(c[1]) : 'sack', x: whole(c[2]), y: whole(c[3]), opened: !!c[4], items: many(c[5]).map(itemFrom).filter(isThing) }; };
     function dried(w) { if (w.drained) return; w.drained = true; for (var y = 0; y < w.H; y++) for (var x = 0; x < w.W; x++) if (w.g[y][x] === 'v') w.setTile(x, y, '~'); }   // the sluice has run: the drowned rooms can be walked
     function slowIn(from, b) {
       if (!RD || RD.isHost || RD.done || from !== RD.host || !b || b.n !== RD.n || !(b.v > RD.slowV) || !b.s) return;
       RD.slowV = b.v;
       var w = world, s = b.s;
-      w.conts = (s.c || []).map(function (c) { return { id: c[0], look: c[1], x: c[2], y: c[3], opened: !!c[4], items: (c[5] || []).map(itemFrom).filter(isThing) }; });
+      w.conts = many(s.c).map(contFrom);
       (s.b || []).forEach(function (x) { var hh = w.hero(x[0]); if (hh) hh.bag = (x[1] || []).map(itemFrom).filter(isThing); });
       w.arrows = (s.ar || []).map(function (a) { return { x: a[0], y: a[1], a: a[2] }; });
       w.marks = (s.mk || []).map(function (m) { return { x: m[0], y: m[1], k: m[2], r: m[3], a: m[4], t: m[5] }; });
@@ -6582,15 +6588,15 @@ if (typeof Sound !== 'undefined' && Sound.add) (function (S) {
       return { v: 1, cg: cgOf(Levels.nameOf(w)), s: s, f: w.foes.map(function (f) { return [f.id, f.dead ? 1 : 0, r2(f.x), r2(f.y), f.hp]; }), fl: w.flights.map(function (f) { return [f.id, r2(f.x), r2(f.y), itemOf(f.item)]; }) };
     }
     function keepIn(w, st) {
-      if (!st || st.v !== 1 || !st.s || (st.cg || '') !== cgOf(Levels.nameOf(w))) return;   // a level whose cartridge has changed since begins again
+      if (!st || st.v !== 1 || !st.s || !Array.isArray(st.s.c) || (st.cg || '') !== cgOf(Levels.nameOf(w))) return;   // a level whose cartridge has changed since begins again, as does a keep that says nothing of its chests
       var s = st.s, by = {}; if (s.dr) dried(w);
-      w.conts = (s.c || []).map(function (c) { return { id: c[0], look: c[1], x: c[2], y: c[3], opened: !!c[4], items: (c[5] || []).map(itemFrom).filter(isThing) }; });
-      w.arrows = (s.ar || []).map(function (a) { return { x: a[0], y: a[1], a: a[2] }; });
-      w.marks = (s.mk || []).map(function (m) { return { x: m[0], y: m[1], k: m[2], r: m[3], a: m[4], t: 0 }; });
-      (s.g || []).forEach(function (t) { if (w.g[t[1]] && w.g[t[1]][t[0]] != null && w.g[t[1]][t[0]] !== t[2]) w.setTile(t[0], t[1], t[2]); });
-      (st.f || []).forEach(function (a) { by[a[0]] = a; });
-      w.foes.forEach(function (f) { var a = by[f.id]; if (!a) return; if (a[1]) { f.dead = true; f.deadT = 99; f.act = null; } else { f.x = a[2]; f.y = a[3]; f.hp = Math.max(1, Math.min(f.hp, a[4])); } });
-      w.flights = (st.fl || []).map(function (f) { return { id: f[0], x: f[1], y: f[2], item: itemFrom(f[3]) }; });
+      w.conts = many(s.c).map(contFrom);
+      w.arrows = many(s.ar).map(function (a) { return { x: real(a[0]), y: real(a[1]), a: real(a[2]) }; });
+      w.marks = many(s.mk).map(function (m) { return { x: real(m[0]), y: real(m[1]), k: String(m[2]), r: real(m[3]), a: real(m[4]), t: 0 }; });
+      many(s.g).forEach(function (t) { if (among(DATA.TILES, t[2]) && w.g[t[1]] && w.g[t[1]][t[0]] != null && w.g[t[1]][t[0]] !== t[2]) w.setTile(t[0], t[1], t[2]); });
+      many(st.f).forEach(function (a) { by[a[0]] = a; });
+      w.foes.forEach(function (f) { var a = by[f.id]; if (!a) return; if (a[1]) { f.dead = true; f.deadT = 99; f.act = null; } else { var x = real(a[2]), y = real(a[3]); if (x > 0 && y > 0 && x < w.W && y < w.H) { f.x = x; f.y = y; } f.hp = Math.max(1, Math.min(f.hp, real(a[4]))); } });
+      w.flights = many(st.fl).map(function (f) { return { id: whole(f[0]), x: real(f[1]), y: real(f[2]), item: itemFrom(f[3]) }; }).filter(function (f) { return isThing(f.item); });
       w.nextId = Math.max(w.nextId, maxId(w) + 1); Levels.mend(w);
     }
     function saveKeep(blank) {   // the keep written to the beach as it stands; with blank, its line on the register blanked too (its last host leaving)

@@ -21,9 +21,11 @@
  * claimed, 7 what the game says of it now (a short line, the echo the map draws). A slot not written for 45 seconds is a
  * group gone; a blank slot ('' at the underscore) a group that left.
  *
- * THE KEEPER, one a group, kept by its host (the room's lowest id): claim() takes the group's own slot, else the lowest
- * tile no fresh slot holds, writing at once; put() every fifteen seconds; where two groups claimed one tile in the same
- * moments, the earlier claim keeps it and the later moves to the next free tile; leave() blanks the slot.
+ * THE KEEPER, one a group, kept by its host (the room's lowest id): claim() reads the list and writes the group's line at
+ * once, on its own tile, else the lowest no fresh line holds; put() does so again every fifteen seconds, and three seconds
+ * after a line is taken (whose line is whose: A LINE KEPT, below); where two groups claimed one tile in the same moments,
+ * the earlier claim keeps it and the later moves to the next free tile, and a group gone silent has no claim on a tile
+ * another has taken since; leave() blanks the line.
  *
  *   Patchwork.dims(n) → { w, h }        Patchwork.at(i) → { col, row }        Patchwork.near(i, n) → [tile …]
  *   Patchwork.read(game) → Promise<{ groups: [{ room, tile, col, row, players, names, state, words, age, slot }], n, w, h }>
@@ -34,7 +36,7 @@
 (function (root) {
   'use strict';
   var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
-  var FRESH = 45000, EVERY = 15000;
+  var FRESH = 45000, EVERY = 15000, SOON = 3000;
 
   /* ---------- the tiles: fixed places in a world that grows by a column, then a row ---------- */
   var placed = [{ col: 0, row: 0 }], stages = [{ w: 1, h: 1, cap: 1 }];
@@ -118,7 +120,8 @@
     return out;
   }
   /* who holds a tile: the earlier claim, then the room's name, so every page settles alike */
-  function holderOf(gs, tile) { var hs = gs.filter(function (g) { return g.tile === tile; }); hs.sort(function (a, b) { return a.claimed - b.claimed || (a.room < b.room ? -1 : a.room > b.room ? 1 : 0); }); return hs[0] || null; }
+  function first(g, o) { return !o || (g !== o && (g.claimed - o.claimed || (g.room < o.room ? -1 : 1)) < 0); }   // g's claim before o's; o not on the list comes after all who are
+  function holderOf(gs, tile) { return gs.filter(function (g) { return g.tile === tile; }).reduce(function (a, g) { return !a || first(g, a) ? g : a; }, null); }
   function worldOf(gs) {
     var top = -1; gs.forEach(function (g) { if (g.tile > top) top = g.tile; });
     var n = top + 1, d = dims(Math.max(1, n));
@@ -130,53 +133,79 @@
   }
 
   /* ---------- the keeper: a group's line, kept by its host ---------- */
+  /* A LINE KEPT, one text in every script that keeps one (27 Dec 2026, lane group-lists.1). The list says whose a line is,
+   * never a phone's memory of where it wrote last, so the list is read before every write. A line gone silent is anybody's
+   * to take, so a phone that slept may wake to another group on the line it held; and two groups who come in one moment may
+   * both take the same free line. A group writes on its own line, its newest; where it had one and the list has none of its
+   * own now, on a new one at the end, which the beach gives to nobody else; newly come, on the line free the longest, else
+   * on a new one. So two groups are on one line only until the next look, which comes three seconds after a line is taken
+   * and before every write from then on. Leaving blanks the line only as this phone last wrote it: one written since is
+   * somebody else's. The room plug keeps a player's line the same way (button/room.js, at the beach). */
+  function kept(name, own) {
+    var slot = '', wrote = '', next = 0, writing = null, chain = Promise.resolve(), gone = false;
+    function when(x) { return Date.parse(x.e['3']) || 0; }
+    function turn(job) { return chain = chain.then(job).catch(function () { return null; }); }   // one thing at a time, in the order asked
+    function write(say) {   // say(b): the line to write, asked for once the list, b, has been read
+      if (writing) return writing;
+      gone = false;
+      return writing = turn(function () {
+        return get(name).then(function (b) {
+          if (gone) return null;   // left while it looked
+          var e = say(b), t = now(), all = slots(b || {});
+          var at = all.filter(function (x) { return own(x.e); }).sort(function (a, c) { return when(c) - when(a); })[0];
+          if (!at && !wrote) at = all.filter(function (x) { return !fresh(x.e, t); }).sort(function (a, c) { return when(a) - when(c); })[0];
+          return post(at ? { block: name, spindle: at.slot, content: e } : { block: name, append: true, content: e }).then(function (r) {
+            if (r.ok) { slot = at ? at.slot : String(r.slot); wrote = JSON.stringify(e); }
+            return r.ok && !!at && fresh(at.e, now());   // its own line, and never silent since it wrote it: nobody else can have taken it
+          });
+        });
+      }).then(function (sure) { writing = null; next = Date.now() + (sure ? EVERY : SOON); return sure; });
+    }
+    function leave(say) {   // say(): the blank to leave there
+      gone = true; next = 0;
+      return turn(function () {
+        if (!wrote) return null;
+        return get(name).then(function (b) {
+          var at = slots(b || {}).filter(function (x) { return JSON.stringify(x.e) === wrote; })[0];
+          slot = wrote = '';
+          return at ? post({ block: name, spindle: at.slot, content: say() }) : null;
+        });
+      });
+    }
+    return { write: write, leave: leave, due: function () { return !writing && Date.now() >= next; }, slot: function () { return slot; } };
+  }
   function keeper(game) {
-    var name = block(game), mine = { slot: '', tile: -1, claimed: '', room: '' }, last = 0, info = null, busy = null;
-    function line(o, tile) {
-      var e = { _: String(o.words || ((o.names || 'A group') + ' · tile ' + (tile + 1))).slice(0, 200), 1: String(o.room || ''), 2: String(tile), 3: new Date(now()).toISOString(), 4: String(o.players || 1), 5: String(o.names || '').slice(0, 120), 6: mine.claimed || new Date(now()).toISOString(), 7: String(o.state || '').slice(0, 200) };
-      return e;
+    var mine = { tile: -1, claimed: '' }, info = null, line = kept(block(game), function (e) { return e['1'] === String(info.room || ''); });
+    function words(o, tile) {
+      return { _: String(o.words || ((o.names || 'A group') + ' · tile ' + (tile + 1))).slice(0, 200), 1: String(o.room || ''), 2: String(tile), 3: new Date(now()).toISOString(), 4: String(o.players || 1), 5: String(o.names || '').slice(0, 120), 6: mine.claimed || new Date(now()).toISOString(), 7: String(o.state || '').slice(0, 200) };
     }
-    function write(e) {
-      var go = mine.slot ? post({ block: name, spindle: mine.slot, content: e }) : post({ block: name, append: true, content: e });
-      return go.then(function (r) { if (r.ok && !mine.slot && r.slot != null) mine.slot = String(r.slot); if (!r.ok && mine.slot && r.status === 404) mine.slot = ''; return r; });
-    }
-    function settle(b) {   // the tile to hold: one's own, unless an earlier claim holds it; else the lowest free
+    function settle(b) {   // the tile to hold: one's own, unless somebody else's claim on it stands first; else a free one
       var gs = groupsOf(b), own = gs.filter(function (g) { return g.room === info.room; })[0];
-      if (own && !mine.slot) mine.slot = own.slot;
-      var tile = own ? own.tile : mine.tile;
-      if (tile >= 0) { var h = holderOf(gs.concat(own ? [] : [{ room: info.room, tile: tile, claimed: Date.parse(mine.claimed) || now() }]), tile); if (h && h.room !== info.room) tile = -1; }
-      if (tile < 0) {
-        var held = {}; gs.forEach(function (g) { if (g.room !== info.room) held[g.tile] = 1; });
-        tile = 0; while (held[tile]) tile++;
+      var tile = own ? own.tile : mine.tile, h = tile >= 0 && holderOf(gs, tile);
+      if (h && h.room !== info.room) tile = -1;   // not on the list, a group has no claim on a tile another is seen to hold: whoever took a sleeper's keeps it
+      if (tile < 0) {   // those with a tile to find take the lowest free in turn, in the order they claimed, so any number who come at once are settled at the next look
+        var held = {}, turn = gs.filter(function (g) { return holderOf(gs, g.tile) !== g && first(g, own); }).length;
+        gs.forEach(function (g) { if (g.room !== info.room) held[g.tile] = 1; });
+        tile = 0; while (held[tile] || turn-- > 0) tile++;
         mine.claimed = new Date(now()).toISOString();
-      }
-      if (!mine.slot) {   // a blank or long-silent slot taken before appending, as the room plug and the census do
-        var t = now(), free = slots(b || {}).filter(function (x) { return !fresh(x.e, t); });
-        free.sort(function (a, c) { return (c.e['1'] === info.room) - (a.e['1'] === info.room) || (Date.parse(a.e['3']) || 0) - (Date.parse(c.e['3']) || 0); });
-        if (free.length) mine.slot = free[0].slot;
       }
       if (own && own.claimed && tile === own.tile) mine.claimed = new Date(own.claimed).toISOString();
       mine.tile = tile;
       return tile;
     }
     function claim(o) {
-      info = Object.assign({}, info || {}, o || {}); mine.room = info.room;
-      if (busy) return busy;
-      return busy = get(name).then(function (b) { var tile = settle(b); last = Date.now(); return write(line(info, tile)).then(function () { return tile; }); }, function () { return mine.tile; })
-        .then(function (tile) { busy = null; return tile; }, function () { busy = null; return mine.tile; });
+      info = Object.assign({}, info || {}, o || {});
+      return line.write(function (b) { return words(info, settle(b)); }).then(function () { return mine.tile; });
     }
     function put(o) {
       if (o) info = Object.assign({}, info || {}, o);
-      if (!info || busy || Date.now() - last < EVERY) return;
-      claim();   // every put reads the register again, so a later claim on the same tile is seen and moved off it
+      if (info && line.due()) claim();   // every put reads the register again, so a later claim on the same tile is seen and moved off it
     }
     function leave() {
-      var s = mine.slot; mine.tile = -1; mine.claimed = '';
-      if (!s) return Promise.resolve();
-      mine.slot = '';
-      return post({ block: name, spindle: s, content: { _: '', 1: info ? String(info.room || '') : '', 3: new Date(now()).toISOString() } }).catch(function () {});
+      mine.tile = -1; mine.claimed = '';
+      return line.leave(function () { return { _: '', 1: String(info.room || ''), 3: new Date(now()).toISOString() }; });
     }
-    return { claim: claim, put: put, leave: leave, tile: function () { return mine.tile; }, slot: function () { return mine.slot; } };
+    return { claim: claim, put: put, leave: leave, tile: function () { return mine.tile; }, slot: line.slot };
   }
 
   /* ---------- the map: the world as a grid of tiles, each group where it stands, yours lit ---------- */

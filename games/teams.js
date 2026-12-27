@@ -17,8 +17,9 @@
  * underscore) a team that stopped looking, and either is the next team's to take before anyone appends.
  *
  * THE KEEPER, one a team, kept by the lowest id among the game's own players (the room plug's host, when no visiting
- * team is in the game): put(info) writes at once when what it says changes and every fifteen seconds while it stands;
- * leave() blanks the slot. A successor keeper finds the team's slot by its room and takes it up.
+ * team is in the game): put(info) writes at once when what it says changes and every fifteen seconds while it stands, the
+ * list read before each (whose line is whose: A LINE KEPT, below); leave() blanks the slot. A successor keeper finds the
+ * team's slot by its room and takes it up.
  *
  *   TeamRegister.read(game) → Promise<{ teams: [{ room, code, state, team, players, names, echo, words, age, slot }], at }>
  *   TeamRegister.keeper(game) → { put(info), leave(), slot() }     info: { room, code, team, state, players, names, echo }
@@ -29,7 +30,7 @@
 (function (root) {
   'use strict';
   var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
-  var FRESH = 45000, EVERY = 15000;
+  var FRESH = 45000, EVERY = 15000, SOON = 3000;
 
   /* ---------- the beach, and its clock ---------- */
   var clock = null;
@@ -86,49 +87,64 @@
   }
 
   /* ---------- the keeper: a team's line, kept by one of its phones ---------- */
-  function keeper(game) {
-    var name = block(game), mine = { slot: '', said: '', last: 0 }, info = null, busy = null, gone = false;
-    function line(o) {
-      var words = [o.team || 'A team', o.names || '', o.state === 'looking' ? 'looking for a game' : (o.state || 'playing'), o.echo || ''].filter(Boolean).join(' · ');
-      return { _: words.slice(0, 200), 1: String(o.room || ''), 2: String(o.state || 'looking').slice(0, 80), 3: new Date(now()).toISOString(), 4: String(o.players || 1), 5: String(o.names || '').slice(0, 120), 6: String(o.team || '').slice(0, 40), 7: String(o.code || ''), 8: String(o.echo || '').slice(0, 120) };
+  /* A LINE KEPT, one text in every script that keeps one (27 Dec 2026, lane group-lists.1). The list says whose a line is,
+   * never a phone's memory of where it wrote last, so the list is read before every write. A line gone silent is anybody's
+   * to take, so a phone that slept may wake to another group on the line it held; and two groups who come in one moment may
+   * both take the same free line. A group writes on its own line, its newest; where it had one and the list has none of its
+   * own now, on a new one at the end, which the beach gives to nobody else; newly come, on the line free the longest, else
+   * on a new one. So two groups are on one line only until the next look, which comes three seconds after a line is taken
+   * and before every write from then on. Leaving blanks the line only as this phone last wrote it: one written since is
+   * somebody else's. The room plug keeps a player's line the same way (button/room.js, at the beach). */
+  function kept(name, own) {
+    var slot = '', wrote = '', next = 0, writing = null, chain = Promise.resolve(), gone = false;
+    function when(x) { return Date.parse(x.e['3']) || 0; }
+    function turn(job) { return chain = chain.then(job).catch(function () { return null; }); }   // one thing at a time, in the order asked
+    function write(say) {   // say(b): the line to write, asked for once the list, b, has been read
+      if (writing) return writing;
+      gone = false;
+      return writing = turn(function () {
+        return get(name).then(function (b) {
+          if (gone) return null;   // left while it looked
+          var e = say(b), t = now(), all = slots(b || {});
+          var at = all.filter(function (x) { return own(x.e); }).sort(function (a, c) { return when(c) - when(a); })[0];
+          if (!at && !wrote) at = all.filter(function (x) { return !fresh(x.e, t); }).sort(function (a, c) { return when(a) - when(c); })[0];
+          return post(at ? { block: name, spindle: at.slot, content: e } : { block: name, append: true, content: e }).then(function (r) {
+            if (r.ok) { slot = at ? at.slot : String(r.slot); wrote = JSON.stringify(e); }
+            return r.ok && !!at && fresh(at.e, now());   // its own line, and never silent since it wrote it: nobody else can have taken it
+          });
+        });
+      }).then(function (sure) { writing = null; next = Date.now() + (sure ? EVERY : SOON); return sure; });
     }
-    function settle(b) {   // the team's own slot, else a blank or long-silent one, else none (append)
-      var t = now(), own = slots(b || {}).filter(function (x) { return x.e['1'] === info.room; });
-      own.sort(function (a, c) { return (Date.parse(c.e['3']) || 0) - (Date.parse(a.e['3']) || 0); });
-      if (own.length) { mine.slot = own[0].slot; return; }
-      var free = slots(b || {}).filter(function (x) { return !fresh(x.e, t); });
-      free.sort(function (a, c) { return (Date.parse(a.e['3']) || 0) - (Date.parse(c.e['3']) || 0); });
-      if (free.length) mine.slot = free[0].slot;
-    }
-    function write() {
-      var e = line(info), say = JSON.stringify([e._, e[2], e[4], e[5], e[6], e[8]]);
-      var go = mine.slot ? post({ block: name, spindle: mine.slot, content: e }) : post({ block: name, append: true, content: e });
-      return go.then(function (r) {
-        if (r.ok) { mine.said = say; mine.last = Date.now(); if (!mine.slot && r.slot != null) mine.slot = String(r.slot); }
-        else if (mine.slot && r.status === 404) mine.slot = '';
-        return r;
+    function leave(say) {   // say(): the blank to leave there
+      gone = true; next = 0;
+      return turn(function () {
+        if (!wrote) return null;
+        return get(name).then(function (b) {
+          var at = slots(b || {}).filter(function (x) { return JSON.stringify(x.e) === wrote; })[0];
+          slot = wrote = '';
+          return at ? post({ block: name, spindle: at.slot, content: say() }) : null;
+        });
       });
     }
+    return { write: write, leave: leave, due: function () { return !writing && Date.now() >= next; }, slot: function () { return slot; } };
+  }
+  function keeper(game) {
+    var said = '', info = null, line = kept(block(game), function (e) { return e['1'] === String(info.room); });
+    function words(o) {
+      var s = [o.team || 'A team', o.names || '', o.state === 'looking' ? 'looking for a game' : (o.state || 'playing'), o.echo || ''].filter(Boolean).join(' · ');
+      return { _: s.slice(0, 200), 1: String(o.room || ''), 2: String(o.state || 'looking').slice(0, 80), 3: new Date(now()).toISOString(), 4: String(o.players || 1), 5: String(o.names || '').slice(0, 120), 6: String(o.team || '').slice(0, 40), 7: String(o.code || ''), 8: String(o.echo || '').slice(0, 120) };
+    }
+    function saying(e) { return JSON.stringify([e._, e[2], e[4], e[5], e[6], e[8]]); }
     function put(o) {
       if (o) info = Object.assign({}, info || {}, o);
-      if (!info || !info.room || busy) return busy || Promise.resolve(null);
-      gone = false;
-      var e = line(info), say = JSON.stringify([e._, e[2], e[4], e[5], e[6], e[8]]);
-      if (mine.slot && say === mine.said && Date.now() - mine.last < EVERY) return Promise.resolve(null);
-      busy = (mine.slot ? Promise.resolve(null) : get(name).then(settle, function () {})).then(function () { return gone ? null : write(); })
-        .then(function (r) { busy = null; return r; }, function () { busy = null; return null; });
-      return busy;
+      if (!info || !info.room || (saying(words(info)) === said && !line.due())) return Promise.resolve(null);
+      return line.write(function () { var e = words(info); said = saying(e); return e; });
     }
-    function leave() {   // a write still on its way lands first, then the slot it took is blanked, so it never stands the team back up
-      gone = true;
-      var room = info ? String(info.room || '') : '';
-      return (busy || Promise.resolve()).then(function () {
-        var s = mine.slot; mine.slot = ''; mine.said = '';
-        if (!s) return null;
-        return post({ block: name, spindle: s, content: { _: '', 1: room, 3: new Date(now()).toISOString() } });
-      }).catch(function () {});
+    function leave() {
+      said = '';
+      return line.leave(function () { return { _: '', 1: String(info.room), 3: new Date(now()).toISOString() }; });
     }
-    return { put: put, leave: leave, slot: function () { return mine.slot; } };
+    return { put: put, leave: leave, slot: line.slot };
   }
 
   var API = { read: read, keeper: keeper, block: block, teamsOf: teamsOf, now: now, FRESH: FRESH, EVERY: EVERY };
