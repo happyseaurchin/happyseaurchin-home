@@ -151,7 +151,7 @@ async function boardFor(g){
   const r = await fetch('/api/board?game=' + encodeURIComponent(g.game), { headers: { Accept: 'application/json' } });
   if (r.status === 404) return { error: 'nothing on the beach', missing: true };   // no law and no room: played on its page alone
   const d = await r.json().catch(() => null);
-  return r.ok && d ? d : { error: (d && d.error) || 'answered ' + r.status };
+  return r.ok && d ? d : { error: d && typeof d.error === 'string' ? d.error : 'answered ' + r.status };   // the site's own refusal carries its error as an object
 }
 /* where a game plays: a page of this site by its path, so a preview of the site keeps its games; a maker's own, whole */
 const pageOf = g => { try { const u = new URL(g.page); return /(^|\.)happyseaurchin\.com$/.test(u.hostname) ? u.pathname + u.search : u.href; } catch (e) { return '/games/' + encodeURIComponent(g.game); } };
@@ -165,7 +165,7 @@ function card(g, b){
   let html = '<p class="kind">A game · by ' + esc(g.by.join(', ')) + (g.since ? ' · live since ' + esc(g.since) : '') + '</p>' +
     '<h2><a href="' + page + '">' + esc(g.title || g.game) + '</a></h2>' +
     (g.what ? '<p class="what">' + esc(cap(g.what)) + '</p>' : '') +
-    '<a class="play" href="' + page + '">' + (daily && !stop ? '▶ Play today’s' : '▶ Play') + '</a>' +
+    '<a class="play" href="' + page + '">' + (b && !b.error && !stop ? '▶ Play today’s' : '▶ Play') + '</a>' +
     '<p class="here" hidden></p><p class="here census" hidden></p>';
   if (!daily) html += '<p class="none">It keeps no daily level and no board on the beach: it is played on its page.</p>';
   else if (!b || b.error) html += '<p class="none">Its board can’t be read just now' + (b && b.error ? ': ' + esc(b.error) : '') + '.</p>';

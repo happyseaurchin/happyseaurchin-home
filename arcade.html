@@ -455,7 +455,7 @@
 <main class="wrap">
   <section class="hall" id="games" aria-labelledby="games-h">
     <div class="hall-head"><h2 id="games-h">Games</h2><span class="n" id="gamesN"></span></div>
-    <p class="hall-sub">Each plays a new level every day: today’s best three, how many played, and the room, where anyone leaves a line.</p>
+    <p class="hall-sub">Some have a new level every day, some you play live with others, and some go at your own pace. Large shows each game’s best scores, where it keeps them, and its room, where anyone leaves a line.</p>
     <div class="tools" id="tools" data-words-keep hidden>
       <div class="seg" role="group" aria-label="Sort the games"><span class="lab">Sort</span><button type="button" data-sort="hot" title="Most played in the seven days to now">Hot</button><button type="button" data-sort="played" title="Most played since it began">Popular</button><button type="button" data-sort="new" title="The newest on the shelf first">Newest</button><button type="button" data-sort="az">A–Z</button></div>
       <div class="seg" role="group" aria-label="The size of each game"><span class="lab">Size</span><button type="button" data-size="pills">Pills</button><button type="button" data-size="small">Small</button><button type="button" data-size="medium">Medium</button><button type="button" data-size="large">Large</button></div>
@@ -628,7 +628,7 @@ function stillOrNot(li){ li.querySelectorAll('img').forEach(img => { const gone 
 function gameCard(g, b){
   const li = document.createElement('li'); li.className = 'game';
   const page = (b && b.page) || g.page, room = (b && b.room) || g.room || 'pool:' + g.game, title = g.title || (b && b.title) || g.game.split('-').map(cap).join(' ');
-  const daily = !(b && b.missing) && !(b && b.stop);   // nothing on the beach (no law, no room), or a game of stops: no daily level is claimed for it
+  const daily = !!b && !b.error && !b.stop;   // a daily level is claimed only by a board that was read: never for a game that keeps none, a game of stops, or a board that would not come
   /* a game of stops (its law's 'stops:' line, /api/board answering stop and stops): the door shows its first stop's board, named */
   const stop = b && b.stop ? b.stop : null, when = stop ? 'on ' + stop.name.replace(/^(The|A|An|Her|His|Its|Their|Our|My|Your)\b/, w => w.toLowerCase()) : 'today';   // a leading article falls to lower case; a name keeps its capital (Sinbad's diamond)
   let html = '<div class="cab"><p class="kind">A game' + (daily ? ' · a new level every day' : stop ? ' · pick any, each with its own board' : '') + (g.made ? ' · by ' : ' · listed by ') + esc(g.by) + '</p>' +
@@ -694,7 +694,7 @@ async function boardFor(g){
   if (r.status === 404){ const d = await r.json().catch(() => null);   // a law that keeps no board still carries its counts, for the sorts
     return d && d.none ? { error: 'it keeps no board', missing: true, none: true, pop: d.pop || null, since: d.since || '' } : { error: 'nothing on the beach', missing: true }; }
   const d = await r.json().catch(() => null);
-  return r.ok && d ? d : { error: (d && d.error) || 'answered ' + r.status };
+  return r.ok && d ? d : { error: d && typeof d.error === 'string' ? d.error : 'answered ' + r.status };   // the site's own refusal carries its error as an object
 }
 
 /* ── the premieres: each maker's own list, and for each design who had their premiere today ── */
