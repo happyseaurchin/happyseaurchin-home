@@ -28,7 +28,9 @@
  * <handle>', and five things are asked (hereChecks): the page is in this repository; it says it is this game, by standing at
  * games/<game>/ or by <meta name="game" content="<game>">; its law stands and names that address; the law names its maker;
  * and the page answers. Its maker's YES names the address, 'YES — <its page>', and holds for the page as it changes, since
- * every change to it comes by the keeper's merge too.
+ * every change to it comes by the keeper's merge too. Such a page played before its line was handed in, so the line says since
+ * when, 'live since <day>', and its row says the same (never a day after the line's own; with none, the day it was listed). A
+ * game with versions of its own (games/<game>/versions.json) is given no sha256, since its address plays whichever its maker names.
  *
  * THE YES is its maker's own: a line opening YES and naming the version's sha256, said in the maker's own mirror of the
  * game's thread, <game>-plug:<maker>. A version goes on the shelf only when its maker has said YES to it and every check
@@ -112,6 +114,7 @@ function plugOf(entry) {
     what: plain(rest.split(' · ')[0]),
     sha: ((/\bsha256\s+([0-9a-f]{64})\b/i.exec(rest) || [])[1] || '').toLowerCase(),
     files: ownFiles ? files : '',
+    since: (/\blive since (\d{4}-\d\d-\d\d)\b/i.exec(rest) || [])[1] || '',
     ...(() => { const here = ownFiles ? '' : urls.find((u) => hereOf(u)) || ''; return { here: here.replace(/\/$/, ''), url: ownFiles || here ? '' : (urls.find((u) => !u.startsWith(SITE + '/')) || '') }; })(),
   };
 }
@@ -132,8 +135,11 @@ async function hereChecks(p) {
   check('its law names the maker who hands it in', makers.includes(p.by), 'its makers line names ' + (makers.join(', ') || 'nobody') + ', not ' + p.by);
   const live = await fetch((process.env.PLUG_LIVE || SITE) + '/' + path, { headers: { Accept: 'text/html' } }).then((r) => r.status, () => 0);
   check('its page answers', live === 200, 'it answered ' + (live || 'nothing'));
+  /* a game with versions (function:versions) plays whichever one its maker has made official, with nothing deployed: what stands at
+     its address is only a frame, so no one sha256 is the game's and none is given */
+  const versions = path === 'games/' + p.game && existsSync(join(ROOT, path, 'versions.json'));
   const body = path === 'games/' + p.game && existsSync(join(ROOT, path, 'game.html')) ? readFileSync(join(ROOT, path, 'game.html')) : Buffer.from(page, 'utf8');
-  return { ok: !failed.length, plug: { checks: done.length + failed.length, passed: done.length, failed, makers, bytes: body.length, sha256: createHash('sha256').update(body).digest('hex'),
+  return { ok: !failed.length, plug: { checks: done.length + failed.length, passed: done.length, failed, makers, versions, bytes: versions ? 0 : body.length, sha256: versions ? '' : createHash('sha256').update(body).digest('hex'),
     title: ((/<meta\s+property="og:title"\s+content="([^"]+)"/.exec(page) || /<title>([^<—:]+)/.exec(page) || [])[1] || p.game).trim(), law: 'function:' + p.game, room: (/\bpool:[a-z0-9-]+/.exec(lawLine(lines, 'room')) || [''])[0],
     madeFor: lawLine(lines, 'made for') } };
 }
@@ -210,8 +216,10 @@ async function putOnShelf(p, c) {
   const madeFor = (c.plug.madeFor || (was && fieldOf(was.node, 'made for')) || '').split(/[\s,;]/)[0];
   const lines = ['title: ' + title, 'by: ' + ((c.plug.makers && c.plug.makers.length) ? c.plug.makers.join(', ') : p.by)];
   if (madeFor) lines.push('made for: ' + madeFor);
-  lines.push(p.here ? 'version: here · ' + (hereOf(p.here).startsWith('games/') ? hereOf(p.here) + '/ in happyseaurchin-home · sha256 ' + c.plug.sha256 : p.here + ', a page of this site') : p.files ? 'version: beach · ' + p.files + ' 1 · sha256 ' + c.plug.sha256 + ' · ' + c.plug.bytes + ' bytes' : 'version: own · ' + p.url + ' · sha256 ' + c.plug.sha256 + ' when checked');
-  lines.push('state: live since ' + ((was && (/\d{4}-\d\d-\d\d/.exec(fieldOf(was.node, 'state')) || [])[0]) || today()));
+  lines.push(p.here ? 'version: here · ' + (hereOf(p.here).startsWith('games/') ? hereOf(p.here) + '/ in happyseaurchin-home' + (c.plug.versions ? ', its versions by function:versions' : ' · sha256 ' + c.plug.sha256) : p.here + ', a page of this site') : p.files ? 'version: beach · ' + p.files + ' 1 · sha256 ' + c.plug.sha256 + ' · ' + c.plug.bytes + ' bytes' : 'version: own · ' + p.url + ' · sha256 ' + c.plug.sha256 + ' when checked');
+  /* a page of this site played before its line was handed in: the line says since when, and is not believed past its own day */
+  const said = p.here && p.since && p.since <= p.stamp.slice(0, 10) && !isNaN(Date.parse(p.since)) ? p.since : '';
+  lines.push('state: live since ' + ((was && (/\d{4}-\d\d-\d\d/.exec(fieldOf(was.node, 'state')) || [])[0]) || said || today()));
   lines.push('family: ' + (c.plug.law || 'function:' + p.game) + ' · ' + (c.plug.room || 'pool:' + p.game) + ' · spine:' + p.game + '-plug');
   const row = { _: p.game + ' — ' + what + ' · ' + page };
   lines.forEach((l, i) => { row[String(i + 1)] = l; });
@@ -288,15 +296,16 @@ async function checkOne(p) {
   const here = !p.here && hostedHere(p.game), yes = yesAt(th, 2), named = nameOf(p, c.plug.sha256), token = tokenOf(p, c.plug.sha256);
   const kept = await keepThread(p, th, [plugRung, 'CHECKED by the plug\'s checker, ' + today() + ': ' + tally(c, p) + ', ' + named],
     here ? 'state: CHECKED — sha256 ' + c.plug.sha256 + ', ' + today() + '; hosted from happyseaurchin-home, so it goes up by a pull request' : 'state: CHECKED — ' + named + ', ' + today() + '; waits on ' + p.by + '\'s YES at ' + p.game + '-plug:' + p.by + ' ' + yes, root);
+  const stands = kept || !!th.spine;   // a thread somebody else keeps is a thread all the same: its maker's YES can be said on it
   const how = here ? 'Its page is hosted from this site\'s repository, so this version goes up by a pull request (ways:game-plug 4.4).'
-    : liveWords(p, yes, c.plug.sha256, kept);
+    : liveWords(p, yes, c.plug.sha256, stands);
   await answer(p, 'CHECKED — ' + p.game + ', ' + named + ', by the plug\'s checker: ' + tally(c, p) + '. ' + how);
   say('  checked: ' + tally(c, p));
   /* a YES may stand before the check: this run then puts the version live, so its maker is told so, never asked again */
   const ready = !here && KEY && !downIn(th, token) && (await yesFrom(p, token));
   if (!here) await tellMaker(p, p.game + ' passed the plug\'s checks (pool:arcade ' + p.at + '). ' + (ready
     ? 'Your YES to this version stands, so it goes on the shelf in this same run: the LIVE line beneath it says where it plays.'
-    : liveWords(p, yes, c.plug.sha256, kept)));
+    : liveWords(p, yes, c.plug.sha256, stands)));
   if (ready) toList.push(Object.assign({}, p, { sha: token, checks: c }));
 }
 async function listOne(p) {

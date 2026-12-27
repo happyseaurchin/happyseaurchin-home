@@ -4,7 +4,8 @@
 //   node scripts/check-plug-here.mjs
 //
 // What it holds: a game that is a page of this repository goes on the shelf at its maker's YES and not before, once, at the
-// next free place; and nobody can put up a page that is not theirs, or one that does not say it is the game.
+// next free place; and nobody can put up a page that is not theirs, or one that does not say it is the game. And its row is
+// true: live since the day its line says and never a day the line could not know, and no sha256 for a game with versions.
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { join, dirname } from 'node:path';
@@ -20,7 +21,7 @@ const beach = http.createServer((q, r) => {
     if (o.append) { const n = o.spindle ? walk(B[o.block], o.spindle) : B[o.block], d = D.find((x) => !n[x] || (o.spindle && +x > 3 && !n[x])); n[o.spindle ? D.find((x) => +x > 3 && !n[x]) : d] = o.content; return send(200, { ok: true }); }
     if (B[o.block] && !o.confirm) return send(400, { error: 'confirm' }); B[o.block] = o.content; if (o.new_lock) L[o.block] = o.new_lock; send(200, { ok: true });
   });
-}), site = http.createServer((q, r) => { r.writeHead(/^\/(nomad|eye|games\/delta)$/.test(q.url) ? 200 : 404); r.end('<!doctype html>'); });
+}), site = http.createServer((q, r) => { r.writeHead(/^\/(nomad|eye|games\/(delta|fleet|discovery))$/.test(q.url) ? 200 : 404); r.end('<!doctype html>'); });
 await new Promise((x) => beach.listen(0, x)); await new Promise((x) => site.listen(0, x));
 const run = (...a) => new Promise((done) => { const c = spawn(process.execPath, [join(ROOT, 'scripts', 'plug-check.mjs'), ...a], { env: { PATH: process.env.PATH, PLUG_KEY: KEY, PLUG_BEACH: `http://localhost:${beach.address().port}/`, PLUG_LIVE: `http://localhost:${site.address().port}` } }); let t = ''; c.stdout.on('data', (x) => (t += x)); c.stderr.on('data', (x) => (t += x)); c.on('close', () => done(t)); });
 const law = (game, page, makers) => ({ _: 'THE LAW of ' + game, 1: 'mode: game', 3: `room: pool:${game} — notes`, 6: 'page: ' + page, 7: { _: 'SUPPORT', 1: `makers: ${makers} — whose game it is` } }), nine = (g) => ({ _: 'nine', ...Object.fromEntries(D.map((d) => [d, { _: `${g}${d} — a game · https://happyseaurchin.com/games/${g}${d}`, 1: 'title: x', 4: 'state: live since 2026-12-01' }])) });
@@ -42,4 +43,12 @@ is('nobody hands in a game whose law does not name them, and its thread is left 
 is('nor a page of this site that is no game', /^SENT BACK — eye.*carries no <meta name="game" content="eye">/.test(under(e)[0])); is('nor one that is not here', /^SENT BACK — ghost.*no no-such-page-here\.html/.test(under(g)[0]));
 is('a game at games/<game>/ goes the same way, its yes said beforehand', [B.shelf['4']['2']._.split(' · ').pop(), /^version: here · games\/delta\/ in happyseaurchin-home · sha256 [0-9a-f]{64}$/.test(B.shelf['4']['2']['3']), under(d).length], ['https://happyseaurchin.com/games/delta', true, 2]);
 is('and the shelf holds those two and nothing else new', Object.keys(B.shelf['4']).filter((x) => x !== '_'), ['1', '2']);
+// what its row says of it: Discovery has versions, Fleet a thread somebody else keeps and a line that names a day still to come
+for (const x of ['discovery', 'fleet']) { B['function:' + x] = law(x, 'https://happyseaurchin.com/games/' + x, 'happyseaurchin'); B[x + '-plug:happyseaurchin'] = { _: 'h', 1: 'YES — https://happyseaurchin.com/games/' + x }; }
+B['spine:fleet-plug'] = { _: 'files:fleet 1 — the page', 1: 'live' }; L['spine:fleet-plug'] = 'another key';
+line('PLUG discovery — a quiet exploring game · https://happyseaurchin.com/games/discovery · live since 2026-12-24 · by happyseaurchin', 'weft'); const f = line('PLUG fleet — the other half of Delta · https://happyseaurchin.com/games/fleet · live since 2099-01-01 · by happyseaurchin', 'weft'); await run();
+is('a game with versions is given no sha256, on its row or its thread', [B.shelf['4']['3']['3'], /sha256/.test(B['spine:discovery-plug']._)], ['version: here · games/discovery/ in happyseaurchin-home, its versions by function:versions', false]);
+is('and is live since the day its line says', [B.shelf['4']['3']['4'], B.shelf['4']._.startsWith('Live 2026-12-24 to ')], ['state: live since 2026-12-24', true]);
+is('but never a day its line could not know', B.shelf['4']['4']['4'], 'state: live since ' + new Date().toISOString().slice(0, 10));
+is('a thread somebody else keeps is left alone, and holds nothing up', [B['spine:fleet-plug']['1'], /once its thread stands/.test(under(f)[0]), under(f).length], ['live', false, 2]);
 console.log(`${bad ? '✗' : '✓'} ${ok} held${bad ? `, ${bad} did not` : ''}`); beach.close(); site.close(); process.exit(bad ? 1 : 0);
