@@ -4766,7 +4766,7 @@
     'html[data-theme="dark"] .aid-share:focus-visible{outline-color:#ab98ff}' +
     '.aid-pill svg,.aid-share svg{width:16px;height:16px;flex:none}' +
     /* Value, Share's neighbour: no picture, since the number you gave stands in its place */
-    '.aid-value[hidden]{display:none!important}.aid-value{box-sizing:border-box;min-height:34px;padding:8px 14px;white-space:nowrap;font-variant-numeric:tabular-nums}.aid-value.given{font-weight:700}' +
+    '.aid-value[hidden],html.share .aid-value{display:none!important}.aid-value{box-sizing:border-box;min-height:34px;padding:8px 14px;white-space:nowrap;font-variant-numeric:tabular-nums}.aid-value.given{font-weight:700}' +
     '.aid-pill.aid-away,.aid-share.aid-away,.aid-value.aid-away{opacity:0;pointer-events:none;transform:translateY(10px)}' +
     'html.aid-open .aid-pill,body:has(dialog[open]) .aid-pill,body:has(.pop-back:not([hidden]):not(.hidden)) .aid-pill,' +
       'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-pill,' +
