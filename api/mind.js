@@ -83,8 +83,9 @@ export async function answer(method, b) {
   const line = await post({ block: pass.m, append: true, content: `${system.length + input.length} characters`, secret: sign(key, pass.m) });
   if (!line.ok) return say(503, { error: 'the count could not be kept, so nothing was asked' });
   const left = pass.holds - nth(line.slot); if (left < 0) return say(402, { error: 'this ticket has told its last turn', held: 1 });
-  const model = (b.size === 'large' && process.env.MIND_LARGE) || SMALL, quick = /haiku/.test(model);
-  const r = await ask(key, { model, max_tokens: quick ? max : max + 3000, system, messages: [{ role: 'user', content: input }], metadata: { user_id: pass.m }, output_config: { effort: 'low' }, ...(quick ? { thinking: { type: 'disabled' } } : {}), ...(b.stream ? { stream: true } : {}) }, 90000).catch(() => null);
+  // the calls that shape the world think first, which is most of what makes them good, and costs a few hundredths of a penny
+  const large = b.size === 'large', model = (large && process.env.MIND_LARGE) || SMALL, thinks = large || !/haiku/.test(model);
+  const r = await ask(key, { model, max_tokens: thinks ? max + 3000 : max, system, messages: [{ role: 'user', content: input }], metadata: { user_id: pass.m }, output_config: { effort: 'low' }, ...(thinks ? {} : { thinking: { type: 'disabled' } }), ...(b.stream ? { stream: true } : {}) }, 90000).catch(() => null);
   if (!r || !r.ok) return say(502, { error: `the AI answered ${r ? r.status : 'nothing'}`, left });
   return { status: 200, head: { 'X-Left': String(left), 'X-Model': model, 'Content-Type': r.headers.get('content-type') || 'application/json' }, from: r };
 }

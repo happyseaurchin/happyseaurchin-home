@@ -28,7 +28,7 @@ is('shut where the site has no key', [await get(), (await show('x')).status], [{
 process.env.VAULT_KEY_CLAUDE = 'not-a-key'; answers = 401; is('shut where the key does not answer, so nothing is sold on it', await get(), { open: false });
 process.env.VAULT_KEY_CLAUDE = 'not-a-key-2'; answers = 200; const sale = await get();
 is('open on the key the site already has, at the prices the law names', sale, { open: true, days: 90, machine: SHOP, sale: [{ pence: 500, turns: 1000 }, { pence: 100, turns: 150 }, { pence: 1000, turns: 2200 }] });
-is('and asked once in ten minutes whether it answers, not every time', [await get(), asked.length].length && asked.length, 2);
+await get(); is('and asked once in ten minutes whether it answers, not every time', asked.length, 2);
 is('a price with nothing beside it holds 200 a pound', [turnsOf('ticket: 30 days · £5, £1', 500), turnsOf(LINE, 700)], [1000, 1400]);
 line = ''; is('with no line in the law there is nothing to buy, and a ticket bought before still plays', await get(), { open: true }); line = LINE;
 
@@ -43,8 +43,10 @@ is('the word itself is written nowhere', JSON.stringify([posts, B]).includes(wor
 const n = asked.length, first = await ask(got.pass, { max: 99999 }), said = asked[n];
 is('Claude’s own answer, handed on, with what is left', [first.status, JSON.parse(first.from.body[0]).content[0].text, first.head['X-Left'], first.head['X-Model']], [200, 'SEEN a heron.', '598', 'claude-haiku-5-5']);
 is('clamped, on the house’s key, and marked for whom', [said.body.max_tokens, said.body.model, said.key, said.body.metadata.user_id.includes(who)], [2000, 'claude-haiku-5-5', 'not-a-key-2', true]);
-is('nothing too long', (await ask(got.pass, { input: 'x'.repeat(40001) })).status, 400); await ask(got.pass, { stream: true }); is('told as it is written where that is asked for', [asked[n].body.stream, asked[n + 1].body.stream], [undefined, true]);
-is('a pass that was altered', (await ask(got.pass.replace(/^./, 'x'))).status, 401); answers = 529; is('the AI does not answer: said, with what is left', [(await ask(got.pass)).status, (await ask(got.pass)).body.left], [502, 595]); answers = 200;
+const own = D.mind({ kind: 'key', house: 'Anthropic', pair: 'quick', key: 'theirs' }), k0 = asked.length; await own.ask({ system: 's', input: 'i', size: 'small', max: 700 }); await own.ask({ system: 's', input: 'i', size: 'large', max: 1100 }); await answer('POST', { pass: got.pass, system: 's', input: 'i', size: 'large', max: 1100 });
+is('what shapes the world thinks first, on a player’s own key and on a ticket alike; the rest answers at once', asked.slice(k0).map((x) => [x.key, x.body.max_tokens, (x.body.thinking || {}).type]), [['theirs', 700, 'disabled'], ['theirs', 4100, undefined], ['not-a-key-2', 4100, undefined]]);
+is('nothing too long', (await ask(got.pass, { input: 'x'.repeat(40001) })).status, 400); await ask(got.pass, { stream: true }); is('told as it is written where that is asked for', [asked[n].body.stream, asked[asked.length - 1].body.stream], [undefined, true]);
+is('a pass that was altered', (await ask(got.pass.replace(/^./, 'x'))).status, 401); answers = 529; is('the AI does not answer: said, with what is left', [(await ask(got.pass)).status, (await ask(got.pass)).body.left], [502, 594]); answers = 200;
 beachUp = false; const before = asked.length; is('no count, no call', [(await ask(got.pass)).status, asked.length], [503, before]); beachUp = true;
 
 // ── told out, and more bought ──

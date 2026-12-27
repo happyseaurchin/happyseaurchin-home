@@ -173,7 +173,7 @@
         const m = /^([CSTBD])\s*([+\-−–]?)\s*(\d+)\s*(.*)$/i.exec(c);
         if (!m) return;
         const k = m[1].toUpperCase(), v = Math.min(+m[3], 99);
-        if (k === 'D') { w.D = v; w.asks = m[4]; } else forces.push({ k, v: /[-−–]/.test(m[2]) ? -v : v, why: m[4] });
+        if (k === 'D') { w.D = v; w.asks = m[4]; } else if (v) forces.push({ k, v: /[-−–]/.test(m[2]) ? -v : v, why: m[4] });
       });
       w.E = forces.reduce((s, x) => s + x.v, 0) - w.D;
       out[who] = w;
@@ -182,6 +182,8 @@
   }
   const signed = (n) => (n > 0 ? '+' + n : n < 0 ? '−' + -n : '0');
 
+  /** A mind with nothing to say under a key sometimes says so. */
+  const nil = (t) => /^\W*(none|nothing|n\/a)?\W*$/i.test(t);
   /** A reply in keyed lines (SEEN …, TO Ann …), each key's text running to the next key. */
   function keyed(text, keys) {
     const out = [], re = new RegExp(`^[\\s*#>_-]*(${keys.join('|')})\\b[\\s*:_-]*(.*)$`);
@@ -189,12 +191,18 @@
       const m = re.exec(l);
       if (m) out.push({ k: m[1], v: m[2] }); else if (out.length && l.trim()) out[out.length - 1].v += '\n' + l.trim();
     });
-    return out.map((x) => ({ k: x.k, v: x.v.replace(/^\s*[-•·*]\s+/gm, '').trim() }));
+    return out.map((x) => ({ k: x.k, v: x.v.replace(/^\s*[-•·*]\s+/gm, '').trim() })).filter((x) => !nil(x.v));
+  }
+  /** A moment is only what is new in it: where a mind has staged the last ones over again, those lines go. One such line is left, since
+   *  somebody may well do the same thing twice. */
+  function fresh(notes, before) {
+    const was = before.join('\n').split('\n').map((l) => new Set(flat(l).split(' '))), l = notes.split('\n'), old = l.filter((x) => { const w = flat(x).split(' '); return w.length > 3 && was.some((s) => w.filter((y) => s.has(y)).length >= w.length * .85); });
+    return old.length > 1 && old.length < l.length ? l.filter((x) => !old.includes(x)).join('\n') : notes;
   }
   /** `Ann Whit · the rest` → the name among those given, and the rest. */
   function named(v, names) {
     const t = v.replace(/^[<*]+/, ''), who = [...names].sort((a, b) => b.length - a.length).find((n) => t.toLowerCase().startsWith(n.toLowerCase()));
-    return who ? { who, rest: t.slice(who.length).replace(/^[\s>*:·—–,-]+/, '').trim() } : null;
+    const rest = who ? t.slice(who.length).replace(/^[\s>*:·—–,-]+/, '').trim() : ''; return who ? { who, rest: nil(rest) ? '' : rest } : null;
   }
   const quotes = (t) => [...String(t).matchAll(/[“"]([^“”"]{6,}?)[”"]/g)].map((m) => m[1]);
   const flat = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -347,7 +355,7 @@
     function person(s, name, how) {
       const L = (k, v) => (v ? `${k}: ${v}` : ''), look = face(at(s, '3')) || face(s);
       if (how === 'out') return `${name} — ${face(s)}\n  ${[L('looks', look), L('can', face(at(s, '1'))), L('carries', carried(s).map(what).join('; ') || 'nothing'), L('hurt', hurtOf(s))].filter(Boolean).join('\n  ')}`;
-      return [face(s), L('What you can do', face(at(s, '1'))), L('What you want', face(at(s, '2'))), L('How you look', look), L('What you carry', carried(s).join('; ') || 'nothing'), L('How you are', hurtOf(s) || 'unhurt'), L('What you know', face(at(s, '6')))].filter(Boolean).join('\n');
+      return [`${name} — ${face(s)}`, L('What you can do', face(at(s, '1'))), L('What you want', face(at(s, '2'))), L('How you look', look), L('What you carry', carried(s).join('; ') || 'nothing'), L('How you are', hurtOf(s) || 'unhurt'), L('What you know', face(at(s, '6')))].filter(Boolean).join('\n');
     }
     /** What a sheet says is carried, thing by thing; where nothing was ever written, what anybody has on them. */
     const usual = () => kit(face(at(law, '24')).replace(/^[^:]*:\s*/, '')).list.map((x) => x + ' — from the start');
@@ -408,6 +416,7 @@
       spindle: async (c) => (await chain(c.ground)).slice(0, -1).map((x) => x.face).filter(Boolean).join('\n'),
       ground: async (c) => ((await chain(c.ground)).pop() || {}).face || '',
       beside: async (c) => (await ways(c.ground)).slice(0, 14).map((w) => w.name).join('; '),
+      lines: async (c) => { const S = await surface(c.ground), out = []; if (S) (function go(n, p) { const k = kept(n)[0]; if (face(n)) out.push(`${p || 0} | ${plain(face(n))}${k ? ' | ' + k : ''}`); if (isNode(n)) DIGITS.forEach((d) => { if (n[d] !== undefined) go(n[d], p + d); }); })(S.b, ''); return out.join('\n'); },
       coming: (c) => c.coming || 'a stranger on foot',
       asked: (c) => c.asked || '', before: (c) => c.before || '', nine: (c) => (c.nine || []).join('\n\n'),
       stretch: (c) => c.stretch || '', form: (c) => c.form || '',
@@ -481,7 +490,7 @@
         const lost = players.flatMap((l) => quotes(l.text)).find((q) => !flat(t).includes(flat(q).slice(0, 40)));
         return lost ? `it left out what was said: “${lost}”` : '';
       });
-      const told = keyed(text, KEYS), one = (k) => told.filter((x) => x.k === k), seenText = one('SEEN').map((x) => x.v).join('\n') || text;
+      const told = keyed(text, KEYS), one = (k) => told.filter((x) => x.k === k), seenText = fresh(one('SEEN').map((x) => x.v).join('\n') || text, past.now.slice(-3).map((x) => face(x.e)));
       const when = (one('WHEN')[0] || { v: '' }).v.toLowerCase().match(/minute|beat|part|day|week/), t = clock().step(t0, RUNG[when ? when[0] : 'breath']);
       const people = {};
       names.slice(0, 9).forEach((n, i) => {
@@ -775,6 +784,17 @@
       forget(block); return r;
     }
 
+    /** A place written by talking: what somebody wants here, made into lines by their mind and written by their own hand, line by line. */
+    async function scribe(place, says, hand) {
+      const w = place.split('-')[0], S = await surface(w); if (!may((hand || me).name)) return REFUSED; if (!S) return { ok: false, error: 'nobody has written this ground yet' };
+      const rows = (t) => String(t).split('\n').map((l) => /^[\s*`]*(\d{1,9})\s*\|\s*([^|]+?)\s*(?:\|\s*(.*?)\s*)?$/.exec(l)).filter(Boolean).map((m) => ({ path: m[1].replace(/0+$/, ''), seen: m[2], keeps: m[3] || undefined })).filter((x) => x.path.length <= S.f + 1 && !x.path.includes('0'));   // a room, or a thing in it
+      const text = await ask('25', { ground: w, place, t: me.t || start(), asked: says }, (t) => (rows(t).length ? '' : 'no line of it began with an address and a bar')), done = [];
+      for (const x of rows(text)) { const r = await writeLine(w, x.path, x.seen, x.keeps, hand); if (!r.ok) return { ...r, done }; done.push(x); }
+      return { ok: true, done };
+    }
+    /** What hands have written over the world's own ground here, read afresh: a print of it, by which a page knows that it has changed. */
+    const written = async (w) => JSON.stringify(await Promise.all((writers() || [w]).map((x) => get(home, 'ground:' + x, 3000))));
+
     // ── who is looking on ──
     /** A watcher keeps one line where they watch, no faster the more of them there are; answers when it wants keeping again. */
     async function eye(place, id, name, gone) {
@@ -811,7 +831,7 @@
 
     return {
       me, home, law: () => law, setLaw: (l) => { law = l; }, get, forget, chain, ways, doors, surface, hours, hourWord, record, lines, stands, wider, living, lights, mark, seat, roomOf, frame, ask,
-      say, unsay, stage, weave, keep, carried, hurtOf, lying, hear: hearEntry, tell, wonder, enter, look, carve, make, outfit, callOf, roles, be, show, pay, happen, write: writeLine, writers, may, pen, eye, eyes, keepTale, tale, tales, dropTale, start, clock,
+      say, unsay, stage, weave, keep, carried, hurtOf, lying, hear: hearEntry, tell, wonder, enter, look, carve, make, outfit, callOf, roles, be, show, pay, happen, write: writeLine, scribe, written, writers, may, pen, eye, eyes, keepTale, tale, tales, dropTale, start, clock,
       dial: (addr, word, dflt) => number(addr, word, dflt),
       all: async (block) => entries(await get(home, block, 0)),
     };

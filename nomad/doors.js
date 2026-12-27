@@ -68,9 +68,9 @@
     const ways = {
       async key(f, on) {
         if ((c.house || 'Anthropic') === 'Anthropic') {
-          const model = (c.models || PAIRS[c.pair] || PAIRS.quick)[f.size] || PAIRS.quick.small, quick = /haiku/.test(model);
-          // a quick model answers without thinking first; a larger one always thinks, so it is given room for that beside its answer
-          const body = { model, max_tokens: quick ? f.max : f.max + 3000, system: f.system, messages: [{ role: 'user', content: f.input }], output_config: { effort: 'low' }, ...(quick ? { thinking: { type: 'disabled' } } : {}), ...(on ? { stream: true } : {}) };
+          const model = (c.models || PAIRS[c.pair] || PAIRS.quick)[f.size] || PAIRS.quick.small, thinks = f.size === 'large' || !/haiku/.test(model);
+          // the calls that shape the world think first, and are given room for that beside their answer; a quick model answers the rest at once
+          const body = { model, max_tokens: thinks ? f.max + 3000 : f.max, system: f.system, messages: [{ role: 'user', content: f.input }], output_config: { effort: 'low' }, ...(thinks ? {} : { thinking: { type: 'disabled' } }), ...(on ? { stream: true } : {}) };
           const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': c.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'content-type': 'application/json' }, body: JSON.stringify(body) });
           if (!r.ok) throw await said(r, 'Claude');
           return heard(r, model, on);
