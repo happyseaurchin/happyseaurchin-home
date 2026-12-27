@@ -4074,7 +4074,7 @@
   var NEVER = 'h1, h2, h3, h4, h5, h6, [data-part="title"], [data-dec], label, table, nav, dialog, [role="dialog"], ' +
     '[aria-live]:not(ul):not(ol):not(dl), form, [data-words-keep], [data-few-only], [data-fold], [data-build-part], #create-your-own, ' +
     '[class^="aid-"], [class*=" aid-"], [id^="aid-"], [id^="dd-"], .dd, .bld-dlg, .pass-wall, .site-hand, .site-live, ' +
-    '.sb-in, .sb-hint, .cards-pop, .stickyhead, .theme-toggle, .wf-more';
+    '.sb-in, .sb-hint, .cards-pop, .stickyhead, .theme-toggle, .wf-more, .sv, .sv-pop';
   var st = document.createElement('style');
   st.textContent = 'html[data-words="few"] [data-wf]:not([data-wf-open]):not([data-wf-host]){display:none!important}' +
     '.wf-more{display:none}' +
@@ -4690,6 +4690,8 @@
  * page: how to add the beach to one's AI, a first message written for this page and
  * the place the reader has reached, and /connect for the rest.
  *
+ * Beside it stand Share, Value (VALUE, below), Builder at its rung, the plex and, where no ◐ has them, the words.
+ *
  * The page says which family it is, as it already does: data-proposal, data-meeting
  * or data-schematic on its <html> (data-family for any other), or its address
  * (/proposal/<name>, /schematic/<name>, /met/<name>). A page with its own door
@@ -4746,16 +4748,16 @@
   };
 
   var CSS =
-    '.aid-pill,.aid-share{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:45;' +
+    '.aid-pill,.aid-share,.aid-value{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:45;' +
       'display:inline-flex;align-items:center;gap:7px;margin:0;padding:8px 14px 8px 11px;border-radius:999px;' +
       'border:1px solid rgba(91,63,207,.42);background:#fbfaf7;color:#3d2a96;' +
       'font:600 13px/1.1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;' +
       'box-shadow:0 4px 18px rgba(20,10,60,.18);cursor:pointer;-webkit-tap-highlight-color:transparent;' +
       'transition:opacity .2s ease,transform .2s ease}' +
-    '.aid-pill:hover{border-color:#5b3fcf}' +
-    '.aid-pill:focus-visible,.aid-share:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
-    'html[data-theme="dark"] .aid-pill{background:#201d29;color:#cdbfff;border-color:rgba(171,152,255,.5);box-shadow:0 4px 18px rgba(0,0,0,.45)}' +
-    'html[data-theme="dark"] .aid-pill:hover{border-color:#ab98ff}' +
+    '.aid-pill:hover,.aid-value:hover,.aid-value[aria-expanded="true"]{border-color:#5b3fcf}' +
+    '.aid-pill:focus-visible,.aid-share:focus-visible,.aid-value:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
+    'html[data-theme="dark"] .aid-pill,html[data-theme="dark"] .aid-value{background:#201d29;color:#cdbfff;border-color:rgba(171,152,255,.5);box-shadow:0 4px 18px rgba(0,0,0,.45)}' +
+    'html[data-theme="dark"] .aid-pill:hover,html[data-theme="dark"] .aid-value:hover,html[data-theme="dark"] .aid-value[aria-expanded="true"]{border-color:#ab98ff}' +
     /* Share, the door's neighbour: the same pill filled, the one act a reader is most likely to want */
     '.aid-share,.aid-share:visited{background:#5b3fcf;border-color:#5b3fcf;color:#fff;text-decoration:none}' +
     '.aid-share:hover{background:#4a30b8;border-color:#4a30b8;color:#fff}' +
@@ -4763,11 +4765,17 @@
     'html[data-theme="dark"] .aid-share:hover{background:#c3b5ff;border-color:#c3b5ff;color:#17121f}' +
     'html[data-theme="dark"] .aid-share:focus-visible{outline-color:#ab98ff}' +
     '.aid-pill svg,.aid-share svg{width:16px;height:16px;flex:none}' +
-    '.aid-pill.aid-away,.aid-share.aid-away{opacity:0;pointer-events:none;transform:translateY(10px)}' +
+    /* Value, Share's neighbour: no picture, since the number you gave stands in its place */
+    '.aid-value[hidden],html.share .aid-value{display:none!important}.aid-value{box-sizing:border-box;min-height:34px;padding:8px 14px;white-space:nowrap;font-variant-numeric:tabular-nums}.aid-value.given{font-weight:700}' +
+    '.aid-pill.aid-away,.aid-share.aid-away,.aid-value.aid-away{opacity:0;pointer-events:none;transform:translateY(10px)}' +
     'html.aid-open .aid-pill,body:has(dialog[open]) .aid-pill,body:has(.pop-back:not([hidden]):not(.hidden)) .aid-pill,' +
       'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-pill,' +
       'html.aid-open .aid-share,body:has(dialog[open]) .aid-share,body:has(.pop-back:not([hidden]):not(.hidden)) .aid-share,' +
-      'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-share{display:none}' +
+      'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-share,' +
+      'html.aid-open .aid-value,body:has(dialog[open]) .aid-value,body:has(.pop-back:not([hidden]):not(.hidden)) .aid-value,' +
+      'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-value{display:none}' +
+    /* a phone holds the whole row on one line: Share says its name without its picture, and every pill sits closer */
+    '@media (max-width:480px){.aid-share svg{display:none}.aid-pill{padding:8px 11px 8px 9px;gap:6px}.aid-share,.aid-value{box-sizing:border-box;min-height:34px;padding:8px 11px}.aid-plex{padding:8px 10px!important}}' +
     '.aid-passed{box-sizing:border-box;max-width:72rem;margin:22px auto;padding:14px 18px;border:1px solid rgba(91,63,207,.28);border-radius:14px;' +
       'font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:inherit;overflow-wrap:anywhere}' +
     '.aid-passed h3{margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.75}' +
@@ -4839,7 +4847,7 @@
       'font:600 13px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;white-space:nowrap;' +
       'vertical-align:middle;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .2s ease,color .2s ease}' +
     '.aid-wordstool:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
-    '@media print{.aid-pill,.aid-share,.aid-passed,.aid-plex,.aid-plexpop,.aid-words,.aid-wordstool{display:none}}';
+    '@media print{.aid-pill,.aid-share,.aid-value,.aid-passed,.aid-plex,.aid-plexpop,.aid-words,.aid-wordstool{display:none}}';
   var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M3.5 21h17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="14.6" cy="12.4" r="1.3" fill="currentColor"/></svg>';
 
   var styled = false;
@@ -4850,11 +4858,13 @@
     st.textContent = CSS;
     document.head.appendChild(st);
   }
-  /* a phone's keyboard: the corner's buttons step away while words are being typed */
+  /* a phone's keyboard: the corner's buttons step away while words are being typed, and come back a moment after. Coming
+     back at once they came up under the finger that had just left the box, and took the tap meant for the page's own button */
   function stepAway(els){
+    var back = 0;
     function typing(el){ return el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|range|color|file|reset)$/i.test(el.type)) || el.isContentEditable); }
-    document.addEventListener('focusin', function(e){ if (window.innerWidth < 700 && typing(e.target)) els.forEach(function(el){ el.classList.add('aid-away'); }); });
-    document.addEventListener('focusout', function(){ els.forEach(function(el){ el.classList.remove('aid-away'); }); });
+    document.addEventListener('focusin', function(e){ if (window.innerWidth < 700 && typing(e.target)) { clearTimeout(back); els.forEach(function(el){ el.classList.add('aid-away'); }); } });
+    document.addEventListener('focusout', function(){ clearTimeout(back); back = setTimeout(function(){ els.forEach(function(el){ el.classList.remove('aid-away'); }); }, 400); });
   }
   function pill(){
     if (document.querySelector('.aid-pill')) return;
@@ -4867,11 +4877,12 @@
     b.innerHTML = ICON + '<span>with your AI</span>';
     b.addEventListener('click', function(){ window.siteDoorOpen(b); });
     document.body.appendChild(b);
-    var s = sharePill(), g = window.siteBuilderPill ? window.siteBuilderPill() : null;   /* Builder, beside Share */
+    var s = sharePill(), v = valuePill();                                                /* Value, beside Share */
+    var g = window.siteBuilderPill ? window.siteBuilderPill() : null;                    /* Builder, after them */
     var pl = plexPill();                                                                 /* the plex bubble */
     var wd = wordsPill();                                                                /* the words, last */
-    keepClear(b, s, g, pl, wd);
-    stepAway([b, s, g, pl, wd].filter(Boolean));
+    keepClear(b, [s, v, g], pl, wd);
+    stepAway([b, s, v, g, pl, wd].filter(Boolean));
     if (s) passedOn();
   }
 
@@ -4913,6 +4924,59 @@
     body.appendChild(a);
     return a;
   }
+  /* VALUE, just right of Share (27 December 2026, lane corner.1; David: 'There should be a 1 to 10 evaluation … Evaluate
+   * page 0 to 10 … we have the share at the bottom as one of the buttons, but perhaps we need to have a value button at
+   * the bottom as well'; function:proposal 3.1). One number, 0 to 10, for what the page was worth to whoever reads it, said
+   * into their own mirror of the family at 9.8; the button says it back, '7/10', once it is given. value.js holds the row
+   * and its small window, fetched on the first tap and never before; a page with the row in its own words marks an element
+   * data-page-value (cuts.js sets one in the first cut of a page in parts). On every page that is a proposal's face, crafted
+   * or plain. Never at a members' door, on a schematic, a meeting or a family's walk, where the page will have no Share, or
+   * where the html or the body says data-page-value="off", from the first or once the page finds it out (a family that
+   * keeps time has no 9.8). */
+  var valueLoading = null;
+  function loadValue(){
+    if (window.siteValue) return Promise.resolve(window.siteValue);
+    if (!valueLoading) valueLoading = new Promise(function(ok, no){
+      var s = document.createElement('script');
+      s.src = '/value.js'; s.async = true;
+      s.onload = function(){ window.siteValue ? ok(window.siteValue) : no(new Error('the value row did not load')); };
+      s.onerror = function(){ valueLoading = null; no(new Error('the value row did not load')); };
+      document.head.appendChild(s);
+    });
+    return valueLoading;
+  }
+  function valuePill(){
+    var h = document.documentElement, body = document.body, f = familyOf();
+    /* a page that will have no Share has asked for a bare corner (a film, a game), so it has no Value either */
+    function off(){ return [h, body].some(function(e){ return e.getAttribute('data-page-value') === 'off' || e.getAttribute('data-share') === 'off'; }); }
+    if (!f || f.kind || /^\/walk\//.test(location.pathname) || document.querySelector('.aid-value') || h.hasAttribute('data-door') || off()) return null;
+    if (document.querySelector('[data-page-value]')) loadValue().then(null, function(){});   /* the page has a row of its own */
+    style();
+    var a = document.createElement('button');
+    a.type = 'button';
+    a.className = 'aid-value';
+    a.setAttribute('aria-haspopup', 'dialog');
+    a.setAttribute('aria-expanded', 'false');
+    /* what this device last gave here, under the name it signs with (value.js keeps it), so the button says it at once */
+    function show(){
+      var n = '', m = null;
+      try { m = /^(.+) ([\d.]+)$/.exec(localStorage.getItem('site:value:' + f.name) || ''); if (m && m[1] === (window.cleanHandle ? window.cleanHandle(localStorage.getItem('render:who')) : localStorage.getItem('render:who'))) n = m[2]; } catch(e){}
+      a.textContent = n ? n + '/10' : 'Value';
+      a.classList.toggle('given', !!n);
+      a.setAttribute('aria-label', n ? 'You gave this page ' + n + ' out of 10. Open to change it' : 'Value this page: what was it worth to you, from 0 to 10?');
+      a.title = n ? 'You gave this page ' + n + ' out of 10' : 'What was this page worth to you, 0 to 10?';
+    }
+    a.addEventListener('click', function(){
+      loadValue().then(function(v){ v.toggle(a); }, function(){ a.textContent = 'Not now'; setTimeout(show, 1800); });
+    });
+    window.addEventListener('site:value', show);
+    window.addEventListener('storage', function(e){ if (e.key === 'render:who' || e.key === 'site:value:' + f.name) show(); });
+    if (window.MutationObserver) new MutationObserver(function(){ a.hidden = off(); window.dispatchEvent(new CustomEvent('site:builder')); }).observe(h, { attributes: true, attributeFilter: ['data-page-value'] });
+    show();
+    body.appendChild(a);
+    return a;
+  }
+
   /* THE PLEX BUBBLE, last in the corner row (plex-framework 8.11; David, 6 December 2026: 'the plex bubble at every
    * page's foot … looks as if it is the right thing to build', then 'the button should say Plex 0, not just a zero/digit.
    * And it should produce a pop-up and brief explanation and options to move to eg Plex proposal or ticket or settings,
@@ -5232,7 +5296,7 @@
     var pl = plexPill();
     if (!pl) return;
     var wd = wordsPill();
-    keepClear(pl, null, null, null, wd);
+    keepClear(pl, null, null, wd);
     stepAway([pl, wd].filter(Boolean));
   }
 
@@ -5307,11 +5371,12 @@
     }).catch(function(){});
   }
   function shareAlone(build){
-    var s = sharePill(), g = build && familyOf() && window.siteBuilderPill ? window.siteBuilderPill() : null;
-    if (!s && !g) return;
+    var s = sharePill(), v = build ? valuePill() : null, g = build && familyOf() && window.siteBuilderPill ? window.siteBuilderPill() : null;
+    var row = [s, v, g].filter(Boolean);
+    if (!row.length) return;
     var pl = plexPill(), wd = wordsPill();
-    keepClear(s || g, s ? g : null, null, pl, wd);
-    stepAway([s, g, pl, wd].filter(Boolean));
+    keepClear(row[0], row.slice(1), pl, wd);
+    stepAway(row.concat(pl, wd).filter(Boolean));
     if (build) passedOn();
   }
 
@@ -5326,11 +5391,12 @@
     var t = parseFloat(cs.top), bt = parseFloat(cs.bottom), l = parseFloat(cs.left);
     return (!isNaN(t) && Math.abs(r.top - t) < 2) || (!isNaN(bt) && Math.abs(window.innerHeight - r.bottom - bt) < 2) || (!isNaN(l) && Math.abs(r.left - l) < 2);
   }
-  /* b keeps clear; f, where there is one (Share beside the door), stands just right of b wherever b goes, so the two
-   * read as one pair and neither ever counts the other as a neighbour to step away from */
-  function keepClear(b, f, g, p, w){
+  /* b keeps clear; mid, the pills after it (Share, Value and Builder beside the door), stand just right of b in their order
+   * wherever b goes, so they read as one row and none ever counts another as a neighbour to step away from */
+  function keepClear(b, mid, p, w){
     var held = [], ticking = false;
-    function ours(el){ return el === b || b.contains(el) || (f && (el === f || f.contains(el))) || (g && (el === g || g.contains(el))) || (p && (el === p || p.contains(el))) || (w && (el === w || w.contains(el))) || (el.closest && el.closest('.aid-back')); }
+    mid = (mid || []).filter(Boolean);
+    function ours(el){ return [b, p, w].concat(mid).some(function(x){ return x && (el === x || x.contains(el)); }) || (el.closest && el.closest('.aid-back, .sv-pop')); }
     function scan(){
       held = [];
       var all = document.body.getElementsByTagName('*');
@@ -5343,19 +5409,21 @@
       place();
     }
     function follow(){
-      if (!f && !g && !p && !w) return;
+      if (!mid.length && !p && !w) return;
       var r = b.getBoundingClientRect();
-      if (!r.width) return;                                   /* b hidden (a sheet open): f, g and p are hidden with it */
-      var x = r.right, y = Math.round(window.innerHeight - r.bottom) + 'px';
-      if (f && !f.hidden){ f.style.left = Math.round(x + 8) + 'px'; f.style.bottom = y; x = f.getBoundingClientRect().right || x + 8; }   /* Share, or Builder beside a page's own door */
-      if (g && !g.hidden){ g.style.left = Math.round(x + 8) + 'px'; g.style.bottom = y; x = g.getBoundingClientRect().right || x + 8; }   /* Builder, where it stands at this rung */
+      if (!r.width) return;                                   /* b hidden (a sheet open): the rest are hidden with it */
+      var x = r.right, y = Math.round(window.innerHeight - r.bottom) + 'px', gap = window.innerWidth <= 480 ? 5 : 8;
+      mid.forEach(function(m){   /* Share, Value, and Builder where it stands at this rung */
+        if (m.hidden) return;
+        m.style.left = Math.round(x + gap) + 'px'; m.style.bottom = y; x = m.getBoundingClientRect().right || x + gap;
+      });
       if (p){   /* the plex bubble, last in the row, its middle on the row's; above the first button where the row has no room */
         var pw = p.offsetWidth || 32, ph = p.offsetHeight || 32;
-        if (x + 8 + pw <= window.innerWidth - 10){ p.style.left = Math.round(x + 8) + 'px'; p.style.bottom = Math.round(window.innerHeight - r.bottom + (r.height - ph) / 2) + 'px'; }
+        if (x + gap + pw <= window.innerWidth - 10){ p.style.left = Math.round(x + gap) + 'px'; p.style.bottom = Math.round(window.innerHeight - r.bottom + (r.height - ph) / 2) + 'px'; }
         else { p.style.left = Math.round(r.left) + 'px'; p.style.bottom = Math.round(window.innerHeight - r.top + 8) + 'px'; }
       }
       if (w){   /* the words, last: beside the row's last where there is room, said short ('words') where only that fits, else above the row */
-        var last = p || (g && !g.hidden && g) || (f && !f.hidden && f) || b, lr = last.getBoundingClientRect();
+        var last = p || mid.filter(function(m){ return !m.hidden; }).pop() || b, lr = last.getBoundingClientRect();
         var room = function(){ return lr.width && lr.right + 6 + (w.offsetWidth || 96) <= window.innerWidth - 8; };
         if (w._short){ w._short = false; if (w._show) w._show(); }
         if (!room() && w._show){ w._short = true; w._show(); if (!room()){ w._short = false; w._show(); } }
@@ -5386,9 +5454,10 @@
     function soon(){ if (!ticking){ ticking = true; window.requestAnimationFrame(place); } }
     window.addEventListener('scroll', soon, { passive: true });
     window.addEventListener('resize', function(){ setTimeout(scan, 150); });
-    if (f || g) window.addEventListener('site:builder', soon);   /* Builder comes and goes with the rung: the row closes up */
-    /* a sheet closing shows b again where it stood: f takes its place beside it as soon as it does */
-    if (f || g || p || w) document.addEventListener('click', function(){ setTimeout(soon, 50); }, true);
+    if (mid.length) window.addEventListener('site:builder', soon);   /* Builder comes and goes with the rung: the row closes up */
+    if (mid.length) window.addEventListener('site:value', function(){ setTimeout(soon, 0); });   /* '7/10' is narrower than 'Value' */
+    /* a sheet closing shows b again where it stood: the rest take their places beside it as soon as it does */
+    if (mid.length || p || w) document.addEventListener('click', function(){ setTimeout(soon, 50); }, true);
     place();
     setTimeout(scan, 300); setTimeout(scan, 1500); setTimeout(scan, 4000);
     /* the words' pill, shown once the words are placed, takes its place in the row then */
