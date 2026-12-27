@@ -6,7 +6,7 @@
  *                       claude   a Claude artifact's own viewer, on their own subscription (claude.use('sample'))
  *                       key      the player's own key: Anthropic, or any address that speaks the OpenAI shape
  *                                (OpenAI, Google, xAI, OpenRouter, Groq, Ollama on your own machine)
- *                       ticket   the house's key inside a ticket's price (/api/mind), once the house has switched it on
+ *                       ticket   the AI that comes with a ticket, asked at /api/mind on a key of the site's own
  *                       hand     any AI app at all: the call is shown to copy, and its answer pasted back
  *                       none     the two dice alone (Nomad plex 0)
  *   people(on)        the others here, phone to phone, through the beach's room plug (button/room.js)
@@ -56,25 +56,24 @@
     const said = async (r, who) => { const t = await r.text().catch(() => ''); let m = ''; try { const d = JSON.parse(t); m = (d.error && (d.error.message || d.error)) || ''; } catch (e) { /* not JSON */ } return new Error(`${who} answered ${r.status}${m ? ': ' + String(m).slice(0, 160) : ''}`); };
     /** A reply read as it is written: each data line handed on whole. */
     const stream = async (r, each) => { const rd = r.body.getReader(), td = new TextDecoder(); let buf = ''; for (;;) { const { done, value } = await rd.read(); if (done) return; buf += td.decode(value, { stream: true }); for (let i; (i = buf.indexOf('\n')) >= 0; buf = buf.slice(i + 1)) { const l = buf.slice(0, i).trim(); if (l.startsWith('data:') && l.slice(5).trim() !== '[DONE]') { let d = null; try { d = JSON.parse(l.slice(5)); } catch (e) { /* half a line */ } if (d) each(d); } } } };
+    /** Claude's answer, whole or as it is written: the same whether it was asked on the player's own key or on their ticket. */
+    const heard = async (r, model, on) => {
+      let text = '', stop = '', i = 0, o = 0, fault = ''; const sum = (u) => (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+      if (on) await stream(r, (d) => { if (d.type === 'message_start') i = sum((d.message && d.message.usage) || {}); if (d.delta && d.delta.type === 'text_delta') on(text += d.delta.text); if (d.type === 'message_delta') { stop = d.delta.stop_reason; o = (d.usage || {}).output_tokens; } if (d.type === 'error') fault = (d.error || {}).message || 'an error'; });
+      else { const d = await r.json(); i = sum(d.usage || {}); o = (d.usage || {}).output_tokens; stop = d.stop_reason; text = (d.content || []).filter((x) => x.type === 'text').map((x) => x.text).join(''); }
+      count(model, i, o);
+      if (fault || stop === 'refusal') throw new Error(fault ? 'Claude stopped: ' + fault : 'Claude would not write this moment');
+      return text;
+    };
     const ways = {
       async key(f, on) {
         if ((c.house || 'Anthropic') === 'Anthropic') {
-          const model = (c.models || PAIRS[c.pair] || PAIRS.quick)[f.size] || PAIRS.quick.small, quick = /haiku/.test(model);
-          // a quick model answers without thinking first; a larger one always thinks, so it is given room for that beside its answer
-          const body = { model, max_tokens: quick ? f.max : f.max + 3000, system: f.system, messages: [{ role: 'user', content: f.input }], output_config: { effort: 'low' }, ...(quick ? { thinking: { type: 'disabled' } } : {}), ...(on ? { stream: true } : {}) };
+          const model = (c.models || PAIRS[c.pair] || PAIRS.quick)[f.size] || PAIRS.quick.small, thinks = f.size === 'large' || !/haiku/.test(model);
+          // the calls that shape the world think first, and are given room for that beside their answer; a quick model answers the rest at once
+          const body = { model, max_tokens: thinks ? f.max + 3000 : f.max, system: f.system, messages: [{ role: 'user', content: f.input }], output_config: { effort: 'low' }, ...(thinks ? {} : { thinking: { type: 'disabled' } }), ...(on ? { stream: true } : {}) };
           const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': c.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'content-type': 'application/json' }, body: JSON.stringify(body) });
           if (!r.ok) throw await said(r, 'Claude');
-          if (on) {
-            let text = '', stop = '', i = 0, o = 0, fault = '';
-            await stream(r, (d) => { const u = (d.message && d.message.usage) || {}; if (d.type === 'message_start') i = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); if (d.delta && d.delta.type === 'text_delta') on(text += d.delta.text); if (d.type === 'message_delta') { stop = d.delta.stop_reason; o = (d.usage || {}).output_tokens; } if (d.type === 'error') fault = (d.error || {}).message || 'an error'; });
-            count(model, i, o);
-            if (fault || stop === 'refusal') throw new Error(fault ? 'Claude stopped: ' + fault : 'Claude would not write this moment');
-            return text;
-          }
-          const d = await r.json(), u = d.usage || {};
-          count(model, (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0), u.output_tokens);
-          if (d.stop_reason === 'refusal') throw new Error('Claude would not write this moment');
-          return (d.content || []).filter((x) => x.type === 'text').map((x) => x.text).join('');
+          return heard(r, model, on);
         }
         const base = (HOUSES[c.house] || c.base || '').replace(/\/+$/, ''), model = (c.models || {})[f.size] || (c.models || {}).large || (c.models || {}).small;
         const r = await fetch(base + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(c.key ? { Authorization: 'Bearer ' + c.key } : {}) }, body: JSON.stringify({ model, messages: [{ role: 'system', content: f.system }, { role: 'user', content: f.input }], [/api\.openai\.com/.test(base) ? 'max_completion_tokens' : 'max_tokens']: f.max + 2000, ...(on ? { stream: true } : {}) }) });
@@ -84,11 +83,11 @@
         count(model, u.prompt_tokens, u.completion_tokens);
         return ((d.choices || [])[0] || { message: {} }).message.content || '';
       },
-      async ticket(f) {
-        const r = await fetch((c.at || '/api/mind'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pass: c.pass, system: f.system, input: f.input, size: f.size, max: f.max }) });
-        if (!r.ok) throw await said(r, 'The house');
-        const d = await r.json(); count(d.model, (d.usage || {}).in, (d.usage || {}).out); spent.left = d.left;
-        return d.text;
+      async ticket(f, on) {
+        const r = await house({ pass: c.pass, system: f.system, input: f.input, size: f.size, max: f.max, ...(on ? { stream: true } : {}) }), left = r.headers.get('x-left');
+        if (left !== null) spent.left = +left;
+        if (!r.ok) throw Object.assign(await said(r, 'The house'), { status: r.status });
+        return heard(r, r.headers.get('x-model') || '', on);
       },
       async claude(f) {
         const sample = await root.claude.use('sample');
@@ -107,6 +106,24 @@
     if (!r.ok) throw new Error(`${c.house || 'It'} answered ${r.status}`);
     return ((await r.json()).data || []).map((m) => m.id.replace(/^models\//, '')).sort();
   }
+
+  // ── a ticket ─────────────────────────────────────────────────────────────
+  /** The AI, paid for. A ticket is held by a word this device makes and shows to nobody but its owner; beside the payment stands only a
+   *  print of it, so the open ledger names nobody. Whoever has the word has the ticket: it can go to another device, or to a friend. */
+  const house = (b) => fetch('/api/mind', b ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) } : { cache: 'no-store' });
+  const tickets = {
+    /** Whether the house has an AI to sell, at what prices, and how many turns each holds. */
+    sold: () => house().then((r) => r.json()).then((d) => ({ open: !!d.open, sale: d.sale || [], days: d.days, machine: d.machine })).catch(() => ({ open: false, sale: [] })),
+    make: () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+    /** The word shown to the house: { pass, left, until }, or { held } where nothing is left on it or nothing has come through. */
+    show: async (word) => { const r = await house({ word }), d = await r.json().catch(() => ({})); return { ...d, status: r.status }; },
+    /** Straight to the card page, and back here once it is paid. */
+    async buy(machine, word, pence, back) {
+      const who = 'nomad-' + (await print('nomad', word)).slice(0, 20), f = document.createElement('form'); f.method = 'post'; f.action = machine;
+      for (const [n, v] of Object.entries({ buyer_agent_id: who, for: 'nomad', from: who, amount: pence, back })) { const i = document.createElement('input'); i.type = 'hidden'; i.name = n; i.value = v; f.append(i); }
+      document.body.append(f); f.submit();
+    },
+  };
 
   // ── the people here now ──────────────────────────────────────────────────
   /** The room plug, one room a place: typing and lines go phone to phone, and the beach only introduces. Without the plug a
@@ -172,7 +189,7 @@
   const print = async (...x) => [...new Uint8Array(await root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(x.join('\n'))))].slice(0, 16).map((n) => n.toString(16).padStart(2, '0')).join('');
   const makeCode = () => `${WORDS[pick(WORDS.length)]}-${10 + pick(90)}`;
 
-  const API = { wire, mind, models, people, picture, keys, makeKey, makeCode, makeWord, makePass, print, PAIRS, HOUSES, PRICES };
+  const API = { wire, mind, models, tickets, people, picture, keys, makeKey, makeCode, makeWord, makePass, print, PAIRS, HOUSES, PRICES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.NomadDoors = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
