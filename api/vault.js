@@ -85,7 +85,8 @@ export default async function handler(req, res) {
   // ── claude proxy ──
   if (service === 'claude') {
     const cookies = parseCookies(req);
-    const apiKey = process.env.VAULT_KEY_CLAUDE || cookies.hsu_claude;
+    // the caller's own key alone, the one this browser saved here; the site's own is never spent for whoever asks
+    const apiKey = cookies.hsu_claude;
     if (!apiKey) return res.status(401).json({ error: 'No API key. Save one via the vault first.' });
 
     const isStream = body.stream === true;

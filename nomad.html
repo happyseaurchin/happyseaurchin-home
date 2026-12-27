@@ -98,6 +98,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   /** An invitation carries, after its #, a word nobody could guess: it goes to no server, and only those who came by it are lent an AI. */
   const homeOf = (c) => `${BEACH}/w/nomad${c ? '-' + c : ''}`, passOf = (c) => dev.get('pass:' + c) || '', linkOf = (c) => { const u = new URLSearchParams(LOCAL ? ['beach', 'room'].filter((k) => Q.get(k)).map((k) => [k, Q.get(k)]) : []); if (c) u.set('t', c); return `${location.origin}${location.pathname}${`${u}` ? '?' + u : ''}${c && passOf(c) ? '#k=' + passOf(c) : ''}`; };
   const came = /^#k=([a-z0-9-]{8,60})$/.exec(location.hash); if (code && came) dev.set('pass:' + code, came[1]);
+  const given = (/^#ticket=([A-Za-z0-9_-]{40,64})$/.exec(location.hash) || [])[1], paid = Q.get('ticket') === 'paid'; if (given || paid) history.replaceState(null, '', linkOf(code));
   const S = { name: '', at: '', lines: [], typing: {}, heard: 0, wove: 0, busy: '', peer: null, push: false, due: 0, hold: 0, failed: 0, pick: null, sheet: '', seed: 1, eyes: [], over: {}, base: null, hand: null };
   // Inside a Claude artifact the world comes with the page, the table is the artifact's own, and the mind is the viewer's Claude (nomad/claude.js).
   const IN = window.NomadClaude && document.getElementById('world') ? JSON.parse(document.getElementById('world').textContent) : null;
@@ -170,17 +171,15 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   async function setMind(c, key) { M = mindOf(c, key); dev.set('mind', c); invites(); if (key !== undefined) await D.keys.set('mind', key); hello(); }
   async function chooseMind() {
     if (IN) return setMind({ kind: 'claude' });
-    const house = await fetch('/api/mind').then((r) => r.json()).catch(() => ({}));   // the house's own, only where it has been switched on
-    const how = await pick(`Who speaks for the world? ${code ? 'One AI is enough for a whole table: whoever brings one lends it to the rest.' : 'Everyone brings their own.'} It plays the people, the weather and the doors, and tells you what you see.`, [
-      ['claude', 'My own Claude key', 'about a tenth of a penny a moment'], ['other', 'Another AI’s key', 'OpenAI, Google, xAI, or one on your own machine'],
-      ...(house.open ? [['ticket', 'My ticket', 'the house brings the mind']] : []),
-      ['hand', 'Any AI app, by hand', 'free: copy the words across, paste the answer back'], ['none', 'Nobody of mine', 'the two dice alone, or whoever else is at the table']]);
-    if (how === 'none' || how === 'hand') return setMind({ kind: how }, '');
-    if (how === 'ticket') return G.me.name ? punch() : setMind({ kind: 'ticket' }, '');
-    const c = { kind: 'key', house: 'Anthropic', pair: 'quick' };
-    if (how === 'other') { c.house = await pick('Whose?', Object.keys(D.HOUSES).map((h) => [h, h])); }
+    const h = await D.tickets.sold(), t = dev.get('ticket') && (await words()).length;
+    const how = await pick(`Nomad needs an AI, to speak for its people, its weather and its doors. ${code ? 'One is enough for the whole table: whoever brings it lends it to everyone who came by the link.' : 'How will you bring yours?'}`, [
+      ...(h.open && (t || h.sale.length) ? [['ticket', t ? 'My ticket' : 'A ticket', t ? `about ${many(remains())} turns left` : `the AI comes with it: ${h.sale.slice(0, 2).map((x) => `${pounds(x.pence)} for about ${many(x.turns)} turns`).join(', ')}`]] : []),
+      ['key', 'An AI key of my own', 'Claude, OpenAI, Google, xAI, or one on your own machine; playing here is free'], ['other', 'Some other way', 'any AI app by hand, or the two dice alone']]);
+    if (how === 'ticket') { if (!(await stamp()).pass) await shop(h); return; }
+    if (how === 'other') { const o = await pick('', [['hand', 'Any AI app, by hand', 'free: copy the words across, paste the answer back'], ['none', 'Nobody', 'the two dice alone, or whoever else is at the table'], ['back', 'Go back']], { quiet: true }); return o === 'back' ? chooseMind() : setMind({ kind: o }, ''); }
+    const c = { kind: 'key', house: await pick('Whose is it?', [['Anthropic', 'Claude', 'about a tenth of a penny a turn'], ...Object.keys(D.HOUSES).map((x) => [x, x])]) }; if (c.house === 'Anthropic') c.pair = 'quick';
     const key = /machine/.test(c.house) ? '' : await pick(`Paste the key. It is kept in this browser, and goes only to ${c.house}.`, [], { words: 'your key', secret: true });
-    if (how === 'other') {
+    if (c.house !== 'Anthropic') {
       const all = await D.models({ ...c, key }).catch((e) => { put('note', e.message); return []; }), like = all.filter((m) => !/embed|image|audio|tts|whisper|moderation|dall|video|realtime|transcribe/i.test(m)).slice(-40);
       const m = await pick('Which of its models?', like.map((x) => [x, x]), { words: 'the model’s name' }); c.models = { small: m, large: m };
     }
@@ -189,30 +188,40 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     return setMind(c, key);
   }
 
-  /** A ticket is held by a name, and only that name's own key can write in its passport: so the house gives a word, this writes
-   *  it there, and the house reads it back. The key itself goes nowhere but the beach. */
-  async function punch() {
-    const ask = (b) => fetch('/api/mind', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: G.me.name, home: homeOf(code), ...b }) }).then((r) => r.json()).catch(() => ({ error: 'The house did not answer' }));
-    const w = await ask({}); if (w.word) await wire.write(homeOf(code), { block: 'passport:' + G.me.name, spindle: '3.9', content: w.word, secret: G.me.key });
-    const r = w.word ? await ask({ word: w.word }) : w;
-    if (r.pass) return setMind({ kind: 'ticket', pass: r.pass }, '');
-    put('note', '', `${esc(up(r.error || 'The house did not answer'))}. ${r.door ? `<a class="do" href="${esc(r.door)}">Get one</a>, or play` : 'You can play'} on the two dice meanwhile, or bring another mind under your name.`); return setMind({ kind: 'none' }, '');
+  // ── a ticket: the AI, paid for ─────────────────────────────────────────────
+  /** A ticket is a word this device keeps (nomad/doors.js, tickets). It may keep several: one bought here, one a friend gave. */
+  const words = async () => (await D.keys.get('ticket')).split(' ').filter(Boolean), bring = async (w) => D.keys.set('ticket', [...new Set([...await words(), w])].slice(-9).join(' '));
+  const pounds = (p) => `£${(p / 100).toFixed(2).replace(/\.00$/, '')}`, many = (n) => n.toLocaleString('en-GB'), day = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  /** Turns left, for one player alone: a turn is four calls, and one more for each friend it is lent to. */
+  const remains = () => { const t = dev.get('ticket') || {}, now = M.kind === 'ticket' && M.spent.left !== undefined ? M.spent.left : t.left || 0; return Math.round(Math.max(0, now + (t.more || 0)) / 4); };
+  /** Shown to the house, which finds what has been paid for: a pass for the next twelve hours. */
+  async function stamp() {
+    let r = { status: 402, held: 0 };
+    for (const w of await words()) { r = await D.tickets.show(w).catch(() => ({ status: 0 })); if (r.pass) { dev.set('ticket', { left: r.left, more: r.more, until: r.until, held: r.held }); await setMind({ kind: 'ticket', pass: r.pass }, ''); M.spent.left = r.left; break; } if (r.status !== 402) break; }
+    return r;
   }
-
-  // ── the open world's ticket ────────────────────────────────────────────────
-  /** Asked only where Nomad's law on the beach says that a ticket opens the open world (function:nomad, 'ticket: … · opens open play'),
-   *  as the arcade's other games ask theirs (games/ticket.js); never at a table of your own, and never of those who only watch. */
-  const gate = () => (window.GameTicket ? Promise.resolve(window.GameTicket) : new Promise((ok) => { const r = document.createElement('script'); r.src = '/games/ticket.js'; r.onload = () => ok(window.GameTicket); r.onerror = () => ok(null); document.head.append(r); }));
-  const asked = async (name) => { const T = code || IN ? null : await gate(), c = T && await T.check({ game: 'nomad', name: name ? (T.holder ? T.holder(name) : name) : '' }).catch(() => null); return c && c.ok && c.gated && !c.held ? c : null; };
-  const costs = (c) => `£${(c.price / 100).toFixed(2).replace(/\.00$/, '')} for ${c.days} days`;
-  async function ticketed() {
-    for (let c; (c = await asked(G.me.name));) {
-      if (c.free && (await (await gate()).take({ game: 'nomad', name: (await gate()).holder(G.me.name) }).catch(() => ({}))).ok) return true;
-      put('note', '', `The open world asks a ticket: ${esc(costs(c))}, held by <b>${esc(G.me.name)}</b>. <a class="do" href="${esc(c.door)}" target="_blank" rel="noopener">Get it here</a>, then come back to this page.`);
-      if (await pick('', [['have', 'I have it now'], ['table', 'A table of our own instead', 'for you and your friends, and free']], { quiet: true }) === 'table') { ACT.table(); return false; }
-    }
-    return true;
+  async function shop(h) {
+    if (!h.sale.length) { put('note', 'There are no tickets to be had just now.'); return dev.get('mind') ? undefined : chooseMind(); }
+    const how = await pick(`The AI comes with a ticket, and each keeps for ${h.days} days. How long a game?`, [...h.sale.map((x) => [`${x.pence}`, pounds(x.pence), `about ${many(x.turns)} turns`]), ['have', 'I have a ticket already', 'on another device, or from a friend'], ['back', 'Not now']]);
+    if (how === 'back') return G.me.place ? undefined : chooseMind();
+    if (how === 'have') { const w = /([A-Za-z0-9_-]{40,64})\s*$/.exec(await pick('Open its link on this device, or paste it here.', [], { words: 'the ticket’s link', secret: true })); if (w) { await bring(w[1]); if ((await stamp()).pass) return; } put('note', 'There is nothing left on that ticket, or its link is not whole.'); return shop(h); }
+    const w = (await words())[0] || D.tickets.make(); await bring(w);
+    if (!(await words()).includes(w)) { put('note', 'This browser keeps nothing, so a ticket would be lost as soon as you closed it. Open Nomad in an ordinary window and try again.'); return chooseMind(); }
+    S.paying = true; dev.set('paying', (dev.get('ticket') || {}).held || 0); put('note', 'To the card page.');
+    const u = new URL(linkOf(code).split('#')[0]); u.searchParams.set('ticket', 'paid'); await D.tickets.buy(h.machine, w, +how, `${u}`); return new Promise(() => {});
   }
+  addEventListener('pageshow', (e) => { if (e.persisted && S.paying) location.reload(); });   // come back from the card page by the back button
+  /** Back from the card page. The ticket is written on the beach a moment after the payment, so it is looked for until it is there. */
+  async function landed() {
+    const n = put('note', 'Thank you. Your ticket is on its way.'), had = dev.get('paying') || 0; let r = {};
+    for (let i = 0; i < 45; i++) { r = await stamp(); if (r.pass && r.held > had) break; r = {}; await new Promise((ok) => setTimeout(ok, 2000)); }
+    dev.set('paying', null); if (!r.pass) { n.textContent = 'Your ticket has not come through yet. It can take a few minutes, and it is looked for again each time you come in.'; return dev.set('mind', { kind: 'ticket' }); }
+    n.innerHTML = `Your ticket is here: about <b>${many(remains())}</b> turns, to be used by ${day(r.until)}. This browser keeps it. <button class="do" data-do="ticketlink">Copy its link</button> to play on it somewhere else, and in case this browser forgets.`;
+  }
+  /** The last turn is told: the story stands, and says what would take it on. */
+  async function toldOut() { if (M.kind !== 'ticket') return; await setMind({ kind: 'none' }, ''); dev.set('mind', null); put('note', '', 'Your ticket has told its last turn. Everything you have done here stands. <button class="do" data-do="shop">Get another</button>, or <button class="do" data-do="mind">bring an AI of your own</button>.'); }
+  /** Said once, when it is nearly told out. */
+  const low = () => { if (M.kind === 'ticket' && !S.low && remains() <= 12) { S.low = true; put('note', '', `About ${remains()} turns are left on your ticket. <button class="do" data-do="shop">Get more</button>`); } };
 
   // ── one AI for a whole table ───────────────────────────────────────────────
   /** At a table of friends whoever brought a mind lends it to those who brought none: their page sends across what the mind is to be
@@ -319,7 +328,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     const h = await G.hear(entry, slot, place); if (!h) return;
     dice(h.numbers);
     const n = put('told', M.can && M.tells !== false ? '…' : ''); writing(n)(await G.tell(entry, slot, place, h.only, writing(n)));
-    changed(h.turn); bar(); if (S.sheet) draw();
+    changed(h.turn); low(); bar(); if (S.sheet) draw();
     if (h.next) await walk(h.next, place);
   }
   /** What the moment left in your hands, or took out of them, and how it left you: said once, plainly, beneath the telling. */
@@ -392,8 +401,8 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
       const row = (k, v) => (v ? `<h3>${k}</h3><p>${esc(v)}</p>` : '');
       return `${s ? `<h2>${esc(G.me.name)}</h2><p>${esc(N.face(s))}</p>${row('What you can do', N.face(s['1']))}${row('What you want', N.face(s['2']))}<h3>How you are</h3><p>${esc(up(G.hurtOf(s) || 'unhurt'))}</p><h3>What you carry</h3>${G.carried(s).length ? `<ul class="kit">${G.carried(s).map((x) => { const [thing, ...from] = x.split(' — '); return `<li>${esc(up(thing))}${from.length ? `<small>${esc(from.join(' — '))}</small>` : ''}</li>`; }).join('')}</ul>` : '<p>Nothing.</p>'}${row('What you know', N.face(s['6']))}<h3>Your story</h3><p><button class="do" data-do="mine">Read it from the beginning</button></p><div id="mine"></div>` : '<h2>Nobody yet</h2>'}
       ${S.eyes.length ? `<h3>Looking on</h3><p>${esc(S.eyes.join(', '))}. They read what anyone standing here could see, and nothing that is only yours.</p>` : ''}
-      <h3>Who speaks for the world</h3><p>${esc(m.kind === 'key' ? `${m.house}${m.house === 'Anthropic' ? (m.pair === 'rich' ? ', the larger mind for the world' : ', the quick mind for everything') : ', ' + (m.models || {}).large}` : m.kind === 'hand' ? 'Any AI, by hand' : m.kind === 'claude' ? 'Your own Claude, on your own plan' : m.kind === 'lent' ? `${(lender() || {}).as || 'Somebody at this table'}’s AI, lent to the table` : m.kind === 'ticket' ? `The house, on your ticket${sp.left == null ? '' : `, ${sp.left} calls left`}` : 'The two dice')}. ${sp.calls ? `This sitting: ${sp.calls} calls${sp.usd ? `, $${sp.usd.toFixed(4)}` : ''}.` : ''}</p>
-      ${m.kind === 'key' && m.house === 'Anthropic' ? `<p><button class="do" data-do="pair" data-v="${m.pair === 'rich' ? 'quick' : 'rich'}">${m.pair === 'rich' ? 'Use the quick mind for everything' : 'Give the world a larger mind, about ten times the cost'}</button></p>` : ''}${code && owns() && m.kind !== 'hand' ? `<p>${dev.get('lend') === false ? 'It speaks only for you.' : 'It speaks for everyone who came by this table’s link, so nobody you invite needs one.'} <button class="do" data-do="lend">${dev.get('lend') === false ? 'Lend it to the table' : 'Keep it to yourself'}</button></p>` : ''}${IN ? '' : `<p><button class="do" data-do="mind">Change it</button></p>
+      <h3>Who speaks for the world</h3><p>${esc(m.kind === 'key' ? `${m.house}${m.house === 'Anthropic' ? (m.pair === 'rich' ? ', the larger mind for the world' : ', the quick mind for everything') : ', ' + (m.models || {}).large}` : m.kind === 'hand' ? 'Any AI, by hand' : m.kind === 'claude' ? 'Your own Claude, on your own plan' : m.kind === 'lent' ? `${(lender() || {}).as || 'Somebody at this table'}’s AI, lent to the table` : m.kind === 'ticket' ? `The AI that came with your ticket: about ${many(remains())} turns left, to be used by ${day((dev.get('ticket') || {}).until || Date.now())}` : 'The two dice')}. ${sp.calls && m.kind !== 'ticket' ? `This sitting: ${sp.calls} calls${sp.usd ? `, $${sp.usd.toFixed(4)}` : ''}.` : ''}</p>
+      ${m.kind === 'ticket' ? '<p><button class="do" data-do="shop">Get more</button> &nbsp; <button class="do" data-do="ticketlink">Copy its link, to play on it somewhere else</button></p>' : ''}${m.kind === 'key' && m.house === 'Anthropic' ? `<p><button class="do" data-do="pair" data-v="${m.pair === 'rich' ? 'quick' : 'rich'}">${m.pair === 'rich' ? 'Use the quick mind for everything' : 'Give the world a larger mind, about ten times the cost'}</button></p>` : ''}${code && owns() && m.kind !== 'hand' ? `<p>${dev.get('lend') === false ? 'It speaks only for you.' : 'It speaks for everyone who came by this table’s link, so nobody you invite needs one.'} <button class="do" data-do="lend">${dev.get('lend') === false ? 'Lend it to the table' : 'Keep it to yourself'}</button></p>` : ''}${IN ? '' : `<p><button class="do" data-do="mind">Change it</button></p>
       <h3>The table</h3><p>${code ? `This is the table called <b>${esc(code)}</b>.` : 'This is the open world: anyone may be on the road.'} <button class="do" data-do="share">Copy its link</button></p><p>${code ? `<a class="do" href="${esc(linkOf(''))}">Go to the open world</a>` : ''} <button class="do" data-do="table">Begin a table of our own</button></p>`}
       ${G.me.key ? '<h3>Your key</h3><p>It is how you come back as this person on another device. <button class="do" data-do="key">Copy it</button></p>' : ''}
       <h3>The light</h3><select data-do="light" aria-label="the light">${opt('hour', 'By the hour where I stand')}${opt('light', 'Always light')}${opt('dark', 'Always dark')}</select>
@@ -448,7 +457,7 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
     copy: () => copy(over.copy, 'Copied. Paste it into your AI.'), pasted: () => { const v = $('#paste').value.trim(); if (v) over.done(v); }, putdown: () => over.done(''), hands: () => over.hands(), dice: () => over.dice(), press: () => over.press(),
     share: () => (navigator.share && matchMedia('(pointer:coarse)').matches ? navigator.share({ title: 'Nomad', text: code ? 'Come and play. This link brings you to our table.' : 'Come and play.', url: linkOf(code) }).catch(() => {}) : copy(linkOf(code), code ? 'The link is copied. Whoever opens it sits at this table.' : 'The link is copied.')),
     lend: () => { dev.set('lend', dev.get('lend') === false); hello(); draw(); }, key: () => copy(G.me.key, 'Your key is copied. Keep it somewhere safe.'), table: () => { const c = D.makeCode(); dev.set('pass:' + c, D.makePass()); location.href = linkOf(c); },
-    mind: async () => { show(''); await chooseMind(); playing(); }, pair: async (b) => { await setMind({ ...dev.get('mind'), pair: b.dataset.v }, await D.keys.get('mind')); draw(); }, leave: () => { const l = dev.get('last') || {}; delete l[homeOf(code)]; dev.set('last', l); location.reload(); },
+    mind: async () => { show(''); await chooseMind(); playing(); }, shop: async () => { show(''); await shop(await D.tickets.sold()); playing(); }, ticketlink: async () => { const u = new URL(linkOf('')); u.hash = 'ticket=' + (await words()).pop(); copy(`${u}`, 'The ticket’s link is copied. Whoever has it can play on it, so keep it as you would the ticket.'); }, pair: async (b) => { await setMind({ ...dev.get('mind'), pair: b.dataset.v }, await D.keys.get('mind')); draw(); }, leave: () => { const l = dev.get('last') || {}; delete l[homeOf(code)]; dev.set('last', l); location.reload(); },
     mine: async () => { $('#mine').innerHTML = (await G.all('history:' + G.me.name)).map((x) => `<p>${esc(N.face(x.e)).replace(/\n+/g, '<br>')}</p>`).join('') || '<p>Nothing yet.</p>'; },
     held: () => { S.held = !S.held; draw(); }, room: async () => { const Su = await G.surface(place().split('-')[0]), p = place().split('-')[1].replace(/0+$/, '').slice(0, -1), n = N.at(Su.b, p), d = DIGITS.find((x) => N.child(n, x) === undefined); if (!d) return hint('Nine places stand here already'); S.path = p + d; editor('A new place, ' + S.path, '', ''); },
     edit: async (b) => { S.path = b.dataset.path; const Su = await G.surface(place().split('-')[0]), n = N.at(Su.b, S.path); editor(S.path || 'the whole place', N.face(n), S.held ? N.kept(n)[0] || '' : null); },
@@ -524,12 +533,14 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
   async function begin() {
     // the law the game came with; over it the lines this table changes; and over those the ones this person is trying for themselves
     S.base = IN ? IN.law : await (await fetch('/nomad/law.json')).json(); const { _: voice, ...over } = await wire.read(homeOf(code), 'rules:nomad').catch(() => null) || {}; S.voice = voice; S.over = over; S.lawed = Object.keys(changes()).length > 0;
-    G = N.open({ wire, mind: { get can() { return !!M.can; }, get tells() { return M.tells; }, ask: (f, on) => M.ask(f, on).catch(async (e) => { if (M.kind !== 'ticket' || !/ 401/.test(e.message)) throw e; await punch(); return M.ask(f, on); }) }, home: homeOf(code), law: lawNow(), open: !code && !IN, ...(IN ? {} : { shelf: homeOf('') }), on: (k, x) => { if (k === 'rolled') say('', x.dice); if (k === 'answered' && x.call === '13') say('The dice fall'); if (k === 'asking' && x.call === '14') setTimeout(() => S.busy && say('The world answers'), 2600); if (k === 'carving') { S.busy = 'Nobody has walked this ground before. It is being written'; now(); } if (k === 'fault') hint(`${x.where}: ${x.error.message}`); } });
+    G = N.open({ wire, mind: { get can() { return !!M.can; }, get tells() { return M.tells; }, ask: (f, on) => M.ask(f, on).catch(async (e) => { if (M.kind !== 'ticket' || ![401, 402].includes(e.status)) throw e; const r = await stamp(); if (r.pass) return M.ask(f, on); if (r.status === 402) await toldOut(); throw e; }) }, home: homeOf(code), law: lawNow(), open: !code && !IN, ...(IN ? {} : { shelf: homeOf('') }), on: (k, x) => { if (k === 'rolled') say('', x.dice); if (k === 'answered' && x.call === '13') say('The dice fall'); if (k === 'asking' && x.call === '14') setTimeout(() => S.busy && say('The world answers'), 2600); if (k === 'carving') { S.busy = 'Nobody has walked this ground before. It is being written'; now(); } if (k === 'fault') hint(`${x.where}: ${x.error.message}`); } });
     window.nomad = { G, S, P, mind: () => M };
     const c = dev.get('mind'); if (c) M = mindOf(c, await D.keys.get('mind')); invites();
     const word3 = Q.get('tale'), told = word3 && /^[a-z]+(-[a-z]+){2}$/.test(word3) ? await G.tale(word3) : null; let piece = null;
     if (told) { put('small', `${up(String(told.form || 'a piece').split(' — ')[0].slice(0, 60))}, made by ${told.by} from what happened at ${told.where}.`); piece = put('tale', told.text); } else if (word3) put('small', 'That piece has been taken down, or its link is not whole.');
     if (!told) put('title', 'Nomad'); put('answer', `${told ? 'This happened in Nomad, a' : 'A'} world played in words. You say what you do. Two dice, and the people who live there, answer.`); if (piece) follow(piece);
+    if (paid) await landed();
+    if (given) { await bring(given); const r = await stamp(); put('note', r.pass ? `This ticket is yours to play on: about ${many(remains())} turns, to be used by ${day(r.until)}. The AI comes with it.` : r.status === 402 ? 'There is nothing left on that ticket.' : 'The ticket could not be looked up just now. It will be tried again when you come in.'); }
     const doors = await G.doors(), known = (dev.get('last') || {})[homeOf(code)]; S.at = doors[0].place; bar();
     if (code && !IN) P.join(code, known || 'at the door').then(hello);   // a table of friends is met at its door
     if (Q.get('watch')) { S.seen = Q.get('watch'); show('watch'); }
@@ -537,7 +548,6 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
       const how = await pick(code ? `This table is called ${code}. Whoever has its link sits here with you.` : '', [...(known ? [['on', `Go on as ${known}`]] : []), ['in', known ? 'Come in as somebody new' : 'Come in'], ...(code || IN ? [] : [['table', 'A table of our own', 'for you and your friends, by a link']]), ['back', 'I have a name and a key'], ['watch', told && told.at ? 'See where it happened' : 'Only watch']], { quiet: true });
       if (how === 'watch') { if (told && told.at) S.seen = told.at; show('watch'); continue; }
       if (how === 'table') { ACT.table(); return; }
-      if (how === 'in') { const c = await asked(''); if (c && !c.free) put('small', `The open world is everybody’s, and asks a ticket: ${costs(c)}, once you have somebody to play. A table of your own is free.`); }
       if (how === 'on' || how === 'back') { if (await resume(how === 'on' ? known : await pick('Your name here?', [], { words: 'your name' }), how === 'back')) return; continue; }
       break;
     }
@@ -553,18 +563,17 @@ h1{font:500 clamp(3rem,11vw,5.2rem)/1 Alegreya,Georgia,serif;letter-spacing:-.02
       made = made || await (role ? G.outfit(role, at) : M.can ? G.make(says, at) : Promise.resolve({ sheet: { _: says, 1: '', 2: '', 3: { _: says }, 4: '', 6: '' }, inner: null })).catch((e) => { put('note', e.message); return { sheet: { _: says, 1: '', 2: '', 3: { _: says }, 4: '', 6: '' }, inner: null }; }); S.busy = '';
       const key = D.makeKey(), r = await G.be(name, key, made); if (!r.ok) { put('note', r.why); continue; }
       await remember(name, key); put('note', '', `You are <b>${esc(name)}</b> here, and your key is <b>${esc(key)}</b>. This device keeps it; it is how you come back on another. <button class="do" data-do="key">Copy it</button>`);
-      if (!(await ticketed())) return;
       playing(); await minded(); await walk(at, ''); return;
     }
   }
   /** Has somebody here brought an AI for the table? Waited for only while the table says that people are at it. */
   async function someone(busy) { if (!passOf(code)) return; const till = Date.now() + (busy ? 12000 : 3000); if (busy && !lender()) put('small', 'Seeing who is at the table.'); while (!lender() && Date.now() < till) await new Promise((ok) => setTimeout(ok, 250)); borrow(); if (M.kind === 'lent') put('small', `${lender().as || 'Somebody here'} has brought the AI for this table. There is nothing for you to set up.`); }
-  const minded = async () => { if (code && !owns()) await someone(false); if (M.kind === 'lent') return; if (!dev.get('mind')) await chooseMind(); if ((dev.get('mind') || {}).kind === 'ticket') await punch(); };
+  const minded = async () => { if (code && !owns()) await someone(false); if (M.kind === 'lent') return; if ((dev.get('mind') || {}).kind === 'ticket' && (await stamp()).status === 402) dev.set('mind', null); if (!dev.get('mind')) await chooseMind(); };
   const remember = (name, key) => { dev.set('last', { ...(dev.get('last') || {}), [homeOf(code)]: name }); return D.keys.set(`who:${homeOf(code)}:${name}`, key); };
   async function resume(name, asked) {
     let key = asked ? '' : await D.keys.get(`who:${homeOf(code)}:${name}`); if (!key) key = await pick(`The key for ${name}?`, [], { words: 'its key', secret: true });
     const r = await G.be(name, key); if (!r.ok) { put('note', up(r.why) + '.'); return false; }
-    await remember(name, key); if (!(await ticketed())) return true; await minded(); playing();
+    await remember(name, key); await minded(); playing();
     if (!r.place) { await walk(S.at, ''); return true; }
     const old = (await G.all('history:' + name)).slice(-2); old.forEach((x) => put('told', N.face(x.e)));
     const heard = +(N.face(N.at(G.me.sheet, '33')).split(':')[1] || 0), missed = (await G.all('pool:' + r.place)).filter((x) => +x.slot > heard && x.e['4'] !== 'arrival'), since = []; let next = '';
