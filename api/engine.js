@@ -7,8 +7,10 @@
  *                                           them (the tier, how long a page stays live, how often it reads), and the room
  *                                           their own money buys them
  *   GET /api/engine?thing=<t>               a thing's ticket as its law offers it: { name, makers, support, ticket:
- *                                           { ticketDays, ticketPrices, machine, opens, at?, payee?, notOnSale? } | null,
- *                                           where payee is the maker its line says it is paid to directly, cup: { ticketDays,
+ *                                           { ticketDays, ticketPrices, machine, opens, at?, payee?, notOnSale?, free?,
+ *                                           elsewhere? } | null, where payee is the maker its line says it is paid to directly,
+ *                                           free a thing whose law asks no ticket, so none is sold, and elsewhere a ticket sold
+ *                                           from its own page alone; cup: { ticketDays,
  *                                           ticketPrices, machine, at? } | null, why? }, and for a ticket that opens a
  *                                           colour, who holds one and waits for its key. A game's ticket that opens open
  *                                           play gates its open games, its world and its list of teams (games/lobby.js);
@@ -192,7 +194,16 @@ export function thingOf(name, lawBlock, law) {
   // whether the maker has connected their own account is the machine's to say (GET <machine>/connect/<handle>)
   if (own && own.payee && !L.makers.some((m) => m.toLowerCase() === own.payee.toLowerCase()))
     own.notOnSale = own.payee + ' is not one of ' + name + '\'s makers: a ticket paid directly pays one of them, so it is not yet on sale';
-  return { ...out, ticket: own || { ticketDays: law.ticketDays, ticketPrices: law.ticketPrices, machine: law.machine, opens: opensOf('') },
+  // SOLD FROM ITS OWN PAGE ALONE, where the line says so ('Sold from his page alone'): /ticket does not sell it, since only
+  // that page can open what it buys (Father Christmas's is held by a word made on the phone)
+  if (own && /\bsold (?:only )?from (?:its|his|her|their)(?: own)? page alone\b/i.test(own.line)) own.elsewhere = true;
+  const beach = { ticketDays: law.ticketDays, ticketPrices: law.ticketPrices, machine: law.machine, opens: opensOf('') };
+  // FREE, SO NOT SOLD (27 December 2026, thread:238): a thing whose law sets no ticket is open to everyone as it stands, and
+  // the beach's own terms would open its pages and live play, which nobody is kept from until the switch reaches everyone
+  // (function:financial-engine 1 and 4). So real money buys nothing there, and neither /ticket nor the ticket machine, which
+  // reads this at every checkout, takes any. A test, which charges nothing, stays as it was
+  if (law.machine !== 'test' && law.switch !== 'on') Object.assign(beach, { free: true, notOnSale: name + ' is free to everyone: it asks no ticket, so there is nothing to pay for' });
+  return { ...out, ticket: own || beach,
     cup: cup ? { ticketDays: cup.ticketDays, ticketPrices: cup.ticketPrices, machine: cup.machine, at: cup.at, line: cup.line } : null };
 }
 /* ── A PLACE IN A CUP (ways:tickets 2.173): the entry its maker set as they made it, 'entry £<n> a player' in the cup's

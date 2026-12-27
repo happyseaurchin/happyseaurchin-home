@@ -207,9 +207,10 @@
   function doors(){
     var d = [];
     if (KIND || CUPN) return [['this', KIND ? 'a cup of ' + THING : 'a place in ' + CUPN]];
-    if (hasThing()) d.push(['this', 'pay for ' + THING]);
+    var free = hasThing() && state.r.thing.ticket.free;
+    if (hasThing()) d.push(['this', (free ? '' : 'pay for ') + THING]);
     d.push(['beach', 'keep the beach live']);
-    if (hasThing() && plex() >= 2 && !directTo()) ['makers', 'players', 'bringers'].forEach(function(l){ d.push([l, LAYERS[l] + ' its ' + NAMES[l]]); });
+    if (hasThing() && plex() >= 2 && !free && !directTo()) ['makers', 'players', 'bringers'].forEach(function(l){ d.push([l, LAYERS[l] + ' its ' + NAMES[l]]); });
     if (plex() >= 3 || state.door === 'everything') d.push(['everything', 'everything']);
     return d;
   }
@@ -268,10 +269,11 @@
     });
 
     var sym = plex() >= 2 ? (state.door === 'beach' ? '≈' : LAYERS[state.door] || '') : '';
-    $('kind').textContent = state.door === 'beach' ? 'keep' : (sym ? sym + ' ' : '') + 'a ticket for';
+    var ofThing = THING && !KIND && !CUPN && state.door !== 'beach' && state.door !== 'everything', free = !!(ofThing && t.free);
+    $('kind').textContent = state.door === 'beach' ? 'keep' : free ? 'no ticket needed for' : (sym ? sym + ' ' : '') + 'a ticket for';
     $('what').textContent = state.door === 'beach' ? 'the beach live' : state.door === 'everything' ? 'everything' :
       LAYERS[state.door] ? THING + '’s ' + NAMES[state.door] : KIND ? THING + ': a cup' : CUPN ? THING + ': ' + CUPN + ', a place' : THING;
-    $('while').textContent = state.door === 'beach' ? 'for a month, until ' + dayOf(until)
+    $('while').textContent = free ? 'free to everyone' : state.door === 'beach' ? 'for a month, until ' + dayOf(until)
       : state.door === 'everything' ? 'for ' + days + ' days, until ' + dayOf(until) + ', shared where your time goes'
       : 'for ' + days + ' days, until ' + dayOf(until);
     var opensHere = state.door === 'this' && ((t.opens && t.opens.kind !== 'live') || KIND || CUPN);
@@ -282,7 +284,7 @@
     /* a sum the link asked for stands until the engine has said what is offered; then one not offered falls to the first */
     if (prices.indexOf(state.price) < 0 && (state.r || !state.price)) state.price = prices[0];
     var ps = $('prices'); ps.innerHTML = '';
-    prices.forEach(function(p){
+    if (!free) prices.forEach(function(p){
       var b = document.createElement('button'); b.type = 'button'; b.textContent = pounds(p) + (state.door === 'beach' ? ' a month' : '');
       b.setAttribute('aria-pressed', String(p === state.price));
       b.addEventListener('click', function(){ state.price = p; draw(); });
@@ -290,11 +292,13 @@
     });
 
     $('holder').textContent = holder() || '—';
-    $('ask').classList.toggle('hidden', !!ME);
-    $('who-row').classList.toggle('hidden', !ME || !$('gift-row').classList.contains('hidden'));
+    $('ask').classList.toggle('hidden', !!ME || free);
+    $('who-row').classList.toggle('hidden', free || !ME || !$('gift-row').classList.contains('hidden'));
     var test = t.machine === 'test';
-    var to = state.door === 'this' ? directTo() : '', conn = null, why = '';
-    if (to){
+    var away = !!(ofThing && t.elsewhere && !test), to = state.door === 'this' && !away ? directTo() : '', conn = null, why = '';
+    if (free) why = t.notOnSale + '.';
+    else if (away) why = 'This ticket is sold from ' + THING + '’s own page alone, which opens what it buys.';
+    else if (to){
       if (t.notOnSale) why = t.notOnSale + '.';
       else if (!test){
         conn = connRead(t.machine, to, function(c){ return c; });
@@ -312,6 +316,7 @@
       (why ? why : test ? 'A test: nothing is charged, and it counts while the engine is being tried.'
         : conn && conn.test ? 'A test: Stripe’s test mode, so no real money moves.' : 'Paid through the ticket machine, by card; written at the shore the moment it is paid.');
 
+    if (free || away) $('take').textContent = free ? 'nothing to pay' : 'not sold here';
     drawMaker();
     var runs = r.runs || {}, tk = (r.tickets || []).filter(function(x){ return x.for === 'the beach' || x.for === 'anything'; })[0] || (r.tickets || [])[0];
     $('now').textContent = !r.at ? 'reading…' : !ME ? 'a visitor: say who you are, and your ticket to the beach is free' :
@@ -376,7 +381,7 @@
    * its holder and its while; in test the till's open test ledger takes it and nothing is charged */
   function take(){
     var t = terms(), btn = $('take'), said = $('said'), to = state.door === 'this' ? directTo() : '';
-    if (!holder() || !ME || (to && t.notOnSale)) return;
+    if (!holder() || !ME || btn.disabled || (to && t.notOnSale)) return;
     if (t.machine !== 'test'){
       var u = new URL(t.machine);
       u.searchParams.set('for', state.door === 'beach' ? 'beach' : state.door === 'everything' ? 'anything' : THING);
@@ -491,6 +496,7 @@
     $('m-thing').textContent = THING;
     $('m-now').textContent = th.own
       ? 'It sells at ' + t.ticketPrices.map(pounds).join(', ') + ' for ' + t.ticketDays + ' days, and ' + opensLine(t.opens) + '.'
+      : t.free ? 'It is free to everyone, and no ticket is sold for it. Set one here and it goes on sale.'
       : 'It sells at the beach’s own terms until you set its own: ' + t.ticketPrices.map(pounds).join(', ') + ' for ' + t.ticketDays + ' days, opening its pages and live play.';
     if (th.own && t.payee) $('m-now').textContent += ' It is paid to ' + t.payee + ' directly' + (t.notOnSale ? ', and ' + t.notOnSale : '') + '.';
     if (mk.drawn !== THING){
