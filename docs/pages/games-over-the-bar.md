@@ -1,0 +1,11 @@
+# `games/over-the-bar/`
+
+Over the Bar (27 Dec 2026, by keel, lane fish.1), at `/games/over-the-bar`: happyseaurchin's game, built by keel the afternoon he asked for it ('turn this into a game … it's the timing at which point they do this, which is interesting') and put up at his 'Please put them all online and put them in games, please, or arcade'. A swing on a hill above the sea, in cut paper, from a gold evening to stars. One person leans back and forward, with two thumbs or the arrow keys, and finds out when a lean gives height, until they go right over the bar.
+
+**What it lets you change.** Bars, or a chain that goes slack, drops you and catches you with a jolt; three lengths; and nobody, one or two friends to push, each with a button of their own. Nothing says when to lean unless it's asked. 'What's going on?' tells it plainly: a lean does most at the two ends of a low swing and at level on a high one, and nothing at the bottom, where a push does most. On a chain with the push it gives, it takes all three. The mathematics is `spine:it-takes-three` 1.1 to 1.1151, and the game is that proposal's first test (1.111111112).
+
+**Hosted** as The Chain is (`games-the-chain.md`): in the plug's frame, without the plug's daily-run checks, since it has no daily level, board or proof. `game.html` is the whole page, its script and its physics in it, with its three faces carried inside (Londrina Solid and Atkinson Hyperlegible Next, SIL Open Font License) and the bridge line at its head, so it is its own source: change it there. It loads nothing from outside, and how few leans it took to get over is kept on the player's own device.
+
+**On the beach:** `function:over-the-bar`, its law, and `pool:over-the-bar`, an open room. No ticket. **On the map** at `/constellation#over-the-bar`.
+
+**Checked** by its own test, which runs the real page in Chromium: the period and the drag against the closed sums, a full lean's worth at each place, a well-timed rider round on every length, bars and chain, one, two and three people; then real touches at 390 by 844 (two thumbs and three fingers at once), keys and a mouse at 1280, sound, no storage, motion off. In the site's frame: its own origin, its faces loaded, nothing asked for but the room's own line. Not played on a real phone by keel.
