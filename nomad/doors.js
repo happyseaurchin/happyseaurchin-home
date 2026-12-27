@@ -163,12 +163,16 @@
   })();
   const WORDS = 'alder amber aspen badger barley beacon birch bracken bramble brook burrow cairn cedar clover cobble comet coral cove crane creek crow dale dawn drift dune eagle ember fern finch flint ford fox gale glade glen gorse granite gull hare hazel heath heron hollow holly iris ivy jackdaw juniper kestrel lantern larch linnet lichen maple marsh meadow merlin moss moth oak otter pebble pine plover quarry raven reed ridge rowan rush sable sedge shale shore sorrel sparrow spruce starling stoat stone swift tarn teal thistle thorn thrush tide vale vetch willow wren yarrow yew'.split(' ');
   const pick = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+  /** A name's key, a table's word, a piece's three words, and the pass an invitation carries: made here, by the browser's own chance. */
   const makeKey = () => `${WORDS[pick(WORDS.length)]}-${WORDS[pick(WORDS.length)]}-${WORDS[pick(WORDS.length)]}-${100 + pick(900)}`;
   /** A word for a piece made from play: three of them, so nobody comes on it by guessing. */
   const makeWord = () => [1, 2, 3].map(() => WORDS[pick(WORDS.length)]).join('-');
+  /** What an invitation carries that nobody can guess, and the print of it one page shows another: the thing itself never goes across. */
+  const makePass = () => `${WORDS[pick(WORDS.length)]}-${WORDS[pick(WORDS.length)]}-${WORDS[pick(WORDS.length)]}-${WORDS[pick(WORDS.length)]}-${100 + pick(900)}`;
+  const print = async (...x) => [...new Uint8Array(await root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(x.join('\n'))))].slice(0, 16).map((n) => n.toString(16).padStart(2, '0')).join('');
   const makeCode = () => `${WORDS[pick(WORDS.length)]}-${10 + pick(90)}`;
 
-  const API = { wire, mind, models, people, picture, keys, makeKey, makeCode, makeWord, PAIRS, HOUSES, PRICES };
+  const API = { wire, mind, models, people, picture, keys, makeKey, makeCode, makeWord, makePass, print, PAIRS, HOUSES, PRICES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.NomadDoors = API;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

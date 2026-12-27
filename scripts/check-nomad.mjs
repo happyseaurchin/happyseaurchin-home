@@ -130,7 +130,7 @@ head('the loop: two say, one weaves, the rest read it, the world answers');
   const { w, law } = toy(), said = [];
   const script = {
     13: WEIGH({ Ada: 'ROLL | C+9 strong back | S+30 the whole yard helping | D5 a cart | SEEKS', Bram: 'SIMPLE' }),
-    14: 'SEEN Ada sets her shoulder to the cart and it goes over. “Mind your feet, all of you,” says Bram.\nTO Ada The axle was sawn.\nTO Bram You see her smile.\nWAY Bram 1110-21\nHOLDS Ada a spade; a wheel-pin, from the cart\nWHEN minute',
+    14: 'SEEN Ada sets her shoulder to the cart and it goes over. “Mind your feet, all of you,” says Bram.\nTO Ada The axle was sawn.\nTO Bram You see her smile.\nWAY Bram 1110-21\nGAINS Ada a wheel-pin · from the cart\nWHEN minute',
     15: 'STANDS The cart lies on its side.\nDOES the miller · comes to the door with a lamp\nDOES Bram · walks into the beck\nABOVE A cart went over at the mill as if it were hay.',
     11: (f) => 'You heard it: “Mind your feet, all of you.” ' + (f.input.includes('The axle was sawn') ? 'KNOWS' : 'DOES-NOT-KNOW'), 16: 'nine passed',
   };
@@ -148,7 +148,7 @@ head('the loop: two say, one weaves, the rest read it, the world answers');
   is('the clock moved a minute', win.entry['2'], '12000311151.21'); is('the numbers are kept beside the words', /^C\+9 strong back, S\+30 .*, D5 a cart; dice \d+ − \d+; \+\d+, overwhelming$/.test(p['1']['2']));
   is('an act that sought and came off opened what the place keeps', mA.asked.concat(mB.asked).some((f) => f.call === '14' && f.input.includes('SECRET-YARD')));
   const ha = await A.hear(win.entry, win.slot, '1110-11'), hb = await B.hear(win.entry, win.slot, '1110-11');
-  is('each applies only what is theirs', [ha.next, hb.next, N.face(A.me.sheet['4']), N.face(B.me.sheet['4'])], ['', '1110-21', 'a spade; a wheel-pin, from the cart', '']);
+  is('each applies only what is theirs', [ha.next, hb.next, A.carried(A.me.sheet).pop(), B.carried(B.me.sheet).some((x) => /pin/.test(x))], ['', '1110-21', 'a wheel-pin — from the cart', false]);
   is('and never twice', await A.hear(win.entry, win.slot, '1110-11'), null);
   const ta = await A.tell(win.entry, win.slot, '1110-11', ha.only), tb = await B.tell(win.entry, win.slot, '1110-11', hb.only); is('one is told what she found, the other is not', [/ KNOWS/.test(ta), / DOES-NOT-KNOW/.test(tb)], [true, true]);
   is('a telling is kept as their own story, latched', [N.entries(w.B[HOME + '|history:Ada']).length, w.L[HOME + '|history:Ada']], [1, 'key-ada']);
@@ -197,7 +197,7 @@ head('with no mind in the room the two dice still answer');
   const { w, law } = toy(), A = table(w, law, { can: false }); await A.be('Ada', 'k', { sheet: { _: 'a ditcher' } }); await A.enter('1110-11'); await A.say('Ada tries the door.');
   const tick = () => new Promise((r) => setTimeout(r, 4)), way = async (t) => { await tick(); await A.say(t); const r = await A.weave(); return r.entry['5']['1']['3']; };
   is('and a way can still be taken, without the dice', [await way('I take the way to the Lane.'), await way('I take the way to nowhere.')], ['1110-21', undefined]); await tick(); await A.say('Ada tries the door.');
-  const r = await A.weave(); is('a yes or a no, and how far', [r.ok, /^Ada tries the door\.\n— .+; help from .+, trouble from .+\.$/.test(N.face(r.entry))], [true, true]);
+  const r = await A.weave(); is('a yes or a no, and how far', [r.ok, /^Ada tries the door\.\n— [^;]+\.$/.test(N.face(r.entry))], [true, true]);
 }
 
 head('a crowd at one door sits at many tables, and no block runs hotter for it');
@@ -237,6 +237,40 @@ head('what cannot be done is not done, and no dice are thrown for it');
   for (const [g, n] of [[A, 'Ada'], [B, 'Bram']]) { await g.be(n, 'k', { sheet: { _: 'a ditcher', 3: { _: 'Broad' }, 4: 'a spade' } }); await g.enter('1110-11'); } await A.say('Ada flies over the mill.'); await B.say('Bram takes out the seal he always had.');
   const r = await A.weave(); await r.kept; is('the judge is shown what the world does not hold, and what each one carries', [/No dragons\./.test(given.split('====')[0]), /carries: a spade/.test(given.split('====')[0])], [true, true]);
   is('the weaver is told so plainly', /Ada: CANNOT, nobody here flies\.\nBram: CANNOT, he carries no seal\./.test(given.split('====')[1])); is('and it is kept beside their name, with no dice', [r.entry['5']['1']['2'], r.reach], ['cannot: nobody here flies', 0]);
+}
+
+head('what people carry is a list the code keeps: a thing is in one place at a time');
+{
+  is('a line of belongings, taken apart', N.kit('bread (a heel less, for the watch), a blanket, a knife; unhurt'), { list: ['bread (a heel less, for the watch)', 'a blanket', 'a knife'], hurt: '' });
+  is('each with where it came from, and a hurt told from a thing', N.kit('a staff — cut at a crossroads, years ago; a bowl — his mother’s; a gash on the left hand'), { list: ['a staff — cut at a crossroads, years ago', 'a bowl — his mother’s'], hurt: 'a gash on the left hand' });
+  const many = Array.from({ length: 23 }, (_, i) => 'thing ' + i); is('any number of things, nine to a digit', N.unpack(N.pack(many)), many);
+  const W = { Ada: ['a worn blade — from the start', 'bread — from the start'], Bram: ['a rope — from the start'] }, L = (said, lying) => { const r = N.ledger(W, lying || [], said, 'the yard'); return [r.people.Ada, r.people.Bram, r.lying]; };
+  const gave = [{ got: [], lost: ['a worn blade — from the start'] }, { got: ['a worn blade — from Ada'], lost: [] }, []];
+  is('given, told from the giver’s side', L({ lost: [{ who: 'Ada', thing: 'the blade', to: 'Bram' }] }), gave); is('or from the taker’s', L({ got: [{ who: 'Bram', thing: 'her worn blade', from: 'Ada' }] }), gave);
+  is('or from both, and still only once', L({ lost: [{ who: 'Ada', thing: 'the blade', to: 'Bram' }], got: [{ who: 'Bram', thing: 'the worn blade', from: 'Ada' }] }), gave);
+  const none = { got: [], lost: [] };
+  is('nobody hands on or loses what they have not got', L({ got: [{ who: 'Bram', thing: 'a crown', from: 'Ada' }], lost: [{ who: 'Bram', thing: 'a crown', to: 'gone' }] }), [none, none, []]);
+  is('a heel of the bread is not the bread', L({ lost: [{ who: 'Ada', thing: 'a heel of bread', to: 'Bram' }], got: [{ who: 'Bram', thing: 'a heel of bread', from: 'Ada' }] }), [none, { got: ['a heel of bread — from Ada'], lost: [] }, []]);
+  is('put down, it lies there', L({ lost: [{ who: 'Bram', thing: 'the rope', to: 'left here' }] }), [none, { got: [], lost: ['a rope — from the start'] }, ['a rope']]);
+  is('and anyone may pick it up', L({ got: [{ who: 'Ada', thing: 'the rope', from: 'here' }] }, ['a rope']), [{ got: ['a rope — picked up at the yard'], lost: [] }, none, []]);
+  is('used up, it is nowhere', L({ lost: [{ who: 'Ada', thing: 'the bread', to: 'gone, eaten' }] }), [{ got: [], lost: ['bread — from the start'] }, none, []]);
+  is('what comes from the world comes with where from', L({ got: [{ who: 'Ada', thing: 'a brass key', from: 'the miller' }] })[0].got, ['a brass key — from the miller']);
+  // and at a table, over several moments, on everybody's own sheet
+  const { w, law } = toy(), given = []; let i = 0; const script = ['SEEN Ada gives Bram her knife, and it catches her palm.\nTO Ada It stings.\nGAINS Bram the knife · from Ada\nHURT Ada a shallow cut across the palm', 'SEEN Bram lets the blanket fall by the cart. Cleo has watched him do it.\nLOSES Bram the blanket · to left here\nGAINS Bram bread · from Cleo', 'SEEN Ada takes up the blanket. Her palm has closed.\nGAINS Ada the blanket · from here\nHURT Ada unhurt'];
+  const m = minds({ 13: (f) => { given.push(f.input); return 'Ada | SIMPLE\nBram | SIMPLE'; }, 14: (f) => { given.push(f.input); return script[i++]; }, 15: 'STANDS the yard, quiet', 11: 'x', 16: 'x' }), T = {};
+  for (const [n, k] of [['Ada', 'a'], ['Bram', 'b'], ['Cleo', 'c']]) { T[n] = table(w, law, m); await T[n].be(n, k, { sheet: { _: n + ' of the fen', 3: { _: 'Broad' }, 4: '' } }); await T[n].enter('1110-11'); }
+  await T.Ada.mark(['Ada', 'Bram', 'Cleo']); const has = (n) => T[n].carried(T[n].me.sheet).map(N.what), stood = async (n) => { const t = table(w, law, m); await t.be(n, n[0].toLowerCase()); return t.carried(t.me.sheet).map(N.what); };
+  is('everybody begins with a list', has('Ada'), ['bread', 'a blanket', 'a knife', 'the plain tools of their trade']);
+  const turn = async () => { await T.Ada.say('Ada does a thing.'); await T.Bram.say('Bram does a thing.'); const r = await T.Ada.weave(); await r.kept; const h = {}; for (const n of ['Ada', 'Bram']) h[n] = await T[n].hear(r.entry, r.slot, r.place); return { r, h }; };
+  const one = await turn(); is('a knife given: hers no more, and his', [has('Ada').filter((x) => /knife/.test(x)), has('Bram').filter((x) => /knife/.test(x)), one.h.Bram.turn.got.pop()], [[], ['a knife', 'a knife'], 'a knife — from Ada']);
+  is('she is hurt, and it is told her', [T.Ada.hurtOf(T.Ada.me.sheet), one.h.Ada.turn.hurt, one.h.Ada.turn.lost], ['a shallow cut across the palm', 'a shallow cut across the palm', ['a knife']]);
+  given.length = 0; const two = await turn(); is('the hurt stays, and whoever weighs the next act is given it', [/hurt: a shallow cut across the palm/.test(given[0]), T.Ada.hurtOf(T.Ada.me.sheet)], [true, 'a shallow cut across the palm']);
+  is('one who only stood by is in the book too, and no line of theirs is spent', Object.values(two.r.entry['5']).filter((x) => x['1'] === 'Cleo').map((x) => [x['6'], N.unpack(x['5']['2'])]), [['stood by', ['bread — from the start']]]);
+  is('what was put down lies at the place, for everyone to see', [await table(w, law, m).lying('1110-11'), /Lying here, for anyone to take: a blanket\./.test(await table(w, law, m).stands('1110-11'))], [['a blanket'], true]);
+  await T.Cleo.hear(two.r.entry, two.r.slot, two.r.place); is('and her own page settles her own sheet', [has('Cleo').includes('bread'), await stood('Cleo')], [false, ['a blanket', 'a knife', 'the plain tools of their trade']]);
+  given.length = 0; await turn(); is('picked up, it is hers and lies there no longer; and the hurt has closed', [has('Ada').filter((x) => /blanket/.test(x)).length, await table(w, law, m).lying('1110-11'), T.Ada.hurtOf(T.Ada.me.sheet)], [2, [], '']);
+  is('what is kept on the beach is what the page shows', await stood('Ada'), has('Ada'));
+  const old = table(w, law, m); w.B[HOME + '|passport:Old'] = { _: 'a monk', 3: { _: 'Tall', 1: '1110-11' }, 4: 'a staff of pale wood, a wooden bowl; a bruised shin' }; await old.be('Old', 'k'); is('a sheet from before is read as a list', [old.carried(old.me.sheet), old.hurtOf(old.me.sheet)], [['a staff of pale wood', 'a wooden bowl'], 'a bruised shin']);
 }
 
 head('who may write is a rule: anyone at a table of your own, and in the open world only the names it gives');
