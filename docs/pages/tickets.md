@@ -10,6 +10,8 @@ the tickets dashboard (6 Dec 2026, lane financial-engine, at David's 'Perhaps it
 
 Checked headless against a local stand-in (15 checks): yours, 18 things counted by kind of ticket; coil at the beach's terms with *make its ticket* and *its door*; ghost-racer offering *name its makers*; the-chain with no law and no button; the six steps for the person, the AI's words kept behind 'for your AI'; the copy naming the handle, the things and the walk; keel added from '+ keel', read, kept on the device, removed and forgotten; *make its ticket* for coil landing on the maker's side in view, which links back; a visitor asked who they are; no sideways scroll on a phone; no page errors.
 
+**Free things say so** (27 Dec 2026, lane ticket-door.1, thread:238): in real money a thing with no ticket of its own reads 'free to everyone: no ticket is sold for it until its makers set one', is counted as free in the heading, and has no buyer's door; its maker still has *make its ticket*.
+
 **One row across the money pages** (6 Dec 2026, lane money-ways.1): beneath the bar, `plex · ticket · your tickets · the engine · how money works` (`/plex`, `/ticket`, `/tickets`, `/engine`, `/explain?block=financial-engine`), the page you are on marked, wrapping on a phone; the same five pages an AI hands a person for anything to do with money (`ways:money` 2).
 The copy for one's own AI now asks it to hand over the page for each step, as `ways:money` says.
 

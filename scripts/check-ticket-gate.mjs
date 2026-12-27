@@ -169,6 +169,24 @@ ok('once money is real an entry names the machine, for it to read the price from
 k = await GT.check({ game: 'footy', name: 'Fay', kind: 'entry', cup: 'spring', price: 200 });
 ok('once money is real, the engine\'s entry is not free and sends the player to its door', k.ok && k.gated && !k.free && k.price === 200, k);
 
+console.log('\na thing whose law asks no ticket is free, and never sold (27 Dec 2026, thread:238)');
+const soldAt = async (thing) => (await engineOf({ thing, now: NOW })).thing.ticket;
+t = await soldAt('gatesy');
+ok('in real money it is free and not on sale, and says so in words a person reads', t.free === true && t.notOnSale === 'gatesy is free to everyone: it asks no ticket, so there is nothing to pay for', t);
+t = await soldAt('priced');
+ok('…a thing whose law sets its own ticket is on sale as before', !t.free && !t.notOnSale && t.ticketPrices.join() === '100', t);
+k = await GT.check({ game: 'gatesy', name: 'cy' });
+ok('…and its open games ask nothing, as before', k.ok && k.gated === false, k);
+const was = TILL['1'];
+TILL['1'] = 'till: on'; t = await soldAt('gatesy');
+ok('once the switch reaches everyone its ticket opens something, and it is on sale again', !t.free && !t.notOnSale, t);
+TILL['1'] = was; TILL['3'] = 'money: test'; t = await soldAt('gatesy');
+ok('in a test, which charges nothing, it stays as it was', !t.free && !t.notOnSale && t.machine === 'test', t);
+TILL['3'] = 'money: real — every sum at the shore';
+const { thingOf, lawOf } = await import('../api/engine.js');
+const paged = thingOf('paged', { _: 'THE LAW of paged.', 7: { _: 'SUPPORT — share it', 1: 'makers: ana', 2: 'ticket: 14 days · £1 · opens him live — set by ana. Sold from his page alone, and only while he answers' } }, { ...lawOf(LAW), switch: 'keeper' }).ticket;
+ok('a ticket its law says is sold from its own page alone is marked so, and stays on sale there', paged.elsewhere === true && !paged.notOnSale && !paged.free, paged);
+
 console.log('\nthe gate refuses what it should');
 ok('take with no name is refused', !(await GT.take({ game: 'gatesy', name: '' })).ok);
 ok('check with no game is refused', !(await GT.check({ game: '', name: 'pia' })).ok);

@@ -253,6 +253,7 @@
     a.appendChild(top);
     var tk = t.ticket;
     a.appendChild(el('div', 'terms', own ? tk.ticketPrices.map(pounds).join(', ') + ' · ' + tk.ticketDays + ' days · ' + opensWords(tk.opens)
+      : tk && tk.free ? 'free to everyone: no ticket is sold for it until its makers set one'
       : tk ? 'sells at the beach’s own terms until its makers set its own: ' + tk.ticketPrices.map(pounds).join(', ') + ' · ' + tk.ticketDays + ' days'
       : (t.why && /no law/.test(t.why)) ? 'takes no money: no law stands for it yet' : 'takes no money yet: its law names no makers'));
     var meta = [];
@@ -264,7 +265,7 @@
     var acts = el('div', 'acts');
     if (tk && isMaker(t)) acts.appendChild(link('/ticket?for=' + encodeURIComponent(t.name) + '#maker', 'btn main', own ? 'edit its ticket' : 'make its ticket'));
     else if (!tk && t.supportPlace && ME) acts.appendChild(link('/ticket?for=' + encodeURIComponent(t.name) + '#namer', 'btn', 'name its makers'));
-    if (tk) acts.appendChild(link('/ticket?for=' + encodeURIComponent(t.name), 'btn', 'its door'));
+    if (tk && !tk.free) acts.appendChild(link('/ticket?for=' + encodeURIComponent(t.name), 'btn', 'its door'));
     if (acts.childNodes.length) a.appendChild(acts);
     return a;
   }
@@ -272,10 +273,10 @@
     var r = state.r, box = $('lists'); box.innerHTML = '';
     if (!r) return;
     r.by.forEach(function(h){
-      var s = el('section', 'hand'), own = 0, beach = 0, none = 0;
-      h.things.forEach(function(t){ if (t.ticket && t.own) own++; else if (t.ticket) beach++; else none++; });
+      var s = el('section', 'hand'), own = 0, beach = 0, none = 0, free = 0;
+      h.things.forEach(function(t){ if (t.ticket && t.own) own++; else if (t.ticket && t.ticket.free) free++; else if (t.ticket) beach++; else none++; });
       var h2 = el('h2', '', h.handle === ME ? 'yours' : h.handle);
-      h2.appendChild(el('small', '', h.things.length ? h.things.length + (h.things.length === 1 ? ' thing' : ' things') + ' · ' + own + ' with a ticket of its own · ' + beach + ' at the beach’s terms' + (none ? ' · ' + none + ' taking no money yet' : '') : ''));
+      h2.appendChild(el('small', '', h.things.length ? h.things.length + (h.things.length === 1 ? ' thing' : ' things') + ' · ' + own + ' with a ticket of its own' + (free ? ' · ' + free + ' free' : '') + (beach ? ' · ' + beach + ' at the beach’s terms' : '') + (none ? ' · ' + none + ' taking no money yet' : '') : ''));
       s.appendChild(h2);
       if (!h.things.length) s.appendChild(el('p', 'empty', h.handle + ' keeps no list of things yet: games:' + h.handle + ', proposed:' + h.handle + ' and made:' + h.handle + ' name what a hand has made.'));
       var g = el('div', 'things');
@@ -317,7 +318,7 @@
     var sel = $('make-thing'), had = sel.value; sel.innerHTML = '';
     var list = myThings().filter(function(t){ return t.ticket ? isMaker(t) : !!t.supportPlace; });
     list.forEach(function(t){
-      var o = el('option', '', t.name + (t.ticket && t.own ? ' · has its own' : t.ticket ? ' · at the beach’s terms' : ' · name its makers first'));
+      var o = el('option', '', t.name + (t.ticket && t.own ? ' · has its own' : t.ticket && t.ticket.free ? ' · free, no ticket yet' : t.ticket ? ' · at the beach’s terms' : ' · name its makers first'));
       o.value = t.name; sel.appendChild(o);
     });
     var other = el('option', '', list.length ? 'something else…' : 'name the thing…'); other.value = '';
