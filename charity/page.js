@@ -49,8 +49,10 @@
   }
   /** The open count: every ticket paid to David for a charity, and every time he handed money on. */
   async function countOf() {
-    const inn = [], out = [], sum = (s) => Math.round(parseFloat(s.replace(/,/g, '')) * 100);
-    for (const s of strings(await wire.read('ledger:shore-tickets').catch(() => null))) { const m = /^IN — £([\d,.]+)\b.*· for charity-([a-z0-9-]+)/.exec(s), b = /beach £([\d,.]+)/.exec(s); if (m) { const p = sum(m[1]); inn.push({ p: p - CARD.ticket(p) - (b ? sum(b[1]) : 0), for: m[2] }); } }
+    const inn = [], out = [], gone = [], sum = (s) => Math.round(parseFloat(s.replace(/,/g, '')) * 100);
+    for (const s of strings(await wire.read('ledger:shore-tickets').catch(() => null))) { const m = /^IN — (−)?£([\d,.]+)\b.*· for charity-([a-z0-9-]+)/.exec(s), b = /beach £([\d,.]+)/.exec(s); if (m) { const p = sum(m[2]); (m[1] ? gone : inn).push({ p: p - CARD.ticket(p) - (b ? sum(b[1]) : 0), paid: p, for: m[3] }); } }
+    // a ticket given back stands again with a minus sum: it was never the charity's, so neither line is counted
+    for (const g of gone) { const i = inn.findIndex((x) => x.for === g.for && x.paid === g.paid); if (i >= 0) inn.splice(i, 1); }
     for (const s of strings(await wire.read('ledger:charity').catch(() => null))) { const m = /^HANDED — £([\d,.]+) · to ([a-z0-9-]+) · taken by ([^·]+?) · ([^·]+)/.exec(s); if (m) out.push({ p: sum(m[1]), for: m[2], who: m[3], when: m[4].trim() }); }
     return { in: inn, out };
   }
