@@ -602,9 +602,11 @@
       setText(tb.querySelector('b'), A.what === 'world' ? 'The world: a ticket' : A.what === 'join' ? 'Open games: a ticket' : 'Other teams: a ticket');
       setText(tb.querySelector('small'), pr + ' for ' + days + ' days' + (k.free ? ' · free for now' : '') + ' · ' + A.name);
       var tk = q('[data-a=tk-take]'); setText(tk, S.tk.busy ? 'Taking it…' : k.free ? 'Take it, free' : 'Get a ticket ›'); tk.disabled = !!S.tk.busy;
-      setText(q('[data-w=ticket]'), 'Open games, the world and the list of teams are played with a ticket for ' + TITLE + ', set by its maker: ' + pr + ' for ' + days + ' days, held by your name here, ' + A.name + '. '
+      /* the world and the list of teams named only where this game has them */
+      var also = (cfg.world || A.what === 'world' ? ['the world'] : []).concat(TEAMS ? ['the list of teams'] : []);
+      setText(q('[data-w=ticket]'), (also[1] ? 'Open games, the world and the list of teams' : ['Open games'].concat(also).join(' and ')) + ' are played with a ticket for ' + TITLE + ', set by its maker: ' + pr + ' for ' + days + ' days, held by your name here, ' + A.name + '. '
         + (k.free ? 'While the beach’s money is a test it is complimentary: one tap, nothing charged.' : 'Get a ticket opens its page; once you hold one, tap again.')
-        + ' A ticket is always one player’s: a group goes into the world or the list of teams on any one of its players’ tickets, and Join on your own. Playing with friends by your link, and alone, stays free.');
+        + ' A ticket is always one player’s' + (also.length ? ': a group goes into ' + also.join(' or ') + ' on any one of its players’ tickets, and Join on your own' : '') + '. Playing with friends by your link, and alone, stays free.');
     }
 
     /* ---------- THE TEAM STEP's acts: the choice, Find a team, Play them, Home ---------- */
