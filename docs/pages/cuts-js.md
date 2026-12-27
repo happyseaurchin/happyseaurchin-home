@@ -10,6 +10,6 @@ A page in parts, cut where one gives way to the next (27 Dec 2026, lane corner.1
 
 `window.siteCuts`: `lay(section)`, `all()`, `open(section)`, `shut(section)`, `goOn(section, '#where')`, `said(section, words)`, the last for the line under the question that says what the reader answered. `cut:open` and `cut:shut` fire on the section.
 
-**Where it is.** `/blips-and-levels` and `/twists-windings-holes`, both that day. The scissors came first to Your story (`/our-story`), which keeps its own, and then to Blips, whose code this was.
+**Where it is.** `/blips-and-levels`, `/twists-windings-holes` and `/it-takes-three`, all that day. The scissors came first to Your story (`/our-story`), which keeps its own, and then to Blips, whose code this was.
 
 **Checked** with `NODE_PATH=$(npm root -g) node scripts/check-cuts.mjs`, which finds every page with a cut and works each one at 320, 390 and 1280 as a reader would, against a stand-in for the beach's voice. The drag, motion off, and every word of both pages were gone through by hand in headless Chromium, day and night. Not checked by keel on a real phone.
