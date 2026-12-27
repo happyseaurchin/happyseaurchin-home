@@ -46,14 +46,16 @@
   const BEACH='https://beach.happyseaurchin.com/.well-known/pscale-beach';
   const svg=document.getElementById('graph'), detail=document.getElementById('detail');
 
-  // Walk a pscale block: collect {path, decl, ref} for every object node with a string _
-  function walk(node, path, out){
+  // Walk a pscale block: collect {path, decl, ref} for every object node with a string _. A list the beach has nested
+  // past nine (marks) keeps its older lines beneath its underscore, read as a 0 at the front of their path
+  function walk(node, path, out, list){
     if (node && typeof node==='object'){
       if (typeof node._==='string' && path.length>=1){
         out.push({ path:path.join(''), decl:node._, ref:(typeof node['1']==='string'?node['1']:null),
                    via2:(typeof node['2']==='string'?node['2']:null), who:(typeof node['1']==='string'?node['1']:null) });
       }
-      for (let d=1; d<=9; d++) if (node[d]!==undefined) walk(node[d], path.concat(d), out);
+      if (list && node._ && typeof node._==='object') walk(node._, path.concat(0), out, list);
+      for (let d=1; d<=9; d++) if (node[d]!==undefined) walk(node[d], path.concat(d), out, list);
     }
     return out;
   }
@@ -74,11 +76,11 @@
       nodes.set(h,{h, decl:e.decl, addr:'sed:first-adopter-distribution:'+e.path, solid:true});
       if (via) edges.push({from:via,to:h,solid:true});
     }
-    for (const m of walk(marks,[],[])){
+    for (const m of walk(marks,[],[],true)){
       const via=(m.via2&&m.via2.startsWith('via:'))?m.via2.slice(4).trim():null;
       if (!via) continue;
       const h=(m.who&&!m.who.startsWith('via:'))?m.who:handleOf(m.decl);
-      if (!nodes.has(h)) nodes.set(h,{h, decl:m.decl, addr:'marks:'+m.path, solid:false});
+      if (!nodes.has(h)) nodes.set(h,{h, decl:m.decl, addr:'marks:'+m.path.replace(/^0+/,''), solid:false});
       if (!nodes.has(via)) nodes.set(via,{h:via, decl:'(named as carrier)', addr:'', solid:false});
       edges.push({from:via,to:h,solid:false});
     }

@@ -73,3 +73,5 @@ With that done, #801 was reverted. The page opens with the reader's own handle a
   - The sealed register drew 50 rows under its 11 headings, with the documents box above it and 'Open with your key'.
   - The bar and its go menu stood. No script error, and no sideways scroll.
   - With the device knowing happyseaurchin, the go menu's own tab read `lists:happyseaurchin` 2 as the beach holds it, which still says 'factory', and drew 'the factory' as here.
+
+The colour's current turn is read past nine turns (27 Dec 2026, lane group-lists.1): at the tenth the beach nests the colour's block and the turn stands at 11. `holdersOf` finds the last turn however deep it stands, as the beach's own seal does; before, the page would have named nobody.

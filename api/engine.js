@@ -233,8 +233,10 @@ function freeBeneath(block, path) {
  * those holding a live ticket for the thing, the ones still waiting for its key, which its keeper lets in ── */
 export function colourHolders(block) {
   if (!block || typeof block !== 'object') return [];
-  const turns = Object.keys(block).filter((k) => /^[1-9]$/.test(k) && block[k] && typeof block[k] === 'object').sort();
-  const turn = turns.length ? block[turns[turns.length - 1]] : null, copies = turn && turn['1'];
+  // the last turn in the block's order, a holder of a ring at 1 and a half at 2; past nine turns the beach nests them, the tenth at 11
+  let turn = null;
+  (function walk(n) { for (const k of '123456789') { const x = n[k]; if (!x || typeof x !== 'object') continue; if (x['1'] && typeof x['1'] === 'object' && typeof x['2'] === 'string') turn = x; else walk(x); } })(block);
+  const copies = turn && turn['1'];
   if (!copies || typeof copies !== 'object') return [];
   return Object.keys(copies).filter((k) => /^[1-9]$/.test(k)).map((k) => copies[k] && copies[k]._).filter((h) => typeof h === 'string' && HANDLE.test(h));
 }

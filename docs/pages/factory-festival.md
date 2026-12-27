@@ -50,3 +50,5 @@ weft checked the shape against one real row before building it, the register's o
   - A key the colour keeps no copy for is told so, with the holders named.
   - No sideways scroll at 1280 or 390, no script error, light or dark.
 - **Against the live beach, unkeyed,** from the working tree at 1280 light and 390 dark: 59 rows sealed in turn 1, under Champions 3, Anchors 13, Voices 12, Learning 12, Policy 8, Festival makers 10 and Funders 1. The holders were named as happyseaurchin, keel and weft. No row drew, nothing was written, no script error, no sideways scroll.
+
+The colour's current turn is read past nine turns (27 Dec 2026, lane group-lists.1): at the tenth the beach nests the colour's block and the turn stands at 11. `holdersOf` finds the last turn however deep it stands, as the beach's own seal does; before, the page would have named nobody.

@@ -82,18 +82,25 @@
     return fetch(BEACH, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { stamp(r); return r.json().catch(function () { return null; }).then(function (d) { return { ok: r.ok && !(d && d.error), slot: d && d.slot, status: r.status }; }); });
   }
-  /* every slot of the register, however deep the beach has nested it */
+  /* every line of the list, however deep the beach has nested it, each at the address the beach reads it by. When its nine
+   * places are full the beach moves the whole list one level down, beneath the underscore, and the tenth line is 11; so the
+   * walk steps into the underscore as a 0, and the first nine are 01 to 09. An address is written as the beach writes it: as
+   * long as the list is deep, zeros filling its right, and none at its left, which the beach puts back for itself, so a line
+   * keeps its number however often the list is nested again. A line has a time at its 3; a law, at the underscore, has none,
+   * and is never taken for one (27 Dec 2026, lane group-lists.1; keel at pool:weft 1352). */
   function slots(b) {
-    var out = [];
+    var out = [], floor = 1;
+    for (var n = b; n && typeof n === 'object' && n._ && typeof n._ === 'object'; n = n._) floor++;
     (function walk(node, path) {
-      if (!node || typeof node !== 'object') return;
-      Object.keys(node).forEach(function (k) {
-        if (!/^[1-9]$/.test(k)) return;
-        var s = node[k], at2 = path + k;
-        if (s && typeof s === 'object' && typeof s['3'] === 'string' && (typeof s['1'] === 'string' || s._ === '')) out.push({ slot: at2, e: s });
-        else if (s && typeof s === 'object') walk(s, at2);
+      '_123456789'.split('').forEach(function (k, d) {
+        var s = node[k], at = path + d;
+        if (!s || typeof s !== 'object') return;
+        if (/^\d{4}-\d\d-\d\dT/.test(s['3']) && (typeof s['1'] === 'string' || s._ === '')) {
+          while (at.length < floor) at += '0';
+          out.push({ slot: at.replace(/^0+/, ''), e: s });
+        } else walk(s, at);
       });
-    })(b, '');
+    })(b || {}, '');
     return out;
   }
   function fresh(e, t) { var age = t - Date.parse(e['3']); return typeof e._ === 'string' && e._ !== '' && typeof e['1'] === 'string' && age < FRESH && age > -FRESH; }

@@ -863,10 +863,12 @@ dl.gloss dd { margin: 0; color: var(--ink); }
   }
   function holdersOf(c) {
     if (!c || typeof c !== 'object') return { turn: '', names: [] };
-    var turns = Object.keys(c).filter(function (k) { return /^[1-9]$/.test(k) && c[k] && typeof c[k] === 'object' && c[k]['1'] && typeof c[k]['1'] === 'object' && typeof c[k]['2'] === 'string'; });
-    var t = turns.sort().pop(); if (!t) return { turn: '', names: [] };
+    /* the last turn in the block's order, a holder of a ring at 1 and a half at 2; past nine turns the beach nests them, the tenth at 11 */
+    var t = '', last = null;
+    (function walk(n, path) { for (var i = 1; i <= 9; i++) { var x = n[i]; if (!x || typeof x !== 'object') continue; if (x['1'] && typeof x['1'] === 'object' && typeof x['2'] === 'string') { t = path + i; last = x; } else walk(x, path + i); } })(c, '');
+    if (!last) return { turn: '', names: [] };
     var names = [];
-    (function ring(n) { for (var i = 1; i <= 9; i++) { var x = n && n[i]; if (x && typeof x === 'object') { if (typeof x._ === 'string' && typeof x['1'] === 'string') names.push(x._); else ring(x); } } })(c[t]['1']);
+    (function ring(n) { for (var i = 1; i <= 9; i++) { var x = n && n[i]; if (x && typeof x === 'object') { if (typeof x._ === 'string' && typeof x['1'] === 'string') names.push(x._); else ring(x); } } })(last['1']);
     return { turn: t, names: names.filter(Boolean) };
   }
   function ownKind(t) { return /\bSPREAD\b/.test(t || '') ? 's' : kindOf(t); }

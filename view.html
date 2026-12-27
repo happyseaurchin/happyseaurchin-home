@@ -349,7 +349,7 @@ function slotsOf(node, left, out){
     if (!text) continue;
     const who = (kid && typeof kid === 'object' && typeof kid['1'] === 'string') ? kid['1'] : '';
     const ts = (kid && typeof kid === 'object' && typeof kid['3'] === 'string') ? kid['3'] : '';
-    out.push({ text, who, ts });
+    out.push({ text, who, ts, node: kid });
   }
   return out;
 }
@@ -623,13 +623,9 @@ const MODES = {
     const name = e.target.replace(/^pool:/, '');
     const b = await readBlock(e.host, 'liquid:pool:' + name);
     const rows = [];
-    if (b) for (const d of digitKeys(b)){
-      const slot = b[d];
-      const text = textAt(slot);
-      if (!text) continue;
-      const who = (slot && typeof slot === 'object' && typeof slot['1'] === 'string') ? slot['1'] : '—';
+    if (b) for (const { node: slot, text, who } of slotsOf(b)){
       const arrived = liquidArrival(slot);
-      rows.push('<div class="vrow"><span class="vwho">' + esc(who) + '</span><span class="vtext">' + linkify(short(text, 180)) + '</span>' + (arrived ? '<span class="vago">' + esc(ago(arrived)) + '</span>' : '') + '</div>');
+      rows.push('<div class="vrow"><span class="vwho">' + esc(who || '—') + '</span><span class="vtext">' + linkify(short(text, 180)) + '</span>' + (arrived ? '<span class="vago">' + esc(ago(arrived)) + '</span>' : '') + '</div>');
     }
     e.live = true;  /* liquid sections re-read on the 30s tick */
     return (rows.join('') || '<p class="vnone">nobody staged here right now — the liquid mirror is empty</p>') +
@@ -668,11 +664,9 @@ const MODES = {
            dated, because 't' outranks '2'. Undated is undated; say so. */
         const said = voices.map(v => v.ts).filter(t => t && ISO_STAMP.test(t)).sort().pop() || '';
         const staged = [];
-        if (liq) for (const d of digitKeys(liq)){
-          const slot = liq[d];
-          if (!textAt(slot)) continue;                    /* withdrawn — a tombstone is not presence */
-          staged.push(liquidArrival(slot));
-        }
+        /* a withdrawn slot has no text, and slotsOf passes it over: a tombstone is not presence. A game's room grows
+           its liquid past nine, so its slots are walked for as a pool's voices are */
+        if (liq) for (const { node: slot } of slotsOf(liq)) staged.push(liquidArrival(slot));
         const stamps = staged.filter(Boolean).sort();
         /* OLDEST is the staleness signal shown in the row; NEWEST is what the
            sort reads, so a gathering holding one fresh stage beside one old one
