@@ -396,14 +396,26 @@
     if (!out.direct) out.fee = 0;
     return out;
   }
+  /* a ledger's lines wherever the beach's appends put them. A door that lost the answer to a line may send it again, so
+   * two of the same words at the same moment are one line; and a line that gives a payment back names, at its 7, the
+   * moment of the sale it gives back (of) */
   function ledgerLines(b) {
-    const out = [];
+    const out = [], met = new Set();
+    const take = (text, stamp, of) => {
+      const twice = stamp && stamp + ' ' + text;
+      if (twice && met.has(twice)) return;
+      met.add(twice);
+      const l = parseLine(text, stamp);
+      if (of) l.of = of;
+      out.push(l);
+    };
+    const field = (n, k) => (typeof n[k] === 'string' ? n[k] : '');
     (function walk(n) {
       if (!n || typeof n !== 'object') return;
-      if (typeof n._ === 'string' && /^(IN|PAID|COST|CORRECTION)\b/i.test(n._.trim())) out.push(parseLine(n._, typeof n['3'] === 'string' ? n['3'] : ''));
+      if (typeof n._ === 'string' && /^(IN|PAID|COST|CORRECTION)\b/i.test(n._.trim())) take(n._, field(n, '3'), field(n, '7'));
       for (const k of Object.keys(n)) {
         const v = n[k];
-        if (typeof v === 'string' && /^[1-9]$/.test(k) && /^(IN|PAID|COST)\b/i.test(v.trim())) out.push(parseLine(v, ''));
+        if (typeof v === 'string' && /^[1-9]$/.test(k) && /^(IN|PAID|COST)\b/i.test(v.trim())) take(v, '', '');
         else if (v && typeof v === 'object') walk(v);
       }
     })(b);
@@ -413,16 +425,20 @@
   /* ── GIVEN BACK (function:shore 8: 'a mistake is put right by a new line with a minus sum'; 27 Dec 2026, lane
    * ticket-door.1): a payment refunded stands in the ledger as its sale's own line again with a minus sum, 'IN — −£1 ·
    * from ana · for football · held by ana · until 2027-01-26 · refunded', which the ticket machine writes. Each minus line
-   * undoes one sale of the same words, sum and while; one that meets none puts the sums right and undoes nothing.
+   * undoes one sale: the one whose moment it names (of), for the same holder and sum; or, written by a hand that names
+   * none, the first of the same words, sum and while. One that meets none puts the sums right and undoes nothing.
    * → a Map, each such minus line to the sale it undoes ── */
   function undoes(lines) {
     const out = new Map(), minus = (lines || []).filter((l) => l.kind === 'in' && l.amount < 0);
     if (!minus.length) return out;
-    const same = (l) => [handleOf(l.holder || l.from).toLowerCase(), l.beach ? 'the beach' : l.surface ? 'anything' : l.family,
-      l.layer, l.use, l.cup, l.until, l.direct.toLowerCase(), Math.round(Math.abs(l.amount) * 100)].join('|');
-    const sales = {};
-    for (const l of lines) if (l.kind === 'in' && l.amount > 0) (sales[same(l)] || (sales[same(l)] = [])).push(l);
-    for (const l of minus) { const sale = (sales[same(l)] || []).shift(); if (sale) out.set(l, sale); }
+    const who = (l) => handleOf(l.holder || l.from).toLowerCase(), pence = (l) => Math.round(Math.abs(l.amount) * 100);
+    const moment = (l, when) => ['at', when, who(l), pence(l)].join('|');
+    const words = (l) => [who(l), l.beach ? 'the beach' : l.surface ? 'anything' : l.family, l.layer, l.use, l.cup, l.until, l.direct.toLowerCase(), pence(l)].join('|');
+    const sales = {}, taken = new Set(), put = (k, l) => (sales[k] || (sales[k] = [])).push(l);
+    for (const l of lines) if (l.kind === 'in' && l.amount > 0) { put(words(l), l); if (l.when) put(moment(l, l.when), l); }
+    const end = (l, k) => { const sale = (sales[k] || []).find((s) => !taken.has(s)); if (sale) { taken.add(sale); out.set(l, sale); } };
+    for (const l of minus) if (l.of) end(l, moment(l, l.of));
+    for (const l of minus) if (!l.of) end(l, words(l));
     return out;
   }
 

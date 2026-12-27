@@ -173,7 +173,8 @@ ok('once money is real, the engine\'s entry is not free and sends the player to 
 console.log('\na ticket paid for and given back (27 Dec 2026, thread:238): its own line again with a minus sum, as the machine writes it');
 const sale = (who, what = 'footy', until = '2027-01-09', sum = '£1') => `IN — ${sum} · from ${who} · for ${what} · held by ${who} · until ${until}`;
 const back = (line) => line.replace('£', '−£') + ' · refunded';
-const ledger = (...lines) => { BLOCKS['ledger:shore-tickets'] = Object.assign({ _: 'THE SHORE\'S LEDGER' }, ...lines.map((l, i) => ({ [i + 1]: { _: l, 3: `2026-12-10T1${i}:00:00.000Z` } }))); };
+const at = (i) => `2026-12-10T1${i}:00:00.000Z`;
+const ledger = (...lines) => { BLOCKS['ledger:shore-tickets'] = Object.assign({ _: 'THE SHORE\'S LEDGER' }, ...lines.map((l, i) => ({ [i + 1]: typeof l === 'string' ? { _: l, 3: at(i) } : l }))); };
 const holds = (name, q) => GT.check({ game: 'footy', name, ...q }).then((c) => c.tickets.length);
 ledger(sale('Gil'));
 ok('paid for, it opens the game', (await holds('Gil')) === 1);
@@ -188,6 +189,16 @@ ledger(sale('Gil'), back(sale('Hal')), back(sale('Gil', 'priced')), back(sale('G
 ok('somebody else\'s, or one for another thing, cup or while, or a part of the sum, leaves it standing', (await holds('Gil')) === 1);
 ledger(sale('Gil', 'footy · a cup', '2027-01-09', '£100'), sale('Gil', 'footy · cup sunday', '2026-12-14', '£2'), back(sale('Gil', 'footy · a cup', '2027-01-09', '£100')));
 ok('a cup given back makes no cup, and a place in one still stands', (await holds('Gil', { kind: 'cup' })) === 0 && (await holds('Gil', { kind: 'entry', cup: 'sunday', price: 200 })) === 1);
+const cupLine = sale('Gil', 'footy · a cup', '2027-01-09', '£100');
+ledger(cupLine, cupLine, { _: back(cupLine), 3: at(4), 7: at(1) });
+k = await GT.check({ game: 'footy', name: 'Gil', kind: 'cup' });
+ok('of two the same, the one whose moment the refund names is the one that ends, so a ticket spent on a cup is not ended for another', k.tickets.length === 1 && k.tickets[0].landed === at(0), k.tickets);
+ledger({ _: sale('Gil'), 3: at(0) }, { _: sale('Gil'), 3: at(0) });
+ok('one payment whose line was sent twice is one ticket and one sum', (await holds('Gil')) === 1 && (await engineOf({ now: NOW })).month.in === 100);
+ledger({ _: sale('Gil'), 3: at(0) }, { _: sale('Gil'), 3: at(0) }, { _: back(sale('Gil')), 3: at(3), 7: at(0) });
+ok('…and given back, it opens nothing', (await holds('Gil')) === 0 && (await engineOf({ now: NOW })).month.in === 0);
+ledger(sale('Gil'), { _: back(sale('Gil')), 3: at(3), 7: at(9) });
+ok('a refund that names a sale not in the ledger ends no other', (await holds('Gil')) === 1);
 delete BLOCKS['ledger:shore-tickets'];
 
 console.log('\na thing whose law asks no ticket is free, and never sold (27 Dec 2026, thread:238)');
