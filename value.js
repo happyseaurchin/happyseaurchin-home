@@ -1,0 +1,311 @@
+/* value.js — WHAT A PAGE IS WORTH TO YOU: one number, 0 to 10, from whoever reads it.
+ *
+ * David, 27 December 2026: 'There should be a 1 to 10 evaluation. That's not part of the proposals, but I think it should
+ * be. Evaluate page 0 to 10. … we have the share at the bottom as one of the buttons, but perhaps we need to have a value
+ * button at the bottom as well.' The law is function:proposal 3.1.
+ *
+ * WHERE IT IS MET. theme.js stands a button, 'Value', just right of Share on every page that is a family's face, and
+ * fetches this file on the first tap, never before. A page may also have the row in its own words, in an element marked
+ * data-page-value (the first cut of a page in parts does: cuts.js), and theme.js fetches this file for it.
+ *
+ * WHERE IT STANDS. In the reader's own mirror of the family, <name>:<handle>, at 9.8: 9 is the page as a whole and an 8 is
+ * where a thing is answered. A number and nothing more ('Value is just a generic numeric minimal form', David,
+ * self-selection:happyseaurchin 1.18), though a line an AI says may go on after it ('8 — and why'). Saying it again
+ * replaces it, and WITHDRAWN takes it back. Said through the beach's voice, as every answer is, so a reader with no name
+ * is given one and its key in the same tap.
+ *
+ * WHAT IT SHOWS. How many have been given, and what they were only once you have given yours, so that nobody's
+ * number leans on anybody else's. Nothing is read until the row is on the screen. It moves no money: what things are worth
+ * in the weightings is still read from the values people give one another over couplets (function:couplet 4.3).
+ *
+ * window.siteValue: AT · numberOf(text) · mine() · panel(el, { bare }) · toggle(button) · close(). It fires 'site:value' on
+ * window, { family, value }, whenever this reader's number changes, which is how the button comes to say '7/10'. */
+(function () {
+  'use strict';
+  if (window.siteValue) return;
+  var h = document.documentElement, AT = '9.8', WHO = 'render:who';
+  var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach', VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
+  /* people: what each gave, null until it has been read; mine: this reader's; trying: a number waiting for a name */
+  var S = { people: null, mine: null, trying: null, busy: false, msg: '', bad: false, key: null }, PANELS = [], reading = null, voicing = null, styled = false, proposed = '', POP = null, FROM = null;
+
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function put(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* kept for this page alone */ } }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function clean(v) { return (window.cleanHandle ? window.cleanHandle(v) : String(v || '').replace(/[^A-Za-z0-9_\s-]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 32); }
+  function me() { return clean(get(WHO) || ''); }
+  function fam() {
+    var f = window.siteDoorFamily ? window.siteDoorFamily() : null;
+    return f && f.name ? f.name : String(h.getAttribute('data-proposal') || h.getAttribute('data-family') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  }
+  /* a private copy of a page says nothing to the beach: the number is held in the tab, so that the row can be tried */
+  function local() { return !!window.__PREVIEW__ || !fam(); }
+  function buttonShown() { return !!(window.beachVoice && window.beachVoice.button && window.beachVoice.button.shown && window.beachVoice.button.shown()); }
+
+  /* '7', '7/10', '7 out of 10', '7.5 — and why': the number, or null where there is none from 0 to 10 */
+  function numberOf(t) {
+    var m = /^\s*(\d{1,2})(?:[.,](\d))?(?![\d.,]*\d)/.exec(String(t == null ? '' : t));
+    if (!m) return null;
+    var n = +m[1] + (m[2] ? +m[2] / 10 : 0);
+    return n <= 10 ? n : null;
+  }
+  function lineAt(b) {
+    var n = b, ds = AT.replace('.', '');
+    for (var i = 0; i < ds.length; i++) { if (!n || typeof n !== 'object') return ''; n = n[ds[i]]; }
+    while (n && typeof n === 'object') n = n._;
+    return typeof n === 'string' ? n : '';
+  }
+
+  /* whether this mirror's 9.8 can take a number: not where the family keeps time (its mirrors run deeper than one floor), and
+     not where something else already stands there, which nobody's tap may write over */
+  function takes(b) {
+    if (!b || typeof b !== 'object') return true;
+    if (b._ && typeof b._ === 'object') return false;
+    var t = lineAt(b);
+    return !t || numberOf(t) !== null || /^\s*WITHDRAWN\b/i.test(t);
+  }
+
+  /* ── what has been given: everyone's from the crowd's one copy, the reader's own read fresh beside it ── */
+  function json(u) { return fetch(u, { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; }); }
+  function read() {
+    var f = fam(), who = me();
+    if (local()) { S.people = {}; return Promise.resolve(); }
+    if (reading) return reading;
+    return reading = Promise.all([json('/api/mirrors?family=' + encodeURIComponent(f)), who ? json(BEACH + '?block=' + encodeURIComponent(f + ':' + who)) : null]).then(function (r) {
+      var all = r[0] && r[0].mirrors, out = {};
+      if (all) Object.keys(all).forEach(function (k) { var n = numberOf(lineAt(all[k])); if (n !== null) out[k] = n; });
+      if (who) {
+        var own = r[1] ? numberOf(lineAt(r[1])) : who in out ? out[who] : null;
+        if (own === null) delete out[who]; else out[who] = own;
+        if (r[1] || all) mineIs(own, who);
+      }
+      if (all) S.people = out;
+    }).then(function () { reading = null; paint(); }, function () { reading = null; paint(); });
+  }
+  function mineIs(n, who) {
+    var was = mine();
+    S.mine = n;
+    put('site:value:' + fam(), n === null ? null : who + ' ' + n);
+    if (was !== n) { try { window.dispatchEvent(new CustomEvent('site:value', { detail: { family: fam(), value: n } })); } catch (e) { /* the button says it at the next page */ } }
+  }
+  /* this reader's number, as this device last knew it */
+  function mine() {
+    if (S.mine !== null) return S.mine;
+    var m = /^(.+) ([\d.]+)$/.exec(get('site:value:' + fam()) || '');
+    return m && m[1] === me() ? +m[2] : null;
+  }
+
+  function voice() {
+    if (window.beachVoice && window.beachVoice.say) return Promise.resolve(window.beachVoice);
+    return voicing || (voicing = new Promise(function (ok, no) {
+      var s = document.createElement('script');
+      s.src = VOICE; s.async = true;
+      s.onload = function () { window.beachVoice ? ok(window.beachVoice) : no(new Error('its voice did not load')); };
+      s.onerror = function () { voicing = null; no(new Error('its voice did not load')); };
+      (document.head || h).appendChild(s);
+    }));
+  }
+  function why(r) {
+    var c = r && r.code;
+    if (r && r.quiet) return '';
+    if (c === 'taken') return 'Something else stands where the number would go here, so it wasn’t given.';
+    return c === 'lock_required' || c === 'handle_bound' || (r && r.status === 403) ? 'That name’s words are kept under another key. If it’s yours, try again with the key you used before.' : 'Not given: ' + ((r && r.error) || 'the beach did not answer') + '.';
+  }
+  /* said into the reader's own mirror; a reader with no name yet comes in by the one on the form */
+  function give(n, name) {
+    if (S.busy) return Promise.resolve();
+    if (local()) { S.trying = null; S.mine = n; S.msg = ''; paint(); return Promise.resolve(); }
+    var who = me() || name || '', f = fam(), fresh = !me() && !buttonShown();
+    S.busy = true; S.bad = false; S.msg = n === null ? 'Taking it back…' : 'Giving it ' + n + '…'; paint();
+    return voice().then(function (v) {
+      var door = fresh && v.enter ? v.enter({ field: f, name: who }) : Promise.resolve({ ok: true, name: who });
+      return door.then(function (r) {
+        if (!r || !r.ok) return r;
+        var as = r.name || who || '';
+        return (as ? json(BEACH + '?block=' + encodeURIComponent(f + ':' + as)) : Promise.resolve(null)).then(function (own) {
+          return takes(own) ? v.say({ field: f, at: AT, text: n === null ? 'WITHDRAWN' : String(n), name: as || undefined }) : { ok: false, code: 'taken' };
+        }).then(function (s) {
+          if (s && s.ok) { var k = v.made ? v.made({ field: f, name: s.name || r.name || who }) : null; if (k && k.key) S.key = k; }
+          return s;
+        });
+      });
+    }).then(function (r) {
+      if (!r || !r.ok) { S.bad = true; S.msg = why(r); return; }
+      var as = clean(r.name || who);
+      if (as) put(WHO, as);
+      S.trying = null; S.msg = n === null ? 'Taken back.' : '';
+      if (S.people) { if (n === null) delete S.people[as]; else S.people[as] = n; }
+      mineIs(n, as);
+    }, function (e) { S.bad = true; S.msg = 'Couldn’t reach the beach: ' + (e && e.message ? e.message : e) + '.'; }).then(function () { S.busy = false; paint(); });
+  }
+
+  /* ── the row ── */
+  var CSS =
+    '.sv{color:inherit;text-align:left;line-height:1.45}.sv p{margin:0;max-width:none}.sv [hidden]{display:none!important}' +
+    '.sv .sv-q{margin:0 0 10px;font-weight:700}' +
+    '.sv .sv-row{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:3px;align-items:end}' +
+    '.sv .sv-row button{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:8px;background:none;box-shadow:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}' +
+    '.sv .sv-row b{display:flex;align-items:center;justify-content:center;box-sizing:border-box;height:44px;border:1.5px solid currentColor;border-color:color-mix(in srgb,currentColor 48%,transparent);border-radius:8px;font-size:16px;font-weight:650;line-height:1;transition:background-color .15s}' +
+    '.sv .sv-row b span{font-variant-numeric:tabular-nums}' +
+    '@media (hover:hover){.sv .sv-row button:hover b{background:color-mix(in srgb,currentColor 14%,transparent)}}' +
+    '.sv .sv-row button[aria-pressed="true"] b{background:currentColor;border-color:currentColor}.sv .sv-row button[aria-pressed="true"] b span{color:var(--sv-ground,#fff)}' +
+    '.sv .sv-row button:focus-visible{outline:2px solid currentColor;outline-offset:2px}.sv.busy .sv-row{opacity:.6;pointer-events:none}' +
+    '.sv .sv-d{display:none;flex-direction:column-reverse;align-items:center;gap:3px;height:30px;padding-bottom:5px;box-sizing:border-box;font:600 11px/1 ui-sans-serif,system-ui,sans-serif;font-style:normal}.sv.seen .sv-d{display:flex}' +
+    '.sv .sv-d u{display:block;width:7px;height:7px;border-radius:50%;background:currentColor;text-decoration:none;animation:sv-in .35s cubic-bezier(.3,1.5,.6,1) both}@keyframes sv-in{from{transform:translateY(-12px);opacity:0}}' +
+    '.sv .sv-ends{display:flex;justify-content:space-between;gap:12px;margin-top:5px;font-size:13px;line-height:1.3;opacity:.8}' +
+    '.sv .sv-say{margin-top:8px;min-height:1.45em}.sv .sv-say:empty{margin:0;min-height:0}.sv .sv-say.bad{font-weight:600}.sv .sv-as{margin-top:4px;font-size:14px}.sv .sv-as:empty{display:none}.sv .sv-key{margin-top:8px;font-size:14px}.sv .sv-key code{font:600 14px ui-monospace,Menlo,Consolas,monospace}' +
+    '.sv button.sv-lk{display:inline;min-height:0;margin:0;padding:1px 0;border:0;border-radius:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}' +
+    '.sv .sv-name{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:0 0 6px}.sv .sv-name label{flex:1 1 150px;font-size:13px;font-weight:600}' +
+    '.sv .sv-name input{display:block;box-sizing:border-box;width:100%;min-height:42px;margin:3px 0 0;padding:8px 10px;border:1.5px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:400 16px/1.3 ui-sans-serif,system-ui,sans-serif;letter-spacing:normal;text-transform:none}' +
+    '.sv .sv-name button{min-height:42px;margin:0;padding:8px 16px;border:0;border-radius:999px;background:currentColor;font:inherit;font-weight:700;cursor:pointer}.sv .sv-name button span{color:var(--sv-ground,#fff)}' +
+    '@media (max-width:350px){.sv .sv-row{grid-template-columns:repeat(6,minmax(0,1fr))}.sv .sv-ends span:first-child::before{content:"0 is "}.sv .sv-ends span:last-child::before{content:"10 is "}}' +
+    '.sv-pop{position:fixed;z-index:46;box-sizing:border-box;margin:0;padding:14px 16px 13px;border:1px solid rgba(91,63,207,.32);border-radius:14px;background:#fbfaf7;color:#3d2a96;--sv-ground:#fbfaf7;box-shadow:0 10px 34px rgba(20,10,60,.22);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:normal;text-transform:none}.sv-pop[hidden]{display:none}' +
+    '.sv-pop .sv-say,.sv-pop .sv-as,.sv-pop .sv-key{color:#1d1a24}.sv-pop .sv-name button{background:#5b3fcf}.sv-pop .sv-row button[aria-pressed="true"] b{background:#5b3fcf;border-color:#5b3fcf}' +
+    'html[data-theme="dark"] .sv-pop{background:#201d29;color:#cdbfff;--sv-ground:#17121f;border-color:rgba(171,152,255,.35);box-shadow:0 10px 34px rgba(0,0,0,.5)}html[data-theme="dark"] .sv-pop .sv-say,html[data-theme="dark"] .sv-pop .sv-as,html[data-theme="dark"] .sv-pop .sv-key{color:#ece8f6}' +
+    'html[data-theme="dark"] .sv-pop .sv-name button,html[data-theme="dark"] .sv-pop .sv-row button[aria-pressed="true"] b{background:#ab98ff;border-color:#ab98ff}' +
+    'html.aid-open .sv-pop,body:has(dialog[open]) .sv-pop{display:none}' +
+    '@media (prefers-reduced-motion:reduce){.sv *,.sv-pop{animation:none!important;transition:none!important}}@media print{.sv-pop{display:none}}';
+  function style() {
+    if (styled) return;
+    styled = true;
+    var st = document.createElement('style');
+    st.textContent = CSS;
+    (document.head || h).appendChild(st);
+  }
+  /* the ground a page's own row stands on, for the figure on the number you chose; a page that says --sv-ground is believed */
+  function ground(el) {
+    if (getComputedStyle(el).getPropertyValue('--sv-ground').trim()) return;
+    for (var e = el; e && e.nodeType === 1; e = e.parentElement) {
+      var c = getComputedStyle(e).backgroundColor;
+      if (c && c !== 'transparent' && !/,\s*0\)$/.test(c)) { el.__svg = true; el.style.setProperty('--sv-ground', c); return; }
+    }
+  }
+
+  function panel(el, opts) {
+    if (el.__sv) return el.__sv;
+    opts = opts || {};
+    style();
+    var box = document.createElement('div'), row = '', i;
+    for (i = 0; i <= 10; i++) row += '<button type="button" data-n="' + i + '" aria-pressed="false" aria-label="' + i + ' out of 10"><i class="sv-d" aria-hidden="true"></i><b><span>' + i + '</span></b></button>';
+    box.className = 'sv';
+    box.innerHTML = (opts.bare ? '' : '<p class="sv-q">What’s this page worth to you?</p>') + '<div class="sv-row" role="group" aria-label="From 0, nothing, to 10, a great deal">' + row + '</div>' +
+      '<p class="sv-ends" aria-hidden="true"><span>nothing</span><span>a great deal</span></p><p class="sv-say" role="status"></p><div class="sv-as"></div><p class="sv-key" hidden></p>';
+    el.appendChild(box);
+    var bs = Array.prototype.slice.call(box.querySelectorAll('.sv-row button'));
+    bs.forEach(function (b, k) {
+      b.addEventListener('click', function () {
+        if (S.busy) return;
+        S.bad = false; S.msg = '';
+        if (k === mine() && S.trying === null) return paint();
+        if (local() || me() || buttonShown()) return give(k);
+        S.trying = k; paint();
+        var go = box.querySelector('.sv-name button'); if (go) go.focus({ preventScroll: true });
+      });
+      b.addEventListener('keydown', function (e) {
+        var to = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? k + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? k - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? 10 : -1;
+        if (to < 0 || to > 10) return;
+        e.preventDefault(); bs[to].focus();
+      });
+    });
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-do]') : null;
+      if (!b) return;
+      if (b.dataset.do === 'back') give(null);
+      if (b.dataset.do === 'not') { put(WHO, null); put('site:value:' + fam(), null); S.mine = null; S.msg = ''; S.key = null; mineIs(null, ''); read(); paint(); }
+    });
+    var P = el.__sv = { box: box, bs: bs, el: el };
+    PANELS.push(P);
+    if (!opts.pop) {
+      ground(el);
+      if (window.IntersectionObserver) { var io = new IntersectionObserver(function (es) { if (es.some(function (x) { return x.isIntersecting; })) { io.disconnect(); read(); } }); io.observe(box); } else read();
+    }
+    paint();
+    return P;
+  }
+
+  function list(o) {
+    var L = Object.keys(o).sort(function (a, b) { return o[b] - o[a] || a.localeCompare(b); });
+    return L.slice(0, 6).map(function (k) { return esc(k) + ' ' + o[k]; }).join(', ') + (L.length > 6 ? ' and ' + (L.length - 6) + ' more' : '');
+  }
+  function paint() {
+    var n = mine(), who = me(), others = {}, c = 0, at = {};
+    Object.keys(S.people || {}).forEach(function (k) { if (k === who) return; others[k] = S.people[k]; c++; var r = Math.round(S.people[k]); at[r] = (at[r] || 0) + 1; });
+    var given = n !== null, on = S.trying !== null ? S.trying : given ? Math.round(n) : -1;
+    var say = S.msg || (S.trying !== null ? '' : given ? 'You gave it ' + n + '.' + (S.people && !local() ? c ? ' So far: ' + list(others) + '.' : ' You’re the first.' : local() ? ' This is a private copy, so it hasn’t gone anywhere.' : '')
+      : c ? (c === 1 ? 'One has' : c + ' have') + ' been given so far. You’ll see ' + (c === 1 ? 'it' : 'them') + ' once you’ve given yours.' : '');
+    PANELS.forEach(function (P) {
+      P.box.classList.toggle('busy', S.busy); P.box.classList.toggle('seen', given && c > 0);
+      P.bs.forEach(function (b, k) {
+        b.setAttribute('aria-pressed', String(k === on));
+        var d = b.querySelector('.sv-d'), m = given ? at[k] || 0 : 0;
+        if (d.__m === m) return;
+        d.__m = m; d.innerHTML = m > 2 ? '<u></u><u style="animation-delay:.08s"></u>' + (m > 3 ? '' : '<u style="animation-delay:.16s"></u>') : m ? '<u></u>' + (m > 1 ? '<u style="animation-delay:.08s"></u>' : '') : '';
+        if (m > 3) d.innerHTML = '<u></u><span>' + m + '</span>';
+      });
+      var p = P.box.querySelector('.sv-say'); p.className = 'sv-say' + (S.bad ? ' bad' : ''); if (p.innerHTML !== say) p.innerHTML = S.msg ? esc(say) : say;
+      var as = P.box.querySelector('.sv-as'), mode = local() ? 'local' : S.trying !== null ? 'name' : buttonShown() ? 'button' : who ? (given ? 'given ' : 'as ') + who : 'nobody';
+      if (as.__m !== mode) {
+        as.__m = mode;
+        as.innerHTML = mode === 'name' ? '<form class="sv-name"><label>Your name here<input maxlength="32" autocomplete="username" spellcheck="false" autocapitalize="off"></label><button type="submit"><span></span></button></form>Anyone can read it. This name and its key are made for you, and this device keeps them. If you’ve a name on the beach already, put that.'
+          : mode === 'button' ? 'It goes through your beach button, where anyone can read it.'
+          : mode === 'nobody' ? 'It goes under a name, and anyone can read it.'
+          : who && mode !== 'local' ? (given ? 'Given as <b>' + esc(who) + '</b>, where anyone can read it. <button type="button" class="sv-lk" data-do="back">Take it back</button>' : 'It goes under <b>' + esc(who) + '</b>, where anyone can read it. <button type="button" class="sv-lk" data-do="not">Not you?</button>') : '';
+        if (mode === 'name') form(as);
+      }
+      if (mode === 'name') as.querySelector('button span').textContent = 'Give it ' + S.trying;
+      var k = P.box.querySelector('.sv-key'); k.hidden = !S.key;
+      if (S.key && !k.innerHTML) k.innerHTML = 'You’re on the beach as <b>' + esc(S.key.name) + '</b>, and the key made for it is <code>' + esc(S.key.key) + '</code>. This device keeps it. Write it down to change your words from another.';
+      if (P.el.__svg) ground2(P.el);
+    });
+    if (POP && !POP.hidden) place();
+  }
+  function ground2(el) { el.style.removeProperty('--sv-ground'); ground(el); }
+  function form(as) {
+    var f = as.querySelector('form'), box = f.querySelector('input');
+    box.value = proposed;
+    if (!proposed) voice().then(function (v) { return v.propose ? v.propose() : ''; }).then(function (p) { proposed = clean(p); if (!box.value) box.value = proposed; }, function () { /* they type one */ });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var w = clean(box.value);
+      if (!w) { S.bad = true; S.msg = 'Give a name for it to go under.'; paint(); return box.focus(); }
+      box.blur(); give(S.trying, w);
+    });
+  }
+
+  /* ── the button's own small window, over the corner ── */
+  function place() {
+    if (!FROM) return;
+    var r = FROM.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, w = Math.min(388, W - 20);
+    if (!r.width) return;
+    POP.style.width = w + 'px'; POP.style.left = Math.round(Math.max(10, Math.min(r.left, W - w - 10))) + 'px'; POP.style.bottom = Math.round(H - r.top + 10) + 'px';
+  }
+  function close(back) {
+    if (!POP || POP.hidden) return;
+    POP.hidden = true;
+    if (S.trying !== null) { S.trying = null; S.msg = ''; S.bad = false; paint(); }
+    if (FROM) { FROM.setAttribute('aria-expanded', 'false'); if (back) FROM.focus(); }
+  }
+  function toggle(from) {
+    if (POP && !POP.hidden) return close(true);
+    FROM = from || FROM;
+    if (!POP) {
+      POP = document.createElement('div');
+      POP.className = 'sv-pop'; POP.hidden = true; POP.setAttribute('role', 'dialog'); POP.setAttribute('aria-label', 'What this page is worth to you');
+      document.body.appendChild(POP);
+      panel(POP, { pop: true });
+      document.addEventListener('click', function (e) { if (POP.hidden || POP.contains(e.target) || (FROM && FROM.contains(e.target))) return; close(false); }, true);
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !POP.hidden) close(true); });
+      window.addEventListener('resize', function () { if (!POP.hidden) place(); });
+    }
+    POP.hidden = false; read(); paint(); place();
+    if (FROM) FROM.setAttribute('aria-expanded', 'true');
+    var bs = POP.__sv.bs, n = mine(); bs[n === null ? 5 : Math.round(n)].focus({ preventScroll: true });
+  }
+
+  /* the rows a page has set out for itself */
+  function slots() { Array.prototype.forEach.call(document.querySelectorAll('[data-page-value]'), function (el) { if (el !== h && el !== document.body) panel(el, { bare: el.hasAttribute('data-bare') }); }); }
+  if (window.MutationObserver) new MutationObserver(function () { setTimeout(paint, 60); }).observe(h, { attributes: true, attributeFilter: ['data-theme'] });
+  window.addEventListener('storage', function (e) { if (e.key === WHO || e.key === 'site:value:' + fam()) { S.mine = null; read(); } });
+
+  window.siteValue = { AT: AT, numberOf: numberOf, mine: mine, panel: panel, slots: slots, read: read, toggle: toggle, close: close };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', slots); else slots();
+})();
