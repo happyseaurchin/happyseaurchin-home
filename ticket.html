@@ -57,6 +57,7 @@
   .note{font-size:13px;color:var(--vapour-dim);margin-top:10px;text-align:center}
   .said{margin-top:16px;font-size:15px;min-height:1.5em;text-align:center}
   .said b{color:var(--liquid)}
+  .card.paid .seg,.card.paid .who,.card.paid .ask,.card.paid .take,.card.paid .note{display:none}   /* paid: nothing here asks for the money again */
   .now{margin:0 0 16px;font-family:var(--mono);font-size:12px;letter-spacing:0.04em;color:var(--vapour-dim);text-align:center}
   .ask{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 0}
   .ask button{border:1px solid var(--line-strong);border-radius:8px;background:none;color:var(--foam);padding:9px 14px}
@@ -134,6 +135,7 @@
     <div class="mrow"><span>for</span><input id="m-days" class="short" type="number" min="1" max="365" aria-label="how many days a ticket lasts"><span>days</span></div>
     <div class="seg" id="m-opens" role="group" aria-label="what a ticket opens">
       <button type="button" data-opens="live">its pages and live play</button>
+      <button type="button" data-opens="open">open play, for a game</button>
       <button type="button" data-opens="seat">a seat</button>
       <button type="button" data-opens="colour">a colour's key</button>
     </div>
@@ -304,7 +306,8 @@
     $('take').disabled = !holder() || !!why;
     $('take').textContent = why ? (to && !t.notOnSale && !conn ? 'checking…' : 'not yet on sale')
       : !holder() ? 'say who you are first' : (test ? 'take it · ' : 'pay ') + pounds(state.price) + (test ? ' · a test' : '');
-    $('note').textContent = (state.door === 'beach' && plex() <= 1 ? 'Your ticket to the beach is free either way; this keeps it live for everyone. ' : '') +
+    var have = state.door === 'this' && !KIND && holder() === ME ? heldFor(r) : null;
+    $('note').textContent = (have ? 'You already hold one, until ' + dayOf(new Date(have.until)) + '. ' : '') + (state.door === 'beach' && plex() <= 1 ? 'Your ticket to the beach is free either way; this keeps it live for everyone. ' : '') +
       (to ? 'Paid to ' + to + ' directly; the beach takes ' + (feeOf(state.price) ? pounds(feeOf(state.price)) : 'nothing') + '. ' : '') +
       (why ? why : test ? 'A test: nothing is charged, and it counts while the engine is being tried.'
         : conn && conn.test ? 'A test: Stripe’s test mode, so no real money moves.' : 'Paid through the ticket machine, by card; written at the shore the moment it is paid.');
@@ -312,8 +315,7 @@
     drawMaker();
     var runs = r.runs || {}, tk = (r.tickets || []).filter(function(x){ return x.for === 'the beach' || x.for === 'anything'; })[0] || (r.tickets || [])[0];
     $('now').textContent = !r.at ? 'reading…' : !ME ? 'a visitor: say who you are, and your ticket to the beach is free' :
-      runs.tier === 'covered' ? 'your pages are kept live until ' + dayOf(new Date(tk ? tk.until : Date.now())) :
-      runs.tier === 'free' ? 'your ticket to the beach is free' : 'your ticket to the beach is free; the engine is not on for ' + ME + ' yet';
+      runs.tier === 'covered' ? 'your pages are kept live until ' + dayOf(new Date(tk ? tk.until : Date.now())) : 'your ticket to the beach is free';
   }
 
   function read(){
@@ -322,6 +324,52 @@
       .then(function(res){ return res.ok ? res.json() : null; })
       .then(function(r){ if (r){ state.r = r; draw(); } else $('now').textContent = 'the engine did not answer'; },
             function(){ $('now').textContent = 'the engine did not answer'; });
+  }
+
+  /* is this one of the holder's tickets what the link was for: the thing, its cup, a place in a cup, a column, the beach, anything */
+  function isFor(t){
+    if (!THING) return t.for === (F === 'anything' ? 'anything' : 'the beach');
+    return t.for === THING && (t.layer || '') === AS && (KIND ? t.use === 'cup' : CUPN ? t.use === 'entry' && t.cup === CUPN : !t.use);
+  }
+  function heldFor(r){ return ((r && r.tickets) || []).filter(isFor).sort(function(a, b){ return a.until < b.until ? 1 : a.until > b.until ? -1 : 0; })[0] || null; }   // the one that lasts longest
+  /* BACK FROM THE TICKET MACHINE (?paid=1, 27 Dec 2026, thread:238): the page says only what the shore says. It asks the
+   * engine what a game's own gate asks, at the same address (games/ticket.js), so once it says the ticket is held the game
+   * says so too; until then it says to wait, and never to pay again. */
+  function paid(){
+    var who = holder(), began = Date.now(), keeper = 'happyseaurchin';
+    var ask = '/api/engine?' + (THING ? 'thing=' + THING + '&' : '') + 'handle=' + encodeURIComponent(who) + (CUPN ? '&cup=' + CUPN : '');
+    $('card').classList.add('paid');
+    if (!who) return say('Thank you.', 'Your ticket is written a few seconds after you pay, held by the name you gave.');
+    say('Thank you.', 'Looking for your ticket: it takes a few seconds to be written.');
+    look();
+    function say(bold, words, href, link){
+      var said = $('said'), b = document.createElement('b'), a = document.createElement('a');
+      b.textContent = bold; a.href = href || ''; a.textContent = link || '';
+      said.innerHTML = ''; said.appendChild(b); said.appendChild(document.createTextNode(' ' + words + ' ')); if (href) said.appendChild(a);
+    }
+    function look(){
+      fetch(ask, { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(function(res){ return res.ok ? res.json() : null; }).then(function(r){
+        var t = heldFor(r);
+        if (r && r.law && r.law.keeper) keeper = r.law.keeper;
+        if (!t) return notYet();
+        found(t, (r.thing && r.thing.ticket && r.thing.ticket.opens) || {});
+        if (Date.now() - began < 45000) setTimeout(look, 5000);   // whoever held one already is waiting for the later date
+      }, notYet);
+    }
+    function found(t, opens){
+      var what = !THING ? (F === 'anything' ? 'holds a ticket for everything' : 'is keeping the beach live')
+        : KIND ? 'can make a cup of ' + THING : CUPN ? 'has a place in the ' + CUPN + ' cup' : 'holds a ticket for ' + THING;
+      var given = !!ME && who !== ME, game = !given && !AS && (KIND || CUPN || opens.kind === 'open');
+      say(given ? 'Given.' : THING || F === 'anything' ? 'It’s yours.' : 'Thank you.', who + ' ' + what + ' until ' + dayOf(new Date(t.until)) + '.' + (game ? ' Go back to your game and tap again, or' : ''),
+        game ? '/games/' + THING + (CUPN ? '?cup=' + CUPN : '') : '', 'open ' + THING + ' here');
+      if (window.siteEngineRead && who === signer()) window.siteEngineRead();
+    }
+    function notYet(){
+      var s = (Date.now() - began) / 1000;
+      if (s > 45) say('Not yet.', 'If you’ve paid, don’t pay again: ' + (s < 600 ? 'this page is still looking. If nothing has come in ten minutes, say so' : 'say so') +
+        ', with the time you paid, in', '/page/' + keeper + '#parlour', keeper + '’s room');
+      if (s < 600) setTimeout(look, s < 45 ? 3000 : 15000);
+    }
   }
 
   /* THE TICKET'S LINE (the block financial-engine 1.1 and 1.12): one IN line at the shore, what it is for after 'for',
@@ -336,7 +384,8 @@
       if (KIND) u.searchParams.set('kind', 'cup'); if (CUPN) u.searchParams.set('cup', CUPN);   // the machine writes '· a cup' or '· cup <name>' as the gate does
       u.searchParams.set('held_by', holder()); u.searchParams.set('from', ME);
       u.searchParams.set('amount', String(state.price)); u.searchParams.set('days', String(t.ticketDays));
-      u.searchParams.set('back', location.origin + '/ticket?for=' + encodeURIComponent(u.searchParams.get('for')) + (LAYERS[state.door] ? '&as=' + state.door : '') + (KIND ? '&kind=cup' : CUPN ? '&cup=' + CUPN : '') + '&paid=1');
+      u.searchParams.set('back', location.origin + '/ticket?for=' + encodeURIComponent(u.searchParams.get('for')) + (LAYERS[state.door] ? '&as=' + state.door : '') + (KIND ? '&kind=cup' : CUPN ? '&cup=' + CUPN : '') +
+        '&held_by=' + encodeURIComponent(holder()) + '&from=' + encodeURIComponent(ME) + '&paid=1');   // whose ticket to look for, back here
       location.href = u.toString();
       return;
     }
@@ -366,9 +415,20 @@
    * beach takes it from that key alone, so a maker whose law another hand keeps is given the line to hand on. Where no
    * maker is named, whoever holds the law names them first: a thing takes money once it says who made it. ── */
   var mk = { opens: 'live', drawn: '', seats: null, direct: 'pot' };
+  /* WHAT A TICKET OPENS, in words: one line for each kind the engine gives (api/engine.js opensOf), read by a buyer above
+   * the price and by a maker in 'It sells at …'; a kind nobody has worded yet says the law's own words, never a guess.
+   * scripts/check-ticket-words.mjs holds every page that words it to the engine's kinds (27 Dec 2026, thread:238) */
   function opensLine(o){
-    return !o || o.kind === 'live' ? 'opens its pages and live play' : o.kind === 'seat' ? 'opens a seat on its list of seats'
-      : 'opens colour:' + o.colour + '’s key, once its keeper lets you in';
+    var k = (o && o.kind) || 'live';
+    return k === 'open' ? 'opens open play, with whoever’s there; playing with friends by your link, or on your own, stays free'
+      : k === 'seat' ? 'opens a seat on its list of seats'
+      : k === 'colour' && o.colour ? 'opens colour:' + o.colour + '’s key, once its keeper lets you in'
+      : 'opens ' + ((o && o.words) || 'its pages and live play');
+  }
+  /* and as the law writes it after 'opens': what the maker has not changed keeps the law's own words */
+  function opensFor(kind, colour, was){
+    return kind === 'colour' ? 'colour:' + colour : was && was.kind === kind && was.words ? was.words
+      : kind === 'open' ? 'open play' : kind === 'seat' ? 'a seat' : 'its pages and live play';
   }
   function pricesOf(text){
     var out = [];
@@ -512,8 +572,7 @@
     if (!th.place){ said.textContent = 'Its money line has no free place beneath it: whoever keeps its law makes one.'; return; }
     var law = (state.r || {}).law || {}, own = th.own && th.ticket.machine && th.ticket.machine !== law.machine ? ' · ' + th.ticket.machine : '';
     var payee = mk.direct === 'me' ? me : mk.direct === 'other' && th.ticket.payee ? th.ticket.payee : '';
-    var line = 'ticket: ' + days + ' days · ' + ps.map(pounds).join(', ') + ' · opens ' +
-      (mk.opens === 'colour' ? 'colour:' + colour : mk.opens === 'seat' ? 'a seat' : 'its pages and live play') + own +
+    var line = 'ticket: ' + days + ' days · ' + ps.map(pounds).join(', ') + ' · opens ' + opensFor(mk.opens, colour, th.ticket.opens) + own +
       (payee ? ' · paid to ' + payee : '') + ' — set by ' + me + ', ' + today();
     var typed = String($('m-key').value || '').trim(), key = lawKey() || typed;
     if (!key){ $('m-key-row').classList.remove('hidden'); said.textContent = 'Your beach key is needed to write in its law; this device keeps it once it works.'; $('m-key').focus(); return; }
@@ -570,12 +629,7 @@
   });
   if (state.gift){ $('gift-row').classList.remove('hidden'); $('gift-handle').value = state.gift; }
   draw(); read();
-  /* back from the ticket machine, paid: the machine writes the line at the shore once the card clears, a moment later */
-  if (Q.get('paid')){
-    $('said').innerHTML = '<b>Paid.</b> ';
-    $('said').appendChild(document.createTextNode('Your ticket is written at the shore a moment after the card clears.'));
-    [6000, 20000].forEach(function(ms){ setTimeout(function(){ if (window.siteEngineRead) window.siteEngineRead(); read(); }, ms); });
-  }
+  if (Q.get('paid')) paid();
 })();
 </script>
 </body>
