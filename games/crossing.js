@@ -16,7 +16,7 @@
  *     patch's host writes it with no key), one line a played patch, kept by its host at once and every fifteen seconds:
  *     its words at the underscore, 1 its room, 2 its place's word, 3 when by the beach's clock, 4 how many phones are in
  *     it, 5 their names (a few), 7 what the game says of it now. A line not written for 45 seconds is a patch nobody plays;
- *     a blank line ('' at the underscore) a patch its last host left.
+ *     a blank line ('' at the underscore) a patch its last host left. Whose line is whose: A LINE KEPT, below.
  *   THE WAY IN: nearest(lines, need, max, on) is the place nearest the middle of a level with room for need more, ring by ring outward, so
  *     the middle fills first and players meet.
  *   A FULL PATCH: a line's count says so; the game closes its edge by its own world (Delve: a door barred from the far
@@ -24,9 +24,9 @@
  *   THE HAND: hand(lobby, word) takes this phone out of its patch's room and into the next by the lobby's own
  *     online(word), the lobby kept hidden, as Peloton moves a group between rooms; the body it carries is the game's to
  *     send there, and the next room's host seats it at the matching edge, or, nobody there, this phone starts the patch.
- *   A PATCH LEFT: its last host writes the patch's state to patch:<game>:<word> (slot 1: the state as the game words it,
- *     1 the place, 3 when), and whoever comes next loads it (David at spine:across-patches 1.118: nobody left, its state
- *     waits on the beach).
+ *   A PATCH LEFT: its last host writes the patch's state to patch:<game>:<word> (slot 1: in words what it is, then 1 the
+ *     place, 3 when, 7 the state, packed), and whoever comes next loads it (David at spine:across-patches 1.118: nobody
+ *     left, its state waits on the beach), for an hour; after that the patch begins again.
  * NEXT, NOT BUILT: rooms that travel with their bodies (spine:across-patches 1.117), linked host to host where they meet,
  * so a crossing costs no reconnect and two groups meeting in one patch become one room.
  *
@@ -40,7 +40,8 @@
 (function (root) {
   'use strict';
   var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
-  var FRESH = 45000, EVERY = 15000;
+  var FRESH = 45000, EVERY = 15000, SOON = 3000;
+  var WAITS = 3600000;   // how long a patch nobody is in waits as it was left: an hour, then it begins again, so that no place is played out for good
   var DIRS = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] }, OPP = { n: 's', e: 'w', s: 'n', w: 'e' };
 
   /* ---------- places: an endless grid, a word a place ---------- */
@@ -117,8 +118,49 @@
   function fresh(e, t) { var age = t - Date.parse(e['3']); return typeof e._ === 'string' && e._ !== '' && age < FRESH && age > -FRESH; }
 
   /* ---------- the register: a line a played patch, kept by its host ---------- */
+  /* A LINE KEPT, one text in every script that keeps one (27 Dec 2026, lane group-lists.1). The list says whose a line is,
+   * never a phone's memory of where it wrote last, so the list is read before every write. A line gone silent is anybody's
+   * to take, so a phone that slept may wake to another group on the line it held; and two groups who come in one moment may
+   * both take the same free line. A group writes on its own line, its newest; where it had one and the list has none of its
+   * own now, on a new one at the end, which the beach gives to nobody else; newly come, on the line free the longest, else
+   * on a new one. So two groups are on one line only until the next look, which comes three seconds after a line is taken
+   * and before every write from then on. Leaving blanks the line only as this phone last wrote it: one written since is
+   * somebody else's. The room plug keeps a player's line the same way (button/room.js, at the beach). */
+  function kept(name, own) {
+    var slot = '', wrote = '', next = 0, writing = null, chain = Promise.resolve(), gone = false;
+    function when(x) { return Date.parse(x.e['3']) || 0; }
+    function turn(job) { return chain = chain.then(job).catch(function () { return null; }); }   // one thing at a time, in the order asked
+    function write(say) {   // say(b): the line to write, asked for once the list, b, has been read
+      if (writing) return writing;
+      gone = false;
+      return writing = turn(function () {
+        return get(name).then(function (b) {
+          if (gone) return null;   // left while it looked
+          var e = say(b), t = now(), all = slots(b || {});
+          var at = all.filter(function (x) { return own(x.e); }).sort(function (a, c) { return when(c) - when(a); })[0];
+          if (!at && !wrote) at = all.filter(function (x) { return !fresh(x.e, t); }).sort(function (a, c) { return when(a) - when(c); })[0];
+          return post(at ? { block: name, spindle: at.slot, content: e } : { block: name, append: true, content: e }).then(function (r) {
+            if (r.ok) { slot = at ? at.slot : String(r.slot); wrote = JSON.stringify(e); }
+            return r.ok && !!at && fresh(at.e, now());   // its own line, and never silent since it wrote it: nobody else can have taken it
+          });
+        });
+      }).then(function (sure) { writing = null; next = Date.now() + (sure ? EVERY : SOON); return sure; });
+    }
+    function leave(say) {   // say(): the blank to leave there
+      gone = true; next = 0;
+      return turn(function () {
+        if (!wrote) return null;
+        return get(name).then(function (b) {
+          var at = slots(b || {}).filter(function (x) { return JSON.stringify(x.e) === wrote; })[0];
+          slot = wrote = '';
+          return at ? post({ block: name, spindle: at.slot, content: say() }) : null;
+        });
+      });
+    }
+    return { write: write, leave: leave, due: function () { return !writing && Date.now() >= next; }, slot: function () { return slot; } };
+  }
   function register(game) {
-    var name = 'patchwork:' + clean(game), mine = { slot: '', word: '' }, last = 0, busy = null, cache = [];
+    var name = 'patchwork:' + clean(game), mine = null, cache = [];
     function linesOf(b) {
       var t = now(), seen = {};
       slots(b || {}).forEach(function (x) {
@@ -134,56 +176,38 @@
       return { _: String(o.words || ('The keep at ' + named(place(w)) + (o.names ? ' · ' + o.names : ''))).slice(0, 200), 1: String(o.room || ''), 2: w, 3: iso(),
         4: String(Math.max(0, Math.floor(+o.players || 0))), 5: String(o.names || '').slice(0, 120), 7: String(o.state || '').slice(0, 80) };
     }
-    function write(e) {
-      return (mine.slot ? post({ block: name, spindle: mine.slot, content: e }) : post({ block: name, append: true, content: e })).then(function (r) {
-        if (r.ok && !mine.slot && r.slot != null) mine.slot = String(r.slot);
-        if (!r.ok && mine.slot && r.status === 404) mine.slot = '';
-        return r;
-      });
-    }
     function keep(w, o) {   // the host's line for its patch: at once when asked (o.now), else every fifteen seconds
       o = o || {};
-      if (w !== mine.word) { mine.word = w; mine.slot = ''; last = 0; }
-      if (busy) return busy;
-      if (Date.now() - last < EVERY && !o.now) return Promise.resolve(null);
-      last = Date.now();
-      return busy = get(name).then(function (b) {
-        cache = linesOf(b);
-        if (!mine.slot) {   // its own line, else a blank or long-silent slot, before appending (as the room plug and the census do)
-          var t = now(), all = slots(b || {});
-          var own = all.filter(function (x) { return x.e['2'] === w; }).sort(function (a, c) { return (Date.parse(c.e['3']) || 0) - (Date.parse(a.e['3']) || 0); })[0];
-          if (own) mine.slot = own.slot;
-          else { var free = all.filter(function (x) { return !fresh(x.e, t); }).sort(function (a, c) { return (Date.parse(a.e['3']) || 0) - (Date.parse(c.e['3']) || 0); })[0]; if (free) mine.slot = free.slot; }
-        }
-        return write(line(w, o));
-      }, function () { return write(line(w, o)); }).then(function (r) { busy = null; return r; }, function () { busy = null; return null; });
+      if (!mine || mine.word !== w) mine = Object.assign(kept(name, function (e) { return e['2'] === w; }), { word: w });
+      if (!o.now && !mine.due()) return Promise.resolve(null);
+      return mine.write(function (b) { cache = linesOf(b); return line(w, o); });
     }
     function leave() {   // this host's patch left: its line blanked
-      var s = mine.slot, w = mine.word; mine.slot = ''; mine.word = ''; last = 0;
-      if (!s) return Promise.resolve();
-      return (busy || Promise.resolve()).then(function () { return post({ block: name, spindle: s, content: { _: '', 1: '', 2: w, 3: iso() } }); }).catch(function () {});
+      var m = mine; mine = null;
+      return m ? m.leave(function () { return { _: '', 1: '', 2: m.word, 3: iso() }; }) : Promise.resolve();
     }
     return { read: read, lines: function () { return cache; }, keep: keep, leave: leave, block: name };
   }
 
-  /* ---------- a patch left: its state waits on the beach ---------- */
+  /* ---------- a patch left: its state waits on the beach, for an hour ---------- */
+  /* The beach keeps words, and refuses a structure sent as a string of JSON: so the line says in words what it is, and the
+   * state rides at its 7 as the room plug's messages do, its JSON in base64. Until 27 December 2026 the JSON was sent bare,
+   * every save was refused, and no place anybody left was ever found again */
+  function pack(st) { return btoa(unescape(encodeURIComponent(JSON.stringify(st)))); }
+  function unpack(s) { try { var st = JSON.parse(decodeURIComponent(escape(atob(s)))); return st && typeof st === 'object' ? st : null; } catch (e) { return null; } }
   function store(game) {
     var base = 'patch:' + clean(game) + ':';
     function load(w) {
       if (!place(w)) return Promise.resolve(null);
       return get(base + w).then(function (b) {
-        var best = null;
-        slots(b || {}).forEach(function (x) { if (typeof x.e._ === 'string' && x.e._ && (!best || (Date.parse(x.e['3']) || 0) > (Date.parse(best.e['3']) || 0))) best = x; });
-        if (!best) return null;
-        try { var st = JSON.parse(best.e._); return st && typeof st === 'object' ? st : null; } catch (e) { return null; }
-      }, function () { return null; });
+        var t = now(), left = slots(b || {}).filter(function (x) { return t - Date.parse(x.e['3']) < WAITS; }).sort(function (a, c) { return Date.parse(c.e['3']) - Date.parse(a.e['3']); })[0];
+        return left ? unpack(left.e['7']) : null;
+      }).catch(function () { return null; });
     }
-    function save(w, st) {
-      if (!place(w) || !st) return Promise.resolve(false);
-      var e = { _: JSON.stringify(st), 1: w, 3: iso() };
-      return post({ block: base + w, spindle: '1', content: e })
-        .then(function (r) { return r.ok ? r : post({ block: base + w, append: true, content: e }); })
-        .then(function (r) { return !!(r && r.ok); }, function () { return false; });
+    function save(w, st) {   // always the one line, 1; the beach makes the block the first time
+      var p = place(w); if (!p || !st) return Promise.resolve(false);
+      return post({ block: base + w, spindle: '1', content: { _: (p.on ? p.on + ', ' : '') + named(p) + ': as it stood when it was last played', 1: w, 3: iso(), 7: pack(st) } })
+        .then(function (r) { return r.ok; }, function () { return false; });
     }
     return { load: load, save: save, block: function (w) { return base + w; } };
   }

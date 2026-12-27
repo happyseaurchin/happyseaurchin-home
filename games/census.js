@@ -18,13 +18,13 @@
  * (pool:migration:2), 2: the day, 3: when it was written, 4: how many fly, 5: how many are home, 6: the heading in
  * degrees from north, 7: where, 'x,y' in km on the torus, 8: the players' names, only where a room holds five or fewer }.
  * A blank line ('' at the underscore) is a room ended; a line silent for ninety seconds is a room gone; either slot is
- * taken by the next room to come, its own room's slot first, so a host handing over hands its line on. Plain fetch, no
- * key: it runs in a sandboxed game (an opaque origin that reaches the beach and nothing else), on the map and on the
- * shelf alike. */
+ * taken by the next room to come, its own room's slot first, so a host handing over hands its line on (whose line is
+ * whose: A LINE KEPT, below). Plain fetch, no key: it runs in a sandboxed game (an opaque origin that reaches the beach and
+ * nothing else), on the map and on the shelf alike. */
 (function (root) {
   'use strict';
   var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
-  var EVERY = 30000, GONE = 90000, FEW = 5;
+  var EVERY = 30000, SOON = 3000, GONE = 90000, FEW = 5;
   var skew = 0;   // the beach's clock less this phone's, from the X-Pscale-Now it answers with, so a line's time is the beach's
   function stamp(r) { try { var t = Date.parse(String(r.headers.get('X-Pscale-Now') || '').split('|')[0].trim()); if (!isNaN(t)) skew = t - Date.now(); } catch (e) {} }
   function now() { return Date.now() + skew; }
@@ -34,8 +34,8 @@
     for (var py = half; py >= -half; py--) for (var px = -half; px <= half; px++) out.push(blockOf(W.addrOf(px, py)));
     return out;
   }
-  function read(block) {
-    return fetch(BEACH + '?block=' + encodeURIComponent(block), { cache: 'no-store', headers: { Accept: 'application/json' } }).then(function (r) {
+  function get(name) {
+    return fetch(BEACH + '?block=' + encodeURIComponent(name), { cache: 'no-store', headers: { Accept: 'application/json' } }).then(function (r) {
       stamp(r);
       if (r.status === 404) return null;
       if (!r.ok) throw new Error('the beach answered ' + r.status);
@@ -51,21 +51,24 @@
         });
       });
   }
-  /* every line of a region's block, however deep the beach has nested its slots (the room plug's walk) */
-  function slots(block) {
-    var found = [];
+  /* every line of a region's block, however deep the beach has nested it, at the address the beach reads it by: the walk of
+   * games/patchwork.js, word for word, where it is told */
+  function slots(b) {
+    var out = [], floor = 1;
+    for (var n = b; n && typeof n === 'object' && n._ && typeof n._ === 'object'; n = n._) floor++;
     (function walk(node, path) {
-      if (!node || typeof node !== 'object') return;
-      Object.keys(node).forEach(function (k) {
-        if (!/^[1-9]$/.test(k) && k !== '_') return;
-        var s = node[k], at = path + (k === '_' ? '0' : k);
-        if (s && typeof s === 'object' && typeof s['1'] === 'string' && typeof s['3'] === 'string') found.push({ slot: at.replace(/^0+/, ''), entry: s });
-        else if (s && typeof s === 'object') walk(s, at);
+      '_123456789'.split('').forEach(function (k, d) {
+        var s = node[k], at = path + d;
+        if (!s || typeof s !== 'object') return;
+        if (/^\d{4}-\d\d-\d\dT/.test(s['3']) && (typeof s['1'] === 'string' || s._ === '')) {
+          while (at.length < floor) at += '0';
+          out.push({ slot: at.replace(/^0+/, ''), e: s });
+        } else walk(s, at);
       });
-    })(block, '');
-    return found;
+    })(b || {}, '');
+    return out;
   }
-  function alive(e, t) { var age = t - Date.parse(e['3']); return typeof e._ === 'string' && e._ !== '' && e['4'] != null && age < GONE && age > -GONE; }
+  function fresh(e, t) { var age = t - Date.parse(e['3']); return typeof e._ === 'string' && e._ !== '' && e['4'] != null && age < GONE && age > -GONE; }
   var POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
   function heading(deg) { return POINTS[Math.round((((+deg || 0) % 360) + 360) % 360 / 45) % 8]; }
   function degOf(dir) { var a = Math.atan2(dir.x, dir.y) * 180 / Math.PI; return Math.round((a + 360) % 360); }
@@ -80,8 +83,49 @@
     return m ? { game: m[1], room: m[2] ? (/^\d+$/.test(m[2]) ? +m[2] : m[2]) : 1 } : null;
   }
 
+  /* A LINE KEPT, one text in every script that keeps one (27 Dec 2026, lane group-lists.1). The list says whose a line is,
+   * never a phone's memory of where it wrote last, so the list is read before every write. A line gone silent is anybody's
+   * to take, so a phone that slept may wake to another group on the line it held; and two groups who come in one moment may
+   * both take the same free line. A group writes on its own line, its newest; where it had one and the list has none of its
+   * own now, on a new one at the end, which the beach gives to nobody else; newly come, on the line free the longest, else
+   * on a new one. So two groups are on one line only until the next look, which comes three seconds after a line is taken
+   * and before every write from then on. Leaving blanks the line only as this phone last wrote it: one written since is
+   * somebody else's. The room plug keeps a player's line the same way (button/room.js, at the beach). */
+  function kept(name, own) {
+    var slot = '', wrote = '', next = 0, writing = null, chain = Promise.resolve(), gone = false;
+    function when(x) { return Date.parse(x.e['3']) || 0; }
+    function turn(job) { return chain = chain.then(job).catch(function () { return null; }); }   // one thing at a time, in the order asked
+    function write(say) {   // say(b): the line to write, asked for once the list, b, has been read
+      if (writing) return writing;
+      gone = false;
+      return writing = turn(function () {
+        return get(name).then(function (b) {
+          if (gone) return null;   // left while it looked
+          var e = say(b), t = now(), all = slots(b || {});
+          var at = all.filter(function (x) { return own(x.e); }).sort(function (a, c) { return when(c) - when(a); })[0];
+          if (!at && !wrote) at = all.filter(function (x) { return !fresh(x.e, t); }).sort(function (a, c) { return when(a) - when(c); })[0];
+          return post(at ? { block: name, spindle: at.slot, content: e } : { block: name, append: true, content: e }).then(function (r) {
+            if (r.ok) { slot = at ? at.slot : String(r.slot); wrote = JSON.stringify(e); }
+            return r.ok && !!at && fresh(at.e, now());   // its own line, and never silent since it wrote it: nobody else can have taken it
+          });
+        });
+      }).then(function (sure) { writing = null; next = Date.now() + (sure ? EVERY : SOON); return sure; });
+    }
+    function leave(say) {   // say(): the blank to leave there
+      gone = true; next = 0;
+      return turn(function () {
+        if (!wrote) return null;
+        return get(name).then(function (b) {
+          var at = slots(b || {}).filter(function (x) { return JSON.stringify(x.e) === wrote; })[0];
+          slot = wrote = '';
+          return at ? post({ block: name, spindle: at.slot, content: say() }) : null;
+        });
+      });
+    }
+    return { write: write, leave: leave, due: function () { return !writing && Date.now() >= next; }, slot: function () { return slot; } };
+  }
   function keeper() {
-    var region = '', slot = '', room = '', day = '', last = 0, wrote = 0, writing = null, stopped = false;
+    var line = null, region = '', room = '', day = '', busy = null, stopped = false;
     function entry(o, blank) {
       var e = { _: blank ? '' : words(o), 1: String(o.room), 2: String(o.day || ''), 3: new Date(now()).toISOString() };
       if (!blank) {
@@ -93,66 +137,37 @@
       }
       return e;
     }
-    /* a slot in the region's block: this room's own (a host handing over hands its line on), else a blank or silent one,
-       the longest silent first, and '' where none is free, so the line is appended */
-    function claim(reg, rm) {
-      return read(blockOf(reg)).then(function (block) {
-        var t = now(), mine = null, free = [];
-        slots(block || {}).forEach(function (x) { if (x.entry['1'] === rm) { if (!mine) mine = x; } else if (!alive(x.entry, t)) free.push(x); });
-        free.sort(function (a, b) { return (Date.parse(a.entry['3']) || 0) - (Date.parse(b.entry['3']) || 0); });
-        return mine ? mine.slot : free.length ? free[0].slot : '';
-      }, function () { return ''; });
-    }
-    function write(reg, at, e) {
-      var block = blockOf(reg);
-      return (at ? post({ block: block, spindle: at, content: e }) : post({ block: block, append: true, content: e })).then(function (r) {
-        if (r.ok && !at && r.slot != null) return String(r.slot);
-        if (r.ok) return at;
-        if (at && r.status === 404) return post({ block: block, append: true, content: e }).then(function (r2) { return r2.ok && r2.slot != null ? String(r2.slot) : ''; });
-        return '';
-      }, function () { return at; });
-    }
-    function blankOld() {
-      if (!region || !slot) return Promise.resolve();
-      var e = entry({ room: room, day: day }, true), reg = region, at = slot;
-      return post({ block: blockOf(reg), spindle: at, content: e }).catch(function () {});
+    function blankOld() {   // the line this host last wrote in the region it has left, or in its last
+      var l = line, was = { room: room, day: day }; line = null;
+      return l ? l.leave(function () { return entry(was, true); }) : Promise.resolve();
     }
     return {
       put: function (o) {
-        if (stopped || writing || !o || !o.W || !o.room) return false;
-        var t = Date.now(), reg = o.W.addrAt(o.x, o.y), rm = String(o.room);
-        var moved = !!last && (reg !== region || rm !== room);
-        if (last && !moved && t - last < EVERY) return false;
-        var fresh = !last || moved || t - wrote > GONE * 2 / 3;   // a slot held through a long silence may have been taken
-        last = t;
-        var e = entry(o, false);
-        writing = (moved ? blankOld() : Promise.resolve()).then(function () {
-          if (moved) slot = '';
-          region = reg; room = rm; day = String(o.day || '');
-          return fresh ? claim(reg, rm) : slot;
-        }).then(function (at) { return write(reg, at, e); }).then(function (at) {
-          slot = at; wrote = Date.now(); writing = null;
-          if (stopped) return blankOld();
-        }, function () { writing = null; });
+        if (stopped || busy || !o || !o.W || !o.room) return false;
+        var reg = o.W.addrAt(o.x, o.y), rm = String(o.room), moved = !!line && (reg !== region || rm !== room);
+        if (line && !moved && !line.due()) return false;
+        busy = (moved ? blankOld() : Promise.resolve()).then(function () {   // over another region now: its line in the last blanked, and one in this at once
+          if (stopped) return null;
+          if (!line) { line = kept(blockOf(reg), function (e) { return e['1'] === rm; }); region = reg; room = rm; }
+          day = String(o.day || '');
+          return line.write(function () { return entry(o, false); });
+        }).then(function () { busy = null; });
         return true;
       },
-      leave: function () {
-        stopped = true;
-        return (writing || Promise.resolve()).then(function () { return blankOld(); }).then(function () { slot = ''; region = ''; });
-      },
+      leave: function () { stopped = true; region = ''; return blankOld(); },
       get region() { return region; },
-      get slot() { return slot; }
+      get slot() { return line ? line.slot() : ''; }
     };
   }
 
   /* every live line on the world, from every region, a room once (its newest), newest first */
   function readAll(W) {
     var names = regions(W);
-    return Promise.all(names.map(function (b) { return read(b).catch(function () { return null; }); })).then(function (blocks) {
+    return Promise.all(names.map(function (b) { return get(b).catch(function () { return null; }); })).then(function (blocks) {
       var t = now(), byRoom = {};
       blocks.forEach(function (block, i) {
         slots(block || {}).forEach(function (x) {
-          var e = x.entry; if (!alive(e, t)) return;
+          var e = x.e; if (!fresh(e, t)) return;
           var r = roomOf(e['1']), xy = String(e['7'] || '').split(','), at = Date.parse(e['3']);
           if (!r) return;
           var line = { region: names[i].replace(/^census:flock-world:?/, ''), slot: x.slot, name: e['1'], game: r.game, room: r.room, day: String(e['2'] || ''), at: at,

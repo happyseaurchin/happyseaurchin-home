@@ -3385,7 +3385,7 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
   const wday = () => new Date(wnow()).toISOString().slice(0, 10);
   function wget(name) { return fetch(WBEACH + '?block=' + encodeURIComponent(name), { cache: 'no-store', headers: { Accept: 'application/json' } }).then((r) => { wstamp(r); if (r.status === 404) return null; if (!r.ok) throw new Error('the beach answered ' + r.status); return r.json(); }); }
   function wpost(body) { return fetch(WBEACH, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) }).then((r) => { wstamp(r); return r.json().catch(() => null).then((d) => ({ ok: r.ok && !(d && d.error), slot: d && d.slot, status: r.status })); }); }
-  const WD = { on: false, code: '', stage: 0, nextAt: 0, racing: false, host: false, run: null, reg: [], regAt: 0, board: [], boardAt: 0, slot: '', said: '', keptAt: 0, saidAt: 0, merged: 0, split: 0, rode: [], sort: 'points', note: '', shownStage: 0 };
+  const WD = { on: false, code: '', stage: 0, nextAt: 0, racing: false, host: false, run: null, reg: [], regAt: 0, board: [], boardAt: 0, said: '', saidAt: 0, merged: 0, split: 0, rode: [], sort: 'points', note: '', shownStage: 0 };
 
   /* the register: every group's slot, however deep the beach has nested it, at the address the beach reads it by (a
      tenth line supernests the register, {_: the old root, 1: the new line}, and the beach reads an address against
@@ -3417,30 +3417,61 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     return Object.keys(seen).map((k) => seen[k]).sort((a, c) => a.stage - c.stage || a.nextAt - c.nextAt || (a.code < c.code ? -1 : 1));
   }
   function readReg() { WD.regAt = Date.now(); return wget(WL.REG).then((b) => { WD.reg = bunchesOf(b); return WD.reg; }, () => WD.reg); }
-  /* the group's own line, kept by its host: when what it says changes, and every ten seconds while it stands */
-  let regBusy = null;
+  /* the group's own line, kept by its host: when what it says changes, and every ten seconds while it stands. The list is
+     read before every write, for whose line is whose: kept() is the text of games/patchwork.js, word for word, where it is
+     told (27 Dec 2026, lane group-lists.1) */
+  const kept = ((get, post, now, slots, fresh, EVERY, SOON) => {
+  function kept(name, own) {
+    var slot = '', wrote = '', next = 0, writing = null, chain = Promise.resolve(), gone = false;
+    function when(x) { return Date.parse(x.e['3']) || 0; }
+    function turn(job) { return chain = chain.then(job).catch(function () { return null; }); }   // one thing at a time, in the order asked
+    function write(say) {   // say(b): the line to write, asked for once the list, b, has been read
+      if (writing) return writing;
+      gone = false;
+      return writing = turn(function () {
+        return get(name).then(function (b) {
+          if (gone) return null;   // left while it looked
+          var e = say(b), t = now(), all = slots(b || {});
+          var at = all.filter(function (x) { return own(x.e); }).sort(function (a, c) { return when(c) - when(a); })[0];
+          if (!at && !wrote) at = all.filter(function (x) { return !fresh(x.e, t); }).sort(function (a, c) { return when(a) - when(c); })[0];
+          return post(at ? { block: name, spindle: at.slot, content: e } : { block: name, append: true, content: e }).then(function (r) {
+            if (r.ok) { slot = at ? at.slot : String(r.slot); wrote = JSON.stringify(e); }
+            return r.ok && !!at && fresh(at.e, now());   // its own line, and never silent since it wrote it: nobody else can have taken it
+          });
+        });
+      }).then(function (sure) { writing = null; next = Date.now() + (sure ? EVERY : SOON); return sure; });
+    }
+    function leave(say) {   // say(): the blank to leave there
+      gone = true; next = 0;
+      return turn(function () {
+        if (!wrote) return null;
+        return get(name).then(function (b) {
+          var at = slots(b || {}).filter(function (x) { return JSON.stringify(x.e) === wrote; })[0];
+          slot = wrote = '';
+          return at ? post({ block: name, spindle: at.slot, content: say() }) : null;
+        });
+      });
+    }
+    return { write: write, leave: leave, due: function () { return !writing && Date.now() >= next; }, slot: function () { return slot; } };
+  }
+    return kept;
+  })(wget, wpost, wnow, regSlots, freshE, WL.KEEP, 3000);
+  let ownLine = null;   // this group's, while this phone is its host
   function regLine() {
     const ps = lobby.players(), n = WD.stage || 1, st = E.STAGES[kindOf(n)];
     const words = 'Stage ' + n + ' · ' + st.name + ' · ' + ps.length + (ps.length === 1 ? ' rider' : ' riders') + ' · ' + (WD.racing ? 'riding it now' : 'starts ' + new Date(WD.nextAt || wnow()).toISOString().slice(11, 19) + 'Z');
     return { _: words, 1: 'pool:peloton:' + WD.code, 2: WD.racing ? 'riding' : 'waiting', 3: new Date(wnow()).toISOString(), 4: String(ps.length), 5: ps.map((p) => clean(p.name)).slice(0, 6).join(', '), 6: String(n), 7: WD.code, 8: new Date(WD.nextAt || wnow()).toISOString() };
   }
   function keepReg(force) {
-    if (!WD.on || !WD.host || regBusy || !lobby.joined()) return;
+    if (!WD.on || !WD.host || !lobby.joined()) return;
     const e = regLine(), say = JSON.stringify([e._.replace(/starts \S+/, ''), e[2], e[4], e[6], e[8]]);
-    if (!force && WD.slot && say === WD.said && Date.now() - WD.keptAt < WL.KEEP) return;
-    regBusy = (WD.slot ? Promise.resolve() : wget(WL.REG).then((b) => {
-      const all = regSlots(b || {}), t = wnow();
-      const own = all.filter((x) => x.e['7'] === WD.code).sort((a, c) => (Date.parse(c.e['3']) || 0) - (Date.parse(a.e['3']) || 0))[0];
-      const free = all.filter((x) => !freshE(x.e, t)).sort((a, c) => (Date.parse(a.e['3']) || 0) - (Date.parse(c.e['3']) || 0))[0];
-      WD.slot = own ? own.slot : free ? free.slot : '';
-    }, () => {})).then(() => (WD.slot ? wpost({ block: WL.REG, spindle: WD.slot, content: e }) : wpost({ block: WL.REG, append: true, content: e })))
-      .then((r) => { if (r && r.ok) { WD.said = say; WD.keptAt = Date.now(); if (!WD.slot && r.slot != null) WD.slot = String(r.slot); } else if (r && r.status === 404) WD.slot = ''; })
-      .catch(() => {}).then(() => { regBusy = null; });
+    if (!ownLine || ownLine.of !== e[1]) ownLine = Object.assign(kept(WL.REG, (x) => x['1'] === e[1]), { of: e[1] });
+    if (!force && say === WD.said && !ownLine.due()) return;
+    ownLine.write(() => { WD.said = say; e[3] = new Date(wnow()).toISOString(); return e; });
   }
   function blankReg() {
-    const s = WD.slot, code = WD.code; WD.slot = ''; WD.said = '';
-    if (!s) return Promise.resolve();
-    return (regBusy || Promise.resolve()).then(() => wpost({ block: WL.REG, spindle: s, content: { _: '', 1: 'pool:peloton:' + code, 3: new Date(wnow()).toISOString() } })).catch(() => {});
+    const l = ownLine; ownLine = null; WD.said = '';
+    return l ? l.leave(() => ({ _: '', 1: l.of, 3: new Date(wnow()).toISOString() })) : Promise.resolve();
   }
 
   /* ---------- in the group: its host starts each stage on the beat, and says where the group is ---------- */
@@ -3526,7 +3557,7 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
   function moveTo(b) {
     if (!WD.on || !b || !b.c || String(b.c) === WD.code || NET.round) return;
     if (WD.host) blankReg();
-    WD.code = String(b.c); WD.stage = Math.max(1, +b.s || WD.stage || 1); WD.nextAt = +b.at || WD.nextAt; WD.racing = false; WD.slot = ''; WD.said = ''; WD.merged = Date.now(); WD.rode = [];
+    WD.code = String(b.c); WD.stage = Math.max(1, +b.s || WD.stage || 1); WD.nextAt = +b.at || WD.nextAt; WD.racing = false; WD.said = ''; WD.merged = Date.now(); WD.rode = [];
     WD.note = b.split ? 'Your group was over twenty: you start a group behind it, on stage ' + WD.stage : 'Your group was small: it joined its neighbour, on to stage ' + WD.stage;
     lobby.hide();
     Promise.resolve(lobby.online(WD.code)).then(() => { lobby.hide(); if (lobby.tell) lobby.tell(); drawWorld(); });
@@ -3539,7 +3570,7 @@ window.PelotonPage = { hooks: netHooks, toTitle, show, S, save, toast, get W() {
     lobby.gate('join', () => pickBunch(), () => {});   // the £1 ticket for open play, complimentary while the beach's money is a test
   }
   function pickBunch() {
-    WD.on = true; WD.code = ''; WD.stage = 0; WD.nextAt = 0; WD.racing = false; WD.slot = ''; WD.said = ''; WD.note = 'Finding your place on the road…';
+    WD.on = true; WD.code = ''; WD.stage = 0; WD.nextAt = 0; WD.racing = false; WD.said = ''; WD.note = 'Finding your place on the road…';
     newRun(); lobby.hide(); showWorld();
     readReg().then((bs) => {
       const back = bs[0];   // the group at the back of the road (the register sorts the road from its back)
