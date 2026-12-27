@@ -397,16 +397,26 @@ function foldGrains(grains){
   COV.grains = n;
 }
 
+/* the tasks stand at the list's own depth: one level down for each time the beach has nested it, the first nine then
+   beneath its underscore, read as a 0 (their numbers stay 1 to 9). A container's own words are the summary of the nine
+   before it, never a task */
 function foldTasks(taskBlock){
   COV.task = taskBlock ? 'read' : 'none found';
   if (!taskBlock || typeof taskBlock !== 'object') return;
-  for (const k of Object.keys(taskBlock).sort()){
-    if (!/^[1-9]$/.test(k)) continue;
-    const t = deepText(taskBlock[k]).trim();
-    if (!t || /\b(SETTLED|DONE|CLOSED)\b/.test(t)) continue;
-    thread('answer', { who:'your task list', where:'task:' + HANDLE + ' · entry ' + k,
-      when: firstDate(t), text: t, block:'task:' + HANDLE, addr:k, kind:'task standing' });
-  }
+  let floor = 1;
+  for (let n = taskBlock['_']; n && typeof n === 'object'; n = n['_']) floor++;
+  (function walk(node, path){
+    if (!node || typeof node !== 'object') return;
+    '_123456789'.split('').forEach((k, d) => {
+      const at = path + d;
+      if (at.length < floor){ walk(node[k], at); return; }
+      const t = d ? deepText(node[k]).trim() : '';
+      if (!t || /\b(SETTLED|DONE|CLOSED)\b/.test(t)) return;
+      const addr = at.replace(/^0+/, '');
+      thread('answer', { who:'your task list', where:'task:' + HANDLE + ' · entry ' + addr,
+        when: firstDate(t), text: t, block:'task:' + HANDLE, addr, kind:'task standing' });
+    });
+  })(taskBlock, '');
 }
 
 function foldAsks(pools, liquids){

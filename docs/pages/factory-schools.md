@@ -44,3 +44,5 @@ The schools register (23 Dec 2026, lane factory-schools.1), at `/factory/schools
 - A line whose words are HTML is shown as words, and a link that is not https is no link.
 - The page sent nothing to the beach, the key is never kept in plain text, and a reload opens the lines with no question.
 - No sideways scroll at 1280 or 390, no script error, light or dark.
+
+The colour's current turn is read past nine turns (27 Dec 2026, lane group-lists.1): at the tenth the beach nests the colour's block and the turn stands at 11. `holdersOf` finds the last turn however deep it stands, as the beach's own seal does; before, the page would have named nobody.
