@@ -86,6 +86,16 @@ ok('coverOf: what cai put in buys the beach\'s share of it, the fee where it was
 const tk = weigh.ticketsOf(lines, 'cai', { now: NOW });
 ok('ticketsOf: the ticket holds as any other, and says whom it paid', tk.length === 2 && tk.find((t) => t.for === 'coil').direct === 'ana' && tk.find((t) => t.for === 'plain').direct === '', tk);
 
+console.log('\npaid direct and given back (27 Dec 2026, thread:238)');
+const backs = (fee) => [...lines, weigh.parseLine('IN — −£5 · from cai · for coil · held by cai · until 2027-01-16 · paid direct to ana · beach ' + fee + ' · refunded', '2026-12-17T21:30:00Z')];
+const both = backs('−£0.25'), kept = backs('£0');
+ok('ticketsOf: the ticket given back is gone, the other stands', weigh.ticketsOf(both, 'cai', { now: NOW }).map((t) => t.for).join() === 'plain' && weigh.ticketsOf(kept, 'cai', { now: NOW }).length === 1);
+const rb = weigh.runLedger(both, preps, { now: NOW }), rk = weigh.runLedger(kept, preps, { now: NOW });
+ok('runLedger: with the beach\'s fee given back too, nothing of the sale is left', rb.families.coil.pence === 0 && rb.direct === 0 && rb.given === 1000, { direct: rb.direct, given: rb.given });
+ok('…and where the maker gave it back alone, the beach still holds its 25p, which the maker is out', rk.families.coil.pence === 0 && rk.direct === -25 && rk.given === 1025, { direct: rk.direct, given: rk.given });
+const mb = weigh.monthOf(both, null, { now: NOW, share: 5 }), mk = weigh.monthOf(kept, null, { now: NOW, share: 5 });
+ok('monthOf: in £10, none of it direct, the beach\'s share 5% of it, and the fee only where it was kept', mb.in === 1000 && mb.direct === 0 && mb.share === 50 && mk.share === 75, { mb, mk });
+
 console.log('\n/tickets: anything a maker sells a ticket for, listed in made:<maker> beside their games and proposals');
 const tr = await ticketsOf(['ana']);
 const things = tr.by[0].things, sess = things.find((t) => t.name === 'a-session');

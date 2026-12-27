@@ -175,6 +175,11 @@ const el = weigh.exitValues(lines, preps, { read: 'landed', now: NOW, surface: [
 const elr = (h) => el.by.find((r) => r.handle === h) || {};
 check('read as each sum landed, as a credit would hold it: the first ticket landed when ann had brought everyone, so ann 216.67 and the commons 83.33, against 200 and 100 now',
   near(elr('ann').value, 650 / 3) && near(el.commons, 250 / 3) && near(elr('mo').value, 2400), el.by);
+const undo = weigh.parseLine(lines[0].text.replace('£', '−£') + ' · refunded', '2026-11-24T00:00:00Z'), rest = lines.slice(1), whose = (r) => JSON.stringify(r.by.filter((x) => x.earned || x.paid).map((x) => [x.handle, x.earned, x.paid]));
+check('a sum given back later comes off everyone as it was shared when it landed, though the columns have moved since: the run is as if it had never been paid',
+  undo.amount === -5 && [{}, { slow: true }].every((how) => whose(weigh.runLedger([...lines, undo], preps, { now: NOW, ...how })) === whose(weigh.runLedger(rest, preps, { now: NOW, ...how }))) &&
+  weigh.exitValues([...lines, undo], preps, { read: 'landed', now: NOW, surface: ['race'] }).by.every((x) => near(x.value, (weigh.exitValues(rest, preps, { read: 'landed', now: NOW, surface: ['race'] }).by.find((y) => y.handle === x.handle) || { value: 0 }).value)),
+  weigh.runLedger([...lines, undo], preps, { now: NOW }).by);
 const pts = [weigh.parseLine('IN — £1 · from mo · for race · makers', '2026-11-25T12:00:00Z'), weigh.parseLine('IN — £1 · for race · bringers', '2026-11-25T12:00:00Z')];
 const ep = weigh.exitValues(pts, preps, { read: 'now', now: NOW });
 check('a point is one pot alone: £1 for race\'s makers is mo\'s 100; £1 for its bringers is ann\'s 66.67 and the commons\' 33.33',

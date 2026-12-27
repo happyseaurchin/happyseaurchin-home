@@ -14,6 +14,7 @@
  *   shareOut(xp, credits, payer?)    N credits in whole numbers, as a ticket machine writes them at the moment of payment
  *   partsOf(xp, amount)              a sum shared exactly, nothing rounded, as the weightings read it
  *   ledgerLines(block)               a ledger's IN and PAID lines, wherever the beach's appends put them, oldest first
+ *   undoes(lines)                    each line that gives a payment back, to the sale it undoes
  *   runLedger(lines, preps, opts?)   every sum in, shared as its family stood when it landed, less what was paid
  *
  * Experience points are human time, counted in active beats (the clock's pscale 0, eighty-one a day) in which a person
@@ -372,9 +373,10 @@
       else if (/^a\s+cup$/i.test(p.trim())) out.use = 'cup';
       else if ((q = /^cup\s+([a-z0-9][a-z0-9-]{0,31})$/i.exec(p.trim()))) { out.use = 'entry'; out.cup = q[1].toLowerCase(); }
       // PAID DIRECT (brief:paid-direct 2.4): 'paid direct to <maker>', the sale went straight into its maker's own account,
-      // and 'beach £<fee>', the beach's share of it, the only part of it the beach ever held
+      // and 'beach £<fee>', the beach's share of it, the only part of it the beach ever held; 'beach −£<fee>' where a sale
+      // given back gave that back too
       else if ((q = /^paid\s+direct\s+to\s+([A-Za-z0-9_-]{1,32})$/i.exec(p.trim()))) out.direct = q[1];
-      else if ((q = /^beach\s+£\s*([\d,]+(?:\.\d{1,2})?)$/i.exec(p.trim()))) out.fee = parseFloat(q[1].replace(/,/g, ''));
+      else if ((q = /^beach\s+([−-])?\s*£\s*([\d,]+(?:\.\d{1,2})?)$/i.exec(p.trim()))) out.fee = parseFloat(q[2].replace(/,/g, '')) * (q[1] ? -1 : 1);
       else if ((q = /^for\s+([\s\S]+)$/i.exec(p))) out.what = q[1].trim();
       // a POINT names its layer after the thing, 'for reef-run · makers' (spine:value-weightings 1.13)
       else if ((q = /^(?:the\s+)?(players|bringers|makers|beach)$/i.exec(p.trim()))) out.layer = q[1].toLowerCase();
@@ -406,6 +408,22 @@
       }
     })(b);
     return out.sort((a, c) => String(a.when).localeCompare(String(c.when)));
+  }
+
+  /* ── GIVEN BACK (function:shore 8: 'a mistake is put right by a new line with a minus sum'; 27 Dec 2026, lane
+   * ticket-door.1): a payment refunded stands in the ledger as its sale's own line again with a minus sum, 'IN — −£1 ·
+   * from ana · for football · held by ana · until 2027-01-26 · refunded', which the ticket machine writes. Each minus line
+   * undoes one sale of the same words, sum and while; one that meets none puts the sums right and undoes nothing.
+   * → a Map, each such minus line to the sale it undoes ── */
+  function undoes(lines) {
+    const out = new Map(), minus = (lines || []).filter((l) => l.kind === 'in' && l.amount < 0);
+    if (!minus.length) return out;
+    const same = (l) => [handleOf(l.holder || l.from).toLowerCase(), l.beach ? 'the beach' : l.surface ? 'anything' : l.family,
+      l.layer, l.use, l.cup, l.until, l.direct.toLowerCase(), Math.round(Math.abs(l.amount) * 100)].join('|');
+    const sales = {};
+    for (const l of lines) if (l.kind === 'in' && l.amount > 0) (sales[same(l)] || (sales[same(l)] = [])).push(l);
+    for (const l of minus) { const sale = (sales[same(l)] || []).shift(); if (sale) out.set(l, sale); }
+    return out;
   }
 
   /* ── the weightings as each sum landed, by an index a pot ──
@@ -502,9 +520,9 @@
     const readAt = opts.readAt ? new Date(opts.readAt) : null;
     const how = opts.credits ? 'credits' : readAt ? 'once' : opts.slow ? 'slow' : 'index';
     const watch = opts.watch ? new Set(opts.watch) : null;
-    const ins = [], outs = [];
+    const ins = [], outs = [], back = undoes(lines);         // a sale given back comes off as it was shared, at the same moment
     for (const l of lines || []) {
-      if (l.kind === 'in') ins.push({ l, ms: Date.parse(l.when) || nowMs });
+      if (l.kind === 'in') ins.push({ l, ms: Date.parse((back.get(l) || l).when) || nowMs });
       else if (l.kind === 'paid') outs.push(l);
     }
     ins.sort((a, b) => a.ms - b.ms);
@@ -620,7 +638,7 @@
     opts = opts || {};
     const read = opts.read === 'landed' ? 'landed' : 'now', now = opts.now || new Date();
     const things = (opts.surface && opts.surface.length ? opts.surface : Object.keys(preps)).filter((f) => preps[f]);
-    const cache = {};
+    const cache = {}, back = undoes(lines);
     const xpWhen = (f, ms) => cache[f + '@' + ms] || (cache[f + '@' + ms] = xpAt(preps[f], new Date(ms)));
     const value = {}, from = {}, paidTo = {}, commonsFrom = zero(), pots = { line: {}, point: {}, surface: 0, held: 0, beach: 0, direct: {} };
     let given = 0, paidOut = 0, direct = 0;
@@ -648,7 +666,7 @@
       }
       given += pence;
       if (l.beach) { pots.beach += pence; continue; }      // held for the beach's bills and keepers, no thing's
-      const ms = read === 'landed' ? (Date.parse(l.when) || now.getTime()) : now.getTime();
+      const ms = read === 'landed' ? (Date.parse((back.get(l) || l).when) || now.getTime()) : now.getTime();
       if (l.surface) {
         pots.surface += pence;
         const xs = things.map((f) => xpWhen(f, ms));
@@ -685,13 +703,14 @@
    * whose while has not run out: 'until <date>' where the line says it, else the days the engine's law gives from the
    * moment the line landed. A line with neither a stamp nor an 'until' says nothing of its while, so it opens nothing.
    * A game's own tickets say their use (ways:tickets 2.17): '' the game itself (its open play and its pages), 'cup' one
-   * cup made of it, 'entry' a place in the cup it names (cup). ── */
+   * cup made of it, 'entry' a place in the cup it names (cup). A ticket given back (undoes) opens nothing. ── */
   function ticketsOf(lines, handle, opts) {
     opts = opts || {};
     const now = (opts.now || new Date()).getTime(), days = opts.days > 0 ? opts.days : 30, h = String(handle || '').toLowerCase();
     if (!h) return [];
+    const gone = new Set(undoes(lines).values());
     return (lines || []).map((l) => {
-      if (l.kind !== 'in' || !(l.amount > 0 || (l.complimentary && l.amount === 0))) return null;   // a complimentary ticket costs nothing and still counts
+      if (gone.has(l) || l.kind !== 'in' || !(l.amount > 0 || (l.complimentary && l.amount === 0))) return null;   // a complimentary ticket costs nothing and still counts
       const holder = handleOf(l.holder || l.from);
       if (!holder || holder.toLowerCase() !== h) return null;
       const landed = Date.parse(l.when) || 0;
@@ -750,6 +769,6 @@
   }
 
   return { SITE, COMMONS, POTS, textOf, linesOf, nodeAt, entriesOf, handleOf, lawOf, agentsNamed, aboutOf, bringersOf, chainOf,
-    beatOfMoment, prepare, tallyTo, columnsOf, xpAt, holdersOf, shareOut, whole, partsOf, parseLine, ledgerLines, runLedger, exitValues,
+    beatOfMoment, prepare, tallyTo, columnsOf, xpAt, holdersOf, shareOut, whole, partsOf, parseLine, ledgerLines, undoes, runLedger, exitValues,
     ticketsOf, billsOf, monthOf, coverOf };
 }));
