@@ -1667,11 +1667,13 @@
      * so it takes no handle in its path, and is off until chosen, as the corkboard is (David, 2026-12-05, the-sea.3:
      * "where is this sea app listed in go dropdown?") */
     ['the sea',          'sea',          'bare'],
+    /* every page, newest first, as the site's list has it; off until chosen (keel, levels.1, 28 Dec 2026) */
+    ['pages',            'pages',        'bare'],
     ['across',           'across',       'handle'],
     ['earth',            'earth',        'optional']
   ];
   /* off until chosen — every other door is what a newcomer meets */
-  var DOORS_OFF = { next:1, morning:1, ledger:1, across:1, earth:1, connect:1, lanes:1, corkboard:1, 'factory/keel':1, 'factory/festival':1, 'factory/schools':1, colours:1, sea:1, 'https://mirror.onen.ai/':1 };
+  var DOORS_OFF = { next:1, morning:1, ledger:1, across:1, earth:1, connect:1, lanes:1, corkboard:1, 'factory/keel':1, 'factory/festival':1, 'factory/schools':1, colours:1, sea:1, pages:1, 'https://mirror.onen.ai/':1 };
   /* a page renamed keeps the lists that named it */
   var DOOR_ALIAS = { shell:'passport', self:'passport', factory:'factory/keel' };
   /* who you do it with: the door in, and the live surface where people actually
@@ -1707,6 +1709,10 @@
      * 2026-10-11: "probably on the 'outside' ring for now") */
     ['experience-ecology', 'experience ecology'],
     ['animations',  'animations'],
+    /* every page anyone may open, newest first, with a box to find one by a word; a new page turns up there by itself, from
+     * its row in the notes (keel, lane levels.1, 28 Dec 2026, at David's word: 'I need to have some kind of collection URL
+     * which gathers them, and then I put that link into the drop down Go so that I can find them') */
+    ['pages',       'pages'],
     /* every reflexive experience, gathered from each maker's own list (David, 2026-10-18:
      * "We definitely need a gallery of them") */
     ['premiere',    'premieres'],
@@ -1832,6 +1838,8 @@
     glass: 'standard',
     /* at David's word of 24 Dec 2026 (lane joshua.1): 'I should have a go-to that I should be able to point at' */
     entrances: 'standard',
+    /* at David's word of 28 Dec 2026 (keel, levels.1): 'so that I can find them' */
+    pages: 'standard',
     /* the private lines between two, 23 Dec 2026 */
     couplet: 'simple'
   };
