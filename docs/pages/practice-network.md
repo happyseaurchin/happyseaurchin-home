@@ -16,4 +16,6 @@ A network for any therapy (28 Dec 2026, lane construct.1, made and put up by kee
 
 **Checked** in headless Chromium at 390 and 1280, light and dark, with the site's own scripts and a stand-in beach: every control worked, every fold opened, a newcomer and somebody with a key both answered, no script error, nothing wider than the screen; `proposal_form.py` finds the family well formed; `scripts/check-two-layers.mjs` and `scripts/check-live.mjs` pass. `scripts/check-cuts.mjs` finds the cuts and the number right and says that each 'holds no question to answer', because it knows a turn's answers by the words of the first two pages that had them (yes, questioning, unfounded, too far), and these two turns have words of their own. Not checked by keel on a real phone.
 
-The page 471513 bytes, sha256 `9b596c01c7eb…`; its still `animations/practice-network.jpg`, 1200 by 630, its opening with motion off.
+The history step points to its animation, `/animations/two-chairs`, in its picture's note and at 1.12.
+
+The page 471989 bytes, sha256 `d406d9fa11b8…`; its still `animations/practice-network.jpg`, 1200 by 630, its opening with motion off.
