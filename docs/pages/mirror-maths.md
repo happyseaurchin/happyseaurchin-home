@@ -21,3 +21,5 @@ Mathematics in the mirror (12 Dec 2026, lane xq-glass.1), at `/mirror-maths`: th
 **Checked** in headless Chromium at 1280 light and dark and 390 light and dark: no sideways scroll (the band once was 656 pixels wide on a phone, its height floor fixed against its aspect, now 5:4 under 760 pixels), no script error, every instrument drawn and its caption live, the spine painted over the page's own copy.
 
 **Where it stands.** In the sitemap beside the tool; `function:mirror-maths` 6 names it; listed by weft at `proposed:weft`; linked from the film's end and the tool's drop-down once those carry it.
+
+**Others' answers are always in sight** (28 Dec 2026, lane live-pages.1): each step's *Everyone’s answers* says how many and who ('1 · relaxedturtle'), and opens at a tap whether or not the reader has answered yet; only *What it was* waits for their own answer, as the law's root says. Until then the whole line stood hidden until the reader had answered, so David watched somebody's first answer not appear. A new one shows as it is said (`theme-js-sitelive.md`).

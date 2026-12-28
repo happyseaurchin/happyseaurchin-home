@@ -12,7 +12,7 @@ Voices on Glass's pages (18 Dec 2026, lane glass.1), served at `/glass-voices.js
 - one button, `#vB`, with its count `#vN`, in the bar;
 - a call to `glassVoices.paint()` whenever the bar is drawn again.
 
-**Reading.** Every mirror at once through `/api/mirrors?family=glass`, one copy for a crowd (the CDN keeps it fifteen seconds), else the beach's own index; the reader's own mirror read fresh beside it. Read once on load for the counts, again after a say. A sealed line, a gray envelope this page does not open, shows as *sealed* without its words.
+**Reading.** Every mirror at once through `/api/mirrors?family=glass`, one copy for a crowd (the CDN keeps it one second, and since 28 Dec 2026 it asks every three seconds, with the tag held, while the page is in sight and somebody has touched it within ten minutes, so a voice shows as it is said), else the beach's own index; the reader's own mirror read fresh beside it. Read once on load for the counts, again after a say. A sealed line, a gray envelope this page does not open, shows as *sealed* without its words.
 
 **What a reader sees.**
 - **The button** shows how many voices stand on the page, or across the deck on the whole shape. The little 3×3 map marks in green the pages of the slide that hold voices.

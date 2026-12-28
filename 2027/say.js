@@ -20,7 +20,7 @@ const Q={
 };
 const at=n=>'1.'+'1'.repeat(n-1)+'8',label=(n,t)=>{const w=Q[n].slice(1).find(x=>x[0]===t);return w?w[1]:''};
 const clean=s=>String(s||'').trim().toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
-let me=mem.get('render:who')||'',mirrors={};
+let me=mem.get('render:who')||'',mirrors={},tag='',here=Date.now();
 const forms=[];
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
 /* a phone types straight quotes; the page sets them as print does */
@@ -81,8 +81,11 @@ function paint(){forms.forEach(f=>{const all=Object.keys(mirrors).map(h=>({h,...
  f.btns.forEach(b=>{const k=all.filter(a=>a.w===b.dataset.t).length;let s=$('small',b);if(!s){s=el('small');b.append(s)}s.textContent=k||''});
  f.others.replaceChildren(...all.filter(a=>a.line&&a.h!==me).slice(0,6).map(a=>{const p=el('p');p.append(el('b','',a.h),a.w?' · '+label(f.n,a.w)+'. ':' · ',curl(a.line));return p}));
  const mine=all.find(a=>a.h===me);if(mine)f.own(mine)})}
-function read(){return fetch('/api/mirrors?family='+FAM,{headers:{Accept:'application/json'},cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{mirrors=(d&&d.mirrors)||{};if(d&&d.now&&window.sundial)window.sundial(String(d.now.address));paint()},()=>{})}
+function read(){return fetch('/api/mirrors?family='+FAM,{headers:{Accept:'application/json'},cache:'no-store'}).then(r=>{if(r.ok)tag=r.headers.get('ETag')||'';return r.ok?r.json():null}).then(d=>{mirrors=(d&&d.mirrors)||{};if(d&&d.now&&window.sundial)window.sundial(String(d.now.address));paint()},()=>{})}
 if(LIVE){const s=document.createElement('script');s.src='https://beach.happyseaurchin.com/button/voice.js';s.defer=true;document.head.append(s);read();
+ /* a line shows as it is said: every three seconds, while the page is in sight and somebody has touched it within ten minutes, asked with the tag held (/api/mirrors), and read again only where something is new; what theme.js's siteLive.follow does on every page that carries it */
+ ['pointermove','pointerdown','keydown','wheel','touchstart'].forEach(t=>addEventListener(t,()=>{here=Date.now()},{capture:true,passive:true}));
+ setInterval(()=>{if(document.hidden||!tag||Date.now()-here>6e5)return;fetch('/api/mirrors?family='+FAM,{headers:{Accept:'application/json','If-None-Match':tag},cache:'no-store'}).then(r=>{if(r.status===200&&r.headers.get('ETag')!==tag)read()},()=>{})},3000);
  const l=$('#live-links');if(l)l.insertAdjacentHTML('beforeend',' · <a href="/proposal/'+FAM+'">Every point, and what people have said</a> · <a href="https://mirror.onen.ai/?pool='+FAM+'">Talk about it together</a>')}
 
 /* copying, and passing on */

@@ -206,6 +206,7 @@
   .build-under .bu-lines b{margin-right:0.35rem}
   .build-under .bu-lines li.mine b{color:var(--acc)}
   .build-under .bu-none{margin:0;font-size:0.9rem;color:var(--vapour-dim)}
+  .build-under .bu-top{display:grid;gap:0.5rem}
   .build-under .bu-add>summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:0.95rem}
   .build-under .form{display:grid;gap:0.5rem;margin-top:0.5rem}
 
@@ -365,7 +366,7 @@
       return r.json();
     });
   }
-  /* every mirror of a family and its fold, as one read the site keeps a few seconds for a crowd (api/mirrors);
+  /* every mirror of a family and its fold, as one read the site keeps a second for a crowd (api/mirrors);
      where that can't be had, the beach read straight; and the person's own mirror always read fresh */
   function readMirrors(fam, light) {
     var meta = { touched: {}, fold: null };
@@ -873,7 +874,10 @@
       }
       paintTalk();
       onResize(drawQuipu);
-      setInterval(function () { if (!document.hidden) readMirrors(FAM).then(function (m) { MIRRORS = m.mirrors || {}; FOLD = m.fold; TOUCHED = m.touched || {}; paintAnswers(); }, function () {}); }, 45000);
+      if (window.siteLive) siteLive.follow(FAM, function (moved) {
+        if (moved.room) paintTalk();
+        return readMirrors(FAM).then(function (m) { MIRRORS = m.mirrors || {}; FOLD = m.fold; TOUCHED = m.touched || {}; paintAnswers(); }, function () {});
+      });
     }, function () {
       $('bandText').innerHTML = '<div class="eyebrow">A proposal</div><h1>' + esc(FAM) + '</h1><p class="lede">The beach couldn’t be read just now. Try again in a moment.</p>';
     });
@@ -1248,7 +1252,9 @@
     /* THE SLOTS, both layers drawn by one painter (the two layers at buildSlot above): what people have said there, the
        reader's own first, and a box to add theirs, a line in their own mirror at the slot's address, the box starting
        from the reader's own line there, keeping its draft (keepDraft) and taking dictation. A comment point (data-layer
-       one) stands for everyone; builder's places (data-meta) only in builder mode. */
+       one) stands for everyone; builder's places (data-meta) only in builder mode. The box is made once, and only the
+       lines above it are drawn again as people speak (28 Dec 2026, lane live-pages.1): it used to be made afresh each
+       time, taking the cursor and the microphone from whoever was in the middle of a sentence. */
     var LAYER = {
       one: { h: 'Comments on this step', none: 'Nobody has said anything about this step yet.', add: 'Add your comment on this step', change: 'Change your comment on this step',
         ph: 'What you make of this step, in your own words', aria: 'Your comment on this step', send: 'Change my comment', key: ':' },
@@ -1269,23 +1275,35 @@
       document.querySelectorAll('.build-under[data-build-at]').forEach(function (slot) {
         var at = slot.getAttribute('data-build-at'), L = LAYER[slot.getAttribute('data-layer')] || LAYER.build, lines = linesAtPart(at);
         var also = slot.getAttribute('data-also-at'), before = also ? linesAtPart(also) : [];
-        var own = ME ? lines.filter(function (l) { return l.who === ME; })[0] : null, wasOpen = !!slot.querySelector('details[open]');
-        slot.innerHTML = '<div class="bu-h">' + esc(at === '9' ? 'Builder · what should change on the page as a whole' : L.h) + ' <span class="bu-at">' + esc(at) + '</span></div>' +
+        var own = ME ? lines.filter(function (l) { return l.who === ME; })[0] : null, top = slot.querySelector('.bu-top'), first = !top;
+        if (first) {
+          slot.innerHTML = '<div class="bu-top"></div><details class="bu-add"><summary></summary>' +
+            '<div class="form"><textarea maxlength="600" placeholder="' + esc(L.ph) + '" aria-label="' + esc(L.aria) + '"></textarea>' +
+            '<div class="as"></div><button type="button" class="send"></button><p class="hint" aria-live="polite"></p></div></details>';
+          top = slot.querySelector('.bu-top');
+        }
+        top.innerHTML = '<div class="bu-h">' + esc(at === '9' ? 'Builder · what should change on the page as a whole' : L.h) + ' <span class="bu-at">' + esc(at) + '</span></div>' +
           (lines.length ? linesHTML(lines) : '<p class="bu-none">' + esc(L.none) + '</p>') +
-          (before.length ? '<div class="bu-h bu-before">Said at ' + esc(also) + ' itself, before builder had a place of its own</div>' + linesHTML(before) : '') +
-          '<details class="bu-add"' + (wasOpen ? ' open' : '') + '><summary>' + esc(own ? L.change : L.add) + '</summary>' +
-          '<div class="form"><textarea maxlength="600" placeholder="' + esc(L.ph) + '" aria-label="' + esc(L.aria) + '"></textarea>' +
-          '<div class="as"></div><button type="button" class="send">' + esc(own ? L.send : 'Say it') + '</button><p class="hint" aria-live="polite"></p></div></details>';
+          (before.length ? '<div class="bu-h bu-before">Said at ' + esc(also) + ' itself, before builder had a place of its own</div>' + linesHTML(before) : '');
+        slot.querySelector('.bu-add > summary').textContent = own ? L.change : L.add;
         var box = slot.querySelector('textarea'), hint = slot.querySelector('.hint'), send = slot.querySelector('.send'), as = slot.querySelector('.as');
+        send.textContent = own ? L.send : 'Say it';
         function say(cls, t) { hint.className = 'hint' + (cls ? ' ' + cls : ''); hint.textContent = t || ''; }
-        var clear = window.keepDraft ? window.keepDraft(box, FAM + L.key + at) : function () {};
+        if (first) slot._clear = window.keepDraft ? window.keepDraft(box, FAM + L.key + at) : function () {};
+        var clear = slot._clear;
         if (!box.value && own) { box.value = own.line; slot.setAttribute('data-filled', own.line); }
-        if (window.dictate) window.dictate(box);
-        if (buttonShown()) as.textContent = 'Saying it through your beach button.';
-        else if (ME) {
-          as.innerHTML = 'Saying it as <b>' + esc(ME) + '</b> · <button type="button" class="linkish notme">not you?</button>';
-          as.querySelector('.notme').onclick = function () { ME = ''; store.del('render:who'); forgetOwn(); paintAnswers(); };
-        } else as.innerHTML = '<label>Your name on the beach<input class="me" autocomplete="username" spellcheck="false" autocapitalize="off" maxlength="32" placeholder="your handle"></label>';
+        if (first && window.dictate) window.dictate(box);
+        /* whose name it goes under, drawn again only when that changes */
+        var under = buttonShown() ? 'button' : ME ? 'as ' + ME : 'ask';
+        if (slot._under !== under) {
+          slot._under = under;
+          if (under === 'button') as.textContent = 'Saying it through your beach button.';
+          else if (ME) {
+            as.innerHTML = 'Saying it as <b>' + esc(ME) + '</b> · <button type="button" class="linkish notme">not you?</button>';
+            as.querySelector('.notme').onclick = function () { ME = ''; store.del('render:who'); forgetOwn(); paintAnswers(); };
+          } else as.innerHTML = '<label>Your name on the beach<input class="me" autocomplete="username" spellcheck="false" autocapitalize="off" maxlength="32" placeholder="your handle"></label>';
+        }
+        if (!first) return;
         send.addEventListener('click', function () {
           var typed = as.querySelector('input'), me = ME || (typed ? clean(typed.value) : '');
           var line = box.value.trim().replace(/\s+/g, ' ');
@@ -1295,7 +1313,7 @@
           beachVoice.say({ field: FAM, at: at, text: line, name: me || undefined }).then(function (r) {
             if (!r || !r.ok) { say(r && r.quiet ? '' : 'err', r && r.quiet ? '' : errText(r)); return; }
             ME = clean(r.name || me); if (ME) store.set('render:who', ME);
-            clear(); slot.setAttribute('data-filled', line);
+            clear(); slot.setAttribute('data-filled', line); say('ok', 'Said.');
             return readMirrors(FAM).then(function (m) { MIRRORS = m.mirrors || {}; FOLD = m.fold; TOUCHED = m.touched || {}; paintAnswers(); });
           }, function (e) { say('err', 'Couldn’t reach the beach: ' + e.message); }).then(function () { send.disabled = false; });
         });

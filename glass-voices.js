@@ -122,7 +122,7 @@
   }
   function readAll() {
     return fetch('/api/mirrors?family=' + encodeURIComponent(FAM), { headers: { Accept: 'application/json' } })
-      .then(r => r.ok ? r.json() : null, () => null)
+      .then(r => { if (r.ok) TAG = r.headers.get('ETag') || ''; return r.ok ? r.json() : null; }, () => null)
       .then(d => d && d.mirrors ? d : viaIndex())
       .then(d => { MIRRORS = d.mirrors || {}; TOUCHED = d.touched || {}; })
       .then(() => ME ? readBlock(FAM + ':' + ME).then(b => { if (b) MIRRORS[ME] = b; }, noop) : null)
@@ -302,6 +302,17 @@
       try { rec.start(); } catch (e) { rec = null; vmic.classList.remove('on'); }
     });
   }
+
+  /* a voice shows as it is said: every three seconds, while the page is in sight and somebody has touched it within ten
+     minutes, asked with the tag held, and read again only where something is new. What theme.js's siteLive.follow does for
+     every page that carries it; a deck carries its own look and not theme.js */
+  let TAG = '', HERE = Date.now();
+  ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(t => addEventListener(t, () => { HERE = Date.now(); }, { capture: true, passive: true }));
+  setInterval(() => {
+    if (document.hidden || !TAG || Date.now() - HERE > 600000) return;
+    fetch('/api/mirrors?family=' + encodeURIComponent(FAM), { headers: { Accept: 'application/json', 'If-None-Match': TAG }, cache: 'no-store' })
+      .then(r => { if (r.status === 200 && r.headers.get('ETag') !== TAG) readAll(); }, noop);
+  }, 3000);
 
   window.glassVoices = { paint, open, close, read: readAll };
   paint();
