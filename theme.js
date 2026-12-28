@@ -4073,7 +4073,7 @@
   /* a live line (a hint saying what a press did) never folds; a live list of everyone's answers is words like any other */
   var NEVER = 'h1, h2, h3, h4, h5, h6, [data-part="title"], [data-dec], label, table, nav, dialog, [role="dialog"], ' +
     '[aria-live]:not(ul):not(ol):not(dl), form, [data-words-keep], [data-few-only], [data-fold], [data-build-part], #create-your-own, ' +
-    '[class^="aid-"], [class*=" aid-"], [id^="aid-"], [id^="dd-"], .dd, .bld-dlg, .pass-wall, .site-hand, .site-live, ' +
+    '[class^="aid-"], [class*=" aid-"], [id^="aid-"], [id^="dd-"], .dd, .bld-dlg, .pass-wall, .site-hand, .site-live, .site-said, ' +
     '.sb-in, .sb-hint, .cards-pop, .stickyhead, .theme-toggle, .wf-more, .sv, .sv-pop';
   var st = document.createElement('style');
   st.textContent = 'html[data-words="few"] [data-wf]:not([data-wf-open]):not([data-wf-host]){display:none!important}' +
@@ -4136,6 +4136,9 @@
   function judge(el){
     var t = el.tagName;
     if (el.closest(NEVER) || (el.parentElement && el.parentElement.closest('details'))) return false;
+    /* what says how many have answered, and who, is a decision's own and never folds (28 Dec 2026, lane live-pages.1): a list
+     * of tiles is a list of links with nothing but text in them, so 23 pages had their counts folded away, 14 of them all */
+    if (el.querySelector('.tally')) return false;
     /* a drop-down folds unless a picture or a box to type in stands in it; a read-only box of words to copy is neither */
     if (t === 'DETAILS') return !el.querySelector(PICTURE + ', textarea:not([readonly]), input:not([type="hidden"]), select');
     if (el.querySelector(PICTURE + ', ' + CONTROL) || el.closest('a')) return false;
@@ -5765,6 +5768,7 @@
     LAST.set(key, Date.now());
     return next.call(window, input, init).then(function(r){
       if ((SEEN.get(key) || 0) > 1) remember(key, r);
+      if (r && r.status === 200) heard(key, r);
       return r;
     });
   }
@@ -5856,6 +5860,11 @@
       if (writes(input, init)) LAST.clear();
       return next.call(window, input, init);
     }
+    var f = FAMS[key];
+    if (f && Date.now() < f.told) return Promise.resolve(new Response(f.text, { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8', ETag: f.tag } }));
+    return read(key, input, init);
+  };
+  function read(key, input, init){
     if (SEEN.size > SEEN_MAX) SEEN.clear();
     SEEN.set(key, (SEEN.get(key) || 0) + 1);
     if (asleep || away()){
@@ -5868,6 +5877,269 @@
     var every = Number(live.every), e = ECHO.get(key), now = Date.now();
     if (every > 0 && e && now - tapped > 3000 && now - (LAST.get(key) || 0) < every){ saved++; return Promise.resolve(echo(e)); }
     return send(key, input, init);
+  }
+
+  /* FOLLOWING A FAMILY (siteLive.follow) — 28 Dec 2026, lane live-pages.1, at David's word ('right now we want it to be as
+   * fast and as responsive as we can'): somebody beside him said an answer through their own AI, and it never came up on
+   * the crafted page they were both looking at. Each page kept its own way of looking again, every forty-five seconds or
+   * never (39 of 111 never did), so this is that once, for every page, in the script they all carry. A page says:
+   *
+   *     siteLive.follow(FAM, function (moved) { return readMirrors().then(paintAnswers); });
+   *
+   * and while someone is here it asks /api/mirrors, every two seconds, whether anything of the family has changed: the
+   * tag it holds goes with the question, so nothing new is a couple of hundred bytes and nothing is painted. Where
+   * something has, `look` is called once, and the page's own reading of /api/mirrors in it is answered with what was just
+   * heard. `moved` says what: { hands: [<whose lines>], answers, room, words }, the room its pool and the words its
+   * spine or its law. follow() hands back the way to stop.
+   *   WHAT THE READER IS IN THE MIDDLE OF IS THEIRS: nothing is drawn again while a box's microphone is listening, the
+   * folds they had opened stay open, and the box they were writing in keeps their words and their place in them.
+   *   WHAT HAS JUST BEEN SAID IS ALWAYS SEEN, on the page of its own family (siteDoorFamily, else a page at the family's
+   * own name): it lights for a moment where it stands, if that is on the screen; where it stands in a drop-down
+   * the reader has not opened, the drop-down's own heading lights, and nothing is opened for them. Otherwise one line at
+   * the foot of the screen says so for ten seconds, whose it is and what they said, with 'See it' where there is
+   * somewhere to go: a page may keep its answers behind a tile, or three sections up, and a person who has just spoken
+   * looks for their words. What stands in a closed drop-down, or nowhere on the page yet, is never quoted there,
+   * only whose it is, since a page may ask for your own answer first. Builder's notes, sealed lines and withdrawn ones
+   * are not told. A page has none of this with data-live-note="off" on its <html>.
+   *   Words of the reader's own that changed somewhere else, said through their AI, come into their box too, unless they
+   * have written in it since: otherwise the box would hold the old words, ready to be sent over the new.
+   *   After five minutes with nobody's hand on the page and nothing new it asks every five seconds, after ten it pauses as
+   * every page does (above), and a page out of sight asks nothing until it is looked at, and then at once. A family many
+   * have answered is asked less often by each, a tenth of a second for every hand past twenty, so a room of three hundred
+   * asks ten times a second between them and not a hundred and fifty. Where a read fails it waits twice as long each time.
+   * siteLive.every, the engine's floor, holds it back too: one line on the beach (function:financial-engine 3) slows every
+   * page the day the costs call for it. */
+  var LOOK = 2000, EASY = 5000, BRISK = 5 * 60 * 1000, FAMS = {};
+  function famOf(key){ var m = /\/api\/mirrors\?family=([a-z0-9][a-z0-9-]{0,63})$/.exec(key || ''); return m ? m[1] : ''; }
+  function fam(key){ return FAMS[key] || (FAMS[key] = { key: key, family: famOf(key), looks: [], tag: '', text: '', d: null, told: 0, moved: 0, miss: 0, busy: false, due: false, timer: 0 }); }
+  function heard(key, r){
+    if (!famOf(key)) return;
+    var c; try { c = r.clone(); } catch(e){ return; }
+    c.text().then(function(t){ take(fam(key), r.headers.get('ETag') || '', t); }).catch(function(){});
+  }
+  function same(a, b){ return a === b || JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); }
+  function take(f, tag, text){
+    var d = JSON.parse(text), had = f.d, was = had && had.now && had.now.iso, now = d.now && d.now.iso;
+    if (was && now && now < was) return;                                     // a slower answer, from before the one held
+    if (had && (tag ? tag === f.tag : same([had.mirrors, had.fold, had.beside], [d.mirrors, d.fold, d.beside]))) return;
+    f.d = d; f.tag = tag; f.text = text;
+    if (had) changed(f, had, d);
+  }
+  function changed(f, had, d){
+    var a = had.mirrors || {}, b = d.mirrors || {}, x = had.beside || {}, y = d.beside || {}, moved = { hands: [], answers: false, room: false, words: false };
+    Object.keys(Object.assign({}, a, b)).forEach(function(h){ if (!same(a[h], b[h])) moved.hands.push(h); });
+    moved.answers = moved.hands.length > 0 || !same(had.fold, d.fold);
+    moved.room = !same(x['pool:' + f.family], y['pool:' + f.family]);
+    moved.words = !same(x['spine:' + f.family], y['spine:' + f.family]) || !same(x['function:' + f.family], y['function:' + f.family]);
+    f.moved = Date.now();
+    if (!f.looks.length) return;
+    (function go(){
+      if (hearing()){ setTimeout(go, 700); return; }                            // nothing is drawn again under somebody speaking
+      var freed = letOwnGo(moved.hands), put = held();
+      f.told = Date.now() + 1500;
+      Promise.all(f.looks.map(function(look){
+        try { return Promise.resolve(look(moved)).catch(function(){}); } catch(e){ setTimeout(function(){ throw e; }, 0); return null; }
+      })).then(function(){ put(); if (f.family === facing()) tell(a, b, moved.hands, freed); });
+    })();
+  }
+  /* the microphone of any box on the page (dictate, above) */
+  function hearing(){
+    return Array.prototype.some.call(document.querySelectorAll('textarea'), function(b){ try { return !!(b._dictate && b._dictate.listening && b._dictate.listening()); } catch(e){ return false; } });
+  }
+  /* what the reader is in the middle of: a page may make its folds and its boxes afresh when it draws, so the folds they had
+   * opened are opened again, and the box they were writing in given back with their words and their place in them */
+  function held(){
+    function said(d){ var s = d.querySelector(':scope > summary'); return s ? plain(s.textContent).replace(/\d+/g, '#') : ''; }
+    function list(){ var n = {}; return Array.prototype.map.call(document.querySelectorAll('details'), function(d){ var t = said(d); n[t] = (n[t] || 0) + 1; return { d: d, open: d.open, key: t + '|' + n[t] }; }); }
+    function named(b){ return [b.getAttribute('data-at'), b.getAttribute('aria-label'), b.placeholder, b.id].join('|'); }
+    var was = list().filter(function(x){ return x.open; }), box = document.activeElement;
+    if (!box || !/^(TEXTAREA|INPUT)$/.test(box.tagName)) box = null;
+    var name = box && named(box), words = box && box.value, from = 0, to = 0;
+    try { if (box){ from = box.selectionStart; to = box.selectionEnd; } } catch(e){}
+    return function(){
+      var gone = was.filter(function(x){ return !x.d.isConnected; });
+      if (gone.length){ var now = list(); gone.forEach(function(x){ now.forEach(function(y){ if (y.key === x.key && !y.open) y.d.open = true; }); }); }
+      if (!box || box.isConnected) return;
+      var next = Array.prototype.filter.call(document.querySelectorAll('textarea, input'), function(b){ return named(b) === name && inSight(b); })[0];
+      if (!next || (document.activeElement && document.activeElement !== document.body)) return;
+      if (next.value !== words && words) next.value = words;
+      next.focus({ preventScroll: true });
+      try { next.setSelectionRange(from, to); } catch(e){}
+    };
+  }
+  function facing(){                                                          // the family this page is the face of
+    if (document.documentElement.getAttribute('data-live-note') === 'off') return '';
+    var d = window.siteDoorFamily && window.siteDoorFamily(), m = /^\/([a-z0-9][a-z0-9-]*)\/?$/.exec(location.pathname);
+    return (d && (d.name || (typeof d === 'string' ? d : ''))) || (m && m[1]) || '';
+  }
+  /* the reader's own words, changed elsewhere: each box still holding what the page put there is let go, by the page's own
+   * way where it has one (__forget), so the page fills it with the words that now stand */
+  function letOwnGo(hands){
+    var me = engineWho().toLowerCase(), n = 0;
+    if (!me || !hands.some(function(h){ return h.toLowerCase() === me; })) return n;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-filled]'), function(el){
+      var box = /^(TEXTAREA|INPUT)$/.test(el.tagName) ? el : el.querySelector('textarea');
+      if (box && (box === document.activeElement || box.value !== el.getAttribute('data-filled'))) return;
+      n++;
+      if (typeof el.__forget === 'function'){ el.__forget(); return; }
+      if (box) box.value = '';
+      el.removeAttribute('data-filled');
+      if (typeof el._untoken === 'function') el._untoken();
+    });
+    return n;
+  }
+  /* what has just been said, seen */
+  function linesOf(b){
+    var out = {};
+    if (!b || typeof b !== 'object' || (b._ && typeof b._ === 'object')) return out;       // a clock's mirror is its page's own to tell
+    (function walk(n, ds){
+      if (typeof n === 'string'){ if (ds) out[ds] = n; return; }
+      if (!n || typeof n !== 'object' || (n[9] && n[9]._ === 'gray')) return;
+      if (ds && typeof n._ === 'string') out[ds] = n._;
+      for (var i = 1; i <= 8; i++) if (n[i] !== undefined) walk(n[i], ds + i);             // a 9 is Builder's
+    })(b, '');
+    return out;
+  }
+  function inSight(el){ return !!(el && el.getClientRects().length && (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true }))); }
+  function onScreen(el){ var r = el.getBoundingClientRect(); return r.top < window.innerHeight - 30 && r.bottom > 50 && r.left < window.innerWidth && r.right > 0; }
+  function plain(t){ return String(t || '').replace(/\s+/g, ' ').trim(); }
+  function holding(el, words, out){
+    for (var c = el.firstElementChild, any = false; c; c = c.nextElementSibling){
+      if (/^(SCRIPT|STYLE|TEMPLATE|TEXTAREA|NOSCRIPT)$/.test(c.tagName) || c.className === 'site-said' || plain(c.textContent).indexOf(words) < 0) continue;
+      any = true; holding(c, words, out);
+    }
+    if (!any && el !== document.body) out.push(el);
+    return out;
+  }
+  function shutIn(el){ for (var d = el.closest('details:not([open])'), top = null; d; d = d.parentElement && d.parentElement.closest('details:not([open])')) top = d; return top; }
+  /* where a line stands: { el } to light, shut where a closed drop-down holds it (el its heading), more the 'Read more' it
+   * is folded behind; { hid } where the page keeps it behind something of its own, a tile or a tab; null where the page
+   * holds it nowhere, as one that opens what others said only once you have said yours */
+  function placeOf(n){
+    var words = plain(n.line).replace(/^[A-Z][A-Z ]{1,24} — /, '').slice(0, 60).trim(), i, el, top, fold, more;
+    if (words.length < 3) return null;
+    var boxes = n.mine ? document.querySelectorAll('textarea') : [];
+    for (i = 0; i < boxes.length; i++) if (plain(boxes[i].value).indexOf(words) >= 0 && inSight(boxes[i])) return { el: boxes[i], box: true };
+    var els = holding(document.body, words, []);
+    for (i = 0; i < els.length; i++) if (inSight(els[i])){ el = els[i].closest('li,blockquote,article'); return { el: el && el.textContent.length < 4 * n.line.length + 200 ? el : els[i] }; }
+    for (i = 0; i < els.length; i++){
+      top = shutIn(els[i]); el = top ? top.querySelector('summary') : els[i];
+      if (top && inSight(el)) return { el: el, shut: true };
+      fold = el && el.closest('[data-wf]:not([data-wf-open])');
+      more = fold && Array.prototype.filter.call(document.querySelectorAll('.wf-more'), function(b){ return b._wf && b._wf.indexOf(fold) >= 0; })[0];
+      if (inSight(more)) return { el: el, shut: !!top, more: more };
+    }
+    return els.length ? { hid: true } : null;
+  }
+  function glow(el){
+    justCSS(); el.classList.remove('site-just'); void el.offsetWidth; el.classList.add('site-just');
+    setTimeout(function(){ el.classList.remove('site-just'); }, 5200);
+  }
+  function tell(a, b, hands, freed){
+    var me = engineWho().toLowerCase(), news = [], off = [];
+    hands.forEach(function(h){
+      var was = linesOf(a[h]), is = linesOf(b[h]);
+      Object.keys(is).forEach(function(at){
+        if (is[at] !== was[at] && plain(is[at]) && !/^WITHDRAWN\b/.test(is[at])) news.push({ who: h, mine: h.toLowerCase() === me, at: at, line: is[at] });
+      });
+    });
+    news.slice(0, 12).forEach(function(n){
+      var p = null; try { p = placeOf(n); } catch(e){}
+      if (p && p.box && !freed && Date.now() - tapped < 9000) return;                        // said on this page, a moment ago
+      n.place = p;
+      if (p && p.el && !p.more && onScreen(p.el)) glow(p.el); else off.push(n);
+    });
+    var chip = off[0] && !(off[0].place && off[0].place.el) && document.querySelector('.tally[data-at="' + off[0].at.charAt(0) + (off[0].at.length > 1 ? '.' + off[0].at.slice(1) : '') + '"]');
+    if (inSight(chip) && onScreen(chip)) glow(chip);
+    if (off.length) say(off[0], off.length + Math.max(0, news.length - 12));
+  }
+  var saidBox = null, saidT = 0;
+  function say(n, many){
+    justCSS();
+    if (!saidBox){ saidBox = document.createElement('div'); saidBox.className = 'site-said'; saidBox.setAttribute('role', 'status'); }
+    if (saidBox.parentNode !== document.body) document.body.appendChild(saidBox);
+    var p = n.place, card = document.createElement('div'), t = document.createElement('p'), who = document.createElement('b'), said = plain(n.line);
+    if (said.length > 130) said = said.slice(0, 130).replace(/\s+\S*$/, '') + ' …';
+    who.textContent = n.mine ? 'You' : n.who;
+    t.appendChild(who);
+    t.appendChild(document.createTextNode((p && !p.shut ? ' ‘' + said + '’' : (n.mine ? ' have' : ' has') + ' just answered') + (many > 1 ? ' · and ' + (many - 1) + ' more' : '')));
+    card.appendChild(t);
+    if (p && p.el){
+      var go = document.createElement('button');
+      go.type = 'button'; go.textContent = 'See it';
+      go.addEventListener('click', function(e){
+        e.stopPropagation(); hush();
+        if (p.more && p.more.getAttribute('aria-expanded') !== 'true') p.more.click();
+        var el = p.el.isConnected ? p.el : (placeOf(n) || {}).el;                              // a page may have drawn it again since
+        if (!el) return;
+        el.scrollIntoView({ block: 'center', behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        glow(el);
+      });
+      card.appendChild(go);
+    }
+    card.addEventListener('click', hush);
+    /* over the site's corner row wherever the two would meet */
+    var top = Infinity, right = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('.aid-pill, .aid-share, .aid-value, .aid-build, .aid-plex, .aid-words'), function(e){
+      var r = e.getBoundingClientRect();
+      if (r.height && r.top > window.innerHeight / 2 && inSight(e)){ top = Math.min(top, r.top); right = Math.max(right, r.right); }
+    });
+    saidBox.style.bottom = right + 12 > (window.innerWidth - 560) / 2 && top < Infinity ? Math.round(window.innerHeight - top + 10) + 'px' : '';
+    saidBox.textContent = '';
+    clearTimeout(saidT);
+    /* the status region stands empty a moment first, so a screen reader hears the words arrive */
+    saidT = setTimeout(function(){ saidBox.appendChild(card); saidT = setTimeout(hush, 10000); }, 60);
+  }
+  function hush(){ clearTimeout(saidT); if (saidBox) saidBox.textContent = ''; }
+  var justDone = false;
+  function justCSS(){
+    if (justDone) return;
+    justDone = true;
+    var st = document.createElement('style');
+    st.setAttribute('data-site-just', '');
+    st.textContent = '.site-just{outline:2px solid transparent;outline-offset:4px;animation:site-just 5s ease-out}' +
+      '@keyframes site-just{0%,45%{outline-color:rgba(127,127,127,.6);background-color:rgba(127,127,127,.14)}100%{outline-color:transparent}}' +
+      '.site-said{position:fixed;left:12px;right:12px;bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:2147482990;display:flex;justify-content:center;pointer-events:none}' +
+      '.site-said>div{pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:12px;max-width:min(560px,100%);box-sizing:border-box;margin:0;padding:10px 10px 10px 16px;' +
+        'border-radius:16px;border:1px solid rgba(244,243,238,.34);background:#1b1d22;color:#f4f3ee;box-shadow:0 10px 30px rgba(0,0,0,.38);' +
+        'font:400 14.5px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;text-align:left;text-transform:none;animation:site-said .28s ease-out}' +
+      '.site-said p{margin:0;padding:0 6px 0 0;font:inherit;color:inherit;overflow-wrap:anywhere;max-width:none}.site-said b{font-weight:700;color:#8fe0ea}' +
+      '.site-said button{flex:none;min-height:40px;margin:0;padding:0 14px;border-radius:999px;border:1px solid rgba(244,243,238,.4);background:transparent;color:inherit;font:600 14px/1 inherit;font-family:inherit;cursor:pointer}' +
+      '.site-said button:hover{background:#2b2f38}.site-said button:focus-visible{outline:3px solid #33c2d2;outline-offset:2px}' +
+      '@keyframes site-said{from{opacity:0;transform:translateY(10px)}}' +
+      '@media (prefers-reduced-motion:reduce){.site-just{animation:none;outline-color:rgba(127,127,127,.6)}.site-said>div{animation:none}}' +
+      '@media print{.site-said{display:none}}';
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  function gap(f){
+    var g = Date.now() - Math.max(last, f.moved) > BRISK ? EASY : LOOK, n = f.d ? Object.keys(f.d.mirrors || {}).length : 0;
+    g = Math.max(g, n * 100);                                                  // a crowd spreads itself: ten asks a second between them
+    if (Number(live.every) > g) g = Number(live.every);
+    return g * Math.pow(2, Math.min(f.miss, 5)) * (.95 + Math.random() * .1);
+  }
+  function plan(f){ clearTimeout(f.timer); f.timer = f.looks.length ? setTimeout(function(){ turn(f); }, gap(f)) : 0; }
+  function turn(f){
+    if (!f.looks.length || f.busy) return;
+    if (document.hidden){ f.due = true; return; }                            // asked at once when the page is next in sight
+    f.busy = true; f.due = false;
+    var h = { Accept: 'application/json' };
+    if (f.tag) h['If-None-Match'] = f.tag;
+    read(f.key, f.key, { headers: h, cache: 'no-store' })
+      .then(function(r){ if (!r.ok && r.status !== 304) throw new Error('the beach answered ' + r.status); f.miss = 0; })
+      .catch(function(){ f.miss++; })
+      .then(function(){ f.busy = false; plan(f); });
+  }
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden) Object.keys(FAMS).forEach(function(k){ if (FAMS[k].due) turn(FAMS[k]); });
+  });
+  live.follow = function(family, look){
+    var key = keyOf('/api/mirrors?family=' + encodeURIComponent(String(family || '').trim().toLowerCase()));
+    if (!famOf(key) || typeof look !== 'function') return function(){};
+    var f = fam(key);
+    f.looks.push(look);
+    if (!f.timer && !f.busy) plan(f);
+    return function(){ f.looks = f.looks.filter(function(l){ return l !== look; }); if (!f.looks.length){ clearTimeout(f.timer); f.timer = 0; } };
   };
 
   /* THE ENGINE (the block financial-engine; its numbers at function:financial-engine; its reading at /api/engine; 5 Dec

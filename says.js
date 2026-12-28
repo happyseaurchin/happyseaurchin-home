@@ -100,7 +100,7 @@
       if (win && win.cur && win.cur.f === f) paintWindow();
     }
     f.onRead = function (fn) { f.heard.push(fn); };
-    /* every mirror and the fold as one read the site keeps a few seconds for a crowd (api/mirrors); where
+    /* every mirror and the fold as one read the site keeps a second for a crowd (api/mirrors); where
        that can't be had, the beach read straight; and the sayer's own mirror always read fresh beside it */
     f.read = function () {
       if (inFlight) return inFlight;
@@ -125,6 +125,7 @@
         .then(function () { inFlight = null; tell(); });
       return inFlight;
     };
+    if (window.siteLive) siteLive.follow(name, function () { return f.read(); });   // what others add comes in as they add it
     f.fresh = function (ms) { return f.state !== 'reading' && Date.now() - f.readAt < ms; };
     /* everyone's at a part, the sayer's own first, then the latest */
     f.at = function (addr) {
@@ -270,7 +271,6 @@
     d.querySelector('.says-send').addEventListener('click', send);
     d.addEventListener('close', function () {
       var c = win.cur; win.cur = null;
-      clearInterval(win.poll);
       if (c && c.closed) c.closed(!!c.onward);
     });
     return win;
@@ -363,8 +363,6 @@
     d.scrollTop = 0;
     if (c.toList) { var o = d.querySelector('.says-others'); d.scrollTop = Math.max(0, o.offsetTop - 12); }
     if (!c.f.fresh(20000)) c.f.read();
-    /* while it is open, what others add comes in as they add it */
-    win.poll = setInterval(function () { if (!document.hidden) c.f.read(); }, 45000);
   }
   var painters = [];
   function repaintAll() { painters.forEach(function (fn) { try { fn(); } catch (e) {} }); if (win && win.cur) paintWindow(); }
