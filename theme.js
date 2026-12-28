@@ -5931,6 +5931,7 @@
     moved.answers = moved.hands.length > 0 || !same(had.fold, d.fold);
     moved.room = !same(x['pool:' + f.family], y['pool:' + f.family]);
     moved.words = !same(x['spine:' + f.family], y['spine:' + f.family]) || !same(x['function:' + f.family], y['function:' + f.family]);
+    if (!moved.answers && !moved.room && !moved.words) return;                  // another tag on the same words
     f.moved = Date.now();
     if (!f.looks.length) return;
     (function go(){

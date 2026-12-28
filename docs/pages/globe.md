@@ -13,7 +13,7 @@ The ladder on the right holds the rungs from the solar system down to the room. 
 IN THE WATER NOW (5 Dec 2026, weft). David at home dived at Quarry Lane on /sea, opened the globe, found "happyseaurchin at the Coach House" and nothing of the sea, and called it "no integration".
 
 What the page reads:
-- The sea's mirrors, as /sea reads them: `/api/mirrors?family=sea`, same origin, cached fifteen seconds at the CDN. It reads them on arrival, every 30 s while seen, and again on return to the tab.
+- The sea's mirrors, as /sea reads them: `/api/mirrors?family=sea`, same origin, cached one second at the CDN. It reads them on arrival, every 30 s while seen, and again on return to the tab.
 - In each `sea:<handle>` mirror, the finest line standing at that read's own now (`now.address`, the beat): the beat's line, else the gathering's, else the day's (`function:sea` 4).
 - That line is drawn at the place its star-ref names on this map, as finely as it shows now, so a dive fades back up the globe as it does on /sea (`seaStanding`).
 

@@ -35,7 +35,7 @@ The live letters travel on the beach's room plug, `https://beach.happyseaurchin.
 - Through the wire, letters go at most every second and a half; directly, at typing speed.
 - Nothing that crosses the room is kept, and the plug blanks a person's slot when their page leaves.
 
-Wiring: it loads `theme.js` (its own ◐ at `#btn-theme`, and `siteKeys`), the beach's `voice.js` (`beachVoice.enter` for a name, `beachVoice.say` for every line, snapshot and like) and its `room.js` (the live letters). It reads the mirrors through `/api/mirrors?family=clerk-trial` every eight seconds while the page is shown.
+Wiring: it loads `theme.js` (its own ◐ at `#btn-theme`, and `siteKeys`), the beach's `voice.js` (`beachVoice.enter` for a name, `beachVoice.say` for every line, snapshot and like) and its `room.js` (the live letters). It follows its family (`siteLive.follow`, `theme-js-sitelive.md`; every eight seconds until 28 Dec 2026), so a line shows within a couple of seconds while the page is shown.
 
 Checked by weft (lane clerk-pages.1), served from the working tree. `smoke-door` passed 4 of 4 at a phone in the dark and a desktop in the light. End to end in Chromium at 390 dark, with `voice.js` stubbed, `/api/mirrors` a fixture and the Anthropic call answered locally, so nothing was written to the beach:
 
