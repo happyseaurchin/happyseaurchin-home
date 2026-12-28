@@ -5882,7 +5882,7 @@
   /* FOLLOWING A FAMILY (siteLive.follow) — 28 Dec 2026, lane live-pages.1, at David's word ('right now we want it to be as
    * fast and as responsive as we can'): somebody beside him said an answer through their own AI, and it never came up on
    * the crafted page they were both looking at. Each page kept its own way of looking again, every forty-five seconds or
-   * never (39 of 111 never did), so this is that once, for every page, in the script they all carry. A page says:
+   * never (33 of 131 never did), so this is that once, for every page, in the script they all carry. A page says:
    *
    *     siteLive.follow(FAM, function (moved) { return readMirrors().then(paintAnswers); });
    *
