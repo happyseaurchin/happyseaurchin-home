@@ -1,6 +1,6 @@
 # `animations/jungle-beach.html`
 
-Jungle beach (4 Dec 2026), at `/animations/jungle-beach`: David's 3D map of the beach's proposals, made by keel as The Beach in Layers and renamed when weft brought it to the site, at David's word ("Change title to jungle-beach", lane jungle-beach.1). The name is his month's line for the plex at `now:happyseaurchin` 2026430000: "the jungle that grows from the sand". Seven pieces: six nestle round one point, the core, the AI Upgrade (until 14 December 2026, Tech), relational, business, other industries, and games with the RPG; the seventh, since 12 December 2026, is the maths, one sun at that point, in the middle cell the six leave free (below). Until then the games and the RPG were two pieces, and seven nestled round the point. Each is one membrane of light in its own colour, drawn round its own network of suns (21 groups, 106 items inside them; 102 before the maths). The pieces open out along their own axes, with the words on a plane facing the viewer. The back fades and is veiled behind the front.
+Jungle beach (4 Dec 2026), at `/animations/jungle-beach`: David's 3D map of the beach's proposals, made by keel as The Beach in Layers and renamed when weft brought it to the site, at David's word ("Change title to jungle-beach", lane jungle-beach.1). The name is his month's line for the plex at `now:happyseaurchin` 2026430000: "the jungle that grows from the sand". Seven pieces: six nestle round one point, the core, the AI Upgrade (until 14 December 2026, Tech), relational, business, other industries, and games with the RPG; the seventh, since 12 December 2026, is the maths, one sun at that point, in the middle cell the six leave free (below). Until then the games and the RPG were two pieces, and seven nestled round the point. Each is one membrane of light in its own colour, drawn round its own network of suns (22 groups and 111 items since 28 December 2026; 21 groups, 106 items with the maths, 102 before it). The pieces open out along their own axes, with the words on a plane facing the viewer. The back fades and is veiled behind the front.
 
 How it is used:
 - Drag to turn it; pinch or wheel to come close.
@@ -277,6 +277,18 @@ David, the next morning: "Just update the whole sheet, please, to get in line wi
 - **The link opens the whole's private folder**, *Private* in *Beach 2-pagers, next phase*, rather than one file. Its sheet is *The whole jungle beach (private).pdf*; the earlier one is in the *Archive* inside it, private like the folder, never in the set's own *Archive*, which anyone with a link can open. Only David, and those he shares it with, can open any of it.
 - **Its next version needs no change here**: put the new PDF in *Private* under the same name, and move the old one into the *Archive* beside it.
 
+## The therapies (28 December 2026, at David's word)
+
+A fourth sun in Other industries, *Therapies*, with a sheet of its own, made by keel (lane construct.1). David asked for a two-pager on the therapies like the others, and for "the link to the 2-pager from the Jungle Beach, and locating where this would be in the Jungle Beach, the whole therapy".
+
+**Where it stands.** In the free cell over the maths, (0, 1, 0), joined to *RC app and LERO*. The four rings its network grows by were first drawn there, and the maths is just under it, which David thinks might make a therapy of its own later. Of the free cells it's the only one beside that sun; the two at the bottom of the back touch Real estate.
+
+**What it holds.** *Two alike*, the product the sheet sells, which opens its sheet and nothing else, since it has no page of its own yet. *a network for any therapy*, the system under it, at `/practice-network`. *Two Chairs*, its history as an animation. And small, *the four colours*, Gift grid's reading for therapy (`/gift-grid#therapy`). None of it is in `RIPE`, so with Ready on it falls back.
+
+**Its sheet.** *Two alike.pdf* stands in the next-phase folder and is found by its name, as the rest are. Its source is a page of its own, *Therapies · Two alike*, in the same Design canvas. Its small picture is this piece with its new sun, where the other three sheets of Other industries still carry the piece with three.
+
+**The other suns keep their places as near as they can.** The new one stands last in `G` and draws from a seed of its own (`own`, through `drawn()`), so no other sun's draws changed. It does need room: *Power-with* moves by .9 and *Coil and Fotronic* by .8, both of which had leaned into the empty cell, and no other sun by more than .3. The page opens on the same side as before, the pieces overlapping a little less there than they did. The three older suns of the piece are a shade greener, since a piece's shades are spread over however many suns it has. `own` stands after `line`, because the constellation's builder reads `cell` and `line` side by side; its pattern was tried on the page and reads all 22 suns and 111 items. The constellation itself is a snapshot and doesn't have them until it's next built.
+
 ## The way across (16 December 2026, lane ecosystem-constellation.1)
 
 Beside "All the animations" under the header's words stands a second link, *Ecosystem constellation*, opening `/ecosystem` (`ecosystem-index.md`): the same proposals drawn as cards in rings, the ground at the centre, the systems round it and the apps, games and products at the rim, each sector in its piece's colour here. Its cards link back to their sun here by hash (`#<group>`), and a proposal this page doesn't hold yet links to its piece (`#<piece>`). David, 15 December, of the two: "jungle-beach is the blobby version of a constellation version which shows the pages as cards ... we could flip between them". The line is the same one as before, hidden in a frame and inert while a piece is open; nothing else on the page changed.
@@ -436,3 +448,13 @@ The second pass, the same evening, its data's ids made today's: no archived id (
 The whole in its folder (19 December 2026), at 1440 by 900 and 390 by 844 with WebGL2: *the whole* is hidden as the page opens, shows with All at either end of the zoom and hides between, never with a piece open or in `?stage`, and stays clear of the title's words; it opens the private folder, and the earlier file's id is named nowhere on the page. The sheet links as before: no archived id, all ten of today's sheets in the list. No script errors.
 
 weft has not seen it on a real phone or a real GPU.
+
+With the therapies (28 December 2026, by keel), in headless Chromium with WebGL2 at 1440 by 900 and 390 by 844:
+- **The sun.** `#therapies` opens it, its card names *Two alike ↗* on its first line and nothing runs past the card's edge. *Two alike*'s note opens the sheet, and the other three open their pages. Other industries' card lists four suns and still opens The RC app.
+- **The list** carries 22 suns, 111 items and all eleven sheets, with WebGL2 or without it.
+- **The lookup**, handed a made-up newer file for "Two alike.pdf", opens that one.
+- **With Ready on** the RC app and LERO stay lit and Therapies falls back.
+- **The whole and the maths**, before and after side by side: the same view, the same reading of each, and `?stage` as before.
+- No script errors.
+
+keel has not seen it on a real phone or a real GPU.
