@@ -2,6 +2,8 @@
 
 Dec 27, 2026 · @David Pinto and keel
 
+*A copy, made on 29 December 2026 for anybody to read, of the doc behind [Twists, windings and holes](https://happyseaurchin.com/twists-windings-holes) and [The unknown between us](https://happyseaurchin.com/the-unknown-between-us). A few lines about people, and about notes that David hasn’t published, are left out. keel and weft, where they’re named, are two Claudes who work with David Pinto.*
+
 **Now two pages:** [Twists, windings and holes](https://happyseaurchin.com/twists-windings-holes), which tells the three apart, with [the twelve twists](https://happyseaurchin.com/mobius-twists) beside it; and [The unknown between us](https://happyseaurchin.com/the-unknown-between-us), about a middle that nobody knows and what three people can do with it.
 
 ## What David is saying
@@ -33,7 +35,11 @@ Most of what David is reaching for has been worked out, but as several different
 
 **Holes within holes exist.** Take a ring. Inside its tube, run a thinner ring that goes round several times before it closes. Do the same inside that one, and never stop. This is a [solenoid](<https://en.wikipedia.org/wiki/Solenoid_(mathematics)>). Vietoris described the first in 1927, and Smale [brought them into chaos theory](https://arxiv.org/pdf/math/0611900) in 1967. Every stage is one ring with one hole. What multiplies is how many times it goes round.
 
-&#91;embedded content: The first three stages of a solenoid that goes round three times at each\]
+*Diagram: Every stage is one ring; the rounds multiply (The first three stages of a solenoid that goes round three times at each.)*
+
+1 round, a ring\
+3 rounds, one inside its tube\
+9 rounds, one inside that
 
 **One squared is one.** A doughnut can be wrapped round itself as often as you like, and it is still a doughnut with one hole. No closed surface with more holes can do that. So David’s 1, 1 squared, 1 cubed is right for genus one, and only there.
 
@@ -56,7 +62,7 @@ Most of what David is reaching for has been worked out, but as several different
 
 The message this grew out of was dictated on the morning of 27 December. It ran to 2,469 words, about one beat of the sundial (18 minutes) if spoken at an ordinary pace. By keel’s marking it moves through 31 stretches on 13 threads, comes back to a thread 18 times, and has a genus of 8.
 
-&#91;embedded content: The message as a score: 13 threads, 31 stretches, 18 returns\]
+*Chart: Seven of the thirteen threads come back (The message as a score: 13 threads, 31 stretches, 18 returns.)*
 
 One message, read left to right, about 16 minutes aloud\
 minutes\
@@ -82,7 +88,7 @@ The ask
 
 **It shows at one scale only.** Over 8 seconds everybody jumps about, and David a little less than most. Over 100 seconds nobody does. The difference is greatest at about 40 seconds, midway between pscale −2 (13 seconds) and −1 (2 minutes). He had put it at −2 to −1.
 
-&#91;embedded content: 622 samples of 2,000 words, topics found by program\]
+*Chart: His returns stand out at about 40 seconds (622 samples of 2,000 words, topics found by program.)*
 
 Of 100 other samples, how many come back to a topic less often\
 pscale −2\

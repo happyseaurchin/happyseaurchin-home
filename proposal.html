@@ -944,7 +944,7 @@
         (asks ? '<p class="sub">Read it, then answer ' + asks + '. Anyone can: each answer goes in your own mirror on the beach, under your own key, beside everyone else’s.</p>' : '') +
         '<div class="actions">' + (DECS.length ? '<a class="btn primary" href="#stands">See where it stands</a>' : '') +
           '<a class="btn line" href="https://mirror.onen.ai/?pool=' + encodeURIComponent(L.room) + '">Talk in the room</a>' +
-          (page ? '<a class="btn line" href="' + esc(page) + '">Snazzy</a>' : '') + '</div>' +
+          (page ? '<a class="btn line" href="' + esc(page) + '">Snazzy</a>' : '') + longBtn(FAM, true) + '</div>' +
         (phaseKind(PHASE) ? '<p class="phase"><b>' + esc(cap(aKind(PHASE))) + (L.phaseSay ? '.</b> ' + rich(cap(L.phaseSay)) : ', not a proposal.</b>') + '</p>' :
           PHASE === 'inquiry' ? '<p class="phase"><b>An inquiry, not a proposal.</b> Nothing here is to be built: each step ends in an open question, and the answers say what is known, what is still open and what would settle it.</p>' :
           PHASE === 'set aside' ? '<p class="phase"><b>Set aside.</b> The work now lives in its own blocks; this is the proposal as it last stood.' + carriedOn() + '</p>' :
@@ -1441,12 +1441,27 @@
     var f = document.querySelector('[data-quipu="' + name + '"]'), d = SHELF[name];
     if (f && d) f.innerHTML = quipuSVG(d.g, { w: figW(f, 160), base: '/proposal/' + name, label: d.label });
   }
-  /* two buttons, two addresses, each always itself (David, 28 Oct 2026): the snazzy page where it has one, and the
-     plain page drawn from its blocks */
+  /* THE LONG READ, the third way to read a proposal (David, 29 December 2026: 'You can call it the long read'): the doc
+     behind it as ordinary text, at /read/<slug>, for whoever would sooner read it through and for any AI. Which proposals
+     have one is /read/for.json, written by scripts/build-doc-copies.js and read once; a card or a page drawn before it is
+     in holds a place for the button. Where there are two, a card gives the first, whose own page names the other. */
+  var LONG = null;
+  function longBtn(name, every) {
+    if (!LONG) return '<span data-long="' + esc(name) + '"' + (every ? ' data-every' : '') + ' hidden></span>';
+    return (LONG[name] || []).slice(0, every ? 9 : 1).map(function (l, i) {
+      return '<a class="btn line" href="/read/' + esc(l.slug) + '" title="' + esc(l.title).replace(/"/g, '&quot;') + ', about ' + l.min + ' minutes">Long read' + (i ? ': ' + esc(l.title) : '') + '</a>';
+    }).join('');
+  }
+  fetch('/read/for.json').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (got) {
+    LONG = got || {};
+    document.querySelectorAll('[data-long]').forEach(function (e) { e.outerHTML = longBtn(e.getAttribute('data-long'), e.hasAttribute('data-every')); });
+  });
+  /* up to three buttons, three addresses, each always itself (David, 28 Oct and 29 Dec 2026): the snazzy page where it
+     has one, the plain page drawn from its blocks, and the long read where there is a doc behind it */
   function shelfCard(s, i, stat, snazzy, quipu) {
     return '<article class="card" id="c-' + esc(s.name) + '" data-i="' + i + '"><div class="txt"><h3 class="nm"><a href="/proposal/' + esc(s.name) + '">' + esc(s.name) + '</a></h3>' +
       '<p class="what" title="' + esc(cap(s.what)) + '">' + esc(cap(s.what)) + '</p><p class="stat">' + esc(stat) + '</p></div>' +
-      '<div class="two">' + (snazzy ? '<a class="btn primary" href="' + esc(snazzy) + '">Snazzy</a>' : '') + '<a class="btn line" href="/proposal/' + esc(s.name) + '">Plain</a></div>' +
+      '<div class="two">' + (snazzy ? '<a class="btn primary" href="' + esc(snazzy) + '">Snazzy</a>' : '') + '<a class="btn line" href="/proposal/' + esc(s.name) + '">Plain</a>' + longBtn(s.name) + '</div>' +
       (quipu ? '<figure class="quipu" data-quipu="' + esc(s.name) + '"></figure>' : '') + '</article>';
   }
   /* a card's counts, each number keeping its word on a narrow card: '0 threads' never breaks between them */
