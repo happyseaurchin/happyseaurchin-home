@@ -5344,13 +5344,26 @@
     }
     function at(b, path){ var n = b; for (var i = 0; i < path.length; i++){ if (!n || typeof n !== 'object') return ''; var c = path.charAt(i); n = n[c === '0' ? '_' : c]; } return textOf(n); }
     function esc(v){ var d = document.createElement('span'); d.textContent = v == null ? '' : String(v); return d.innerHTML; }
+    /* a share of this page, or of a card that is one, however many hands back: whoever came by a card passes that card on
+       (pass-on.js, and the String's own Pass on), so the page is in everybody's line and not only in the first one's */
+    function leadsHere(u, strings){
+      for (var i = 0; i < 99; i++){
+        var p = norm(u), c = /^\/string\/(\d{10})\.(\d{1,4})$/.exec(p), next = null;
+        if (mine[p]) return true;
+        if (!c) return false;
+        Object.keys(strings).some(function(h){ return (next = /^SHARE\s+(\S+)/i.exec(at(strings[h], c[1] + c[2]))); });
+        if (!next) return false;
+        u = next[1];
+      }
+      return false;
+    }
     Promise.all([mirrorsOf('string'), mirrorsOf(fam.name)]).then(function(got){
       var strings = got[0], inFam = got[1], shares = [];
       Object.keys(strings).forEach(function(h){
         var found = []; walk(strings[h], '', found);
         found.forEach(function(f){
           var m = /^SHARE\s+(\S+)(?:\s+for\s+([A-Za-z0-9_-]+))?\s*(?:[—–-]\s*([\s\S]*))?$/i.exec(f.text);
-          if (!m || !mine[norm(m[1])]) return;
+          if (!m || !leadsHere(m[1], strings)) return;
           var answered = 0, here2 = 0;
           Object.keys(strings).forEach(function(o){
             if (o === h) return;

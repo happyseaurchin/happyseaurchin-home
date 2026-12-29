@@ -19,8 +19,10 @@
  *                 like, and thanks whoever passed it to them (value.js); 'share' at the second, which passes it on, with a
  *                 line of their own (pass-on.js). Both land in the reader's own mirrors on the beach, and at the first, once
  *                 theirs is said, everybody's stands there (David, 29 December 2026: 'the operational version of the first
- *                 cut, for any proposal with parts like this', and the second 'the same'). Empty for a cut that asks for
- *                 neither. The asking stands in the page's own element marked data-ask, its words the page's, else just
+ *                 cut, for any proposal with parts like this', and the second 'the same'). At a third, where
+ *                 the parts are over, 'do': what the reader will do, and what somebody else could (doing.js), landing at the 8
+ *                 and the 6 of the turn, whose address is the section's data-step. Empty for a cut that asks for none of
+ *                 them. The asking stands in the page's own element marked data-ask, its words the page's, else just
  *                 before the question's card (.decide, .card or [data-decide]) in this file's own words; data-line on it is
  *                 what the second cut's box starts with
  *   data-behind, data-ahead   how the two edges are drawn: solid, dashed, dotted or chalk, as each part's own lines are
@@ -87,21 +89,22 @@
   /* the asking, in the page's own element or in a plain one of ours: a value at the first cut, a share at the second. Each
      looks back at what the reader has just been through, so it stands before the question, which looks ahead */
   const UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.8M7.6 8 12 3.6 16.4 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 11.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const SAYS = { value: '<h3>Please value this page</h3><p>What has it been worth to you so far, from 0 to 10?</p>', share: '<h3>Please share it forward</h3><p>Did anybody come to mind while you were reading? Send it to them, with a line on why.</p>' };
+  const SAYS = { value: '<h3>Please value this page</h3><p>What has it been worth to you so far, from 0 to 10?</p>', share: '<h3>Please share it forward</h3><p>Did anybody come to mind while you were reading? Send it to them, with a line on why.</p>', do: '<h3>What will you do?</h3><p>Everybody who reads this comes to this place, before you or after you. Whoever’s next will find what you say here.</p>' };
   /* the page's own address, and the String beside it: a private copy of a page has neither, so it sends you to the site's */
   const SITE = 'https://happyseaurchin.com', FAM = root.getAttribute('data-proposal') || root.getAttribute('data-family'), COPY = () => !!window.__PREVIEW__;
   const here = () => window.siteShareUrl && !COPY() ? window.siteShareUrl() : (document.querySelector('link[rel="canonical"]') || {}).href || (COPY() && FAM ? SITE + '/' + FAM : location.href.split('#')[0]);
   const send = a => { a.href = (COPY() ? SITE : '') + '/string?add=' + encodeURIComponent(here()); };
   const LOADING = {};
   const script = (src, name) => window[name] ? Promise.resolve(window[name]) : LOADING[src] || (LOADING[src] = new Promise((ok, no) => { const s = el('script'); s.src = src; s.async = true; s.onload = () => window[name] ? ok(window[name]) : no(); s.onerror = () => { LOADING[src] = null; no(); }; (document.head || root).appendChild(s); }));
-  const valued = () => script('/value.js', 'siteValue'), passed = () => valued().then(() => script('/pass-on.js', 'sitePassOn'));
+  const valued = () => script('/value.js', 'siteValue'), passed = () => valued().then(() => script('/pass-on.js', 'sitePassOn')), doing = () => valued().then(() => script('/doing.js', 'siteDoing'));
   function asking(sec, under) {
-    const kind = sec.getAttribute('data-cut'); if (kind !== 'value' && kind !== 'share') return null;
+    const kind = sec.getAttribute('data-cut'); if (!SAYS[kind]) return null;
     let ask = under.querySelector('[data-ask]');
     if (!ask) { ask = el('div', '', SAYS[kind]); ask.setAttribute('data-ask', kind); const card = under.querySelector('[data-decide], .decide, .card'); if (card) card.parentNode.insertBefore(ask, card); else under.appendChild(ask); }
     ask.classList.add('cut-ask');
     const slot = el('div'); ask.appendChild(slot);
     if (kind === 'value') return () => valued().then(v => { v.panel(slot, { words: true }); }, () => { ask.hidden = true; });
+    if (kind === 'do') { const at = sec.getAttribute('data-step') || '', dig = at.includes('.') ? at : at + '.', left = el('div'); ask.appendChild(left); if (!/^\d+(\.\d+)?$/.test(at)) { ask.hidden = true; return null; } return () => doing().then(d => { d.panel(slot, { will: dig + '8', idea: dig + '6' }); d.ideas(left); }, () => { ask.hidden = true; }); }
     /* where the form can't be had, as in a private copy without it, the way on is the String's own box */
     const plain = () => { const a = el('a', 'cut-share', UP + '<span>Share it forward</span>'); send(a); if (COPY()) { a.target = '_blank'; a.rel = 'noopener'; } a.addEventListener('click', () => send(a)); slot.appendChild(a); };
     return () => passed().then(p => { p.panel(slot, { line: ask.getAttribute('data-line') || '', go: 'Share it forward' }); }, plain);
