@@ -28,7 +28,8 @@ export function atDoor(html, door) {
   const title = d.name + ' — the sea, a crystal’s place in the water';
   const text = d.name + '’s members in the water where they are, each as exactly as they chose, on ' + d.name + '’s own beach: a crystal’s place in the sea.';
   const set = (attr, key, value) => { html = html.replace(new RegExp('<meta ' + attr + '="' + key + '" content="[^"]*">'), () => '<meta ' + attr + '="' + key + '" content="' + q(value) + '">'); };
-  html = html.replace('<html lang="en" class="no-js" data-family="sea">', () => '<html lang="en" class="no-js" data-family="sea" data-door="' + door + '" data-ai-door="off">')
+  /* whatever else the page's own tag says: matched word for word it was missed from 27 December, when the tag gained an attribute, and the door served the open sea */
+  html = html.replace(/<html ([^>]*\bdata-family="sea"[^>]*)>/, (_, own) => '<html ' + own + ' data-door="' + door + '" data-ai-door="off">')
     .replace(/<title>[\s\S]*?<\/title>/, () => '<title>' + q(title) + '</title>');
   set('name', 'description', text);
   set('property', 'og:title', title);

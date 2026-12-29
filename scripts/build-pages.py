@@ -12,7 +12,8 @@ vercel.json) is left out, unless its head says <meta name="assorted-pages" conte
 pass it by, and this one list has it. The games are left out, since they have the arcade, and so is an address vercel.json
 sends elsewhere. What is left out is kept as a number and never by name, so the page can tell a new one from one that is
 meant to stay off. A page kept as a folder's index.html that reaches for its neighbours by their bare names is listed with
-its slash, /mindflow/editor/, for without it the browser looks for them a folder up and the page comes out bare.
+its slash, /mindflow/editor/, for without it the browser looks for them a folder up and the page comes out bare; a
+redirect in vercel.json sends the address without one there too, so a new page like that needs its row there as well.
 
 An entry is an address, a day, a title, a line, a small picture, and other words to find it by. The small picture is cut
 from the page's og:image; a page that has none can have one put by hand at pages/stills/<its address, / as ->.jpg, 380 by
@@ -77,7 +78,7 @@ hidden = lambda a, s: any(p.match(a) for p in off) or re.search(r'<meta[^>]+name
 wanted = lambda s: re.search(r'<meta name="assorted-pages" content="yes">', s)
 site = json.loads(read('vercel.json'))
 off = [re.compile('^' + re.sub(r':\w+', '[^/]+', h['source']) + '$') for h in site['headers'] if any(x['key'] == 'X-Robots-Tag' for x in h['headers'])]
-moved = {r['source'] for r in site['redirects']}
+moved = {r['source'] for r in site['redirects'] if r['destination'].rstrip('/') != r['source']}   # to its own address with a slash is the same page
 was = {}
 try: was = {p[0].rstrip('/'): p for p in json.loads(read('pages/list.json'))['pages']}
 except FileNotFoundError: pass

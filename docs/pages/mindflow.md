@@ -6,6 +6,8 @@ speech-to-structure tools (see below)
 
 Each subdirectory is a standalone static page; shared walkers live at `mindflow/bsp.js`, `bsp-star.js`, `zand.js`, `pscale-to-gingko.js`. byok and explorer load no `theme.js`, so the Anthropic key a person brings is kept by `mindflow/key.js` (5 Nov 2026): wrapped under the beach's own keeping (`button/seal.js` keep), a key kept plain before wrapped on load and its plain copy gone, as `siteKeys` keeps the site's.
 
+Most ask for their files by bare names, so they hold together only at an address with a slash, `/mindflow/editor/`: `vercel.json` sends `/mindflow` and the nine that need it there (29 Dec 2026), and a new tool like them joins that row. `live` says `<base href>` instead, and `reflection` and `torus` ask for nothing by a bare name.
+
 - **basic** — free word cloud from speech
 - **byok** — bring-your-own Anthropic key; LLM concept extraction into the cloud
 - **explorer** — navigate pscale block topology; load a block or compile one live from speech
