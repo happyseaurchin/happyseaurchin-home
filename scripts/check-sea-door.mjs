@@ -23,13 +23,14 @@ const page = readFileSync(new URL('../sea.html', import.meta.url), 'utf8');
 const salt = DOORS.salt, door = atDoor(page, 'salt');
 
 /* ── the door as served: each change to one fixed piece of the head or bar, made once ── */
-const ANCHORS = ['<html lang="en" class="no-js" data-family="sea">', '<link rel="canonical" href="https://happyseaurchin.com/sea">',
+const ANCHORS = ['<link rel="canonical" href="https://happyseaurchin.com/sea">',
   '<meta property="og:url" content="https://happyseaurchin.com/sea">', '<script src="/theme.js"></script>',
   '<span class="dot" id="dot"></span>', '<span class="here">sea<span id="bar-who"></span></span>'];
 const head = (h) => h.slice(0, h.indexOf('</head>'));
-ok(ANCHORS.every((a) => once(page, a)) && (head(page).match(/<title>/g) || []).length === 1, 'every piece the door changes stands once in the open page');
+const tags = (h) => h.match(/<html [^>]*\bdata-family="sea"[^>]*>/g) || [];   /* the tag may say more than its family: the door adds itself to whatever stands there */
+ok(ANCHORS.every((a) => once(page, a)) && tags(page).length === 1 && (head(page).match(/<title>/g) || []).length === 1, 'every piece the door changes stands once in the open page');
 ok(!!salt && salt.beach === 'https://beach.bringingtheflavour.com' && salt.mark && salt.icon && salt.touch, 'the doors are the String’s, SALT’s among them');
-ok(once(door, '<html lang="en" class="no-js" data-family="sea" data-door="salt" data-ai-door="off">'), 'the page is told its door, and the site’s door for an AI stands down');
+ok(tags(door).length === 1 && tags(door)[0] === tags(page)[0].slice(0, -1) + ' data-door="salt" data-ai-door="off">', 'the page is told its door, and the site’s door for an AI stands down');
 ok(once(door, '<script src="/theme.js"></script>\n<script id="voice" src="https://beach.bringingtheflavour.com/button/voice.js"></script>'), 'the door’s own voice loads in the head, right after theme.js');
 ok(once(page, '<script src="/convo-seal.js"></script>') && once(door, '<script src="https://happyseaurchin.com/convo-seal.js"></script>') && !door.includes('src="/convo-seal.js"'), 'what opens a private talk comes from this site by its full address, since the door’s own site serves only theme.js');
 ok(once(door, '<link rel="canonical" href="https://www.bringingtheflavour.com/sea">\n<link rel="icon" href="https://www.bringingtheflavour.com/favicon.svg" type="image/svg+xml">\n<link rel="apple-touch-icon" href="https://www.bringingtheflavour.com/apple-touch-icon.png">'), 'the door’s own address and icons');
