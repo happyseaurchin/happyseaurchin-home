@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What /pages draws: every page anyone may open, newest first (28 Dec 2026, keel, lane levels.1).
+"""What /pages, 'assorted pages' in the go menu, draws: every page on the site, newest first (28 Dec 2026, keel, lane levels.1).
 
     python3 scripts/build-pages.py            writes pages/list.json and any small picture it lacks (pages/stills/)
     python3 scripts/build-pages.py --check    says what would change, and writes nothing
@@ -8,8 +8,15 @@ Each page's title, line and picture are its own head's (title, description, og:i
 them where somebody has written better ones. Its day is the day its file first came into the repository, so run it on a
 clone that has its history (git fetch --unshallow --filter=blob:none); without it, a page already listed keeps its day
 and a new one takes its note's. A page that asks not to be found (robots noindex in its head, or X-Robots-Tag in
-vercel.json) is left out, and so are the games, which have the arcade. What is left out is kept as a number and never by
-name, so the page can tell a new one from one that is meant to stay off.
+vercel.json) is left out, unless its head says <meta name="assorted-pages" content="yes"> too: search engines are asked to
+pass it by, and this one list has it. The games are left out, since they have the arcade, and so is an address vercel.json
+sends elsewhere. What is left out is kept as a number and never by name, so the page can tell a new one from one that is
+meant to stay off. A page kept as a folder's index.html that reaches for its neighbours by their bare names is listed with
+its slash, /mindflow/editor/, for without it the browser looks for them a folder up and the page comes out bare.
+
+An entry is an address, a day, a title, a line, a small picture, and other words to find it by. The small picture is cut
+from the page's og:image; a page that has none can have one put by hand at pages/stills/<its address, / as ->.jpg, 380 by
+200, and shows its first letter until then.
 
 /pages needs no run of this for a new page to show: it reads docs/pages/README.md, where every new page gets a row, and
 takes what it doesn't know from the page itself. A run gives that page its small picture and saves the reader the asking."""
@@ -34,6 +41,11 @@ def day_of_note(f):
     p = 'docs/pages/' + f[:-5].replace('/', '-') + '.md'
     m = os.path.exists(os.path.join(R, p)) and re.search(r'\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* (20\d\d)', read(p))
     return '%s-%02d-%02d' % (m.group(3), MONTHS[m.group(2)], int(m.group(1))) if m else ''
+
+def slash(f, s):                                # the page only holds together at its address with a slash after it
+    d = os.path.join(R, os.path.dirname(f))
+    near = '|'.join(re.escape(x) for x in os.listdir(d) if x != 'index.html') or '$^'
+    return '/' if f.endswith('/index.html') and re.search(r"""["'`(](?:\.\.?/|(?:%s)(?=[/"'`?]))""" % near, s) else ''
 
 def head(s, pat):
     m = re.search(pat, s, re.S)
@@ -60,11 +72,14 @@ def others(s, seen):                            # the words of a page's own acco
     return ' '.join(out)
 
 words = json.loads(read('pages/words.json'))
-more, leave = words['more'], set(words['leave'])
-inside = {a for v in more.values() for a, _ in v}
-off = [re.compile('^' + re.sub(r':\w+', '[^/]+', h['source']) + '$') for h in json.loads(read('vercel.json'))['headers'] if any(x['key'] == 'X-Robots-Tag' for x in h['headers'])]
+leave = set(words['leave'])
+hidden = lambda a, s: any(p.match(a) for p in off) or re.search(r'<meta[^>]+name="robots"[^>]+noindex', s)
+wanted = lambda s: re.search(r'<meta name="assorted-pages" content="yes">', s)
+site = json.loads(read('vercel.json'))
+off = [re.compile('^' + re.sub(r':\w+', '[^/]+', h['source']) + '$') for h in site['headers'] if any(x['key'] == 'X-Robots-Tag' for x in h['headers'])]
+moved = {r['source'] for r in site['redirects']}
 was = {}
-try: was = {p[0]: p for p in json.loads(read('pages/list.json'))['pages']}
+try: was = {p[0].rstrip('/'): p for p in json.loads(read('pages/list.json'))['pages']}
 except FileNotFoundError: pass
 first, d, whole = {}, '', not os.path.exists(os.path.join(R, '.git', 'shallow'))
 for l in git('log', '--format=@%ad', '--date=format:%Y-%m-%d %H:%M', '--name-status', '--no-renames', '--', '*.html').split('\n'):
@@ -75,7 +90,7 @@ pages, kept_off, made = [], [], 0
 for f in git('ls-files', '-co', '--exclude-standard', '*.html').split('\n'):
     if not f or f.startswith(('docs/', 'vendor/', 'node_modules/', 'games/')): continue
     a, s = address(f), read(f)
-    if a in leave or a in inside or re.search(r'<meta[^>]+name="robots"[^>]+noindex', s) or any(p.match(a) for p in off):
+    if a in leave or a in moved or (hidden(a, s) and not wanted(s)):
         kept_off.append(known(a)); continue
     t = head(s, r'<title>(.*?)</title>'); says = head(s, r'name="description"\s+content="([^"]*)"')
     still = head(s, r'property="og:image"\s+content="([^"]*)"').replace(SITE, '')
@@ -84,8 +99,8 @@ for f in git('ls-files', '-co', '--exclude-standard', '*.html').split('\n'):
     day = day or (was[a][1] if a in was else day_of_note(f))
     full = t + ' ' + says
     by_hand = words.get(a)
-    if by_hand: t, says, full = by_hand[0], by_hand[1], full + ' ' + ' '.join(by_hand[2:])
-    else: says = line(says, t)
+    says = line(says, t)
+    if by_hand: t, says, full = by_hand[0] or t, by_hand[1] or says, full + ' ' + ' '.join(by_hand[2:])
     slug = a.strip('/').replace('/', '-'); small = ''
     if os.path.exists(f'{R}/ecosystem/stills/{a.split("/")[-1]}.jpg'): small = f'/ecosystem/stills/{a.split("/")[-1]}.jpg'
     else:
@@ -97,14 +112,11 @@ for f in git('ls-files', '-co', '--exclude-standard', '*.html').split('\n'):
                 from PIL import Image, ImageOps
                 ImageOps.fit(Image.open(R + still).convert('RGB'), (380, 200), Image.LANCZOS, centering=(.5, .3)).save(f'{R}/{own}', quality=78, optimize=True, progressive=True)
         if lacks or os.path.exists(f'{R}/{own}'): small = '/' + own
-    if not (still.startswith('/') and os.path.exists(R + still)): still = ''
-    with_it = [list(m) for m in more.get(a, [])]
-    seen = set(re.findall(r"[\w'-]{3,}", plain(' '.join([t, says, re.sub(r'[/-]', ' ', a)] + [m[1] for m in with_it]))))
-    p = [a, day, t, says, small, still, with_it, others(full, seen)]
-    pages.append(p)
+    seen = set(re.findall(r"[\w'-]{3,}", plain(' '.join([t, says, re.sub(r'[/-]', ' ', a)]))))
+    pages.append([a + slash(f, s), day, t, says, small, others(full, seen)])
 pages.sort(key=lambda p: p[0]); pages.sort(key=lambda p: p[1], reverse=True)
 out = '{"off":' + json.dumps(sorted(kept_off), separators=(',', ':')) + ',\n"pages":[\n' + ',\n'.join(json.dumps(p, ensure_ascii=False, separators=(',', ':')) for p in pages) + '\n]}\n'
-new = [p[0] for p in pages if p[0] not in was]
+new = [p[0] for p in pages if p[0].rstrip('/') not in was]
 print(f'{len(pages)} pages, {len(kept_off)} left out, {len(new)} new here, {made} small pictures made' + ('' if whole else ' (no history in this clone: days from the list and the notes)'))
 if CHECK: print('would change' if not os.path.exists(f'{R}/pages/list.json') or read('pages/list.json') != out else 'nothing would change'); print('\n'.join(new[:40]))
 else: open(f'{R}/pages/list.json', 'w', encoding='utf8').write(out)

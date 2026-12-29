@@ -33,7 +33,7 @@ weft checked the shape against one real row before building it, the register's o
 - **On a phone.** Four dials to a row, and the table scrolls in its own frame.
 - **Light and dark.** They follow the device, and the bar's ◐ is theme.js's switch.
 - **The bar.** It carries the site's 'options' and 'go', as `/factory/keel`'s does, with theme.css's names given the book's inks.
-- **Head.** `noindex, nofollow`. The page is in neither the sitemap nor the gallery.
+- **Head.** `noindex, nofollow`. The page is in neither the sitemap nor the gallery; it is on assorted pages (`/pages`) since 29 Dec 2026, at David's word, by the `assorted-pages` line in its head, with a line that says it's sealed and no picture.
 
 **Plugged in.**
 

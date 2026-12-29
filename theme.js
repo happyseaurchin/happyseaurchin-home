@@ -1667,8 +1667,8 @@
      * so it takes no handle in its path, and is off until chosen, as the corkboard is (David, 2026-12-05, the-sea.3:
      * "where is this sea app listed in go dropdown?") */
     ['the sea',          'sea',          'bare'],
-    /* every page, newest first, as the site's list has it; off until chosen (keel, levels.1, 28 Dec 2026) */
-    ['pages',            'pages',        'bare'],
+    /* every page, newest first or A to Z, as the site's list has it; off until chosen (keel, levels.1, 28 Dec 2026) */
+    ['assorted pages',   'pages',        'bare'],
     ['across',           'across',       'handle'],
     ['earth',            'earth',        'optional']
   ];
@@ -1709,10 +1709,11 @@
      * 2026-10-11: "probably on the 'outside' ring for now") */
     ['experience-ecology', 'experience ecology'],
     ['animations',  'animations'],
-    /* every page anyone may open, newest first, with a box to find one by a word; a new page turns up there by itself, from
-     * its row in the notes (keel, lane levels.1, 28 Dec 2026, at David's word: 'I need to have some kind of collection URL
-     * which gathers them, and then I put that link into the drop down Go so that I can find them') */
-    ['pages',       'pages'],
+    /* every page on the site in one long list, newest first or A to Z, with a box to find one by a word; a new page turns up
+     * there by itself, from its row in the notes (keel, lane levels.1, 28 Dec 2026, at David's word: 'I need to have some kind
+     * of collection URL which gathers them, and then I put that link into the drop down Go so that I can find them'; and its
+     * name his too: 'in the Go menu, call it assorted pages') */
+    ['pages',       'assorted pages'],
     /* every reflexive experience, gathered from each maker's own list (David, 2026-10-18:
      * "We definitely need a gallery of them") */
     ['premiere',    'premieres'],

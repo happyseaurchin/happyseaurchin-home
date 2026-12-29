@@ -29,7 +29,7 @@ The schools register (23 Dec 2026, lane factory-schools.1), at `/factory/schools
 
 - **The site's fewer words.** `data-words-fold="off"` on the html: the page is a tool whose folds are its own, and theme.js's fold would have renamed them 'Read more'.
 - **On a phone.** One column, the boxes a little larger, no sideways scroll.
-- **Head.** `noindex, nofollow`. The page is in neither the sitemap nor the gallery, and its open words say no more than the register's own open headings.
+- **Head.** `noindex, nofollow`. The page is in neither the sitemap nor the gallery; it is on assorted pages (`/pages`) since 29 Dec 2026, at David's word, by the `assorted-pages` line in its head, with a line that says it's sealed and no picture. Its open words say no more than the register's own open headings.
 
 **Plugged in.**
 
