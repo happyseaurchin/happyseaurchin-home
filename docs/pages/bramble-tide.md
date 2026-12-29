@@ -9,9 +9,10 @@ A page about a private talk (29 Dec 2026, lane artcraft.1, made by keel), at `/b
 **What opens it.** The key typed at the door, or an address that ends `#k=` and the key, which `convo-seal.js` takes out of the address bar as it loads. The door reads the colour's block, opens a copy of the talk's key, opens the page with that and writes it over itself.
 
 - **Once open** it reads the talk's own lines from the beach as they're asked for, beside each thing it says. It can lay out the whole talk as well, read from the beach when it's asked for, with a search and a way in from every quoted stretch. It keeps no copy of the talk in this file, sealed or not.
-- **The key is held only while the page is open.** So links out open beside it (`target="_blank"`), the one to the talk's block carries the key after the `#`, and one button copies an address that opens the page.
+- **The browser keeps the key, as `/convo` does,** wrapped by `siteKeys` under the talk's own name, so the phone that recorded the talk opens the page by itself, and somebody who's been sent the link once can come back without it. The page asks for it through `theme.js` in a frame out of sight.
+- **Links out open beside it** (`target="_blank"`), and the one to the talk's block carries the key after the `#`. A button at the top sends an address that opens the page (the phone's own share sheet, or a copy); somebody who came by such an address finds it at the end instead.
 - **If the talk's taken down** its colour goes with it, and the door says that the page has gone too.
-- **It writes nothing to the beach.** What a reader presses or types stays in that browser until they copy it out. It doesn't load `theme.js`, so nothing of the site's is laid over it.
+- **It writes nothing to the beach.** What a reader presses or types stays in that browser until they copy it out. `theme.js` runs only in that frame, so nothing of the site's is laid over the page.
 
 **Changing it.** The source, with the steps that build and seal it, stands with keel's private artifact of the page, and not here.
 
