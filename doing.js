@@ -55,8 +55,11 @@
         if (all) D.said[m] = out;
       });
       if (all) { D.when = r[0].touched || {}; D.read = true; }
+      if (D.mine.will || D.mine.idea) tellAll();
     }).then(function () { reading = null; paint(); }, function () { reading = null; paint(); });
   }
+  /* for the cut's own line to say once it's shut (cuts.js) */
+  function tellAll() { try { window.dispatchEvent(new CustomEvent('site:doing', { detail: { family: K.fam(), will: D.mine.will, idea: D.mine.idea } })); } catch (e) { /* nobody was listening */ } }
   /* the words as they'd be said aloud: the beginning they chose, and what they wrote after it */
   function whole(mode, t) {
     t = String(t || '').replace(/\s+/g, ' ').trim().replace(/^(i\s?[’']?ll|i will|i[’']?m going to|somebody could|someone could)\s+/i, '');
@@ -74,6 +77,7 @@
       if (!r || !r.ok) { D.bad = true; D.msg = K.refused(r, 'Not said'); return r; }
       D.mine[mode] = text || ''; D.given = Date.now(); D.msg = text === null ? 'Taken back.' : ''; if (r.key) D.key = r.key;
       if (r.name) { if (text) D.said[mode][r.name] = text; else delete D.said[mode][r.name]; D.when[r.name] = new Date().toISOString(); }
+      tellAll();
       return r;
     }, function (e) { D.bad = true; D.msg = 'Couldn’t reach the beach: ' + (e && e.message ? e.message : e) + '.'; }).then(function (r) { D.busy = false; if (r && r.ok && r.name) K.sign(r.name); paint(); return r; });
   }

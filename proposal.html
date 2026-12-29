@@ -113,6 +113,14 @@
   .statenote b{font-family:var(--mono);font-weight:400;font-size:0.8rem;letter-spacing:0.06em;color:var(--acc)}
 
   .more{display:grid;gap:0.45rem;margin:0.4rem 0 1rem}
+  /* a turn, cut (cuts.js): out to both edges, and beneath it the page's own two colours the other way about */
+  section.step.turn{border:0;padding:26px 0 0;margin-inline:calc(-1*max(16px, env(safe-area-inset-left,0px)));--cut-max:100%;--cut-pad:max(16px, env(safe-area-inset-left,0px))}
+  section.step.turn+section.step{border-top:0}
+  .turn .cut-q h2{font-size:1.3rem;margin:0}
+  .turn .cut-gap{--foam:var(--cut-text);--vapour:var(--cut-text);--vapour-dim:color-mix(in srgb,var(--cut-text) 80%,var(--cut-under));--line:color-mix(in srgb,var(--cut-text) 32%,transparent);--line-strong:color-mix(in srgb,var(--cut-text) 52%,transparent);
+    --solid:var(--cut-text);--acc:var(--cut-text);--liquid:var(--cut-text);--ghost:var(--cut-text);--rose:var(--cut-text);--sky:var(--cut-text);--peach:var(--cut-text);--lime:var(--cut-text);--err:var(--cut-text);--abyss:var(--cut-under);--deep:var(--cut-under)}
+  .turn .decide,.turn details.fold{background:none}
+  .turn .cut-words .more{margin-top:1.2rem}.turn .cut-words>.addr{margin:1.2rem 0 0}
   details.fold{border:1px solid var(--line);border-radius:var(--radius,8px);background:rgba(var(--card-rgb),0.55);min-width:0}
   details.fold>summary{cursor:pointer;list-style:none;padding:0.7rem 0.95rem;display:flex;gap:0.7rem;align-items:baseline;font-family:var(--display);font-weight:700;font-size:1rem}
   details.fold>summary::-webkit-details-marker{display:none}
@@ -831,7 +839,7 @@
 
   /* ════════ one proposal, drawn from its blocks ════════ */
   function proposalPage() {
-    var FAM = NAME, SPINE = null, LAW = null, L = null, STEPS = [], ROOMS = [], DECS = [], MIRRORS = {}, FOLD = null, TOUCHED = {}, THREADS = [], PHASE = 'proposal', TITLE = '', PAGE = '', ASKED = 'decision';
+    var FAM = NAME, SPINE = null, LAW = null, L = null, STEPS = [], ROOMS = [], DECS = [], MIRRORS = {}, FOLD = null, TOUCHED = {}, THREADS = [], TURNS = {}, PHASE = 'proposal', TITLE = '', PAGE = '', ASKED = 'decision';
     function asked(n) { return n === 1 ? ASKED : ASKED + 's'; }
     $('bar-name').textContent = FAM;
     /* its line on the list: the keeper's, else a maker's own in their proposed:<handle>, which lists it as well
@@ -862,6 +870,8 @@
       /* an inquiry proposes nothing to build: its decisions are open questions (function:proposal 6), so the page
          says questions wherever it counts them (water-geometry, 15 Nov 2026) */
       ASKED = PHASE === 'inquiry' ? 'question' : phaseKind(PHASE) ? 'point' : 'decision';   /* another kind's points decide nothing */
+      /* a proposal in parts brings the scissors with it, and only then (cuts.js); where they can't be had, a turn is a step like any other */
+      return (/\bturns?:\s*\d/i.test(textOf(LAW && LAW['2'])) ? cutsFile() : Promise.resolve()).then(function () {
       paint();
       readMirrors(FAM).then(function (m) { MIRRORS = m.mirrors || {}; FOLD = m.fold; TOUCHED = m.touched || {}; paintAnswers(); landOnHash(); }, function () {
         document.querySelectorAll('.decide .answers').forEach(function (u) { u.innerHTML = '<li><span></span><span class="empty">The beach couldn’t be read just now.</span></li>'; });
@@ -878,10 +888,16 @@
         if (moved.room) paintTalk();
         return readMirrors(FAM).then(function (m) { MIRRORS = m.mirrors || {}; FOLD = m.fold; TOUCHED = m.touched || {}; paintAnswers(); }, function () {});
       });
+      });
     }, function () {
       $('bandText').innerHTML = '<div class="eyebrow">A proposal</div><h1>' + esc(FAM) + '</h1><p class="lede">The beach couldn’t be read just now. Try again in a moment.</p>';
     });
 
+    /* the cuts, fetched for a family in parts; the page writes its own, so none is laid a second time */
+    function cutsFile() {
+      document.documentElement.setAttribute('data-cuts', 'own');
+      return new Promise(function (done) { var s = document.createElement('script'); s.src = '/cuts.js'; s.onload = s.onerror = function () { done(); }; document.head.appendChild(s); });
+    }
     /* no number is asked for the page where nothing is drawn, nor where the family keeps time, whose mirrors have no 9.8 (value.js) */
     function noValue() { document.documentElement.setAttribute('data-page-value', 'off'); }
     function nothing(other) {
@@ -951,11 +967,18 @@
           PHASE === 'complete' ? '<p class="phase"><b>Complete.</b> The work it proposed is done; this page keeps the record of how it was decided and built.' + carriedOn() + '</p>' : '');
       /* a project leads with its trail and its threads, and so does one complete (function:proposal 6) */
       var built = PHASE === 'project' || PHASE === 'complete';
+      /* a turn the law names is a cut here too, as on a crafted page (function:proposal 2.1 and 2.11): one on the spindle
+         where it stands, one at a step's side before that step, and the last of them, what the reader will do, after them all */
+      TURNS = {}; (window.siteCuts && siteCuts.turnsOf ? siteCuts.turnsOf(LAW, SPINE) : []).forEach(function (t) { TURNS[t.at] = t; });
       var parts = [];
       parts.push(standsHTML());
       parts.push(buildSlot('_'));   /* builder's place for the page as a whole, at the root's 9 */
       if (built) parts.push(threadsHTML());
-      STEPS.forEach(function (s, i) { parts.push(stepHTML(s, i)); });
+      STEPS.forEach(function (s, i) {
+        s.sides.forEach(function (r) { if (TURNS[r.at] && TURNS[r.at].kind !== 'do') parts.push(turnHTML(r)); });
+        parts.push(TURNS[s.addr] ? turnHTML(s, i) : stepHTML(s, i));
+      });
+      STEPS.forEach(function (s) { s.sides.forEach(function (r) { if (TURNS[r.at] && TURNS[r.at].kind === 'do') parts.push(turnHTML(r)); }); });
       if (!built) parts.push(threadsHTML());
       if (L.tables && L.tables.length) parts.push(tablesHTML());
       parts.push(besideHTML());
@@ -964,6 +987,7 @@
       paintTables();
       $('foot').innerHTML = footHTML(page);
       document.querySelectorAll('.decide').forEach(function (card) { wireCard(card); });
+      if (window.siteCuts) siteCuts.all();
       var cf = $('copyFold'), ca = $('copyAsk');
       if (cf) cf.addEventListener('click', copier('foldLine', 'copiedFold'));
       if (ca) ca.addEventListener('click', copier('askLine', 'copied'));
@@ -1055,8 +1079,30 @@
       return '<div class="build-under" data-meta data-layer="build" data-build-at="' + esc(nine(addr)) + '"' + (showOwn ? ' data-also-at="' + esc(addr) + '"' : '') + '></div>';
     }
     function commentSlot(addr) { return '<div class="build-under one-entry" data-layer="one" data-build-at="' + esc(addr) + '"></div>'; }
+    /* A TURN, DRAWN AS A CUT: a plain section, which cuts.js lays as a line across the page. What it's for stands above the
+       line where its 2 says so, the asking at its 6 has the one box, its question takes a tap, and its 7 opens once the
+       reader has done it */
+    function turnHTML(x, i) {
+      var at = x.addr || x.at, node = nodeAt(SPINE, at), kind = TURNS[at].kind, own = node && typeof node === 'object' ? node : {}, two = split(textOf(own['2'])), six = split(textOf(own['6']));
+      var fore = /^BEFORE YOU CUT$/i.test(two.title), said = '<h3>' + esc(sentenceCase(two.title)) + '</h3><p>' + rich(cap(two.rest)) + '</p>';
+      var fold = function (d) {
+        if (own[d] == null) return '';
+        var s = split(textOf(own[d]));
+        return '<details class="fold"' + (d === '7' ? ' data-after' : '') + '><summary>' + esc(sentenceCase(s.title || clip(s.rest, 60))) + '</summary><div class="in">' + (s.rest && s.title ? '<p>' + rich(cap(s.rest)) + '</p>' : '') + pointsHTML(pointsOf(own[d], 1, 7)) + buildSlot(under(at, d), true) + '</div></details>';
+      };
+      return '<section class="step turn laid" id="' + (x.id || 's-' + at.replace('.', '')) + '" data-at="' + esc(at) + '" data-cut="' + esc(kind) + '" data-behind="solid" data-ahead="solid">' +
+        (fore ? '<div data-before>' + said + '</div>' : '') +
+        '<h2>' + esc(sentenceCase(x.title || clip(x.rest, 60))) + '</h2><div class="cut-words">' +
+        (x.rest && x.title ? '<p class="lead">' + rich(cap(x.rest)) + '</p>' : '') +
+        (!fore && two.rest ? said : '') +
+        (kind && (kind === 'do' || six.rest) ? '<div data-ask="' + esc(kind) + '">' + (kind !== 'do' ? '<h3>' + esc(sentenceCase(six.title)) + '</h3><p>' + rich(cap(six.rest)) + '</p>' : '') + '</div>' : '') +
+        (x.decision ? cardHTML(x.decision, 'The question') : '') +
+        '<div class="more">' + ['3', '4', '5', '7'].map(fold).join('') + '</div>' + buildSlot(at, true) +
+        '<div class="addr">' + (i === undefined ? 'a turn' : 'step ' + (i + 1) + ' of ' + STEPS.length) + ' · on the beach at <b>' + esc(at) + '</b></div>' +
+      '</div></section>';
+    }
     function stepHTML(s, i) {
-      var folds = s.sides.filter(function (r) { return !r.decision; }), open = s.sides.filter(function (r) { return r.decision; });
+      var sides = s.sides.filter(function (r) { return !TURNS[r.at]; }), folds = sides.filter(function (r) { return !r.decision; }), open = sides.filter(function (r) { return r.decision; });
       return '<section class="step" id="' + s.id + '" data-at="' + esc(s.addr) + '">' +
         '<div class="addr">step ' + (i + 1) + ' of ' + STEPS.length + ' · on the beach at <b>' + esc(s.addr) + '</b>' +
           chipHTML(s) + '</div>' +

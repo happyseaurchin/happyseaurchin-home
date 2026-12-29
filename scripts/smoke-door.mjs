@@ -148,6 +148,8 @@ for (const view of VIEWS) {
   await context.route('**/*', (route) => {
     const r = route.request();
     if (r.method() !== 'GET' && r.method() !== 'HEAD' && !r.url().startsWith(ORIGIN)) { writes.push(r.method() + ' ' + r.url()); return route.abort(); }
+    /* a read of the beach that fails on the way (a cloud session's proxy drops some) is asked for again, so what's counted is the page's own fault */
+    if (r.url().includes('/.well-known/pscale-beach')) return (async () => { for (let k = 0; ; k++) { try { const a = await route.fetch({ timeout: 20000 }); if (a.status() < 500 || k > 1) return await route.fulfill({ response: a }); } catch (e) { if (k > 1) return route.abort().catch(() => {}); } } })();
     return route.continue();
   });
   for (const path of [...pages, ...(named.length ? [] : NONE)]) {

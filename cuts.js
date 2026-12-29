@@ -27,6 +27,9 @@
  *                 what the second cut's box starts with
  *   data-behind, data-ahead   how the two edges are drawn: solid, dashed, dotted or chalk, as each part's own lines are
  *   data-go       on a button or a link inside: shuts the cut and goes on, to the place it names ('#test') or past the line
+ *   data-before   on an element of the section: it stays above the line, before the question, and says what the cut is for
+ *   data-after    on a drop-down inside: it opens by itself once the reader has done what the cut asks, and says what that did.
+ *                 The two together are how /trifecta explains the scissors, each cut just before it's made and just after
  *
  * THE LOOK IS THE PAGE'S, by these properties on the section: --cut-ink the line, and --cut-ink-ahead the half of it that
  * belongs to the part ahead, where that part has an ink of its own, --cut-under what lies beneath the paper,
@@ -37,8 +40,20 @@
  * opens with the rest where a page opens everything (data-open-all). A heading in the page's own words is only moved, never
  * copied, so a page that repaints its words from the beach goes on doing so.
  *
- * window.siteCuts: lay(section) · all() · open(section) · shut(section) · goOn(section, '#where') · said(section, words).
- * 'cut:open' and 'cut:shut' fire on the section. */
+ * AND A PAGE NEEDN'T WRITE THEM. A family's law ends its 2 by naming its turns, in order: 'turns: 1.111; 1.1111111; 1.11112'.
+ * Where a page that loads this file has no section of its own at one of those addresses, the cut is laid for it out of the
+ * turn's own words on the beach, between the steps it stands between, in the page's own two colours the other way about. So a
+ * proposal has its cuts by being written, a page put up before there were any has them by loading this file, and a third can be
+ * added to a page that only wrote two (David, 29 December 2026: 'so that new proposals can include them automatically'). The
+ * first asks for a value and the second for a share, where the turn's 6 stands; the third asks what they'll do. A turn that
+ * asks something else says so after its address: '1.111 do', or 'none'. A question at its 8 takes a tap and no words, since a
+ * cut has one box and that's the asking's (a card in the page's own words has its box put away for the same reason). A 2 that opens BEFORE YOU CUT stands above the line, and the 7 opens once it's done. data-cuts="own" on <html> leaves them all to the page. The plain page of any
+ * proposal draws its own, from the same words (proposal.html).
+ *
+ * ONCE SHUT, the line says what the reader did there: 'You gave it 8.'
+ *
+ * window.siteCuts: lay(section) · all() · open(section) · shut(section) · goOn(section, '#where') · said(section, words) ·
+ * turnsOf(law, spine). 'cut:open' and 'cut:shut' fire on the section, and 'cuts:laid' on window. */
 (function () {
   'use strict';
   if (window.siteCuts) return;
@@ -80,6 +95,13 @@
 .cut .cut-ask>h3{margin:0 0 4px;font-size:17px;line-height:1.3}.cut .cut-ask>p{margin:0 0 14px}
 .cut .cut-share{display:inline-flex;align-items:center;gap:9px;min-height:44px;box-sizing:border-box;padding:9px 18px 9px 15px;border-radius:999px;background:var(--cut-text,#eef4f9);color:var(--cut-under,#14283c);font-weight:650;line-height:1.2;text-decoration:none}
 .cut .cut-share svg{width:18px;height:18px;flex:none}.cut .cut-share:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.cut .cut-before{box-sizing:border-box;max-width:var(--cut-max,1240px);margin:0 auto 18px;padding:0 var(--cut-pad,max(4vw,16px))}.cut.laid .cut-before h3{margin:0 0 4px;font-size:17px;line-height:1.3}.cut.laid .cut-before p{margin:0;max-width:64ch}
+.cut.laid .cut-words p{margin:0 0 12px;max-width:64ch}.cut.laid .cut-words h3{margin:18px 0 4px;font-size:17px;line-height:1.3}.cut.laid .cut-words a{color:inherit}
+.cut.laid .cut-words>details{border-top:1.5px solid color-mix(in srgb,currentColor 34%,transparent)}.cut.laid .cut-words>details>summary{padding:11px 0;cursor:pointer;font-weight:650}
+.cut .cut-taps{display:flex;flex-wrap:wrap;gap:8px;margin:0}.cut .cut-taps button{box-sizing:border-box;min-height:46px;margin:0;padding:9px 18px;border:1.5px solid currentColor;border-radius:999px;background:none;color:inherit;font:inherit;font-weight:700;font-size:max(16px,1em);line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cut .cut-taps button[aria-pressed="true"]{background:currentColor}.cut .cut-taps button[aria-pressed="true"]>*{color:var(--sv-ground,#fff)}.cut .cut-taps button:focus-visible{outline:2px solid currentColor;outline-offset:3px}.cut [data-decide]{margin:4px 0 20px}
+/* one box to a cut, and it's the asking's: the question below it is answered with a tap (function:proposal 2.1; ways:proposal 1.113) */
+.cut .cut-in:has([data-ask]) :is(.card,.decide,[data-decide]) :is(textarea,.dictate){display:none!important}
 .cut button.cut-shut{display:inline-block;margin:14px 0 0;padding:8px 0;min-height:44px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @media (min-width:900px){.cut .cut-q>:first-child{font-size:19px}.cut .cut-in{padding-top:14px;padding-bottom:40px}}
 @media (prefers-reduced-motion:reduce){.cut *{transition:none!important}}`;
@@ -91,8 +113,8 @@
   const UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.8M7.6 8 12 3.6 16.4 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 11.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const SAYS = { value: '<h3>Please value this page</h3><p>What has it been worth to you so far, from 0 to 10?</p>', share: '<h3>Please share it forward</h3><p>Did anybody come to mind while you were reading? Send it to them, with a line on why.</p>', do: '<h3>What will you do?</h3><p>Everybody who reads this comes to this place, before you or after you. Whoever’s next will find what you say here.</p>' };
   /* the page's own address, and the String beside it: a private copy of a page has neither, so it sends you to the site's */
-  const SITE = 'https://happyseaurchin.com', FAM = root.getAttribute('data-proposal') || root.getAttribute('data-family'), COPY = () => !!window.__PREVIEW__;
-  const here = () => window.siteShareUrl && !COPY() ? window.siteShareUrl() : (document.querySelector('link[rel="canonical"]') || {}).href || (COPY() && FAM ? SITE + '/' + FAM : location.href.split('#')[0]);
+  const SITE = 'https://happyseaurchin.com', fam = () => root.getAttribute('data-proposal') || root.getAttribute('data-family') || (window.siteDoorFamily && (window.siteDoorFamily() || {}).name) || '', COPY = () => !!window.__PREVIEW__;
+  const here = () => window.siteShareUrl && !COPY() ? window.siteShareUrl() : (document.querySelector('link[rel="canonical"]') || {}).href || (COPY() && fam() ? SITE + '/' + fam() : location.href.split('#')[0]);
   const send = a => { a.href = (COPY() ? SITE : '') + '/string?add=' + encodeURIComponent(here()); };
   const LOADING = {};
   const script = (src, name) => window[name] ? Promise.resolve(window[name]) : LOADING[src] || (LOADING[src] = new Promise((ok, no) => { const s = el('script'); s.src = src; s.async = true; s.onload = () => window[name] ? ok(window[name]) : no(); s.onerror = () => { LOADING[src] = null; no(); }; (document.head || root).appendChild(s); }));
@@ -104,22 +126,29 @@
     ask.classList.add('cut-ask');
     const slot = el('div'); ask.appendChild(slot);
     if (kind === 'value') return () => valued().then(v => { v.panel(slot, { words: true }); }, () => { ask.hidden = true; });
-    if (kind === 'do') { const at = sec.getAttribute('data-step') || '', dig = at.includes('.') ? at : at + '.', left = el('div'); ask.appendChild(left); if (!/^\d+(\.\d+)?$/.test(at)) { ask.hidden = true; return null; } return () => doing().then(d => { d.panel(slot, { will: dig + '8', idea: dig + '6' }); d.ideas(left); }, () => { ask.hidden = true; }); }
+    if (kind === 'do') { const at = sec.getAttribute('data-step') || sec.getAttribute('data-at') || '', dig = at.includes('.') ? at : at + '.', left = el('div'); ask.appendChild(left); if (!/^\d+(\.\d+)?$/.test(at)) { ask.hidden = true; return null; } return () => doing().then(d => { d.panel(slot, { will: dig + '8', idea: dig + '6' }); d.ideas(left); }, () => { ask.hidden = true; }); }
     /* where the form can't be had, as in a private copy without it, the way on is the String's own box */
     const plain = () => { const a = el('a', 'cut-share', UP + '<span>Share it forward</span>'); send(a); if (COPY()) { a.target = '_blank'; a.rel = 'noopener'; } a.addEventListener('click', () => send(a)); slot.appendChild(a); };
     return () => passed().then(p => { p.panel(slot, { line: ask.getAttribute('data-line') || '', go: 'Share it forward' }); }, plain);
   }
 
+  /* what they did at this one, for the line to say once it's shut, and for what the page says it did (data-after) to open: the number as this device last gave it, or as it's given now */
+  function done_(sec, say) {
+    const kind = sec.getAttribute('data-cut'), on = (n, f) => addEventListener(n, e => { if (!e.detail || !e.detail.family || e.detail.family === fam()) f(e.detail || {}); }), num = (v, now) => say(v === null || v === undefined || v === '' ? '' : 'You gave it ' + v + '.', now);
+    if (kind === 'value') { try { const m = /^(.+) ([\d.]+)$/.exec(localStorage.getItem('site:value:' + fam()) || ''); if (m && m[1] === (localStorage.getItem('render:who') || '')) num(m[2]); } catch (e) { /* nothing is kept here */ } on('site:value', d => num(d.value, 1)); }
+    if (kind === 'share') on('site:passed', d => say(d.at ? 'You passed it on.' : '', 1));
+    if (kind === 'do') on('site:doing', d => say(d.will ? '“' + (d.will.length > 90 ? d.will.slice(0, 84).replace(/\s+\S*$/, '') + '…' : d.will) + '”' : d.idea ? 'You left an idea.' : '', 1));
+  }
   function lay(sec) {
     if (LAID.has(sec)) return LAID.get(sec); style();
-    const kids = [...sec.childNodes], head = sec.querySelector('h1, h2, h3, h4, [data-part="title"]'); if (!head) return null;
+    const kids = [...sec.childNodes], fore = kids.find(k => k.nodeType === 1 && k.hasAttribute('data-before')), head = [...sec.querySelectorAll('h1, h2, h3, h4, [data-part="title"]')].find(e => !fore || !fore.contains(e)); if (!head) return null;
     const d = el('details', 'cut-d'), sum = el('summary'), q = el('span', 'cut-q'), row = el('span', 'cut-row', LINE + SNIPS), said = el('span', 'cut-said', '<span></span>'), gap = el('div', 'cut-gap'), under = el('div', 'cut-in'), shutb = el('button', 'cut-shut', 'Close it');
     d.setAttribute('data-open-all', ''); d.setAttribute('data-words-keep', ''); said.hidden = true; shutb.type = 'button';
     /* the question goes above the line, and everything else beneath the paper: moved, never copied */
     let top = head; while (top.parentNode !== sec) top = top.parentNode;
-    q.append(top, el('i', 'cut-ch')); q.lastChild.setAttribute('aria-hidden', 'true'); kids.forEach(k => { if (k !== top) under.appendChild(k); });
+    q.append(top, el('i', 'cut-ch')); q.lastChild.setAttribute('aria-hidden', 'true'); kids.forEach(k => { if (k !== top && k !== fore) under.appendChild(k); }); if (fore) fore.classList.add('cut-before');
     sum.append(q, row, said); gap.appendChild(under); d.append(sum, gap); sec.appendChild(d); sec.classList.add('cut');
-    if (!sec.hasAttribute('aria-label') && !sec.hasAttribute('aria-labelledby')) sec.setAttribute('aria-label', 'Between two parts');
+    if (sec.classList.contains('laid')) wear(sec); if (!sec.hasAttribute('aria-label') && !sec.hasAttribute('aria-labelledby')) sec.setAttribute('aria-label', 'Between two parts');
     let ready = asking(sec, under); under.appendChild(shutb);
 
     const ln = row.querySelector('.cut-ln'), sn = row.querySelector('.cut-sn'), P = {}; ['wedge', 'up', 'low', 'on1', 'on2'].forEach(k => { P[k] = ln.querySelector('.' + k); });
@@ -163,14 +192,74 @@
     /* once, when the line first comes into view, the blades open and shut, to show what it is */
     if (!STILL && window.IntersectionObserver) { const seen = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting || cut || p) return; seen.disconnect(); setTimeout(() => { const t0 = performance.now(); each(now => { const t = (now - t0) / 760; if (t >= 1 || p || cut) { if (!busy && !held) snip(0); return false; } snip(t * 2); return true; }); }, 250); }), { threshold: 1 }); seen.observe(row); }
     if (window.ResizeObserver) new ResizeObserver(() => draw()).observe(row); else addEventListener('resize', draw);
-    snip(0); draw(); const L = { sec, d, open: () => { if (d.open || busy) return; cut || STILL ? (cut = true, p = 1, part(true)) : run(); }, shut, said: t => { said.hidden = !t; said.firstChild.textContent = t || ''; } }; LAID.set(sec, L); return L;
+    snip(0); draw(); const did = { gave: '', said: '' }, note = () => { const t = [did.gave, did.said].filter(Boolean).join(' '); said.hidden = !t; said.firstChild.textContent = t; };
+    const L = { sec, d, open: () => { if (d.open || busy) return; cut || STILL ? (cut = true, p = 1, part(true)) : run(); }, shut, said: t => { did.said = t || ''; note(); } }; done_(sec, (t, now) => { did.gave = t; note(); const a = now && t && under.querySelector('details[data-after]'); if (a && !a.classList.contains('did')) { a.classList.add('did'); a.open = true; } }); LAID.set(sec, L); return L;
   }
 
   const of = s => LAID.get(typeof s === 'string' ? document.querySelector(s) : s) || null;
   function goTo(t) { if (!t) return; const dd = t.closest('details'), hd = t.matches('details, .cut') ? t.querySelector('summary') : t.querySelector('h2, h3') || t; if (dd) dd.open = true; if (hd.tagName !== 'SUMMARY') hd.tabIndex = -1; t.scrollIntoView({ behavior: STILL ? 'auto' : 'smooth', block: 'start' }); hd.focus({ preventScroll: true }); }
   /* going on shuts the line behind you */
   function goOn(sec, where) { const L = of(sec); if (L) L.shut(); goTo(where ? document.querySelector(where) : L ? L.sec : null); }
+  /* ── THE CUTS A PAGE HASN'T WRITTEN, laid from the turn's words on the beach ── */
+  const BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach', ORDER = ['value', 'share', 'do'], esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const under = n => { while (n && typeof n === 'object') n = n._; return typeof n === 'string' ? n.trim() : ''; }, below = (a, d) => a + (a.includes('.') ? '' : '.') + d;
+  const nodeAt = (b, a) => { let n = b; for (const d of String(a).replace('.', '')) { if (!n || typeof n !== 'object') return null; n = n[d === '0' ? '_' : d]; } return n == null ? null : n; };
+  const halves = t => { const i = t.indexOf(' — '); return i < 0 ? ['', t] : [t.slice(0, i), t.slice(i + 3)]; }, curly = s => s.replace(/(^|[\s(\[—“])'/g, '$1‘').replace(/'/g, '’').replace(/(^|[\s(\[—])"/g, '$1“').replace(/"/g, '”'), up = s => s.charAt(0).toUpperCase() + s.slice(1);
+  /* the turns a law names, and what each asks for */
+  function turnsOf(law, spine) {
+    const m = /\bturns?:\s*(\d[\s\S]*)$/i.exec(under(law && law['2'])), L = []; if (!m) return L;
+    for (const p of m[1].split(/[;,]/)) { const x = /^\s*(\d(?:\.\d+)?)(?:\s+(value|share|do|none))?\s*\.?\s*$/i.exec(p); if (!x) break; L.push([x[1], (x[2] || '').toLowerCase()]); }
+    return L.map(([at, said], i) => ({ at, kind: said === 'none' ? '' : said || (i === 2 || under(nodeAt(spine, below(at, '6'))) ? ORDER[i] || '' : '') })).filter(t => under(nodeAt(spine, t.at)));
+  }
+  /* a title in capitals, each word as the spine writes it in the middle of a sentence */
+  function cased(t, spine) {
+    if (t !== t.toUpperCase()) return curly(t);
+    const as = {}, eat = n => { if (typeof n === 'string') { for (const m of n.matchAll(/[a-z,;] ([A-Z][A-Za-z’'-]*)/g)) if (!/^(YES|NO|NOT|YET|GO|A|[A-Z’'-]{4,})$/.test(m[1])) as[m[1].toUpperCase()] = m[1]; } else if (n && typeof n === 'object') Object.values(n).forEach(eat); }; eat(spine);
+    return up(curly(t.toLowerCase().replace(/[a-z][a-z’'-]*/g, w => as[w.toUpperCase()] || w).replace(/\bi(?=$|[\s’',.?!])/g, 'I')));
+  }
+  const words = t => esc(curly(up(t))).replace(/https?:\/\/[^\s<>”’)]*[^\s<>”’),.;:?!]/g, u => '<a href="' + u + '" rel="noopener">' + u.replace(/^https?:\/\/(www\.)?/, '') + '</a>');
+  const TOK = "[A-Z][A-Z’']*(?: [A-Z][A-Z’']*)*", LAST = new RegExp('(?:^|\\s)(' + TOK + '(?:, ' + TOK + ')*,? or ' + TOK + ')\\.?\\s*$');
+  function write(spine, turn) {
+    const n = nodeAt(spine, turn.at), room = d => halves(under(nodeAt(spine, below(turn.at, d)))), [title, body] = halves(under(n)), sec = el('section', 'turn laid'), more = (d, k) => { const [a, b] = room(d); return b ? '<details' + (k || '') + '><summary>' + esc(cased(a, spine)) + '</summary><p>' + words(b) + '</p></details>' : ''; };
+    sec.id = 'cut-' + turn.at.replace('.', '-'); sec.setAttribute('data-step', turn.at); sec.setAttribute('data-cut', turn.kind); sec.setAttribute('data-behind', 'solid'); sec.setAttribute('data-ahead', 'solid');
+    const [two, how] = room('2'), [six, asks] = room('6'), eight = under(nodeAt(spine, below(turn.at, '8'))), m = /^DECIDE\b/.test(eight) ? LAST.exec(halves(eight)[1]) : null, fore = /^BEFORE YOU CUT$/i.test(two);
+    sec.innerHTML = (fore ? '<div data-before><h3>' + esc(cased(two, spine)) + '</h3><p>' + words(how) + '</p></div>' : '') + '<h2>' + esc(cased(title || body, spine)) + '</h2><div class="cut-words">' + (title ? '<p>' + words(body) + '</p>' : '') + (how && !fore ? '<h3>' + esc(cased(two, spine)) + '</h3><p>' + words(how) + '</p>' : '') +
+      (turn.kind === 'do' ? '<div data-ask="do"></div>' : turn.kind && asks ? '<div data-ask="' + turn.kind + '"><h3>' + esc(cased(six, spine)) + '</h3><p>' + words(asks) + '</p></div>' : '') + (m ? '<div data-decide></div>' : '') + more('3') + more('4') + more('5') + more('7', ' data-after') + '</div>';
+    if (m) tap(sec, below(turn.at, '8'), halves(eight)[1].slice(0, m.index).trim(), m[1].split(/,\s*|\s+or\s+/).map(w => w.trim()).filter(Boolean));
+    return sec;
+  }
+  /* the question at a turn's 8: one tap, and nothing to type but a name, once, from somebody who has none here */
+  function tap(sec, at, q, toks) {
+    const box = sec.querySelector('[data-decide]'), low = w => up(w.toLowerCase().replace(/\bi\b/g, 'I').replace(/\bai\b/g, 'AI')), F = { name: null, near: false }; let pick = '', busy = false;
+    box.innerHTML = '<div class="sv"><p class="sv-q">' + words(q) + '</p><p class="cut-taps" role="group" aria-label="Your answer">' + toks.map(w => '<button type="button" data-tok="' + esc(w) + '" aria-pressed="false"><span>' + esc(curly(low(w))) + '</span></button>').join('') + '</p><label class="sv-lb sv-nm" hidden><span>Your name here</span><input maxlength="32" autocomplete="username" spellcheck="false" autocapitalize="off"></label><button type="button" class="sv-go" hidden><span>Say it</span></button><p class="sv-say" role="status"></p></div>';
+    const one = c => box.querySelector(c), bs = [...box.querySelectorAll('[data-tok]')], tell = t => { one('.sv-say').textContent = t; }, show = w => { bs.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tok === w))); const L = LAID.get(sec); if (L && w) L.said('You said: ' + curly(low(w)).replace(/^(?!I\b|AI\b)./, c => c.toLowerCase()) + '.'); }; F.name = one('input');
+    const kit = () => valued().then(v => { v.kit.style(); v.kit.ground(box); return v.kit; });
+    const say = K => { if (busy) return; const name = K.clean(F.name.value); if (K.nameless() && !name) { tell('Give a name for it to go under.'); return F.name.focus(); } busy = true; tell('');
+      (K.local() ? Promise.resolve({ ok: true }) : K.land(fam(), name, () => ({ at, text: pick }))).then(r => { if (!r || !r.ok) return tell(K.refused(r, 'Not said')); if (r.name) K.sign(r.name); one('.sv-nm').hidden = one('.sv-go').hidden = true; show(pick); tell(K.local() ? 'This is a private copy, so it hasn’t gone anywhere.' : 'It’s there, under ' + (K.who() || r.name || 'your name') + '. Tap another to change it.'); }, e => tell('Couldn’t reach the beach: ' + (e && e.message || e) + '.')).then(() => { busy = false; }); };
+    bs.forEach(b => b.addEventListener('click', () => kit().then(K => { pick = b.dataset.tok; bs.forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (K.nameless()) { K.begin(F); one('.sv-nm').hidden = one('.sv-go').hidden = false; return; } say(K); }, () => tell('It can’t be said just now.'))));
+    one('.sv-go').addEventListener('click', () => kit().then(say));
+    sec.addEventListener('cut:open', () => kit().then(K => { const who = K.who(); if (!who || K.local()) return; K.json(K.BEACH + '?block=' + encodeURIComponent(fam() + ':' + who)).then(b => { const t = K.at(b, at).toUpperCase(), w = toks.find(x => t === x || t.indexOf(x + ' ') === 0); if (w && !pick) show(w); }); }), { once: true });
+  }
+  /* between the steps it stands between: a turn on the spindle before the next step down, a turn at a step's side before that step, and one that comes after the parts after the last of them */
+  function place(sec, turn) {
+    const steps = [...document.querySelectorAll('[data-step]')].filter(e => !e.closest('.laid') && e !== sec && !e.parentElement.closest('[data-step]')), of = a => steps.find(e => e.getAttribute('data-step') === a), on = a => /^1(\.1+)?$/.test(a), a = turn.at, up1 = a.length > 3 ? a.slice(0, -1) : '1';
+    const next = on(a) ? of(below(a, '1')) : turn.kind === 'do' ? null : of(up1), last = steps.filter(e => on(e.getAttribute('data-step')) && (!on(a) || e.getAttribute('data-step').length < a.length)).pop();
+    if (next) next.before(sec); else if (last) last.after(sec); else return false;
+    if (/grid|flex/.test(getComputedStyle(sec.parentElement).display)) sec.style.gridColumn = '1 / -1';
+    return true;
+  }
+  /* the page's own two colours, the other way about, and again whenever it turns light or dark */
+  let worn = false;
+  function wear(sec) { if (!worn) { worn = true; new MutationObserver(() => setTimeout(() => document.querySelectorAll('.cut.laid').forEach(wear), 60)).observe(root, { attributes: true, attributeFilter: ['data-theme', 'class'] }); }
+    let e = sec.parentElement, bg = ''; const ink = getComputedStyle(e).color; for (; e && !bg; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (c && c !== 'transparent' && !/,\s*0\)$/.test(c)) bg = c; } sec.style.setProperty('--cut-under', ink); sec.style.setProperty('--cut-text', bg || (matchMedia('(prefers-color-scheme: dark)').matches ? '#111' : '#fff')); }
+  function fromBeach() {
+    const F = fam(); if (!F || window.__PREVIEW__ || root.getAttribute('data-cuts') === 'own' || root.hasAttribute('data-door') || !window.fetch) return;
+    const read = n => fetch(BEACH + '?block=' + encodeURIComponent(n), { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(r => r.ok ? r.json() : null, () => null);
+    read('function:' + F).then(law => { if (!/\bturns?:\s*\d/i.test(under(law && law['2']))) return; const has = a => document.querySelector('[data-step="' + a + '"]'), named = under(law['2']).match(/\d(?:\.\d+)?(?=[^:]*$)/g) || []; if (named.every(has)) return;
+      return read('spine:' + F).then(spine => { let n = 0; turnsOf(law, spine).forEach(t => { if (has(t.at)) return; try { const s = write(spine, t); if (!place(s, t)) return; lay(s); n++; } catch (e) { if (window.console) console.error(e); } }); if (n) dispatchEvent(new CustomEvent('cuts:laid', { detail: { family: F, n } })); }); });
+  }
+
   const all = () => [...document.querySelectorAll('section[data-cut]')].forEach(s => { try { lay(s); } catch (e) { if (window.console) console.error(e); } });
-  window.siteCuts = { lay, all, open: s => { const L = of(s); if (L) L.open(); }, shut: s => { const L = of(s); if (L) L.shut(); }, goOn, said: (s, t) => { const L = of(s); if (L) L.said(t); } };
-  all(); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', all);
+  window.siteCuts = { lay, all, turnsOf, open: s => { const L = of(s); if (L) L.open(); }, shut: s => { const L = of(s); if (L) L.shut(); }, goOn, said: (s, t) => { const L = of(s); if (L) L.said(t); } };
+  all(); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { all(); fromBeach(); }); else fromBeach();
 })();
