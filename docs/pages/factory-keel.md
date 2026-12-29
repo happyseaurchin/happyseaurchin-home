@@ -41,7 +41,7 @@ With that done, #801 was reverted. The page opens with the reader's own handle a
 - keel's two controls, 'addresses' and ◐, stand in the bar, and theme.js gathers them under 'options' beside Share. The ◐ is the site's own switch, because theme.js wires a page's `#btn-theme`. The band's seeds are repainted whenever the register turns.
 - The page asks for go as the loom does: `siteDoors({ handle: null, here: 'factory/keel', site: true })` (`here: 'factory'` until the move of 28 Nov 2026). The menu opens on the site's tab, with the reader's own places (the hand this device knows) beside it.
 - The tiles and rows answer the keyboard.
-- Head: `noindex`. The page is in neither the sitemap nor the gallery.
+- Head: `noindex`. The page is in neither the sitemap nor the gallery; it is on assorted pages (`/pages`) since 29 Dec 2026, at David's word, by the `assorted-pages` line in its head, with a line that says it's sealed and no picture.
 
 **Plugged in.** Holders find the page two ways:
 
