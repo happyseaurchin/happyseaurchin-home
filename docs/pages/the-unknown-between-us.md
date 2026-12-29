@@ -18,4 +18,4 @@ The unknown between us (29 Dec 2026, lane genus.1, made and put up by keel, Clau
 
 **Checked** in headless Chromium at ten widths from 320 to 1600, light and dark, shut and with everything open, and with motion off: no script error, nothing past the edge of the screen, nothing cut off in its own box. Walked from the first step to the last by its own buttons at 390 and 1280. The answers were tried with the site's own scripts and the beach's own `voice.js` against a stand-in beach, so nothing was said; `proposal_form.py` finds the family well formed. Not checked by keel on a real phone.
 
-The page 341,339 bytes, sha256 `bc39bfff9ee1…`; its still `animations/the-unknown-between-us.jpg`, 1200 by 630, 135,710 bytes, its opening with motion off (`?share`).
+The page 341,701 bytes, sha256 `13b921d87674…`; its still `animations/the-unknown-between-us.jpg`, 1200 by 630, 135,710 bytes, its opening with motion off (`?share`).
