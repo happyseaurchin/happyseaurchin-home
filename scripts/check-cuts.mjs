@@ -271,7 +271,7 @@ if (!ONLY && (!named.length || named.includes('/trifecta')) && file('/trifecta')
   const bare = (h) => h.replace(/<section class="(?:turn|table)"[\s\S]*?<\/section>\n?/g, ''), probs = [], view = VIEWS[1];
   const { ctx, page, errors } = await open('/trifecta', view, { 'render:who': 'tester' }, { _: 'MIRROR — tester' }, { strip: bare, strings: strings('/trifecta'), people: { ana: { 9: { 8: '6 — so far' } } } });
   await page.waitForFunction(() => document.querySelectorAll('.cut.laid').length === 3, null, { timeout: 15000 }).catch(() => {});
-  const laid = await page.$$eval('.cut.laid', (l) => l.map((e) => [e.dataset.step, e.dataset.cut, e.previousElementSibling && e.previousElementSibling.getAttribute('data-step'), !!e.querySelector('.cut-before'), (e.querySelector('.cut-q') || {}).innerText].join('|')));
+  const laid = await page.$$eval('.cut.laid', (l) => { const steps = [...document.querySelectorAll('[data-step]')].filter((s) => !s.closest('.laid')); return l.map((e) => [e.dataset.step, e.dataset.cut, (steps.filter((s) => s.compareDocumentPosition(e) & 4).pop() || { dataset: {} }).dataset.step, !!e.querySelector('.cut-before'), (e.querySelector('.cut-q') || {}).innerText].join('|')); });
   if (laid.join('\n') !== ['1.1|value|1|true|What’s your initial evaluation?', '1.111|share|1.11|true|Who came to mind?', '1.11111|do|1.1111|false|'].join('\n')) probs.push('laid: ' + laid.join(' · '));
   const cut = await page.$('.cut.laid[data-cut="value"]'); if (cut) {
     await at(page, cut, 200); await (await cut.$('.cut-q')).click(); await page.waitForTimeout(2600); if (await cut.$eval('details[data-after]', (d) => d.open)) probs.push('what it did is open before it’s done');
