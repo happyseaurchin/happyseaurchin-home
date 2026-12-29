@@ -14,19 +14,32 @@
  * replaces it, and WITHDRAWN takes it back. Said through the beach's voice, as every answer is, so a reader with no name
  * is given one and its key in the same tap.
  *
+ * AT THE FIRST CUT IT TAKES A LINE AS WELL (panel(el, { words })): the number, a line if you like, and one button, said
+ * together as '8 — and the line' in the same place. David, 29 December 2026, who had made the first cut on /breaking-bread
+ * and been handed his phone's share sheet: 'shouldn't it be on the beach?!?! … It is just part of the proposal on the beach,
+ * in my mirror … And I can see other people's responses and evaluations once I give mine. And perhaps a note back to whoever
+ * shared it that's tracked, as a kind of sign of thank you. This is the operational version of the first cut, for any
+ * proposal with parts like this.' So everybody's lines stand in the form's place once yours is said. And where you came by a
+ * link somebody passed on, which carries the number of their share and nobody's name (?via=, function:string 5.4), the same
+ * words go to them as your thanks, an answer to that share like any other, in your own string at its address: '🙏 — the line'
+ * (function:string 2), so the String counts it and shows it to them under what they shared. A share you've answered already
+ * is left as it stands, and nobody thanks themselves. The second cut, where the page is passed on, is pass-on.js.
+ *
  * WHAT IT SHOWS. How many have been given, and what they were only once you have given yours, so that nobody's
  * number leans on anybody else's. Nothing is read until the row is on the screen. It moves no money: what things are worth
  * in the weightings is still read from the values people give one another over couplets (function:couplet 4.3).
  *
- * window.siteValue: AT · numberOf(text) · mine() · panel(el, { bare }) · toggle(button) · close(). It fires 'site:value' on
- * window, { family, value }, whenever this reader's number changes, which is how the button comes to say '7/10'. */
+ * window.siteValue: AT · numberOf(text) · wordsOf(text) · mine() · panel(el, { bare, words }) · came() · toggle(button) ·
+ * close() · kit, what pass-on.js stands on. words is true, or the page's own: { ask, hint, go }, and { who: false } where the
+ * page says for itself who passed it on; came() resolves to whoever that was, { at, who, why }, or null. It fires 'site:value'
+ * on window, { family, value }, whenever this reader's number changes, which is how the button comes to say '7/10'. */
 (function () {
   'use strict';
   if (window.siteValue) return;
   var h = document.documentElement, AT = '9.8', WHO = 'render:who';
   var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach', VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
   /* people: what each gave, null until it has been read; mine: this reader's; trying: a number waiting for a name */
-  var S = { people: null, mine: null, trying: null, busy: false, msg: '', bad: false, key: null }, PANELS = [], reading = null, voicing = null, styled = false, proposed = '', POP = null, FROM = null;
+  var S = { people: null, words: {}, when: {}, mine: null, line: null, trying: null, busy: false, msg: '', bad: false, key: null, came: null, coming: null, thanks: '' }, PANELS = [], FORMS = [], SITE = 'https://happyseaurchin.com', TY = '🙏', reading = null, voicing = null, styled = false, proposed = '', POP = null, FROM = null;
 
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function put(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* kept for this page alone */ } }
@@ -47,6 +60,11 @@
     if (!m) return null;
     var n = +m[1] + (m[2] ? +m[2] / 10 : 0);
     return n <= 10 ? n : null;
+  }
+  /* the line that goes on after the number: '8 — and why' */
+  function wordsOf(t) {
+    var m = /^\s*\d{1,2}(?:[.,]\d)?(?:\s*(?:\/|out of)\s*10)?\s*[—–:,.-]+\s*([\s\S]+)$/.exec(String(t == null ? '' : t));
+    return m ? m[1].trim() : '';
   }
   function lineAt(b) {
     var n = b, ds = AT.replace('.', '');
@@ -71,14 +89,16 @@
     if (local()) { S.people = {}; return Promise.resolve(); }
     if (reading) return reading;
     return reading = Promise.all([json('/api/mirrors?family=' + encodeURIComponent(f)), who ? json(BEACH + '?block=' + encodeURIComponent(f + ':' + who)) : null]).then(function (r) {
-      var all = r[0] && r[0].mirrors, out = {};
-      if (all) Object.keys(all).forEach(function (k) { var n = numberOf(lineAt(all[k])); if (n !== null) out[k] = n; });
+      var all = r[0] && r[0].mirrors, out = {}, said = {};
+      if (all) Object.keys(all).forEach(function (k) { var t = lineAt(all[k]), n = numberOf(t); if (n !== null) { out[k] = n; said[k] = wordsOf(t); } });
       if (who) {
-        var own = r[1] ? numberOf(lineAt(r[1])) : who in out ? out[who] : null;
-        if (own === null) delete out[who]; else out[who] = own;
-        if (r[1] || all) mineIs(own, who);
+        /* what was given a moment ago stands, whatever an older copy says */
+        var just = S.given && Date.now() - S.given < 60000, own = just ? S.mine : r[1] ? numberOf(lineAt(r[1])) : who in out ? out[who] : null;
+        if (just) said[who] = S.line || ''; else if (r[1]) said[who] = wordsOf(lineAt(r[1]));
+        if (own === null) { delete out[who]; delete said[who]; } else out[who] = own;
+        if (r[1] || all) { mineIs(own, who); S.line = own === null ? null : said[who] || ''; }
       }
-      if (all) S.people = out;
+      if (all) { S.people = out; S.words = said; S.when = r[0].touched || {}; }
     }).then(function () { reading = null; paint(); }, function () { reading = null; paint(); });
   }
   function mineIs(n, who) {
@@ -92,6 +112,65 @@
     if (S.mine !== null) return S.mine;
     var m = /^(.+) ([\d.]+)$/.exec(get('site:value:' + fam()) || '');
     return m && m[1] === me() ? +m[2] : null;
+  }
+
+  /* ── who passed it to you: the number a passed-on link carries is the address of a share on the String, so whoever reads the
+     String there learns whose it was, and a link names nobody who didn't share (function:string 5.4) ── */
+  function low(v) { return String(v || '').toLowerCase(); }
+  function lineOf(b, at) {
+    var n = b, ds = String(at).replace('.', '');
+    for (var i = 0; i < ds.length; i++) { if (!n || typeof n !== 'object') return ''; n = n[ds[i] === '0' ? '_' : ds[i]]; }
+    return typeof n === 'string' ? n : n && typeof n._ === 'string' ? n._ : '';
+  }
+  function via() {
+    var k = 'site:via:' + fam(), m = /[?&]via=(\d{10}\.\d{1,4})(?:&|$)/.exec(location.search);
+    try { if (m) sessionStorage.setItem(k, m[1]); return m ? m[1] : sessionStorage.getItem(k) || ''; } catch (e) { return m ? m[1] : ''; }
+  }
+  function pathOf(u) { try { var x = new URL(u, SITE); return /^(www\.)?happyseaurchin\.com$/.test(x.hostname) ? low(x.pathname.replace(/\.html$/, '').replace(/(.)\/+$/, '$1')) : ''; } catch (e) { return ''; } }
+  function shared(t) {
+    var m = /^\s*SHARE\s+(\S+)(?:\s+for\s+[A-Za-z0-9_][A-Za-z0-9_ -]{0,40}?)?(?:\s+[—–-]+\s*([\s\S]*))?\s*$/i.exec(t || '');
+    return m ? { url: m[1].replace(/^<|>$/g, ''), why: (m[2] || '').trim() } : null;
+  }
+  function shareAt(all, at) {
+    var ks = Object.keys(all);
+    for (var i = 0; i < ks.length; i++) { var s = shared(lineOf(all[ks[i]], at)); if (s) { s.at = at; s.who = ks[i]; return s; } }
+    return null;
+  }
+  /* a share of this very page, or of a card that is one, a few deep: a number that leads anywhere else says nothing here */
+  function leads(all, u, deep) {
+    var p = pathOf(u), f = fam(), canon = document.querySelector('link[rel="canonical"]'), c, s;
+    if (!p) return false;
+    if (p === '/' + f || p === '/proposal/' + f || p === pathOf(location.pathname) || (canon && p === pathOf(canon.href))) return true;
+    c = /^\/string\/(\d{10}\.\d{1,4})$/.exec(p); s = c && deep < 4 ? shareAt(all, c[1]) : null;
+    return !!s && leads(all, s.url, deep + 1);
+  }
+  function came() {
+    if (S.coming) return S.coming;
+    var at = via();
+    if (!at || local()) return S.coming = Promise.resolve(null);
+    return S.coming = json('/api/mirrors?family=string').then(function (d) {
+      var all = (d && d.mirrors) || {}, s = shareAt(all, at);
+      S.came = s && leads(all, s.url, 0) ? s : null;
+      var was = S.came && me() ? lineOf(all[me()], at).trim() : '';
+      if (was && owed() && !S.thanks && !/^WITHDRAWN\b/i.test(was)) S.thanks = was.indexOf(TY) === 0 ? 'sent' : 'there';
+      paint();
+      return S.came;
+    });
+  }
+  /* how a string of one's own opens, as string.html opens it */
+  function intro(as) { return 'MIRROR — ' + as + '’s string (spine:string, function:string): each thing they shared, at the second they shared it, and each answer they gave, at the address of what they answered. Sovereign to them; nobody else writes here.'; }
+  /* the thank-you: this reader's words, as their answer to the share they came by. One line of theirs stands at a share, so one
+     they've put there already, a heart or a remark, is never written over; and nobody answers a share of their own */
+  function owed() { return !!S.came && low(S.came.who) !== low(me()); }
+  function thank(as, words) {
+    var c = S.came;
+    if (!c || low(c.who) === low(as)) { S.thanks = ''; return Promise.resolve(); }
+    S.thanks = 'going'; paint();
+    return Promise.all([voice(), json(BEACH + '?block=' + encodeURIComponent('string:' + as))]).then(function (r) {
+      var was = lineOf(r[1], c.at).trim();
+      if (words === null ? was.indexOf(TY) !== 0 : was && was.indexOf(TY) !== 0 && !/^WITHDRAWN\b/i.test(was)) return words === null ? '' : 'there';
+      return r[0].say({ field: 'string', at: c.at, text: words === null ? 'WITHDRAWN' : TY + (words ? ' — ' + words : ''), name: as, intro: intro(as) }).then(function (w) { return w && w.ok ? (words === null ? '' : 'sent') : 'missed'; });
+    }).catch(function () { return 'missed'; }).then(function (how) { S.thanks = how; paint(); });
   }
 
   function voice() {
@@ -111,9 +190,9 @@
     return c === 'lock_required' || c === 'handle_bound' || (r && r.status === 403) ? 'That name’s words are kept under another key. If it’s yours, try again with the key you used before.' : 'Not given: ' + ((r && r.error) || 'the beach did not answer') + '.';
   }
   /* said into the reader's own mirror; a reader with no name yet comes in by the one on the form */
-  function give(n, name) {
+  function give(n, name, words) {
     if (S.busy) return Promise.resolve();
-    if (local()) { S.trying = null; S.mine = n; S.msg = ''; paint(); return Promise.resolve(); }
+    if (local()) { S.trying = null; S.mine = n; S.line = n === null ? null : words === undefined ? S.line || '' : words; S.msg = ''; paint(); return Promise.resolve({ ok: true, name: '' }); }
     var who = me() || name || '', f = fam(), fresh = !me() && !buttonShown();
     S.busy = true; S.bad = false; S.msg = n === null ? 'Taking it back…' : 'Giving it ' + n + '…'; paint();
     return voice().then(function (v) {
@@ -122,20 +201,25 @@
         if (!r || !r.ok) return r;
         var as = r.name || who || '';
         return (as ? json(BEACH + '?block=' + encodeURIComponent(f + ':' + as)) : Promise.resolve(null)).then(function (own) {
-          return takes(own) ? v.say({ field: f, at: AT, text: n === null ? 'WITHDRAWN' : String(n), name: as || undefined }) : { ok: false, code: 'taken' };
+          if (!takes(own)) return { ok: false, code: 'taken' };
+          /* a new number said from the corner keeps the line that went with the old one */
+          if (words === undefined) words = own ? wordsOf(lineAt(own)) : '';
+          return v.say({ field: f, at: AT, text: n === null ? 'WITHDRAWN' : n + (words ? ' — ' + words : ''), name: as || undefined });
         }).then(function (s) {
           if (s && s.ok) { var k = v.made ? v.made({ field: f, name: s.name || r.name || who }) : null; if (k && k.key) S.key = k; }
           return s;
         });
       });
     }).then(function (r) {
-      if (!r || !r.ok) { S.bad = true; S.msg = why(r); return; }
+      if (!r || !r.ok) { S.bad = true; S.msg = why(r); return r; }
       var as = clean(r.name || who);
       if (as) put(WHO, as);
-      S.trying = null; S.msg = n === null ? 'Taken back.' : '';
+      S.trying = null; S.msg = n === null ? 'Taken back.' : ''; S.given = Date.now();
       if (S.people) { if (n === null) delete S.people[as]; else S.people[as] = n; }
+      if (n === null) { delete S.words[as]; S.line = null; } else { S.words[as] = S.line = words || ''; S.when[as] = new Date().toISOString(); }
       mineIs(n, as);
-    }, function (e) { S.bad = true; S.msg = 'Couldn’t reach the beach: ' + (e && e.message ? e.message : e) + '.'; }).then(function () { S.busy = false; paint(); });
+      return { ok: true, name: as };
+    }, function (e) { S.bad = true; S.msg = 'Couldn’t reach the beach: ' + (e && e.message ? e.message : e) + '.'; }).then(function (r) { S.busy = false; paint(); return r; });
   }
 
   /* ── the row ── */
@@ -157,6 +241,13 @@
     '.sv .sv-name{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:0 0 6px}.sv .sv-name label{flex:1 1 150px;font-size:13px;font-weight:600}' +
     '.sv .sv-name input{display:block;box-sizing:border-box;width:100%;min-height:42px;margin:3px 0 0;padding:8px 10px;border:1.5px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:400 16px/1.3 ui-sans-serif,system-ui,sans-serif;letter-spacing:normal;text-transform:none}' +
     '.sv .sv-name button{min-height:42px;margin:0;padding:8px 16px;border:0;border-radius:999px;background:currentColor;font:inherit;font-weight:700;cursor:pointer}.sv .sv-name button span{color:var(--sv-ground,#fff)}' +
+    '.sv .sv-who{margin:0 0 14px}.sv .sv-lb{display:block;position:relative;margin:16px 0 0;font-size:15px;font-weight:600;line-height:1.35;letter-spacing:normal;text-transform:none}.sv .sv-lb>span:first-child{display:block;margin:0 0 5px}' +
+    '.sv .sv-lb textarea,.sv .sv-lb input{display:block;box-sizing:border-box;width:100%;min-height:46px;margin:0;padding:9px 12px;border:1.5px solid currentColor;border-color:color-mix(in srgb,currentColor 55%,transparent);border-radius:10px;background:transparent;background:color-mix(in srgb,currentColor 5%,transparent);color:inherit;font:inherit;font-weight:400;font-size:max(16px,1em);line-height:1.4;letter-spacing:normal;text-transform:none;resize:vertical;user-select:text;-webkit-user-select:text}.sv .sv-lb textarea{min-height:70px}' +
+    '.sv .sv-lb textarea::placeholder{color:inherit;opacity:.6}.sv .sv-lb textarea:focus-visible,.sv .sv-lb input:focus-visible{outline:2px solid currentColor;outline-offset:2px}' +
+    '.sv .dictate{position:absolute;z-index:2;box-sizing:border-box;width:22px;height:22px;display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;background:transparent;color:inherit;opacity:.75;cursor:pointer}.sv .dictate svg{fill:currentColor}.sv .dictate[aria-pressed="true"]{opacity:1;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 30%,transparent)}.sv .dictate[hidden]{display:none}' +
+    '.sv button.sv-go{display:inline-flex;align-items:center;justify-content:center;gap:9px;box-sizing:border-box;min-height:48px;margin:16px 0 0;padding:10px 24px;border:0;border-radius:999px;background:currentColor;box-shadow:none;color:inherit;font:inherit;font-weight:700;font-size:max(16px,1em);line-height:1.2;letter-spacing:normal;text-transform:none;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}.sv button.sv-go>*{color:var(--sv-ground,#fff)}.sv button.sv-go:focus-visible{outline:2px solid currentColor;outline-offset:3px}.sv.busy button.sv-go{opacity:.55;pointer-events:none}' +
+    '.sv .sv-in>.sv-as{margin-top:9px;font-size:14px;line-height:1.4;opacity:.9}.sv .sv-out:focus{outline:none}.sv .sv-all{list-style:none;margin:0;padding:0}.sv .sv-all li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;margin:0;padding:9px 0 10px;border:0;border-bottom:1px solid;border-color:color-mix(in srgb,currentColor 26%,transparent);background:none;line-height:1.4}.sv .sv-all li::before,.sv .sv-all li::after{content:none}' +
+    '.sv .sv-all b{font-weight:700;overflow-wrap:anywhere}.sv .sv-all i{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}.sv .sv-all span{grid-column:1/-1;overflow-wrap:anywhere;white-space:pre-line}.sv .sv-ty{margin-top:12px}.sv .sv-ty a{color:inherit;text-underline-offset:3px}.sv .sv-un{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px}.sv .sv-un button.sv-lk{min-height:34px}' +
     '@media (max-width:350px){.sv .sv-row{grid-template-columns:repeat(6,minmax(0,1fr))}.sv .sv-ends span:first-child::before{content:"0 is "}.sv .sv-ends span:last-child::before{content:"10 is "}}' +
     '.sv-pop{position:fixed;z-index:46;box-sizing:border-box;margin:0;padding:14px 16px 13px;border:1px solid rgba(91,63,207,.32);border-radius:14px;background:#fbfaf7;color:#3d2a96;--sv-ground:#fbfaf7;box-shadow:0 10px 34px rgba(20,10,60,.22);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:normal;text-transform:none}.sv-pop[hidden]{display:none}' +
     '.sv-pop .sv-say,.sv-pop .sv-as,.sv-pop .sv-key{color:#1d1a24}.sv-pop .sv-name button{background:#5b3fcf}.sv-pop .sv-row button[aria-pressed="true"] b{background:#5b3fcf;border-color:#5b3fcf}' +
@@ -181,8 +272,9 @@
   }
 
   function panel(el, opts) {
-    if (el.__sv) return el.__sv;
     opts = opts || {};
+    if (opts.words) return cutForm(el, opts.words);
+    if (el.__sv) return el.__sv;
     style();
     var box = document.createElement('div'), row = '', i;
     for (i = 0; i <= 10; i++) row += '<button type="button" data-n="' + i + '" aria-pressed="false" aria-label="' + i + ' out of 10"><i class="sv-d" aria-hidden="true"></i><b><span>' + i + '</span></b></button>';
@@ -210,7 +302,7 @@
       var b = e.target.closest ? e.target.closest('[data-do]') : null;
       if (!b) return;
       if (b.dataset.do === 'back') give(null);
-      if (b.dataset.do === 'not') { put(WHO, null); put('site:value:' + fam(), null); S.mine = null; S.msg = ''; S.key = null; mineIs(null, ''); read(); paint(); }
+      if (b.dataset.do === 'not') forget();
     });
     var P = el.__sv = { box: box, bs: bs, el: el };
     PANELS.push(P);
@@ -256,6 +348,7 @@
       if (S.key && !k.innerHTML) k.innerHTML = 'You’re on the beach as <b>' + esc(S.key.name) + '</b>, and the key made for it is <code>' + esc(S.key.key) + '</code>. This device keeps it. Write it down to change your words from another.';
       if (P.el.__svg) ground2(P.el);
     });
+    FORMS.forEach(paintForm);
     if (POP && !POP.hidden) place();
   }
   function ground2(el) { el.style.removeProperty('--sv-ground'); ground(el); }
@@ -269,6 +362,131 @@
       if (!w) { S.bad = true; S.msg = 'Give a name for it to go under.'; paint(); return box.focus(); }
       box.blur(); give(S.trying, w);
     });
+  }
+
+  /* ── the first cut's form: the row, a line if they like, and one button; and in its place, once it's said, everybody's ── */
+  function draft(box, key) {
+    if (window.keepDraft) return window.keepDraft(box, key);
+    var k = 'draft:' + key, was = '';
+    try { was = sessionStorage.getItem(k) || ''; } catch (e) { /* nothing is kept */ }
+    if (!box.value && was) box.value = was;
+    box.addEventListener('input', function () { try { sessionStorage.setItem(k, box.value); } catch (e) { /* nothing is kept */ } });
+    return function () { try { sessionStorage.removeItem(k); } catch (e) { /* nothing was */ } };
+  }
+  function fill(el, html) { if (el.__h !== html) { el.__h = html; el.innerHTML = html; } }
+  /* a name is asked for only of somebody who has none here, and only once they've begun; one is proposed, so nothing need be typed */
+  function nameless() { return !local() && !me() && !buttonShown(); }
+  function begin(F) {
+    if (F.near) return;
+    F.near = true;
+    if (!F.name.value) F.name.value = proposed;
+    if (nameless() && !proposed) voice().then(function (v) { return v.propose ? v.propose() : ''; }).then(function (p) { proposed = clean(p); if (!F.name.value) F.name.value = proposed; }, function () { /* they type one */ });
+  }
+  /* where it goes and who can read it, said before anything is; too: who else it goes to, then: what comes of it */
+  function goes(F, too, then) {
+    return (local() ? 'This is a private copy, so it won’t go on the beach.' : buttonShown() ? 'It goes through your beach button, where anyone can read it' + too + '.'
+      : me() ? 'It goes under <b>' + esc(me()) + '</b>, where anyone can read it' + too + '.'
+      : 'It goes under ' + (F.near ? 'that' : 'a') + ' name, where anyone can read it' + too + '.') + (then ? ' ' + then : '') +
+      (nameless() && F.near ? ' The name and its key are made for you, and this device keeps them. If you’ve a name on the beach already, put that.' : !local() && !buttonShown() && me() ? ' <button type="button" class="sv-lk" data-do="not">Not you?</button>' : '');
+  }
+  /* 'Not you?': this page forgets whose hands it was in, and what it knew of what they gave */
+  function forget() {
+    put(WHO, null); put('site:value:' + fam(), null);
+    S.mine = null; S.line = null; S.given = 0; S.msg = ''; S.bad = false; S.key = null; S.thanks = ''; proposed = '';
+    mineIs(null, '');
+    FORMS.forEach(function (F) { F.edit = false; F.pick = null; F.name.value = ''; if (F.near) { F.near = false; begin(F); } });
+    read(); paint();
+    try { window.dispatchEvent(new CustomEvent('site:who')); } catch (e) { /* the page's other asking hears of it next time */ }
+  }
+  function cutForm(el, o) {
+    if (el.__sf) return el.__sf;
+    o = o && typeof o === 'object' ? o : {};
+    style();
+    var box = document.createElement('div'), row = '', i;
+    for (i = 0; i <= 10; i++) row += '<button type="button" data-n="' + i + '" aria-pressed="false" aria-label="' + i + ' out of 10"><b><span>' + i + '</span></b></button>';
+    box.className = 'sv sv-f';
+    box.innerHTML = '<p class="sv-who" hidden></p><div class="sv-in">' + (o.worth ? '<p class="sv-q">' + esc(o.worth) + '</p>' : '') +
+      '<div class="sv-row" role="group" aria-label="From 0, nothing, to 10, a great deal">' + row + '</div><p class="sv-ends" aria-hidden="true"><span>nothing</span><span>a great deal</span></p>' +
+      '<label class="sv-lb"><span></span><textarea rows="2" maxlength="600"></textarea></label><label class="sv-lb sv-nm" hidden><span>Your name here</span><input maxlength="32" autocomplete="username" spellcheck="false" autocapitalize="off"></label>' +
+      '<button type="button" class="sv-go"><span></span></button><p class="sv-as"></p></div><p class="sv-say" role="status"></p>' +
+      '<div class="sv-out" tabindex="-1" hidden><ul class="sv-all"></ul><p class="sv-ty"></p><p class="sv-un"><button type="button" class="sv-lk" data-do="change"></button><button type="button" class="sv-lk" data-do="back">Take it back</button></p></div><p class="sv-key" hidden></p>';
+    el.appendChild(box);
+    var ta = box.querySelector('textarea'), F = el.__sf = { box: box, el: el, o: o, pick: null, edit: false, near: false, msg: '', bs: Array.prototype.slice.call(box.querySelectorAll('.sv-row button')), ta: ta, name: box.querySelector('.sv-nm input'), done: null };
+    if (o.hint) ta.placeholder = o.hint;
+    F.done = draft(ta, 'value:' + fam());
+    if (window.dictate) window.dictate(ta);
+    function near() { begin(F); paint(); }
+    F.bs.forEach(function (b, k) {
+      b.addEventListener('click', function () { if (S.busy) return; F.pick = k; F.msg = ''; S.msg = ''; S.bad = false; near(); paint(); });
+      b.addEventListener('keydown', function (e) {
+        var to = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? k + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? k - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? 10 : -1;
+        if (to < 0 || to > 10) return;
+        e.preventDefault(); F.bs[to].focus();
+      });
+    });
+    ta.addEventListener('focus', near);
+    box.querySelector('.sv-go').addEventListener('click', function () {
+      if (S.busy) return;
+      var words = ta.value.trim().replace(/\n{3,}/g, '\n\n'), name = clean(F.name.value);
+      S.msg = ''; S.bad = false; F.msg = '';
+      if (F.pick === null) { F.msg = 'Give it a number as well, from 0 to 10.'; near(); paint(); return F.bs[5].focus({ preventScroll: true }); }
+      if (nameless() && !name) { F.msg = 'Give a name for it to go under.'; near(); paint(); return F.name.focus(); }
+      ta.blur(); F.name.blur();
+      give(F.pick, name, words).then(function (r) {
+        if (!r || !r.ok) return;
+        F.edit = false; F.done(); paint();
+        box.querySelector('.sv-out').focus({ preventScroll: true });
+        if (local()) return;
+        read();
+        return thank(r.name, words);
+      });
+    });
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-do]') : null, w = me();
+      if (!b || S.busy) return;
+      if (b.dataset.do === 'change') { F.edit = true; F.pick = mine() === null ? null : Math.round(mine()); ta.value = S.line || ta.value; S.msg = ''; paint(); ta.focus({ preventScroll: true }); }
+      if (b.dataset.do === 'back') give(null).then(function (r) { if (!r || !r.ok) return; F.edit = false; F.pick = null; paint(); if (!local() && S.came) thank(r.name, null); });
+      if (b.dataset.do === 'not') { F.near = true; forget(); }
+      if (b.dataset.do === 'thanks') thank(w, S.line || '');
+    });
+    FORMS.push(F);
+    ground(el);
+    read(); came();
+    paint();
+    return F;
+  }
+  /* everybody's lines, this reader's own first and then the latest said */
+  function everybody() {
+    var w = me(), all = S.people || {}, n = mine(), L = Object.keys(all), li = function (k, num, words) { return '<li><b>' + esc(k) + '</b><i aria-label="' + num + ' out of 10">' + num + '</i>' + (words ? '<span>' + esc(words.length > 700 ? words.slice(0, 690).replace(/\s+\S*$/, '') + '…' : words) + '</span>' : '') + '</li>'; };
+    if (n !== null && (local() || !(w in all))) return li(local() ? 'You' : w, n, S.line || '') + L.filter(function (k) { return k !== w; }).map(function (k) { return li(k, all[k], S.words[k]); }).join('');
+    L.sort(function (a, b) { return (b === w) - (a === w) || String(S.when[b] || '').localeCompare(String(S.when[a] || '')) || a.localeCompare(b); });
+    return L.slice(0, 40).map(function (k) { return li(k, all[k], S.words[k]); }).join('') + (L.length > 40 ? '<li><b>and ' + (L.length - 40) + ' more</b></li>' : '');
+  }
+  function paintForm(F) {
+    var q = function (c) { return F.box.querySelector(c); }, n = mine(), who = me(), given = n !== null && !F.edit, c = owed() ? S.came : null, others = Object.keys(S.people || {}).filter(function (k) { return k !== who; }).length;
+    F.box.classList.toggle('busy', S.busy);
+    var from = q('.sv-who'), says = c && F.o.who !== false ? '<b>' + esc(c.who) + '</b> passed you this' + (c.why ? ': “' + esc(c.why.length > 280 ? c.why.slice(0, 270).replace(/\s+\S*$/, '') + '…' : c.why) + '”' : '.') : '';
+    from.hidden = !says; fill(from, says);
+    q('.sv-in').hidden = given; q('.sv-out').hidden = !given;
+    F.bs.forEach(function (b, k) { b.setAttribute('aria-pressed', String(k === F.pick)); });
+    fill(q('.sv-lb>span'), esc(F.o.ask || 'Add a line, if you like'));
+    q('.sv-nm').hidden = !(F.near && nameless());
+    fill(q('.sv-go'), '<span>' + esc(F.o.go || 'Say it') + '</span>');
+    fill(q('.sv-in>.sv-as'), goes(F, c ? ', and to <b>' + esc(c.who) + '</b> as your thanks' : '', local() ? '' : 'Then you’ll see everybody’s.'));
+    var say = q('.sv-say'), t = F.msg || S.msg || (given && !others && !local() && S.people ? 'You’re the first here. Whoever comes after you sees yours once they’ve said theirs.' : given && local() ? 'This is a private copy, so it hasn’t gone anywhere.' : '');
+    say.className = 'sv-say' + (S.bad || F.msg ? ' bad' : ''); if (say.textContent !== t) say.textContent = t;
+    if (given) {
+      fill(q('.sv-all'), everybody());
+      var link = c ? '<a href="' + SITE + '/string/' + c.at + '" target="_blank" rel="noopener">' : '', ty = !c ? '' : S.thanks === 'going' ? 'Taking your thanks to <b>' + esc(c.who) + '</b>…'
+        : S.thanks === 'sent' ? '<b>' + esc(c.who) + '</b> has your thanks, ' + link + 'under what they shared</a>.'
+        : S.thanks === 'there' ? 'You’ve answered what <b>' + esc(c.who) + '</b> shared already, ' + link + 'on the String</a>, so that stands as your thanks.'
+        : (S.thanks === 'missed' ? 'Your thanks didn’t reach <b>' + esc(c.who) + '</b>. ' : '') + '<button type="button" class="sv-lk" data-do="thanks">' + (S.thanks === 'missed' ? 'Try again' : 'Send ' + esc(c.who) + ' your thanks') + '</button>';
+      fill(q('.sv-ty'), ty); q('.sv-ty').hidden = !ty;
+      q('[data-do="change"]').textContent = S.line ? 'Change it' : 'Add a line to it';
+    }
+    var k = q('.sv-key'); k.hidden = !S.key;
+    if (S.key) fill(k, 'You’re on the beach as <b>' + esc(S.key.name) + '</b>, and the key made for it is <code>' + esc(S.key.key) + '</code>. This device keeps it. Write it down to change your words from another.');
+    if (F.el.__svg) ground2(F.el);
   }
 
   /* ── the button's own small window, over the corner ── */
@@ -306,6 +524,10 @@
   if (window.MutationObserver) new MutationObserver(function () { setTimeout(paint, 60); }).observe(h, { attributes: true, attributeFilter: ['data-theme'] });
   window.addEventListener('storage', function (e) { if (e.key === WHO || e.key === 'site:value:' + fam()) { S.mine = null; read(); } });
 
-  window.siteValue = { AT: AT, numberOf: numberOf, mine: mine, panel: panel, slots: slots, read: read, toggle: toggle, close: close };
+  window.siteValue = { AT: AT, numberOf: numberOf, wordsOf: wordsOf, mine: mine, panel: panel, slots: slots, read: read, toggle: toggle, close: close, came: came,
+    /* what the page's other asking stands on (pass-on.js): whose hands it's in, the beach's voice, and this row's own look */
+    kit: { who: me, sign: function (n) { n = clean(n); if (n && n !== me()) { put(WHO, n); S.mine = null; S.given = 0; read(); } }, clean: clean, low: low, fam: fam, local: local, nameless: nameless, begin: begin, goes: goes, forget: forget, voice: voice, why: why, json: json, esc: esc, fill: fill, draft: draft, style: style, ground: ground, reground: ground2,
+      button: buttonShown, at: lineOf, shared: shared, leads: leads, intro: intro, SITE: SITE, BEACH: BEACH } };
+  via();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', slots); else slots();
 })();

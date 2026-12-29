@@ -1,0 +1,13 @@
+# `pass-on.js`
+
+A page passed on: a line of your own, kept on the beach, and then sent to whoever you like (29 Dec 2026, lane bread.1, keel). It is what the second cut of a page in parts asks (`cuts.js`, `function:proposal` 2.1), and what the film at `/breaking-bread` asks at its second cut and at its end. David, that morning: 'second cut should have the same input comment and going to beach and the sharing enables external sharing too, as you've got it. But with personal message/default. Just like first cut has just number with additional optional comment.'
+
+**What the reader meets.** A box with a line already in it ('I thought of you while I was reading this.', or the page's own), to send as it is or to write over, and one button. The line goes on the beach, and then the phone's own share sheet opens with the line and a link. A phone may refuse its sheet by then, the tap being a second or two old, and some browsers have none, so *Send it*, *WhatsApp* and *Copy it* stand there after. Somebody with no name yet is offered one and shown the key made for it once. Underneath is a way to send the page without leaving the line here, for whoever would sooner not.
+
+**Where it stands.** In the reader's own string, `string:<handle>`, at the second it was said by the beach's own clock: `SHARE <the page> — the line` (`function:string` 1). It is a share like any other, so the String, the page's own 'Passed on' list (`theme.js`) and anybody's AI read it, and nothing new is kept anywhere. 'Take it back' says WITHDRAWN there. No two shares are put at one second, since the second is all that says whose a share is.
+
+**The link** is the page's own address with `?via=` and the share's (`function:string` 5.4): a number, never a name. Whoever opens it and says theirs at the first cut thanks the sender at that address (`value.js`). What has come back stands here, under what was shared. A share made before, on the String or on another device, is found again from the reader's own string, so the same link can go to somebody else.
+
+`window.sitePassOn`: `panel(element, { line, ask, go, url, title, tail, done })` and `paint()`; the head of the file has them all. It stands on `value.js` (`siteValue.kit`) and wears the same look. In a private copy (`window.__PREVIEW__`) nothing goes on the beach, and the link is the page's plain one.
+
+**Checked** with `scripts/check-cuts.mjs`: shared and then sent, in the reader's own words, with the sheet refusing, with none, by a newcomer, with nothing left on the beach, taken back, and found again with who had answered it. Not checked by keel on a real phone.

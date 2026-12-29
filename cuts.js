@@ -15,10 +15,14 @@
  *     <div> what shows between the sheets: a drawing, the words, the question's card </div>
  *   </section>
  *
- *   data-cut      'value' at the first cut, which asks what the page has been worth so far (value.js); 'share' at the
- *                 second, which asks the reader to share it forward (the String); empty for a cut that asks for neither.
- *                 The asking stands in the page's own element marked data-ask, its words the page's, else just before the
- *                 question's card (.decide, .card or [data-decide]) in this file's own words
+ *   data-cut      'value' at the first cut, which asks what the page has been worth so far, a number and a line if they
+ *                 like, and thanks whoever passed it to them (value.js); 'share' at the second, which passes it on, with a
+ *                 line of their own (pass-on.js). Both land in the reader's own mirrors on the beach, and at the first, once
+ *                 theirs is said, everybody's stands there (David, 29 December 2026: 'the operational version of the first
+ *                 cut, for any proposal with parts like this', and the second 'the same'). Empty for a cut that asks for
+ *                 neither. The asking stands in the page's own element marked data-ask, its words the page's, else just
+ *                 before the question's card (.decide, .card or [data-decide]) in this file's own words; data-line on it is
+ *                 what the second cut's box starts with
  *   data-behind, data-ahead   how the two edges are drawn: solid, dashed, dotted or chalk, as each part's own lines are
  *   data-go       on a button or a link inside: shuts the cut and goes on, to the place it names ('#test') or past the line
  *
@@ -88,16 +92,19 @@
   const SITE = 'https://happyseaurchin.com', FAM = root.getAttribute('data-proposal') || root.getAttribute('data-family'), COPY = () => !!window.__PREVIEW__;
   const here = () => window.siteShareUrl && !COPY() ? window.siteShareUrl() : (document.querySelector('link[rel="canonical"]') || {}).href || (COPY() && FAM ? SITE + '/' + FAM : location.href.split('#')[0]);
   const send = a => { a.href = (COPY() ? SITE : '') + '/string?add=' + encodeURIComponent(here()); };
-  let loading = null;
-  const valued = () => window.siteValue ? Promise.resolve(window.siteValue) : loading || (loading = new Promise((ok, no) => { const s = el('script'); s.src = '/value.js'; s.async = true; s.onload = () => window.siteValue ? ok(window.siteValue) : no(); s.onerror = () => { loading = null; no(); }; (document.head || root).appendChild(s); }));
+  const LOADING = {};
+  const script = (src, name) => window[name] ? Promise.resolve(window[name]) : LOADING[src] || (LOADING[src] = new Promise((ok, no) => { const s = el('script'); s.src = src; s.async = true; s.onload = () => window[name] ? ok(window[name]) : no(); s.onerror = () => { LOADING[src] = null; no(); }; (document.head || root).appendChild(s); }));
+  const valued = () => script('/value.js', 'siteValue'), passed = () => valued().then(() => script('/pass-on.js', 'sitePassOn'));
   function asking(sec, under) {
     const kind = sec.getAttribute('data-cut'); if (kind !== 'value' && kind !== 'share') return null;
     let ask = under.querySelector('[data-ask]');
     if (!ask) { ask = el('div', '', SAYS[kind]); ask.setAttribute('data-ask', kind); const card = under.querySelector('[data-decide], .decide, .card'); if (card) card.parentNode.insertBefore(ask, card); else under.appendChild(ask); }
     ask.classList.add('cut-ask');
-    if (kind === 'share') { const a = el('a', 'cut-share', UP + '<span>Share it forward</span>'); send(a); if (COPY()) { a.target = '_blank'; a.rel = 'noopener'; } a.addEventListener('click', () => send(a)); ask.appendChild(a); return null; }
     const slot = el('div'); ask.appendChild(slot);
-    return () => valued().then(v => { v.panel(slot, { bare: true }); }, () => { ask.hidden = true; });
+    if (kind === 'value') return () => valued().then(v => { v.panel(slot, { words: true }); }, () => { ask.hidden = true; });
+    /* where the form can't be had, as in a private copy without it, the way on is the String's own box */
+    const plain = () => { const a = el('a', 'cut-share', UP + '<span>Share it forward</span>'); send(a); if (COPY()) { a.target = '_blank'; a.rel = 'noopener'; } a.addEventListener('click', () => send(a)); slot.appendChild(a); };
+    return () => passed().then(p => { p.panel(slot, { line: ask.getAttribute('data-line') || '', go: 'Share it forward' }); }, plain);
   }
 
   function lay(sec) {
