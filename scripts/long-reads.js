@@ -35,6 +35,7 @@ const FAMILIES = {
   'coloured-stigmergy': ['Coloured stigmergy', '/coloured-stigmergy'],
   'twists-windings-holes': ['Twists, windings and holes', '/twists-windings-holes'],
   'the-unknown-between-us': ['The unknown between us', '/the-unknown-between-us'],
+  'whose-is-it-to-settle': ['Whose is it to settle?', '/whose-is-it-to-settle'],
 };
 
 /* each wears its proposal's own colours and type: page, ink, soft ink, rule, link, accent, card; day, then night */
@@ -77,11 +78,15 @@ const LOOKS = {
     day: ['#e8ebe2', '#1c2116', '#565d4c', '#cdd3c2', '#8a3d16', '#8b6b1e', '#f5f6f0'], night: ['#14180f', '#ece4cb', '#a8a58c', '#313b28', '#e3893a', '#d8b45a', '#1c2217'] },
   'pscale-native': { fonts: 'Cormorant+Garamond:ital,wght@0,500..700;1,500&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400', head: 'Cormorant Garamond', body: 'Newsreader', mono: 'JetBrains Mono', weight: 600, size: 19,
     day: ['#F7F9F9', '#10202A', '#516370', '#C3D3DD', '#A0135A', '#1C6E46', '#E2EDF3'], night: ['#061017', '#E3ECF0', '#8FA3AE', '#1D3443', '#F27BB5', '#5DCB90', '#0D1C26'] },
+  'whose-is-it-to-settle': { fonts: 'Figtree:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:wght@400;500&family=Shrikhand', head: 'Shrikhand', body: 'Figtree', weight: 400, size: 17.5, h1: .84,
+    day: ['#ffffff', '#2a0d1b', '#6a4657', '#ecd0db', '#b30f51', '#c98a00', '#fdeef4'], night: ['#210d17', '#f9eaf0', '#d3b4c1', '#54303f', '#ff8db6', '#ffc31f', '#30141f'] },
 };
 
 /* newest first by its own date, which the page sorts by. figs: one number for each drawing, its least width in pixels before it scrolls sideways on a phone; 0 where
    its lettering is large enough to shrink with the screen */
 const LONG = [
+  { slug: 'probability-and-determinacy', for: ['whose-is-it-to-settle'], look: 'whose-is-it-to-settle', figs: [0, 0],
+    say: 'What becomes of a chance when somebody chooses. What was known already, from Thomas Bayes and the friend who answered Hume with a lottery to the Prisoner’s Dilemma, with every sum, and a new part: how few have to go without asking before everybody goes.' },
   { slug: 'holes-within-holes', for: ['twists-windings-holes', 'the-unknown-between-us'], look: 'the-unknown-between-us', figs: [0, 0, 0],
     say: 'Keeping several things going at once has a shape, and genus, the number of holes, may be the way to measure it: what David said, what was known already, one message counted, the beach’s levels, the twelve Möbius twists sorted, and how to test it.' },
   { slug: 'what-holds-a-room-together', for: ['soundings'], look: 'soundings', figs: [0, 0, 0],
