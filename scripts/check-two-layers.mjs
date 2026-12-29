@@ -12,7 +12,7 @@
  * lines as /api/mirrors would, and stands a stub in for the beach's voice, so nothing is ever said; any other write to
  * the beach is refused and counted. For each page, at a phone in the dark and a desktop in the light:
  *   - every section[data-step] holds exactly one text box to type in outside builder's places (the first layer; a read-only
- *     box of words to copy is not one);
+ *     box of words to copy is not one), or none where it runs straight into a cut, which has the one box for both;
  *   - builder off: no builder place shows; builder on at plex 0: none shows; on at plex 3: one under the opening and
  *     one under every step, each naming the 9 beneath its part, none of them above its step's own words;
  *   - on /field-equations, the lines given are read back where they belong (a comment point's, a builder place's, the
@@ -146,9 +146,12 @@ const LOOK = () => {
   const inBuild = (el) => !!el.closest('.site-build, .build-under[data-meta], [data-meta]');
   /* the steps a reader meets: a copy folded away (a set-up's summary in a closed drop-down) is neither counted nor given a place */
   const drawn = (s) => s.getClientRects().length > 0 && !(s.parentElement && s.parentElement.closest('details:not([open])'));
-  const steps = [...document.querySelectorAll('section[data-step]')].filter(drawn).map((s) => ({
-    at: s.getAttribute('data-step'),
-    boxes: [...s.querySelectorAll('textarea:not([readonly])')].filter((t) => !inBuild(t)).length,   /* a read-only box of words to copy is no entry */
+  /* a cut has one box, the asking's, which comes when it's opened (cuts.js), and its question takes a tap; a step that runs
+     straight into one is asked there, so it needs none of its own (function:proposal 2.1; ways:proposal 1.113; 29 December 2026) */
+  const secs = [...document.querySelectorAll('section[data-step]')].filter(drawn), asks = (s) => !!s && s.hasAttribute('data-cut') && !!s.querySelector('[data-ask]');
+  const steps = secs.map((s, i) => ({
+    at: s.getAttribute('data-step'), cutNext: asks(secs[i + 1]),
+    boxes: [...s.querySelectorAll('textarea:not([readonly])')].filter((t) => !inBuild(t) && !(asks(s) && t.closest('.card, .decide, [data-decide], [data-ask]'))).length + (asks(s) ? 1 : 0),   /* a read-only box of words to copy is no entry */
   }));
   const places = [...document.querySelectorAll('.site-build, .build-under[data-meta]')].map((p) => {
     const part = p.getAttribute('data-build-part');
@@ -179,7 +182,7 @@ for (const path of pages) {
     let look = await o.page.evaluate(LOOK);
     if (look.wide > 1) probs.push('sideways scroll, builder off (' + look.wide + 'px)');
     if (look.places.some((p) => p.shown)) probs.push('a builder place shows with builder off');
-    if (!plain) for (const s of look.steps) if (s.boxes !== 1) probs.push('step ' + s.at + ' has ' + s.boxes + ' text boxes, not one');
+    if (!plain) for (const s of look.steps) if (s.boxes !== 1 && !(s.boxes === 0 && s.cutNext)) probs.push('step ' + s.at + ' has ' + s.boxes + ' text boxes, not one');
     if (plain) {
       const one = await o.page.evaluate(() => [...document.querySelectorAll('.build-under.one-entry')].map((p) => ({ at: p.getAttribute('data-build-at'),
         shown: p.getBoundingClientRect().height > 0, lines: p.querySelectorAll('.bu-lines li').length })));

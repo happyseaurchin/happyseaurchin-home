@@ -8,6 +8,6 @@ What you'll do with it: the last thing a page asks, and the only one that's abou
 
 **Who sees what, and when.** Ideas are there to be taken, so they stand in the open from the start, wherever the page puts them (`ideas(element)`): each has *I'll do that*, which puts it in the box as the reader's own to say or to change, with whose idea it was ('I'll ask the school kitchen (ana's idea)'). What other people say they'll do shows only once the reader has said theirs, as the numbers do at the first cut, so nobody's line leans on anybody else's.
 
-`window.siteDoing`: `panel(element, { will, idea, hint, hintIdea })`, `ideas(element)`, `begin('will' or 'idea')`. It stands on `value.js` (`siteValue.kit`) and wears the same look. In a private copy (`window.__PREVIEW__`) nothing goes on the beach.
+`window.siteDoing`: `panel(element, { will, idea, hint, hintIdea })`, `ideas(element)`, `begin('will' or 'idea')`. `site:doing` fires on the window, `{ family, will, idea }`, when either is said, changed, taken back or found again. It stands on `value.js` (`siteValue.kit`) and wears the same look. In a private copy (`window.__PREVIEW__`) nothing goes on the beach.
 
 **Checked** with `scripts/check-cuts.mjs`, in a third cut set into a page for the test: ideas shown and what others will do held back, a sentence finished and said, an idea taken, one left, and a line taken back. Not checked by keel on a real phone.

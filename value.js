@@ -31,7 +31,8 @@
  *
  * window.siteValue: AT · numberOf(text) · wordsOf(text) · mine() · panel(el, { bare, words }) · came() · toggle(button) ·
  * close() · kit, what pass-on.js and doing.js stand on. words is true, or the page's own: { ask, hint, go }, and { who: false } where the
- * page says for itself who passed it on; came() resolves to whoever that was, { at, who, why }, or null. It fires 'site:value'
+ * page says for itself who passed it on; came() resolves to whoever that was, { at, who, why, hands }, hands being everybody
+ * it came through, whoever began it first, or null. It fires 'site:value'
  * on window, { family, value }, whenever this reader's number changes, which is how the button comes to say '7/10'. */
 (function () {
   'use strict';
@@ -151,6 +152,17 @@
       u = s.url;
     }
   }
+  /* the line of people a share stands in, whoever began it first: each card says whose card it goes on from. Nobody is in it
+     twice running, and where a card has been taken back it begins with whoever comes after that */
+  function hands(all, at) {
+    var out = [], seen = {}, s, c;
+    while (at && !seen[at] && (s = shareAt(all, at))) {
+      seen[at] = 1;
+      if (!out.length || low(out[0].who) !== low(s.who)) out.unshift(s);
+      c = /^\/string\/(\d{10}\.\d{1,4})$/.exec(pathOf(s.url)); at = c ? c[1] : '';
+    }
+    return out;
+  }
   function came() {
     if (S.coming) return S.coming;
     var at = via();
@@ -158,6 +170,7 @@
     return S.coming = json('/api/mirrors?family=string').then(function (d) {
       var all = (d && d.mirrors) || {}, s = shareAt(all, at);
       S.came = s && leads(all, s.url) !== false ? s : null;
+      if (S.came) S.came.hands = hands(all, at);
       var was = S.came && me() ? lineOf(all[me()], at).trim() : '';
       if (was && owed() && !S.thanks && !/^WITHDRAWN\b/i.test(was)) S.thanks = was.indexOf(TY) === 0 ? 'sent' : 'there';
       paint();
@@ -560,7 +573,7 @@
   window.siteValue = { AT: AT, numberOf: numberOf, wordsOf: wordsOf, mine: mine, panel: panel, slots: slots, read: read, toggle: toggle, close: close, came: came,
     /* what the page's other askings stand on (pass-on.js, doing.js): whose hands it's in, the beach's voice, and this row's own look */
     kit: { who: me, sign: function (n) { n = clean(n); if (n && n !== me()) { put(WHO, n); S.mine = null; S.given = 0; read(); } }, clean: clean, low: low, fam: fam, local: local, nameless: nameless, begin: begin, goes: goes, forget: forget, voice: voice, land: land, refused: refused, json: json, esc: esc, fill: fill, draft: draft, style: style, ground: ground, reground: ground2,
-      button: buttonShown, at: lineOf, shared: shared, leads: leads, intro: intro, SITE: SITE, BEACH: BEACH } };
+      button: buttonShown, at: lineOf, shared: shared, leads: leads, hands: hands, intro: intro, SITE: SITE, BEACH: BEACH } };
   via();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', slots); else slots();
 })();

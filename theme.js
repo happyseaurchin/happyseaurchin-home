@@ -2365,7 +2365,7 @@
     }
     voice().then(function(v){
       if (corner) bbSwitch(v);
-      v.setting('9.2').then(function(t){ if (window.siteTheme) window.siteTheme.adopt(t); });
+      if (v.setting) v.setting('9.2').then(function(t){ if (window.siteTheme) window.siteTheme.adopt(t); });
     }, function(){ /* the beach's voice could not be reached: no switch, and this device's own register */ });
   }
   document.addEventListener('DOMContentLoaded', beachButton);
@@ -4287,6 +4287,8 @@
   function told(){ try { return localStorage.getItem(TOLD) === '1'; } catch(e){ return true; } }
   h.setAttribute('data-builder', on() ? 'on' : 'off');
   var CSS =
+    /* what people said is theirs, whatever its length: a long link in the room once held a whole page wider than the phone (29 December 2026) */
+    '#talkList li,.ans li,.answers li{overflow-wrap:anywhere}' +
     'html:not([data-builder="on"]) .step-readings,html:not([data-builder="on"]) [data-meta]{display:none!important}' +
     '.aid-build{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:45;' +
       'display:inline-flex;align-items:center;gap:7px;margin:0;padding:8px 14px 8px 11px;border-radius:999px;' +
@@ -4927,12 +4929,15 @@
     style();
     var a = document.createElement('a');
     a.className = 'aid-share';
-    a.href = '/string?add=' + encodeURIComponent(pageToShare());
+    /* whoever came by a card passes that card on, as the second cut of a page and the String's own Pass on do, so that a line
+       of people isn't broken at this button (29 December 2026, lane bread.1; function:string 1.5 and 5.4) */
+    function aim(){ var c = /[?&]via=(\d{10}\.\d{1,4})(?:&|$)/.exec(location.search); a.href = '/string?add=' + encodeURIComponent(c ? SITE + '/string/' + c[1] : pageToShare()); }
+    aim();
     a.title = 'Share this page on the String: a link of your own, with a line of why it caught you';
     a.setAttribute('aria-label', 'Share this page on the String, with a line of why it caught you');
     a.innerHTML = SHARE_ICON + '<span>Share</span>';
     /* the address as it stands when tapped, should the page have moved its own query since it drew */
-    a.addEventListener('click', function(){ a.href = '/string?add=' + encodeURIComponent(pageToShare()); });
+    a.addEventListener('click', aim);
     body.appendChild(a);
     return a;
   }
@@ -5318,7 +5323,8 @@
    * CHANGE there: 'list each share with its why and how many came through it, and name a newcomer only where their own
    * line says who brought them'; lane tidy.2, the scope at pool:o-page-unit 25, part 2). On a family page, once it has
    * drawn: every share of this page on the String, newest first, each with its sharer, the one it was for and its why,
-   * then how many answered the share and how many of those answered the page too (a line in its family). Counts, never
+   * then how many answered the share and how many of those answered the page too (a line in its family), and since
+   * 29 December 2026 whom each sharer had it from, where they passed on somebody's card. Counts, never
    * names, since the way on carries a number and never a name (function:string 5.4). Read from /api/mirrors for the
    * String and for the family, nothing written, nothing kept; drawn only where the page has been shared: in an element
    * marked data-shares, else after the page's room (#talk), else before its footer.
@@ -5372,7 +5378,10 @@
             answered++;
             if (inFam[o]) here2++;
           });
-          shares.push({ who: h, path: f.path, to: m[2] || '', why: (m[3] || '').trim(), answered: answered, here: here2 });
+          /* whose card it was that they passed on, where it was one: so the list can be read from hand to hand */
+          var c = /\/string\/(\d{10})\.(\d{1,4})$/.exec(norm(m[1])), had = '';
+          if (c) Object.keys(strings).some(function(o){ if (/^SHARE\s/i.test(at(strings[o], c[1] + c[2]))) return (had = o); return false; });
+          shares.push({ who: h, path: f.path, to: m[2] || '', had: had === h ? '' : had, why: (m[3] || '').trim(), answered: answered, here: here2 });
         });
       });
       if (!shares.length) return;
@@ -5384,7 +5393,7 @@
       box.innerHTML = '<h3>Passed on</h3><ul>' + shown.map(function(x){
         var why = x.why.length > 240 ? x.why.slice(0, 230).replace(/\s+\S*$/, '') + '…' : x.why;
         var addr = x.path.length > 10 ? x.path.slice(0, 10) + '.' + x.path.slice(10) : x.path;
-        return '<li><b>' + esc(x.who) + '</b> passed it on' + (x.to ? ' for <b>' + esc(x.to) + '</b>' : '') + (why ? ': “' + esc(why) + '”' : '') +
+        return '<li><b>' + esc(x.who) + '</b> ' + (x.had ? 'had it from <b>' + esc(x.had) + '</b>, and passed it on' : 'passed it on') + (x.to ? ' for <b>' + esc(x.to) + '</b>' : '') + (why ? ': “' + esc(why) + '”' : '') +
           '<span class="n">' + (x.answered ? x.answered + ' answered the share' + (x.here ? ', ' + x.here + ' of them answered here too' : '') : 'no answers to the share yet') +
           ' · <a href="/string/' + esc(addr) + '">open it on the String</a></span></li>';
       }).join('') + '</ul>' + (shares.length > shown.length ? '<p class="more">and ' + (shares.length - shown.length) + ' more on the String</p>' : '');
@@ -5433,23 +5442,26 @@
       }
       place();
     }
+    /* the screen's own width. On a phone innerWidth grows with whatever stands past the edge, this row's last button
+       included, which then seemed to fit where it stood, and held the whole page wide (29 December 2026, lane bread.1) */
+    function wide(){ return Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth); }
     function follow(){
       if (!mid.length && !p && !w) return;
       var r = b.getBoundingClientRect();
       if (!r.width) return;                                   /* b hidden (a sheet open): the rest are hidden with it */
-      var x = r.right, y = Math.round(window.innerHeight - r.bottom) + 'px', gap = window.innerWidth <= 480 ? 5 : 8;
+      var x = r.right, y = Math.round(window.innerHeight - r.bottom) + 'px', gap = wide() <= 480 ? 5 : 8;
       mid.forEach(function(m){   /* Share, Value, and Builder where it stands at this rung */
         if (m.hidden) return;
         m.style.left = Math.round(x + gap) + 'px'; m.style.bottom = y; x = m.getBoundingClientRect().right || x + gap;
       });
       if (p){   /* the plex bubble, last in the row, its middle on the row's; above the first button where the row has no room */
         var pw = p.offsetWidth || 32, ph = p.offsetHeight || 32;
-        if (x + gap + pw <= window.innerWidth - 10){ p.style.left = Math.round(x + gap) + 'px'; p.style.bottom = Math.round(window.innerHeight - r.bottom + (r.height - ph) / 2) + 'px'; }
+        if (x + gap + pw <= wide() - 10){ p.style.left = Math.round(x + gap) + 'px'; p.style.bottom = Math.round(window.innerHeight - r.bottom + (r.height - ph) / 2) + 'px'; }
         else { p.style.left = Math.round(r.left) + 'px'; p.style.bottom = Math.round(window.innerHeight - r.top + 8) + 'px'; }
       }
       if (w){   /* the words, last: beside the row's last where there is room, said short ('words') where only that fits, else above the row */
         var last = p || mid.filter(function(m){ return !m.hidden; }).pop() || b, lr = last.getBoundingClientRect();
-        var room = function(){ return lr.width && lr.right + 6 + (w.offsetWidth || 96) <= window.innerWidth - 8; };
+        var room = function(){ return lr.width && lr.right + 6 + (w.offsetWidth || 96) <= wide() - 8; };
         if (w._short){ w._short = false; if (w._show) w._show(); }
         if (!room() && w._show){ w._short = true; w._show(); if (!room()){ w._short = false; w._show(); } }
         var wh = w.offsetHeight || 32;

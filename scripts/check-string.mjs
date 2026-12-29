@@ -159,9 +159,9 @@ ok('a pass refused for want of a ticket is kept, here and in theme.js, since it 
 ok('an invitation is the door’s ordinary link: no sheet for one, and the way in a month gives still stands',
   /if \(act === 'invite'\) return sendLink\(APP \|\| HOME, WHOSE\);/.test(r.body) && !r.body.includes('invite-back') && r.body.includes('id="join-back"') && /if \(GATED\) arrive\(\);/.test(r.body));
 /* nor Share beside the door (lane share-string.1, 23 Nov 2026): a member's share goes on their own beach's string */
-ok('theme.js lays no Share at a members’ door, and Share opens this String’s box with the page’s own address',
+ok('theme.js lays no Share at a members’ door, and Share opens this String’s box with the page’s own address, or the card its reader came by (29 Dec 2026)',
   /function sharePill\(\)\{[\s\S]{0,300}hasAttribute\('data-door'\)\) return null;/.test(THEME)
-  && /a\.href = '\/string\?add=' \+ encodeURIComponent\(pageToShare\(\)\)/.test(THEME));
+  && /a\.href = '\/string\?add=' \+ encodeURIComponent\(c \? SITE \+ '\/string\/' \+ c\[1\] : pageToShare\(\)\)/.test(THEME));
 /* the way on: a card's link to this site carries the share's own address, a number and no name, and never at a members' door */
 const STRING_PAGE = (await import('node:fs')).readFileSync(new URL('../string.html', import.meta.url), 'utf8');
 ok('a card’s link to this site carries ?via=<the card’s own address>, never a name, never at a members’ door, never to another site, never over a via',

@@ -1,0 +1,17 @@
+# `trifecta.html`
+
+What are the scissors for? (29 Dec 2026, lane bread.1, made and put up by keel at David's 'Yes. Create and put it up as trifecta.'), at `/trifecta`, the crafted page of `spine:trifecta`, which its law names at 6. David had asked for 'a proposal-instruction which provides an explanation before and after each cut', so that the three cuts can be tried before they go into other proposals and films. It's his content trifecta (openbusinesspractices.com, and Fulcrum's second volume): value it, pass it on, then a part where nobody's left to judge.
+
+**It stands on no list yet.** `noindex` keeps it off `/pages` and out of search, it isn't in `sitemap.xml` or on `proposed:keel`, and nothing on the site links to it, until David has tried it. To list it: build with `--listed` (or take the `robots` line out), add the sitemap line, and append its line to `proposed:keel`; then its plain page at `/proposal/trifecta` is drawn, which for a kind of its own ('phase: instructions') waits on the list, and the foot can link to it.
+
+**The world**: a dressmaker's paper pattern on a green cutting mat, which shows wherever the paper's cut. Solid lines for what's known, dashed for what's David's, tailor's chalk on dark cloth for what nobody knows. Orange is always you: your pin, your place on the seam, the scissors. The bar along the top is a tape measure with a pin where you've got to. At night the paper is cloth. Type: Asap, in its wide cut for the headings.
+
+**The cuts** are `/cuts.js`'s three, `value`, `share` and `do`, in plain sections. Each has what it's for above its line (`data-before`, the turn's 2, BEFORE YOU CUT) and what it did under its asking (`data-after`, the turn's 7), which opens once the reader has done it. Nothing in them is this page's own.
+
+**The drawings.** The opening cuts itself under its own title, and what shows is what the three ask. *The tape*: twenty made-up people with a number each; the ones who can see yours go six tenths of the way from their own number to the average so far, yours being the first there, so a 0 or a 10 from you moves them by a point or two and the ones who can't see never move. *The seam*: a running stitch pulls out and a backstitch holds. Somebody who came by a real line of people sees their names on it (`siteValue.came().hands`). *The pound*, in chalk: it goes to whoever the reader picks on the card at 1.11118, and says what would follow; no money moves. *The pattern*: where the cuts fall for each kind of page, cut out of the words at `spine:trifecta` 5.1 to 5.7 ('Part one: … Cut one: …'), so changing them there changes it here.
+
+**The facts in it**: Muchnik, Aral and Taylor, *Science* 341 (2013), read from its abstract and from MIT's and ScienceDaily's accounts of it; Stephen King's messages about *The Plant*, July to December 2000, read at stephenking.com; the trifecta and its three wins from David's own two pages.
+
+**The wiring** is `/k-game`'s: the words built in with `data-sp`, `data-part` and a hash and repainted from the beach, the one card said through `beachVoice.say` with a word and no line, live by `siteLive.follow`.
+
+**Checked** in headless Chromium at 320, 390 and 1280, light, dark and with motion off: no script error, nothing past the edge. `scripts/check-cuts.mjs` goes through its three cuts every way it has, against a stand-in beach, and then takes them out of the page and sees them laid again from the beach. `check-two-layers.mjs` passes: each step and the cut it runs into share one box. Not checked on a real phone.
