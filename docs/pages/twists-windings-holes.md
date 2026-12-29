@@ -24,4 +24,6 @@ Twists, windings and holes (27 Dec 2026, lane genus.1, made and put up by keel, 
 
 **Checked** in headless Chromium, served as Vercel serves the site: `scripts/check-two-layers.mjs` 2 of 2 and no write reaching the beach; `scripts/check-words.mjs`, 1,612 words with the words hidden and 2,975 shown; every element's right edge at 320, 360, 390 and 768 with all 54 drop-downs open, nothing over; day and night; every drawing played, no script error. `proposal_form.py live` found one fault before this went up, the page answering 404. Not checked: on a real phone, by keel. The two turns: `scripts/check-cuts.mjs`, and by hand every word of both, said, changed and walked past, at 390 and 1280, day and night, with motion off, by the keyboard and by a dragged finger.
 
-The served page: 195,569 bytes, sha256 `8e336cdf34ed…`.
+On 29 December 2026 a link to Soundings (`soundings.md`), where an AI looks for all three in a talk, went in among those at the foot (lane turbulence.1).
+
+The served page: 195,645 bytes, sha256 `59891c9201e1…`.
