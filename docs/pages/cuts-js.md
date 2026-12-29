@@ -14,7 +14,7 @@ A page in parts, cut where one gives way to the next (27 Dec 2026, lane corner.1
 
 **Before and after.** `data-before` on an element of the section keeps it above the line, to say what the cut is for; `data-after` on a drop-down inside opens it once the reader has done what the cut asks, to say what that did. A turn whose 2 opens BEFORE YOU CUT is laid so, and its 7 is always the after. `/trifecta` explains the scissors that way. Once shut, the line says what they did there ('You gave it 8.').
 
-**One box to a cut.** The asking has it. Where the page's own question card stands in the same cut, its box for a line is put away and the word alone is said, since the value or the share takes the line (`ways:proposal` 1.113). Until that afternoon a cut could show two.
+**One box to a cut.** The asking has it (`ways:proposal` 1.113), so a question laid from a turn's 8 takes a tap and nothing else. The seven pages cut before that evening each have a question card of their own that still takes a line once a word is picked ('No: say why not'), so theirs can show two boxes until they're reworked.
 
 **Where it is.** `/trifecta`, all three; `/blips-and-levels` and `/twists-windings-holes`, both that day; `/practice-network`, `/soundings`, `/the-unknown-between-us` and `/whose-is-it-to-settle` since. `/breaking-bread`, a film, cuts itself, and asks all three by the same three files. The scissors came first to Your story (`/our-story`), which keeps its own, and then to Blips, whose code this was.
 
