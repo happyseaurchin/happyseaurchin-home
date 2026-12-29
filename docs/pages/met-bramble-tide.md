@@ -1,6 +1,6 @@
-# `bramble-tide.html`
+# `met/bramble-tide.html`
 
-A page about a private talk (29 Dec 2026, lane artcraft.1, made by keel), at `/bramble-tide`, by the beach's way for a talk's own page (`ways:met`). It's a closed door with a jar on it. What's behind the door isn't described here.
+A page about a private talk (29 Dec 2026, lane artcraft.1, made by keel), at `/met/bramble-tide`, `/met/` and the talk's two words, by the beach's way for a talk's own page (`ways:met`). It stood at `/bramble-tide` for its first two hours, and that address is sent on to this one, a link's key with it. `/convo` shows the way to it in its foot (`met.md`). It's a closed door with a jar on it. What's behind the door isn't described here.
 
 **Sealed, and nobody is named here.** The talk is private, so what an AI made of it is too (`function:convo` 7). The page stands in this file as one line sealed in the talk's own colour, `colour:convo-bramble-tide`, sent to the colour's public half as a letter, so making the file needed no key. The talk's key opens it in the reader's own browser, through `/convo-seal.js`, and is sent nowhere. This repository is public: say nothing here, in a commit or in a pull request about who talked, or about what.
 
