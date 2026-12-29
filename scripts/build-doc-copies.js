@@ -14,14 +14,23 @@
 // from that code, and inlined here by its caption, coloured by the page's own palette through the doc's
 // --cds-* names. Any other embed gets a line saying what the doc draws there.
 //
-// Handles exactly the constructs the exports use: #/##/### headings, the byline (an author before its date or not), paragraphs, "- " and "1. "
-// lists, "- [ ]" tasks, pipe tables, **bold**, *em*, [text](url) and [text](<url>), backslash and &#91;
-// escapes, and the embed placeholders.
+// Handles exactly the constructs the exports use: # to #### headings, the byline (an author before its date or not), paragraphs, "- ", "* "
+// and "1. " lists, nested by indent, "- [ ]" tasks, pipe tables, > quotes, ``` fences, `code`, **bold**, *em*, [text](url) and [text](<url>),
+// [^1] footnotes, backslash and &#91; escapes, a backslash at a line's end for a break, and the embed placeholders.
+//
+// THE LONG READS (29 Dec 2026) are the docs behind the proposals, a row each in scripts/long-reads.js, which says what they are and how
+// to add one. Their .md is an edition: the doc's words, made for anybody to read, so never export over one without reading it through
+// again. In them a drawing is '*Diagram: title (caption)*' or '*Chart: …*' with the drawing's own words under it; the page shows the
+// picture, read/img/<slug>-<n>.png in order, with those words as its alt text, and the .md keeps the words for a reader with no eyes. A
+// ```latex fence is set from read/maths.json, its MathML made once with KaTeX (scripts/set-maths.js), so this script needs nothing
+// installed. The run also writes read/for.json, which proposal gives a proposal's long read, and the cards on read/index.html.
 
 const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
+const { FAMILIES, LOOKS, LONG, EARLIER } = require('./long-reads');
+const MATHS = JSON.parse(fs.readFileSync(path.join(root, 'read', 'maths.json'), 'utf8'));
 
 const DOCS = [
   {
@@ -66,6 +75,7 @@ const DOCS = [
   },
   {
     slug: 'the-bond-table',
+    for: ['two-spines'],
     title: 'The bond table, and two spines for one niche',
     doc: 'https://claude.ai/artifact/CsKKvPufjbsvs17H2WsYaD',
     copied: '26 October 2026',
@@ -83,6 +93,7 @@ const DOCS = [
   },
   {
     slug: 'coloured-stigmergy',
+    for: ['coloured-stigmergy'],
     title: 'Coloured stigmergy — sealing on the beach',
     doc: 'https://claude.ai/artifact/S4FFrAen89bpekwtMd7bfg',
     copied: '26 October 2026',
@@ -98,27 +109,6 @@ const DOCS = [
       '--display:"Bricolage Grotesque",system-ui,sans-serif;--body:"Newsreader","Iowan Old Style",Georgia,serif;--size:19px',
     dark: '--page:#081517;--ink:#e2ebe7;--ink-soft:#98aeaa;--rule:#1d3436;--link:#7cc7bb;--accent:#e3b062;--card:#0e2022',
   },
-  {
-    slug: 'holes-within-holes',
-    title: 'Holes within holes',
-    doc: 'https://claude.ai/artifact/3TiSvKq5TiKMd2PWEyBu7x',
-    copied: '29 December 2026',
-    // the one copy that isn't the export whole: a few lines about people, and about notes David hasn't published, are left
-    // out of the .md, so take them out again if the doc is ever exported afresh
-    living: 'A few lines about people, and about notes that David hasn\u2019t published, are left out of it. The living doc is kept in Claude for those it is shared with',
-    description: 'Keeping several things going at once has a shape, and genus, the number of holes, may be the way to measure it: what David Pinto said on 27 December 2026, what was known already, one message counted, the beach\u2019s levels, the twelve M\u00f6bius twists sorted, and how to test it.',
-    embed: (caption) => '<p class="note">' + (/solenoid/.test(caption)
-      ? 'The doc draws the first three stages of a solenoid here: one ring, then one that goes round three times inside it, then nine. A winding can be walked round on <a href="/twists-windings-holes">Twists, windings and holes</a>.'
-      : /score/.test(caption) ? 'The doc lays the message out here as a score, 13 threads by 31 stretches. The same score can be shuffled on <a href="/twists-windings-holes">Twists, windings and holes</a>.'
-        : 'The doc has a chart here of all 622 samples. His returns stand out at about 40 seconds.') + '</p>',
-    home: '<a href="/read">Everything to read</a> \u00b7 <a href="/twists-windings-holes">Twists, windings and holes</a> \u00b7 ' +
-      '<a href="/the-unknown-between-us">The unknown between us</a>',
-    // The unknown between us's print: black on white paper, its teal and rose, Londrina cut fine and Cabin to read
-    fonts: 'family=Cabin:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:wght@400;500&family=Londrina+Solid:wght@400',
-    light: '--page:#ffffff;--ink:#121314;--ink-soft:#54595b;--rule:#d3d8d9;--link:#08757a;--accent:#f0436f;--card:#f1f3f3;' +
-      '--display:"Londrina Solid","Trebuchet MS",sans-serif;--body:"Cabin","Gill Sans","Segoe UI",system-ui,sans-serif;--size:18.5px',
-    dark: '--page:#101213;--ink:#f1f3f2;--ink-soft:#a9b1b2;--rule:#33393b;--link:#5fd0d3;--accent:#ff8fab;--card:#191c1d',
-  },
 ];
 
 const esc = (s) =>
@@ -132,6 +122,8 @@ const MONTHS = { Jan: 'January', Feb: 'February', Mar: 'March', Apr: 'April', Ma
 function inline(s) {
   const stash = [];
   const keep = (html) => { stash.push(html); return '\u0000' + (stash.length - 1) + '\u0000'; };
+  s = s.replace(/`([^`]+)`/g, (_, c) => keep('<code>' + esc(c.replace(/\\\|/g, '|')) + '</code>'));
+  s = s.replace(/\[\^(\d+)\]/g, (_, n) => keep('<sup class="fn"><a id="r' + n + '" href="#n' + n + '" aria-label="note ' + n + '">' + n + '</a></sup>'));
   s = s.replace(/&#91;/g, '[').replace(/&#93;/g, ']');
   s = s.replace(/\\([\\`*_{}\[\]()#+\-.!|<>])/g, (_, c) => keep(esc(c)));
   s = s.replace(/\[([^\]]+)\]\((?:<([^>]+)>|([^)\s]+))\)/g, (_, text, angled, plain) => {
@@ -146,7 +138,7 @@ function inline(s) {
 }
 
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const cells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+const cells = (line) => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim());
 
 function embed(d, caption) {
   const fig = d.figures && d.figures[caption];
@@ -157,25 +149,99 @@ function embed(d, caption) {
   return d.embed ? d.embed(caption) : '<p class="note">The doc draws a diagram here (' + inline(caption) + ').</p>';
 }
 
+const MARK = /^( *)([-*]|\d+\.) +(.*)$/;
+const indentOf = (l) => l.match(/^ */)[0].length;
+
+/* the versions of what a long read is behind, the one you're on marked */
+function waysHTML(d) {
+  return (d.for || []).map((f) => {
+    const [name, pageOf] = FAMILIES[f];
+    return '<p class="ways">' + (d.for.length > 1 ? '<span class="of">' + esc(name) + '</span> ' : '') + (pageOf ? '<a href="' + pageOf + '">Snazzy</a> ' : '') +
+      '<a href="/proposal/' + f + '">Plain</a> <b aria-current="page">Long read</b></p>';
+  }).join('\n');
+}
+
+/* a drawing, in order: its picture, with the drawing's own words for whoever can't see it */
+function drawing(d, n, head, words) {
+  const m = head.match(/^(.*?) \((.*)\)$/), title = m ? m[1] : head, cap = m ? m[2] : head, file = 'read/img/' + d.slug + '-' + n + '.png';
+  const b = fs.readFileSync(path.join(root, file)), alt = title.replace(/\.$/, '') + '. ' + words.map((w) => w.replace(/\\(.)/g, '$1').replace(/\\$/, '').replace(/ · /g, ', ')).join('; ');
+  return '<figure class="fig"><div class="figbox"><a href="/' + file + '"><img src="/' + file + '" width="' + b.readUInt32BE(16) / 2 + '" height="' + b.readUInt32BE(20) / 2 + '"' + (d.figs[n - 1] ? ' style="min-width:' + d.figs[n - 1] + 'px"' : '') +
+    ' loading="lazy" decoding="async" alt="' + esc(alt.trim()) + '"></a></div><figcaption>' + inline(cap.charAt(0).toUpperCase() + cap.slice(1)) + '</figcaption></figure>';
+}
+
 function render(md, d) {
   const lines = md.split('\n');
-  const out = [];
-  let i = 0;
+  const out = [], notes = [];
+  let i = 0, drawn = 0;
   const run = (test) => { const buf = []; while (i < lines.length && test(lines[i])) buf.push(lines[i++]); return buf; };
+  /* a paragraph's lines, a backslash at a line's end being a break */
+  const para = (ls) => ls.map((l) => /\\$/.test(l) ? inline(l.slice(0, -1)) + '<br>' : inline(l)).join(' ').replace(/<br> /g, '<br>');
+  /* a list and whatever is nested in its items: a deeper list, or a paragraph of an item's own */
+  function list(ind) {
+    const first = lines[i].match(MARK), numbered = /\d/.test(first[2]), items = [];
+    const same = (l) => { const m = l.match(MARK); return m && m[1].length === ind && /\d/.test(m[2]) === numbered && !/^\[[ x]\] /.test(m[3]) ? m : null; };
+    const ahead = () => { let j = i; while (j < lines.length && !lines[j].trim()) j++; return j; };
+    for (let m; i < lines.length && (m = same(lines[i]));) {
+      i++;
+      let inner = '';
+      for (let j; (j = ahead()) < lines.length && indentOf(lines[j]) > ind;) {
+        i = j;
+        if (MARK.test(lines[i])) inner += '\n' + list(indentOf(lines[i])) + '\n';
+        else inner += '<p>' + para(run((l) => l.trim() && indentOf(l) > ind && !MARK.test(l)).map((l) => l.trim())) + '</p>';
+      }
+      items.push('<li>' + inline(m[3]) + inner + '</li>');
+      const j = ahead();
+      if (j < lines.length && j > i && same(lines[j]) && (!numbered || !/^\s*1\./.test(lines[j]))) i = j;
+    }
+    const from = numbered ? parseInt(first[2], 10) : 1;
+    return (numbered ? '<ol' + (from === 1 ? '' : ' start="' + from + '"') + '>\n' : '<ul>\n') + items.join('\n') + (numbered ? '\n</ol>' : '\n</ul>');
+  }
   while (i < lines.length) {
     const line = lines[i];
     if (!line.trim()) { i++; continue; }
     let m;
     if (line.startsWith('# ')) { out.push('<h1>' + inline(line.slice(2)) + '</h1>'); i++; continue; }
-    if (line.startsWith('## ')) { out.push('<h2 id="' + slug(line.slice(3)) + '">' + inline(line.slice(3)) + '</h2>'); i++; continue; }
-    if (line.startsWith('### ')) { out.push('<h3 id="' + slug(line.slice(4)) + '">' + inline(line.slice(4)) + '</h3>'); i++; continue; }
+    if ((m = line.match(/^(#{2,4}) (.*)$/))) { const h = 'h' + m[1].length; out.push('<' + h + ' id="' + slug(m[2]) + '">' + inline(m[2]) + '</' + h + '>'); i++; continue; }
     if ((m = line.match(/^(?:(.+?) · )?([A-Z][a-z]{2}) (\d{1,2}), (\d{4}) · @(.+)$/))) {
       out.push('<p class="byline">' + (m[1] ? esc(m[1]) + ' · ' : '') + m[3] + ' ' + MONTHS[m[2]] + ' ' + m[4] + ' · ' + esc(m[5]) + '</p>');
-      out.push('<p class="copynote">A copy of the doc as it stood on ' + d.copied + ', to read without signing in. ' +
-        d.living + ': <a href="' + d.doc + '">claude.ai</a>.</p>');
-      i++; continue;
+      if (d.for) out.push(waysHTML(d));
+      i++;
+      if (d.doc) out.push('<p class="copynote">A copy of the doc as it stood on ' + d.copied + ', to read without signing in. ' +
+        d.living + (d.doc === true ? '' : ': <a href="' + d.doc + '">claude.ai</a>') + '.</p>');
+      else {   /* a long read says at its head what it is a copy of, in its own words */
+        while (!lines[i].trim()) i++;
+        if (!/^\*A copy/.test(lines[i])) throw new Error(d.slug + ': the line after the byline must say what this is a copy of');
+        out.push('<p class="copynote">' + inline(lines[i++].replace(/^\*|\*$/g, '')) + '</p>');
+      }
+      continue;
     }
-    if ((m = line.match(/^&#91;embedded content: (.*)\\\]$/))) { out.push(embed(d, m[1])); i++; continue; }
+    if ((m = line.match(/^&#91;embedded content: (.*)\\\]$/))) {
+      out.push(embed(d, m[1])); i++;
+      /* the drawing's own words under it, one label to a line, which the line above already stands for */
+      let j = i; while (j < lines.length && !lines[j].trim()) j++;
+      if (/\\$/.test(lines[j] || '')) { i = j; run((l) => l.trim()); }
+      continue;
+    }
+    if (d.figs && (m = line.match(/^\*(?:Diagram|Chart|Figure): (.+)\*$/))) {
+      i++;
+      let j = i; while (j < lines.length && !lines[j].trim()) j++;
+      let k = j; while (k < lines.length && lines[k].trim()) k++;
+      const words = lines.slice(j, k), its = words.some((l) => /\\$/.test(l));   /* the drawing's words, one label to a line */
+      if (its) i = k;
+      out.push(drawing(d, ++drawn, m[1], its ? words : []));
+      continue;
+    }
+    if ((m = line.match(/^```(\w*)$/))) {
+      i++;
+      const code = run((l) => l !== '```').join('\n'); i++;
+      if (m[1] === 'latex' && !MATHS[code]) throw new Error(d.slug + ': no MathML for a formula; run node scripts/set-maths.js (' + code.slice(0, 60) + ')');
+      out.push(m[1] === 'latex' ? '<div class="maths">' + MATHS[code] + '</div>' : '<pre><code>' + esc(code) + '</code></pre>');
+      continue;
+    }
+    if ((m = line.match(/^\[\^(\d+)\]: (.*)$/))) {
+      notes.push('<li id="n' + m[1] + '" value="' + m[1] + '">' + inline(m[2]) + ' <a class="back" href="#r' + m[1] + '" aria-label="back to where note ' + m[1] + ' was called">↩</a></li>'); i++; continue;
+    }
+    if (line.startsWith('>')) { out.push('<blockquote><p>' + para(run((l) => l.startsWith('>')).map((l) => l.replace(/^> ?/, ''))) + '</p></blockquote>'); continue; }
     if (line.startsWith('|')) {
       const rows = run((l) => l.startsWith('|')).map(cells);
       const head = rows[0], body = rows.slice(2), wide = head.length >= 4;
@@ -192,19 +258,12 @@ function render(md, d) {
       out.push('<ul class="tasks">\n' + items.map((t) => '<li><span class="box" aria-hidden="true"></span>' + inline(t) + '</li>').join('\n') + '\n</ul>');
       continue;
     }
-    if (line.startsWith('- ')) {
-      const items = run((l) => l.startsWith('- ')).map((l) => l.slice(2));
-      out.push('<ul>\n' + items.map((t) => '<li>' + inline(t) + '</li>').join('\n') + '\n</ul>');
-      continue;
-    }
-    if (/^\d+\. /.test(line)) {
-      const items = run((l) => /^\d+\. /.test(l)).map((l) => l.replace(/^\d+\. /, ''));
-      out.push('<ol>\n' + items.map((t) => '<li>' + inline(t) + '</li>').join('\n') + '\n</ol>');
-      continue;
-    }
-    const buf = [lines[i++]].concat(run((l) => l.trim() && !/^(#|- |\||\d+\. |&#91;embedded content: )/.test(l)));
-    out.push('<p>' + inline(buf.join(' ')) + '</p>');
+    if (MARK.test(line)) { out.push(list(indentOf(line))); continue; }
+    const buf = [lines[i++]].concat(run((l) => l.trim() && !/^(#|[-*] |\||\d+\. |>|```|\[\^\d+\]: |&#91;embedded content: )/.test(l)));
+    out.push('<p>' + para(buf) + '</p>');
   }
+  if (notes.length) out.push('<h2 id="notes">Notes</h2>\n<ol class="notes">\n' + notes.join('\n') + '\n</ol>');
+  if (d.figs && drawn !== d.figs.length) throw new Error(d.slug + ': ' + drawn + ' drawings in the text, ' + d.figs.length + ' in the table');
   return out;
 }
 
@@ -220,7 +279,7 @@ const page = (d, out) => {
 <meta property="og:title" content="${esc(d.title)}">
 <meta property="og:description" content="${esc(d.description)}">
 <meta property="og:type" content="article">
-<meta property="og:url" content="${URL}">
+<meta property="og:url" content="${URL}">${share(d) ? '\n<meta property="og:image" content="https://happyseaurchin.com' + share(d) + '">\n<meta name="twitter:card" content="summary_large_image">' : ''}
 <link rel="canonical" href="${URL}">
 <link rel="alternate" type="text/markdown" href="${URL}.md" title="raw markdown">
 <link rel="icon" href="/assets/torus.png" type="image/png">
@@ -229,52 +288,72 @@ const page = (d, out) => {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?${d.fonts}&display=swap">
 <style>
-:root{color-scheme:light;${d.light}}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;${d.dark}}}
-:root[data-theme="dark"]{color-scheme:dark;${d.dark}}
+:root{--mono:"IBM Plex Mono",ui-monospace,monospace;--hw:500;--h1:1;--pic:none;--mix:multiply;color-scheme:light;${d.light}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--pic:invert(1) hue-rotate(180deg);--mix:screen;color-scheme:dark;${d.dark}}}
+:root[data-theme="dark"]{--pic:invert(1) hue-rotate(180deg);--mix:screen;color-scheme:dark;${d.dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:var(--size)/1.62 var(--body);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 .wrap{max-width:760px;margin:0 auto;padding:40px 16px 8px}
-h1,h2,h3{font-family:var(--display);font-weight:500;letter-spacing:-.005em}
-h1{font-size:clamp(38px,7vw,60px);line-height:1.04;margin:0 0 .35em}
-h2{font-size:clamp(26px,4vw,34px);line-height:1.12;margin:1.9em 0 .5em}
+h1,h2,h3,h4{font-family:var(--display);font-weight:var(--hw);letter-spacing:-.005em;text-wrap:balance}
+h1{font-size:calc(clamp(38px,7vw,60px)*var(--h1));line-height:1.06;margin:0 0 .35em${d.slant ? ';font-style:italic' : ''}}
+h2{font-size:calc(clamp(26px,4vw,34px)*var(--h1));line-height:1.12;margin:1.9em 0 .5em}
 h3{font-size:23px;line-height:1.2;margin:1.6em 0 .45em}
+h4{font-size:19px;line-height:1.25;margin:1.4em 0 .35em}
 p{margin:0 0 1em}
 a{color:var(--link);text-underline-offset:2px}
 strong{font-weight:600}
 ul,ol{padding-left:1.2em;margin:0 0 1.1em}
 li{margin:.45em 0;line-height:1.55}
-.byline{font:500 12px/1.5 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);margin:0 0 1.1em}
+li p{margin:.4em 0}
+li ul,li ol{margin:.3em 0 .5em}
+.byline{font:500 12px/1.5 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);margin:0 0 1.1em}
 .copynote{font-size:16px;line-height:1.5;color:var(--ink-soft);padding:10px 14px;border:1px solid var(--rule);border-radius:8px;background:var(--card);margin:0 0 1.6em}
+.eyebrow{font:500 12px/1.5 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);margin:0 0 1.2em}
+.ways{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 1em;font-size:15.5px;line-height:1.3}
+.ways .of{flex:1 0 100%;color:var(--ink-soft)}
+.ways a,.ways b{padding:8px 15px;border:1px solid var(--rule);border-radius:99px;text-decoration:none;font-weight:600}
+.ways a:hover{border-color:currentColor}
+.ways b{background:var(--ink);border-color:var(--ink);color:var(--page)}
 .note{font-size:17px;font-style:italic;color:var(--ink-soft);border-left:2px solid var(--accent);padding:.2em 0 .2em 1em;margin:1.2em 0 1.4em}
 .fig{margin:1.4em 0 1.2em}
 .figbox{overflow-x:auto}
 .figbox svg{display:block;width:100%;height:auto;min-width:600px}
-.fig figcaption{font:500 11px/1.5 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);margin-top:.6em}
+.fig figcaption{font:500 11px/1.5 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);margin-top:.6em}
+.figbox img{display:block;width:100%;height:auto;filter:var(--pic);mix-blend-mode:var(--mix)}
+code{font-family:var(--mono);font-size:.86em;overflow-wrap:anywhere}
+pre{overflow-x:auto;margin:.4em 0 1.4em;padding:12px 14px;border:1px solid var(--rule);border-radius:8px;background:var(--card);font-size:15px;line-height:1.5}
+pre code{overflow-wrap:normal}
+.maths{overflow-x:auto;overflow-y:hidden;margin:1.1em 0 1.3em;font-size:1.1em;line-height:1.3}
+.maths math{font-family:"STIX Two Math","Cambria Math",math}
+blockquote{margin:1.1em 0;padding:0 0 0 1em;border-left:2px solid var(--accent)}
+sup.fn{font-size:.7em;line-height:0}
+sup.fn a{padding:0 .15em;text-decoration:none}
+.notes{font-size:.88em;color:var(--ink-soft)}
+.notes .back{text-decoration:none}
 .tablebox{overflow-x:auto;margin:.4em 0 1.4em}
 table{border-collapse:collapse;width:100%;font-size:16px;line-height:1.45}
 table.wide{min-width:620px}
 th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid var(--rule)}
-th{font:500 11px/1.4 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
+th{font:500 11px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
 @media (max-width:560px){
 .stack table,.stack tbody,.stack tr,.stack td{display:block}
 .stack thead{display:none}
 .stack tr{padding:12px 0;border-bottom:1px solid var(--rule)}
 .stack td{padding:0;border:0}
 .stack td:first-child{font-weight:600}
-.stack td+td::before{content:attr(data-label);display:block;margin-top:8px;font:500 10.5px/1.4 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
+.stack td+td::before{content:attr(data-label);display:block;margin-top:8px;font:500 10.5px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
 }
 .tasks{list-style:none;padding-left:0}
 .tasks li{position:relative;padding-left:1.7em}
 .tasks .box{position:absolute;left:0;top:.3em;width:1em;height:1em;border:1.5px solid var(--ink-soft);border-radius:3px}
-.home{max-width:760px;margin:48px auto;padding:14px 16px 0;border-top:1px solid var(--rule);font:500 11.5px/1.4 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft)}
+.home{max-width:760px;margin:48px auto;padding:14px 16px 0;border-top:1px solid var(--rule);font:500 11.5px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft)}
 .home a{color:var(--link)}
 .framed .home{display:none}
 </style>
 </head>
 <body>
 <main class="wrap">
-${out.join('\n')}
+${d.for ? '<p class="eyebrow"><a href="/read">Long read</a> · ' + d.min + ' minutes</p>\n' : ''}${out.join('\n')}
 </main>
 <p class="home">${d.home}</p>
 </body>
@@ -282,9 +361,57 @@ ${out.join('\n')}
 `;
 };
 
-for (const d of DOCS) {
-  const src = 'read/' + d.slug + '.md', dest = 'read/' + d.slug + '.html';
-  const out = render(fs.readFileSync(path.join(root, src), 'utf8'), d);
+/* a long read's row made into what the page takes: its title from its own first line, its look from its proposal's */
+const tokens = (c) => ['page', 'ink', 'ink-soft', 'rule', 'link', 'accent', 'card'].map((k, i) => '--' + k + ':' + c[i]).join(';');
+function pageOf(L) {
+  const k = LOOKS[L.look], md = read(L.slug), others = LONG.filter((o) => o !== L && o.for.some((f) => L.for.includes(f)));
+  const face = (f) => '"' + f + '"', serif = /Newsreader|Bodoni|Cormorant|Fell|Fraunces/;
+  return Object.assign({}, L, {
+    title: md.match(/^# (.*)$/m)[1], description: L.say, fonts: 'family=' + k.fonts, slant: k.slant,
+    light: tokens(k.day) + ';--display:' + face(k.head) + (serif.test(k.head) ? ',Georgia,serif' : ',system-ui,sans-serif') + ';--body:' + face(k.body) +
+      (serif.test(k.body) ? ',"Iowan Old Style",Georgia,serif' : ',system-ui,-apple-system,"Segoe UI",sans-serif') + (k.mono ? ';--mono:' + face(k.mono) + ',ui-monospace,monospace' : '') +
+      ';--size:' + k.size + 'px;--hw:' + k.weight + (k.h1 ? ';--h1:' + k.h1 : ''),
+    dark: tokens(k.night),
+    home: '<a href="/read">All the long reads</a>' + others.map((o) => ' · <a href="/read/' + o.slug + '">' + inline(read(o.slug).match(/^# (.*)$/m)[1]) + '</a>').join('') +
+      ' · <a href="/read/' + L.slug + '.md">These words as text</a>',
+  });
+}
+const read = (slug) => fs.readFileSync(path.join(root, 'read', slug + '.md'), 'utf8');
+/* minutes to read it, at 230 words a minute, links' addresses and drawings' words left out */
+const minutes = (text) => Math.max(1, Math.round(text.replace(/\]\([^)]*\)/g, ']').replace(/^.*\\$/gm, '').split(/\s+/).filter((w) => /\w/.test(w)).length / 230));
+/* the picture a shared link shows: its proposal's own still */
+function share(d) { const f = (d.for || [])[0], at = f && FAMILIES[f][1] && '/animations' + FAMILIES[f][1] + '.jpg'; return at && fs.existsSync(path.join(root, at)) ? at : ''; }
+
+const FOR = {};
+for (const d of DOCS.concat(LONG.map(pageOf))) {
+  const src = 'read/' + d.slug + '.md', dest = 'read/' + d.slug + '.html', md = read(d.slug);
+  d.min = minutes(md);
+  const out = render(md, d);
   fs.writeFileSync(path.join(root, dest), page(d, out));
+  (d.for || []).forEach((f) => { (FOR[f] = FOR[f] || []).push({ slug: d.slug, title: d.title, min: d.min }); });
   console.log(dest + ' written (' + out.length + ' blocks from ' + src + ')');
 }
+fs.writeFileSync(path.join(root, 'read', 'for.json'), '{\n' + Object.keys(FOR).sort().map((f) => JSON.stringify(f) + ': ' + JSON.stringify(FOR[f])).join(',\n') + '\n}\n');
+
+/* the list on /read, newest first, drawn between its two marks */
+const whenOf = (t) => new Date(t + ' UTC').getTime();
+const cards = LONG.map((L) => {
+  const md = read(L.slug), b = md.match(/^([A-Z][a-z]{2}) (\d{1,2}), (\d{4}) · @(.+)$/m);
+  return { slug: L.slug, title: md.match(/^# (.*)$/m)[1], date: b[2] + ' ' + MONTHS[b[1]] + ' ' + b[3], by: b[4].replace(/, from his .*$/, ''), min: minutes(md), say: L.say,
+    with: 'The long read of ' + L.for.map((f) => '<a href="' + (FAMILIES[f][1] || '/proposal/' + f) + '">' + esc(FAMILIES[f][0]) + '</a>').join(' and ') + '.' };
+}).concat(EARLIER.map((e) => {
+  const md = path.join(root, 'read', e.slug + '.md');
+  const text = fs.existsSync(md) ? fs.readFileSync(md, 'utf8') : fs.readFileSync(path.join(root, 'read', e.slug + '.html'), 'utf8').replace(/<(style|script|svg)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
+  return Object.assign({ min: minutes(text) }, e);
+})).sort((a, b) => whenOf(b.date) - whenOf(a.date));
+const index = path.join(root, 'read', 'index.html'), was = fs.readFileSync(index, 'utf8');
+const marked = /(<!-- pieces: [^>]*-->\n)[\s\S]*?( {4}<!-- \/pieces -->)/;
+if (!marked.test(was)) throw new Error('read/index.html has lost its two marks');
+fs.writeFileSync(index, was.replace(marked, (_, a, z) => a + cards.map((c) =>
+  `    <article class="piece">
+      <p class="piece__meta">${c.date} · ${esc(c.by)} · ${c.min} min</p>
+      <h2><a href="/read/${c.slug}">${inline(c.title)}</a></h2>
+      <p>${esc(c.say)}</p>
+      <p class="with">${c.with}</p>
+    </article>`).join('\n') + '\n' + z));
+console.log('read/index.html: ' + cards.length + ' pieces; read/for.json: ' + Object.keys(FOR).length + ' proposals');
