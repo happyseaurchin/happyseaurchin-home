@@ -104,6 +104,8 @@ In 1992 Eldar Shafir and Amos Tversky had students play games like the first one
 
 By an old rule of Laplace’s, after n promises kept and none broken, the chance of the next is (n + 1)/(n + 2). That’s trust. It’s been earned, and you can count it. What’s left, 1/(n + 2), is what the record doesn’t cover, and you cover that yourself by going ahead. That’s faith. Each promise that’s kept turns some of the one into the other, and the two of them are always the whole. Faith never gets to nought.
 
+Why plus one, and plus two? Because the rule begins by putting one on each side, before there’s any record at all: one for their keeping it and one for their not. Nobody’s earned those two. They’re given, and that’s what Bayes was afraid that people wouldn’t grant him. So after eight promises there are eight that were earned and two that were given, and the faith that’s left over is the one on the far side. Go by what a hundred other people did instead, because they’re people like them, and it’s a hundred that aren’t theirs and two that were given. The more you go by people like them, the less there’s left of what you gave them.
+
 Two pieces of mathematics stand beside that.
 
 - **The two generals.** They have to attack together or not at all, and any message between them may be lost. However many times they confirm it, neither’s ever certain. So if they’ll only go when they’re certain, they never go.
