@@ -155,9 +155,9 @@ const indentOf = (l) => l.match(/^ */)[0].length;
 /* the versions of what a long read is behind, the one you're on marked */
 function waysHTML(d) {
   return (d.for || []).map((f) => {
-    const [name, pageOf] = FAMILIES[f];
+    const [name, pageOf, plain] = FAMILIES[f];
     return '<p class="ways">' + (d.for.length > 1 ? '<span class="of">' + esc(name) + '</span> ' : '') + (pageOf ? '<a href="' + pageOf + '">Snazzy</a> ' : '') +
-      '<a href="/proposal/' + f + '">Plain</a> <b aria-current="page">Long read</b></p>';
+      (plain === false ? '' : '<a href="/proposal/' + f + '">Plain</a> ') + '<b aria-current="page">Long read</b></p>';
   }).join('\n');
 }
 
@@ -245,9 +245,11 @@ function render(md, d) {
     if (line.startsWith('|')) {
       const rows = run((l) => l.startsWith('|')).map(cells);
       const head = rows[0], body = rows.slice(2), wide = head.length >= 4;
-      // a wide table scrolls sideways on a phone; a narrower one stacks each row under its column's labels
-      const label = (j) => wide ? '' : ' data-label="' + inline(head[j] || '').replace(/<[^>]+>/g, '') + '"';
-      out.push('<div class="tablebox' + (wide ? '' : ' stack') + '"><table' + (wide ? ' class="wide"' : '') + '>\n<thead><tr>' +
+      const said = body.some((r) => r.some((c) => c.replace(/\]\([^)]*\)/g, '').length > 60)), stack = !wide || said;
+      // on a phone a table stacks each row under its column's labels, except one of four columns or more with nothing
+      // longer than 60 characters in it, which is there to be compared down its columns and scrolls sideways
+      const label = (j) => !stack ? '' : ' data-label="' + inline(head[j] || '').replace(/<[^>]+>/g, '') + '"';
+      out.push('<div class="tablebox' + (stack ? ' stack' : '') + '"><table' + (wide ? ' class="wide"' : '') + '>\n<thead><tr>' +
         head.map((c) => '<th>' + inline(c) + '</th>').join('') + '</tr></thead>\n<tbody>\n' +
         body.map((r) => '<tr>' + r.map((c, j) => '<td' + label(j) + '>' + inline(c) + '</td>').join('') + '</tr>').join('\n') +
         '\n</tbody></table></div>');
@@ -337,7 +339,8 @@ th,td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1p
 th{font:500 11px/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
 @media (max-width:560px){
 .stack table,.stack tbody,.stack tr,.stack td{display:block}
-.stack thead{display:none}
+.stack thead,.stack td:empty{display:none}
+.stack table.wide{min-width:0}
 .stack tr{padding:12px 0;border-bottom:1px solid var(--rule)}
 .stack td{padding:0;border:0}
 .stack td:first-child{font-weight:600}
@@ -380,7 +383,7 @@ const read = (slug) => fs.readFileSync(path.join(root, 'read', slug + '.md'), 'u
 /* minutes to read it, at 230 words a minute, links' addresses and drawings' words left out */
 const minutes = (text) => Math.max(1, Math.round(text.replace(/\]\([^)]*\)/g, ']').replace(/^.*\\$/gm, '').split(/\s+/).filter((w) => /\w/.test(w)).length / 230));
 /* the picture a shared link shows: its proposal's own still */
-function share(d) { const f = (d.for || [])[0], at = f && FAMILIES[f][1] && '/animations' + FAMILIES[f][1] + '.jpg'; return at && fs.existsSync(path.join(root, at)) ? at : ''; }
+function share(d) { const f = (d.for || [])[0], at = f && FAMILIES[f][1] && '/animations' + FAMILIES[f][1].replace(/^\/animations/, '') + '.jpg'; return at && fs.existsSync(path.join(root, at)) ? at : ''; }
 
 const FOR = {};
 for (const d of DOCS.concat(LONG.map(pageOf))) {

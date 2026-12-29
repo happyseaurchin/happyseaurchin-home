@@ -9,7 +9,8 @@
 // what it is a copy of), its drawings at read/img/<slug>-1.png and on, add its row, and run the script. Read the doc whole
 // first: what it says of people, of what was said in private, and of what is owed to whom stays out.
 
-/* a proposal's name as a person would say it, and its own page where it has one */
+/* a proposal's name as a person would say it, and its own page where it has one; a third word, false, says it isn't a
+ * proposal at all, so there's no plain page of it at /proposal/<name> to send anybody to */
 const FAMILIES = {
   'it-takes-three': ['It takes three to go round', '/it-takes-three'],
   'soundings': ['Soundings', '/soundings'],
@@ -21,6 +22,15 @@ const FAMILIES = {
   'abc-state': ['ABC State', '/abc-state'],
   'ai-churn': ['AI churn', '/ai-churn'],
   'middle-point': ['The Middle Point', '/middle-point'],
+  'the-ai-wave': ['The AI wave', '/the-ai-wave'],
+  'mind-meld': ['Mind-meld', '/mind-meld'],
+  'nothing-between-us': ['Nothing between us is finished', '/nothing-between-us', false],
+  'what-the-beach-gives': ['What the Beach Gives', '/animations/what-the-beach-gives', false],
+  'salt-app': ['The SALT app', '/salt-app'],
+  'talk-index': ['Talk Index', '/talk-index'],
+  'pscale-mod': ['The pscale mod', '/pscale-mod'],
+  'game-ecology': ['Game Ecology', '/game-ecology'],
+  'pscale-native': ['Pscale Native', '/pscale-native'],
   'two-spines': ['Two spines, one niche', '/two-spines'],
   'coloured-stigmergy': ['Coloured stigmergy', '/coloured-stigmergy'],
   'twists-windings-holes': ['Twists, windings and holes', '/twists-windings-holes'],
@@ -51,9 +61,25 @@ const LOOKS = {
     day: ['#ffffff', '#121314', '#54595b', '#d3d8d9', '#08757a', '#f0436f', '#f1f3f3'], night: ['#101213', '#f1f3f2', '#a9b1b2', '#33393b', '#5fd0d3', '#ff8fab', '#191c1d'] },
   'middle-point': { fonts: 'Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=DM+Mono:wght@400;500&family=Hanken+Grotesk:ital,wght@0,400..700;1,400..700', head: 'Bodoni Moda', body: 'Hanken Grotesk', mono: 'DM Mono', weight: 500, size: 17.5,
     day: ['#f2f3f7', '#131722', '#565e70', '#d4d8e2', '#2b45b0', '#976600', '#ffffff'], night: ['#0f121a', '#e8ecf4', '#98a1b5', '#262d3e', '#9fb4ff', '#f2bf57', '#151a25'] },
+  'the-ai-wave': { fonts: 'IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,300..760;1,6..72,300..760', head: 'Newsreader', body: 'Newsreader', weight: 560, size: 19,
+    day: ['#f7f9fa', '#17212c', '#55616d', '#cbd4da', '#14695c', '#9c700c', '#e9eef1'], night: ['#151a47', '#efe9df', '#aaa6bb', '#2f3779', '#3be6cd', '#e8b04a', '#1b2154'] },
+  'mind-meld': { fonts: 'Archivo:wdth,wght@62..125,400..900&family=Instrument+Sans:ital,wdth,wght@0,75..100,400..700;1,75..100,400..700&family=Spline+Sans+Mono:wght@400;500', head: 'Archivo', body: 'Instrument Sans', mono: 'Spline Sans Mono', weight: 700, size: 17.5, h1: .84,
+    day: ['#f3f5f8', '#13151b', '#565e6c', '#d3d9e1', '#2b3990', '#b0006a', '#ffffff'], night: ['#0f1218', '#e8ecf1', '#9ca6b5', '#272e3a', '#a6b0ff', '#ff62b4', '#161b24'] },
+  'nothing-between-us': { fonts: 'Cormorant+Garamond:ital,wght@0,400..600;1,400..500&family=Figtree:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:wght@400;500', head: 'Cormorant Garamond', body: 'Figtree', weight: 500, size: 17.5, h1: 1.04,
+    day: ['#eef2f1', '#15201d', '#52615c', '#cbd7d3', '#1d776d', '#6b57c9', '#ffffff'], night: ['#0e1514', '#e2eae7', '#98a9a3', '#2b3a37', '#72d4c6', '#c3b4ff', '#141d1b'] },
+  'salt-app': { fonts: 'Fraunces:ital,opsz,wght@0,9..144,400..600;1,9..144,400..600&family=Inter:wght@400..700&family=IBM+Plex+Mono:wght@400;500', head: 'Fraunces', body: 'Inter', weight: 500, size: 17,
+    day: ['#f4f1e9', '#0f252c', '#4a6168', '#d8d4c8', '#1b6670', '#d9661f', '#fbf9f4'], night: ['#071419', '#e8f1ef', '#a2b8b8', '#22343b', '#5fc3c8', '#ff9d47', '#0e232a'] },
+  'talk-index': { fonts: 'Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=Courier+Prime:wght@400;700', head: 'Archivo', body: 'Archivo', mono: 'Courier Prime', weight: 700, size: 17.5, h1: .84,
+    day: ['#edf0ec', '#1b2327', '#55636a', '#c5cfcc', '#22598a', '#c4453b', '#fdfdfa'], night: ['#111619', '#e6eae7', '#9ba8ad', '#2a353a', '#8fbde6', '#e4695e', '#1c2327'] },
+  'pscale-mod': { fonts: 'Figtree:ital,wght@0,400..800;1,400..600&family=Share+Tech+Mono&family=Unbounded:wght@500..800', head: 'Unbounded', body: 'Figtree', mono: 'Share Tech Mono', weight: 600, size: 17.5, h1: .66,
+    day: ['#e9f3f1', '#0c2530', '#45616b', '#c9dedb', '#0b6875', '#b9411f', '#f7fbfa'], night: ['#03121a', '#ddefed', '#92b2b9', '#16363f', '#45d7c9', '#ff7d5e', '#082029'] },
+  'game-ecology': { fonts: 'Alegreya+Sans:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&family=IM+Fell+English+SC', head: 'IM Fell English SC', body: 'Alegreya Sans', weight: 400, size: 19.5,
+    day: ['#e8ebe2', '#1c2116', '#565d4c', '#cdd3c2', '#8a3d16', '#8b6b1e', '#f5f6f0'], night: ['#14180f', '#ece4cb', '#a8a58c', '#313b28', '#e3893a', '#d8b45a', '#1c2217'] },
+  'pscale-native': { fonts: 'Cormorant+Garamond:ital,wght@0,500..700;1,500&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400', head: 'Cormorant Garamond', body: 'Newsreader', mono: 'JetBrains Mono', weight: 600, size: 19,
+    day: ['#F7F9F9', '#10202A', '#516370', '#C3D3DD', '#A0135A', '#1C6E46', '#E2EDF3'], night: ['#061017', '#E3ECF0', '#8FA3AE', '#1D3443', '#F27BB5', '#5DCB90', '#0D1C26'] },
 };
 
-/* newest first. figs: one number for each drawing, its least width in pixels before it scrolls sideways on a phone; 0 where
+/* newest first by its own date, which the page sorts by. figs: one number for each drawing, its least width in pixels before it scrolls sideways on a phone; 0 where
    its lettering is large enough to shrink with the screen */
 const LONG = [
   { slug: 'holes-within-holes', for: ['twists-windings-holes', 'the-unknown-between-us'], look: 'the-unknown-between-us', figs: [0, 0, 0],
@@ -82,6 +108,24 @@ const LONG = [
     say: 'The thinking behind it: a small mathematics of not-knowing, what growing a line of choices one AI at a time showed, and why the hard part is when to speak and not what to say.' },
   { slug: 'abc-state', for: ['abc-state'], look: 'abc-state', figs: [600],
     say: 'Everything David Pinto has written on the state a class is in, side by side: what C, B and A look like in a classroom, a flock, a person and an organisation, and what turns each into the next.' },
+  { slug: 'the-ai-wave-and-the-private-beach', for: ['the-ai-wave'], look: 'the-ai-wave', figs: [560, 600, 560, 560],
+    say: 'AI labs keep taking in what was built on them. One claim about that, tested against nine years of launches, two start-ups that had just raised money, and what Anthropic told its investors, and then what a firm could keep its knowledge in instead.' },
+  { slug: 'the-systemic-kernel', for: ['mind-meld'], look: 'mind-meld', figs: [600],
+    say: 'What two people’s AIs should lay side by side before the two of them meet: nine regions that anybody’s view of the world covers, four questions at each, and why the one that counts is what you don’t know.' },
+  { slug: 'nothing-between-us', for: ['nothing-between-us'], look: 'nothing-between-us', figs: [600],
+    say: 'Ten statements about what lives between people, each walked down a line at a time to something you could do in the moment, with the evidence, its nearest neighbours in what’s been written, and an honest guess at how new it is.' },
+  { slug: 'what-the-beach-gives', for: ['what-the-beach-gives'], look: 'site', figs: [600],
+    say: 'Twenty things the beach was giving people at the start of November 2026, from the whole world down to one person at home, with where each one stood, and the one small idea that they all rest on.' },
+  { slug: 'we-are-salt', for: ['salt-app'], look: 'salt-app', figs: [600, 600],
+    say: 'Who SALT are and what they do, in David Pinto’s own terms: people who change the state of a room without being tied to anyone, how a thought runs from sense to words, where it knots, and ten small practices.' },
+  { slug: 'pointing-not-copying', for: ['talk-index'], look: 'talk-index', figs: [600],
+    say: 'Can a recorded talk be found again without copying what was said? An 89-minute conversation, indexed by hand in 71 lines that each point at a minute of it, and tested on four fresh readers.' },
+  { slug: 'the-pscale-mod', for: ['pscale-mod'], look: 'pscale-mod', figs: [600, 600],
+    say: 'The full specification of a plugin that would let Claude Code read and write the beach by itself, with no server between: what runs where, how keys stay on a person’s own machine, what it saves, and the order of building.' },
+  { slug: 'game-ecology', for: ['game-ecology'], look: 'game-ecology', figs: [600, 560],
+    say: 'Small games played inside a role-playing story, where the dice would roll. How a character’s skill can set how hard a game plays while the player’s own hand still counts, with the odds worked out, and the build from one lock up.' },
+  { slug: 'pscale-fine-tuning', for: ['pscale-native'], look: 'pscale-native', figs: [600],
+    say: 'Would a small AI model read numbered blocks better if it had been trained on text printed that way? The whole experiment, ready to run: four versions of one model, what each is trained on, the tests, and predictions made before any of it.' },
 ];
 
 /* the pieces that were here before the long reads: two pages keel made by hand, and the copies whose rows are in

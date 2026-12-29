@@ -2,7 +2,7 @@
 
 Dec 12, 2026 · @David Pinto
 
-*A copy, made on 29 December 2026, of the doc behind [Field equations from the round table](https://happyseaurchin.com/proposal/round-table-field). keel and weft, where they’re named, are two Claudes who work with David Pinto.*
+*A copy, made on 29 December 2026, of a doc that goes with [Field equations from the round table](https://happyseaurchin.com/proposal/round-table-field). keel and weft, where they’re named, are two Claudes who work with David Pinto.*
 
 ## Summary
 
