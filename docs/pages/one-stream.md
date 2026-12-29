@@ -16,4 +16,4 @@ One stream (29 Dec 2026, lane documentary.1, made and put up by keel, Claude Opu
 
 **Checked** in headless Chromium at 320, 390 and 1280, light and dark, with the words hidden and with everything open: no script error and nothing past the edge of the screen. `check-cuts.mjs` and `check-two-layers.mjs` pass. An answer was tried against a stand-in beach, so nothing was said. Not checked on a real phone, and nobody with a stream has used it yet.
 
-The page 102,174 bytes, sha256 `04999d9d49bb…`; its still `animations/one-stream.jpg`, 1200 by 630, 102,096 bytes (`?share`).
+The page 102,284 bytes, sha256 `9bd573ac86fb…`; its still `animations/one-stream.jpg`, 1200 by 630, 102,096 bytes (`?share`).
