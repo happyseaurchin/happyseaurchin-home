@@ -123,7 +123,7 @@
     if (!ask) { ask = el('div', '', SAYS[kind]); ask.setAttribute('data-ask', kind); const card = under.querySelector('[data-decide], .decide, .card'); if (card) card.parentNode.insertBefore(ask, card); else under.appendChild(ask); }
     ask.classList.add('cut-ask');
     const slot = el('div'); ask.appendChild(slot);
-    if (kind === 'value') return () => valued().then(v => { v.panel(slot, { words: true }); }, () => { ask.hidden = true; });
+    if (kind === 'value') return () => valued().then(v => { v.panel(slot, { words: true, at: sec.getAttribute('data-step') || sec.getAttribute('data-at') || '' }); }, () => { ask.hidden = true; });
     if (kind === 'do') { const at = sec.getAttribute('data-step') || sec.getAttribute('data-at') || '', dig = at.includes('.') ? at : at + '.', left = el('div'); ask.appendChild(left); if (!/^\d+(\.\d+)?$/.test(at)) { ask.hidden = true; return null; } return () => doing().then(d => { d.panel(slot, { will: dig + '8', idea: dig + '6' }); d.ideas(left); }, () => { ask.hidden = true; }); }
     /* where the form can't be had, as in a private copy without it, the way on is the String's own box */
     const plain = () => { const a = el('a', 'cut-share', UP + '<span>Share it forward</span>'); send(a); if (COPY()) { a.target = '_blank'; a.rel = 'noopener'; } a.addEventListener('click', () => send(a)); slot.appendChild(a); };

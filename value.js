@@ -14,8 +14,8 @@
  * replaces it, and WITHDRAWN takes it back. Said through the beach's voice, as every answer is, so a reader with no name
  * is given one and its key in the same tap.
  *
- * AT THE FIRST CUT IT TAKES A LINE AS WELL (panel(el, { words })): the number, a line if you like, and one button, said
- * together as '8 — and the line' in the same place. David, 29 December 2026, who had made the first cut on /breaking-bread
+ * AT THE FIRST CUT IT TAKES A LINE AS WELL (panel(el, { words, at })): the number, a line if you like, and one button, said
+ * together as '8 at 1.1 — and the line' in the same place, 1.1 being the cut's own address: everybody there has read the same. David, 29 December 2026, who had made the first cut on /breaking-bread
  * and been handed his phone's share sheet: 'shouldn't it be on the beach?!?! … It is just part of the proposal on the beach,
  * in my mirror … And I can see other people's responses and evaluations once I give mine. And perhaps a note back to whoever
  * shared it that's tracked, as a kind of sign of thank you. This is the operational version of the first cut, for any
@@ -29,7 +29,7 @@
  * number leans on anybody else's. Nothing is read until the row is on the screen. It moves no money: what things are worth
  * in the weightings is still read from the values people give one another over couplets (function:couplet 4.3).
  *
- * window.siteValue: AT · numberOf(text) · wordsOf(text) · mine() · panel(el, { bare, words }) · came() · toggle(button) ·
+ * window.siteValue: AT · numberOf(text) · wordsOf(text) · mine() · panel(el, { bare, words, at }) · came() · toggle(button) ·
  * close() · kit, what pass-on.js and doing.js stand on. words is true, or the page's own: { ask, hint, go }, and { who: false } where the
  * page says for itself who passed it on; came() resolves to whoever that was, { at, who, why, hands }, hands being everybody
  * it came through, whoever began it first, or null. It fires 'site:value'
@@ -62,9 +62,9 @@
     var n = +m[1] + (m[2] ? +m[2] / 10 : 0);
     return n <= 10 ? n : null;
   }
-  /* the line that goes on after the number: '8 — and why' */
+  /* the line that goes on after the number: '8 — and why', or '8 at 1.1 — and why' where it was given at a cut */
   function wordsOf(t) {
-    var m = /^\s*\d{1,2}(?:[.,]\d)?(?:\s*(?:\/|out of)\s*10)?\s*[—–:,.-]+\s*([\s\S]+)$/.exec(String(t == null ? '' : t));
+    var m = /^\s*\d{1,2}(?:[.,]\d)?(?:\s*(?:\/|out of)\s*10)?(?:\s+at\s+\d(?:\.\d+)?)?\s*[—–:,.-]+\s*([\s\S]+)$/.exec(String(t == null ? '' : t));
     return m ? m[1].trim() : '';
   }
   function lineAt(b) {
@@ -210,7 +210,10 @@
     return c === 'lock_required' || c === 'handle_bound' || (r && r.status === 403) ? 'That name’s words are kept under another key. If it’s yours, try again with the key you used before.' : 'Not given: ' + ((r && r.error) || 'the beach did not answer') + '.';
   }
   /* said into the reader's own mirror; a reader with no name yet comes in by the one on the form */
-  function give(n, name, words) {
+  function give(n, name, words, at) {
+    /* where on the page it was given, if that was at a cut: everybody there has read the same, so those numbers can stand side by
+       side, and one from the corner could be about any of it. A number changed from the corner is the corner's (29 December 2026) */
+    var place = /^\d(\.\d+)?$/.test(at || '') ? ' at ' + at : '';
     if (S.busy) return Promise.resolve();
     if (local()) { S.trying = null; S.mine = n; S.line = n === null ? null : words === undefined ? S.line || '' : words; S.msg = ''; paint(); return Promise.resolve({ ok: true, name: '' }); }
     var who = me() || name || '', f = fam(), fresh = !me() && !buttonShown();
@@ -224,7 +227,7 @@
           if (!takes(own)) return { ok: false, code: 'taken' };
           /* a new number said from the corner keeps the line that went with the old one */
           if (words === undefined) words = own ? wordsOf(lineAt(own)) : '';
-          return v.say({ field: f, at: AT, text: n === null ? 'WITHDRAWN' : n + (words ? ' — ' + words : ''), name: as || undefined });
+          return v.say({ field: f, at: AT, text: n === null ? 'WITHDRAWN' : n + place + (words ? ' — ' + words : ''), name: as || undefined });
         }).then(function (s) {
           if (s && s.ok) { var k = v.made ? v.made({ field: f, name: s.name || r.name || who }) : null; if (k && k.key) S.key = k; }
           return s;
@@ -319,7 +322,7 @@
 
   function panel(el, opts) {
     opts = opts || {};
-    if (opts.words) return cutForm(el, opts.words);
+    if (opts.words) return cutForm(el, opts.words, opts.at);
     if (el.__sv) return el.__sv;
     style();
     var box = document.createElement('div'), row = '', i;
@@ -444,7 +447,7 @@
     read(); paint();
     try { window.dispatchEvent(new CustomEvent('site:who')); } catch (e) { /* the page's other asking hears of it next time */ }
   }
-  function cutForm(el, o) {
+  function cutForm(el, o, at) {
     if (el.__sf) return el.__sf;
     o = o && typeof o === 'object' ? o : {};
     style();
@@ -478,7 +481,7 @@
       if (F.pick === null) { F.msg = 'Give it a number as well, from 0 to 10.'; near(); paint(); return F.bs[5].focus({ preventScroll: true }); }
       if (nameless() && !name) { F.msg = 'Give a name for it to go under.'; near(); paint(); return F.name.focus(); }
       ta.blur(); F.name.blur();
-      give(F.pick, name, words).then(function (r) {
+      give(F.pick, name, words, at).then(function (r) {
         if (!r || !r.ok) return;
         F.edit = false; F.done(); paint();
         box.querySelector('.sv-out').focus({ preventScroll: true });
