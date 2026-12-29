@@ -98,6 +98,27 @@ const DOCS = [
       '--display:"Bricolage Grotesque",system-ui,sans-serif;--body:"Newsreader","Iowan Old Style",Georgia,serif;--size:19px',
     dark: '--page:#081517;--ink:#e2ebe7;--ink-soft:#98aeaa;--rule:#1d3436;--link:#7cc7bb;--accent:#e3b062;--card:#0e2022',
   },
+  {
+    slug: 'holes-within-holes',
+    title: 'Holes within holes',
+    doc: 'https://claude.ai/artifact/3TiSvKq5TiKMd2PWEyBu7x',
+    copied: '29 December 2026',
+    // the one copy that isn't the export whole: a few lines about people, and about notes David hasn't published, are left
+    // out of the .md, so take them out again if the doc is ever exported afresh
+    living: 'A few lines about people, and about notes that David hasn\u2019t published, are left out of it. The living doc is kept in Claude for those it is shared with',
+    description: 'Keeping several things going at once has a shape, and genus, the number of holes, may be the way to measure it: what David Pinto said on 27 December 2026, what was known already, one message counted, the beach\u2019s levels, the twelve M\u00f6bius twists sorted, and how to test it.',
+    embed: (caption) => '<p class="note">' + (/solenoid/.test(caption)
+      ? 'The doc draws the first three stages of a solenoid here: one ring, then one that goes round three times inside it, then nine. A winding can be walked round on <a href="/twists-windings-holes">Twists, windings and holes</a>.'
+      : /score/.test(caption) ? 'The doc lays the message out here as a score, 13 threads by 31 stretches. The same score can be shuffled on <a href="/twists-windings-holes">Twists, windings and holes</a>.'
+        : 'The doc has a chart here of all 622 samples. His returns stand out at about 40 seconds.') + '</p>',
+    home: '<a href="/read">Everything to read</a> \u00b7 <a href="/twists-windings-holes">Twists, windings and holes</a> \u00b7 ' +
+      '<a href="/the-unknown-between-us">The unknown between us</a>',
+    // The unknown between us's print: black on white paper, its teal and rose, Londrina cut fine and Cabin to read
+    fonts: 'family=Cabin:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:wght@400;500&family=Londrina+Solid:wght@400',
+    light: '--page:#ffffff;--ink:#121314;--ink-soft:#54595b;--rule:#d3d8d9;--link:#08757a;--accent:#f0436f;--card:#f1f3f3;' +
+      '--display:"Londrina Solid","Trebuchet MS",sans-serif;--body:"Cabin","Gill Sans","Segoe UI",system-ui,sans-serif;--size:18.5px',
+    dark: '--page:#101213;--ink:#f1f3f2;--ink-soft:#a9b1b2;--rule:#33393b;--link:#5fd0d3;--accent:#ff8fab;--card:#191c1d',
+  },
 ];
 
 const esc = (s) =>
