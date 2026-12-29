@@ -30,7 +30,7 @@
  * in the weightings is still read from the values people give one another over couplets (function:couplet 4.3).
  *
  * window.siteValue: AT · numberOf(text) · wordsOf(text) · mine() · panel(el, { bare, words }) · came() · toggle(button) ·
- * close() · kit, what pass-on.js stands on. words is true, or the page's own: { ask, hint, go }, and { who: false } where the
+ * close() · kit, what pass-on.js and doing.js stand on. words is true, or the page's own: { ask, hint, go }, and { who: false } where the
  * page says for itself who passed it on; came() resolves to whoever that was, { at, who, why }, or null. It fires 'site:value'
  * on window, { family, value }, whenever this reader's number changes, which is how the button comes to say '7/10'. */
 (function () {
@@ -136,13 +136,20 @@
     for (var i = 0; i < ks.length; i++) { var s = shared(lineOf(all[ks[i]], at)); if (s) { s.at = at; s.who = ks[i]; return s; } }
     return null;
   }
-  /* a share of this very page, or of a card that is one, a few deep: a number that leads anywhere else says nothing here */
-  function leads(all, u, deep) {
-    var p = pathOf(u), f = fam(), canon = document.querySelector('link[rel="canonical"]'), c, s;
-    if (!p) return false;
-    if (p === '/' + f || p === '/proposal/' + f || p === pathOf(location.pathname) || (canon && p === pathOf(canon.href))) return true;
-    c = /^\/string\/(\d{10}\.\d{1,4})$/.exec(p); s = c && deep < 4 ? shareAt(all, c[1]) : null;
-    return !!s && leads(all, s.url, deep + 1);
+  /* whether a share is of this very page, or of a card that is one, however many hands back: true, false where it goes
+     somewhere else, and null where the line has been broken by a card that was taken back, so nobody can say */
+  function leads(all, u) {
+    var f = fam(), canon = document.querySelector('link[rel="canonical"]'), seen = {}, p, c, s;
+    for (;;) {
+      p = pathOf(u);
+      if (!p) return false;
+      if (p === '/' + f || p === '/proposal/' + f || p === pathOf(location.pathname) || (canon && p === pathOf(canon.href))) return true;
+      c = /^\/string\/(\d{10}\.\d{1,4})$/.exec(p);
+      if (!c || seen[c[1]]) return false;
+      seen[c[1]] = 1; s = shareAt(all, c[1]);
+      if (!s) return null;
+      u = s.url;
+    }
   }
   function came() {
     if (S.coming) return S.coming;
@@ -150,7 +157,7 @@
     if (!at || local()) return S.coming = Promise.resolve(null);
     return S.coming = json('/api/mirrors?family=string').then(function (d) {
       var all = (d && d.mirrors) || {}, s = shareAt(all, at);
-      S.came = s && leads(all, s.url, 0) ? s : null;
+      S.came = s && leads(all, s.url) !== false ? s : null;
       var was = S.came && me() ? lineOf(all[me()], at).trim() : '';
       if (was && owed() && !S.thanks && !/^WITHDRAWN\b/i.test(was)) S.thanks = was.indexOf(TY) === 0 ? 'sent' : 'there';
       paint();
@@ -220,6 +227,32 @@
       mineIs(n, as);
       return { ok: true, name: as };
     }, function (e) { S.bad = true; S.msg = 'Couldn’t reach the beach: ' + (e && e.message ? e.message : e) + '.'; }).then(function (r) { S.busy = false; paint(); return r; });
+  }
+
+  /* one line said into a mirror of this reader's own, for the page's other askings: somebody with no name here comes in by the
+     one on the form, and the key made for it is handed back once. what(name) gives { at, text }, or the refusal to pass on */
+  function land(field, name, what, opens) {
+    var who = me() || name || '', fresh = nameless();
+    return voice().then(function (v) {
+      return (fresh && v.enter ? v.enter({ field: field, name: who, intro: opens ? opens(who) : undefined }) : Promise.resolve({ ok: true, name: who })).then(function (r) {
+        if (!r || !r.ok) return r;
+        var as = r.name || who || '';
+        return Promise.resolve(what(as)).then(function (w) {
+          if (!w || !w.text) return w;
+          return v.say({ field: field, at: w.at, text: w.text, name: as || undefined, intro: as && opens ? opens(as) : undefined }).then(function (s) {
+            if (!s || !s.ok) return s;
+            var nm = clean(s.name || as), k = v.made ? v.made({ field: field, name: nm }) : null;
+            return { ok: true, name: nm, at: w.at, key: k && k.key ? k : null };
+          });
+        });
+      });
+    });
+  }
+  /* the same refusals, in the same words, wherever something wasn't said */
+  function refused(r, what) {
+    var c = r && r.code;
+    if (r && r.quiet) return '';
+    return c === 'lock_required' || c === 'handle_bound' || (r && r.status === 403) ? 'That name’s words are kept under another key. If it’s yours, try again with the key you used before.' : what + ': ' + ((r && r.error) || 'the beach did not answer') + '.';
   }
 
   /* ── the row ── */
@@ -525,8 +558,8 @@
   window.addEventListener('storage', function (e) { if (e.key === WHO || e.key === 'site:value:' + fam()) { S.mine = null; read(); } });
 
   window.siteValue = { AT: AT, numberOf: numberOf, wordsOf: wordsOf, mine: mine, panel: panel, slots: slots, read: read, toggle: toggle, close: close, came: came,
-    /* what the page's other asking stands on (pass-on.js): whose hands it's in, the beach's voice, and this row's own look */
-    kit: { who: me, sign: function (n) { n = clean(n); if (n && n !== me()) { put(WHO, n); S.mine = null; S.given = 0; read(); } }, clean: clean, low: low, fam: fam, local: local, nameless: nameless, begin: begin, goes: goes, forget: forget, voice: voice, why: why, json: json, esc: esc, fill: fill, draft: draft, style: style, ground: ground, reground: ground2,
+    /* what the page's other askings stand on (pass-on.js, doing.js): whose hands it's in, the beach's voice, and this row's own look */
+    kit: { who: me, sign: function (n) { n = clean(n); if (n && n !== me()) { put(WHO, n); S.mine = null; S.given = 0; read(); } }, clean: clean, low: low, fam: fam, local: local, nameless: nameless, begin: begin, goes: goes, forget: forget, voice: voice, land: land, refused: refused, json: json, esc: esc, fill: fill, draft: draft, style: style, ground: ground, reground: ground2,
       button: buttonShown, at: lineOf, shared: shared, leads: leads, intro: intro, SITE: SITE, BEACH: BEACH } };
   via();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', slots); else slots();

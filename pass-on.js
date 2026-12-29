@@ -10,6 +10,10 @@
  * won't open, there are WhatsApp and a copy. The box is never empty: it starts with a line of the page's, to send as it is
  * or to write over.
  *
+ * WHOEVER CAME BY A LINK PASSES ON THE CARD THEY CAME BY, 'SHARE happyseaurchin.com/string/<its address> — the line', so that a
+ * line of people can be followed from hand to hand, thanked or not (documentary.1's catch, for David's third person: the one
+ * who doesn't know whoever made it). Whoever came by nobody's begins a line with the page itself.
+ *
  * THE LINK CARRIES THE SHARE'S OWN ADDRESS and nobody's name (?via=, function:string 5.4). Whoever opens it and says theirs
  * at the first cut thanks the one who sent it, at that address (value.js), and what has come back stands here, under what was
  * shared. A share made before, on the String or on another device, is found again, so the same link can go to somebody else.
@@ -31,9 +35,9 @@
   var M = { at: '', line: '', sent: false, busy: false, msg: '', bad: false, key: null, back: null };
 
   var CSS =
-    '.sv .sp-ways{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:12px}.sv .sp-ways button.sv-go{margin:0}' +
-    '.sv .sp-ways a.sp-w,.sv .sp-ways button.sp-w{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:48px;margin:0;padding:10px 20px;border:1.5px solid currentColor;border-radius:999px;background:none;box-shadow:none;color:inherit;font:inherit;font-weight:700;font-size:max(16px,1em);line-height:1.2;letter-spacing:normal;text-transform:none;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}' +
-    '.sv .sp-ways .sp-w:focus-visible{outline:2px solid currentColor;outline-offset:3px}.sv .sp-line{overflow-wrap:anywhere}.sv .sp-line:focus{outline:none}.sv .sp-line b{font-weight:700}.sv.sp .sv-in>.sv-lb:first-child{margin-top:0}.sv .sp-back{margin-top:14px}.sv .sp-back a{color:inherit;text-underline-offset:3px}.sv .sp-plain{margin-top:10px}.sv .sp-plain button.sv-lk{min-height:34px}';
+    '.sv .svp-ways{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:12px}.sv .svp-ways button.sv-go{margin:0}' +
+    '.sv .svp-ways a.svp-w,.sv .svp-ways button.svp-w{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:48px;margin:0;padding:10px 20px;border:1.5px solid currentColor;border-radius:999px;background:none;box-shadow:none;color:inherit;font:inherit;font-weight:700;font-size:max(16px,1em);line-height:1.2;letter-spacing:normal;text-transform:none;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}' +
+    '.sv .svp-ways .svp-w:focus-visible{outline:2px solid currentColor;outline-offset:3px}.sv .svp-line{overflow-wrap:anywhere}.sv .svp-line:focus{outline:none}.sv .svp-line b{font-weight:700}.sv.svp .sv-in>.sv-lb:first-child{margin-top:0}.sv .svp-back{margin-top:14px}.sv .svp-back a{color:inherit;text-underline-offset:3px}.sv .svp-plain{margin-top:10px}.sv .svp-plain button.sv-lk{min-height:34px}';
   function style() {
     K.style();
     if (styled) return;
@@ -81,7 +85,7 @@
     looked = who;
     Promise.all([K.json(K.BEACH + '?block=' + encodeURIComponent('string:' + who)), K.json('/api/mirrors?family=string')]).then(function (r) {
       if (M.busy || who !== K.who()) return;
-      var all = (r[1] && r[1].mirrors) || {}, L = r[0] ? walk(r[0], '', []).filter(function (s) { return K.leads(all, s.url, 0); }).sort(function (a, b) { return b.at.localeCompare(a.at); }) : [];
+      var all = (r[1] && r[1].mirrors) || {}, L = r[0] ? walk(r[0], '', []).filter(function (s) { return K.leads(all, s.url) === true; }).sort(function (a, b) { return b.at.localeCompare(a.at); }) : [];
       if (!M.at && L.length) { M.at = L[0].at; M.line = L[0].why; M.sent = true; ALL.forEach(done); }
       if (M.at) M.back = Object.keys(all).filter(function (k) { return K.low(k) !== K.low(who); }).map(function (k) { return { who: k, t: K.at(all[k], M.at).trim() }; }).filter(function (x) { return x.t && !/^(WITHDRAWN\b|SHARE\s)/i.test(x.t); });
       paint();
@@ -118,31 +122,19 @@
   }
 
   /* ── on the beach ── */
-  function why(r) {
-    var c = r && r.code;
-    if (r && r.quiet) return '';
-    return c === 'lock_required' || c === 'handle_bound' || (r && r.status === 403) ? 'That name’s words are kept under another key. If it’s yours, try again with the key you used before.' : 'Not shared: ' + ((r && r.error) || 'the beach did not answer') + '.';
-  }
   function land(F, name) {
-    var who = K.who() || name || '', fresh = K.nameless(), line = typed(F), url = page(F);
+    var line = typed(F);
     M.busy = true; M.bad = false; M.msg = 'Putting your line on the beach…'; paint();
-    return K.voice().then(function (v) {
-      return (fresh && v.enter ? v.enter({ field: 'string', name: who, intro: K.intro(who) }) : Promise.resolve({ ok: true, name: who })).then(function (r) {
-        if (!r || !r.ok) return r;
-        var as = r.name || who || '';
-        return second(as, 0).then(function (at) {
-          if (!at) return { ok: false, error: 'the beach is busy just now' };
-          return v.say({ field: 'string', at: at, text: 'SHARE ' + url + ' — ' + line, name: as || undefined, intro: as ? K.intro(as) : undefined }).then(function (w) {
-            if (!w || !w.ok) return w;
-            var k = v.made ? v.made({ field: 'string', name: w.name || as }) : null;
-            if (k && k.key) M.key = k;
-            M.at = at; M.line = line; M.sent = false; M.back = []; looked = K.clean(w.name || as); M.msg = '';
-            return { ok: true, name: looked };
-          });
-        });
+    return K.land('string', name, function (as) {
+      return Promise.all([second(as, 0), window.siteValue.came()]).then(function (r) {
+        /* somebody who came by a card passes that card on, as the String's own Pass on does, so a line of people can be followed
+           from hand to hand; somebody who came by nobody's, or by their own, begins one with the page */
+        var c = r[1], what = c && K.low(c.who) !== K.low(as) ? K.SITE + '/string/' + c.at : page(F);
+        return r[0] ? { at: r[0], text: 'SHARE ' + what + ' — ' + line } : { ok: false, error: 'the beach is busy just now' };
       });
-    }).then(function (r) {
-      if (!r || !r.ok) { M.bad = true; M.msg = why(r); }
+    }, K.intro).then(function (r) {
+      if (!r || !r.ok) { M.bad = true; M.msg = K.refused(r, 'Not shared'); return r; }
+      M.at = r.at; M.line = line; M.sent = false; M.back = []; M.msg = ''; looked = r.name; if (r.key) M.key = r.key;
       return r;
     }, function (e) { M.bad = true; M.msg = 'Couldn’t reach the beach: ' + (e && e.message ? e.message : e) + '.'; }).then(function (r) {
       M.busy = false;
@@ -155,7 +147,7 @@
     if (!M.at || M.busy) return;
     M.busy = true; M.bad = false; M.msg = 'Taking it back…'; paint();
     K.voice().then(function (v) { return v.say({ field: 'string', at: M.at, text: 'WITHDRAWN', name: K.who() || undefined }); }).then(function (r) {
-      if (r && r.ok) { M.at = ''; M.line = ''; M.back = null; M.msg = 'Taken back.'; } else { M.bad = true; M.msg = why(r); }
+      if (r && r.ok) { M.at = ''; M.line = ''; M.back = null; M.msg = 'Taken back.'; } else { M.bad = true; M.msg = K.refused(r, 'Not taken back'); }
     }, function (e) { M.bad = true; M.msg = 'Couldn’t reach the beach: ' + (e && e.message ? e.message : e) + '.'; }).then(function () { M.busy = false; paint(); });
   }
 
@@ -164,14 +156,14 @@
     if (el.__sp) return el.__sp;
     style();
     var box = document.createElement('div'), F;
-    box.className = 'sv sv-f sp';
+    box.className = 'sv sv-f svp';
     box.innerHTML = '<div class="sv-in"><label class="sv-lb"><span></span><textarea rows="2" maxlength="600"></textarea></label>' +
       '<label class="sv-lb sv-nm" hidden><span>Your name here</span><input maxlength="32" autocomplete="username" spellcheck="false" autocapitalize="off"></label>' +
-      '<button type="button" class="sv-go" data-do="pass"><span></span></button><p class="sv-as"></p><p class="sp-plain"><button type="button" class="sv-lk" data-do="plain"></button></p></div>' +
-      '<p class="sv-out sp-line" tabindex="-1" hidden></p>' +
-      '<p class="sp-ways" hidden><button type="button" class="sv-go" data-do="send"><span>Send it</span></button><a class="sp-w" data-do="wa" target="_blank" rel="noopener" href="#"><span>WhatsApp</span></a><button type="button" class="sp-w" data-do="copy"><span>Copy it</span></button></p>' +
+      '<button type="button" class="sv-go" data-do="pass"><span></span></button><p class="sv-as"></p><p class="svp-plain"><button type="button" class="sv-lk" data-do="plain"></button></p></div>' +
+      '<p class="sv-out svp-line" tabindex="-1" hidden></p>' +
+      '<p class="svp-ways" hidden><button type="button" class="sv-go" data-do="send"><span>Send it</span></button><a class="svp-w" data-do="wa" target="_blank" rel="noopener" href="#"><span>WhatsApp</span></a><button type="button" class="svp-w" data-do="copy"><span>Copy it</span></button></p>' +
       '<p class="sv-say" role="status"></p>' +
-      '<div class="sp-more" hidden><p class="sp-back"></p><ul class="sv-all"></ul><p class="sv-un"><button type="button" class="sv-lk" data-do="again">Write to somebody else</button><button type="button" class="sv-lk" data-do="back">Take it back</button></p></div>' +
+      '<div class="svp-more" hidden><p class="svp-back"></p><ul class="sv-all"></ul><p class="sv-un"><button type="button" class="sv-lk" data-do="again">Write to somebody else</button><button type="button" class="sv-lk" data-do="back">Take it back</button></p></div>' +
       '<p class="sv-key" hidden></p>';
     el.appendChild(box);
     F = el.__sp = { box: box, el: el, o: o || {}, near: false, msg: '', bad: false, ta: box.querySelector('textarea'), name: box.querySelector('.sv-nm input') };
@@ -227,18 +219,18 @@
     ALL.forEach(function (F) {
       var q = function (c) { return F.box.querySelector(c); }, out = !!M.at, own = K.local(), who = K.who();
       F.box.classList.toggle('busy', M.busy);
-      q('.sv-in').hidden = out; q('.sv-out').hidden = q('.sp-more').hidden = !out; q('.sp-ways').hidden = !out && !own;
+      q('.sv-in').hidden = out; q('.sv-out').hidden = q('.svp-more').hidden = !out; q('.svp-ways').hidden = !out && !own;
       if (K.nameless() && !F.near) K.begin(F);
       K.fill(q('.sv-lb>span'), K.esc(F.o.ask || 'Your line to them'));
       q('.sv-nm').hidden = !K.nameless();
       K.fill(q('[data-do="pass"]'), '<span>' + K.esc(F.o.go || 'Share it') + '</span>');
-      q('[data-do="pass"]').hidden = q('.sp-plain').hidden = own; q('[data-do="send"]').hidden = !CAN;
+      q('[data-do="pass"]').hidden = q('.svp-plain').hidden = own; q('[data-do="send"]').hidden = !CAN;
       K.fill(q('.sv-in .sv-as'), K.goes(F, '', own ? 'The link goes to the page itself.' : 'Then you choose who to send it to.'));
       q('[data-do="plain"]').textContent = CAN ? 'Send it without leaving your line here' : 'Copy it without leaving your line here';
       if (out) {
-        K.fill(q('.sp-line'), '<b>It’s there, under ' + K.esc(who || 'your name') + '.</b> “' + K.esc(M.line || start(F)) + '”' + (M.sent ? '' : ' Now send it to them.'));
+        K.fill(q('.svp-line'), '<b>It’s there, under ' + K.esc(who || 'your name') + '.</b> “' + K.esc(M.line || start(F)) + '”' + (M.sent ? '' : ' Now send it to them.'));
         var n = (M.back || []).length, a = '<a href="' + K.SITE + '/string/' + M.at + '" target="_blank" rel="noopener">';
-        K.fill(q('.sp-back'), n ? (n === 1 ? 'One person has' : n + ' people have') + ' ' + a + 'answered it</a>:' : 'When somebody thanks you, you’ll find it here, ' + a + 'under your line</a>.');
+        K.fill(q('.svp-back'), n ? (n === 1 ? 'One person has' : n + ' people have') + ' ' + a + 'answered it</a>:' : 'When somebody thanks you, you’ll find it here, ' + a + 'under your line</a>.');
         K.fill(q('.sv-all'), answers()); q('.sv-all').hidden = !n;
       }
       F.aim();
