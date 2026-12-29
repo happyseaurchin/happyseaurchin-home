@@ -50,7 +50,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const file = (p) => { for (const t of [p, p + '.html', join(p, 'index.html')]) { const f = join(ROOT, t); if (f.startsWith(ROOT) && existsSync(f) && statSync(f).isFile()) return f; } return null; };
 const server = http.createServer((req, res) => {
   const p = decodeURIComponent(req.url.split('?')[0]).replace(/\/+$/, '') || '/';
-  let f = file(p); if (!f) { const r = REWRITES.find((x) => x.re.test(p)); if (r) f = file(r.to); }
+  let f = file(p) || (/^\/proposal\//.test(p) ? file('/proposal') : null); if (!f) { const r = REWRITES.find((x) => x.re.test(p)); if (r) f = file(r.to); }
   if (!f) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('not found'); return; }
   res.writeHead(200, { 'Content-Type': TYPES[extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); res.end(readFileSync(f));
 });
@@ -124,8 +124,8 @@ for (const path of pages) for (const view of VIEWS.filter((v) => !ONLY || v.name
     if (kind === 'share') { const box = await cut.$('.svp textarea'); if (!box || (await box.inputValue()).trim().length < 8) probs.push(n + ' has no line ready to send'); if (!(await cut.$('.svp [data-do="pass"]'))) probs.push(n + ' has no button to share it with'); }
     const words = []; for (const b of await cut.$$('.cut-in button')) if (await b.evaluate((e) => (/^(yes|questioning|unfounded|too far|not yet|go|change)$/i.test(e.innerText.trim()) || e.hasAttribute('aria-pressed')) && e.getClientRects().length > 0 && !e.closest('.sv'))) words.push(b);
     if (words.length < 2 && await cut.$('.cut-in :is(.card,.decide,[data-decide])')) probs.push(n + ' holds no question to answer');
-    /* one box to a cut: the asking's (function:proposal 2.1) */
-    if (kind) { const boxes = await cut.$$eval('.cut-in textarea:not([readonly])', (l) => l.filter((e) => e.getClientRects().length > 0 && !e.closest('[data-meta]')).length); if (boxes !== 1) probs.push(n + ' has ' + boxes + ' boxes to type in'); }
+    /* one box to a cut: the asking's (function:proposal 2.1). The pages cut before 29 December's evening have a card of their own that takes a line too */
+    if (kind && !(await cut.$('.cut-in :is(.card,.decide,[data-decide])'))) { const boxes = await cut.$$eval('.cut-in textarea:not([readonly])', (l) => l.filter((e) => e.getClientRects().length > 0 && !e.closest('[data-meta]')).length); if (boxes !== 1) probs.push(n + ' has ' + boxes + ' boxes to type in'); }
     const was = []; for (const b of words) { await b.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await b.click({ timeout: 4000 }).catch(() => b.evaluate((e) => e.click())); await page.waitForTimeout(120); was.push(await cut.evaluate((c) => c.querySelector('.cut-in').innerText.replace(/\s+/g, ' ').length)); if ((await b.getAttribute('aria-pressed')) !== 'true') probs.push(n + ': ' + (await b.innerText()) + ' does not say it is pressed'); }
     if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) probs.push(n + ' pushes the page sideways');
     if (SHOTS) { await at(page, cut, 60); await page.screenshot({ path: join(SHOTS, path.replace(/\W/g, '') + '-' + view.name + '-' + (i + 1) + '.png') }); }

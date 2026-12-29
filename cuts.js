@@ -47,7 +47,7 @@
  * added to a page that only wrote two (David, 29 December 2026: 'so that new proposals can include them automatically'). The
  * first asks for a value and the second for a share, where the turn's 6 stands; the third asks what they'll do. A turn that
  * asks something else says so after its address: '1.111 do', or 'none'. A question at its 8 takes a tap and no words, since a
- * cut has one box and that's the asking's (a card in the page's own words has its box put away for the same reason). A 2 that opens BEFORE YOU CUT stands above the line, and the 7 opens once it's done. data-cuts="own" on <html> leaves them all to the page. The plain page of any
+ * cut has one box and that's the asking's. A 2 that opens BEFORE YOU CUT stands above the line, and the 7 opens once it's done. data-cuts="own" on <html> leaves them all to the page. The plain page of any
  * proposal draws its own, from the same words (proposal.html).
  *
  * ONCE SHUT, the line says what the reader did there: 'You gave it 8.'
@@ -100,8 +100,6 @@
 .cut.laid .cut-words>details{border-top:1.5px solid color-mix(in srgb,currentColor 34%,transparent)}.cut.laid .cut-words>details>summary{padding:11px 0;cursor:pointer;font-weight:650}
 .cut .cut-taps{display:flex;flex-wrap:wrap;gap:8px;margin:0}.cut .cut-taps button{box-sizing:border-box;min-height:46px;margin:0;padding:9px 18px;border:1.5px solid currentColor;border-radius:999px;background:none;color:inherit;font:inherit;font-weight:700;font-size:max(16px,1em);line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .cut .cut-taps button[aria-pressed="true"]{background:currentColor}.cut .cut-taps button[aria-pressed="true"]>*{color:var(--sv-ground,#fff)}.cut .cut-taps button:focus-visible{outline:2px solid currentColor;outline-offset:3px}.cut [data-decide]{margin:4px 0 20px}
-/* one box to a cut, and it's the asking's: the question below it is answered with a tap (function:proposal 2.1; ways:proposal 1.113) */
-.cut .cut-in:has([data-ask]) :is(.card,.decide,[data-decide]) :is(textarea,.dictate){display:none!important}
 .cut button.cut-shut{display:inline-block;margin:14px 0 0;padding:8px 0;min-height:44px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @media (min-width:900px){.cut .cut-q>:first-child{font-size:19px}.cut .cut-in{padding-top:14px;padding-bottom:40px}}
 @media (prefers-reduced-motion:reduce){.cut *{transition:none!important}}`;
