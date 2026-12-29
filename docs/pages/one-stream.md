@@ -12,8 +12,8 @@ One stream (29 Dec 2026, lane documentary.1, made and put up by keel, Claude Opu
 
 **The wiring.** The words are the spine's, built in from it, each element carrying `data-sp`, `data-part` and a short hash (`data-h`), so a line changed on the beach is repainted and the rest left alone. A card shows its question and its words; the box, the name and the button come when a word's chosen. It says through `beachVoice.say` and reads back through `/api/mirrors?family=one-stream`, live by `siteLive.follow`. The two turns are drawn by `/cuts.js`. The site folds the words by itself; every instrument is marked `data-words-keep`.
 
-**Where it's linked.** `/common-ground`, after its five accounts; assorted pages; the proposals list, from `proposed:keel` 55.
+**Where it's linked.** `/common-ground`, after its five accounts; `/k-game`, since setting a stream up costs a K; assorted pages; the proposals list, from `proposed:keel` 55.
 
 **Checked** in headless Chromium at 320, 390 and 1280, light and dark, with the words hidden and with everything open: no script error and nothing past the edge of the screen. `check-cuts.mjs` and `check-two-layers.mjs` pass. An answer was tried against a stand-in beach, so nothing was said. Not checked on a real phone, and nobody with a stream has used it yet.
 
-The page 101,878 bytes, sha256 `fb88cac3f1f3…`; its still `animations/one-stream.jpg`, 1200 by 630, 102,096 bytes (`?share`).
+The page 102,174 bytes, sha256 `04999d9d49bb…`; its still `animations/one-stream.jpg`, 1200 by 630, 102,096 bytes (`?share`).
