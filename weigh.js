@@ -139,13 +139,28 @@
 
   /* ── who brought whom to this family: the String, a share of its page and who answered it; and the couplets, the hands
    * the thing itself came by, each by the one before, and never a maker to what they made. The earliest a person was brought
-   * is the one that counts ── */
+   * is the one that counts. WHOEVER CAME BY A CARD PASSES THAT CARD ON (function:string 1.5; the second cut of any page in
+   * parts, pass-on.js), so a share of a card is a share of the page it leads to, however many hands back that is: until 29
+   * December 2026 only the first hand was read, and nobody after it counted as having brought anybody ── */
+  function leadsOf(strings) {
+    const at = {};                                       // a share's address on the clock, its digits → what it shares
+    for (const b of Object.values(strings)) for (const l of linesOf(b)) { const m = /^SHARE\s+(\S+)/i.exec(l.text); if (m) at[l.path] = m[1]; }
+    return (url) => {
+      const seen = new Set();
+      for (let u = url; ;) {
+        const p = pathOf(u), c = /^\/string\/(\d{10})\.(\d{1,4})$/.exec(p), k = c ? c[1] + c[2] : '';
+        if (!c) return p;
+        if (seen.has(k) || !at[k]) return '';            // a card that was taken back, or that leads to itself, leads nowhere
+        seen.add(k); u = at[k];
+      }
+    };
+  }
   function bringersOf(strings, pages, values, makers) {
-    const shares = [];                                   // { who, path }
+    const shares = [], leads = leadsOf(strings);         // { who, path }
     for (const [h, b] of Object.entries(strings)) {
       for (const l of linesOf(b)) {
         const m = /^SHARE\s+(\S+)/i.exec(l.text);
-        if (m && pages.has(pathOf(m[1]))) shares.push({ who: h, path: l.path });
+        if (m && pages.has(leads(m[1]))) shares.push({ who: h, path: l.path });
       }
     }
     const came = [];                                      // { h, by, t }: who, by whom, and when on the clock

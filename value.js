@@ -521,7 +521,7 @@
     fill(q('.sv-lb>span'), esc(F.o.ask || 'Add a line, if you like'));
     q('.sv-nm').hidden = !(F.near && nameless());
     fill(q('.sv-go'), '<span>' + esc(F.o.go || 'Say it') + '</span>');
-    fill(q('.sv-in>.sv-as'), goes(F, c ? ', and to <b>' + esc(c.who) + '</b> as your thanks' : '', local() ? '' : 'Then you’ll see everybody’s.'));
+    fill(q('.sv-in>.sv-as'), goes(F, c ? ', and to <b>' + esc(c.who) + '</b> as your thanks' : '', local() ? '' : 'Then you’ll see everybody’s, and you can change yours at any time.'));
     var say = q('.sv-say'), t = F.msg || S.msg || (given && !others && !local() && S.people ? 'You’re the first here. Whoever comes after you sees yours once they’ve said theirs.' : given && local() ? 'This is a private copy, so it hasn’t gone anywhere.' : '');
     say.className = 'sv-say' + (S.bad || F.msg ? ' bad' : ''); if (say.textContent !== t) say.textContent = t;
     if (given) {

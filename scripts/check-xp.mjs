@@ -102,6 +102,15 @@ check('agents count nothing (named in function:experience-points, whatever their
 check('a person whose passport mentions her Claude still counts: the list decides, never the words', xp.columns.players.ann === 4, xp.columns.players);
 check('bob was brought by ann (he answered her share); ann was brought by nobody, so her beats go to the commons',
   xp.columns.bringers.ann === 3 && xp.commons.bringers === 4 && xp.string.shares === 2 && xp.string.brought === 1, { b: xp.columns.bringers, c: xp.commons, s: xp.string });
+/* a line of four: ivy shares the page, and each after her passes on the card they came by, which is what the second cut of a page in parts does
+   and what Pass on does on the String. Each hand is read back to the page, and each person's beat is shared along everybody who brought it to them */
+{ const card = (k) => 'https://happyseaurchin.com/string/' + k.slice(0, 10) + '.' + k.slice(10), [a, b, c, gone] = ['2026435111123', '2026435122234', '2026435133345', '2026435144456'];
+  const strings = { ivy: { _: 'MIRROR' }, joe: { _: 'MIRROR' }, kit: { _: 'MIRROR' }, lou: { _: 'MIRROR' }, max: { _: 'MIRROR' }, nel: { _: 'MIRROR' } }, fam = Object.fromEntries(['ivy', 'joe', 'kit', 'lou', 'max'].map((h) => [h, { _: 'MIRROR', 9: { 8: '8 at 1.1' } }]));
+  put(strings.ivy, a, 'SHARE https://happyseaurchin.com/line — for joe'); put(strings.joe, a, '🙏 — thank you'); put(strings.joe, b, 'SHARE ' + card(a) + ' — for kit'); put(strings.kit, b, '🙏 — thank you'); put(strings.kit, c, 'SHARE ' + card(b) + ' — for lou'); put(strings.lou, c, '🙏 — thank you');
+  /* a card that's been taken back leads nowhere, and neither does a card of itself */
+  put(strings.nel, gone, 'SHARE ' + card(gone) + ' — round and round'); put(strings.max, gone, '🙏');
+  const prep = weigh.prepare({ family: 'line', law: { _: 'line', 8: { _: 'SUPPORT — for line', 1: 'makers: mo' } }, economy: BLOCKS['function:experience-points'], weights: [10, 10, 75, 5], fam: { mirrors: fam, born: {} }, room: null, strings: { mirrors: strings }, threads: { mirrors: {} } }), x = weigh.xpAt(prep, NOW), r = (n) => Math.round(n * 1000) / 1000;
+  check('a line of four, each passing on the card they came by: every hand is read, and each beat goes back along the whole line', prep.brought.shares === 3 && JSON.stringify(prep.brought.firstBy) === JSON.stringify({ joe: 'ivy', kit: 'joe', lou: 'kit' }) && r(x.columns.bringers.ivy) === 1.833 && r(x.columns.bringers.joe) === 0.833 && r(x.columns.bringers.kit) === 0.333 && !x.columns.bringers.nel, { brought: prep.brought, bringers: x.columns.bringers }); }
 check('the makers\' and the beach\'s columns give every beat to whom the law names, the beach split equally',
   xp.columns.makers.ann === 7 && xp.columns.beach.bea === 3.5 && xp.columns.beach.cy === 3.5 && xp.beats === 7, xp.columns);
 

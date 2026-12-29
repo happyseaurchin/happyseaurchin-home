@@ -15,20 +15,23 @@
  *     <div> what shows between the sheets: a drawing, the words, the question's card </div>
  *   </section>
  *
- *   data-cut      'value' at the first cut, which asks what the page has been worth so far, a number and a line if they
- *                 like, and thanks whoever passed it to them (value.js); 'share' at the second, which passes it on, with a
- *                 line of their own (pass-on.js). Both land in the reader's own mirrors on the beach, and at the first, once
- *                 theirs is said, everybody's stands there (David, 29 December 2026: 'the operational version of the first
- *                 cut, for any proposal with parts like this', and the second 'the same'). At a third, where
- *                 the parts are over, 'do': what the reader will do, and what somebody else could (doing.js), landing at the 8
- *                 and the 6 of the turn, whose address is the section's data-step. Empty for a cut that asks for none of
- *                 them. The asking stands in the page's own element marked data-ask, its words the page's, else just
+ *   data-cut      'value' at the first cut, which asks for an initial evaluation, a number and a line if they like, to be
+ *                 changed whenever they like, and thanks whoever passed it to them (value.js); 'share' at the second, which
+ *                 passes it on, with a line of their own (pass-on.js). Both land in the reader's own mirrors on the beach, and
+ *                 at the first, once theirs is said, everybody's stands there (David, 29 December 2026: 'the operational
+ *                 version of the first cut, for any proposal with parts like this', and the second 'the same'). Those are the
+ *                 only two that are cut. THREE PARTS HAVE TWO CROSSINGS (his slide of 2022, and his words that evening: the
+ *                 first is judgement, the second the economic, and the third part is 'a unique space beyond' both), so where
+ *                 the parts are over, 'do' is no cut: it stands open, with no line and no scissors, and holds what other
+ *                 people would do and what the reader would (doing.js), landing at the 8 and the 6 of the turn, whose address
+ *                 is the section's data-step; data-who on it says who somebody is, 'keel=the AI that made this page'. Empty
+ *                 for a cut that asks for none of them. The asking stands in the page's own element marked data-ask, its words the page's, else just
  *                 before the question's card (.decide, .card or [data-decide]) in this file's own words; data-line on it is
  *                 what the second cut's box starts with
  *   data-behind, data-ahead   how the two edges are drawn: solid, dashed, dotted or chalk, as each part's own lines are
  *   data-go       on a button or a link inside: shuts the cut and goes on, to the place it names ('#test') or past the line
  *   data-before   on an element of the section: it stays above the line, before the question, and says what the cut is for
- *   data-after    on a drop-down inside: it opens by itself once the reader has done what the cut asks, and says what that did.
+ *   data-after    on a drop-down inside: it opens by itself once the reader has done what the cut asks, and says what this does.
  *                 The two together are how /trifecta explains the scissors, each cut just before it's made and just after
  *
  * THE LOOK IS THE PAGE'S, by these properties on the section: --cut-ink the line, and --cut-ink-ahead the half of it that
@@ -45,15 +48,16 @@
  * turn's own words on the beach, between the steps it stands between, in the page's own two colours the other way about. So a
  * proposal has its cuts by being written, a page put up before there were any has them by loading this file, and a third can be
  * added to a page that only wrote two (David, 29 December 2026: 'so that new proposals can include them automatically'). The
- * first asks for a value and the second for a share, where the turn's 6 stands; the third asks what they'll do. A turn that
+ * first asks for a value and the second for a share, where the turn's 6 stands; the third isn't a cut, and asks what they'd do. A turn that
  * asks something else says so after its address: '1.111 do', or 'none'. A question at its 8 takes a tap and no words, since a
- * cut has one box and that's the asking's. A 2 that opens BEFORE YOU CUT stands above the line, and the 7 opens once it's done. data-cuts="own" on <html> leaves them all to the page. The plain page of any
+ * cut has one box and that's the asking's. A 2 that opens THE FIRST CUT, THE SECOND CUT or BEFORE YOU CUT stands above the line, and the 7 opens once it's done. data-cuts="own" on <html> leaves them all to the page. The plain page of any
  * proposal draws its own, from the same words (proposal.html).
  *
- * ONCE SHUT, the line says what the reader did there: 'You gave it 8.'
+ * ONCE SHUT, the line says what the reader did there: 'You gave it 8.' The section has data-done from then on, and says so once
+ * with 'cut:done', which is how /trifecta opens its third part when both have been made.
  *
  * window.siteCuts: lay(section) · all() · open(section) · shut(section) · goOn(section, '#where') · said(section, words) ·
- * turnsOf(law, spine). 'cut:open' and 'cut:shut' fire on the section, and 'cuts:laid' on window. */
+ * turnsOf(law, spine). 'cut:open', 'cut:shut' and 'cut:done' fire on the section, and 'cuts:laid' on window. */
 (function () {
   'use strict';
   if (window.siteCuts) return;
@@ -101,6 +105,7 @@
 .cut .cut-taps{display:flex;flex-wrap:wrap;gap:8px;margin:0}.cut .cut-taps button{box-sizing:border-box;min-height:46px;margin:0;padding:9px 18px;border:1.5px solid currentColor;border-radius:999px;background:none;color:inherit;font:inherit;font-weight:700;font-size:max(16px,1em);line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .cut .cut-taps button[aria-pressed="true"]{background:currentColor}.cut .cut-taps button[aria-pressed="true"]>*{color:var(--sv-ground,#fff)}.cut .cut-taps button:focus-visible{outline:2px solid currentColor;outline-offset:3px}.cut [data-decide]{margin:4px 0 20px}
 .cut button.cut-shut{display:inline-block;margin:14px 0 0;padding:8px 0;min-height:44px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.cut.cut-table{padding:0}.cut-table>.cut-gap::before,.cut-table>.cut-gap::after{display:none}.cut-table>.cut-gap>.cut-in{padding-top:30px;padding-bottom:34px}.cut-table>.cut-gap>.cut-in>h2{margin:0;font-size:clamp(25px,6.6vw,36px);line-height:1.12;text-wrap:balance}.cut-table .cut-ask{margin:18px 0 22px;padding:0;border:0}
 @media (min-width:900px){.cut .cut-q>:first-child{font-size:19px}.cut .cut-in{padding-top:14px;padding-bottom:40px}}
 @media (prefers-reduced-motion:reduce){.cut *{transition:none!important}}`;
   let styled = false;
@@ -109,7 +114,7 @@
   /* the asking, in the page's own element or in a plain one of ours: a value at the first cut, a share at the second. Each
      looks back at what the reader has just been through, so it stands before the question, which looks ahead */
   const UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.8M7.6 8 12 3.6 16.4 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 11.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const SAYS = { value: '<h3>Please value this page</h3><p>What has it been worth to you so far, from 0 to 10?</p>', share: '<h3>Please share it forward</h3><p>Did anybody come to mind while you were reading? Send it to them, with a line on why.</p>', do: '<h3>What will you do?</h3><p>Everybody who reads this comes to this place, before you or after you. Whoever’s next will find what you say here.</p>' };
+  const SAYS = { value: '<h3>What’s your initial evaluation, from 0 to 10?</h3><p>It’s for what you’ve seen so far. You can change it at any time, and your words with it: press Value, at the bottom of the screen.</p>', share: '<h3>Please share it forward</h3><p>Did anybody come to mind while you were reading? Send it to them, with a line on why.</p>', do: '' };
   /* the page's own address, and the String beside it: a private copy of a page has neither, so it sends you to the site's */
   const SITE = 'https://happyseaurchin.com', fam = () => root.getAttribute('data-proposal') || root.getAttribute('data-family') || (window.siteDoorFamily && (window.siteDoorFamily() || {}).name) || '', COPY = () => !!window.__PREVIEW__;
   const here = () => window.siteShareUrl && !COPY() ? window.siteShareUrl() : (document.querySelector('link[rel="canonical"]') || {}).href || (COPY() && fam() ? SITE + '/' + fam() : location.href.split('#')[0]);
@@ -118,19 +123,21 @@
   const script = (src, name) => window[name] ? Promise.resolve(window[name]) : LOADING[src] || (LOADING[src] = new Promise((ok, no) => { const s = el('script'); s.src = src; s.async = true; s.onload = () => window[name] ? ok(window[name]) : no(); s.onerror = () => { LOADING[src] = null; no(); }; (document.head || root).appendChild(s); }));
   const valued = () => script('/value.js', 'siteValue'), passed = () => valued().then(() => script('/pass-on.js', 'sitePassOn')), doing = () => valued().then(() => script('/doing.js', 'siteDoing'));
   function asking(sec, under) {
-    const kind = sec.getAttribute('data-cut'); if (!SAYS[kind]) return null;
+    const kind = sec.getAttribute('data-cut'); if (!(kind in SAYS)) return null;
     let ask = under.querySelector('[data-ask]');
     if (!ask) { ask = el('div', '', SAYS[kind]); ask.setAttribute('data-ask', kind); const card = under.querySelector('[data-decide], .decide, .card'); if (card) card.parentNode.insertBefore(ask, card); else under.appendChild(ask); }
     ask.classList.add('cut-ask');
     const slot = el('div'); ask.appendChild(slot);
     if (kind === 'value') return () => valued().then(v => { v.panel(slot, { words: true, at: sec.getAttribute('data-step') || sec.getAttribute('data-at') || '' }); }, () => { ask.hidden = true; });
-    if (kind === 'do') { const at = sec.getAttribute('data-step') || sec.getAttribute('data-at') || '', dig = at.includes('.') ? at : at + '.', left = el('div'); ask.appendChild(left); if (!/^\d+(\.\d+)?$/.test(at)) { ask.hidden = true; return null; } return () => doing().then(d => { d.panel(slot, { will: dig + '8', idea: dig + '6' }); d.ideas(left); }, () => { ask.hidden = true; }); }
+    if (kind === 'do') { const at = sec.getAttribute('data-step') || sec.getAttribute('data-at') || '', dig = at.includes('.') ? at : at + '.', left = el('div'), who = {}; ask.insertBefore(left, slot); (sec.getAttribute('data-who') || '').split(';').forEach(p => { const i = p.indexOf('='); if (i > 0) who[p.slice(0, i).trim().toLowerCase()] = p.slice(i + 1).trim(); }); if (!/^\d+(\.\d+)?$/.test(at)) { ask.hidden = true; return null; } return () => doing().then(d => { d.panel(slot, { will: dig + '8', idea: dig + '6', who }); d.ideas(left, { leave: false }); }, () => { ask.hidden = true; }); }
     /* where the form can't be had, as in a private copy without it, the way on is the String's own box */
     const plain = () => { const a = el('a', 'cut-share', UP + '<span>Share it forward</span>'); send(a); if (COPY()) { a.target = '_blank'; a.rel = 'noopener'; } a.addEventListener('click', () => send(a)); slot.appendChild(a); };
-    return () => passed().then(p => { p.panel(slot, { line: ask.getAttribute('data-line') || '', go: 'Share it forward' }); }, plain);
+    return () => passed().then(p => { p.panel(slot, { line: ask.getAttribute('data-line') || '', go: 'Share it forward', done: () => made(sec) }); }, plain);
   }
 
   /* what they did at this one, for the line to say once it's shut, and for what the page says it did (data-after) to open: the number as this device last gave it, or as it's given now */
+  const made = sec => { if (sec.hasAttribute('data-done')) return; sec.setAttribute('data-done', ''); sec.dispatchEvent(new CustomEvent('cut:done', { bubbles: true })); };
+  const after = (sec, t, now) => { if (t) made(sec); else sec.removeAttribute('data-done'); const a = now && t && sec.querySelector('details[data-after]'); if (a && !a.classList.contains('did')) { a.classList.add('did'); a.open = true; } };
   function done_(sec, say) {
     const kind = sec.getAttribute('data-cut'), on = (n, f) => addEventListener(n, e => { if (!e.detail || !e.detail.family || e.detail.family === fam()) f(e.detail || {}); }), num = (v, now) => say(v === null || v === undefined || v === '' ? '' : 'You gave it ' + v + '.', now);
     if (kind === 'value') { try { const m = /^(.+) ([\d.]+)$/.exec(localStorage.getItem('site:value:' + fam()) || ''); if (m && m[1] === (localStorage.getItem('render:who') || '')) num(m[2]); } catch (e) { /* nothing is kept here */ } on('site:value', d => num(d.value, 1)); }
@@ -138,7 +145,7 @@
     if (kind === 'do') on('site:doing', d => say(d.will ? '“' + (d.will.length > 90 ? d.will.slice(0, 84).replace(/\s+\S*$/, '') + '…' : d.will) + '”' : d.idea ? 'You left an idea.' : '', 1));
   }
   function lay(sec) {
-    if (LAID.has(sec)) return LAID.get(sec); style();
+    if (LAID.has(sec)) return LAID.get(sec); if (sec.getAttribute('data-cut') === 'do') return table(sec); style();
     const kids = [...sec.childNodes], fore = kids.find(k => k.nodeType === 1 && k.hasAttribute('data-before')), head = [...sec.querySelectorAll('h1, h2, h3, h4, [data-part="title"]')].find(e => !fore || !fore.contains(e)); if (!head) return null;
     const d = el('details', 'cut-d'), sum = el('summary'), q = el('span', 'cut-q'), row = el('span', 'cut-row', LINE + SNIPS), said = el('span', 'cut-said', '<span></span>'), gap = el('div', 'cut-gap'), under = el('div', 'cut-in'), shutb = el('button', 'cut-shut', 'Close it');
     d.setAttribute('data-open-all', ''); d.setAttribute('data-words-keep', ''); said.hidden = true; shutb.type = 'button';
@@ -191,7 +198,15 @@
     if (!STILL && window.IntersectionObserver) { const seen = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting || cut || p) return; seen.disconnect(); setTimeout(() => { const t0 = performance.now(); each(now => { const t = (now - t0) / 760; if (t >= 1 || p || cut) { if (!busy && !held) snip(0); return false; } snip(t * 2); return true; }); }, 250); }), { threshold: 1 }); seen.observe(row); }
     if (window.ResizeObserver) new ResizeObserver(() => draw()).observe(row); else addEventListener('resize', draw);
     snip(0); draw(); const did = { gave: '', said: '' }, note = () => { const t = [did.gave, did.said].filter(Boolean).join(' '); said.hidden = !t; said.firstChild.textContent = t; };
-    const L = { sec, d, open: () => { if (d.open || busy) return; cut || STILL ? (cut = true, p = 1, part(true)) : run(); }, shut, said: t => { did.said = t || ''; note(); } }; done_(sec, (t, now) => { did.gave = t; note(); const a = now && t && under.querySelector('details[data-after]'); if (a && !a.classList.contains('did')) { a.classList.add('did'); a.open = true; } }); LAID.set(sec, L); return L;
+    const L = { sec, d, open: () => { if (d.open || busy) return; cut || STILL ? (cut = true, p = 1, part(true)) : run(); }, shut, said: t => { did.said = t || ''; note(); } }; done_(sec, (t, now) => { did.gave = t; note(); after(sec, t, now); }); LAID.set(sec, L); return L;
+  }
+  /* where the parts are over there's nothing left to cut. The last turn stands open, and its asking is there once somebody's near it */
+  function table(sec) {
+    style(); const gap = el('div', 'cut-gap'), under = el('div', 'cut-in'); [...sec.childNodes].forEach(k => under.appendChild(k)); gap.appendChild(under); sec.appendChild(gap); sec.classList.add('cut', 'cut-table');
+    if (sec.classList.contains('laid')) wear(sec); if (!sec.hasAttribute('aria-label') && !sec.hasAttribute('aria-labelledby')) sec.setAttribute('aria-label', 'Where the parts are over');
+    let ready = asking(sec, under); const go = () => { if (ready) { const r = ready; ready = null; r(); } };
+    if (window.IntersectionObserver) { const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); go(); } }, { rootMargin: '700px 0px' }); io.observe(sec); } else go();
+    const L = { sec, open: go, shut() {}, said() {} }; done_(sec, (t, now) => after(sec, t, now)); LAID.set(sec, L); return L;
   }
 
   const of = s => LAID.get(typeof s === 'string' ? document.querySelector(s) : s) || null;
@@ -220,8 +235,8 @@
   function write(spine, turn) {
     const n = nodeAt(spine, turn.at), room = d => halves(under(nodeAt(spine, below(turn.at, d)))), [title, body] = halves(under(n)), sec = el('section', 'turn laid'), more = (d, k) => { const [a, b] = room(d); return b ? '<details' + (k || '') + '><summary>' + esc(cased(a, spine)) + '</summary><p>' + words(b) + '</p></details>' : ''; };
     sec.id = 'cut-' + turn.at.replace('.', '-'); sec.setAttribute('data-step', turn.at); sec.setAttribute('data-cut', turn.kind); sec.setAttribute('data-behind', 'solid'); sec.setAttribute('data-ahead', 'solid');
-    const [two, how] = room('2'), [six, asks] = room('6'), eight = under(nodeAt(spine, below(turn.at, '8'))), m = /^DECIDE\b/.test(eight) ? LAST.exec(halves(eight)[1]) : null, fore = /^BEFORE YOU CUT$/i.test(two);
-    sec.innerHTML = (fore ? '<div data-before><h3>' + esc(cased(two, spine)) + '</h3><p>' + words(how) + '</p></div>' : '') + '<h2>' + esc(cased(title || body, spine)) + '</h2><div class="cut-words">' + (title ? '<p>' + words(body) + '</p>' : '') + (how && !fore ? '<h3>' + esc(cased(two, spine)) + '</h3><p>' + words(how) + '</p>' : '') +
+    const [two, how] = room('2'), [six, asks] = room('6'), eight = under(nodeAt(spine, below(turn.at, '8'))), m = /^DECIDE\b/.test(eight) ? LAST.exec(halves(eight)[1]) : null, cutIt = turn.kind !== 'do', fore = cutIt && /^(BEFORE YOU CUT$|THE (FIRST|SECOND) CUT\b)/i.test(two), bare = !cutIt && /^BEFORE YOU CUT$/i.test(two);
+    sec.innerHTML = (fore ? '<div data-before><h3>' + esc(cased(two, spine)) + '</h3><p>' + words(how) + '</p></div>' : '') + '<h2>' + esc(cased(title || body, spine)) + '</h2><div class="cut-words">' + (title ? '<p>' + words(body) + '</p>' : '') + (how && !fore ? (bare ? '' : '<h3>' + esc(cased(two, spine)) + '</h3>') + '<p>' + words(how) + '</p>' : '') +
       (turn.kind === 'do' ? '<div data-ask="do"></div>' : turn.kind && asks ? '<div data-ask="' + turn.kind + '"><h3>' + esc(cased(six, spine)) + '</h3><p>' + words(asks) + '</p></div>' : '') + (m ? '<div data-decide></div>' : '') + more('3') + more('4') + more('5') + more('7', ' data-after') + '</div>';
     if (m) tap(sec, below(turn.at, '8'), halves(eight)[1].slice(0, m.index).trim(), m[1].split(/,\s*|\s+or\s+/).map(w => w.trim()).filter(Boolean));
     return sec;
