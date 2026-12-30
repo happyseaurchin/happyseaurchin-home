@@ -5,18 +5,20 @@
  * Serves this repo as Vercel serves it (clean URLs and vercel.json's rewrites), lets the
  * pages read the live beach and refuses every write, and for each page that is the face of
  * a family, at a phone in the dark and a desktop in the light:
- *   - the corner button stands, or stands aside where the page has a door of its own;
- *   - nothing covers it;
- *   - a tap opens the sheet over the page, its first message naming the family, ways:reader
+ *   - the corner stands (theme.js, THE CORNER, since 30 December 2026): More, whose list holds the door's line, 'With your
+ *     AI', unless the page has a door of its own, and Talk beside it, a link to the page's room in the mirror;
+ *   - nothing covers either, and neither stands on a control of the page's; the list opens whole on the screen;
+ *   - a tap on the line opens the sheet over the page, its first message naming the family, ways:reader
  *     and, where the page marks its parts, the place reached (or, where the page writes its own
  *     first message through window.siteDoorMessage, that message as it is), the place never a
  *     part with no title ('the part (9)');
  *   - its 'Someone beside you?' button opens theme.js's code card (siteHand) over it, the code
  *     naming the page's own address; Escape closes the card back to the button, then the door;
- *   - Escape closes it and gives focus back to the button;
- *   - no script error and no sideways scroll.
+ *   - Escape closes it and gives focus back to the corner's More;
+ *   - no script error and no sideways scroll, measured on a phone as a phone has it (isMobile): there innerWidth grows with
+ *     whatever stands past the edge, which is how six pages wider than their screen passed until 30 December 2026.
  * A page whose own buttons open the shared door (data-ai-door, as the eight pages that kept doors of their
- * own do since 19 Nov 2026) has no corner button: the door is opened from the first of those buttons that
+ * own do since 19 Nov 2026) has no line for it in the corner: the door is opened from the first of those buttons that
  * shows, and every check above is run on it, Escape giving focus back to that button.
  * A page that builds a door of its own (window.openDoor) fails: one door, kept in one place (David,
  * 19 Nov 2026: 'use the shared door'), since a copy drifts from it.
@@ -89,20 +91,21 @@ const pages = named.length ? named : [...faces.sort(), ...READERS];
 const { chromium } = require('playwright');
 const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
 const browser = await chromium.launch(proxy ? { proxy: { server: proxy, bypass: '127.0.0.1,localhost' } } : {});
-/* the page's own fixed controls, or sticky ones standing stuck, that the button sits over */
+/* the page's own fixed controls, or sticky ones standing stuck, that the corner's buttons sit over */
 const SITS = () => {
-        const b = document.querySelector('.aid-pill'), p = b.getBoundingClientRect(), out = [];
+        const mine = [...document.querySelectorAll('.aid-more, .aid-talk, .aid-alone')], out = [];
         for (const el of document.body.querySelectorAll('*')) {
-          if (el === b || b.contains(el) || el.closest('.aid-back')) continue;
+          if (mine.some((b) => b.contains(el)) || el.closest('.aid-back, .aid-list')) continue;
           const cs = getComputedStyle(el), pos = cs.position;
           if (pos !== 'fixed' && pos !== 'sticky') continue;
+          if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true })) continue;   /* in a closed drop-down, which still gives it a box */
           const r = el.getBoundingClientRect();
           if (!r.width || !r.height || (r.width > window.innerWidth * 0.6 && r.height > window.innerHeight * 0.6)) continue;
           if (pos === 'sticky') {   /* only a sticky control standing stuck, as theme.js judges it */
             const t = parseFloat(cs.top), bt = parseFloat(cs.bottom), l = parseFloat(cs.left);
             if (!((!isNaN(t) && Math.abs(r.top - t) < 2) || (!isNaN(bt) && Math.abs(window.innerHeight - r.bottom - bt) < 2) || (!isNaN(l) && Math.abs(r.left - l) < 2))) continue;
           }
-          if (r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top) out.push(el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : ''));
+          if (mine.some((b) => { const p = b.getBoundingClientRect(); return r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top; })) out.push(el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className ? '.' + el.className.split(' ')[0] : ''));
         }
         return out.slice(0, 3);
       };
@@ -112,15 +115,40 @@ const VIEWS = [
 ];
 const writes = [];
 const results = [];
+/* the corner as it stands: its two buttons uncovered and on the screen, Talk leading to a room, and the list More opens whole
+   on the screen. A page that asked for a bare corner (data-share="off"), has a Talk of its own (data-talk="off") or is a
+   members' door (data-door) has no Talk here */
+const CORNER = () => {
+  const h = document.documentElement, out = [], off = (n) => [h, document.body].some((e) => e.getAttribute(n) === 'off');
+  const more = document.querySelector('.aid-more'), talk = document.querySelector('.aid-talk'), alone = document.querySelector('.aid-alone');
+  for (const b of [more, talk, alone]) {
+    if (!b) continue;
+    const r = b.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), name = b.className.split(' ')[0].slice(4);
+    if (r.left < 0 || r.right > h.clientWidth + 1 || r.bottom > window.innerHeight + 1) out.push(name + ' is off the screen');
+    else if (top && !b.contains(top)) out.push(name + ' is covered by ' + top.tagName.toLowerCase() + (typeof top.className === 'string' && top.className ? '.' + top.className.split(' ')[0] : ''));
+    if (b.scrollWidth > b.clientWidth + 1) out.push(name + '’s words spill out of it');
+  }
+  if (!talk && !off('data-talk') && !off('data-share') && !h.hasAttribute('data-door')) out.push('no Talk');
+  if (talk && !/^https:\/\/mirror\.onen\.ai\/\?pool=[A-Za-z0-9_-]+$/.test(talk.href)) out.push('Talk leads to ' + talk.href);
+  if (more) {
+    more.click();
+    const l = document.querySelector('.aid-list'), q = l.getBoundingClientRect();
+    if (l.hidden) out.push('More opened nothing');
+    else if (q.left < 0 || q.top < 0 || q.right > h.clientWidth || q.bottom > more.getBoundingClientRect().top) out.push('More’s list is not whole on the screen');
+    more.click();
+    if (!l.hidden) out.push('More did not shut its list');
+  }
+  return out;
+};
 /* the code card, opened by a data-hand-on button inside a door: drawn, naming this page, and closed
    by Escape back to that button with the door beneath still open */
 async function codeCard(page, scope, path, doorOpen) {
   const probs = [];
-  const before = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const before = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   await page.click(scope + ' [data-hand-on]');
   const code = await page.waitForSelector('dialog.site-hand[open] .sh-img svg', { timeout: 8000 }).then(() => page.evaluate(() => {
     const d = document.querySelector('dialog.site-hand'), img = d.querySelector('.sh-img'), r = img.getBoundingClientRect();
-    return { url: img.getAttribute('data-for') || '', shown: d.querySelector('.sh-url').textContent, w: Math.round(r.width), inView: r.top >= -1 && r.bottom <= window.innerHeight + 1, wide: document.documentElement.scrollWidth - window.innerWidth };
+    return { url: img.getAttribute('data-for') || '', shown: d.querySelector('.sh-url').textContent, w: Math.round(r.width), inView: r.top >= -1 && r.bottom <= window.innerHeight + 1, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   }), () => null);
   if (!code) { probs.push('no code drawn when asked'); return probs; }
   const want = path.replace(/\/+$/, '');
@@ -143,7 +171,7 @@ async function codeCard(page, scope, path, doorOpen) {
 function line(ok, page, view, note) { results.push({ ok, page, view, note }); console.log(`  ${ok ? '✓' : '✗'} ${page} · ${view}${note ? ' — ' + note : ''}`); }
 
 for (const view of VIEWS) {
-  const context = await browser.newContext({ viewport: view.viewport, deviceScaleFactor: 1, hasTouch: view.touch, reducedMotion: 'reduce' });
+  const context = await browser.newContext({ viewport: view.viewport, deviceScaleFactor: 1, hasTouch: view.touch, isMobile: view.touch, reducedMotion: 'reduce' });
   await context.addInitScript((t) => { try { localStorage.setItem('view:theme', t); localStorage.removeItem('render:who'); } catch (e) {} }, view.theme);
   await context.route('**/*', (route) => {
     const r = route.request();
@@ -189,28 +217,19 @@ for (const view of VIEWS) {
       const opener = has ? pill : page.locator('[data-smoke-opener]');
       const probs = [];
       let sits = [];
-      if (has) {
-        /* nothing covers it */
-        const covered = await page.evaluate(() => {
-          const b = document.querySelector('.aid-pill'), r = b.getBoundingClientRect();
-          const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          return top && !b.contains(top) ? (top.tagName.toLowerCase() + (top.className && typeof top.className === 'string' ? '.' + top.className.split(' ')[0] : '')) : '';
-        });
-        if (covered) probs.push('covered by ' + covered);
-        /* and it covers none of the page's own fixed or stuck controls, at the top and after a scroll */
-        sits = await page.evaluate(SITS);
-        if (sits.length) probs.push('sits over ' + sits.join(', ') + ' at the top');
-      }
+      /* the corner's two buttons stand uncovered, and its list opens whole */
+      probs.push(...await page.evaluate(CORNER));
+      /* and they cover none of the page's own fixed or stuck controls, at the top and after a scroll */
+      sits = await page.evaluate(SITS);
+      if (sits.length) probs.push('sits over ' + sits.join(', ') + ' at the top');
       /* no sideways scroll */
-      const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       if (wide > 1) probs.push('sideways scroll ' + wide + 'px');
       /* scroll a third of the way, then open it */
       await page.evaluate(() => window.scrollTo(0, Math.round(document.documentElement.scrollHeight / 3)));
       await page.waitForTimeout(400);
-      if (has) {
-        sits = await page.evaluate(SITS);
-        if (sits.length) probs.push('sits over ' + sits.join(', ') + ' after a scroll');
-      }
+      sits = await page.evaluate(SITS);
+      if (sits.length) probs.push('sits over ' + sits.join(', ') + ' after a scroll');
       if (SHOTS) await page.screenshot({ path: join(SHOTS, (path.replace(/\//g, '_') || 'root') + '-' + view.name + '-closed.png') });
       /* a page's own first message is checked against what the page wrote for the door's own call, which hands it
          the family, the place reached and the reader (door.js), so a page whose message names the place (/bridge and
@@ -221,6 +240,7 @@ for (const view of VIEWS) {
         const w = function () { const r = f.apply(this, arguments); window.smokeDoorOwn = r ? String(r) : ''; return r; };
         w.smokeWrapped = true; window.siteDoorMessage = w;
       });
+      if (has && await page.locator('.aid-more').count()) await page.click('.aid-more');
       await opener.click();
       await page.waitForSelector('.aid-back:not([hidden])', { timeout: 8000 });
       await page.waitForTimeout(900);
@@ -249,7 +269,7 @@ for (const view of VIEWS) {
       await page.waitForTimeout(250);
       const closed = await page.evaluate((viaPill) => {
         const a = document.activeElement;
-        return document.querySelector('.aid-back').hidden && a && (viaPill ? a.classList.contains('aid-pill') : a.hasAttribute('data-smoke-opener'));
+        return document.querySelector('.aid-back').hidden && a && (viaPill ? a.matches('.aid-more, .aid-alone') : a.hasAttribute('data-smoke-opener'));
       }, !!has);
       if (!closed) probs.push('Escape did not close it back to the button that opened it');
       if (errors.length) probs.push('errors: ' + errors.slice(0, 2).join(' | '));

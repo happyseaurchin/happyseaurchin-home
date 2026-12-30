@@ -1,6 +1,6 @@
 /* door.js — WITH YOUR AI: the door every page a person is handed carries
  * (spine:o-page-unit 1.1 and its side-rooms 1.12 to 1.14; David's GO at 1.18, 15 November 2026;
- * thread:41). theme.js lays the button and fetches this file on the first tap, never before, so a
+ * thread:41). theme.js has its line, first under the corner's More, and fetches this file on the first tap, never before, so a
  * page that is never asked costs nothing.
  *
  * One sheet over the page, never away from it, holding three things: how to add the beach to the

@@ -139,7 +139,7 @@ const COVERED = () => {
     p.scrollIntoView({ block: 'center', behavior: 'instant' });
     const r = p.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 120), y = r.top + Math.min(r.height / 2, 40);
     const top = document.elementFromPoint(x, y);
-    if (top && !p.contains(top) && !top.closest('.aid-pill, .aid-build, .aid-row, [class*="site-"], iframe')) out.push(p.getAttribute('data-build-part') + ' under ' + top.tagName.toLowerCase() + (top.className && typeof top.className === 'string' ? '.' + top.className.split(' ')[0] : ''));
+    if (top && !p.contains(top) && !top.closest('.aid-more, .aid-talk, .aid-alone, .aid-list, .aid-row, [class*="site-"], iframe')) out.push(p.getAttribute('data-build-part') + ' under ' + top.tagName.toLowerCase() + (top.className && typeof top.className === 'string' ? '.' + top.className.split(' ')[0] : ''));
   }
   return out;
 };
@@ -223,8 +223,8 @@ for (const path of pages) {
       if (!/GO 1/.test(fx.decTally)) probs.push('the decision\'s tally says "' + fx.decTally + '"');
     }
     /* 1b. the pen's window, opened and used, and the page left as it was */
-    const pen = await o.page.$('.aid-build:not([hidden])');
-    if (pen && await pen.isVisible()) {
+    const pen = await o.page.$('.aid-build:not([hidden])');   /* a line of the list under More, which is shut until it's asked for */
+    if (pen) {
       const win = () => o.page.evaluate(() => {
         const p = document.querySelector('.aid-buildpop'); if (!p || p.hidden) return null;
         const r = p.getBoundingClientRect(), cuts = document.querySelectorAll('section[data-cut="value"],section[data-cut="share"]').length;
@@ -232,7 +232,7 @@ for (const path of pages) {
           cuts, link: [...p.querySelectorAll('a[href="/trifecta"]')].filter((a) => a.getClientRects().length).length, off: r.left < 0 || r.right > window.innerWidth + 1 || r.top < 0 || r.bottom > window.innerHeight,
           shown: [...document.querySelectorAll('.step-readings,[data-meta]')].filter((e) => e.getClientRects().length).length, places: document.querySelectorAll('.step-readings,[data-meta]').length };
       });
-      await o.page.click('.aid-build'); await o.page.waitForTimeout(700);
+      await o.page.click('.aid-more'); await o.page.click('.aid-build'); await o.page.waitForTimeout(700);
       let s = await win();
       if (!s) probs.push('a tap on the pen opens no window');
       else {
@@ -258,7 +258,7 @@ for (const path of pages) {
     o = await open(path, view, { 'site:plex': '1', 'site:builder': 'on', 'site:builder:told': '1', 'render:who': ME });
     look = await o.page.evaluate(LOOK);
     if (look.places.some((p) => p.shown) && !plain) probs.push('a builder place shows at plex 1');
-    if (await o.page.evaluate(() => [...document.querySelectorAll('.aid-build')].some((b) => b.getClientRects().length) && document.documentElement.getAttribute('data-builder-default') !== 'on')) probs.push('the pen shows at plex 1');
+    if (await o.page.evaluate(() => [...document.querySelectorAll('.aid-build')].some((b) => !b.hidden) && document.documentElement.getAttribute('data-builder-default') !== 'on')) probs.push('the pen shows at plex 1');
     await o.ctx.close();
 
     /* 3. builder on at plex 2: the second layer, under the opening and every step, at the 9s */
