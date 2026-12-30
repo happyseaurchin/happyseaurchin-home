@@ -61,7 +61,7 @@ The bits don’t change with the number of signs. One line in a million is twent
 | 95, what you can type | 6.6 | 7 | 1,197 | 54,300 |
 | 256, a byte | 8 | 6 | 2,614 | 118,600 |
 
-With b arms to a post, a cost of c for the look and v for each arm, every bit of the way costs (c + b × v) ÷ log₂ b. That’s least where b × (ln b − 1) = c ÷ v.
+With b arms to a post, a cost of c for the look and v for each arm, every bit of the way costs (c + b × v) ÷ log₂ b. That’s least where b × (ln b − 1) = c ÷ v. The sum isn’t new: E. S. Lee and J. N. MacGregor [did it in 1985](https://scilit.com/publications/4c2e6cdf90c7b885f555ca78819d94c2), for people looking things up in menus on a screen, and got four to eight.
 
 - **If a look costs nothing,** it’s about three.
 - **With lines as long as the beach’s,** it’s between four and five, and nine costs 15 in 100 more.
@@ -121,7 +121,7 @@ The walk beat the same length of text from its own block by 32 bits [24, 40], in
 
 ## What it rules out, and what comes free
 
-- **A summary that can answer anything.** You could ask it for every line in turn and write the whole thing out again, so it couldn’t be any shorter. In August 2026 Tirmazi, Bishop, Markelon and Mitzenmacher [proved it for AI’s own summaries](https://arxiv.org/abs/2608.01326).
+- **A summary that can answer anything.** You could ask it for every line in turn and write the whole thing out again, so it couldn’t be any shorter. In August 2026 Tirmazi, Markelon, Bishop and Mitzenmacher [proved it for AI’s own summaries](https://arxiv.org/abs/2608.01326).
 - **One number for every reader.** The same signposts gave one reader six times what they gave another.
 - **Free: telling it in rungs.** If each line is settled by what’s beneath it, coarse first and finer after loses nothing (Equitz and Cover, 1991).
 - **Free: writing apart.** Two people needn’t write any more between them than if they’d done it together, so long as somebody reads both (Slepian and Wolf, 1973).

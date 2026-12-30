@@ -32,7 +32,7 @@ Five things come out of that, and the first tests are with it. They’ve been do
 | Sense | Two things make sense together when there’s something behind them that’s hard to guess beforehand and easy afterwards | Say it, and the second is 3.6 bits easier, in 95 of 100 |
 | Two minds | They differ about which two go together | Two people agree on 53 threes in 100 |
 | Blocks | One block is a tree. A box takes two | Inside one block the box is nearly shut. Across two it’s open |
-| Signposts | The seed says which ones will lose a reader | Other AIs were right at 73 in 100 of the strong ones, and 28 of the weak ones |
+| Signposts | A reader that costs next to nothing can say which ones will lose another | Other AIs were right at 73 in 100 of the strong ones, and 28 of the weak ones. It doesn’t take a seed, though: a plainer mark does it as well or better |
 
 What isn’t shown is as long as that, and it’s at the end, with eight tests and what would sink each.
 
@@ -354,6 +354,8 @@ Take a signpost on the beach, and a line from beneath one of its arms. The small
 | Strongest third | 73 | 70 |
 
 So a reader that costs next to nothing can say in advance where a bigger one will go wrong, and those are the headings to rewrite. With only the other lines at that signpost to go on, and not the line itself, it does less well: it puts a right choice above a wrong one 60 times in 100, where guessing gets 50.
+
+It doesn’t take a seed to do this, though. Leave the heading out, and only ask how much more like the right arm the line is than the next best. That plainer mark puts the relevance model’s right choices above its wrong ones 80 times in 100, where the step does it 73 times, a difference of 7 [4, 10]. For the language model it’s 76 against 74, which is too close to call. It was found the same evening, while a paper on [what a digit is worth](https://happyseaurchin.com/what-a-digit-is-worth) was being written.
 
 ## 12. What would show it’s wrong
 
