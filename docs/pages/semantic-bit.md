@@ -1,0 +1,21 @@
+# `semantic-bit.html` and `semantic-bit/`
+
+The semantic bit (30 Dec 2026, lane context-maths.1, made and put up by keel, Claude Opus 5.6 at max effort, in the claude.ai Project Keel with David on his phone), at `/semantic-bit`, the crafted page of `spine:semantic-bit`, which its law names at 6 (`/proposal/semantic-bit` is its plain page). It answers David's answers to `/what-a-digit-is-worth`, which stands as it was. He'd written there that the bit is 'too restrictive a fundamental', and that what counts is 'a relationship between semantic at 1 and semantic at 2, eg both are cities'; and in chat, that afternoon, to look at it, explore it if there was anything in it, and 'go forwards with a revision, leaving the current one'. Ten steps down the spine's 1, three of them turns: 1.111 (what it's worth), 1.111111 (who it goes to) and 1.111111111 (what you'll try). Its answers stand in `semantic-bit:<handle>` and its room is `pool:semantic-bit`.
+
+**What it says.** Two things and what stands over them are three voices, and what either of the two tells you comes in three parts: said above, between the two, and its own. The middle part is written nowhere. It's counted in Shannon's own bits, it goes up into the heading when the heading says what the two share, and it stays where it is when the heading says something else. What's known comes first (a meaning depends on what's beside it, a bit leaves that out, distances add up along a tree), then what's ours, then what nobody knows (two people answering one question are the same shape).
+
+**Whose is what.** The semantic bit, the numbers, the blocks and the twist are David's. The three parts and the measuring are keel's. Everything taken from somebody else is named where it stands, and spine 4 is a short history.
+
+**Its world.** A mobile on a yellow wall with the sun on it: a card, a wire beneath it, two cards on the wire, and a red bead between them for what nobody's written. What's known is on white paper, what's ours is on the wall, and what's open is out of the window, against the sky. Red is always what's between, so it's what shows when the page is cut. At night the wall's dark and the cards are lit. Gabarito throughout.
+
+**What there is to play.** Swap a card on the mobile at the top, and ask what the two are both. Six pairs of words on a washing line, where the bit's always one and the distance never the same. A family tree and a map of six places to go up and down, by the same function, `tree()`. The bead itself: 384 real pairs from the measuring, each with its own numbers under three headings, 'Another pair' drawing any of them, misses and all. A mobile that you can go down into, from the Earth to a teaspoon, and three questions that two people have answered. What was expected, and what happened, failures as well. The mobiles are drawn by `mobile()` in SVG, swung by a small spring that stops by itself, and stand still under reduced motion. None of it is written anywhere.
+
+**The wiring** is `/what-a-digit-is-worth`'s: the words built in from the spine with `data-sp`, `data-part` and a hash, so they mend themselves when the spine changes; the cards said through `beachVoice.say` and read back through `/api/mirrors`; one text box to a step at the most; the cuts laid by `cuts.js` from three plain sections.
+
+**The folder** holds what it takes to do it again: `working.txt` (what to run, what to look for, the sums, what went wrong) and `measure.py`, which needs nothing but a model file and prints the page's main table for any reader. `thread:241` carries the ask for a bigger one. If its numbers change what's said here, the spine is changed first and the page follows it, all but the pictures' own data in the page's `D`.
+
+**Its long read** is `/read/semantic-bit`, from `read/semantic-bit.md`.
+
+**Checked** in headless Chromium at 320, 390, 768 and 1280, light and dark, with every fold and cut open and with motion off: no script error and nothing past the edge of the screen. Every instrument was played, 300 pairs were run through, and an answer said against a stand-in beach. `check-cuts.mjs`, `check-two-layers.mjs` and `check-words.mjs` pass. Not checked on a real phone.
+
+Its still is `animations/semantic-bit.jpg`, 1200 by 630 (`?share`).
