@@ -1,0 +1,15 @@
+# `hands.js`
+
+The people a page came through, by name (30 Dec 2026, lane bread.1, keel). David, asked if he should be named as the maker of `/trifecta`: 'But only if … it also manages to show the people that have led up to that person sharing forwards. Otherwise we leave it abstract, I guess. But if we can show the actual concrete people that have shared forwards, well, that'd be fantastic.' So far it's on `/trifecta`, at the second cut, just above the box that asks *Who came to mind?*
+
+**The line the reader is in.** Whoever made the thing, then each person it came through, then the reader, then whoever they've reached. Whoever made it sees every line there is, since they all begin with them. Everybody else sees their own line whole, both ways, with the rest of the people under a drop-down. A line too long for a phone keeps both its ends and opens at a tap.
+
+**Two things, shown apart.** David, the same morning: 'One is a value, and the other one is the number of shares. They're two different things.' The orange line down the side is the sharing, one person passing it to the next, and the purple number at the end of a row is that person's valuation. They're the colours of the moving picture at the top of `/trifecta`, and so are the faces. A dotted piece of line is where nobody passed it on: that person found the page for themselves, and began a line.
+
+**What it reads, and what it doesn't keep.** The String, through `/api/mirrors?family=string`, where every share says whose card it goes on from, and the family's own mirrors at 9.8. Nothing new is kept. Somebody who takes their share back is gone from it, and so is what it led to. A name is what that person chose to be called on the beach, and leads to what they said there as they passed it on; what they said is quoted, unless it was the page's own line, sent as it was. Whoever only sends the plain link is never named. The words at the second cut say that your name shows to whoever it goes on to.
+
+**Nobody's number shows until the reader has given theirs**, as at the first cut: a disc with nothing on it says that there is one.
+
+**On a page**, after `value.js`: `<div data-hands data-maker="happyseaurchin" data-maker-name="David Pinto" data-maker-what="whose idea it is" data-first="#cut-1" data-line="the line the second cut starts with"></div>`. The maker is the handle that the family's law names (`makers: …`). `siteHands.face = (name, kind) => html` lets a page draw its own faces, the kind being `maker`, `you`, `other`, `next` or `more`; without it, an initial. `--hands-line`, `--hands-value` and `--hands-ink` are its colours. `siteHands.draw(el)` draws one that came later, and `siteHands.read(el)` gives the line as data. In a private copy it stays away.
+
+**Checked** with `scripts/check-hands.mjs`: eight readers on a stand-in beach, in a real browser, with nothing written; and by eye at 320 dark, 390 and 1280. Nobody had passed `/trifecta` on when it went up, so it hasn't yet been seen with real people in it. Not checked on a real phone.
