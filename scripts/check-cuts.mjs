@@ -157,7 +157,7 @@ for (const path of pages) for (const view of VIEWS.filter((v) => !ONLY || v.name
   say(!probs.length, `${path} · ${view.name} (${cuts.length} cuts: ${kinds.join(', ')})`, probs); await ctx.close();
 }
 
-/* the number, given from the corner on the first of these pages: More, then Value, whose line says it back (theme.js, THE CORNER) */
+/* the number, given from the corner on the first of these pages: its button, then Value, whose line says it back (theme.js, THE CORNER) */
 const corner = async (p) => { await p.click('.aid-more'); await p.click('.aid-value'); };
 if (pages.length && !ONLY) {
   const path = pages[0], view = VIEWS[1], fam = famOf(path), said = (p) => p.evaluate(() => window.__said || []), pill = (p) => p.textContent('.aid-value .aid-how');

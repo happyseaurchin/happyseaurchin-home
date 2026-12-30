@@ -139,7 +139,7 @@ const COVERED = () => {
     p.scrollIntoView({ block: 'center', behavior: 'instant' });
     const r = p.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 120), y = r.top + Math.min(r.height / 2, 40);
     const top = document.elementFromPoint(x, y);
-    if (top && !p.contains(top) && !top.closest('.aid-more, .aid-talk, .aid-alone, .aid-list, .aid-row, [class*="site-"], iframe')) out.push(p.getAttribute('data-build-part') + ' under ' + top.tagName.toLowerCase() + (top.className && typeof top.className === 'string' ? '.' + top.className.split(' ')[0] : ''));
+    if (top && !p.contains(top) && !top.closest('.aid-more, .aid-alone, .aid-list, .aid-row, [class*="site-"], iframe')) out.push(p.getAttribute('data-build-part') + ' under ' + top.tagName.toLowerCase() + (top.className && typeof top.className === 'string' ? '.' + top.className.split(' ')[0] : ''));
   }
   return out;
 };
@@ -223,7 +223,7 @@ for (const path of pages) {
       if (!/GO 1/.test(fx.decTally)) probs.push('the decision\'s tally says "' + fx.decTally + '"');
     }
     /* 1b. the pen's window, opened and used, and the page left as it was */
-    const pen = await o.page.$('.aid-build:not([hidden])');   /* a line of the list under More, which is shut until it's asked for */
+    const pen = await o.page.$('.aid-build:not([hidden])');   /* a line of the corner's list, which is shut until it's asked for */
     if (pen) {
       const win = () => o.page.evaluate(() => {
         const p = document.querySelector('.aid-buildpop'); if (!p || p.hidden) return null;

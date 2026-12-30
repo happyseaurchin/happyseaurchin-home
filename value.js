@@ -4,7 +4,7 @@
  * be. Evaluate page 0 to 10. … we have the share at the bottom as one of the buttons, but perhaps we need to have a value
  * button at the bottom as well.' The law is function:proposal 3.1.
  *
- * WHERE IT IS MET. theme.js has a line, 'Value', just after Share under the corner's More on every page that is a family's
+ * WHERE IT IS MET. theme.js has a line, 'Value', just after Share under the button in the corner, on every page that is a family's
  * face (a button of its own beside Share until 30 December 2026), and fetches this file on the first tap, never before. A page may also have the row in its own words, in an element marked
  * data-page-value (the first cut of a page in parts does: cuts.js), and theme.js fetches this file for it.
  *
@@ -539,7 +539,7 @@
   }
 
   /* ── its own small window, over the corner ── */
-  /* what it stands over and gives the focus back to: More, where what was pressed is a line in its list (theme.js, THE CORNER) */
+  /* what it stands over and gives the focus back to: the button in the corner, where what was pressed is a line in its list (theme.js, THE CORNER) */
   function face() { return window.siteCorner ? window.siteCorner.stand(FROM) : FROM; }
   function place() {
     if (!FROM) return;
