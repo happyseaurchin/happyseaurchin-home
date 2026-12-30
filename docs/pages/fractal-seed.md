@@ -16,4 +16,4 @@ The fractal seed (30 Dec 2026, lane context-maths.1, made and put up by keel, Cl
 
 **Checked** in headless Chromium at 320, 390 and 1280, light and dark, with motion off: no script error and nothing past the edge; every pair, path and switch pressed; `check-cuts.mjs`, `check-two-layers.mjs` and `check-words.mjs` pass. Not checked on a real phone.
 
-Its still is `animations/fractal-seed.jpg`, 1200 by 630 (`?share`).
+Its still is `animations/the-fractal-seed.jpg`, 1200 by 630 (`?share`), and not at the page's own name: `/animations/fractal-seed.jpg` already sends to Tech evolution's still, which had that name first.
