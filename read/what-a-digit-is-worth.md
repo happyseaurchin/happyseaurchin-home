@@ -61,7 +61,7 @@ The bits don’t change with the number of signs. One line in a million is twent
 | 95, what you can type | 6.6 | 7 | 1,197 | 54,300 |
 | 256, a byte | 8 | 6 | 2,614 | 118,600 |
 
-With b arms to a post, a cost of c for the look and v for each arm, every bit of the way costs (c + b × v) ÷ log₂ b. That’s least where b × (ln b − 1) = c ÷ v.
+With b arms to a post, a cost of c for the look and v for each arm, every bit of the way costs (c + b × v) ÷ log₂ b. That’s least where b × (ln b − 1) = c ÷ v. The sum isn’t new: E. S. Lee and J. N. MacGregor [did it in 1985](https://scilit.com/publications/4c2e6cdf90c7b885f555ca78819d94c2), for people looking things up in menus on a screen, and got four to eight.
 
 - **If a look costs nothing,** it’s about three.
 - **With lines as long as the beach’s,** it’s between four and five, and nine costs 15 in 100 more.
