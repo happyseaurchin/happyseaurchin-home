@@ -130,7 +130,9 @@ The blocks were read from the beach on the afternoon of 29 December 2026: every 
 
 The walk beat the same length of text from its own block by 32 bits [24, 40], in 80 lines of 100. Turned upside down, it was worth the same.
 
-That was for a reader that hadn’t been told what the line’s about. On 30 December it was told the line’s first eight words as well, over 119 lines from 106 blocks, and everything put in front was the length of the walk again.
+Two things were added on 30 December. The other text had left out the line’s own neighbours, the ones beside it under the same parent. With them let in, over 94 fresh lines, the walk was worth 93 bits [84, 102] and random lines from the same block 76 [70, 84], so the lead was 16 [9, 24] and not 32.
+
+And all of that was for a reader that hadn’t been told what the line’s about. So it was told the line’s first eight words as well, over 119 lines from 106 blocks. Everything put in front was the length of the walk again.
 
 | In front, once the title’s known | Bits |
 | --- | --- |
