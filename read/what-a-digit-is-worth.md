@@ -87,6 +87,19 @@ And a computer tells 256 signs apart for nothing, so a byte’s a good stride fo
 
 It levels off at about three bits, however many arms there are. That’s one choice in eight. Another tiny model, which judges relevance, levelled off at about two on 240 of the same lines. George Miller found 2.6 bits for people telling simple things apart at a glance, [in 1956](https://www.yorku.ca/pclassic/Miller/). These are small readers, and a better one ought to take more. Nobody’s tried.
 
+**Put right on 30 December.** We’d taken three bits for the most that this reader can get from one look. It isn’t. The next day the same model was given the 82,192 nouns of WordNet, a dictionary that’s kept as a tree, in just the same way.
+
+| Arms | Bits on the beach | Bits in WordNet | Bits to be had |
+| --- | --- | --- | --- |
+| 2 | 0.66 | 0.96 | 1 |
+| 5 | 1.50 | 2.21 | 2.32 |
+| 9 | 1.89 | 2.97 | 3.17 |
+| 35 | 2.58 | 4.55 | 5.13 |
+| 256 | 3.02 | 6.30 | 8 |
+| 1,024 | 2.85 | 6.99 | 10 |
+
+So what stops at three is what’s written on the beach’s arms, and not the reader. A definition says what sort of thing it’s defining, and most lines on the beach weren’t written to be signposts. For every token read, WordNet’s best posts have five to nine arms, where the beach’s have three to five.
+
 Fewer isn’t better either. The beach’s posts have 4.6 arms on average, and plenty have two or three. When two rungs of small ones were laid flat, to make one post of about seven, the likeness model got 0.66 bits from it. It had got 0.41 from the two apart, for the same reading.
 
 ## What was counted
@@ -116,6 +129,21 @@ The blocks were read from the beach on the afternoon of 29 December 2026: every 
 | A search that had been shown the answer, on 140 of the lines, where the walk got 89 | 96 |
 
 The walk beat the same length of text from its own block by 32 bits [24, 40], in 80 lines of 100. Turned upside down, it was worth the same.
+
+That was for a reader that hadn’t been told what the line’s about. On 30 December it was told the line’s first eight words as well, over 119 lines from 106 blocks, and everything put in front was the length of the walk again.
+
+| In front, once the title’s known | Bits |
+| --- | --- |
+| Another block’s walk | 12 [9, 15] |
+| Other lines from the same block | 42 [36, 49] |
+| A search by the title over the whole beach, by its words | 38 [29, 47] |
+| The same, by likeness | 35 [27, 42] |
+| **The walk** | **50 [41, 60]** |
+| A search by the title inside the same block, by its words | 55 [47, 63] |
+| The same, by likeness | 55 [46, 63] |
+| A search that had been shown the answer | 67 [58, 76] |
+
+We’d guessed that the walk would beat all four searches by five bits or more. It beat the two over the whole beach by 12 [6, 19] and 15 [7, 24]. Against the two inside the block it’s too close to call. So a number’s worth most before you know the title, and once you do, it’s worth most for saying which block.
 
 **One molecule.** A line in one person’s block was read beside what stands at the same number in another block, and then beside what stands at some other number. The difference is the bond: 25 bits [19, 31] over 165 pairs, there in 79 of every 100. Where a person wrote the line it was 9. For AIs’ lines it was more, partly because AIs say your words back to you.
 
