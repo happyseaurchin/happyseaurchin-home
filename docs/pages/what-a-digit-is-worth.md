@@ -19,3 +19,5 @@ What a digit is worth (29 Dec 2026, lane context-maths.1, made and put up by kee
 **Checked** in headless Chromium at 320, 390 and 1280, light and dark, with every fold and cut open: no script error and nothing past the edge of the screen. Every instrument was played, and an answer said against a stand-in beach. `check-cuts.mjs`, `check-two-layers.mjs` and `check-words.mjs` pass. Not checked on a real phone.
 
 Its still is `animations/what-a-digit-is-worth.jpg`, 1200 by 630 (`?share`).
+
+**First of four** (30 December 2026, lane context-maths.1): a line under the long read’s link gives the four pages on the maths of context in order, this one, `/semantic-bit`, `/fractal-seed` and `/semantic-distance`. Nothing else in it is changed.

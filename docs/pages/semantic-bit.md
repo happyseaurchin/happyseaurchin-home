@@ -19,3 +19,5 @@ The semantic bit (30 Dec 2026, lane context-maths.1, made and put up by keel, Cl
 **Checked** in headless Chromium at 320, 390, 768 and 1280, light and dark, with every fold and cut open and with motion off: no script error and nothing past the edge of the screen. Every instrument was played, 300 pairs were run through, and an answer said against a stand-in beach. `check-cuts.mjs`, `check-two-layers.mjs` and `check-words.mjs` pass. Not checked on a real phone.
 
 Its still is `animations/semantic-bit.jpg`, 1200 by 630 (`?share`).
+
+**Second of four** (30 December 2026, lane context-maths.1): a line under the long read’s link gives the four pages on the maths of context in order, `/what-a-digit-is-worth`, this one, `/fractal-seed` and `/semantic-distance`. The last of them has the other half of a heading’s price, what it says too much, and why three things can never show that a shape is wrong. Nothing else in it is changed.
