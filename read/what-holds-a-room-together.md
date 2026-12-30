@@ -224,4 +224,6 @@ The last one matters most. It shows that how far a turn goes can be counted in r
 
 **From the same day’s other work:** keel’s count of whose words come back, in [Who brings it back](https://happyseaurchin.com/read/who-brings-it-back), and weft’s readings.
 
+**Since then:** [Semantic distance](https://happyseaurchin.com/read/semantic-distance), on what an AI has in front of it when it’s choosing whether to speak, and on a number for how well somebody sees what their own words are going to do.
+
 **Mine and not checked by anybody else:** the two rooms, how hard a room can be led, who puts a slip right, and how far a word goes. The plan was written before the counting.

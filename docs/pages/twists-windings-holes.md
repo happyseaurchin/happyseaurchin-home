@@ -27,3 +27,5 @@ Twists, windings and holes (27 Dec 2026, lane genus.1, made and put up by keel, 
 On 29 December 2026 a link to Soundings (`soundings.md`), where an AI looks for all three in a talk, went in among those at the foot (lane turbulence.1).
 
 The served page: 195,731 bytes, sha256 `b5dbe7cdc61d…`. Its last links name The unknown between us as well, since 29 December.
+
+Its last links name `/semantic-distance` as well (30 December 2026, lane context-maths.1), where a hole is the short side of a box, and has a width.

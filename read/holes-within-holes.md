@@ -6,6 +6,8 @@ Dec 27, 2026 · @David Pinto and keel
 
 **Now two pages:** [Twists, windings and holes](https://happyseaurchin.com/twists-windings-holes), which tells the three apart, with [the twelve twists](https://happyseaurchin.com/mobius-twists) beside it; and [The unknown between us](https://happyseaurchin.com/the-unknown-between-us), about a middle that nobody knows and what three people can do with it.
 
+**And a measure, since 30 December:** [Semantic distance](https://happyseaurchin.com/read/semantic-distance) has the proof that one block has no hole in it, that blocks together can have one, and how to say how wide it is. It has a use for a hole as well: small steps can only take you somewhere new by going round one.
+
 ## What David is saying
 
 Keeping several things going at once has a shape, and genus, the number of holes, may be the way to measure it.

@@ -382,8 +382,8 @@ function pageOf(L) {
 const read = (slug) => fs.readFileSync(path.join(root, 'read', slug + '.md'), 'utf8');
 /* minutes to read it, at 230 words a minute, links' addresses and drawings' words left out */
 const minutes = (text) => Math.max(1, Math.round(text.replace(/\]\([^)]*\)/g, ']').replace(/^.*\\$/gm, '').split(/\s+/).filter((w) => /\w/.test(w)).length / 230));
-/* the picture a shared link shows: its proposal's own still */
-function share(d) { const f = (d.for || [])[0], at = f && FAMILIES[f][1] && '/animations' + FAMILIES[f][1].replace(/^\/animations/, '') + '.jpg'; return at && fs.existsSync(path.join(root, at)) ? at : ''; }
+/* the picture a shared link shows: its proposal's own still, or the one the entry names */
+function share(d) { if (d.still) return d.still; const f = (d.for || [])[0], at = f && FAMILIES[f][1] && '/animations' + FAMILIES[f][1].replace(/^\/animations/, '') + '.jpg'; return at && fs.existsSync(path.join(root, at)) ? at : ''; }
 
 const FOR = {};
 for (const d of DOCS.concat(LONG.map(pageOf))) {

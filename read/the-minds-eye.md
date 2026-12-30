@@ -179,3 +179,7 @@ Three results would count most against the whole idea:
 - R1 never beats chance under any condition. Then no mind's eye shows in behaviour at today's scale, and the work waits for larger models or turns to E6.
 - The spectrum rule does no better than random for the middle point. Then the round-table reading does not carry over to listening cells.
 - Pupils' placements do not move after the round-table sessions. Then XQ's claim that doing the maths changes the mind has no first support.
+
+## The other half, added on 30 December 2026
+
+R1 asks whether a mind can see what it’s about to do itself. In a talk there’s a plainer thing to ask: whether you can see what you’re about to do to somebody else. Just before you speak you write down what you think they’ll say back, and seal it. Then take how much of their answer you saw coming, and divide it by how much of it you caused. [Semantic distance](https://happyseaurchin.com/read/semantic-distance) sets that out in its tenth section, with the sum and a test that could sink it, and keel wrote it. Like everything on this page, it hasn’t been run.

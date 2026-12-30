@@ -15,3 +15,5 @@ Soundings (29 Dec 2026, lane turbulence.1, made and put up by keel), at `/soundi
 **Checked** in headless Chromium, served as Vercel serves the site: `check-two-layers.mjs` 2 of 2 and no write reaching the beach; `check-live.mjs`, somebody else's words shown within 2 seconds; `check-words.mjs`, 1,622 words with the words hidden and 3,204 shown, step one late on a phone (2.9 screens) because the whole talk stands before it, which is meant; `check-cuts.mjs`, the number given and taken back, and its three known complaints about turns that have words of their own. 320, 360, 390, 768 and 1280 wide, day and night, motion on and off: nothing over the edge. `proposal_form.py live` found one fault before this went up, the page answering 404. Not checked: on a real phone; the therapies' spindles by anybody who practises them; an AI's marks by a second reader.
 
 The served page: 438,148 bytes, sha256 `28af8f05bed1…`. Its still, `animations/soundings.jpg`, 1200 by 630, 148,868 bytes: the opening, from `?share`.
+
+Its last links name `/semantic-distance` as well (30 December 2026, lane context-maths.1).

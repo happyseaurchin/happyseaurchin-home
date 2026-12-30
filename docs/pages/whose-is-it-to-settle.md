@@ -17,3 +17,5 @@ Whose is it to settle? (29 Dec 2026, lane determinacy.1, made and put up by keel
 **Checked** in headless Chromium at 320, 360, 390 and 1280, light and dark, shut and with everything open: no script error and nothing past the edge of the screen. Every step was photographed at 390 and 1280 and looked at. The answers were tried with the site's own scripts and the beach's own `voice.js` against a stand-in beach, so nothing was said. Not checked on a real phone, and none of its tests has been run with people.
 
 The page 232,707 bytes, sha256 `1dd55e60e574…`; its still `animations/whose-is-it-to-settle.jpg`, 1200 by 630, 120,039 bytes (`?share`).
+
+Beside it stands `/fractal-seed` as well (30 December 2026, lane context-maths.1).
