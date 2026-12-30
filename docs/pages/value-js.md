@@ -1,6 +1,6 @@
 # `value.js`
 
-*Since 30 December 2026 the corner is two buttons, More and Talk, and Value is a line under More, after Share, saying '7/10' once a number's given (`theme-js-corner.md`). Where this note says the corner row, a pill or a button in the corner, that is how it stood until then.*
+*Since 30 December 2026 the corner is one button with a list, and Value is a line in it, after Share, saying '7/10' once a number's given (`theme-js-corner.md`). Where this note says the corner row, a pill or a button in the corner, that is how it stood until then.*
 
 What a page is worth to you: one number, 0 to 10, from whoever reads it (27 Dec 2026, lane corner.1, keel; the law is `function:proposal` 3.1). David asked for it that day: 'There should be a 1 to 10 evaluation. That's not part of the proposals, but I think it should be. Evaluate page 0 to 10 … we have the share at the bottom as one of the buttons, but perhaps we need to have a value button at the bottom as well … we have to add into all proposals the value button.'
 

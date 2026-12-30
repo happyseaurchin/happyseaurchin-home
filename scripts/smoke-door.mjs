@@ -5,16 +5,17 @@
  * Serves this repo as Vercel serves it (clean URLs and vercel.json's rewrites), lets the
  * pages read the live beach and refuses every write, and for each page that is the face of
  * a family, at a phone in the dark and a desktop in the light:
- *   - the corner stands (theme.js, THE CORNER, since 30 December 2026): More, whose list holds the door's line, 'With your
- *     AI', unless the page has a door of its own, and Talk beside it, a link to the page's room in the mirror;
- *   - nothing covers either, and neither stands on a control of the page's; the list opens whole on the screen;
+ *   - the corner stands (theme.js, THE CORNER, since 30 December 2026): one button, whose list holds Talk, a link to the
+ *     page's room in the mirror, and the door's line, 'With your AI', unless the page has a door of its own;
+ *   - nothing covers it, and it stands on no control of the page's; the list opens whole on the screen, and its last line
+ *     goes round the words on the button (Do it, Act, Plex, none) with the list staying open;
  *   - a tap on the line opens the sheet over the page, its first message naming the family, ways:reader
  *     and, where the page marks its parts, the place reached (or, where the page writes its own
  *     first message through window.siteDoorMessage, that message as it is), the place never a
  *     part with no title ('the part (9)');
  *   - its 'Someone beside you?' button opens theme.js's code card (siteHand) over it, the code
  *     naming the page's own address; Escape closes the card back to the button, then the door;
- *   - Escape closes it and gives focus back to the corner's More;
+ *   - Escape closes it and gives focus back to the button in the corner;
  *   - no script error and no sideways scroll, measured on a phone as a phone has it (isMobile): there innerWidth grows with
  *     whatever stands past the edge, which is how six pages wider than their screen passed until 30 December 2026.
  * A page whose own buttons open the shared door (data-ai-door, as the eight pages that kept doors of their
@@ -91,9 +92,9 @@ const pages = named.length ? named : [...faces.sort(), ...READERS];
 const { chromium } = require('playwright');
 const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
 const browser = await chromium.launch(proxy ? { proxy: { server: proxy, bypass: '127.0.0.1,localhost' } } : {});
-/* the page's own fixed controls, or sticky ones standing stuck, that the corner's buttons sit over */
+/* the page's own fixed controls, or sticky ones standing stuck, that the corner's button sits over */
 const SITS = () => {
-        const mine = [...document.querySelectorAll('.aid-more, .aid-talk, .aid-alone')], out = [];
+        const mine = [...document.querySelectorAll('.aid-more, .aid-alone')], out = [];
         for (const el of document.body.querySelectorAll('*')) {
           if (mine.some((b) => b.contains(el)) || el.closest('.aid-back, .aid-list')) continue;
           const cs = getComputedStyle(el), pos = cs.position;
@@ -115,28 +116,35 @@ const VIEWS = [
 ];
 const writes = [];
 const results = [];
-/* the corner as it stands: its two buttons uncovered and on the screen, Talk leading to a room, and the list More opens whole
-   on the screen. A page that asked for a bare corner (data-share="off"), has a Talk of its own (data-talk="off") or is a
-   members' door (data-door) has no Talk here */
+/* the corner as it stands: its button uncovered and on the screen, whatever word is on it, the list it opens whole on the
+   screen, and Talk in that list, leading to a room. A members' door (data-door) has no Talk here */
 const CORNER = () => {
-  const h = document.documentElement, out = [], off = (n) => [h, document.body].some((e) => e.getAttribute(n) === 'off');
+  const h = document.documentElement, out = [];
   const more = document.querySelector('.aid-more'), talk = document.querySelector('.aid-talk'), alone = document.querySelector('.aid-alone');
-  for (const b of [more, talk, alone]) {
-    if (!b) continue;
+  const stands = (b) => {
     const r = b.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), name = b.className.split(' ')[0].slice(4);
     if (r.left < 0 || r.right > h.clientWidth + 1 || r.bottom > window.innerHeight + 1) out.push(name + ' is off the screen');
     else if (top && !b.contains(top)) out.push(name + ' is covered by ' + top.tagName.toLowerCase() + (typeof top.className === 'string' && top.className ? '.' + top.className.split(' ')[0] : ''));
     if (b.scrollWidth > b.clientWidth + 1) out.push(name + '’s words spill out of it');
-  }
-  if (!talk && !off('data-talk') && !off('data-share') && !h.hasAttribute('data-door')) out.push('no Talk');
+  };
+  for (const b of [more, alone]) if (b) stands(b);
+  if (!talk && !h.hasAttribute('data-door')) out.push('no Talk');
   if (talk && !/^https:\/\/mirror\.onen\.ai\/\?pool=[A-Za-z0-9_-]+$/.test(talk.href)) out.push('Talk leads to ' + talk.href);
   if (more) {
     more.click();
     const l = document.querySelector('.aid-list'), q = l.getBoundingClientRect();
-    if (l.hidden) out.push('More opened nothing');
-    else if (q.left < 0 || q.top < 0 || q.right > h.clientWidth || q.bottom > more.getBoundingClientRect().top) out.push('More’s list is not whole on the screen');
+    if (l.hidden) out.push('the button in the corner opened nothing');
+    else if (q.left < 0 || q.top < 0 || q.right > h.clientWidth || q.bottom > more.getBoundingClientRect().top) out.push('the corner’s list is not whole on the screen');
+    if (talk && !l.contains(talk)) out.push('Talk is not in the list');
+    /* round the words and back to the one it had, the button standing right with each */
+    const term = l.querySelector('.aid-term'), was = more.innerText.trim(), said = [];
+    if (!term) out.push('no way to change the word on the button');
+    else {
+      for (let i = 0; i < 4; i++) { term.click(); said.push(more.innerText.trim()); stands(more); if (l.hidden) { out.push('the list shut when the word was changed'); break; } }
+      if (new Set(said).size !== 4 || said[3] !== was) out.push('the words went round as ' + said.join(', ') + ' from ' + was);
+    }
     more.click();
-    if (!l.hidden) out.push('More did not shut its list');
+    if (!l.hidden) out.push('the button in the corner did not shut its list');
   }
   return out;
 };
@@ -217,9 +225,9 @@ for (const view of VIEWS) {
       const opener = has ? pill : page.locator('[data-smoke-opener]');
       const probs = [];
       let sits = [];
-      /* the corner's two buttons stand uncovered, and its list opens whole */
+      /* the corner's button stands uncovered, and its list opens whole */
       probs.push(...await page.evaluate(CORNER));
-      /* and they cover none of the page's own fixed or stuck controls, at the top and after a scroll */
+      /* and it covers none of the page's own fixed or stuck controls, at the top and after a scroll */
       sits = await page.evaluate(SITS);
       if (sits.length) probs.push('sits over ' + sits.join(', ') + ' at the top');
       /* no sideways scroll */
