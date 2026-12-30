@@ -12,7 +12,7 @@
  *     with a line in it already and one button;
  *   - 'Close it' shuts it with the paper below where it was, and the keyboard opens and shuts it;
  *   - no script error and no sideways scroll.
- * Then the number, once: given by somebody the page knows, it is said at 9.8 of the family and the button in the corner
+ * Then the number, once: given by somebody the page knows, it is said at 9.8 of the family and its line in the corner
  * says it back; taken back, it is said WITHDRAWN; given by a newcomer, a name is proposed first; and where something else
  * stands at 9.8 it is never written over.
  *
@@ -157,28 +157,29 @@ for (const path of pages) for (const view of VIEWS.filter((v) => !ONLY || v.name
   say(!probs.length, `${path} · ${view.name} (${cuts.length} cuts: ${kinds.join(', ')})`, probs); await ctx.close();
 }
 
-/* the number, given from the corner on the first of these pages */
+/* the number, given from the corner on the first of these pages: More, then Value, whose line says it back (theme.js, THE CORNER) */
+const corner = async (p) => { await p.click('.aid-more'); await p.click('.aid-value'); };
 if (pages.length && !ONLY) {
-  const path = pages[0], view = VIEWS[1], fam = famOf(path), said = (p) => p.evaluate(() => window.__said || []), pill = (p) => p.innerText('.aid-value');
+  const path = pages[0], view = VIEWS[1], fam = famOf(path), said = (p) => p.evaluate(() => window.__said || []), pill = (p) => p.textContent('.aid-value .aid-how');
   {
     const { ctx, page, errors } = await open(path, view, { 'render:who': 'tester' }, { _: 'MIRROR — tester' }), probs = [];
-    await page.click('.aid-value'); await page.waitForSelector('.sv-pop [data-n="7"]'); await page.waitForTimeout(700);
+    await corner(page); await page.waitForSelector('.sv-pop [data-n="7"]'); await page.waitForTimeout(700);
     if (!/2 have been given/.test(await page.innerText('.sv-pop'))) probs.push('it does not say how many have been given'); if (/bo 9|ana 6/.test(await page.innerText('.sv-pop'))) probs.push('it shows what others gave before this reader has given');
     await page.click('.sv-pop [data-n="7"]'); await page.waitForTimeout(700); let s = await said(page);
-    if (!s.length || s[0].field !== fam || s[0].at !== '9.8' || s[0].text !== '7' || s[0].name !== 'tester') probs.push('said ' + JSON.stringify(s)); if ((await pill(page)).trim() !== '7/10') probs.push('the button says ' + (await pill(page)));
+    if (!s.length || s[0].field !== fam || s[0].at !== '9.8' || s[0].text !== '7' || s[0].name !== 'tester') probs.push('said ' + JSON.stringify(s)); if ((await pill(page)).trim() !== '7/10') probs.push('its line says ' + (await pill(page)));
     if (!/bo 9, ana 6/.test(await page.innerText('.sv-pop'))) probs.push('it does not show the others once given');
-    await page.click('.sv-pop [data-do="back"]'); await page.waitForTimeout(700); s = await said(page); if ((s[1] || {}).text !== 'WITHDRAWN') probs.push('taking it back said ' + JSON.stringify(s[1])); if ((await pill(page)).trim() !== 'Value') probs.push('taken back, the button says ' + (await pill(page)));
+    await page.click('.sv-pop [data-do="back"]'); await page.waitForTimeout(700); s = await said(page); if ((s[1] || {}).text !== 'WITHDRAWN') probs.push('taking it back said ' + JSON.stringify(s[1])); if ((await pill(page)).trim() !== '0 to 10') probs.push('taken back, its line says ' + (await pill(page)));
     if (errors.length) probs.push('errors: ' + errors[0]); say(!probs.length, path + ' · a number given and taken back', probs); await ctx.close();
   }
   {
     const { ctx, page, errors } = await open(path, view), probs = [];
-    await page.click('.aid-value'); await page.click('.sv-pop [data-n="4"]'); await page.waitForTimeout(500); if ((await said(page)).length) probs.push('said before there was a name'); if ((await page.inputValue('.sv-pop input')) !== 'starling-1234') probs.push('no name was proposed');
+    await corner(page); await page.click('.sv-pop [data-n="4"]'); await page.waitForTimeout(500); if ((await said(page)).length) probs.push('said before there was a name'); if ((await page.inputValue('.sv-pop input')) !== 'starling-1234') probs.push('no name was proposed');
     await page.click('.sv-pop .sv-name button'); await page.waitForTimeout(900); const s = await said(page); if (!s.length || s[0].text !== '4' || s[0].name !== 'starling-1234') probs.push('said ' + JSON.stringify(s)); if (!/made-for-you/.test(await page.innerText('.sv-pop'))) probs.push('the key made was never shown');
     if (errors.length) probs.push('errors: ' + errors[0]); say(!probs.length, path + ' · a number from a newcomer', probs); await ctx.close();
   }
   {
     const { ctx, page } = await open(path, view, { 'render:who': 'tester' }, { _: 'MIRROR — tester', 9: { 8: 'GO — something else' } }), probs = [];
-    await page.click('.aid-value'); await page.click('.sv-pop [data-n="7"]'); await page.waitForTimeout(700); if ((await said(page)).length) probs.push('it wrote over what stood there'); say(!probs.length, path + ' · nothing else is written over', probs); await ctx.close();
+    await corner(page); await page.click('.sv-pop [data-n="7"]'); await page.waitForTimeout(700); if ((await said(page)).length) probs.push('it wrote over what stood there'); say(!probs.length, path + ' · nothing else is written over', probs); await ctx.close();
   }
 }
 
@@ -201,7 +202,7 @@ if (!ONLY) for (const path of pages.filter((p) => { const t = readFileSync(file(
     let s = await said(page); is(s[0], { field: fam, at: '9.8', text: '8 at ' + (await where(page)) + ' — It turned a corner for me', name: 'tester' }, 'the number and the line', probs); is(s[1], { field: 'string', at: VIA, text: '🙏 — It turned a corner for me', name: 'tester' }, 'the thanks', probs); if (s.length !== 2) probs.push('said ' + s.length + ' things');
     t = await text(); await shot(page, 'first-3'); if (!/tester\s+8\s+It turned a corner for me/.test(t) || !/ana\s+6\s+so far/.test(t) || !/bo\s+9/.test(t)) probs.push('it does not show everybody’s: ' + t.replace(/\s+/g, ' ').slice(0, 160)); if (!/ana has your thanks/.test(t)) probs.push('it does not say ana was thanked');
     if (await f.evaluate((e, a) => !e.querySelector('a[href="https://happyseaurchin.com/string/' + a + '"]'), VIA)) probs.push('no way to where the thanks stand');
-    if ((await page.innerText('.aid-value')).trim() !== '8/10') probs.push('the button in the corner does not say 8/10');
+    if ((await page.textContent('.aid-value .aid-how')).trim() !== '8/10') probs.push('its line in the corner does not say 8/10');
     await (await f.$('[data-do="change"]')).click(); await page.waitForTimeout(150); if ((await (await f.$('textarea')).inputValue()) !== 'It turned a corner for me' || (await f.$eval('[data-n="8"]', (b) => b.getAttribute('aria-pressed'))) !== 'true') probs.push('changing it does not begin from what was said');
     await (await f.$('.sv-go')).click(); await page.waitForTimeout(800); await (await f.$('[data-do="back"]')).click(); await page.waitForTimeout(800); s = await said(page); const w = s.filter((x) => x.text === 'WITHDRAWN').map((x) => x.field + ' ' + x.at).join(', '); if (!w.includes(fam + ' 9.8')) probs.push('taking it back said ' + JSON.stringify(s.slice(-2)));
   });
@@ -210,7 +211,7 @@ if (!ONLY) for (const path of pages.filter((p) => { const t = readFileSync(file(
     await (await f.$('[data-n="10"]')).click(); await page.waitForTimeout(300); if ((await (await f.$('.sv-nm input')).inputValue()) !== 'starling-1234') probs.push('no name was proposed'); await shot(page, 'first-new-1');
     await (await f.$('.sv-go')).click(); await page.waitForTimeout(900); const s = await said(page); is(s[0], { field: fam, at: '9.8', text: '10 at ' + (await where(page)), name: 'starling-1234' }, 'the number', probs); if (s.length !== 1) probs.push('said ' + JSON.stringify(s)); await shot(page, 'first-new-2'); if (!/made-for-you/.test(await f.innerText())) probs.push('the key made was never shown');
   });
-  await test('a new number from the corner keeps the line', ON, { _: 'MIRROR — tester', 9: { 8: '8 at 1.1 — and why' } }, { strings: strings(path) }, async (page, probs) => { await page.click('.aid-value'); await page.waitForTimeout(600); await page.click('.sv-pop [data-n="5"]'); await page.waitForTimeout(700); is((await said(page))[0], { text: '5 — and why', at: '9.8' }, 'the new number', probs); });
+  await test('a new number from the corner keeps the line', ON, { _: 'MIRROR — tester', 9: { 8: '8 at 1.1 — and why' } }, { strings: strings(path) }, async (page, probs) => { await corner(page); await page.waitForTimeout(600); await page.click('.sv-pop [data-n="5"]'); await page.waitForTimeout(700); is((await said(page))[0], { text: '5 — and why', at: '9.8' }, 'the new number', probs); });
   await test('an answer already given to the share is left as it stands', ON, NOBODY, { query: '?via=' + VIA, strings: strings(path, { tester: put({}, VIA, '♥ — lovely') }), mine: put({}, VIA, '♥ — lovely') }, async (page, probs) => {
     const f = await cutOpen(page, 'value'); await (await f.$('[data-n="7"]')).click(); await (await f.$('.sv-go')).click(); await page.waitForTimeout(900); const s = await said(page); if (s.length !== 1 || s[0].field !== fam) probs.push('said ' + JSON.stringify(s)); if (!/answered what ana shared already/.test(await f.innerText())) probs.push('it does not say their answer stands');
   });
@@ -259,7 +260,7 @@ if ((!ONLY || ONLY === 'line') && pages.length) {
   const a = await as('ivy', '', (p) => pass(p, 'For you, joe')); if (!told(a, /begins with you/, /^[^>]+ > You > /)) probs.push('ivy isn’t told that it begins with her: ' + (a.drawn || a.says.slice(0, 200)));
   const b = await as('joe', a.via, async (p) => { const f = await cut(p, 'value'); await (await f.$('[data-n="8"]')).click(); await (await f.$('textarea')).fill('It arrived'); await (await f.$('.sv-go')).click(); await p.waitForTimeout(900); return pass(p, 'Your turn, kit'); });
   if (!told(b, /You had it from ivy\./, / > ivy > You > /)) probs.push('joe isn’t told whose hand it came by: ' + (b.drawn || b.says.slice(0, 200))); if (!Object.values(S.joe || {}).length || !JSON.stringify(S.joe).includes('🙏 — It arrived')) probs.push('ivy was never thanked');
-  const box = await as('kit', b.via, async (p) => { await p.waitForSelector('.aid-share'); return p.$eval('.aid-share', (e) => e.getAttribute('href')); });
+  const box = await as('kit', b.via, async (p) => { await p.waitForSelector('.aid-share', { state: 'attached' }); return p.$eval('.aid-share', (e) => e.getAttribute('href')); });
   if (!decodeURIComponent(box).endsWith('/string/' + b.via.replace('?via=', ''))) probs.push('Share in the corner hands on ' + decodeURIComponent(box));
   const c = await as('kit', box.slice(box.indexOf('?')), async (p) => { await p.waitForTimeout(1200); const head = await p.innerText('#composeHead'), what = await p.innerText('#pass-what'); if (!/Pass this card on/.test(head) || !/joe/.test(what)) probs.push('the String’s box says ' + head + ' / ' + what.slice(0, 60)); await p.fill('#why', 'And from me'); if (SHOTS) await p.screenshot({ path: join(SHOTS, 'line-string-box.png') }); await p.click('#send'); await p.waitForTimeout(1500); const s = (await said(p)).filter((x) => /^SHARE/.test(x.text)).pop() || {}; return { via: '?via=' + s.at, text: s.text }; }, '/string');
   if (!(c.text || '').startsWith('SHARE ' + LIVE + '/string/' + b.via.replace('?via=', '') + ' — And from me')) probs.push('kit passed on ' + c.text);

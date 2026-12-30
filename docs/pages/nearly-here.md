@@ -136,7 +136,7 @@ The world is keel's shore with the State Stack's birds as a fixed sky, kept from
   - the reflection (`/mindflow/reflection`, every call through the connector, live);
   - Mindflow (`/mindflow/`, whose Filmstrip 3D and Semantic Flow show a context window as it is compiled).
   - Its line links the pocket beach (in products) and the torus (`/mindflow/torus`), whose page draws too faintly for a still.
-- A cue beneath them: connect your own AI with the button in the corner, or step by step at `/connect-your-ai` (linked 28 November, once that page went live in happyseaurchin-home #850). While the section crosses the middle of the screen, the corner's "with your AI" pill (theme.js's `.aid-pill`) carries the class `nh-lit`, a purple ring that pulses, still under reduced motion. The page looks the pill up at each check, since theme.js lays it after the page. There is no second AI button.
+- A cue beneath them: connect your own AI with the button in the corner, or step by step at `/connect-your-ai` (linked 28 November, once that page went live in happyseaurchin-home #850). While the section crosses the middle of the screen, the corner's More (theme.js's `.aid-more`, which "With your AI" stands under since 30 December; its own pill `.aid-pill` before that) carries the class `nh-lit`, a purple ring that pulses, still under reduced motion. The page looks the pill up at each check, since theme.js lays it after the page. There is no second AI button.
 
 **Between people** (`#between`, 1.117)
 - Four cards in amber:
@@ -181,7 +181,7 @@ The world is keel's shore with the State Stack's birds as a fixed sky, kept from
 
 - `theme.js` gives the door, Share and Builder, because `<html>` says `data-family="nearly-here"`.
 - Each part is a `section[data-step]` with its title marked `data-part="title"`, so the door names where the reader is.
-- The page's own "with your AI" button carries `data-door-here` and calls `window.siteDoorOpen`, so the corner keeps both pills.
+- The page's own "with your AI" button carries `data-door-here` and calls `window.siteDoorOpen`, so the corner's list keeps its own line for it. The corner's Talk goes to the venture's pool, which the page names (`data-room="beach-venture"`).
 - `window.siteDoorMessage` writes the door's first message for this page. It names the voice in the reader's own mirror, or a line in the pool.
 - The lead body of each part is repainted from the spine (`data-sp`, `data-part="body"`) with its links dropped. Since the evening's amendment, that covers a parenthesised list of links too, as at the business, "(https://…/the-ai-wave, https://…/ai-churn)".
 - Since 26 November 2026 `threads.js` makes every address in a registry knot's words a link (`linked()`), so the thread's two pages open from their knots.

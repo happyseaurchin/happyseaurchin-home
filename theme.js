@@ -3920,14 +3920,14 @@
  * (.step-readings) and anything a page marks data-meta stand only in builder mode; the plain page, /proposal/<name>,
  * puts such a place under every step and side-room. The state is this device's, one word at 'site:builder' (a
  * preference, never a key), the same on every page and in every tab; it is set on <html> as data-builder before the
- * page draws, so nothing flashes. The switch stands in the corner beside Share on every family page (the door's
- * pill() sets it there), light when off and dark when on, with a tool-tip; a tap opens its window (below).
+ * page draws, so nothing flashes. The switch is a line under the corner's More on every family page, after Value (THE
+ * CORNER, below; a button of its own there until 30 December 2026), saying 'on' or 'off'; a tap opens its window (below).
  * window.siteBuilder: on(), set(bool), toggle(), open(); a 'site:builder'
  * event on window carries { on } each time it turns.
  *
  * THE PEN'S WINDOW (David, 30 December 2026, lane bread.1: 'if that taps then you get a little window, and it says switch
- * on the builder commentary … but also if you want to know about the cuts go to this page'). Every tap opens a small
- * window over the corner, as the plex does, and it stays while the reader turns the switch in it and scrolls: the switch,
+ * on the builder commentary … but also if you want to know about the cuts go to this page'). A tap on its line opens a small
+ * window over the corner, as the plex's does, and it stays while the reader turns the switch in it and scrolls: the switch,
  * the comments on or off; how many stand on the page, and a way to the next of them; and, on a page with cuts in it, a way
  * to /trifecta, which says what the scissors are for. The page keeps its place under the reader as the comments come and
  * go. Until that day the first press explained it once, and after that the pen turned at a tap and said nothing.
@@ -3966,8 +3966,9 @@
  * window.siteWords: mode() ('few' or 'all'), chosen(), set('few' | 'all' | null) (null forgets the choice), toggle();
  * a 'site:words' event on window carries { mode } whenever it changes. window.siteView stays for whatever still calls
  * it: its standard is the words hidden and its full shown, simple reading as hidden.
- * The switch stands in one place on every page: the corner, beside the plex (THE WORDS IN THE CORNER, below), or, on a
- * page with the site's bar, its options menu (THE WORDS IN OPTIONS). A page's own words button stands down wherever the
+ * The switch stands in one place on every page: beside the page's ◐ (THE WORDS BESIDE THE ◐, below), or, where it doesn't fit
+ * there, last under the corner's More (THE WORDS IN THE CORNER), or, on a page with the site's bar, in its options menu (THE
+ * WORDS IN OPTIONS). A page's own words button stands down wherever the
  * site's switch stands, and one that keeps a state of its own is kept in step with the one setting.
  * ───────────────────────────────────────────────────────────────────────────── */
 (function(){
@@ -4296,25 +4297,6 @@
     /* what people said is theirs, whatever its length: a long link in the room once held a whole page wider than the phone (29 December 2026) */
     '#talkList li,.ans li,.answers li{overflow-wrap:anywhere}' +
     'html:not([data-builder="on"]) .step-readings,html:not([data-builder="on"]) [data-meta]{display:none!important}' +
-    '.aid-build{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:45;' +
-      'display:inline-flex;align-items:center;gap:7px;margin:0;padding:8px 14px 8px 11px;border-radius:999px;' +
-      'border:1px solid rgba(22,24,29,.38);background:#fbfaf7;color:#16181d;' +
-      'font:600 13px/1.1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;' +
-      'box-shadow:0 4px 18px rgba(20,10,60,.14);cursor:pointer;-webkit-tap-highlight-color:transparent;' +
-      'transition:opacity .2s ease,transform .2s ease,background-color .2s ease,color .2s ease}' +
-    '.aid-build:hover{border-color:#16181d}' +
-    '.aid-build[data-on="1"]{background:#16181d;color:#fbfaf7;border-color:#16181d}' +
-    'html[data-theme="dark"] .aid-build{background:#1b1d22;color:#eceaf3;border-color:rgba(236,234,243,.42);box-shadow:0 4px 18px rgba(0,0,0,.45)}' +
-    'html[data-theme="dark"] .aid-build:hover{border-color:#eceaf3}' +
-    'html[data-theme="dark"] .aid-build[data-on="1"]{background:#f4f2fa;color:#16181d;border-color:#f4f2fa}' +
-    '.aid-build:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
-    '.aid-build svg{width:16px;height:16px;flex:none}' +
-    '.aid-build.aid-away{opacity:0;pointer-events:none;transform:translateY(10px)}' +
-    '.aid-build[hidden]{display:none!important}' +
-    'html.aid-open .aid-build,body:has(dialog[open]) .aid-build,body:has(.pop-back:not([hidden]):not(.hidden)) .aid-build,' +
-      'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-build{display:none}' +
-    '@media (max-width:520px){.aid-build span{display:none}.aid-build{padding:8px 10px}}' +
-    '@media print{.aid-build{display:none}}' +
     /* the pen's window: Builder's own black and white, set over the corner as the plex's is */
     '.aid-buildpop{position:fixed;z-index:46;box-sizing:border-box;margin:0;padding:4px 16px 14px;border-radius:14px;max-height:calc(100vh - 100px);overflow:auto;' +
       'border:1px solid rgba(22,24,29,.34);background:#fbfaf7;color:#16181d;box-shadow:0 10px 34px rgba(20,10,60,.24);' +
@@ -4354,6 +4336,7 @@
     if (btn) {
       btn.hidden = !offered();
       btn.setAttribute('data-on', on() ? '1' : '0');
+      btn.querySelector('.aid-how').textContent = on() ? 'on' : 'off';
       btn.title = tip();
       btn.setAttribute('aria-label', tip());
       if (btn.hidden) close(false);
@@ -4436,8 +4419,10 @@
     p.classList.add('bp-here');
     setTimeout(function(){ p.classList.remove('bp-here'); }, 2600);
   }
+  /* the button the window stands over: More, whose list Builder is a line of, or its own where it stands by itself */
+  function face(){ return window.siteCorner ? window.siteCorner.stand(btn) : btn; }
   function place(){
-    var r = btn.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, w = Math.min(330, W - 24);
+    var r = face().getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, w = Math.min(330, W - 24);
     pop.style.width = w + 'px';
     pop.style.left = Math.round(Math.max(12, Math.min(r.left, W - w - 12))) + 'px';
     pop.style.bottom = Math.round(H - r.top + 10) + 'px';
@@ -4445,7 +4430,7 @@
   function close(back){
     if (!pop || pop.hidden) return;
     pop.hidden = true;
-    if (btn) { btn.setAttribute('aria-expanded', 'false'); if (back) btn.focus(); }
+    if (btn) { btn.setAttribute('aria-expanded', 'false'); if (back) face().focus(); }
   }
   function open(){
     if (!btn || btn.hidden) return;
@@ -4469,19 +4454,18 @@
     if (window.siteBuild && window.siteBuild.said) window.siteBuild.said().then(function(s){ if (mine === asked && s) { said = s; if (!pop.hidden) { fill(); place(); } } }, function(){});
   }
   window.siteBuilder = { on: on, set: set, toggle: function(){ set(!on()); }, offered: offered, open: open, rung: RUNG };
-  /* the switch, made once for the corner; the door's pill() places it beside Share */
+  /* the switch, made once for the corner; it stands after Value in More's list (theme.js, THE CORNER) */
   window.siteBuilderPill = function(){
     if (btn || h.getAttribute('data-builder-switch') === 'off' || (document.body && document.body.getAttribute('data-builder-switch') === 'off')) return btn;
     style();
     btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'aid-build';
-    btn.innerHTML = ICON + '<span>Builder</span>';
+    btn.innerHTML = ICON + '<span class="aid-name">Builder</span><span class="aid-how"></span>';
     btn.setAttribute('aria-haspopup', 'dialog');
     btn.setAttribute('aria-expanded', 'false');
     btn.addEventListener('click', function(){ if (pop && !pop.hidden) close(true); else open(); });
     paint();
-    document.body.appendChild(btn);
     return btn;
   };
   /* another tab turned it, or read a new rung: follow */
@@ -4803,7 +4787,8 @@
  * page: how to add the beach to one's AI, a first message written for this page and
  * the place the reader has reached, and /connect for the rest.
  *
- * Beside it stand Share, Value (VALUE, below), Builder at its rung, the plex and, where no ◐ has them, the words.
+ * It stood in the corner itself until 30 December 2026, and is the first line of the corner's one button now, 'More', with
+ * Share, Value, Builder at its rung, the plex and, where no ◐ has them, the words; Talk stands beside it (THE CORNER, below).
  *
  * The page says which family it is, as it already does: data-proposal, data-meeting
  * or data-schematic on its <html> (data-family for any other), or its address
@@ -4812,7 +4797,7 @@
  * 19 November 2026 no page keeps one (David: 'use the shared door') and smoke-door fails
  * a page that does; never in a frame; never where the html or the body says
  * data-ai-door="off". Any element marked data-ai-door opens the same door, so a page can
- * set it in its own header, and the corner button then stands aside, as the eight pages
+ * set it in its own header, and the corner's line then stands aside, as the eight pages
  * that kept doors of their own now do.
  * (Not data-door: five pages already use that word for doors of their own.)
  * ───────────────────────────────────────────────────────────────────────────── */
@@ -4860,35 +4845,50 @@
     }, function(){ location.href = '/connect'; });
   };
 
+  /* every rule here opens at :root, so that a page's own rules for its buttons and links (button:hover, a:hover) never win */
+  var AWAY = ':is(html.aid-open,html.share,body.share,body:has(dialog[open]),body:has(.pop-back:not([hidden]):not(.hidden)),body:has(.sheet-back:not([hidden]):not(.hidden))) ';
   var CSS =
-    '.aid-pill,.aid-share,.aid-value{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:45;' +
-      'display:inline-flex;align-items:center;gap:7px;margin:0;padding:8px 14px 8px 11px;border-radius:999px;' +
+    /* the two that stand in the corner, and an act that stands there by itself */
+    ':root .aid-more,:root .aid-talk,:root .aid-alone{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:45;' +
+      'display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;width:auto;min-width:0;max-width:none;height:auto;min-height:40px;margin:0;padding:8px 16px 8px 13px;border-radius:999px;' +
       'border:1px solid rgba(91,63,207,.42);background:#fbfaf7;color:#3d2a96;' +
-      'font:600 13px/1.1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;' +
+      'font:600 14px/1.1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;text-transform:none;text-decoration:none;white-space:nowrap;' +
       'box-shadow:0 4px 18px rgba(20,10,60,.18);cursor:pointer;-webkit-tap-highlight-color:transparent;' +
       'transition:opacity .2s ease,transform .2s ease}' +
-    '.aid-pill:hover,.aid-value:hover,.aid-value[aria-expanded="true"]{border-color:#5b3fcf}' +
-    '.aid-pill:focus-visible,.aid-share:focus-visible,.aid-value:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
-    'html[data-theme="dark"] .aid-pill,html[data-theme="dark"] .aid-value{background:#201d29;color:#cdbfff;border-color:rgba(171,152,255,.5);box-shadow:0 4px 18px rgba(0,0,0,.45)}' +
-    'html[data-theme="dark"] .aid-pill:hover,html[data-theme="dark"] .aid-value:hover,html[data-theme="dark"] .aid-value[aria-expanded="true"]{border-color:#ab98ff}' +
-    /* Share, the door's neighbour: the same pill filled, the one act a reader is most likely to want */
-    '.aid-share,.aid-share:visited{background:#5b3fcf;border-color:#5b3fcf;color:#fff;text-decoration:none}' +
-    '.aid-share:hover{background:#4a30b8;border-color:#4a30b8;color:#fff}' +
-    'html[data-theme="dark"] .aid-share,html[data-theme="dark"] .aid-share:visited{background:#ab98ff;border-color:#ab98ff;color:#17121f;box-shadow:0 4px 18px rgba(0,0,0,.45)}' +
-    'html[data-theme="dark"] .aid-share:hover{background:#c3b5ff;border-color:#c3b5ff;color:#17121f}' +
-    'html[data-theme="dark"] .aid-share:focus-visible{outline-color:#ab98ff}' +
-    '.aid-pill svg,.aid-share svg{width:16px;height:16px;flex:none}' +
-    /* Value, Share's neighbour: no picture, since the number you gave stands in its place */
-    '.aid-value[hidden],html.share .aid-value{display:none!important}.aid-value{box-sizing:border-box;min-height:34px;padding:8px 14px;white-space:nowrap;font-variant-numeric:tabular-nums}.aid-value.given{font-weight:700}' +
-    '.aid-pill.aid-away,.aid-share.aid-away,.aid-value.aid-away{opacity:0;pointer-events:none;transform:translateY(10px)}' +
-    'html.aid-open .aid-pill,body:has(dialog[open]) .aid-pill,body:has(.pop-back:not([hidden]):not(.hidden)) .aid-pill,' +
-      'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-pill,' +
-      'html.aid-open .aid-share,body:has(dialog[open]) .aid-share,body:has(.pop-back:not([hidden]):not(.hidden)) .aid-share,' +
-      'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-share,' +
-      'html.aid-open .aid-value,body:has(dialog[open]) .aid-value,body:has(.pop-back:not([hidden]):not(.hidden)) .aid-value,' +
-      'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-value{display:none}' +
-    /* a phone holds the whole row on one line: Share says its name without its picture, and every pill sits closer */
-    '@media (max-width:480px){.aid-share svg{display:none}.aid-pill{padding:8px 11px 8px 9px;gap:6px}.aid-share,.aid-value{box-sizing:border-box;min-height:34px;padding:8px 11px}.aid-plex{padding:8px 10px!important}}' +
+    ':root .aid-more:hover,:root .aid-more[aria-expanded="true"],:root .aid-alone:hover{border-color:#5b3fcf;background:#fbfaf7;color:#3d2a96}' +
+    ':root[data-theme="dark"] .aid-more,:root[data-theme="dark"] .aid-alone{background:#201d29;color:#cdbfff;border-color:rgba(171,152,255,.5);box-shadow:0 4px 18px rgba(0,0,0,.45)}' +
+    ':root[data-theme="dark"] .aid-more:hover,:root[data-theme="dark"] .aid-more[aria-expanded="true"],:root[data-theme="dark"] .aid-alone:hover{border-color:#ab98ff}' +
+    ':root .aid-talk,:root .aid-talk:visited{background:#5b3fcf;border-color:#5b3fcf;color:#fff}' +
+    ':root .aid-talk:hover{background:#4a30b8;border-color:#4a30b8;color:#fff}' +
+    ':root[data-theme="dark"] .aid-talk,:root[data-theme="dark"] .aid-talk:visited{background:#ab98ff;border-color:#ab98ff;color:#17121f;box-shadow:0 4px 18px rgba(0,0,0,.45)}' +
+    ':root[data-theme="dark"] .aid-talk:hover{background:#c3b5ff;border-color:#c3b5ff;color:#17121f}' +
+    ':root .aid-more:focus-visible,:root .aid-talk:focus-visible,:root .aid-alone:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
+    ':root[data-theme="dark"] .aid-more:focus-visible,:root[data-theme="dark"] .aid-talk:focus-visible,:root[data-theme="dark"] .aid-alone:focus-visible{outline-color:#ab98ff}' +
+    '.aid-more svg,.aid-talk svg,.aid-alone svg{display:block;width:18px;height:18px;flex:none}.aid-alone .aid-how{display:none}' +
+    '.aid-more.aid-away,.aid-talk.aid-away,.aid-alone.aid-away{opacity:0;pointer-events:none;transform:translateY(10px)}' +
+    '.aid-alone[hidden]{display:none!important}' +
+    /* what More opens: a line for each thing, its name at the left and how it stands at the right */
+    ':root .aid-list{position:fixed;z-index:46;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;width:max-content;min-width:232px;max-width:calc(100vw - 24px);margin:0;padding:6px;overflow:auto;overscroll-behavior:contain;' +
+      'border:1px solid rgba(91,63,207,.32);border-radius:16px;background:#fbfaf7;color:#1d1a24;box-shadow:0 10px 34px rgba(20,10,60,.22)}' +
+    ':root .aid-list[hidden]{display:none}' +
+    ':root .aid-act{display:flex;align-items:center;justify-content:flex-start;gap:13px;box-sizing:border-box;flex:none;width:100%;min-width:0;max-width:none;height:auto;min-height:46px;margin:0;padding:8px 14px 8px 12px;' +
+      'border:0;border-radius:11px;background:none;box-shadow:none;color:#1d1a24;' +
+      'font:600 15.5px/1.2 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:normal;text-transform:none;text-align:left;text-decoration:none;white-space:nowrap;' +
+      'cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}' +
+    ':root .aid-act:visited{color:#1d1a24}:root .aid-act:hover{background:rgba(91,63,207,.1);color:#1d1a24}' +
+    ':root .aid-act[hidden]{display:none}' +
+    ':root .aid-act:focus-visible{outline:2px solid #5b3fcf;outline-offset:-2px}' +
+    '.aid-act svg{display:block;width:21px;height:21px;flex:none;color:#5b3fcf}' +
+    '.aid-act .aid-name{flex:1 1 auto}.aid-act .aid-how{flex:none;padding-left:14px;font-size:13.5px;font-weight:500;color:#625c70;font-variant-numeric:tabular-nums}' +
+    '.aid-act.given .aid-how,.aid-act[data-on="1"] .aid-how{font-weight:700;color:#3d2a96}' +
+    ':root[data-theme="dark"] .aid-list{background:#201d29;color:#ece8f6;border-color:rgba(171,152,255,.35);box-shadow:0 10px 34px rgba(0,0,0,.5)}' +
+    ':root[data-theme="dark"] .aid-act,:root[data-theme="dark"] .aid-act:visited{color:#ece8f6}:root[data-theme="dark"] .aid-act:hover{background:rgba(171,152,255,.16);color:#ece8f6}' +
+    ':root[data-theme="dark"] .aid-act:focus-visible{outline-color:#ab98ff}' +
+    'html[data-theme="dark"] .aid-act svg{color:#ab98ff}html[data-theme="dark"] .aid-act .aid-how{color:#b9b3c7}' +
+    'html[data-theme="dark"] .aid-act.given .aid-how,html[data-theme="dark"] .aid-act[data-on="1"] .aid-how{color:#cdbfff}' +
+    /* they step aside for a sheet, a dialog or the door, and for a page's own share picture */
+    AWAY + '.aid-more,' + AWAY + '.aid-talk,' + AWAY + '.aid-alone,' + AWAY + '.aid-list{display:none!important}' +
+    '@media (prefers-reduced-motion:reduce){.aid-more,.aid-talk,.aid-alone{transition:none!important}}' +
     '.aid-passed{box-sizing:border-box;max-width:72rem;margin:22px auto;padding:14px 18px;border:1px solid rgba(91,63,207,.28);border-radius:14px;' +
       'font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:inherit;overflow-wrap:anywhere}' +
     '.aid-passed h3{margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.75}' +
@@ -4897,19 +4897,7 @@
     '.aid-passed .more{margin:8px 0 0;font-size:12.5px;opacity:.7}' +
     '.aid-passed a{color:inherit;text-decoration:underline;text-underline-offset:3px}' +
     'html[data-theme="dark"] .aid-passed{border-color:rgba(171,152,255,.35)}' +
-    /* the plex bubble, last in the corner row: 'Plex <n>', opening a small pop-up over the corner */
-    '.aid-plex{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:45;' +
-      'display:inline-flex;align-items:center;margin:0;padding:8px 13px;border-radius:999px;white-space:nowrap;' +
-      'border:1px solid rgba(91,63,207,.42);background:#fbfaf7;color:#3d2a96;' +
-      'font:600 13px/1.1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;' +
-      'box-shadow:0 4px 18px rgba(20,10,60,.18);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .2s ease,transform .2s ease}' +
-    '.aid-plex:hover,.aid-plex[aria-expanded="true"]{border-color:#5b3fcf}' +
-    '.aid-plex:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
-    'html[data-theme="dark"] .aid-plex{background:#201d29;color:#cdbfff;border-color:rgba(171,152,255,.5);box-shadow:0 4px 18px rgba(0,0,0,.45)}' +
-    'html[data-theme="dark"] .aid-plex:hover,html[data-theme="dark"] .aid-plex[aria-expanded="true"]{border-color:#ab98ff}' +
-    '.aid-plex.aid-away{opacity:0;pointer-events:none;transform:translateY(10px)}' +
-    'html.aid-open .aid-plex,body:has(dialog[open]) .aid-plex,body:has(.pop-back:not([hidden]):not(.hidden)) .aid-plex,' +
-      'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-plex{display:none}' +
+    /* the plex's small window, over the corner */
     '.aid-plexpop{position:fixed;z-index:46;box-sizing:border-box;margin:0;padding:14px 16px 12px;border-radius:14px;' +
       'border:1px solid rgba(91,63,207,.32);background:#fbfaf7;color:#1d1a24;box-shadow:0 10px 34px rgba(20,10,60,.22);' +
       'font:14px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:left}' +
@@ -4937,30 +4925,13 @@
     'html[data-theme="dark"] .aid-plexpop .pp-go a+a{background:transparent;color:#cdbfff;border-color:rgba(171,152,255,.5)}' +
     'html[data-theme="dark"] .aid-plexpop .pp-view button{color:#cdbfff;border-color:rgba(171,152,255,.5)}' +
     'html[data-theme="dark"] .aid-plexpop .pp-view button[aria-pressed="true"]{background:#cdbfff;color:#17121f;border-color:#cdbfff}' +
-    /* the words switch, last in the corner row: 'show words' or 'hide words' (THE WORDS) */
-    '.aid-words{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));z-index:45;' +
-      'display:inline-flex;align-items:center;margin:0;padding:8px 13px;border-radius:999px;white-space:nowrap;' +
-      'border:1px solid rgba(22,24,29,.38);background:#fbfaf7;color:#16181d;' +
-      'font:600 13px/1.1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;' +
-      'box-shadow:0 4px 18px rgba(20,10,60,.14);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .2s ease,transform .2s ease,background-color .2s ease,color .2s ease}' +
-    '.aid-words:hover{border-color:#16181d}' +
-    '.aid-words[aria-pressed="true"]{background:#16181d;color:#fbfaf7;border-color:#16181d}' +
-    '.aid-words.aid-short{padding:8px 10px}' +
-    '.aid-words[hidden]{display:none!important}' +
-    '.aid-words:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
-    'html[data-theme="dark"] .aid-words{background:#1b1d22;color:#eceaf3;border-color:rgba(236,234,243,.42);box-shadow:0 4px 18px rgba(0,0,0,.45)}' +
-    'html[data-theme="dark"] .aid-words:hover{border-color:#eceaf3}' +
-    'html[data-theme="dark"] .aid-words[aria-pressed="true"]{background:#f4f2fa;color:#16181d;border-color:#f4f2fa}' +
-    '.aid-words.aid-away{opacity:0;pointer-events:none;transform:translateY(10px)}' +
-    'html.aid-open .aid-words,body:has(dialog[open]) .aid-words,body:has(.pop-back:not([hidden]):not(.hidden)) .aid-words,' +
-      'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-words,body:has(.aid-plexpop:not([hidden])) .aid-words{display:none}' +
     /* the words beside the page's ◐ (THE WORDS BESIDE THE ◐): the page's own look is laid over this as it stands */
     '.aid-wordstool{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;margin:0;padding:7px 13px;' +
       'border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;' +
       'font:600 13px/1 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;white-space:nowrap;' +
       'vertical-align:middle;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .2s ease,color .2s ease}' +
     '.aid-wordstool:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
-    '@media print{.aid-pill,.aid-share,.aid-value,.aid-passed,.aid-plex,.aid-plexpop,.aid-words,.aid-wordstool{display:none}}';
+    '@media print{.aid-more,.aid-talk,.aid-alone,.aid-list,.aid-passed,.aid-plexpop,.aid-wordstool{display:none!important}}';
   var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M3.5 21h17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="14.6" cy="12.4" r="1.3" fill="currentColor"/></svg>';
 
   var styled = false;
@@ -4971,44 +4942,154 @@
     st.textContent = CSS;
     document.head.appendChild(st);
   }
-  /* a phone's keyboard: the corner's buttons step away while words are being typed, and come back a moment after. Coming
+  /* a phone's keyboard: the corner's two buttons step away while words are being typed, and come back a moment after. Coming
      back at once they came up under the finger that had just left the box, and took the tap meant for the page's own button */
   function stepAway(els){
     var back = 0;
     function typing(el){ return el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|range|color|file|reset)$/i.test(el.type)) || el.isContentEditable); }
-    document.addEventListener('focusin', function(e){ if (window.innerWidth < 700 && typing(e.target)) { clearTimeout(back); els.forEach(function(el){ el.classList.add('aid-away'); }); } });
+    document.addEventListener('focusin', function(e){ if (window.innerWidth < 700 && typing(e.target)) { clearTimeout(back); els.forEach(function(el){ el.classList.add('aid-away'); }); shut(false); } });
     document.addEventListener('focusout', function(){ clearTimeout(back); back = setTimeout(function(){ els.forEach(function(el){ el.classList.remove('aid-away'); }); }, 400); });
+  }
+  /* THE CORNER (30 December 2026, lane talk-pill.1): two buttons and no more, at the bottom left of every page that had the
+   * row. David, that afternoon, of a proposal's page on his phone: 'We should have talk, and the person … taps the button,
+   * they go to the mirror. And that list of little icons at the bottom the pills seem quite long now, so I don't know if we
+   * should be folding that within one button on the left hand side, and the person taps on it, sees different options', and of
+   * Talk, 'there should be for every page … I think we have to add that in every page'. He had asked for the one button on 6
+   * December, for later: 'We will probably consolidate all these bubble/buttons into one beach-button', and the plex as an
+   * icon, 'eg dot for 0, small circle for 1, two same center circles for 2 etc.' (thread:172.1).
+   *
+   * MORE is the one button. It wears the plex as that icon, so the rung a person's on still shows at every page's foot, and
+   * opens a list over the corner, a line for each thing the row held and in its order: With your AI, Share, Value, Builder at
+   * its rung, the plex, and the words where no ◐ has them; at the right of a line, how it stands ('7/10', 'on', 'visiting').
+   * Each is still the element it was, made by its own function below, and a line that opens a small window opens it over
+   * More, which has the focus back when it shuts (window.siteCorner.stand). The list shuts at a tap on a line, or outside it,
+   * at Escape, and when the focus leaves it. A page with one thing alone in its corner (the plex, on /ticket) keeps that
+   * one as it was, a button of its own, since there's nothing to fold.
+   *
+   * TALK stands beside it: a plain link to the page's own room in the mirror, open to anybody and needing no key (roomOf).
+   * Never at a members' door (data-door on <html>), whose talk is on its own beach; never where the html or the body says
+   * data-talk="off" (a page with a Talk of its own in reach of the thumb, /room-to-century) or data-share="off" (a bare
+   * corner). A private talk's page has no corner at all.
+   * ───────────────────────────────────────────────────────────────────────────── */
+  var MORE = null, LIST = null, MIRROR = 'https://mirror.onen.ai/?pool=';
+  var TALK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 4.5h14.8A1.6 1.6 0 0 1 21 6.1v8.8a1.6 1.6 0 0 1-1.6 1.6h-7.2L7.6 20.4v-3.9h-3A1.6 1.6 0 0 1 3 14.9V6.1a1.6 1.6 0 0 1 1.6-1.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+  function saysOff(){   /* whether the html or the body says any of these is off */
+    var names = [].slice.call(arguments);
+    return [document.documentElement, document.body].some(function(e){ return names.some(function(n){ return e.getAttribute(n) === 'off'; }); });
+  }
+  /* the plex drawn: a dot at 0, then a circle more at each rung, all about one centre */
+  function rings(n){
+    var R = [[], [4.6], [3.6, 8], [3, 6.4, 9.8], [2.2, 4.9, 7.6, 10.3]][n] || [];
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (R.length ? R.map(function(r){ return '<circle cx="12" cy="12" r="' + r + '" fill="none" stroke="currentColor" stroke-width="' + (n > 3 ? 1.6 : 2) + '"/>'; }).join('') : '<circle cx="12" cy="12" r="4" fill="currentColor"/>') + '</svg>';
+  }
+  function rungOf(r){ return r && typeof r.plex === 'number' && r.plex > 0 ? Math.min(4, Math.floor(r.plex)) : 0; }
+  /* one line of the list: its picture, its name, and how it stands */
+  function actHTML(icon, name, how){ return icon + '<span class="aid-name">' + name + '</span><span class="aid-how">' + (how || '') + '</span>'; }
+  /* the button a small window opened by el stands over, and gives the focus back to */
+  function stand(el){ return LIST && el && LIST.contains(el) ? MORE : el; }
+  function shut(back){
+    if (!LIST || LIST.hidden) return;
+    LIST.hidden = true; MORE.setAttribute('aria-expanded', 'false');
+    if (back) MORE.focus();
+  }
+  window.siteCorner = { stand: stand, shut: shut };
+  function oneButton(acts){
+    var a = document.createElement('button'), list = document.createElement('div');
+    a.type = 'button'; a.className = 'aid-more';
+    a.title = 'More to do with this page';
+    a.setAttribute('aria-expanded', 'false'); a.setAttribute('aria-controls', 'aid-list');
+    list.id = 'aid-list'; list.className = 'aid-list'; list.hidden = true;
+    list.setAttribute('role', 'group'); list.setAttribute('aria-label', 'More to do with this page');
+    function face(r){ var n = rungOf(r); a.innerHTML = rings(n) + '<span>More</span>'; a.setAttribute('data-rung', String(n)); a.setAttribute('aria-label', 'More to do with this page (you’re at plex ' + n + ')'); }
+    face(window.siteEngine);
+    window.addEventListener('site:engine', function(e){ face(e && e.detail); });
+    function place(){
+      var r = a.getBoundingClientRect();
+      if (!r.width) return;
+      list.style.maxHeight = Math.max(150, Math.round(r.top - 20)) + 'px';
+      list.style.bottom = Math.round(window.innerHeight - r.top + 8) + 'px';
+      list.style.left = Math.round(Math.max(12, Math.min(r.left, screenWide() - list.offsetWidth - 12))) + 'px';
+    }
+    a.addEventListener('click', function(){
+      if (!list.hidden) return shut(true);
+      list.hidden = false; a.setAttribute('aria-expanded', 'true'); place();
+      var first = acts.filter(function(x){ return !x.hidden; })[0];
+      if (first) first.focus({ preventScroll: true });
+    });
+    /* a line's own press comes first, then the list shuts under whatever it opened */
+    list.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('.aid-act')) shut(false); });
+    list.addEventListener('focusout', function(e){ var to = e.relatedTarget; if (to && !list.contains(to) && to !== a) shut(false); });
+    document.addEventListener('click', function(e){ if (!list.hidden && !list.contains(e.target) && !a.contains(e.target)) shut(false); }, true);
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !list.hidden) shut(true); });
+    ['scroll', 'resize'].forEach(function(ev){ window.addEventListener(ev, function(){ if (!list.hidden) requestAnimationFrame(place); }, { passive: true }); });
+    acts.forEach(function(x){ x.classList.add('aid-act'); list.appendChild(x); });
+    document.body.appendChild(a); document.body.appendChild(list);
+    MORE = a; LIST = list;
+    return a;
+  }
+  /* THE PAGE'S ROOM: the one the page names (data-room on its <html>); else the family's own, unless the page's own words about
+     talking send people only to another family's room, and then that one (a schematic talks in its proposal's). Read again at
+     each press, since a page drawn from the beach finds out its room a moment after it opens */
+  function roomOf(){
+    var said = document.documentElement.getAttribute('data-room'), f = familyOf(), name = f ? f.name : '', own = [];
+    if (said) return said;
+    [].forEach.call(document.querySelectorAll('a[href*="mirror.onen.ai/?pool="]'), function(l){
+      var m = /\?pool=([^&#]+)/.exec(l.getAttribute('href') || '');
+      if (m && l !== TALK) own.push({ room: decodeURIComponent(m[1]), talk: !!l.closest('#talk, [id*="talk"]') || /talk in the room/i.test(l.textContent) });
+    });
+    if (own.some(function(o){ return o.room === name; })) return name;
+    own = own.filter(function(o){ return o.talk; });
+    return own.length ? own[0].room : name;
+  }
+  var TALK = null;
+  function talkLink(){
+    if (TALK || document.documentElement.hasAttribute('data-door') || saysOff('data-talk', 'data-share') || !roomOf()) return null;
+    var a = document.createElement('a');
+    function aim(){ a.href = MIRROR + encodeURIComponent(roomOf()); }
+    a.className = 'aid-talk';
+    a.title = 'Talk about this page: its room, in the mirror, open to anybody';
+    a.setAttribute('aria-label', 'Talk about this page: its room, in the mirror, open to anybody');
+    a.innerHTML = TALK_ICON + '<span>Talk</span>';
+    ['pointerdown', 'focus', 'click'].forEach(function(ev){ a.addEventListener(ev, aim); });
+    TALK = a;
+    aim();
+    return a;
+  }
+  /* the corner set out: the acts a page has, folded under More where there are two or more of them, then Talk */
+  function corner(acts){
+    acts = acts.filter(Boolean);
+    style();
+    var t = talkLink(), b = acts.length > 1 ? oneButton(acts) : acts[0] || null;
+    if (b && b !== MORE){ b.classList.add('aid-alone'); document.body.appendChild(b); }
+    if (t) document.body.appendChild(t);
+    var row = [b, t].filter(Boolean);
+    if (!row.length) return;
+    keepClear(row);
+    stepAway(row);
   }
   function pill(){
     if (document.querySelector('.aid-pill')) return;
-    style();
     var b = document.createElement('button');
     b.type = 'button';
     b.className = 'aid-pill';
     b.setAttribute('aria-haspopup', 'dialog');
     b.setAttribute('aria-label', 'With your AI: bring your own AI to this page');
-    b.innerHTML = ICON + '<span>with your AI</span>';
-    b.addEventListener('click', function(){ window.siteDoorOpen(b); });
-    document.body.appendChild(b);
-    var s = sharePill(), v = valuePill();                                                /* Value, beside Share */
-    var g = window.siteBuilderPill ? window.siteBuilderPill() : null;                    /* Builder, after them */
-    var pl = plexPill();                                                                 /* the plex bubble */
-    var wd = wordsPill();                                                                /* the words, last */
-    keepClear(b, [s, v, g], pl, wd);
-    stepAway([b, s, v, g, pl, wd].filter(Boolean));
+    b.innerHTML = actHTML(ICON, 'With your AI');
+    b.addEventListener('click', function(){ window.siteDoorOpen(stand(b)); });
+    var s = sharePill();
+    corner([b, s, valuePill(), window.siteBuilderPill ? window.siteBuilderPill() : null, plexPill(), wordsPill()]);
     if (s) passedOn();
   }
 
-  /* SHARE, beside the door — the share wall (spine:o-page-unit 1.11111111112; David's GO at 1.11111111118, 23 November
+  /* SHARE, after the door — the share wall (spine:o-page-unit 1.11111111112; David's GO at 1.11111111118, 23 November
    * 2026, lane share-string.1). One link, 'Share', opening the String's box with this page's address already in it
    * (/string?add=), so the page is passed on as a line in the sharer's own string, 'SHARE <the page> — why it caught
    * me', and the link they send is that share's own: its preview says who shared what and why (function:string 1, 5.1),
    * and whoever opens it meets the sharer's card, then the page, one tap on. Nothing is written anywhere but the String
    * and nothing new is kept. The address is the page's own on happyseaurchin.com, whatever host serves it (a preview,
    * a dev server), without the ?via= or ?from= it may have arrived with, since the share is the sharer's, nor the ?still and
-   * ?share that draw a page's share picture; the String opens on the host serving this page. It stands beside the
-   * corner door and moves with it; where a page's own buttons open the door and the corner stands aside, it takes the
-   * corner itself. Never at a members' door (data-door on <html>): a member's share goes on their own beach's string,
+   * ?share that draw a page's share picture; the String opens on the host serving this page. It stands after the
+   * door in More's list, and first in it where a page's own buttons open the door. Never at a members' door (data-door on <html>): a member's share goes on their own beach's string,
    * never this one; and never where the html or the body says data-share="off".
    * ───────────────────────────────────────────────────────────────────────────── */
   var SITE = 'https://happyseaurchin.com';
@@ -5025,7 +5106,6 @@
     var h = document.documentElement, body = document.body;
     if (document.querySelector('.aid-share') || h.hasAttribute('data-door')) return null;
     if (h.getAttribute('data-share') === 'off' || body.getAttribute('data-share') === 'off') return null;
-    style();
     var a = document.createElement('a');
     a.className = 'aid-share';
     /* whoever came by a card passes that card on, as the second cut of a page and the String's own Pass on do, so that a line
@@ -5034,21 +5114,21 @@
     aim();
     a.title = 'Share this page on the String: a link of your own, with a line of why it caught you';
     a.setAttribute('aria-label', 'Share this page on the String, with a line of why it caught you');
-    a.innerHTML = SHARE_ICON + '<span>Share</span>';
+    a.innerHTML = actHTML(SHARE_ICON, 'Share');
     /* the address as it stands when tapped, should the page have moved its own query since it drew */
     a.addEventListener('click', aim);
-    body.appendChild(a);
     return a;
   }
-  /* VALUE, just right of Share (27 December 2026, lane corner.1; David: 'There should be a 1 to 10 evaluation … Evaluate
+  /* VALUE, just after Share (27 December 2026, lane corner.1; David: 'There should be a 1 to 10 evaluation … Evaluate
    * page 0 to 10 … we have the share at the bottom as one of the buttons, but perhaps we need to have a value button at
    * the bottom as well'; function:proposal 3.1). One number, 0 to 10, for what the page was worth to whoever reads it, said
-   * into their own mirror of the family at 9.8; the button says it back, '7/10', once it is given. value.js holds the row
+   * into their own mirror of the family at 9.8; its line says it back, '7/10', once it is given. value.js holds the row
    * and its small window, fetched on the first tap and never before; a page with the row in its own words marks an element
    * data-page-value (cuts.js sets one in the first cut of a page in parts). On every page that is a proposal's face, crafted
    * or plain. Never at a members' door, on a schematic, a meeting or a family's walk, where the page will have no Share, or
    * where the html or the body says data-page-value="off", from the first or once the page finds it out (a family that
    * keeps time has no 9.8). */
+  var VALUE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.8 17.5a8.6 8.6 0 1 1 16.4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 15.5l4-5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16" r="1.7" fill="currentColor"/></svg>';
   var valueLoading = null;
   function loadValue(){
     if (window.siteValue) return Promise.resolve(window.siteValue);
@@ -5067,7 +5147,6 @@
     function off(){ return [h, body].some(function(e){ return e.getAttribute('data-page-value') === 'off' || e.getAttribute('data-share') === 'off'; }); }
     if (!f || f.kind || /^\/walk\//.test(location.pathname) || document.querySelector('.aid-value') || h.hasAttribute('data-door') || off()) return null;
     if (document.querySelector('[data-page-value]')) loadValue().then(null, function(){});   /* the page has a row of its own */
-    style();
     var a = document.createElement('button');
     a.type = 'button';
     a.className = 'aid-value';
@@ -5077,23 +5156,22 @@
     function show(){
       var n = '', m = null;
       try { m = /^(.+) ([\d.]+)$/.exec(localStorage.getItem('site:value:' + f.name) || ''); if (m && m[1] === (window.cleanHandle ? window.cleanHandle(localStorage.getItem('render:who')) : localStorage.getItem('render:who'))) n = m[2]; } catch(e){}
-      a.textContent = n ? n + '/10' : 'Value';
+      a.innerHTML = actHTML(VALUE_ICON, 'Value', n ? n + '/10' : '0 to 10');
       a.classList.toggle('given', !!n);
       a.setAttribute('aria-label', n ? 'You gave this page ' + n + ' out of 10. Open to change it' : 'Value this page: what was it worth to you, from 0 to 10?');
       a.title = n ? 'You gave this page ' + n + ' out of 10' : 'What was this page worth to you, 0 to 10?';
     }
     a.addEventListener('click', function(){
-      loadValue().then(function(v){ v.toggle(a); }, function(){ a.textContent = 'Not now'; setTimeout(show, 1800); });
+      loadValue().then(function(v){ v.toggle(a); }, function(){ a.querySelector('.aid-how').textContent = 'not now'; setTimeout(show, 1800); });
     });
     window.addEventListener('site:value', show);
     window.addEventListener('storage', function(e){ if (e.key === 'render:who' || e.key === 'site:value:' + f.name) show(); });
-    if (window.MutationObserver) new MutationObserver(function(){ a.hidden = off(); window.dispatchEvent(new CustomEvent('site:builder')); }).observe(h, { attributes: true, attributeFilter: ['data-page-value'] });
+    if (window.MutationObserver) new MutationObserver(function(){ a.hidden = off(); }).observe(h, { attributes: true, attributeFilter: ['data-page-value'] });
     show();
-    body.appendChild(a);
     return a;
   }
 
-  /* THE PLEX BUBBLE, last in the corner row (plex-framework 8.11; David, 6 December 2026: 'the plex bubble at every
+  /* THE PLEX, after Builder in More's list (plex-framework 8.11; David, 6 December 2026: 'the plex bubble at every
    * page's foot … looks as if it is the right thing to build', then 'the button should say Plex 0, not just a zero/digit.
    * And it should produce a pop-up and brief explanation and options to move to eg Plex proposal or ticket or settings,
    * or perhaps the show/hide words option'; lane plex-pages.1). It says 'Plex <n>', the rung the person has accepted, from
@@ -5101,8 +5179,9 @@
    * opens a small pop-up over the corner: the rung in a line of plain words, in the register function:plex 8 gives it;
    * the plex, at /plex; the ticket, at /ticket for the thing this page is about (or the beach); and the first setting,
    * the words, hidden or shown (window.siteWords, THE WORDS; the view's three until 12 December 2026, lane delve.1):
-   * the bubble keeps the rung and its ladder, and the rung never decides what a page shows. One beach-button for the whole corner row, and the bubble as an icon of rings,
-   * are for later (thread:172.1). Never on /plex itself, at a members' door (data-door on <html>), or where the html or
+   * it keeps the rung and its ladder, and the rung never decides what a page shows. A bubble of its own at the row's end until
+   * 30 December 2026; since then the one button wears it as rings and its line here says it in words (THE CORNER, above;
+   * thread:172.1). Never at a members' door (data-door on <html>), or where the html or
    * the body says data-plex="off". */
   var PLEX_SAY = [
     ['visiting', 'You are visiting: read, look around and play. Nothing is asked of you. The plex is how far into the beach you go, one step at a time.'],
@@ -5144,15 +5223,14 @@
     var h = document.documentElement, body = document.body;
     if (!body || document.querySelector('.aid-plex') || h.hasAttribute('data-door')) return null;
     if (h.getAttribute('data-plex') === 'off' || body.getAttribute('data-plex') === 'off') return null;
-    style();
     var a = document.createElement('button'), n = 0, pop = null;
     a.type = 'button';
     a.className = 'aid-plex';
     a.setAttribute('aria-haspopup', 'dialog');
     a.setAttribute('aria-expanded', 'false');
     function show(r){
-      n = r && typeof r.plex === 'number' && r.plex > 0 ? Math.min(4, Math.floor(r.plex)) : 0;
-      a.textContent = 'Plex ' + n;
+      n = rungOf(r);
+      a.innerHTML = actHTML(rings(n), 'Plex ' + n, PLEX_SAY[n][0]);
       a.setAttribute('data-rung', String(n));
       a.setAttribute('aria-label', 'Plex ' + n + ', ' + PLEX_SAY[n][0] + ': how far into the beach you go. Open for what it means and where to go');
       a.title = 'Plex ' + n + ', ' + PLEX_SAY[n][0] + ': how far into the beach you go';
@@ -5181,7 +5259,7 @@
       });
     }
     function place(){
-      var r = a.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, w = Math.min(300, W - 24);
+      var r = stand(a).getBoundingClientRect(), W = screenWide(), H = window.innerHeight, w = Math.min(300, W - 24);
       pop.style.width = w + 'px';
       pop.style.left = Math.round(Math.max(12, Math.min(r.left, W - w - 12))) + 'px';
       pop.style.bottom = Math.round(H - r.top + 10) + 'px';
@@ -5189,14 +5267,14 @@
     function close(back){
       if (!pop || pop.hidden) return;
       pop.hidden = true; a.setAttribute('aria-expanded', 'false');
-      if (back) a.focus();
+      if (back) stand(a).focus();
     }
     function open(){
       if (!pop){
         pop = document.createElement('div');
         pop.className = 'aid-plexpop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Your plex'); pop.hidden = true;
         body.appendChild(pop);
-        document.addEventListener('click', function(e){ if (pop && !pop.hidden && !pop.contains(e.target) && e.target !== a) close(false); }, true);
+        document.addEventListener('click', function(e){ if (pop && !pop.hidden && !pop.contains(e.target) && !a.contains(e.target)) close(false); }, true);
         document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(true); });
         window.addEventListener('resize', function(){ if (pop && !pop.hidden) place(); });
       }
@@ -5208,7 +5286,6 @@
     show(window.siteEngine);
     window.addEventListener('site:engine', function(e){ show(e && e.detail); });
     window.addEventListener('site:words', function(){ if (pop && !pop.hidden) fill(); });
-    body.appendChild(a);
     return a;
   }
 
@@ -5219,7 +5296,7 @@
    * taken from the ◐ (or from the page's own words button in the same tools, which it takes the place of), and says
    * 'show words' or 'hide words', or just 'words', pressed while they show, where the tools have room for no more. A ◐
    * fixed or pinned in its corner has the switch pinned beside it, or under it; where nothing fits, not even 'words',
-   * the switch takes the corner row instead (THE WORDS IN THE CORNER, below). */
+   * the switch goes under the corner's More instead (THE WORDS IN THE CORNER, below). */
   function wordsTool(){
     var h = document.documentElement, body = document.body, W = window.siteWords;
     if (!body || !W || document.querySelector('.aid-wordstool') || document.querySelector('.bar') || h.hasAttribute('data-door')) return null;
@@ -5237,12 +5314,13 @@
     a.type = 'button'; a.className = 'aid-wordstool';
     /* the page as it stands without the switch, measured again before each fitting: the switch may wrap a line of the
        page's beside it, never squeeze it into a column or push the page below it down more than a line */
-    var H1 = document.querySelector('h1'), wide0 = false, parH = 0, h1Top = 0;
+    var H1 = document.querySelector('h1'), wide0 = false, parH = 0, h1Top = 0, th0 = tr;
     function base(){
       var d = a.style.display;
       a.style.display = 'none';
-      wide0 = h.scrollWidth > window.innerWidth + 1;
+      wide0 = h.scrollWidth > screenWide() + 1;
       parH = par.getBoundingClientRect().height;
+      th0 = th.getBoundingClientRect();
       h1Top = H1 ? H1.getBoundingClientRect().top + (window.scrollY || 0) : 0;
       a.style.display = d;
     }
@@ -5252,18 +5330,35 @@
         var c = getComputedStyle(e).backgroundColor;
         if (c && c !== 'transparent' && !/rgba\([^)]*,\s*0\)$/.test(c)) return c;
       }
-      return h.getAttribute('data-theme') === 'light' ? '#ffffff' : '#111111';
+      return h.getAttribute('data-theme') === 'light' ? 'rgb(255, 255, 255)' : 'rgb(17, 17, 17)';
+    }
+    /* how light a colour is, 0 to 1, and whether one can be read on another: a band whose ground is a drawing or a shade has no
+       colour to be found there, and the page's paper under it was taken for one, white words on white (30 December 2026) */
+    function light(v){
+      var m = /^rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/.exec(v), c = m ? [m[1] / 255, m[2] / 255, m[3] / 255] : null;
+      if (!c && (m = /^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)/.exec(v))) c = [+m[1], +m[2], +m[3]];
+      if (!c) return null;
+      c = c.map(function(x){ return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+    function readOn(ink, ground){
+      var a = light(ink), b = light(ground);
+      return a === null || b === null || (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5 ? ink : b > 0.18 ? '#10151a' : '#ffffff';
     }
     function look(){
       var r = getComputedStyle(ref), t = getComputedStyle(th), s = a.style, hh = th.getBoundingClientRect().height;
       var ink = t.color, ground = bgOf(par), fill = t.backgroundColor, edge = t.borderTopStyle === 'none' || !parseFloat(t.borderTopWidth) ? '' : t.borderTopColor;
+      /* as wide as its own words, whatever the page's rules say of a button among its tools: a page that cuts each of them to
+         a circle squeezed the words out at both sides of one (/connect-your-ai, 30 December 2026) */
+      s.width = 'auto'; s.minWidth = '0'; s.maxWidth = 'none'; s.minHeight = '0'; s.maxHeight = 'none'; s.aspectRatio = 'auto';
+      s.whiteSpace = 'nowrap'; s.lineHeight = '1'; s.padding = '7px 13px';
       s.fontFamily = r.fontFamily;
       if (ref === own){ s.fontSize = r.fontSize; s.letterSpacing = r.letterSpacing; s.textTransform = r.textTransform; s.fontWeight = r.fontWeight; }
       if (hh >= 24 && hh <= 56){ s.height = hh + 'px'; s.padding = '0 ' + Math.max(10, Math.min(16, Math.round(hh * 0.36))) + 'px'; }
       var rad = parseFloat(t.borderTopLeftRadius) || 0;
       s.borderRadius = ref === own ? r.borderRadius : (rad >= hh / 2 - 1 || /%/.test(t.borderTopLeftRadius) ? '999px' : t.borderTopLeftRadius);
       s.borderWidth = (edge ? parseFloat(t.borderTopWidth) : 1) + 'px'; s.borderStyle = 'solid';
-      if (on){ s.backgroundColor = ink; s.color = ground; s.borderColor = ink; }
+      if (on){ s.backgroundColor = ink; s.color = readOn(ground, ink); s.borderColor = ink; }
       else { s.backgroundColor = fill; s.color = ink; s.borderColor = edge || ink; }
     }
     function show(){
@@ -5304,8 +5399,12 @@
     }
     function fits(){
       var r = a.getBoundingClientRect(), t = th.getBoundingClientRect();
-      if (!r.width || r.left < 4 || r.right > window.innerWidth - 2){ why = 'off the screen'; return false; }
-      if (!wide0 && h.scrollWidth > window.innerWidth + 1){ why = 'the page scrolls sideways'; return false; }
+      /* the screen's own width, never innerWidth, which on a phone grows with whatever stands past the edge: six pages had their
+         ◐ pushed off the side by this switch and it was said to fit (30 December 2026) */
+      if (!r.width || r.left < 4 || r.right > screenWide() - 2){ why = 'off the screen'; return false; }
+      if (!wide0 && h.scrollWidth > screenWide() + 1){ why = 'the page scrolls sideways'; return false; }
+      /* the ◐ is left its own size, and no nearer the edge than it was, or than 8 pixels */
+      if (t.width < th0.width - 1 || t.right > Math.max(th0.right, screenWide() - 8) + 1){ why = 'no room left for the ◐'; return false; }
       if (placed) return clear(r);
       if (Math.abs((r.top + r.height / 2) - (t.top + t.height / 2)) > 8){ why = 'broke onto a line of its own'; return false; }
       if (par.getBoundingClientRect().height > parH + 30){ why = 'the tools grew'; return false; }   /* a line of the page's beside it may wrap, no more */
@@ -5351,35 +5450,32 @@
   }
 
   /* THE WORDS IN THE CORNER: on a page without the site's bar and with no ◐ at its top for the switch to stand beside
-   * (THE WORDS BESIDE THE ◐, above), the one switch stands last in the corner row, beside the plex: 'show words' while
-   * they are hidden, 'hide words' while they are shown (THE WORDS; David, 12 December 2026). Never at a members' door,
+   * (THE WORDS BESIDE THE ◐, above), the one switch stands last in More's list, after the plex: 'Show words' while they
+   * are hidden, 'Hide words' while they are shown (THE WORDS; David, 12 December 2026). Never at a members' door,
    * or where the html or the body says data-words-switch="off". */
+  var WORDS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   function wordsPill(){
     var h = document.documentElement, body = document.body, W = window.siteWords;
     if (!body || !W || document.querySelector('.aid-words, .aid-wordstool') || document.querySelector('.bar') || h.hasAttribute('data-door')) return null;
     if (h.getAttribute('data-words-switch') === 'off' || body.getAttribute('data-words-switch') === 'off') return null;
-    style();
     var a = document.createElement('button');
     a.type = 'button'; a.className = 'aid-words';
     function show(){
       var on = W.mode() === 'all';
-      a.textContent = a._short ? 'words' : on ? 'hide words' : 'show words';
-      a.classList.toggle('aid-short', !!a._short);
-      a.setAttribute('aria-label', on ? 'hide words, on every page' : 'show words, on every page');
+      a.innerHTML = actHTML(WORDS_ICON, on ? 'Hide words' : 'Show words');
+      a.setAttribute('aria-label', on ? 'Hide words, on every page' : 'Show words, on every page');
       a.setAttribute('aria-pressed', String(on));
       a.title = on ? 'every word shown, on every page: tap to hide the explanations' : 'the pictures, the buttons and the gist, on every page: tap to show the explanations';
     }
     a.addEventListener('click', function(){ W.toggle(); });
     window.addEventListener('site:words', show);
-    a._show = show;
     show();
     a.hidden = true;   /* shown only once the words are placed and no ◐ has taken them (wordsPlace) */
-    body.appendChild(a);
     CORNER = a;
     return a;
   }
   /* WHERE THE WORDS STAND, decided once the page's own fonts are in (a row measured in a stand-in font fits or breaks
-   * by chance): beside the ◐ where it fits, else the corner pill made for them, else nowhere, the page's own switch
+   * by chance): beside the ◐ where it fits, else the line made for them in the corner, else nowhere, the page's own switch
    * then left standing. */
   var CORNER = null;
   function wordsPlace(){
@@ -5390,33 +5486,25 @@
       var t = null;
       try { t = wordsTool(); } catch(e){}
       if (t){ if (CORNER){ CORNER.remove(); CORNER = null; } return; }
-      if (CORNER){ CORNER.hidden = false; h.setAttribute('data-words-site', 'corner'); if (CORNER._again) CORNER._again(); }
+      if (CORNER){ CORNER.hidden = false; h.setAttribute('data-words-site', 'corner'); }
     }
     function fonts(){ if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ setTimeout(go, 0); }, go); else go(); }
     if (document.readyState === 'complete') fonts(); else window.addEventListener('load', fonts);
     setTimeout(go, 3000);
   }
-  /* a page with words to show and no corner row of its own has the switch alone in the corner */
+  /* a page with words to show and nothing else for its corner has the switch there by itself */
   function wordsAlone(){
     if (!document.querySelector('[data-words-part], [data-few-only]')) return;
-    var w = wordsPill();
-    if (!w) return;
-    keepClear(w, null, null, null);
-    stepAway([w]);
+    corner([wordsPill()]);
   }
 
   /* THE PLEX ALONE: a page that is no family's face has no corner row, yet a page about where a person stands asks
    * for their rung in its corner (data-plex="on": /ticket, /tickets, /engine). The bubble stands by itself in its own
-   * corner place and keeps clear of the page's fixed bars as the row does. */
+   * corner place, Talk beside it, and keeps clear of the page's fixed bars as the two do elsewhere. */
   function plexAlone(){
     var pl = plexPill();
-    if (!pl) return;
-    var wd = wordsPill();
-    keepClear(pl, null, null, wd);
-    stepAway([pl, wd].filter(Boolean));
+    if (pl) corner([pl, wordsPill()]);
   }
-
-  /* Share alone in the corner; on a family page whose door stands in its own header, Builder beside it */
 
   /* WHO CAME IN, the share wall's other half (spine:o-page-unit 1.11111111113; David's GO at 1.11111111118, with keel's
    * CHANGE there: 'list each share with its why and how many came through it, and name a newcomer only where their own
@@ -5503,20 +5591,18 @@
       else document.body.appendChild(box);
     }).catch(function(){});
   }
+  /* a page whose own buttons open the door: everything else, under More */
   function shareAlone(build){
     var s = sharePill(), v = build ? valuePill() : null, g = build && familyOf() && window.siteBuilderPill ? window.siteBuilderPill() : null;
-    var row = [s, v, g].filter(Boolean);
-    if (!row.length) return;
-    var pl = plexPill(), wd = wordsPill();
-    keepClear(row[0], row.slice(1), pl, wd);
-    stepAway(row.concat(pl, wd).filter(Boolean));
+    if (!s && !v && !g) return;
+    corner([s, v, g, plexPill(), wordsPill()]);
     if (build) passedOn();
   }
 
   /* THE CORNER IS SHARED: a page's own fixed control, or a sticky one while it stands stuck (a
-   * rail down the left, a player along the foot), keeps its place and the button steps clear of it:
+   * rail down the left, a player along the foot), keeps its place and the two buttons step clear of it:
    * above a bar, beside a rail. Only what stands still counts, so a sticky heading still moving
-   * with the page never makes the button jump. Looked for once the page has drawn, and again as
+   * with the page never makes them jump. Looked for once the page has drawn, and again as
    * it grows; checked as the page scrolls or the window changes. */
   function stuck(el, cs, r){
     if (cs.position === 'fixed') return true;
@@ -5524,12 +5610,14 @@
     var t = parseFloat(cs.top), bt = parseFloat(cs.bottom), l = parseFloat(cs.left);
     return (!isNaN(t) && Math.abs(r.top - t) < 2) || (!isNaN(bt) && Math.abs(window.innerHeight - r.bottom - bt) < 2) || (!isNaN(l) && Math.abs(r.left - l) < 2);
   }
-  /* b keeps clear; mid, the pills after it (Share, Value and Builder beside the door), stand just right of b in their order
-   * wherever b goes, so they read as one row and none ever counts another as a neighbour to step away from */
-  function keepClear(b, mid, p, w){
-    var held = [], ticking = false;
-    mid = (mid || []).filter(Boolean);
-    function ours(el){ return [b, p, w].concat(mid).some(function(x){ return x && (el === x || x.contains(el)); }) || (el.closest && el.closest('.aid-back, .sv-pop')); }
+  /* the screen's own width. On a phone innerWidth grows with whatever stands past the edge, the corner's last button
+     included, which then seemed to fit where it stood, and held the whole page wide (29 December 2026, lane bread.1) */
+  function screenWide(){ return Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth); }
+  /* the first keeps clear for them all, and the rest stand just right of it wherever it goes, so that they read as one row and
+   * none counts another as a neighbour to step away from */
+  function keepClear(row){
+    var b = row[0], held = [], ticking = false;
+    function ours(el){ return row.some(function(x){ return x.contains(el); }) || !!(el.closest && el.closest('.aid-list, .aid-back, .aid-plexpop, .aid-buildpop, .sv-pop')); }
     function scan(){
       held = [];
       var all = document.body.getElementsByTagName('*');
@@ -5541,40 +5629,26 @@
       }
       place();
     }
-    /* the screen's own width. On a phone innerWidth grows with whatever stands past the edge, this row's last button
-       included, which then seemed to fit where it stood, and held the whole page wide (29 December 2026, lane bread.1) */
-    function wide(){ return Math.min(window.innerWidth, document.documentElement.clientWidth || window.innerWidth); }
+    /* what the whole row covers, from where b stands now */
+    function span(){
+      var r = b.getBoundingClientRect(), right = r.right, gap = screenWide() <= 480 ? 7 : 8;
+      row.slice(1).forEach(function(x){ var w = x.offsetWidth; if (w) right += gap + w; });
+      return { left: r.left, right: right, top: r.top, bottom: r.bottom, width: r.width, gap: gap };
+    }
     function follow(){
-      if (!mid.length && !p && !w) return;
-      var r = b.getBoundingClientRect();
+      var r = b.getBoundingClientRect(), y = Math.round(window.innerHeight - r.bottom) + 'px', gap = span().gap, x = r.right;
       if (!r.width) return;                                   /* b hidden (a sheet open): the rest are hidden with it */
-      var x = r.right, y = Math.round(window.innerHeight - r.bottom) + 'px', gap = wide() <= 480 ? 5 : 8;
-      mid.forEach(function(m){   /* Share, Value, and Builder where it stands at this rung */
-        if (m.hidden) return;
-        m.style.left = Math.round(x + gap) + 'px'; m.style.bottom = y; x = m.getBoundingClientRect().right || x + gap;
-      });
-      if (p){   /* the plex bubble, last in the row, its middle on the row's; above the first button where the row has no room */
-        var pw = p.offsetWidth || 32, ph = p.offsetHeight || 32;
-        if (x + gap + pw <= wide() - 10){ p.style.left = Math.round(x + gap) + 'px'; p.style.bottom = Math.round(window.innerHeight - r.bottom + (r.height - ph) / 2) + 'px'; }
-        else { p.style.left = Math.round(r.left) + 'px'; p.style.bottom = Math.round(window.innerHeight - r.top + 8) + 'px'; }
-      }
-      if (w){   /* the words, last: beside the row's last where there is room, said short ('words') where only that fits, else above the row */
-        var last = p || mid.filter(function(m){ return !m.hidden; }).pop() || b, lr = last.getBoundingClientRect();
-        var room = function(){ return lr.width && lr.right + 6 + (w.offsetWidth || 96) <= wide() - 8; };
-        if (w._short){ w._short = false; if (w._show) w._show(); }
-        if (!room() && w._show){ w._short = true; w._show(); if (!room()){ w._short = false; w._show(); } }
-        var wh = w.offsetHeight || 32;
-        if (room()){ w.style.left = Math.round(lr.right + 6) + 'px'; w.style.bottom = Math.round(window.innerHeight - lr.bottom + (lr.height - wh) / 2) + 'px'; }
-        else { var top = lr.width ? Math.min(r.top, lr.top) : r.top; w.style.left = Math.round(r.left) + 'px'; w.style.bottom = Math.round(window.innerHeight - top + 8) + 'px'; }
-      }
+      row.slice(1).forEach(function(m){ m.style.left = Math.round(x + gap) + 'px'; m.style.bottom = y; x = m.getBoundingClientRect().right || x; });
     }
     function place(){
       ticking = false;
       b.style.left = ''; b.style.bottom = '';
-      if (held.length){
-        var p = b.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, left = null, bottom = null;
+      /* looked at again from where they've stepped to: beside a rail they may stand on a bar that wasn't in their way before */
+      for (var pass = 0; held.length && pass < 3; pass++){
+        var p = span(), W = window.innerWidth, H = window.innerHeight, left = null, bottom = null;
         held.forEach(function(o){
           if (o.cs.display === 'none' || o.cs.visibility === 'hidden') return;
+          if (o.el.checkVisibility && !o.el.checkVisibility()) return;                         /* folded away in a closed drop-down, which still gives it a box */
           var r = o.el.getBoundingClientRect();
           if (!r.width || !r.height || (r.width > W * 0.6 && r.height > H * 0.6)) return;   /* a whole-screen layer is no neighbour */
           if (!(r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top)) return;
@@ -5582,6 +5656,7 @@
           if (r.width >= r.height) bottom = Math.max(bottom || 0, H - r.top + 10);           /* a bar: stand above it */
           else left = Math.max(left || 0, r.right + 12);                                       /* a rail: stand beside it */
         });
+        if (bottom === null && left === null) break;
         if (bottom !== null) b.style.bottom = bottom + 'px';
         if (left !== null) b.style.left = left + 'px';
       }
@@ -5590,20 +5665,16 @@
     function soon(){ if (!ticking){ ticking = true; window.requestAnimationFrame(place); } }
     window.addEventListener('scroll', soon, { passive: true });
     window.addEventListener('resize', function(){ setTimeout(scan, 150); });
-    if (mid.length) window.addEventListener('site:builder', soon);   /* Builder comes and goes with the rung: the row closes up */
-    if (mid.length) window.addEventListener('site:value', function(){ setTimeout(soon, 0); });   /* '7/10' is narrower than 'Value' */
     /* a sheet closing shows b again where it stood: the rest take their places beside it as soon as it does */
-    if (mid.length || p || w) document.addEventListener('click', function(){ setTimeout(soon, 50); }, true);
+    if (row.length > 1) document.addEventListener('click', function(){ setTimeout(soon, 50); }, true);
     place();
     setTimeout(scan, 300); setTimeout(scan, 1500); setTimeout(scan, 4000);
-    /* the words' pill, shown once the words are placed, takes its place in the row then */
-    [b, w].forEach(function(x){ if (x) x._again = function(){ setTimeout(scan, 0); }; });
   }
 
   function wire(){
     if (window.top !== window) return;
     var h = document.documentElement, body = document.body;
-    /* the words: beside the page's ◐ where it has one at its top, the corner row's pill where it has none */
+    /* the words: beside the page's ◐ where it has one at its top, a line in the corner's list where it has none */
     wordsPlace();
     if (!body || h.getAttribute('data-ai-door') === 'off' || body.getAttribute('data-ai-door') === 'off') return;
     if (typeof window.openDoor === 'function') return;                       /* the page's own door */
@@ -5613,9 +5684,9 @@
       e.preventDefault();
       window.siteDoorOpen(t, { family: t.getAttribute('data-ai-door') || undefined });
     });
-    if (document.querySelector('[data-ai-door]:not([data-ai-door="off"])')) return shareAlone(true);   /* the door set in the page's own header: Share takes the corner */
+    if (document.querySelector('[data-ai-door]:not([data-ai-door="off"])')) return shareAlone(true);   /* the door set in the page's own header */
     /* a page that is no family's face has no door; one that asks for Share (data-share="on", as /arcade and /games do)
-       has Share alone in the corner */
+       has it, and the plex, in the corner */
     if (!familyOf()) {
       if (h.getAttribute('data-share') === 'on' || body.getAttribute('data-share') === 'on') return shareAlone();
       return (h.getAttribute('data-plex') === 'on' || body.getAttribute('data-plex') === 'on') ? plexAlone() : wordsAlone();
@@ -6212,9 +6283,9 @@
       card.appendChild(go);
     }
     card.addEventListener('click', hush);
-    /* over the site's corner row wherever the two would meet */
+    /* over the site's corner wherever the two would meet */
     var top = Infinity, right = 0;
-    Array.prototype.forEach.call(document.querySelectorAll('.aid-pill, .aid-share, .aid-value, .aid-build, .aid-plex, .aid-words'), function(e){
+    Array.prototype.forEach.call(document.querySelectorAll('.aid-more, .aid-talk, .aid-alone'), function(e){
       var r = e.getBoundingClientRect();
       if (r.height && r.top > window.innerHeight / 2 && inSight(e)){ top = Math.min(top, r.top); right = Math.max(right, r.right); }
     });

@@ -1,5 +1,7 @@
 # `theme.js` plex bubble
 
+*Since 30 December 2026 the corner is two buttons, More and Talk, and the plex is a line under More, whose own picture it is: a dot at plex 0, a circle more at each rung. It's a button of its own only where it stands alone (`/ticket`, `/tickets`, `/engine`, `/shares`) (`theme-js-corner.md`). Where this note says the corner row, a pill or a button in the corner, that is how it stood until then.*
+
 The plex bubble, last in the corner row (6 Dec 2026, at David's word: 'the Plex bubble at every page's foot, which shows the person's rung … looks as if it is the right thing to build', lane field-equations.2, #925; then 'the button should say Plex 0, not just a zero/digit. And it should produce a pop-up and brief explanation and options to move to eg Plex proposal or ticket or settings, or perhaps the show/hide words option', lane plex-pages.1; plex-framework 8.11, where every o-page has bubbles at its foot and the plex is a new one; spine:plex 1.2, 'at its foot the plex button').
 
 **What it is.** A pill after 'with your AI', Share and Builder that says **Plex 0** to **Plex 4**: the rung the person has accepted, from the reading the options menu already shows (`theme-js-sitelive.md`, #924). `/api/engine` reads the acceptances in `plex:<handle>` for the handle this device knows (`render:who`), sets `window.siteEngine` and fires `site:engine`; the pill reads `window.siteEngine.plex` when it is made and updates on every `site:engine`. A visitor with no handle, or a handle that has accepted nothing, is at plex 0.

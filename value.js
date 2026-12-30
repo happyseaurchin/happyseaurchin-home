@@ -4,8 +4,8 @@
  * be. Evaluate page 0 to 10. … we have the share at the bottom as one of the buttons, but perhaps we need to have a value
  * button at the bottom as well.' The law is function:proposal 3.1.
  *
- * WHERE IT IS MET. theme.js stands a button, 'Value', just right of Share on every page that is a family's face, and
- * fetches this file on the first tap, never before. A page may also have the row in its own words, in an element marked
+ * WHERE IT IS MET. theme.js has a line, 'Value', just after Share under the corner's More on every page that is a family's
+ * face (a button of its own beside Share until 30 December 2026), and fetches this file on the first tap, never before. A page may also have the row in its own words, in an element marked
  * data-page-value (the first cut of a page in parts does: cuts.js), and theme.js fetches this file for it.
  *
  * WHERE IT STANDS. In the reader's own mirror of the family, <name>:<handle>, at 9.8: 9 is the page as a whole and an 8 is
@@ -538,10 +538,12 @@
     if (F.el.__svg) ground2(F.el);
   }
 
-  /* ── the button's own small window, over the corner ── */
+  /* ── its own small window, over the corner ── */
+  /* what it stands over and gives the focus back to: More, where what was pressed is a line in its list (theme.js, THE CORNER) */
+  function face() { return window.siteCorner ? window.siteCorner.stand(FROM) : FROM; }
   function place() {
     if (!FROM) return;
-    var r = FROM.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, w = Math.min(388, W - 20);
+    var r = face().getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, w = Math.min(388, W - 20);
     if (!r.width) return;
     POP.style.width = w + 'px'; POP.style.left = Math.round(Math.max(10, Math.min(r.left, W - w - 10))) + 'px'; POP.style.bottom = Math.round(H - r.top + 10) + 'px';
   }
@@ -549,7 +551,7 @@
     if (!POP || POP.hidden) return;
     POP.hidden = true;
     if (S.trying !== null) { S.trying = null; S.msg = ''; S.bad = false; paint(); }
-    if (FROM) { FROM.setAttribute('aria-expanded', 'false'); if (back) FROM.focus(); }
+    if (FROM) { FROM.setAttribute('aria-expanded', 'false'); if (back) face().focus(); }
   }
   function toggle(from) {
     if (POP && !POP.hidden) return close(true);

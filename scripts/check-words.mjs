@@ -19,6 +19,12 @@
  * It names a FAULT where the hidden words are more than 80 in every 100 of the shown (the switch cuts almost
  * nothing), and a LATE where, on a phone with the words hidden, the first step starts below the second screen.
  *
+ * And the switch itself, where it stands beside the page's ◐ (30 December 2026, lane talk-pill.1): a SWITCH where its words
+ * spill out of it or can't be read on it (under 4.5 to 1), or where it or the ◐ stands off the side of the screen. Until that
+ * day /connect-your-ai, /shore, /weightings and /value-weightings squeezed it into a circle 38 pixels wide, some thirty pages
+ * lost its words white on white once it was pressed, and six had their ◐ pushed off a phone. The phone is a phone here
+ * (isMobile), where innerWidth grows with whatever stands past the edge: without it those six had passed.
+ *
  *   NODE_PATH=$(npm root -g) node scripts/check-words.mjs [page …] [--phone] [--json <file>] [--shots <dir>] [--jobs <n>]
  *     --phone      only the phone (390 by 844, dark), the width a newcomer meets first; the desktop (1280 by 800,
  *                  light) is measured too unless this is given
@@ -131,8 +137,22 @@ const MEASURE = () => {
     fewOnly: document.querySelectorAll('[data-few-only]').length,
     more: document.querySelectorAll('details.more').length,
     mode: doc.getAttribute('data-words'), switchAt: doc.getAttribute('data-words-site') || '',
-    sideways: doc.scrollWidth - W,
+    sideways: doc.scrollWidth - doc.clientWidth, sw: SWITCH(doc.clientWidth),
   };
+  /* what is wrong with the switch as it stands beside the ◐, if anything */
+  function SWITCH(wide) {
+    const a = document.querySelector('.aid-wordstool'), th = document.querySelector('#btn-theme, .theme-toggle');
+    if (!a) return '';
+    const q = a.getBoundingClientRect(), t = th.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(a);
+    const w = rg.getBoundingClientRect(), cs = getComputedStyle(a), rgb = (v) => (/rgba?\(([^)]*)\)/.exec(v) || ['', ''])[1].split(/[ ,/]+/).map(Number);
+    if (Math.min(w.left - q.left, q.right - w.right) < 3) return 'its words spill out of it';
+    if (q.right > wide || t.right > wide || q.left < 0) return 'it, or the ◐, stands off the side of the screen';
+    const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const bg = rgb(cs.backgroundColor), ink = rgb(cs.color);
+    if (bg.length < 3 || ink.length < 3 || (bg.length > 3 && bg[3] < 0.9)) return '';
+    const A = lum(bg), B = lum(ink), k = (Math.max(A, B) + 0.05) / (Math.min(A, B) + 0.05);
+    return k < 4.5 ? 'its words can’t be read on it (' + k.toFixed(1) + ' to 1)' : '';
+  }
 };
 
 /* ── the browser: reads reach the beach through the proxy; every write is refused ── */
@@ -146,7 +166,7 @@ const VIEWS = [
 const writes = [];
 const contexts = {};
 for (const view of VIEWS) for (const words of ['few', 'all']) {
-  const context = await browser.newContext({ viewport: view.viewport, deviceScaleFactor: 1, hasTouch: view.touch, reducedMotion: 'reduce' });
+  const context = await browser.newContext({ viewport: view.viewport, deviceScaleFactor: 1, hasTouch: view.touch, isMobile: view.touch, reducedMotion: 'reduce' });
   await context.addInitScript(([t, w]) => { try { localStorage.setItem('view:theme', t); localStorage.setItem('site:words', w); localStorage.removeItem('render:who'); } catch (e) {} }, [view.theme, words]);
   await context.route('**/*', (route) => {
     const r = route.request();
@@ -192,6 +212,7 @@ async function worker() {
       if (ratio > 0.8) notes.push(h.parts + h.fewOnly + h.more ? 'FAULT cuts little' : 'FAULT marks nothing');
       if (row.phone && h.stepAt != null && h.stepAt > 2) notes.push('LATE step one at ' + h.stepAt.toFixed(1) + ' screens');
       for (const v of VIEWS) for (const k of ['hidden', 'shown']) if (row[v.name][k].sideways > 1) notes.push('SIDEWAYS ' + v.name + ' ' + k);
+      for (const v of VIEWS) for (const k of ['hidden', 'shown']) if (row[v.name][k].sw) notes.push('SWITCH ' + v.name + ' ' + k + ': ' + row[v.name][k].sw);
       const errs = [...new Set(VIEWS.flatMap((v) => [...row[v.name].hidden.errors, ...row[v.name].shown.errors]))];
       if (errs.length) notes.push('SCRIPT ' + errs.slice(0, 2).join(' | ').slice(0, 160));
     }
@@ -209,8 +230,9 @@ await browser.close();
 server.close();
 
 rows.sort((a, b) => a.page.localeCompare(b.page));
-const faults = rows.filter((r) => /FAULT|ERROR/.test(r.verdict));
+const faults = rows.filter((r) => /FAULT|ERROR/.test(r.verdict)), shapes = rows.filter((r) => /SWITCH/.test(r.verdict));
 console.log(`\n${rows.length} pages measured${PHONE_ONLY ? ' at the phone' : ' at the phone and the desktop'}; ${faults.length} where the switch cuts almost nothing or the page failed to load; ${rows.filter((r) => /LATE/.test(r.verdict)).length} with step one below the second phone screen; ${writes.length} writes refused.`);
 if (faults.length) console.log('Cuts almost nothing: ' + faults.map((r) => r.page).join(' '));
+if (shapes.length) console.log('The switch itself is wrong on: ' + shapes.map((r) => r.page).join(' '));
 if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ measured: new Date().toISOString(), views: VIEWS.map((v) => v.name), rows, writes }, null, 1));
-process.exit(faults.length ? 1 : 0);
+process.exit(faults.length || shapes.length ? 1 : 0);
