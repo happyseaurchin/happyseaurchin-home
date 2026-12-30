@@ -4861,6 +4861,7 @@
     ':root .aid-more:focus-visible,:root .aid-alone:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
     ':root[data-theme="dark"] .aid-more:focus-visible,:root[data-theme="dark"] .aid-alone:focus-visible{outline-color:#ab98ff}' +
     '.aid-more svg,.aid-alone svg{display:block;width:18px;height:18px;flex:none}.aid-alone .aid-how{display:none}' +
+    '.aid-more>span{display:block;max-width:min(52vw,240px);overflow:hidden;text-overflow:ellipsis;line-height:1.35}' +
     /* with no word on it, a round one with the plex alone */
     ':root .aid-more.aid-bare{width:40px;height:40px;padding:0}.aid-more.aid-bare svg{width:22px;height:22px}' +
     '.aid-more.aid-away,.aid-alone.aid-away{opacity:0;pointer-events:none;transform:translateY(10px)}' +
@@ -4882,7 +4883,7 @@
     /* the last line, the word on the button: a setting and not an act, so set apart and said more quietly */
     ':root .aid-term{margin-top:11px;font-size:14px;font-weight:500;color:#625c70}:root .aid-term:hover{color:#1d1a24}.aid-term svg{color:inherit}' +
     '.aid-term::before{content:"";position:absolute;left:12px;right:12px;top:-6px;border-top:1px solid rgba(91,63,207,.22)}.aid-term{position:relative}' +
-    '.aid-term .aid-how{min-width:66px;text-align:right;font-weight:700;color:#3d2a96}' +   /* room for the longest, so the list keeps its width as they go round */
+    '.aid-term .aid-how{box-sizing:border-box;max-width:min(42vw,220px);overflow:hidden;text-overflow:ellipsis;text-align:right;font-weight:700;color:#3d2a96}' +
     ':root[data-theme="dark"] .aid-list{background:#201d29;color:#ece8f6;border-color:rgba(171,152,255,.35);box-shadow:0 10px 34px rgba(0,0,0,.5)}' +
     ':root[data-theme="dark"] .aid-act,:root[data-theme="dark"] .aid-act:visited{color:#ece8f6}:root[data-theme="dark"] .aid-act:hover{background:rgba(171,152,255,.16);color:#ece8f6}' +
     ':root[data-theme="dark"] .aid-act:focus-visible{outline-color:#ab98ff}' +
@@ -4964,11 +4965,17 @@
    * THE BUTTON wears the plex as that icon, so the rung a person's on still shows at every page's foot, and THE WORD on it is
    * the person's own. For its first hour it was 'More', with Talk a second button beside it; then David: 'Include talk in the
    * list of icons. And let's use another term than "more". How about "do it"? Or let the user decide what term for it, "act"
-   * or none, or do-it, or Plex, what they want one of the options to cycle through on the pop up card?' So it says 'Do it'
-   * until they choose, and the list's last line goes round the words, Do it, Act, Plex and its rung, and none, one at each
-   * tap, the list staying open so that the button is seen to change. The choice is kept on this device ('site:corner') and
-   * holds on every page and in every tab. Since it's theirs, nothing on a page or in a law calls it by a word: it is 'the
-   * button in the corner' (.aid-more in the code).
+   * or none, or do-it, or Plex, what they want one of the options to cycle through on the pop up card?', and that night,
+   * 'maybe it should show the user handle, eg happyseaurchin?' So it shows the name this device signs with, and says 'Do it'
+   * where it knows none, until they choose; and the list's last line goes round the words, their name, Do it, Act, Plex and
+   * its rung, and none, one at each tap, the list staying open so that the button is seen to change. Since it's theirs,
+   * nothing on a page or in a law calls it by a word: it is 'the button in the corner' (.aid-more in the code).
+   *
+   * THE WORD FOLLOWS THEM (David: 'I thought we have a way to save page configurations across devices'). It is kept on this
+   * device ('site:corner'), and with their settings on the beach at settings:<handle> 9.5 (function:settings 9), through the
+   * beach's voice, one write once they've stopped going round, as the light or the dark is at 9.2 and the arcade's look at
+   * 9.3; and taken up from there on any device that knows their name. A device that keeps no key for that name keeps the word
+   * to itself ('site:corner:here') and takes up nobody else's: a tap on a word never asks a person for their key.
    *
    * THE LIST: Talk, then a line for each thing the row held and in its order, With your AI, Share, Value, Builder at its rung,
    * the plex, and the words where no ◐ has them; at the right of a line, how it stands ('7/10', 'on', 'visiting'). Each is
@@ -4983,9 +4990,44 @@
   var MORE = null, LIST = null, AGAIN = null, MIRROR = 'https://mirror.onen.ai/?pool=';
   var TALK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 4.5h14.8A1.6 1.6 0 0 1 21 6.1v8.8a1.6 1.6 0 0 1-1.6 1.6h-7.2L7.6 20.4v-3.9h-3A1.6 1.6 0 0 1 3 14.9V6.1a1.6 1.6 0 0 1 1.6-1.6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
   var TURN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.2 13.2a7.4 7.4 0 1 1-1.9-6.3l2.2 2.1M19.7 4.5v4.6h-4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var WORD_KEY = 'site:corner', WORD_ALL = ['do', 'act', 'plex', 'none'];
-  function wordNow(){ try { var w = localStorage.getItem(WORD_KEY); return WORD_ALL.indexOf(w) >= 0 ? w : WORD_ALL[0]; } catch(e){ return wordNow.w || WORD_ALL[0]; } }
-  function wordSays(w, n){ return w === 'do' ? 'Do it' : w === 'act' ? 'Act' : w === 'plex' ? 'Plex ' + n : ''; }
+  var WORD_KEY = 'site:corner', WORD_HERE = 'site:corner:here', WORD_AT = '9.5', WORD_ALL = ['name', 'do', 'act', 'plex', 'none'];
+  var FACE = null, wordChosen = false, wordT = 0;
+  function kv(k, v){ try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){} return null; }
+  function nameNow(){ var v = kv('render:who') || ''; return window.cleanHandle ? window.cleanHandle(v) : ''; }
+  /* the words there are to go round: their name only where this device knows one */
+  function wordsNow(){ return nameNow() ? WORD_ALL : WORD_ALL.slice(1); }
+  function wordNow(){ var w = kv(WORD_KEY) || wordNow.w, all = wordsNow(); return all.indexOf(w) >= 0 ? w : all[0]; }
+  function wordSays(w, n){ return w === 'name' ? nameNow() : w === 'do' ? 'Do it' : w === 'act' ? 'Act' : w === 'plex' ? 'Plex ' + n : ''; }
+  /* kept with their settings, where this device keeps their key; asked of the voice once it holds the keys it was given (its
+     seal of nothing is a wait and no more), since it asks a person for one it can't find */
+  function keepWord(w, wait){
+    clearTimeout(wordT);
+    wordT = setTimeout(function(){
+      var h = nameNow(), K = window.siteKeys;
+      if (!h || !K || !window.siteVoice) return;
+      K.ready().then(function(){
+        if (!K.forName(h)) return;
+        return window.siteVoice().then(function(v){
+          return Promise.resolve(v.seal ? v.seal('') : null).then(function(){ return v.set(WORD_AT, w); }).then(function(r){ if (r && r.ok && wordNow() === w) kv(WORD_HERE, null); });
+        });
+      }).catch(function(){});
+    }, wait);
+  }
+  /* what they chose on another device, looked for once a page where the voice has their settings in hand already, else at most
+     once in five minutes; a word chosen here and not yet kept there is tried again instead */
+  function takeWord(){
+    var h = nameNow(), V = window.beachVoice, got, was = '';
+    if (!h) return;
+    if (kv(WORD_HERE)) return keepWord(wordNow(), 2500);
+    if (V && V.setting) got = V.setting(WORD_AT);
+    else {
+      try { was = sessionStorage.getItem(WORD_KEY) || ''; } catch(e){}
+      if (was.slice(14) === h && Date.now() - was.slice(0, 13) < 3e5) return;
+      got = fetch('https://beach.happyseaurchin.com/.well-known/pscale-beach?block=' + encodeURIComponent('settings:' + h), { headers: { Accept: 'application/json' } })
+        .then(function(r){ return r.ok ? r.json() : null; }).then(function(b){ try { sessionStorage.setItem(WORD_KEY, Date.now() + ' ' + h); } catch(e){} return b && b['9'] && b['9'][WORD_AT.slice(2)]; });
+    }
+    got.then(function(w){ if (!wordChosen && WORD_ALL.indexOf(w) >= 0 && nameNow() === h && w !== kv(WORD_KEY)){ kv(WORD_KEY, w); if (FACE) FACE(); } }, function(){});
+  }
   /* the plex drawn: a dot at 0, then a circle more at each rung, all about one centre */
   function rings(n){
     var R = [[], [4.6], [3.6, 8], [3, 6.4, 9.8], [2.2, 4.9, 7.6, 10.3]][n] || [];
@@ -5003,7 +5045,7 @@
   }
   window.siteCorner = { stand: stand, shut: shut };
   function oneButton(acts){
-    var a = document.createElement('button'), list = document.createElement('div'), term = document.createElement('button'), n = 0;
+    var a = document.createElement('button'), list = document.createElement('div'), term = document.createElement('button'), n = 0, wide = 0;
     a.type = 'button'; a.className = 'aid-more';
     a.title = 'What you can do with this page';
     a.setAttribute('aria-expanded', 'false'); a.setAttribute('aria-controls', 'aid-list');
@@ -5017,19 +5059,30 @@
       a.setAttribute('data-rung', String(n));
       a.setAttribute('aria-label', (says ? says + ': what' : 'What') + ' you can do with this page' + (/^Plex/.test(says) ? '' : ' (you’re at plex ' + n + ')'));
       term.innerHTML = actHTML(TURN_ICON, 'This button says', says || 'nothing');
+      if (wide) term.querySelector('.aid-how').style.minWidth = wide + 'px';
       term.setAttribute('aria-label', 'This button says ' + (says || 'nothing') + '. Tap for the next word');
       term.title = 'Tap to go round the words, on every page';
     }
+    /* as wide as the longest of the words, so that the list keeps still as they go round */
+    function steady(){
+      var how = term.querySelector('.aid-how'), t = how.textContent;
+      wide = 0; how.style.minWidth = '';
+      wordsNow().forEach(function(x){ how.textContent = wordSays(x, n) || 'nothing'; wide = Math.max(wide, how.offsetWidth); });
+      how.textContent = t; how.style.minWidth = wide + 'px';
+    }
+    FACE = face;
     function rung(r){ n = rungOf(r); face(); }
     rung(window.siteEngine);
     window.addEventListener('site:engine', function(e){ rung(e && e.detail); });
-    window.addEventListener('storage', function(e){ if (e.key === WORD_KEY) face(); });
+    window.addEventListener('storage', function(e){ if (e.key === WORD_KEY || e.key === 'render:who') face(); });
     term.addEventListener('click', function(){
-      var w = WORD_ALL[(WORD_ALL.indexOf(wordNow()) + 1) % WORD_ALL.length];
-      wordNow.w = w;
-      try { localStorage.setItem(WORD_KEY, w); } catch(e){}
+      var all = wordsNow(), w = all[(all.indexOf(wordNow()) + 1) % all.length];
+      wordChosen = true; wordNow.w = w;
+      kv(WORD_KEY, w); if (nameNow()) kv(WORD_HERE, '1');
       face(); if (AGAIN) AGAIN(); place();
+      keepWord(w, 1200);
     });
+    (window.requestIdleCallback || function(f){ setTimeout(f, 900); })(takeWord, { timeout: 3000 });
     function place(){
       var r = a.getBoundingClientRect();
       if (!r.width) return;
@@ -5039,7 +5092,8 @@
     }
     a.addEventListener('click', function(){
       if (!list.hidden) return shut(true);
-      list.hidden = false; a.setAttribute('aria-expanded', 'true'); place();
+      list.hidden = false; a.setAttribute('aria-expanded', 'true');
+      face(); steady(); place();   /* a name may have been given since the page came */
       var first = acts.filter(function(x){ return !x.hidden; })[0];
       if (first) first.focus({ preventScroll: true });
     });
