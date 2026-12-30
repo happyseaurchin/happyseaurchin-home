@@ -5,7 +5,7 @@
 - **hidden**: a page as it is designed to be met, its pictures, animations, buttons, choices and the gist in a line (`ways:low-word`; on a crafted page, one short paragraph, its key words as drop-downs and its first step soon, 9.1). **The default for everyone**, named or not.
 - **shown**: every word, the explanations as well.
 
-The person's own choice wins, kept on this device at `site:words` (`few` or `all`). A view chosen before at `site:view` reads as hidden (simple, standard) or shown (full) until the words are next set, and is dropped then. Kept with their name too, once they have one, is still open: where a person's settings stand waits on `function:plex` 8.2. **The plex never decides what a page shows.** The last plex this device read is still kept here (`site:plex`, from the engine's reading of `plex:<handle>` on every `site:engine`) for Builder, which goes by the rung from plex 3 (`theme-js-builder.md`).
+The person's own choice wins, kept on this device at `site:words` (`few` or `all`). A view chosen before at `site:view` reads as hidden (simple, standard) or shown (full) until the words are next set, and is dropped then. Kept with their name too, once they have one, is still open: where a person's settings stand waits on `function:plex` 8.2. **The plex never decides what a page shows.** The last plex this device read is still kept here (`site:plex`, from the engine's reading of `plex:<handle>` on every `site:engine`) for Builder, which goes by the rung from plex 2 (`theme-js-builder.md`).
 
 **Before the page draws.** `theme.js` loads in each page's head, and this block sets `<html data-words>` (`few` or `all`) so nothing flashes, and `<html data-view>` beside it (`standard` or `full`), for any page that read the view.
 

@@ -3938,12 +3938,12 @@
  * connect-voice.1, at David's word: 'Perhaps when build button on. If we can't enable the build button to be on by
  * default, then perhaps we just add normal decision-points/comments as normal').
  *
- * FROM PLEX 3 (David, 7 December 2026, lane the-sea.3: 'I suspect builder button should only be visible with higher
- * plex 2 or even 3 actually', and, offered the two, 'merge, plex 3'): the switch stands only where this device's last
- * reading of its plex is 3 or more, the system, the rung where a person tends how things work and the workings may be
- * shown (function:plex 8.1111); at plex 2, with others, a person makes things with others without the layer beneath
- * the page (8.111). The rung is read as THE VIEW below keeps it, from site:plex, kept from the engine's
- * reading of plex:<handle>, plex 0 for a device with no handle; it is checked again each time the engine answers, so
+ * FROM PLEX 2 (David, 30 December 2026, lane bread.1: 'we have to enable the build pane to be visible at Plex 2'): the
+ * switch stands only where this device's last reading of its plex is 2 or more, with others, the rung where people make
+ * things together and so have something to say about how they're made (function:plex 8.111). From 7 December until then it
+ * was plex 3 ('plex 2 or even 3 actually', and, offered the two, 'merge, plex 3'; lane the-sea.3). An address in a comment
+ * box still waits for plex 3, since at plex 2 a person is given one only when they ask (8.111, 8.1111). The rung is read
+ * as THE VIEW below keeps it, from site:plex, kept from the engine's reading of plex:<handle>, plex 0 for a device with no handle; it is checked again each time the engine answers, so
  * the switch comes and goes without a reload. Below the rung the layer stays off whatever the device chose, and the
  * choice is kept for when the rung is reached (function:plex 8.2: what a page reveals stays with its rung). A page that
  * opens the layer for every reader (data-builder-default="on") keeps its switch at every rung. RUNG is the one number
@@ -4278,7 +4278,7 @@
 
 (function(){
   'use strict';
-  var KEY = 'site:builder', PLEX = 'site:plex', RUNG = 3, h = document.documentElement;
+  var KEY = 'site:builder', PLEX = 'site:plex', RUNG = 2, h = document.documentElement;
   /* the device's own choice, 'on' or 'off', or null while it has made none */
   function picked(){ try { var v = localStorage.getItem(KEY); return v === 'on' || v === 'off' ? v : null; } catch(e){ return null; } }
   /* a page that opens the layer for every reader */
@@ -4287,7 +4287,7 @@
   function rungOf(v){ var n = parseInt(v, 10); return isNaN(n) ? 0 : n; }
   var rung = 0;
   try { rung = rungOf(localStorage.getItem(PLEX)); } catch(e){}
-  /* the switch stands from plex 3, or wherever the page opens the layer for everyone */
+  /* the switch stands from plex 2, or wherever the page opens the layer for everyone */
   function offered(){ return forAll() || rung >= RUNG; }
   function byPage(){ return !picked() && forAll(); }
   function on(){ if (!offered()) return false; var v = picked(); return v ? v === 'on' : forAll(); }
@@ -4468,7 +4468,7 @@
     var mine = ++asked;
     if (window.siteBuild && window.siteBuild.said) window.siteBuild.said().then(function(s){ if (mine === asked && s) { said = s; if (!pop.hidden) { fill(); place(); } } }, function(){});
   }
-  window.siteBuilder = { on: on, set: set, toggle: function(){ set(!on()); }, offered: offered, open: open };
+  window.siteBuilder = { on: on, set: set, toggle: function(){ set(!on()); }, offered: offered, open: open, rung: RUNG };
   /* the switch, made once for the corner; the door's pill() places it beside Share */
   window.siteBuilderPill = function(){
     if (btn || h.getAttribute('data-builder-switch') === 'off' || (document.body && document.body.getAttribute('data-builder-switch') === 'off')) return btn;
@@ -4515,7 +4515,7 @@
  * The first layer is the page's own: ONE text entry a step (a decision's card, the step's own field, or one comment
  * box), said at the step's own address or its decision's 8, and shown to every reader. This is the second: under the
  * page's opening and under every section[data-step], one place for what should change ON THE PAGE, its title, its
- * words, its picture, its question, its order, shown only while Builder is on, and only from plex 3, the switch's own
+ * words, its picture, its question, its order, shown only while Builder is on, and only from plex 2, the switch's own
  * rung. Its lines are said into the reader's own mirror of the family, <name>:<handle>, at the 9 beneath the part's
  * address (9 for the page as a whole; 1.9, 1.19, 1.119 … for the steps), never at the part itself, where the first
  * layer's line stands: so a comment on the page never replaces a reader's answer or comment on the content, and
@@ -4531,7 +4531,7 @@
  * ───────────────────────────────────────────────────────────────────────────── */
 (function(){
   'use strict';
-  var h = document.documentElement, RUNG = 3, PLEX = 'site:plex', WHO = 'render:who';
+  var h = document.documentElement, RUNG = (window.siteBuilder && window.siteBuilder.rung) || 2, NUMBERS = 3, PLEX = 'site:plex', WHO = 'render:who';
   var BEACH = 'https://beach.happyseaurchin.com/.well-known/pscale-beach';
   var VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
   var rung = 0, MIRRORS = {}, reading = null, voiceLoading = null, styled = false;
@@ -4557,7 +4557,7 @@
   function buttonShown(){ return !!(window.beachVoice && window.beachVoice.button && window.beachVoice.button.shown && window.beachVoice.button.shown()); }
 
   var CSS =
-    'html:not(.sb-rung) .site-build{display:none!important}' +
+    'html:not(.sb-rung) .site-build{display:none!important}html:not(.sb-numbers) .site-build .sb-at{display:none}' +
     '.site-build{box-sizing:border-box;grid-column:1/-1;max-width:100%;margin:16px 0 8px;padding:12px 14px;' +
       'border:1.5px dashed rgba(128,128,128,.6);border-radius:10px;background:rgba(128,128,128,.07);font-size:15px;line-height:1.45;text-align:left;overflow-wrap:anywhere}' +
     '.site-build.sb-in{order:99;flex:1 1 100%}' +
@@ -4670,7 +4670,7 @@
         }
         var n = clean(r.name || who); if (n) put(WHO, n);
         clear(); box.value = line; place.setAttribute('data-filled', line);
-        say('ok', 'Said. It stands in your own mirror on the beach, at ' + at9 + '.');
+        say('ok', 'Said. It stands in your own mirror on the beach' + (rung >= NUMBERS ? ', at ' + at9 : '') + '.');
         return fill();
       }, function(e){ say('err', 'Couldn’t reach the beach: ' + (e && e.message ? e.message : e)); }).then(function(){ send.disabled = false; });
     });
@@ -4763,12 +4763,13 @@
     });
     watcher.observe(document.body, { childList: true, subtree: true });
   }
+  function marks(){ h.classList.toggle('sb-rung', rungOK()); h.classList.toggle('sb-numbers', rung >= NUMBERS); }
   function rungSeen(n){
     rung = n;
-    h.classList.toggle('sb-rung', rungOK());
+    marks();
     if (rungOK()) { lay(); watch(); if (builderOn()) fill(); }
   }
-  h.classList.toggle('sb-rung', rungOK());
+  marks();
   function start(){ if (rungOK()) { lay(); watch(); if (builderOn()) fill(); } }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.addEventListener('site:builder', function(e){ if (e && e.detail && e.detail.on) fill(); });
