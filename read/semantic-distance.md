@@ -313,7 +313,7 @@ Both parts are in bits, from one reader who reads everything. **R is the share o
 - Somebody who sets everybody off and is surprised every time is near nought.
 - A good listener is near one.
 
-Nobody’s measured it. David would like to know if it could show how children come to take part in talk, how adults do, and what happens when somebody can’t any more. That’s a long way off. It would need consent, an ethics committee and people who work with them, and it could never be a diagnosis: a low number might be the stranger opposite.
+It’s been tried since, on single words and on phone calls, and it has a page of its own: [The reflexive index](https://happyseaurchin.com/read/reflexive-index). Nobody’s been measured in a talk that they were in. David would like to know if it could show how children come to take part in talk, how adults do, and what happens when somebody can’t any more. That’s a long way off. It would need consent, an ethics committee and people who work with them, and it could never be a diagnosis: a low number might be the stranger opposite.
 
 ## 11. The marks
 
@@ -392,6 +392,7 @@ The readers were small: 0.6 billion weights, and a likeness model smaller than t
 - **Doug Critchlow, Dennis Pearl and Chunlin Qian, 1996.** Two trees, compared by their threes. Annette Dobson had the idea in 1975.
 - **Joseph Chan, Gunnar Carlsson and Raúl Rabadán, 2013.** No loops on a tree.
 - **Measured on AIs already.** How like a tree a language model’s insides are, layer by layer: Hyperbolicity Atlas, September 2026 ([arXiv 2609.07053](https://arxiv.org/abs/2609.07053)); Yang and others, 2024 ([2410.04010](https://arxiv.org/abs/2410.04010)); Chourasia and others, December 2025 ([2512.20926](https://arxiv.org/abs/2512.20926)). They take the one worst four, or an average, as a fact about a whole model. What’s different here is asking what each four says about the things in it.
+- **Meaning as a place.** Charles Osgood, George Suci and Percy Tannenbaum, 1957, *The Measurement of Meaning*. People marked each word between pairs of opposites, and how far apart two words are is how far apart the marks put them.
 - **How far a thought travels.** Sarnoff Mednick, 1962, on remote associations. Arthur Koestler, 1964, on two frames that meet. Kurt Gray and others, 2019, forward flow. Jay Olson and others, 2021, ten words with nothing to do with each other.
 - **The middle.** Herbert Clark and Susan Haviland, 1974, on what a listener has to add to join two sentences. Dan Sperber and Deirdre Wilson, 1986, on effect for effort.
 - **People’s choices.** Martin Hebart and others, 2020 and [2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10038662). Lukas Muttenthaler and others, 2022, whose [42 numbers](https://github.com/LukasMut/VICE) are the ones used here.
@@ -402,4 +403,5 @@ What hasn’t turned up, in an afternoon’s looking, is Theorem 1, the three am
 
 - The page: [Semantic distance](https://happyseaurchin.com/semantic-distance). The same in three smaller pieces: [What a digit is worth](https://happyseaurchin.com/what-a-digit-is-worth), [The semantic bit](https://happyseaurchin.com/semantic-bit) and [The fractal seed](https://happyseaurchin.com/fractal-seed).
 - What it was made for: [Twists, windings and holes](https://happyseaurchin.com/twists-windings-holes), [The Convo](https://happyseaurchin.com/convo-app), [The decision block](https://happyseaurchin.com/decision-block) and [Verso](https://happyseaurchin.com/verso).
+- What came of its tenth section: [The reflexive index](https://happyseaurchin.com/reflexive-index).
 - Every list, every sum and the programs: [the working](https://happyseaurchin.com/semantic-distance/working.txt).

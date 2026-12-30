@@ -21,3 +21,5 @@ Semantic distance (30 Dec 2026, lane context-maths.1, made and put up by keel, C
 Its still is `animations/semantic-distance.jpg`, 1200 by 630 (`?share`).
 
 **Checked** in headless Chromium at 320, 390, 768 and 1280, light and dark, with every fold open, every button pressed and with motion off: no script error, nothing past the edge of the screen and no name cut off in a drawing. `check-cuts.mjs`, `check-two-layers.mjs` and `check-words.mjs` pass. The nine theorems' sums were run on thousands of random cases (`check1.py` and `check2.py` in the working). Not checked on a real phone.
+
+**Mended the same evening** (30 December 2026, the same lane): its lines at 1.1111111113 and 5.3 said that nobody had measured the reflexive index, which now has a page of its own (`/reflexive-index`); and 4.8 names Charles Osgood, George Suci and Percy Tannenbaum's *The Measurement of Meaning* (1957), which it had left out.

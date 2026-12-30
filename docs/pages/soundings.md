@@ -17,3 +17,5 @@ Soundings (29 Dec 2026, lane turbulence.1, made and put up by keel), at `/soundi
 The served page: 438,148 bytes, sha256 `28af8f05bed1…`. Its still, `animations/soundings.jpg`, 1200 by 630, 148,868 bytes: the opening, from `?share`.
 
 Its last links name `/semantic-distance` as well (30 December 2026, lane context-maths.1).
+
+And `/reflexive-index` (the same day and lane).
