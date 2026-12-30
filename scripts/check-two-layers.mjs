@@ -19,6 +19,9 @@
  *     reader's own given back in its box) and a say from each layer lands at its own address;
  *   - on /proposal/field-equations, the plain page: a comment point on every step with no card, builder's places at
  *     the 9s, and what stands at a part's own address shown in builder's place where no first-layer entry shows it;
+ *   - the pen (plex 3): a tap opens its window, on the screen whole; the switch in it shows the comments and hides them again,
+ *     and it stays open meanwhile; it says how many stand on the page; and it says where the scissors are explained on a page
+ *     with cuts, and nowhere else (David, 30 December 2026);
  *   - no script error and no sideways scroll.
  *
  *   NODE_PATH=$(npm root -g) node scripts/check-two-layers.mjs [page …] [--shots <dir>]
@@ -218,6 +221,35 @@ for (const path of pages) {
       if (fx.ownBox !== 'My comment on the beach step.' || fx.ownBtn !== 'Change my comment') probs.push('the reader\'s own comment is not given back (' + fx.ownBox + ' / ' + fx.ownBtn + ')');
       if (fx.wayPressed !== 'Reflexive reading' || fx.wayBox !== 'My reflexive run.' || fx.wayBtn !== 'Change my run') probs.push('step five\'s own run is not given back (' + fx.wayPressed + ' / ' + fx.wayBox + ' / ' + fx.wayBtn + ')');
       if (!/GO 1/.test(fx.decTally)) probs.push('the decision\'s tally says "' + fx.decTally + '"');
+    }
+    /* 1b. the pen's window, opened and used, and the page left as it was */
+    const pen = await o.page.$('.aid-build:not([hidden])');
+    if (pen && await pen.isVisible()) {
+      const win = () => o.page.evaluate(() => {
+        const p = document.querySelector('.aid-buildpop'); if (!p || p.hidden) return null;
+        const r = p.getBoundingClientRect(), cuts = document.querySelectorAll('section[data-cut="value"],section[data-cut="share"]').length;
+        return { on: p.querySelector('.bp-sw').getAttribute('aria-checked') === 'true', text: p.innerText.replace(/\s+/g, ' '), go: p.querySelector('.bp-go').getClientRects().length > 0,
+          cuts, link: [...p.querySelectorAll('a[href="/trifecta"]')].filter((a) => a.getClientRects().length).length, off: r.left < 0 || r.right > window.innerWidth + 1 || r.top < 0 || r.bottom > window.innerHeight,
+          shown: [...document.querySelectorAll('.step-readings,[data-meta]')].filter((e) => e.getClientRects().length).length, places: document.querySelectorAll('.step-readings,[data-meta]').length };
+      });
+      await o.page.click('.aid-build'); await o.page.waitForTimeout(700);
+      let s = await win();
+      if (!s) probs.push('a tap on the pen opens no window');
+      else {
+        if (s.on || s.shown || s.go) probs.push('the pen\'s window opens with the comments showing');
+        if (s.off) probs.push('the pen\'s window runs off the screen');
+        if (fe && !/Three comments so far, on three parts\./.test(s.text)) probs.push('the pen\'s window counts wrong: ' + s.text);
+        if (s.link !== (s.cuts && path !== '/trifecta' ? 1 : 0)) probs.push('the pen\'s window says ' + (s.link ? 'where the scissors are explained, on a page without cuts' : 'nothing of the scissors, on a page with ' + s.cuts + ' cuts'));
+        await o.page.click('.bp-sw'); await o.page.waitForTimeout(500); s = await win();
+        if (!s) probs.push('the pen\'s window goes when the switch is turned');
+        else {
+          if (!s.on || (s.places && !s.shown)) probs.push('the switch doesn\'t show the comments');
+          if (s.places && !s.go) probs.push('no way from the pen\'s window to the comments');
+          await o.page.click('.bp-sw'); await o.page.waitForTimeout(400); s = await win();
+          if (!s || s.on || s.shown) probs.push('the switch doesn\'t hide them again');
+        }
+        await o.page.keyboard.press('Escape'); if (await win()) probs.push('Escape leaves the pen\'s window open');
+      }
     }
     if (o.errors.length) probs.push('script error, builder off: ' + o.errors[0]);
     await o.ctx.close();

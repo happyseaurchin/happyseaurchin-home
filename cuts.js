@@ -53,6 +53,9 @@
  * cut has one box and that's the asking's. A 2 that opens THE FIRST CUT, THE SECOND CUT or BEFORE YOU CUT stands above the line, and the 7 opens once it's done. data-cuts="own" on <html> leaves them all to the page. The plain page of any
  * proposal draws its own, from the same words (proposal.html).
  *
+ * WHAT THEY'RE FOR stands at the foot of the page, 'What are the scissors for?', going to /trifecta, laid by this file wherever there's a
+ * cut that asks for a value or a share; the pen's window says it too (theme.js, BUILDER). data-cuts-why="off" on <html> leaves it out.
+ *
  * ONCE SHUT, the line says what the reader did there: 'You gave it 8.' The section has data-done from then on, and says so once
  * with 'cut:done', which is how /trifecta opens its third part when both have been made.
  *
@@ -107,6 +110,8 @@
 .cut button.cut-shut{display:inline-block;margin:14px 0 0;padding:8px 0;min-height:44px;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .cut.cut-table{padding:0}.cut-table>.cut-gap::before,.cut-table>.cut-gap::after{display:none}.cut-table>.cut-gap>.cut-in{padding-top:30px;padding-bottom:34px}.cut-table>.cut-gap>.cut-in>h2{margin:0;font-size:clamp(25px,6.6vw,36px);line-height:1.12;text-wrap:balance}.cut-table .cut-ask{margin:18px 0 22px;padding:0;border:0}
 @media (min-width:900px){.cut .cut-q>:first-child{font-size:19px}.cut .cut-in{padding-top:14px;padding-bottom:40px}}
+p.cut-why{max-width:none;margin:0 0 20px}p.cut-why a{display:inline-flex;align-items:center;gap:11px;min-height:46px;color:inherit;font-weight:700;text-decoration:none}p.cut-why a span{text-decoration:underline;text-underline-offset:4px}
+.cut-why .cut-wsn{flex:none;width:32px;height:26px;overflow:visible}.cut-why .cut-wsn g>*{fill:none;stroke:currentColor;stroke-width:3.400;stroke-linecap:round}
 @media (prefers-reduced-motion:reduce){.cut *{transition:none!important}}`;
   let styled = false;
   function style() { if (styled) return; styled = true; (document.head || root).appendChild(el('style', '', CSS)); }
@@ -198,7 +203,7 @@
     if (!STILL && window.IntersectionObserver) { const seen = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting || cut || p) return; seen.disconnect(); setTimeout(() => { const t0 = performance.now(); each(now => { const t = (now - t0) / 760; if (t >= 1 || p || cut) { if (!busy && !held) snip(0); return false; } snip(t * 2); return true; }); }, 250); }), { threshold: 1 }); seen.observe(row); }
     if (window.ResizeObserver) new ResizeObserver(() => draw()).observe(row); else addEventListener('resize', draw);
     snip(0); draw(); const did = { gave: '', said: '' }, note = () => { const t = [did.gave, did.said].filter(Boolean).join(' '); said.hidden = !t; said.firstChild.textContent = t; };
-    const L = { sec, d, open: () => { if (d.open || busy) return; cut || STILL ? (cut = true, p = 1, part(true)) : run(); }, shut, said: t => { did.said = t || ''; note(); } }; done_(sec, (t, now) => { did.gave = t; note(); after(sec, t, now); }); LAID.set(sec, L); return L;
+    const L = { sec, d, open: () => { if (d.open || busy) return; cut || STILL ? (cut = true, p = 1, part(true)) : run(); }, shut, said: t => { did.said = t || ''; note(); } }; done_(sec, (t, now) => { did.gave = t; note(); after(sec, t, now); }); LAID.set(sec, L); if (/^(value|share)$/.test(sec.getAttribute('data-cut') || '')) why(); return L;
   }
   /* where the parts are over there's nothing left to cut. The last turn stands open, and its asking is there once somebody's near it */
   function table(sec) {
@@ -270,6 +275,15 @@
     const read = n => fetch(BEACH + '?block=' + encodeURIComponent(n), { headers: { Accept: 'application/json' }, cache: 'no-store' }).then(r => r.ok ? r.json() : null, () => null);
     read('function:' + F).then(law => { if (!/\bturns?:\s*\d/i.test(under(law && law['2']))) return; const has = a => document.querySelector('[data-step="' + a + '"]'), named = under(law['2']).match(/\d(?:\.\d+)?(?=[^:]*$)/g) || []; if (named.every(has)) return;
       return read('spine:' + F).then(spine => { let n = 0; turnsOf(law, spine).forEach(t => { if (has(t.at)) return; try { const s = write(spine, t); if (!place(s, t)) return; lay(s); n++; } catch (e) { if (window.console) console.error(e); } }); if (n) dispatchEvent(new CustomEvent('cuts:laid', { detail: { family: F, n } })); }); });
+  }
+
+  /* WHAT THEY'RE FOR is said once, at the foot of the page, for whoever has met them and wondered, and never in a cut, where it'd be
+     'yet another direction which might just pull away the attention again' (David, 30 December 2026: 'it just has to be at the
+     bottom'). It's a line of its own before anything else in the page's footer, in the page's own type and colours */
+  let whying = 0; function why() {
+    if (whying || root.getAttribute('data-cuts-why') === 'off' || /^\/trifecta(\.html)?\/?$/.test(location.pathname)) return;
+    whying = setTimeout(() => { whying = 0; if (document.querySelector('.cut-why')) return; const f = [...document.querySelectorAll('footer')].filter(e => !e.closest('dialog, article, [data-step]')).pop(); if (!f) return;
+      const w = f.firstElementChild, d = el('div', w && w.tagName === 'DIV' ? w.className : '', '<p class="cut-why" data-words-keep><a href="https://happyseaurchin.com/trifecta">' + SNIPS.replace('cut-sn', 'cut-wsn') + '<span>What are the scissors for?</span></a></p>'); d.style.paddingBottom = '0'; f.insertBefore(d, f.firstChild); }, 0);
   }
 
   const all = () => [...document.querySelectorAll('section[data-cut]')].forEach(s => { try { lay(s); } catch (e) { if (window.console) console.error(e); } });
