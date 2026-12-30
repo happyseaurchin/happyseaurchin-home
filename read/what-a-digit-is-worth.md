@@ -121,7 +121,7 @@ The walk beat the same length of text from its own block by 32 bits [24, 40], in
 
 ## What it rules out, and what comes free
 
-- **A summary that can answer anything.** You could ask it for every line in turn and write the whole thing out again, so it couldn’t be any shorter. In August 2026 Tirmazi, Bishop, Markelon and Mitzenmacher [proved it for AI’s own summaries](https://arxiv.org/abs/2608.01326).
+- **A summary that can answer anything.** You could ask it for every line in turn and write the whole thing out again, so it couldn’t be any shorter. In August 2026 Tirmazi, Markelon, Bishop and Mitzenmacher [proved it for AI’s own summaries](https://arxiv.org/abs/2608.01326).
 - **One number for every reader.** The same signposts gave one reader six times what they gave another.
 - **Free: telling it in rungs.** If each line is settled by what’s beneath it, coarse first and finer after loses nothing (Equitz and Cover, 1991).
 - **Free: writing apart.** Two people needn’t write any more between them than if they’d done it together, so long as somebody reads both (Slepian and Wolf, 1973).
