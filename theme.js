@@ -3921,9 +3921,16 @@
  * puts such a place under every step and side-room. The state is this device's, one word at 'site:builder' (a
  * preference, never a key), the same on every page and in every tab; it is set on <html> as data-builder before the
  * page draws, so nothing flashes. The switch stands in the corner beside Share on every family page (the door's
- * pill() sets it there), light when off and dark when on, with a tool-tip; its first press explains it in a small
- * window and asks, after that it turns at a tap. window.siteBuilder: on(), set(bool), toggle(); a 'site:builder'
+ * pill() sets it there), light when off and dark when on, with a tool-tip; a tap opens its window (below).
+ * window.siteBuilder: on(), set(bool), toggle(), open(); a 'site:builder'
  * event on window carries { on } each time it turns.
+ *
+ * THE PEN'S WINDOW (David, 30 December 2026, lane bread.1: 'if that taps then you get a little window, and it says switch
+ * on the builder commentary … but also if you want to know about the cuts go to this page'). Every tap opens a small
+ * window over the corner, as the plex does, and it stays while the reader turns the switch in it and scrolls: the switch,
+ * the comments on or off; how many stand on the page, and a way to the next of them; and, on a page with cuts in it, a way
+ * to /trifecta, which says what the scissors are for. The page keeps its place under the reader as the comments come and
+ * go. Until that day the first press explained it once, and after that the pen turned at a tap and said nothing.
  *
  * A page that asks every reader for a response in that layer may open with it on: data-builder-default="on" on its
  * <html> turns builder on there while this device has made no choice, and the small window says so; once the device
@@ -4082,7 +4089,7 @@
   /* a live line (a hint saying what a press did) never folds; a live list of everyone's answers is words like any other */
   var NEVER = 'h1, h2, h3, h4, h5, h6, [data-part="title"], [data-dec], label, table, nav, dialog, [role="dialog"], ' +
     '[aria-live]:not(ul):not(ol):not(dl), form, [data-words-keep], [data-few-only], [data-fold], [data-build-part], #create-your-own, ' +
-    '[class^="aid-"], [class*=" aid-"], [id^="aid-"], [id^="dd-"], .dd, .bld-dlg, .pass-wall, .site-hand, .site-live, .site-said, ' +
+    '[class^="aid-"], [class*=" aid-"], [id^="aid-"], [id^="dd-"], .dd, .pass-wall, .site-hand, .site-live, .site-said, ' +
     '.sb-in, .sb-hint, .cards-pop, .stickyhead, .theme-toggle, .wf-more, .sv, .sv-pop';
   var st = document.createElement('style');
   st.textContent = 'html[data-words="few"] [data-wf]:not([data-wf-open]):not([data-wf-host]){display:none!important}' +
@@ -4271,7 +4278,7 @@
 
 (function(){
   'use strict';
-  var KEY = 'site:builder', TOLD = 'site:builder:told', PLEX = 'site:plex', RUNG = 3, h = document.documentElement;
+  var KEY = 'site:builder', PLEX = 'site:plex', RUNG = 3, h = document.documentElement;
   /* the device's own choice, 'on' or 'off', or null while it has made none */
   function picked(){ try { var v = localStorage.getItem(KEY); return v === 'on' || v === 'off' ? v : null; } catch(e){ return null; } }
   /* a page that opens the layer for every reader */
@@ -4284,7 +4291,6 @@
   function offered(){ return forAll() || rung >= RUNG; }
   function byPage(){ return !picked() && forAll(); }
   function on(){ if (!offered()) return false; var v = picked(); return v ? v === 'on' : forAll(); }
-  function told(){ try { return localStorage.getItem(TOLD) === '1'; } catch(e){ return true; } }
   h.setAttribute('data-builder', on() ? 'on' : 'off');
   var CSS =
     /* what people said is theirs, whatever its length: a long link in the room once held a whole page wider than the phone (29 December 2026) */
@@ -4297,10 +4303,10 @@
       'box-shadow:0 4px 18px rgba(20,10,60,.14);cursor:pointer;-webkit-tap-highlight-color:transparent;' +
       'transition:opacity .2s ease,transform .2s ease,background-color .2s ease,color .2s ease}' +
     '.aid-build:hover{border-color:#16181d}' +
-    '.aid-build[aria-pressed="true"]{background:#16181d;color:#fbfaf7;border-color:#16181d}' +
+    '.aid-build[data-on="1"]{background:#16181d;color:#fbfaf7;border-color:#16181d}' +
     'html[data-theme="dark"] .aid-build{background:#1b1d22;color:#eceaf3;border-color:rgba(236,234,243,.42);box-shadow:0 4px 18px rgba(0,0,0,.45)}' +
     'html[data-theme="dark"] .aid-build:hover{border-color:#eceaf3}' +
-    'html[data-theme="dark"] .aid-build[aria-pressed="true"]{background:#f4f2fa;color:#16181d;border-color:#f4f2fa}' +
+    'html[data-theme="dark"] .aid-build[data-on="1"]{background:#f4f2fa;color:#16181d;border-color:#f4f2fa}' +
     '.aid-build:focus-visible{outline:2px solid #5b3fcf;outline-offset:3px}' +
     '.aid-build svg{width:16px;height:16px;flex:none}' +
     '.aid-build.aid-away{opacity:0;pointer-events:none;transform:translateY(10px)}' +
@@ -4309,18 +4315,27 @@
       'body:has(.sheet-back:not([hidden]):not(.hidden)) .aid-build{display:none}' +
     '@media (max-width:520px){.aid-build span{display:none}.aid-build{padding:8px 10px}}' +
     '@media print{.aid-build{display:none}}' +
-    '.bld-dlg{box-sizing:border-box;width:min(440px,calc(100vw - 28px));border:1px solid rgba(22,24,29,.2);border-radius:16px;padding:20px 22px 16px;' +
-      'background:#fbfaf7;color:#16181d;font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 18px 60px rgba(10,10,30,.35)}' +
-    'html[data-theme="dark"] .bld-dlg{background:#1b1d22;color:#eceaf3;border-color:rgba(236,234,243,.25)}' +
-    '.bld-dlg::backdrop{background:rgba(8,10,16,.42)}' +
-    '.bld-dlg h2{margin:0 0 8px;font-size:18px;font-weight:700;line-height:1.25}' +
-    '.bld-dlg p{margin:0 0 10px}' +
-    '.bld-dlg .bld-here{font-size:14px;opacity:.85}' +
-    '.bld-dlg a{color:inherit;text-decoration:underline;text-underline-offset:3px}' +
-    '.bld-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}' +
-    '.bld-acts button{font-family:inherit;font-weight:600;font-size:14px;line-height:1;padding:10px 16px;border-radius:999px;cursor:pointer;border:1px solid currentColor;background:none;color:inherit}' +
-    '.bld-acts .bld-go{background:#16181d;color:#fbfaf7;border-color:#16181d}' +
-    'html[data-theme="dark"] .bld-acts .bld-go{background:#f4f2fa;color:#16181d;border-color:#f4f2fa}';
+    /* the pen's window: Builder's own black and white, set over the corner as the plex's is */
+    '.aid-buildpop{position:fixed;z-index:46;box-sizing:border-box;margin:0;padding:4px 16px 14px;border-radius:14px;max-height:calc(100vh - 100px);overflow:auto;' +
+      'border:1px solid rgba(22,24,29,.34);background:#fbfaf7;color:#16181d;box-shadow:0 10px 34px rgba(20,10,60,.24);' +
+      'font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:normal;text-align:left}' +
+    'html[data-theme="dark"] .aid-buildpop{background:#1b1d22;color:#eceaf3;border-color:rgba(236,234,243,.36);box-shadow:0 10px 34px rgba(0,0,0,.55)}' +
+    '.aid-buildpop[hidden]{display:none}.aid-buildpop p{max-width:none;margin:0 0 8px;font:inherit;color:inherit}' +
+    '.aid-buildpop .bp-sw{display:flex;align-items:center;justify-content:space-between;gap:14px;box-sizing:border-box;width:100%;min-height:54px;margin:0;padding:0;border:0;border-radius:8px;' +
+      'background:none;box-shadow:none;color:inherit;font:inherit;font-size:16px;font-weight:700;letter-spacing:normal;text-transform:none;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
+    '.aid-buildpop .bp-sw i{flex:none;position:relative;box-sizing:border-box;width:56px;height:32px;border:2px solid currentColor;border-radius:16px;transition:background-color .25s}' +
+    '.aid-buildpop .bp-sw i::after{content:"";position:absolute;left:4px;top:4px;width:20px;height:20px;border-radius:50%;background:currentColor;transition:transform .28s cubic-bezier(.4,0,.2,1.2),background-color .25s}' +
+    '.aid-buildpop .bp-sw[aria-checked="true"] i{background:currentColor}.aid-buildpop .bp-sw[aria-checked="true"] i::after{background:#fbfaf7;transform:translateX(24px)}' +
+    'html[data-theme="dark"] .aid-buildpop .bp-sw[aria-checked="true"] i::after{background:#1b1d22}' +
+    '.aid-buildpop .bp-n{min-height:1.45em;margin:0}.aid-buildpop .bp-n b{font-weight:700}' +
+    '.aid-buildpop .bp-go{display:inline-flex;align-items:center;min-height:42px;margin:8px 0 0;padding:0 16px;border:1px solid currentColor;border-radius:999px;background:none;box-shadow:none;' +
+      'color:inherit;font:inherit;font-weight:600;letter-spacing:normal;text-transform:none;cursor:pointer}.aid-buildpop .bp-go[hidden]{display:none}' +
+    '.aid-buildpop a{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}' +
+    '.aid-buildpop .bp-cut{display:flex;gap:11px;margin:14px 0 0;padding:13px 0 0;border-top:1px dashed currentColor}.aid-buildpop .bp-cut svg{flex:none;width:30px;height:24px;margin-top:1px}' +
+    '.aid-buildpop .bp-cut a{display:inline-block;padding:2px 0 4px}.aid-buildpop .bp-note{margin:12px 0 0;font-size:13px;opacity:.75}' +
+    '.aid-buildpop button:focus-visible,.aid-buildpop a:focus-visible{outline:2px solid #5b3fcf;outline-offset:2px}html[data-theme="dark"] .aid-buildpop button:focus-visible,html[data-theme="dark"] .aid-buildpop a:focus-visible{outline-color:#ab98ff}' +
+    '.bp-here{outline:3px solid #5b3fcf!important;outline-offset:3px}html[data-theme="dark"] .bp-here{outline-color:#ab98ff!important}' +
+    '@media (prefers-reduced-motion:reduce){.aid-buildpop *,.aid-buildpop *::after{transition:none!important}}@media print{.aid-buildpop{display:none}}';
   var styled = false;
   function style(){
     if (styled || !document.head) return;
@@ -4334,14 +4349,16 @@
 
   var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5h3.8L19 8.8a2 2 0 0 0 0-2.8l-1-1a2 2 0 0 0-2.8 0L4.5 15.7v3.8z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M13.6 6.6l3.8 3.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
   var btn = null;
-  function tip(){ return on() ? 'Builder is on: what people have said about each part shows, with a place to add yours. Tap to turn it off.' :
-    'Builder: show what people have said about each part of this page, and add your own'; }
+  function tip(){ return 'Builder: the comments on this page are ' + (on() ? 'showing' : 'hidden') + '. Tap to ' + (on() ? 'hide' : 'show') + ' them, and for what else is under the page'; }
   function paint(){
-    if (!btn) return;
-    btn.hidden = !offered();
-    btn.setAttribute('aria-pressed', String(on()));
-    btn.title = tip();
-    btn.setAttribute('aria-label', tip());
+    if (btn) {
+      btn.hidden = !offered();
+      btn.setAttribute('data-on', on() ? '1' : '0');
+      btn.title = tip();
+      btn.setAttribute('aria-label', tip());
+      if (btn.hidden) close(false);
+    }
+    if (pop && !pop.hidden) fill();
   }
   function tell(){ try { window.dispatchEvent(new CustomEvent('site:builder', { detail: { on: on(), offered: offered() } })); } catch(e){} }
   function set(v){
@@ -4350,50 +4367,108 @@
     paint();
     tell();
   }
-  /* what this page carries for builder: its own meta parts, else (a proposal's crafted page) its plain page's */
-  function here(){
-    var n = document.querySelectorAll('.step-readings,[data-meta]').length;
-    if (n) return n === 1 ? 'On this page: one place for comments.' : 'On this page: ' + n + ' places, one under each part.';
+  var SPOTS = '.step-readings,[data-meta]', STILL = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* the places for comments that stand on the page now, each once, in order */
+  function spots(){
+    return Array.prototype.filter.call(document.querySelectorAll(SPOTS), function(p){
+      return p.getClientRects().length > 0 && !(p.parentElement && p.parentElement.closest(SPOTS));
+    });
+  }
+  /* the page stays where it is under the reader as the comments above them come and go: not every browser holds it */
+  function hold(act){
+    var e = document.elementFromPoint(window.innerWidth / 2, window.innerHeight * 0.3), keep = e, out = e && e.closest && e.closest(SPOTS);
+    if (out) keep = out.previousElementSibling || out.parentElement;
+    for (var a = keep; a && a.nodeType === 1 && a !== document.body; a = a.parentElement)
+      if (/sticky|fixed/.test(getComputedStyle(a).position)) { keep = a.closest('section') !== a ? a.closest('section') : a.parentElement; break; }
+    var top = keep && keep.getBoundingClientRect ? keep.getBoundingClientRect().top : null;
+    act();
+    if (top === null) return;
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      var d = keep.isConnected ? keep.getBoundingClientRect().top - top : 0;
+      if (Math.abs(d) > 2 && keep.getClientRects().length) window.scrollBy({ top: d, behavior: 'instant' });
+    }); });
+  }
+  /* the cuts that a reader has met on this page (cuts.js): what they're for is said once, on a page of its own */
+  function cuts(){
+    if (/^\/trifecta(\.html)?\/?$/.test(location.pathname)) return 0;
+    return document.querySelectorAll('section[data-cut="value"],section[data-cut="share"]').length;
+  }
+  var SNIPS = '<svg viewBox="0 0 50 40" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><circle cx="8.5" cy="9" r="5.8"/><path d="M13.5 12.5L46 27"/><circle cx="8.5" cy="31" r="5.8"/><path d="M13.5 27.5L46 13"/></g></svg>';
+  var pop = null, said = null, asked = 0;
+  function plural(n, one, many){ return n === 1 ? 'one ' + one : (['no', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][n] || n) + ' ' + (many || one + 's'); }
+  /* how many comments stand here; else, on a page with no places for any, where there are some */
+  function count(){
     var fam = window.siteDoorFamily ? window.siteDoorFamily() : null;
-    if (fam && !fam.kind && !/^\/proposal(\.html)?\//.test(location.pathname))
-      return 'This page carries no comments of its own yet. Its plain page has a place under every part: <a href="/proposal/' + fam.name + '">open the plain page</a>.';
-    return 'Nothing on this page carries comments yet.';
+    if (!document.querySelector(SPOTS)) return fam && !fam.kind && !/^\/proposal(\.html)?\//.test(location.pathname)
+      ? 'This page has no places for them yet. <a href="/proposal/' + fam.name + '">Its plain page</a> has one under every part.' : 'There’s nowhere on this page for them yet.';
+    if (!said || !said.places) return '';   /* a page's own boxes (/connect-your-ai) are counted by the page */
+    if (!said.lines) return document.querySelector('.step-readings,[data-meta]:not([data-build-at])') ? '' : 'Nobody’s said anything yet.';
+    var s = plural(said.lines, 'comment') + ' so far' + (said.lines > 1 ? ', on ' + plural(said.parts, 'part') : '') + '.';
+    return s.charAt(0).toUpperCase() + s.slice(1);
   }
-  function explain(){
-    style();
-    var d = document.createElement('dialog');
-    d.className = 'bld-dlg';
-    d.setAttribute('aria-labelledby', 'bldTitle');
-    d.innerHTML = '<form method="dialog"><h2 id="bldTitle">Builder</h2>' +
-      '<p>Builder shows the layer beneath a page: what people have said about each of its parts, and a place to add your own, a comment or a change you would make to that part.</p>' +
-      '<p>Off, a page keeps to its content and its decisions. Your choice stays on this device, on every page, until you change it with this switch.</p>' +
-      (byPage() ? '<p>This page opens with builder on, because it asks how each part went for you; until you choose, other pages open with it off.</p>' : '') +
-      '<p class="bld-here">' + here() + '</p>' +
-      '<div class="bld-acts">' + (on() ? '<button value="keep" class="bld-go">Keep it on</button><button value="off">Turn it off</button>'
-        : '<button value="on" class="bld-go">Turn builder on</button><button value="keep">Keep it off</button>') + '</div></form>';
-    document.body.appendChild(d);
-    /* acted on as the button is pressed, not on the dialog's close event, which can come late */
-    var settled = false;
-    function done(v){
-      if (settled) return;
-      settled = true;
-      try { localStorage.setItem(TOLD, '1'); } catch(e){}
-      if (v === 'on') set(true); else if (v === 'off') set(false);
-      if (d.open && d.close) d.close();
-      d.remove();
-      if (btn) btn.focus();
+  function fill(){
+    if (!pop) return;
+    if (!pop.firstChild) {
+      pop.innerHTML = '<button type="button" class="bp-sw" role="switch" aria-describedby="bpSay"><span>Comments on this page</span><i></i></button>' +
+        '<p id="bpSay">What people would change about it, part by part, and a place to say what you would.</p>' +
+        '<p class="bp-n" role="status"></p><button type="button" class="bp-go"></button><div class="bp-cut" hidden></div><p class="bp-note"></p>';
+      pop.querySelector('.bp-sw').addEventListener('click', function(){ hold(function(){ set(!on()); }); });
+      pop.querySelector('.bp-go').addEventListener('click', next);
     }
-    d.querySelector('form').addEventListener('submit', function(e){ e.preventDefault(); done(e.submitter ? e.submitter.value : 'keep'); });
-    d.addEventListener('cancel', function(e){ e.preventDefault(); done('keep'); });
-    if (d.showModal) d.showModal(); else { d.setAttribute('open', ''); }
+    pop.querySelector('.bp-sw').setAttribute('aria-checked', String(on()));
+    var n = pop.querySelector('.bp-n'), c = count(), k = cuts(), go = pop.querySelector('.bp-go'), cut = pop.querySelector('.bp-cut');
+    if (n.innerHTML !== c) n.innerHTML = c;
+    go.hidden = !on() || !document.querySelector(SPOTS) || !said;
+    go.textContent = said && said.lines ? (said.parts > 1 ? 'Go to the next one' : 'Go to it') : 'Go to the nearest box';
+    cut.hidden = !k; cut.style.display = k ? '' : 'none';
+    if (k) cut.innerHTML = SNIPS + '<div>This page has ' + (k === 1 ? 'a cut' : plural(k, 'cut')) + ' in it.<br><a href="/trifecta">What are the scissors for?</a></div>';
+    pop.querySelector('.bp-note').textContent = byPage() ? 'This page opens with them showing, because it asks how each part went for you.' : 'Your choice holds on every page, on this device.';
   }
-  function press(){
-    if (!told()) return explain();
-    var v = !on();
-    set(v);
-    if (v && !document.querySelector('.step-readings,[data-meta]')) explain();   /* nothing here to show: say where it is */
+  /* to the next part that somebody's commented on, below where the reader is, and round to the first; else the nearest box */
+  function next(){
+    var all = spots(), at = said && said.at || {}, some = all.filter(function(p){ return at[p.getAttribute('data-build-at')]; }), boxes = all.filter(function(p){ return p.hasAttribute('data-build-at'); });
+    var L = some.length ? some : boxes.length ? boxes : all, mid = window.innerHeight / 2;
+    if (!L.length) return;
+    var p = some.length ? L.filter(function(q){ return q.getBoundingClientRect().top > mid + 4; })[0] || L[0]
+      : L.slice().sort(function(a, b){ return Math.abs(a.getBoundingClientRect().top - mid) - Math.abs(b.getBoundingClientRect().top - mid); })[0];
+    close(false);
+    p.scrollIntoView({ block: p.offsetHeight > window.innerHeight * 0.7 ? 'start' : 'center', behavior: STILL ? 'auto' : 'smooth' });
+    p.classList.add('bp-here');
+    setTimeout(function(){ p.classList.remove('bp-here'); }, 2600);
   }
-  window.siteBuilder = { on: on, set: set, toggle: function(){ set(!on()); }, offered: offered };
+  function place(){
+    var r = btn.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, w = Math.min(330, W - 24);
+    pop.style.width = w + 'px';
+    pop.style.left = Math.round(Math.max(12, Math.min(r.left, W - w - 12))) + 'px';
+    pop.style.bottom = Math.round(H - r.top + 10) + 'px';
+  }
+  function close(back){
+    if (!pop || pop.hidden) return;
+    pop.hidden = true;
+    if (btn) { btn.setAttribute('aria-expanded', 'false'); if (back) btn.focus(); }
+  }
+  function open(){
+    if (!btn || btn.hidden) return;
+    style();
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.className = 'aid-buildpop';
+      pop.setAttribute('role', 'dialog');
+      pop.setAttribute('aria-label', 'Builder');
+      pop.hidden = true;
+      document.body.appendChild(pop);
+      document.addEventListener('click', function(e){ if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) close(false); }, true);
+      document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !pop.hidden) close(true); });
+      window.addEventListener('resize', function(){ if (!pop.hidden) place(); });
+    }
+    pop.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    fill(); place();
+    pop.querySelector('.bp-sw').focus({ preventScroll: true });
+    var mine = ++asked;
+    if (window.siteBuild && window.siteBuild.said) window.siteBuild.said().then(function(s){ if (mine === asked && s) { said = s; if (!pop.hidden) { fill(); place(); } } }, function(){});
+  }
+  window.siteBuilder = { on: on, set: set, toggle: function(){ set(!on()); }, offered: offered, open: open };
   /* the switch, made once for the corner; the door's pill() places it beside Share */
   window.siteBuilderPill = function(){
     if (btn || h.getAttribute('data-builder-switch') === 'off' || (document.body && document.body.getAttribute('data-builder-switch') === 'off')) return btn;
@@ -4402,7 +4477,9 @@
     btn.type = 'button';
     btn.className = 'aid-build';
     btn.innerHTML = ICON + '<span>Builder</span>';
-    btn.addEventListener('click', press);
+    btn.setAttribute('aria-haspopup', 'dialog');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.addEventListener('click', function(){ if (pop && !pop.hidden) close(true); else open(); });
     paint();
     document.body.appendChild(btn);
     return btn;
@@ -4484,6 +4561,8 @@
     '.site-build{box-sizing:border-box;grid-column:1/-1;max-width:100%;margin:16px 0 8px;padding:12px 14px;' +
       'border:1.5px dashed rgba(128,128,128,.6);border-radius:10px;background:rgba(128,128,128,.07);font-size:15px;line-height:1.45;text-align:left;overflow-wrap:anywhere}' +
     '.site-build.sb-in{order:99;flex:1 1 100%}' +
+    /* between bands that run from edge to edge, a place keeps in from the edges as the page's own words do */
+    '.site-build.sb-bleed{width:min(920px,calc(100% - 28px));margin-left:auto;margin-right:auto}' +
     '.site-build .sb-h{margin:0 0 6px;font-size:14px;font-weight:600;line-height:1.4}' +
     '.site-build .sb-tag{display:inline-block;margin-right:7px;padding:0 7px;border:1px solid currentColor;border-radius:999px;' +
       'font:700 10.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.09em;text-transform:uppercase;vertical-align:1px}' +
@@ -4545,6 +4624,10 @@
       d.setAttribute('data-build-part', at);
       if (placing(par)) { d.className = 'sb-in'; sec.appendChild(d); }
       else par.insertBefore(d, sec.nextSibling);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-build-part]:not(.sb-in)'), function(d){
+      var p = d.parentElement, cs = p && getComputedStyle(p), w = p ? p.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) : 0;
+      if (w) d.classList.toggle('sb-bleed', w > window.innerWidth - 16);
     });
     var places = Array.prototype.slice.call(document.querySelectorAll('[data-build-part]')).filter(function(p){ return addressOK(String(p.getAttribute('data-build-part')).trim()); });
     places.forEach(build);
@@ -4691,7 +4774,22 @@
   window.addEventListener('site:builder', function(e){ if (e && e.detail && e.detail.on) fill(); });
   window.addEventListener('site:engine', function(e){ var r = e && e.detail; if (r && typeof r.plex === 'number') rungSeen(Math.floor(r.plex)); });
   window.addEventListener('storage', function(e){ if (e.key === PLEX) rungSeen(parseInt(e.newValue, 10) || 0); });
-  window.siteBuild = { nine: nine, refresh: fill };
+  /* how many comments stand on the page, whether they show or not: for the pen's window */
+  function said(){
+    lay();
+    return read().then(function(){
+      var seen = {}, at = {}, n = 0, parts = 0;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-meta][data-build-at]'), function(p){
+        var at9 = p.getAttribute('data-build-at'), also = p.getAttribute('data-also-at');
+        if (seen[at9]) return;
+        seen[at9] = 1;
+        var k = linesAt(at9).length + (also ? linesAt(also).length : 0);
+        if (k) { n += k; parts++; at[at9] = k; }
+      });
+      return { lines: n, parts: parts, at: at, places: Object.keys(seen).length };
+    });
+  }
+  window.siteBuild = { nine: nine, refresh: fill, said: said };
 })();
 
 /* ─────────────────────────────────────────────────────────────────────────────

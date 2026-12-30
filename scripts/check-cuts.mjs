@@ -113,6 +113,9 @@ for (const path of pages) for (const view of VIEWS.filter((v) => !ONLY || v.name
   const { ctx, page, errors } = await open(path, view), probs = [], kinds = [];
   const cuts = await page.$$('section[data-cut]');
   if (!cuts.length) probs.push('no section[data-cut]');
+  { /* what they're for is said once, at the foot of the page, wherever one asks for a value or a share, and not on the page that says it */
+    const w = await page.evaluate(() => ({ asks: document.querySelectorAll('section[data-cut="value"],section[data-cut="share"]').length, foot: [...document.querySelectorAll('footer .cut-why a')].filter((a) => a.getClientRects().length).map((a) => a.pathname) }));
+    if (w.foot.join() !== (w.asks && path !== '/trifecta' ? '/trifecta' : '')) probs.push('the foot says ' + (w.foot.join() || 'nothing') + ' of what the scissors are for'); }
   for (const [i, cut] of cuts.entries()) {
     const n = 'cut ' + (i + 1), kind = await cut.getAttribute('data-cut'); kinds.push(kind || 'neither');
     /* where the parts are over there's no line and no scissors: it stands open, or behind the page's own way in */
