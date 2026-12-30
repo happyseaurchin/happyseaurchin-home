@@ -100,7 +100,7 @@ const LOOKS = {
 const LONG = [
   { slug: 'semantic-distance', for: ['semantic-distance'], look: 'semantic-distance', figs: [0, 0],
     say: 'How far apart are two meanings? From Claude Shannon’s bit, by way of the semantic bit, to the fractal seed: nine theorems with their proofs, a million and a half choices that people made, how small steps take you from a horse to a clock, a reflexive index, and eight tests that could sink it.' },
-  { slug: 'fractal-seed', for: ['fractal-seed'], look: 'fractal-seed', figs: [],
+  { slug: 'fractal-seed', for: ['fractal-seed'], look: 'fractal-seed', figs: [], still: '/animations/the-fractal-seed.jpg',
     say: 'One fork, and another fork under one side of it. A third thing settles what two others have in common, and what you didn’t pick says what you decided: how it was tried on two small AIs, with every table, what went backwards, and why it takes four.' },
   { slug: 'semantic-bit', for: ['semantic-bit'], look: 'semantic-bit', figs: [],
     say: 'Two things side by side have something between them that nobody’s written. What it is, how it was counted in Claude Shannon’s own bits, how it moves when a heading’s changed, what other people have and haven’t measured, and what went wrong on the way, with every table.' },
