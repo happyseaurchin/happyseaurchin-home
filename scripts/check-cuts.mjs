@@ -105,6 +105,8 @@ async function open(path, view, store = {}, own = null, o = {}) {
 }
 const at = (page, cut, y) => page.evaluate(([c, y]) => window.scrollBy({ top: c.getBoundingClientRect().top - y, behavior: 'instant' }), [cut, y]).then(() => page.waitForTimeout(500));
 const isOpen = (cut) => cut.evaluate((c) => { const d = c.querySelector('details.cut-d'); return !!(d && d.open && c.querySelector('.cut-gap').getBoundingClientRect().height > 60); });
+/* the proposal a page answers for is the one its <html> names, which needn't be the page's own name (/our-2027 answers for in-our-hands) */
+function famOf(path) { const n = path.split('/').pop(), f = join(ROOT, n + '.html'), m = existsSync(f) && /<html[^>]*\sdata-proposal="([^"]+)"/.exec(readFileSync(f, 'utf8')); return m ? m[1] : n; }
 const VIEWS = [{ name: 'phone-320', width: 320, height: 640, theme: 'light' }, { name: 'phone-dark', width: 390, height: 844, theme: 'dark' }, { name: 'desktop-light', width: 1280, height: 800, theme: 'light' }];
 let bad = 0;
 const say = (ok, what, probs) => { if (!ok) bad++; console.log(`  ${ok ? '✓' : '✗'} ${what}${probs && probs.length ? ' — ' + probs.join('; ') : ''}`); };
@@ -157,7 +159,7 @@ for (const path of pages) for (const view of VIEWS.filter((v) => !ONLY || v.name
 
 /* the number, given from the corner on the first of these pages */
 if (pages.length && !ONLY) {
-  const path = pages[0], view = VIEWS[1], fam = path.split('/').pop(), said = (p) => p.evaluate(() => window.__said || []), pill = (p) => p.innerText('.aid-value');
+  const path = pages[0], view = VIEWS[1], fam = famOf(path), said = (p) => p.evaluate(() => window.__said || []), pill = (p) => p.innerText('.aid-value');
   {
     const { ctx, page, errors } = await open(path, view, { 'render:who': 'tester' }, { _: 'MIRROR — tester' }), probs = [];
     await page.click('.aid-value'); await page.waitForSelector('.sv-pop [data-n="7"]'); await page.waitForTimeout(700);
@@ -182,7 +184,7 @@ if (pages.length && !ONLY) {
 
 /* the two cuts, on the first of these pages that has them */
 if (!ONLY) for (const path of pages.filter((p) => { const t = readFileSync(file(p), 'utf8'); return /data-cut="value"/.test(t) && /data-cut="share"/.test(t); }).slice(0, named.length ? undefined : 1)) {
-  const view = VIEWS[1], fam = path.split('/').pop(), said = (p) => p.evaluate(() => window.__said || []), sent = (p) => p.evaluate(() => window.__shared || []);
+  const view = VIEWS[1], fam = famOf(path), said = (p) => p.evaluate(() => window.__said || []), sent = (p) => p.evaluate(() => window.__shared || []);
   const ON = { 'render:who': 'tester' }, NOBODY = { _: 'MIRROR — tester' }, shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, fam + '-' + name + '.png') }); };
   const cutOpen = async (page, kind) => { const cut = await page.$('section[data-cut="' + kind + '"]'); await at(page, cut, 240); await (await cut.$('.cut-q')).click(); await page.waitForTimeout(2600); const f = await cut.$(kind === 'value' ? '.sv-f' : '.svp'); await at(page, f, 90); return f; };
   const is = (got, want, what, probs) => { for (const k in want) if (want[k] instanceof RegExp ? !want[k].test((got || {})[k]) : (got || {})[k] !== want[k]) probs.push(what + ': ' + k + ' is ' + JSON.stringify((got || {})[k]) + ', not ' + want[k]); };
@@ -231,7 +233,7 @@ if (!ONLY) for (const path of pages.filter((p) => { const t = readFileSync(file(
   await test('the second cut, with nothing left on the beach', {}, null, { strings: strings(path) }, async (page, probs) => { const f = await cutOpen(page, 'share'); await page.waitForTimeout(400); if ((await (await f.$('.sv-nm input')).inputValue()) !== 'starling-1234') probs.push('no name was proposed'); await shot(page, 'second-new'); await (await f.$('[data-do="plain"]')).click(); await page.waitForTimeout(400); const g = await sent(page); is(g[0], { url: LIVE + path }, 'what the sheet was given', probs); if ((await said(page)).length) probs.push('something was said'); });
   await test('the second cut, by a newcomer', {}, null, { strings: strings(path), sheet: 'none' }, async (page, probs) => { const f = await cutOpen(page, 'share'); await page.waitForTimeout(400); await (await f.$('[data-do="pass"]')).click(); await page.waitForTimeout(1100); is((await said(page))[0], { field: 'string', name: 'starling-1234', text: /^SHARE / }, 'the share', probs); if (!/made-for-you/.test(await f.innerText())) probs.push('the key made was never shown'); if (await (await f.$('[data-do="send"]')).isVisible()) probs.push('it offers a sheet this browser hasn’t got'); });
   /* the last part, 'do': the page's own where it has one, else set into it here, since a page's own is its author's to write */
-  { const has = (/data-step="([\d.]+)" data-cut="do"/.exec(readFileSync(file(path), 'utf8')) || [])[1], W = (has || '1.111') + '8', I = (has || '1.111') + '6', people = { ana: put({ 9: { 8: '6' } }, W, 'I’ll ring my brother'), bo: put({}, I, 'Somebody could ask the school') };
+  { const has = (/data-step="([\d.]+)"[^>]*\sdata-cut="do"/.exec(readFileSync(file(path), 'utf8')) || [])[1], W = (has || '1.111') + '8', I = (has || '1.111') + '6', people = { ana: put({ 9: { 8: '6' } }, W, 'I’ll ring my brother'), bo: put({}, I, 'Somebody could ask the school') };
     await test('the last part: who says what, what they’ll do, and what somebody could', ON, NOBODY, { strings: strings(path), people }, async (page, probs) => {
       if (!has) await page.evaluate(() => { const s = document.createElement('section'); s.setAttribute('data-step', '1.111'); s.setAttribute('data-cut', 'do'); s.setAttribute('data-who', 'bo=who keeps the gate'); s.innerHTML = '<h2>What now?</h2><div><p>Beneath.</p></div>'; const last = [...document.querySelectorAll('section[data-cut]')].pop(); last.after(s); window.siteCuts.lay(s); });
       const cut = await page.$('section[data-cut="do"]'); if (!(await cut.isVisible())) { await page.click('#tg'); await page.waitForTimeout(2300); } await at(page, cut, 80); await page.waitForSelector('section[data-cut="do"] .svd textarea', { timeout: 6000 }); await page.waitForTimeout(700); const f = await cut.$('.svd'), l = await cut.$('.svd-l'); await shot(page, 'third-1');
