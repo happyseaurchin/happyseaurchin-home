@@ -105,7 +105,7 @@ async function open(path, view, store = {}, own = null, o = {}) {
 }
 const at = (page, cut, y) => page.evaluate(([c, y]) => window.scrollBy({ top: c.getBoundingClientRect().top - y, behavior: 'instant' }), [cut, y]).then(() => page.waitForTimeout(500));
 const isOpen = (cut) => cut.evaluate((c) => { const d = c.querySelector('details.cut-d'); return !!(d && d.open && c.querySelector('.cut-gap').getBoundingClientRect().height > 60); });
-/* the proposal a page answers for is the one its <html> names, which needn't be the page's own name (/our-2027 answers for in-our-hands) */
+/* the proposal a page answers for is the one its <html> names, which needn't be the page's own name (/2027 answers for in-our-hands) */
 function famOf(path) { const n = path.split('/').pop(), f = join(ROOT, n + '.html'), m = existsSync(f) && /<html[^>]*\sdata-proposal="([^"]+)"/.exec(readFileSync(f, 'utf8')); return m ? m[1] : n; }
 const VIEWS = [{ name: 'phone-320', width: 320, height: 640, theme: 'light' }, { name: 'phone-dark', width: 390, height: 844, theme: 'dark' }, { name: 'desktop-light', width: 1280, height: 800, theme: 'light' }];
 let bad = 0;
