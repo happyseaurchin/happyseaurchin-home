@@ -1,7 +1,9 @@
-/* The moving pictures of "2027, in our hands". Each one draws only while it is on the screen, and stands still when movement is off. */
+/* The moving pictures of "2027, in our hands" (/2027), one function each, with the films, the lights, the stars, the sand and the games beside
+   them in /2027/. Each picture draws only while it is on the screen, and stands still when movement is off. The words switch is the site's own,
+   and the line at the top is marked where the two cuts are. */
 (function(){
 'use strict';
-const OWN=document.currentScript.src.replace(/[^/]*$/,'');  // this folder, wherever the page stands
+const OWN='/2027/';
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],TAU=Math.PI*2;
 const root=document.documentElement,rm=matchMedia('(prefers-reduced-motion:reduce)');
 const mem={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
@@ -73,7 +75,7 @@ $$('[data-sea]').forEach(v=>{
 (()=>{const c=$('#globe'),cap=$('#globe-c');if(!c||!window.PEOPLE)return;
  const b=atob(window.PEOPLE),n=b.length/4,X=new Float32Array(n),Y=new Float32Array(n),Z=new Float32Array(n),A=new Float32Array(n),B=new Float32Array(n),i16=k=>{const v=b.charCodeAt(k)|b.charCodeAt(k+1)<<8;return v>32767?v-65536:v},r=rnd(2027);
  for(let i=0;i<n;i++){const la=i16(i*4)/100*Math.PI/180,lo=i16(i*4+2)/100*Math.PI/180;X[i]=Math.cos(la)*Math.sin(lo);Y[i]=Math.sin(la);Z[i]=Math.cos(la)*Math.cos(lo);A[i]=r();B[i]=.045+.05*r()}
- const words={1945:'Eight people, in 1945. The rest of the world was not asked.',now:'Each light is a million people, near where they live. At any moment about 1,200 of the 8,300 shine: as many as use ChatGPT in a week. Which ones is chance, and keeps changing.',shut:'If it were kept for chosen organisations. Nobody knows how few they would be, or where. This is only a picture of it.'};
+ const words={1945:'The atomic bomb, in 1945. Eight people sat on the committee that advised how to use it, and the rest of the world was not asked.',now:'AI, now. Each light is a million people, near where they live. At any moment about 1,200 of the 8,300 shine: as many as use one AI, ChatGPT, in a week. Which ones is chance, and keeps changing.',shut:'AI, if it were kept for chosen organisations. Nobody knows how few they would be, or where, so this is only a picture.'};
  let mode='now',spin=-1.35,tilt=.42,lit=1,eight=0,few=0;const S=.1446,W=[38.9*Math.PI/180,-77*Math.PI/180];
  const draw=(t,dt)=>{const[g,w,h]=fit(c),R=Math.min(w,h)*.485,cx=w/2,cy=h/2;g.clearRect(0,0,w,h);
   lit=ease(lit,mode==='now'?1:0,dt,2.2);eight=ease(eight,mode==='1945'?1:0,dt,2.6);few=ease(few,mode==='shut'?1:0,dt,2.2);
@@ -118,8 +120,8 @@ $$('[data-sea]').forEach(v=>{
 /* ── the current: whoever holds the wheel is carried round ── */
 (()=>{const c=$('#gyre'),cap=$('#gyre-c'),bt=$('#gyre-b');if(!c)return;
  const who=['the companies','governments','generals','one world body'],
-  line=['The companies have the wheel. They can’t slow down, because the others won’t.','Governments have it. They can’t slow down either, because other countries won’t.','Generals have it. Nor can they, and now it’s armed.','One world body has it: a few people again, in the same water.','Nobody holds the wheel. Enough people turn a little, and the water itself goes another way.'],
-  next=['Hand it to governments','Hand it to generals','Hand it to one world body','Everyone, turn a little','Start again'];
+  line=['The companies are steering AI. They can’t slow down, because the others won’t.','Governments are steering AI. They can’t slow down either, because other countries won’t.','Generals are steering AI. They can’t slow down, and now AI is armed.','One world body is steering AI: a few people again, in the same water.','Nobody has the wheel. Enough people turn a little, and the water itself goes another way.'],
+  next=['Hand AI to governments','Hand AI to generals','Hand AI to one world body','Everyone, turn a little','Start again'];
  let st=0,m=0,a=2.2,rr=.72,P=null,pw=0;const r=rnd(77);
  const born=(p,w,h,any)=>{if(m>.5||any===2){p.x=any?r()*w:-8;p.y=r()*h}else{const R=Math.hypot(w,h)*.56*(any?Math.sqrt(r()):.72+.28*r()),q=r()*TAU;p.x=w/2+Math.cos(q)*R;p.y=h/2+Math.sin(q)*R*.72}p.u=p.x;p.v=p.y;p.l=.3+r()*.7;p.s=.75+r()*.6};
  const vel=(x,y,w,h,t)=>{const dx=x-w/2,dy=(y-h/2)/.72,d=Math.hypot(dx,dy)+1,R=Math.min(w,h/.72)*.5,k=clamp(d/R,.05,1.6),sp=78*Math.pow(k,-.45);
@@ -288,7 +290,7 @@ pair('notes-b',i=>{$('#notes').classList.toggle('with',!!i);say($('#notes-c'),i?
 })();
 
 /* ── what it could save ── */
-(()=>{const r=[1,2,3].map(i=>$('#r'+i));if(!r[0])return;const f=()=>{const[b,h,w]=r.map(x=>+x.value),T=(b+h*w)*.5*.6;$('#o1').textContent='£'+b+' a month';$('#o2').textContent=h+' hours a month';$('#o3').textContent='£'+w;[.15,.5,.9].forEach((k,i)=>{$('#s'+(i+1)).textContent='£'+Math.round(T*k).toLocaleString('en-GB')})};r.forEach(x=>x.addEventListener('input',f));f()})();
+(()=>{const r=[1,2,3].map(i=>$('#r'+i));if(!r[0])return;const f=()=>{const[b,h,w]=r.map(x=>+x.value),T=(b+h*w)*.5*.6;$('#o1').textContent='£'+b+' a month';$('#o2').textContent=h+' hours a month';$('#o3').textContent='£'+w;$('#f1').textContent='£'+b;$('#f2').textContent=h;$('#f3').textContent='£'+w;[.15,.5,.9].forEach((k,i)=>{$('#s'+(i+1)).textContent='£'+Math.round(T*k).toLocaleString('en-GB')})};r.forEach(x=>x.addEventListener('input',f));f()})();
 
 /* ── write up your objectives: the now, the walk and recency, drawn small from the reader's own date. The same span is lit in all three at once, from a lifetime down to today ── */
 (()=>{const box=$('#trio');if(!box)return;const pic=$$('svg',box),at=/[?&]on=(\d{4})-(\d\d)/.exec(location.search),d=at?new Date(+at[1],+at[2]-1,1):new Date();
@@ -314,7 +316,7 @@ pair('notes-b',i=>{$('#notes').classList.toggle('with',!!i);say($('#notes-c'),i?
 (()=>{const box=$('#suns'),d=$$('#stages details');if(!box)return;const R=[60,128,206,292,392];
  box.innerHTML='<svg viewBox="0 0 640 420"><clipPath id="over"><rect x="-60" y="-60" width="760" height="444"/></clipPath><g clip-path="url(#over)">'+R.slice().reverse().map((q,i)=>'<circle cx="320" cy="384" r="'+q+'" data-i="'+(4-i)+'"/>').join('')+'</g><line x1="-40" x2="680" y1="384" y2="384" stroke="#14212a" stroke-width="2.4"/></svg>';
  const cs=$$('circle',box).reverse(),tone=['#fff3d6','#ffe08a','#ffc55c','#ffa764','#ff9266'];
- const paint=()=>{let k=0;d.forEach((x,i)=>{if(x.open)k=i+1});cs.forEach((c,i)=>{c.style.fill=i<=k?tone[i]:'transparent'})};d.forEach((x,i)=>x.addEventListener('toggle',()=>{if(x.open)d.forEach(y=>{if(y!==x)y.open=false});paint()}));paint();
+ const paint=()=>{let k=0;d.forEach((x,i)=>{if(x.open)k=i+1});cs.forEach((c,i)=>{c.style.fill=i<=k?tone[i]:'transparent'})};d.forEach((x,i)=>x.addEventListener('toggle',()=>{if(x.open&&d.some(y=>y!==x&&y.open)){const at=x.getBoundingClientRect().top;d.forEach(y=>{if(y!==x)y.open=false});requestAnimationFrame(()=>{const by=x.getBoundingClientRect().top-at;if(Math.abs(by)>1)scrollBy({top:by,behavior:'instant'})})}paint()}));paint();
 })();
 
 /* ── one ticket ── */
@@ -352,22 +354,19 @@ pair('notes-b',i=>{$('#notes').classList.toggle('with',!!i);say($('#notes-c'),i?
   for(let i=0;i<10;i++){const a=i/10*TAU-Math.PI/2+turn,x=cx+Math.cos(a)*R,y=cy+Math.sin(a)*R,s=U*.043;g.save();g.translate(x,y);g.rotate(a);if(i<n){g.fillStyle=C[i];shape(g,i%5,s*(1+(i===n-1?pop*.9:0)));g.fill()}else{g.strokeStyle='rgba(255,255,255,.62)';g.lineWidth=1.8;shape(g,i%5,s*.8);g.stroke()}g.restore()}
   g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='400 '+(U*(.34+pop*.05)).toFixed(1)+'px "Libre Caslon Display",Georgia,serif';g.fillText(String(n),cx,cy+U*.012);
   bits=bits.filter(q=>q.l>0);for(const q of bits){q.l-=dt*.42;q.x+=q.u*dt;q.y+=q.v*dt;q.v+=90*dt;q.u*=1-dt*.6;q.a+=q.w*dt;g.save();g.translate(q.x,q.y);g.rotate(q.a);g.globalAlpha=clamp(q.l*2.4,0,1);g.fillStyle=q.c;if(q.d){g.font='700 '+q.s*3.2+'px "Hanken Grotesk",sans-serif';g.fillText(q.d,0,0)}else{shape(g,q.k,q.s);g.fill()}g.restore()}g.globalAlpha=1});
- b.addEventListener('click',()=>{const w=c.clientWidth/1.7,o=c.clientWidth/2;if(n===10){n=0;say(cap,'Tap to say you’d come. This one is for practice.');b.setAttribute('aria-label','Say you’d come');L.one();return}
+ b.addEventListener('click',()=>{const w=c.clientWidth/1.7,o=c.clientWidth/2;if(n===10){n=0;say(cap,'Ten people in one city call the gathering. Tap ten times to see. This one’s for practice.');b.setAttribute('aria-label','Say you’d come');L.one();return}
   n++;pop=1;const a=(n-1)/10*TAU-Math.PI/2,many=n===10?150:14,x=o+(n===10?0:Math.cos(a)*w*.39),y=o+(n===10?0:Math.sin(a)*w*.39);if(!stopped)for(let i=0;i<many;i++){const q=r()*TAU,v=(n===10?w*(.18+.62*r()):40+130*r());bits.push({x,y,u:Math.cos(q)*v,v:Math.sin(q)*v-(n===10?w*.12:20),l:.7+r()*.5,a:r()*6,w:(r()-.5)*7,s:(n===10?w*.011:w*.008)*(.6+r()),k:Math.floor(r()*5),c:C[Math.floor(r()*10)],d:n===10&&r()<.34?String(Math.floor(r()*10)):''})}
   say(cap,n===10?'Ten. That calls the gathering.':NUM[n]+'. '+NUM[10-n]+' more, and it’s called.');b.setAttribute('aria-label',n===10?'Ten have said they’d come. Start again':n+' would come. Add another');L.one()});
 })();
 
-/* ── the switches at the top, and how far you have read ── */
-(()=>{const w=$('#words'),mv=$('#move'),top=$('#top'),bar=$('#beam i'),tri=$('#beam b'),turn=$('#turn');
- const words=few=>{if(few)root.dataset.words='few';else delete root.dataset.words;w.textContent=few?'Show words':'Hide words';w.setAttribute('aria-pressed',String(few))};
- words(mem.get('site:words')==='few');
- w.addEventListener('click',()=>{const el=$$('header.sea,section,.tide').find(x=>x.getBoundingClientRect().bottom>innerHeight*.35),y=el?el.getBoundingClientRect().top:0,few=root.dataset.words!=='few';words(few);mem.set('site:words',few?'few':'all');
-  if(el)scrollBy({top:el.getBoundingClientRect().top-Math.max(y,innerHeight*.5-el.offsetHeight),behavior:'instant'});mark()});
+/* ── the switches at the top, and how far you have read: the line fills as you go, the triangle stands at the turning point, and there's a gap in the line at each cut ── */
+(()=>{const mv=$('#move'),top=$('#top'),line=$('#beam'),bar=$('#beam i'),tri=$('#beam b'),gaps=$$('#beam u'),turn=$('#turn'),cuts=[$('#cut-1'),$('#cut-2')];
  mv.addEventListener('click',()=>{stopped=!stopped;mem.set('2027:still',stopped?'1':'0');flip()});
  const flip=()=>{root.classList.toggle('stopped',stopped);mv.setAttribute('aria-label',stopped?'Start the movement':'Stop the movement');loops.forEach(l=>{l.one();l.go()});turns.forEach(f=>f())};
  mv.setAttribute('aria-label',stopped?'Start the movement':'Stop the movement');
  rm.addEventListener&&rm.addEventListener('change',e=>{stopped=e.matches;flip()});
- let was=0,tick=0;const mark=()=>{const H=root.scrollHeight-innerHeight;if(H>0&&turn){const p=(turn.offsetTop)/H*100;tri.style.left=clamp(p,1,99).toFixed(2)+'%'}};
+ let was=0,tick=0;const far=e=>{const H=root.scrollHeight-innerHeight;return H>0&&e?clamp((e.getBoundingClientRect().top+scrollY)/H*100,1,99).toFixed(2)+'%':'-9%'};
+ const mark=()=>{tri.style.left=far(turn);gaps.forEach((g,i)=>{g.style.left=far(cuts[i])})};
  const on=()=>{tick=0;const y=scrollY,H=root.scrollHeight-innerHeight;bar.style.transform='scaleX('+(H>0?clamp(y/H,0,1):0).toFixed(4)+')';if(Math.abs(y-was)>10){top.classList.toggle('away',y>was&&y>260);was=y}};
  addEventListener('scroll',()=>{if(!tick)tick=requestAnimationFrame(on)},{passive:true});top.addEventListener('focusin',()=>top.classList.remove('away'));
  new ResizeObserver(()=>{mark();on()}).observe(document.body);mark();on();
