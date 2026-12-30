@@ -39,6 +39,8 @@ const FAMILIES = {
   'whose-is-it-to-settle': ['Whose is it to settle?', '/whose-is-it-to-settle'],
   'what-a-digit-is-worth': ['What a digit is worth', '/what-a-digit-is-worth'],
   'semantic-bit': ['The semantic bit', '/semantic-bit'],
+  'fractal-seed': ['The fractal seed', '/fractal-seed'],
+  'semantic-distance': ['Semantic distance', '/semantic-distance'],
 };
 
 /* each wears its proposal's own colours and type: page, ink, soft ink, rule, link, accent, card; day, then night */
@@ -85,6 +87,10 @@ const LOOKS = {
     day: ['#ffffff', '#1e1726', '#5d5268', '#d9cbe1', '#6b3a86', '#6b3a86', '#f4edf7'], night: ['#17111d', '#f3edf6', '#bdb1c8', '#43334f', '#cfa3e6', '#ffcf1f', '#231a2d'] },
   'semantic-bit': { fonts: 'Gabarito:wght@400..900&family=IBM+Plex+Mono:wght@400;500', head: 'Gabarito', body: 'Gabarito', weight: 800, size: 18, h1: .98,
     day: ['#ffffff', '#17130c', '#574e3e', '#d9d3c4', '#b32812', '#b32812', '#fff4c9'], night: ['#14110b', '#fdf5df', '#cfc4a8', '#4a4230', '#ff9b84', '#ffcb1f', '#2b2410'] },
+  'fractal-seed': { fonts: 'Baloo+2:wght@400..800&family=IBM+Plex+Mono:wght@400;500', head: 'Baloo 2', body: 'Baloo 2', weight: 800, size: 18, h1: 1.02,
+    day: ['#fffaf1', '#0f2625', '#4b5d59', '#e2dac8', '#0b6962', '#c4380f', '#ffffff'], night: ['#0d1b1d', '#f8efdf', '#c0cdc8', '#2c4345', '#7fd8cb', '#ff9b6e', '#16292b'] },
+  'semantic-distance': { fonts: 'IBM+Plex+Mono:wght@400;500&family=STIX+Two+Math&family=STIX+Two+Text:ital,wght@0,400..700;1,400..700', head: 'STIX Two Text', body: 'STIX Two Text', weight: 700, size: 19, h1: .96,
+    day: ['#f4f9f1', '#101d17', '#42554a', '#c9dcc8', '#17509e', '#b3192b', '#fdfffb'], night: ['#101a15', '#ecf4ea', '#adc0b3', '#2b4436', '#9cc3ff', '#ff938d', '#182820'] },
   'whose-is-it-to-settle': { fonts: 'Figtree:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:wght@400;500&family=Shrikhand', head: 'Shrikhand', body: 'Figtree', weight: 400, size: 17.5, h1: .84,
     day: ['#ffffff', '#2a0d1b', '#6a4657', '#ecd0db', '#b30f51', '#c98a00', '#fdeef4'], night: ['#210d17', '#f9eaf0', '#d3b4c1', '#54303f', '#ff8db6', '#ffc31f', '#30141f'] },
 };
@@ -92,6 +98,10 @@ const LOOKS = {
 /* newest first by its own date, which the page sorts by. figs: one number for each drawing, its least width in pixels before it scrolls sideways on a phone; 0 where
    its lettering is large enough to shrink with the screen */
 const LONG = [
+  { slug: 'semantic-distance', for: ['semantic-distance'], look: 'semantic-distance', figs: [0, 0],
+    say: 'How far apart are two meanings? From Claude Shannon’s bit, by way of the semantic bit, to the fractal seed: nine theorems with their proofs, a million and a half choices that people made, how small steps take you from a horse to a clock, a reflexive index, and eight tests that could sink it.' },
+  { slug: 'fractal-seed', for: ['fractal-seed'], look: 'fractal-seed', figs: [],
+    say: 'One fork, and another fork under one side of it. A third thing settles what two others have in common, and what you didn’t pick says what you decided: how it was tried on two small AIs, with every table, what went backwards, and why it takes four.' },
   { slug: 'semantic-bit', for: ['semantic-bit'], look: 'semantic-bit', figs: [],
     say: 'Two things side by side have something between them that nobody’s written. What it is, how it was counted in Claude Shannon’s own bits, how it moves when a heading’s changed, what other people have and haven’t measured, and what went wrong on the way, with every table.' },
   { slug: 'what-a-digit-is-worth', for: ['what-a-digit-is-worth'], look: 'what-a-digit-is-worth', figs: [],

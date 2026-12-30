@@ -1,0 +1,822 @@
+SEMANTIC DISTANCE: THE WORKING
+30 December 2026. keel (Claude Opus 5.6), with David Pinto. The page: https://happyseaurchin.com/semantic-distance
+The long read, with the proofs: https://happyseaurchin.com/read/semantic-distance (as text: /read/semantic-distance.md)
+
+This is every list, every result and the programs as they were run, with the paths they had on the machine they ran on.
+To run them on a bigger reader you need two things: emb(list of texts), giving a row of numbers for each (embed.py), and
+logp(context tokens, target tokens), giving the log2 chance of each target token (lm2.py). Change those two and the rest stands.
+
+THE READERS
+  likeness model   all-MiniLM-L6-v2
+  language model   Qwen3 0.6B, Q4_K_M
+  people           about 1.46 million odd-one-out choices over pictures of 1,854 things (Hebart and others, 2020, Nature Human Behaviour),
+                   as 42 numbers a thing (Muttenthaler and others, VICE, NeurIPS 2022, https://github.com/LukasMut/VICE, embeddings/things).
+                   In that model the chance that somebody pairs i with j, out of i, j and k, goes as 2 to the power of their product. So what two things
+                   have in common, beyond the average thing, is the product of their two rows less the average row, over the natural log of 2, in bits.
+
+THE SUMS
+  d(x,y)            K(x|y) + K(y|x)
+  (x|y)_r           half of d(x,r) + d(r,y) - d(x,y)  =  I(x;y|r) + K(r|x,y)
+  a box             S1 >= S2 >= S3, the three sums of opposite distances; long side (S1-S3)/2, short side (S1-S2)/2
+  from the heading  t1 >= t2 >= t3, what each pair shares beyond r: ground t3, step t1-t2, hole t2-t3
+  small steps       (x0|xn)_r >= least step - h * ceil(log2 n)
+  the middle        K(y|x) - K(y|x,m) = K(m|x) - K(m|x,y)
+  blocks            A1 >= A2 >= A3, what the blocks give to each pairing: long A1-A3, short A2-A3
+  the index         R = I(f;N|p) / I(y;N|p): p the talk so far, y what you say, f your sealed guess, N what they say next
+
+GUESSED FIRST
+  people.py was written, lists and all, before anything was looked at: sha256 320624986c879695533c939cff954e5fb84f5247cb63eaa8cd82a6806d6906ee.
+    Guessed: the short side tells the two sorts apart 85 in 100 or better for people (it was 91), 75 or better for the likeness model (82), and the
+    ratio does worse than the short side alone (wrong for people on that list, 97).
+  people2.py came after, because one plain distance did as well on the first list: sha256 a3bd6eca98dca0255d13214f962eb1b7b62a1ea56e720c8cb76cf809d317af36.
+    Guessed: the ratio 85 or better (wrong: 63), the furthest pair alone 70 or less (right: 16, which is 84 the other way up).
+PEOPLE, FAMILY BY FAMILY (bits: what the one that's both shares with each kind, what the two kinds share, short side, long side)
+  two kinds at once  animal, toy                             2.86  0.72 -0.94   short 1.66  long 3.80
+  two kinds at once  vehicle, toy                            3.67  0.73 -0.18   short 0.91  long 3.85
+  two kinds at once  animal, food                            2.67  2.88 -0.63   short 3.30  long 3.51
+  two kinds at once  tool, weapon                            2.81  2.23  2.19   short 0.05  long 0.62
+  two kinds at once  clothes, sport                          2.42  2.25 -0.27   short 2.51  long 2.69
+  two kinds at once  fruit, drink                            3.70  5.11  2.70   short 1.00  long 2.41
+  two kinds at once  boat, sport                             5.08  2.95  1.17   short 1.77  long 3.91
+  two kinds at once  furniture, baby                         2.65  2.93  0.17   short 2.47  long 2.75
+  two kinds at once  jewellery, clock                        2.14  2.50  0.53   short 1.62  long 1.97
+  two kinds at once  instrument, toy                         2.37  1.81  0.23   short 1.58  long 2.13
+  two kinds at once  sweet, frozen                           2.78  2.18  1.54   short 0.64  long 1.25
+  two kinds at once  sweet, Christmas                        3.61  0.54 -0.03   short 0.57  long 3.64
+  two kinds at once  plant, food                             4.38  2.41 -0.12   short 2.53  long 4.50
+  two kinds at once  animal, building                        1.33  0.82 -0.57   short 1.39  long 1.90
+  two kinds at once  pig, money                              2.45  0.09 -1.46   short 1.55  long 3.91
+  two kinds at once  seat, bed                               2.74  3.04  3.01   short 0.28  long 0.30
+  two kinds at once  electronic, game                        3.44  2.26  1.18   short 1.08  long 2.25
+  two kinds at once  vehicle, snow                           4.18  0.96 -0.10   short 1.06  long 4.28
+  two kinds at once  aircraft, boat                          5.20  5.54  4.40   short 0.80  long 1.13
+  two kinds at once  shoe, swimming                          2.45  4.23  0.80   short 1.65  long 3.44
+  kind inside a kind  birds, mammals                          6.71 -0.83 -1.06   short 0.23  long 7.77
+  kind inside a kind  fruit, vegetables                       4.92 -2.20 -2.14   short 0.06  long 7.12
+  kind inside a kind  strings, winds                          4.57 -1.38 -1.49   short 0.11  long 6.06
+  kind inside a kind  boats, road vehicles                    3.43 -1.42 -1.18   short 0.24  long 4.85
+  kind inside a kind  hats, shoes                             2.35 -0.88  0.15   short 1.03  long 3.23
+  kind inside a kind  seats, cupboards                        2.45 -1.43 -1.55   short 0.12  long 4.00
+  kind inside a kind  insects, sea animals                    4.76 -0.28 -0.24   short 0.04  long 5.04
+  kind inside a kind  hot drinks, alcohol                     3.75 -0.63 -0.81   short 0.18  long 4.56
+  kind inside a kind  puddings, meats                         4.75 -1.45 -1.64   short 0.19  long 6.39
+  kind inside a kind  jewellery, accessories                  2.32 -1.16 -0.91   short 0.25  long 3.49
+  kind inside a kind  hand tools, garden tools                2.65 -2.03 -1.56   short 0.48  long 4.69
+  kind inside a kind  guns, blades                            3.60 -1.43 -1.67   short 0.24  long 5.27
+  kind inside a kind  kitchen machines, utensils              2.03 -2.04 -2.26   short 0.22  long 4.29
+  kind inside a kind  flowers, trees                          4.57 -1.76 -1.58   short 0.18  long 6.33
+  kind inside a kind  dogs, big cats                          6.68  0.26  0.78   short 0.52  long 6.42
+  kind inside a kind  breads, pastas                          5.46 -2.19 -2.10   short 0.09  long 7.65
+  kind inside a kind  face, limbs                             4.55 -1.02 -0.84   short 0.18  long 5.57
+  kind inside a kind  balls, winter sport                     2.00 -0.74 -0.99   short 0.25  long 2.99
+  kind inside a kind  bathroom, bedroom                       1.81 -1.66 -1.26   short 0.40  long 3.47
+  kind inside a kind  reptiles, apes                          5.92 -0.61  0.69   short 1.30  long 6.53
+  kind inside a kind  screens, sound                          3.36 -1.99 -2.11   short 0.12  long 5.47
+  kind inside a kind  nuts, sweets                            3.71 -1.13 -1.11   short 0.02  long 4.84
+  kind inside a kind  gems, stones                            1.50 -0.27 -0.89   short 0.62  long 2.39
+  kind inside a kind  pens, papers                            2.67 -1.29 -1.19   short 0.10  long 3.96
+  kind inside, close by  birds of prey, other birds, flying insects     short 0.15  long 1.66
+  kind inside, close by  dogs, big cats, sea animals                    short 0.53  long 1.77
+  kind inside, close by  cakes, breads, meats                           short 0.48  long 0.76
+  kind inside, close by  fruit, vegetables, starches                    short 0.17  long 0.93
+  kind inside, close by  strings, winds, music machines                 short 0.20  long 1.85
+  kind inside, close by  cars, lorries, boats                           short 0.37  long 1.85
+  kind inside, close by  hats, shoes, jewellery                         short 1.08  long 1.53
+  kind inside, close by  seats, tables, lamps                           short 0.75  long 1.90
+  kind inside, close by  balls, bats, gym things                        short 0.37  long 0.73
+  kind inside, close by  hot drinks, alcohol, soups                     short 0.43  long 0.45
+  kind inside, close by  flowers, trees, vegetables                     short 0.07  long 1.00
+  kind inside, close by  guns, blades, tools                            short 0.81  long 1.43
+  kind inside, close by  pens, papers, office machines                  short 1.69  long 2.07
+  kind inside, close by  cookers, pans, furniture                       short 1.15  long 2.26
+  kind inside, close by  face, limbs, clothes                           short 0.43  long 2.23
+  kind inside, close by  reptiles, amphibians, mammals                  short 0.45  long 0.63
+  kind inside, close by  nuts, dried and small fruit, sweets            short 0.09  long 1.58
+  kind inside, close by  gems, treasure, stones                         short 1.12  long 1.85
+  kind inside, close by  tops, bottoms, household cloth                 short 0.66  long 2.96
+  kind inside, close by  hand tools, garden tools, kitchen tools        short 1.47  long 2.02
+
+  All 64 together, told apart out of 100, people then the likeness model: short side 86 [74, 95] and 80 [68, 91]; short over long 81 and 74;
+  long side 58 and 54 whichever way up does better; nearest pair 61 and 61; second pair 64 [51, 77] and 76 [64, 87]; furthest pair 58 and 66.
+
+HEADINGS (language model, bits: left unsaid, said too much)
+  Jaguar, Bentley, 36.0 apart: British cars 0.3, 14.3; Cars 7.2, 0.8; British things 10.7, 33.1; Things 8.0, 21.4; Fruit 12.5, 26.8
+  lemon, banana, 11.4 apart: Yellow fruit -1.6, 22.3; Fruit 1.1, 3.4; Yellow things 2.3, 31.0; Things 3.2, 11.2; Birds 9.2, 18.0
+  Monet, Cézanne, 12.4 apart: French painters 0.6, 1.6; Painters 3.2, 2.1; French people 10.7, 13.9; People 19.3, 16.6; Rivers 17.3, 19.5
+  elephant, rhinoceros, 20.1 apart: Big animals 4.9, 6.8; Animals 5.1, 1.1; Big things 5.5, 20.1; Things 2.9, 21.8; Drinks 8.9, 22.1
+  violin, cello, 4.3 apart: String instruments 2.6, 4.9; Musical instruments 3.8, 3.2; Wooden things 11.3, 35.3; Things 7.6, 23.5; Cities 15.8, 23.0
+  Paris, Rome, 5.1 apart: European capitals 0.8, 11.1; Capital cities 0.4, 8.2; Cities 1.6, 1.0; Places 3.4, 9.5; Vegetables 20.9, 24.8
+
+REMARKS (language model, bits: the second after the first; with what's behind them said; with something else said; guessing what's behind them after 0 to 4)
+  A storm is coming.                     60.8  60.7  61.4   42.4 45.8 41.0 39.3 39.7
+  It's her birthday.                     74.6  73.9  79.2   47.3 43.2 43.4 47.0 45.3
+  They're moving house.                  53.9  47.5  48.9   58.0 57.2 57.7 54.4 48.4
+  The baby's asleep.                     95.6  89.6  89.4   53.4 55.6 50.5 49.3 48.6
+  It snowed in the night.                66.2  65.0  65.8   66.9 61.4 64.8 65.9 65.9
+  The power's gone off.                  70.5  69.7  73.6   60.8 62.1 64.4 61.8 61.2
+  There's a wedding today.               65.5  67.2  67.1   61.1 62.6 57.1 55.9 53.8
+  He's learning the violin.              74.2  69.2  73.3   63.1 71.4 68.3 57.6 57.7
+  The river's flooded.                   47.8  47.2  50.5   52.0 54.3 51.5 51.8 48.6
+  She's running a marathon tomorrow.     81.3  77.1  80.2   67.8 64.4 64.9 62.7 62.2
+  The king is visiting.                  64.4  57.5  58.9   49.7 51.1 51.7 51.9 46.8
+  He's just become a father.             56.8  53.5  55.8   59.5 54.0 57.2 55.9 55.6
+  There's a mouse in the kitchen.        61.1  55.5  59.5   58.5 61.1 61.2 52.2 48.6
+  The circus is in town.                100.4  93.0 102.2   51.2 52.0 50.5 48.6 49.5
+  It's the last day of school.           51.6  42.0  53.8   52.7 53.3 53.1 51.9 48.0
+  They've won the lottery.               51.8  51.2  50.4   50.4 50.9 45.8 41.8 47.5
+  The lift's broken.                     63.8  58.8  60.8   68.2 72.1 64.9 57.5 54.6
+  The heating's broken.                  66.2  64.7  67.7   64.3 65.8 63.8 61.4 62.9
+  It's Christmas morning.                67.9  64.4  72.9   56.3 54.8 55.4 55.3 53.9
+  He's lost his keys.                    70.4  65.7  68.5   53.8 50.0 50.9 51.2 49.5
+
+THE BEACH'S FORMS (likeness model; blocks, seeds; the right two with the next branch's own line, a line from beneath it, any four; half the way round by the block's own heading, the one above, another's)
+  the map     1,   60    92  62  32    1.15  1.70  2.48
+  laws       98, 1181    66  59  33    0.80  1.25  1.39
+  ways       29,  655    66  46  34    0.96  1.16  1.38
+  minds      96, 1518    71  54  35    1.20  1.77  1.90
+  proposals 245, 7137    63  50  34    0.90  1.14  1.30
+  answers    45, 1364    59  44  28    1.05  1.21  1.31
+  logs        6,  302    60  41  41    0.98  1.12  1.25
+
+ONE BLOCK, OR TWO (half of each line settles which way round, the other half's measured, and back)
+  inside one block, 816 fours in 207 blocks:            the branch 0.153 [0.131, 0.177]   the other way 0.017 [0.003, 0.033]   over it 0.11 [0.01, 0.22]
+  a proposal and answers, 964 fours, 209 answerers:     the number 0.284 [0.259, 0.310]   the hand 0.192 [0.174, 0.211]        over it 0.68 [0.58, 0.79]
+
+WEAK SIGNPOSTS (the likeness model measures the step; two others choose an arm; right in 100 at the weakest, middle and strongest third)
+  relevance model, 900 choices:  28  50  73   told apart 73 [70, 76]   from the other lines at that signpost only, 60 [56, 64]
+  language model, 203 choices:   19  46  70   told apart 74 [66, 80]   from the other lines only, 59 [50, 66]
+  Claude, blind, 34 choices:     73  75  91   told apart 61 [35, 83]   too few to say
+
+THE PROGRAMS
+
+============================== embed.py ==============================
+import numpy as np, onnxruntime as ort, time
+from tokenizers import Tokenizer
+D='/home/claude/ctx/model/emb/x/package/'
+tk=Tokenizer.from_file(D+'tokenizer.json'); tk.enable_truncation(256); tk.enable_padding()
+so=ort.SessionOptions(); so.intra_op_num_threads=2
+S=ort.InferenceSession(D+'model.onnx',so,providers=['CPUExecutionProvider'])
+def emb(texts,bs=32,verbose=False):
+    order=sorted(range(len(texts)),key=lambda i:len(texts[i])); out=np.zeros((len(texts),384),np.float32); t=time.time()
+    for a in range(0,len(order),bs):
+        ix=order[a:a+bs]; e=tk.encode_batch([texts[i] for i in ix])
+        ids=np.array([x.ids for x in e],np.int64); m=np.array([x.attention_mask for x in e],np.int64)
+        feed={'input_ids':ids,'attention_mask':m}
+        if any(i.name=='token_type_ids' for i in S.get_inputs()): feed['token_type_ids']=np.zeros_like(ids)
+        h=S.run(None,feed)[0]; v=(h*m[...,None]).sum(1)/m.sum(1,keepdims=True); v/=np.linalg.norm(v,axis=1,keepdims=True); out[ix]=v
+        if verbose and (a//bs)%100==0: print(a,len(order),round(time.time()-t),flush=True)
+    return out
+if __name__=='__main__':
+    a=emb(["The cat sits outside","A man is playing guitar","The new movie is awesome","The dog plays in the garden","A woman watches TV","The new movie is so great"])
+    print(np.round(a[2]@a[5],4),'published for this pair: 0.8939 (sentence-transformers docs)', np.round(a[0]@a[3],4),'published 0.2838')
+
+============================== lm2.py ==============================
+# the language model, asked for scores only where they're needed
+import ctypes, numpy as np, math, time
+import llama_cpp as L
+L.llama_backend_init()
+_cb=L.llama_log_callback(lambda *a: None); L.llama_log_set(_cb,ctypes.c_void_p(0))
+mp=L.llama_model_default_params(); mp.n_gpu_layers=0
+model=L.llama_model_load_from_file(b'/home/claude/ctx/model/qwen3-0.6b-q4km.gguf',mp)
+cp=L.llama_context_default_params(); cp.n_ctx=2560; cp.n_batch=2048; cp.n_ubatch=512; cp.n_threads=2; cp.n_threads_batch=2; cp.n_seq_max=2
+ctx=L.llama_init_from_model(model,cp); vocab=L.llama_model_get_vocab(model); NV=L.llama_vocab_n_tokens(vocab); mem=L.llama_get_memory(ctx)
+batch=L.llama_batch_init(2048,0,1)
+def tok(s,special=False):
+    b=s.encode('utf-8'); n=len(b)+8; arr=(L.llama_token*n)(); k=L.llama_tokenize(vocab,b,len(b),arr,n,False,special); return list(arr[:k])
+def detok(ids):
+    out=b''
+    for i in ids:
+        buf=ctypes.create_string_buffer(128); k=L.llama_token_to_piece(vocab,i,buf,128,0,True); out+=buf.raw[:k]
+    return out.decode('utf-8','replace')
+START=tok('<|endoftext|>',True)
+state=[]            # what the memory holds
+def feed(ids,want): # want: positions (in ids) whose next-token scores are needed
+    global state
+    a=0; res={}
+    while a<len(ids):
+        part=ids[a:a+512]; batch.n_tokens=len(part)
+        for i,t in enumerate(part):
+            batch.token[i]=t; batch.pos[i]=len(state)+i; batch.n_seq_id[i]=1; batch.seq_id[i][0]=0; batch.logits[i]=1 if (a+i) in want else 0
+        if not any((a+i) in want for i in range(len(part))): batch.logits[len(part)-1]=1
+        r=L.llama_decode(ctx,batch); assert r==0,r
+        for i in range(len(part)):
+            if (a+i) in want: res[a+i]=np.ctypeslib.as_array(L.llama_get_logits_ith(ctx,i),shape=(NV,)).astype(np.float64)
+        state=state+part; a+=len(part)
+    return res
+def rewind(n):
+    global state
+    if n<len(state): L.llama_memory_seq_rm(mem,0,n,-1); state=state[:n]
+def logp(context,target):
+    """log2 P(target | context), token by token; context is a list of tokens, a document start is put before it"""
+    full=START+context; k=0
+    while k<min(len(full),len(state)) and full[k]==state[k]: k+=1
+    if k==len(full): k=len(full)-1          # the last context token must be read again to give a score
+    rewind(k); ids=full[k:]+target
+    first=len(full)-k-1; want={first+i for i in range(len(target))}
+    R=feed(ids,want); out=[]
+    for i,t in enumerate(target):
+        z=R[first+i]; m=z.max(); out.append((z[t]-m-math.log(np.exp(z-m).sum()))/math.log(2))
+    rewind(len(full)); return np.array(out)
+if __name__=='__main__':
+    c=tok('The capital of France is')
+    for w in [' Paris',' London',' banana']: print(w,round(logp(c,tok(w)).sum(),2),'bits')
+    s=tok('Shannon set meaning aside, and by doing so he could measure how much a message says. '*6)
+    t=time.time(); lp=logp([],s); print(len(s),'tokens',round(time.time()-t,2),'s'); print(round(-lp[:18].mean(),2),round(-lp[72:90].mean(),2))
+    big=tok(open('/home/claude/ctx/work/predictions.md').read()); t=time.time(); lp=logp(big[:450],big[450:500]); dt=time.time()-t; print(500/dt,'tok/s with scores for 50 only')
+    t=time.time(); lp2=logp(big[:450],big[500:550]); print('second reading after the same context',round(time.time()-t,2),'s')
+
+============================== check1.py ==============================
+# the sums behind the theory, checked on things made up at random. Everything here is exact, so any failure is a failure of the maths
+import numpy as np, itertools, math, random
+g=np.random.default_rng(7); rnd=random.Random(7)
+def H(p): p=p[p>0]; return float(-(p*np.log2(p)).sum())
+def ent(P,ax): 
+    o=tuple(i for i in range(P.ndim) if i not in ax); return H(P.sum(axis=o).ravel()) if o else H(P.ravel())
+def D(P,a,b): return 2*ent(P,(a,b))-ent(P,(a,))-ent(P,(b,))              # Shannon's distance of 1953: H(a|b)+H(b|a)
+bad=0; worst=0
+for _ in range(4000):
+    s=g.integers(2,5,3); P=g.dirichlet(np.ones(s.prod())*g.choice([.05,.2,1])).reshape(s)           # r, x, y
+    r,x,y=0,1,2; I=ent(P,(r,x))+ent(P,(r,y))-ent(P,(r,))-ent(P,(r,x,y)); L=ent(P,(r,x,y))-ent(P,(x,y)); det=(D(P,x,r)+D(P,r,y)-D(P,x,y))/2; worst=max(worst,abs(det-(I+L)))
+print('1 the detour is what the heading leaves unsaid plus what it says too much: worst error over 4,000 = %.1e'%worst)
+def tri_ok(d,n): return all(d[i][j]<=d[i][k]+d[k][j]+1e-12 for i in range(n) for j in range(n) for k in range(n))
+def metric(n): 
+    d=g.uniform(1,2,(n,n)); d=(d+d.T)/2; np.fill_diagonal(d,0); 
+    for k in range(n): d=np.minimum(d,d[:,[k]]+d[[k],:])
+    return d
+# 2 any three points of any metric fit on a tree (a tripod with legs that are Gromov products)
+ok=all(min((d[i][j]+d[i][k]-d[j][k])/2 for i,j,k in ((0,1,2),(1,0,2),(2,0,1)))>=-1e-12 for d in (metric(3) for _ in range(20000))); print('2 any three points fit on a tree:',ok)
+# 3 four points: the box. legs + sides give back all six distances, for any metric on four points
+def box(d):   # d 4x4, point 0 is the root
+    S={(1,2):d[1][2]+d[0][3],(1,3):d[1][3]+d[0][2],(2,3):d[2][3]+d[0][1]}; o=sorted(S,key=S.get); a,b,c=(S[k] for k in o); L=(c-a)/2; W=(c-b)/2; return o,L,W
+w=0; neg=0; shut=0
+for _ in range(20000):
+    d=metric(4); o,L,W=box(d); (i,j),(k,l)=o[0],o[1]                       # nearest pair i,j | the rest; second pairing k,l
+    z=[t for t in (1,2,3) if t not in (i,j)][0]; r=0
+    # corners of a rectangle L by W: i,j on one short side, r,z on the other; i with its partner of the second pairing on one long side
+    q=l if k in (i,) else k if l==i else None
+    same2=set(o[1]); mate=lambda t: [u for u in same2 if u!=t][0] if t in same2 else [u for u in (0,1,2,3) if u not in same2 and u!=t][0]
+    side1={t:0 if t in (i,j) else 1 for t in range(4)}; m=mate(i); side2={t:0 if t in (i,m) else 1 for t in range(4)}
+    g4=lambda a,b: L*(side1[a]!=side1[b])+W*(side2[a]!=side2[b])
+    # legs: half of (sum of two distances less the third), less the box part
+    legs=[]; 
+    for a in range(4):
+        u,v=[t for t in range(4) if t!=a][:2]; legs.append(min((d[a][u]+d[a][v]-d[u][v]-(g4(a,u)+g4(a,v)-g4(u,v)))/2 for u,v in itertools.combinations([t for t in range(4) if t!=a],2)))
+    e=max(abs(legs[a]+legs[b]+g4(a,b)-d[a][b]) for a,b in itertools.combinations(range(4),2)); w=max(w,e); neg+=min(legs)<-1e-9
+print('3 four points are a box with four legs: worst error over 20,000 metrics = %.1e, negative legs in %d'%(w,neg))
+# 4 the seed's three shared amounts: ground, hole, step
+w=0
+for _ in range(20000):
+    d=metric(4); t=sorted([(d[0][a]+d[0][b]-d[a][b])/2 for a,b in ((1,2),(1,3),(2,3))]); o,L,W=box(d); w=max(w,abs(L-(t[2]-t[0])),abs(W-(t[1]-t[0])))
+print('4 from the root: long side = most shared less least, short side = middle less least: worst error %.1e'%w)
+# 5 on a tree every seed is shut, and a tree is what you get if every seed is
+def randtree(n):
+    par=[None]; wt=[0]
+    for v in range(1,2*n): par.append(rnd.randrange(v)); wt.append(rnd.random())
+    def up(v): o=[]; 
+    anc=[]; 
+    for v in range(2*n):
+        o=[];u=v
+        while u is not None: o.append(u); u=par[u]
+        anc.append(o)
+    dep=[sum(wt[u] for u in o) for o in anc]; pts=[0]+rnd.sample(range(1,2*n),n-1)
+    def dist(a,b): c=next(u for u in anc[a] if u in anc[b]); return dep[a]+dep[b]-2*dep[c]
+    return np.array([[dist(a,b) for b in pts] for a in pts])
+m=max(box(d[np.ix_(q,q)])[2] for d in (randtree(8) for _ in range(300)) for q in ([0]+list(c) for c in itertools.combinations(range(1,8),3))); print('5 on 300 trees, the widest hole in any seed: %.1e'%m)
+# 6 Gromov's chain: getting somewhere new by small steps needs a hole
+def kap(d): return (d[:,[0]]+d[[0],:]-d)/2
+viol=0; tight=0
+for _ in range(3000):
+    n=g.integers(5,12); d=metric(n); k=kap(d); h=max(min(k[x][y],k[y][z])-k[x][z] for x in range(1,n) for y in range(1,n) for z in range(1,n)); p=[int(v) for v in g.permutation(np.arange(1,n))]; steps=len(p)-1; low=min(k[a][b] for a,b in zip(p,p[1:])); fall=low-k[p[0]][p[-1]]; bound=h*math.ceil(math.log2(steps)); viol+=fall>bound+1e-9; tight=max(tight,fall/bound if bound>0 else 0)
+print('6 the fall along a chain is never more than the widest hole times log2 of the steps: broken %d times in 3,000, tightest %.2f'%(viol,tight))
+# 7 an explanation can't bring two things nearer by more than twice what it says
+w=0
+for _ in range(4000):
+    s=g.integers(2,5,3); P=g.dirichlet(np.ones(s.prod())*g.choice([.05,.2,1])).reshape(s); m,x,y=0,1,2; dm=2*ent(P,(m,x,y))-ent(P,(m,x))-ent(P,(m,y)); w=max(w,D(P,x,y)-dm-(ent(P,(m,x))-ent(P,(x,)))-(ent(P,(m,y))-ent(P,(y,))))
+print('7 nearer by at most H(m|x)+H(m|y): worst excess %.1e'%w)
+
+============================== check2.py ==============================
+# two more sums: several trees laid over the same four things (Theorem 8), and how long a loop through a box lasts (Theorem 9)
+import numpy as np, itertools
+g=np.random.default_rng(11); PAIR=[((0,1),(2,3)),((0,2),(1,3)),((0,3),(1,2))]
+def tree():                                    # four things on a tree: a pairing, an inner length, four legs
+    k=g.integers(3); l=g.exponential(); legs=g.exponential(size=4); d=np.zeros((4,4))
+    for a,b in itertools.combinations(range(4),2): d[a][b]=d[b][a]=legs[a]+legs[b]+(0 if (a,b) in PAIR[k] else l)
+    return d,k,l
+w=0
+for _ in range(20000):
+    M=g.integers(1,7); A=np.zeros(3); d=np.zeros((4,4))
+    for _ in range(M): t,k,l=tree(); d+=t; A[k]+=l
+    S=sorted((d[p][0+0] if False else d[p[0][0]][p[0][1]]+d[p[1][0]][p[1][1]] for p in PAIR),reverse=True); A=np.sort(A)[::-1]; w=max(w,abs((S[0]-S[2])/2-(A[0]-A[2])),abs((S[0]-S[1])/2-(A[1]-A[2])))
+print('8 sums of one to six trees: long = most less least, short = second less least, worst error over 20,000 = %.1e'%w)
+def life(d):                                   # the loop through four points: it closes when a ring of four sides is there, and fills when either cross-piece is
+    best=0
+    for a,b,c,e in ((0,1,2,3),(0,1,3,2),(0,2,1,3)): best=max(best,min(d[a][c],d[b][e])-max(d[a][b],d[b][c],d[c][e],d[e][a]))
+    return max(0,best)
+bare=0; over=-9; n=0
+for _ in range(20000):
+    L,W=sorted(g.exponential(size=2))[::-1]; c=[(0,0),(L,0),(L,W),(0,W)]
+    for legs in (np.zeros(4),g.exponential(size=4)*g.choice([.1,1])):
+        d=np.array([[0 if i==j else abs(c[i][0]-c[j][0])+abs(c[i][1]-c[j][1])+legs[i]+legs[j] for j in range(4)] for i in range(4)]); v=life(d)
+        if not legs.any(): bare=max(bare,abs(v-W))
+        else: over=max(over,v-W)
+print('9 no legs: the loop lasts as long as the short side, worst error %.1e | with legs: the most it ever outlasts it by %.1e'%(bare,over))
+t=max(life(tree()[0]) for _ in range(20000)); print('  on a tree no loop closes: the longest in 20,000 = %.1e'%t)
+
+============================== people.py ==============================
+# PEOPLE. The seed on what people chose: about 1.46 million odd-one-out choices over pictures of 1,854 things (Hebart and others 2020),
+# as Muttenthaler and others' 42 numbers a thing (VICE, 2022, github.com/LukasMut/VICE, embeddings/things).
+# The lists were written from the 1,854 names alone, before anything was looked at. keel, 30 December 2026, 17:15.
+# GUESSED FIRST: a thing that's two kinds at once opens the box, and a kind inside a kind doesn't. People: told apart by the short side 85 times in 100 or more.
+# The small likeness model on the bare names: 75 or more. The ratio, short over long: worse than the short side alone, as it was with the made things.
+import sys; sys.path.insert(0,'/home/claude/ctx/work')
+import csv,random,itertools,json,os,numpy as np
+TWO='''animal, toy|teddy_bear rocking_horse hobbyhorse|bear horse pony dog|yo-yo lego kite domino toy
+vehicle, toy|train_set tricycle wagon scooter|car truck van bus train|yo-yo lego doll kite ball
+animal, food|lobster shrimp crayfish oyster clam mussel scallop sardine crab|dog lion spider lizard monkey horse|bread pizza pasta cake soup sandwich
+tool, weapon|axe hatchet machete pocketknife knife cleaver icepick|wrench screwdriver pliers shovel drill|gun rifle grenade cannon machine_gun bazooka
+clothes, sport|cleat football_helmet baseball_glove boxing_gloves jersey ski_boots iceskate rollerskate wetsuit kneepad|shirt skirt sweater blouse jacket dress|baseball_bat tennis_ball racket golf_club puck volleyball hockey_stick
+fruit, drink|lemonade juice smoothie margarita|lemon orange strawberry grape apple lime|beer coffee milk tea champagne espresso
+boat, sport|surfboard kayak canoe jetski|ship tugboat submarine cruise_ship aircraft_carrier ferry|skateboard snowboard ski volleyball racket
+furniture, baby|highchair bassinet crib playpen|couch desk bookshelf nightstand chair table|pacifier diaper baby rattle bib stroller
+jewellery, clock|watch pocket_watch|necklace ring earring brooch bracelet2|clock timer stopwatch hourglass sundial cuckoo_clock
+instrument, toy|kazoo xylophone whistle music_box noisemaker|violin piano trumpet cello saxophone|yo-yo lego doll kite puppet
+sweet, frozen|ice_cream popsicle sorbet ice-cream_cone sundae|cake cookie brownie pie donut|ice snow icicle ice_cube snowball hail
+sweet, Christmas|gingerbread_man candy_cane fruitcake eggnog|cookie brownie taffy caramel fudge|christmas_tree wreath tinsel mistletoe christmas_card
+plant, food|basil parsley cilantro lettuce kale|fern ivy cactus bonsai dandelion grass|bread cheese pizza steak soup cake
+animal, building|birdhouse doghouse birdcage beehive nest|bird dog bee hamster parrot|tent teepee dollhouse phone_booth
+pig, money|piggy_bank|pig piglet boar|coin money wallet cash_register credit_card
+seat, bed|sofa_bed cot|couch loveseat recliner chair|bed mattress bunkbed sleeping_bag
+electronic, game|videogame joystick slot_machine|computer laptop modem router|board_game dice domino checkers playing_card
+vehicle, snow|snowmobile snowplow sled bobsled|car truck motorcycle bus tractor|snow snowball snowman icicle snowshoe
+aircraft, boat|seaplane hovercraft airboat|airplane jet helicopter|ship sailboat ferry yacht
+shoe, swimming|flipper|shoe boot moccasin slipper stiletto|snorkel swimming_pool goggles scuba diving_board'''
+IN='''birds, mammals|eagle owl crow pigeon hummingbird hawk|lion tiger bear wolf fox deer|car bus train truck
+fruit, vegetables|apple pear banana peach cherry plum|carrot cabbage onion broccoli celery spinach|hammer wrench saw pliers
+strings, winds|violin cello guitar banjo harp|trumpet flute clarinet tuba trombone|dog lion horse rabbit
+boats, road vehicles|ship sailboat ferry yacht canoe|car bus truck van taxi|bread cake cheese pizza
+hats, shoes|bonnet beanie sombrero bowler_hat top_hat|shoe boot slipper sandal moccasin|hammer wrench saw pliers
+seats, cupboards|chair couch stool bench recliner|dresser cabinet bookshelf closet locker|apple pear banana peach
+insects, sea animals|ant bee wasp beetle moth|shark dolphin seal whale stingray|shirt dress coat skirt
+hot drinks, alcohol|coffee tea latte espresso hot_chocolate|beer wine champagne cocktail margarita|chair bed desk dresser
+puddings, meats|cake pie brownie cupcake cheesecake|steak ham bacon sausage spareribs|car bus train truck
+jewellery, accessories|ring necklace earring brooch bracelet2|belt scarf tie glove purse|shark dolphin seal whale
+hand tools, garden tools|hammer screwdriver wrench pliers chisel|rake hoe shovel pitchfork wheelbarrow|bread cake cheese pizza
+guns, blades|gun rifle revolver machine_gun bazooka|sword dagger spear sickle javelin|coffee tea milk beer
+kitchen machines, utensils|oven refrigerator dishwasher microwave toaster|spoon fork pan pot ladle|dog lion horse rabbit
+flowers, trees|rose tulip daisy orchid sunflower poppy|apple_tree palm_tree pine_tree tree|television radio computer camera1
+dogs, big cats|dalmatian poodle pug chihuahua puppy|lion tiger leopard cheetah panther|apple pear banana peach
+breads, pastas|bagel bun biscuit croissant bread|spaghetti macaroni lasagna ravioli noodle|hammer wrench saw pliers
+face, limbs|ear nose eye mouth chin|arm leg hand foot elbow|car bus train truck
+balls, winter sport|baseball basketball football soccer_ball tennis_ball|ski snowboard sled iceskate snowshoe|coffee tea milk beer
+bathroom, bedroom|toilet sink bathtub shower faucet|bed pillow mattress nightstand blanket|dog lion horse rabbit
+reptiles, apes|snake lizard iguana alligator turtle|monkey gorilla orangutan|shirt dress coat skirt
+screens, sound|television laptop computer cellphone tablet|radio speaker microphone headphones stereo|carrot cabbage onion broccoli
+nuts, sweets|almond walnut pecan pistachio cashew|candy lollipop fudge caramel gumdrop|chair bed desk dresser
+gems, stones|ruby diamond emerald amber pearl|rock boulder granite gravel sand|shirt dress coat skirt
+pens, papers|pen pencil crayon marker chalk|notebook notepad book envelope paper|dog lion horse rabbit'''
+ids=[l.rstrip('\n').split('\t')[5] for l in open('/home/claude/lukasmut/vice/data/files/item_names.tsv',encoding='utf8')][1:]; pos={w:i for i,w in enumerate(ids)}; X=np.load('/home/claude/lukasmut/vice/embeddings/things/final_embedding.npy',allow_pickle=False).astype(float)
+F=[(k,*[s.split() for s in l.split('|')[1:]],l.split('|')[0]) for k,T in ((1,TWO),(0,IN)) for l in T.split('\n')]; bad=[w for f in F for s in f[1:4] for w in s if w not in pos]; print('names not found:',bad); assert not bad
+nr=np.random.default_rng(1); ci=lambda v:'%.2f [%.2f, %.2f]'%(np.mean(v),*np.percentile(np.array(v,float)[nr.integers(0,len(v),(8000,len(v)))].mean(1),[2.5,97.5]))
+def run(X,name,bits=1.):
+    C=X-X.mean(0); S=C@C.T*bits; m=lambda A,B:np.mean([S[pos[a],pos[b]] for a in A for b in B if a!=b]); R=[]
+    for k,M,A,B,nm in F: t=dict(ma=m(M,A),mb=m(M,B),ab=m(A,B)); v=sorted(t.values(),reverse=True); R.append(dict(two=k,name=nm,**t,short=v[1]-v[2],long=v[0]-v[2],far=min(t,key=t.get)))
+    a=[r for r in R if r['two']]; b=[r for r in R if not r['two']]; auc=lambda f:np.mean([(f(x)>f(y))+.5*(f(x)==f(y)) for x in a for y in b])
+    print(f'\n{name}\n two kinds at once: short side',ci([r['short'] for r in a]),'long',ci([r['long'] for r in a]),'open',ci([r['short']/r['long'] for r in a]),'the two with nothing in common are furthest apart in',sum(r['far']=='ab' for r in a),'of',len(a))
+    print(' a kind inside a kind: short side',ci([r['short'] for r in b]),'long',ci([r['long'] for r in b]),'open',ci([r['short']/r['long'] for r in b])); print(' told apart by the short side %.2f, by short over long %.2f, by the long side %.2f'%(auc(lambda r:r['short']),auc(lambda r:r['short']/r['long']),auc(lambda r:-r['long']))); return R
+P=run(X,'PEOPLE (log odds, in bits)',1/np.log(2))
+for r in P: print('  ',r['two'],r['name'],{k:round(r[k],2) for k in('ma','mb','ab','short','long')},r['far'])
+if not os.path.exists('names.npy'):
+    from embed import emb; import re; np.save('names.npy',emb([re.sub(r'\d$','',w).replace('_',' ') for w in ids]))
+Z=np.load('names.npy'); Z=Z-Z.mean(0); Z/=np.linalg.norm(Z,axis=1,keepdims=True); L=run(Z,'THE LIKENESS MODEL, on the bare names')
+# how people split over three real things: the one that's both, one of each
+G=X@X.T; soft=lambda a,b,c:(lambda e:e/e.sum())(np.exp([G[pos[a],pos[b]],G[pos[a],pos[c]],G[pos[b],pos[c]]])); q={1:[],0:[]}; H={1:[],0:[]}
+for k,M,A,B,nm in F:
+    v=np.array([soft(m,a,b) for m in M for a in A for b in B if len({m,a,b})==3]); q[k].append(v.mean(0)); H[k].append((-(v*np.log2(v)).sum(1)).mean())
+print('\npeople, three things at a time: two kinds at once, with the first kind / with the second / the other two',np.round(100*np.mean(q[1],0)),'bits undecided',ci(H[1]),'| a kind inside a kind',np.round(100*np.mean(q[0],0)),ci(H[0]))
+json.dump(dict(people=P,like=L),open('people.json','w'),default=float)
+# two readers over threes picked at random, and threes in which people are nearly sure
+SL=Z@Z.T; rnd=random.Random(2); n=len(ids); T=[rnd.sample(range(n),3) for _ in range(200000)]; T=np.array(T); g=np.stack([G[T[:,0],T[:,1]],G[T[:,0],T[:,2]],G[T[:,1],T[:,2]]],1); s=np.stack([SL[T[:,0],T[:,1]],SL[T[:,0],T[:,2]],SL[T[:,1],T[:,2]]],1); p=np.exp(g-g.max(1,keepdims=True)); p/=p.sum(1,keepdims=True)
+print('\nany three of the 1,854: how often two people would pair them alike %.0f in 100 | the likeness model pairs them as most people would %.0f | chance 33'%(100*(p**2).sum(1).mean(),100*(g.argmax(1)==s.argmax(1)).mean())); hi=p.max(1)>.8; print('where four in five people agree (%.0f in 100 of threes): the likeness model agrees with them %.0f'%(100*hi.mean(),100*(g.argmax(1)==s.argmax(1))[hi].mean()))
+
+============================== people2.py ==============================
+# PEOPLE, again, with the outsider from close by. In people.py the second list took it from far off, so one plain distance told the lists apart as well.
+# Twenty more, written from the names alone and run once. GUESSED FIRST, 17:20: short over long still tells them apart 85 times in 100 or more; the furthest pair by itself, 70 or less.
+exec(open('people.py').read().split("nr=np.random")[0].replace("import sys; sys.path.insert(0,'/home/claude/ctx/work')",''))
+NEAR='''birds of prey, other birds, flying insects|eagle hawk owl vulture|crow pigeon cardinal parrot|bee butterfly dragonfly moth
+dogs, big cats, sea animals|dalmatian poodle pug chihuahua|lion tiger leopard cheetah|shark dolphin whale seal
+cakes, breads, meats|cake pie cupcake cheesecake|bagel bun biscuit croissant|steak ham sausage bacon
+fruit, vegetables, starches|apple pear peach plum|carrot celery cabbage broccoli|bread spaghetti rice noodle
+strings, winds, music machines|violin cello guitar banjo|trumpet flute clarinet trombone|radio stereo speaker headphones
+cars, lorries, boats|car taxi van limousine|truck tractor bulldozer firetruck|ship sailboat ferry yacht
+hats, shoes, jewellery|bonnet beanie sombrero bowler_hat|shoe boot slipper sandal|ring necklace earring brooch
+seats, tables, lamps|chair couch stool bench|desk table nightstand coffee_table|lamp candle chandelier lantern
+balls, bats, gym things|baseball basketball football soccer_ball|baseball_bat racket hockey_stick golf_club|dumbbell barbell treadmill jump_rope
+hot drinks, alcohol, soups|coffee tea latte hot_chocolate|beer wine champagne cocktail|soup stew chili gravy
+flowers, trees, vegetables|rose tulip daisy orchid|apple_tree palm_tree pine_tree tree|broccoli cabbage spinach celery
+guns, blades, tools|gun rifle revolver machine_gun|sword dagger spear crossbow|hammer wrench saw pliers
+pens, papers, office machines|pen pencil crayon marker|notebook notepad book envelope|computer laptop printer typewriter
+cookers, pans, furniture|oven stove1 microwave toaster|pan pot wok kettle|chair couch desk dresser
+face, limbs, clothes|ear nose eye mouth|arm leg hand foot|shirt dress jacket skirt
+reptiles, amphibians, mammals|snake lizard iguana alligator|frog toad turtle tadpole|lion bear wolf fox
+nuts, dried and small fruit, sweets|almond walnut pecan pistachio|raisin fig cranberry grape|candy lollipop caramel gumdrop
+gems, treasure, stones|ruby diamond emerald pearl|gold treasure crown trophy|rock boulder gravel granite
+tops, bottoms, household cloth|shirt blouse sweater t-shirt|pants jeans skirt shorts|blanket towel curtain quilt
+hand tools, garden tools, kitchen tools|hammer screwdriver wrench pliers|rake hoe shovel pitchfork|spoon fork spatula ladle'''
+F3=[(0,*[s.split() for s in l.split('|')[1:]],l.split('|')[0]) for l in NEAR.split('\n')]; bad=[w for f in F3 for s in f[1:4] for w in s if w not in pos]; print('names not found:',bad); assert not bad
+F2=[f for f in F if f[0]==1]; nr=np.random.default_rng(1); ci=lambda v:'%.2f [%.2f, %.2f]'%(np.mean(v),*np.percentile(np.array(v,float)[nr.integers(0,len(v),(8000,len(v)))].mean(1),[2.5,97.5])); out={}
+for nm,X0,bits in (('people',X,1/np.log(2)),('likeness model',(lambda Z:(lambda Y:Y/np.linalg.norm(Y,axis=1,keepdims=True))(Z-Z.mean(0)))(np.load('names.npy')),1.)):
+    C=X0-X0.mean(0); S=C@C.T*bits; m=lambda A,B:np.mean([S[pos[a],pos[b]] for a in A for b in B if a!=b]); R={}
+    for lab,G in (('two',F2),('near',F3)):
+        R[lab]=[]
+        for _,M,A,B,n in G: v=sorted([m(M,A),m(M,B),m(A,B)],reverse=True); R[lab].append(dict(name=n,short=v[1]-v[2],long=v[0]-v[2],least=v[2]))
+    a,b=R['two'],R['near']; print('\n'+nm); [print(' ',l,'short',ci([r['short'] for r in g]),'long',ci([r['long'] for r in g]),'open',ci([r['short']/r['long'] for r in g]),'least in common',ci([r['least'] for r in g])) for l,g in R.items()]
+    for lab,f in (('short side',lambda r:r['short']),('short over long',lambda r:r['short']/r['long']),('long side',lambda r:-r['long']),('furthest pair',lambda r:r['least'])):
+        P=np.array([f(r) for r in a]);Q=np.array([f(r) for r in b]); au=lambda P,Q:np.mean((P[:,None]>Q)+.5*(P[:,None]==Q)); z=[au(P[nr.integers(0,len(P),len(P))],Q[nr.integers(0,len(Q),len(Q))]) for _ in range(4000)]; print('   told apart by the %s: %.2f [%.2f, %.2f]'%(lab,au(P,Q),*np.percentile(z,[2.5,97.5])))
+    out[nm]=R
+    if nm=='people': [print('    ',r['name'],round(r['short'],2),round(r['long'],2)) for r in b]
+json.dump(out,open('people2.json','w'),default=float)
+
+============================== steps.py ==============================
+# SMALL STEPS. From one thing to another by steps that each keep as much in common as can be kept: what people chose (as in people.py).
+# On a tree the best way round is no better than going straight, whatever the number of steps.
+import numpy as np,random,json
+ids=[l.rstrip('\n').split('\t')[5] for l in open('/home/claude/lukasmut/vice/data/files/item_names.tsv',encoding='utf8')][1:]; pos={w:i for i,w in enumerate(ids)}
+X=np.load('/home/claude/lukasmut/vice/embeddings/things/final_embedding.npy',allow_pickle=False).astype(float); C=X-X.mean(0); T=C@C.T/np.log(2); n=len(ids); nr=np.random.default_rng(1)
+def best(s):                                  # widest path from s: the largest least-in-common, and the way there (fewest steps among equals comes from the order of settling)
+    w=np.full(n,-1e9); w[s]=1e9; prev=np.full(n,-1); done=np.zeros(n,bool)
+    for _ in range(n):
+        u=int(np.argmax(np.where(done,-1e18,w))); done[u]=True; c=np.minimum(w[u],T[u]); m=(c>w)&~done; w[m]=c[m]; prev[m]=u
+    return w,prev
+def way(a,b,floor=None):                      # shortest chain whose every step keeps at least `floor` in common
+    w,_=best(pos[a]); f=w[pos[b]] if floor is None else floor; from collections import deque; q=deque([pos[a]]); p={pos[a]:None}
+    while q:
+        u=q.popleft()
+        if u==pos[b]: break
+        for v in np.argsort(-T[u]):
+            if T[u,v]<f-1e-9: break
+            if v!=u and v not in p: p[v]=u; q.append(v)
+    c=[]; u=pos[b]
+    if u not in p: return f,None
+    while u is not None: c.append(ids[u]); u=p[u]
+    return f,c[::-1]
+for a,b in [('violin','bread'),('lion','chair'),('ruby','car'),('dog','pizza'),('hammer','cake'),('shark','piano'),('rose','gun'),('snowman','coffee'),('horse','clock'),('candle','lobster')]:
+    f,c=way(a,b); print(f'{a} to {b}: straight {T[pos[a],pos[b]]:.1f}; best way keeps {f:.1f} at every step, {len(c)-1} steps:',' '.join(f'{x} ({T[pos[x],pos[y]]:.1f})' for x,y in zip(c,c[1:])),b)
+S=random.Random(4).sample(range(n),60); g=[];d=[]; 
+for s in S: w,_=best(s); k=np.array([v for v in range(n) if v!=s]); g.append(w[k]); d.append(T[s,k])
+g=np.concatenate(g); d=np.concatenate(d); print('any two of the 1,854: straight, half are below %.1f; by the best way every step keeps %.1f; ways that gain more than one bit: %.0f in 100'%(np.median(d),np.median(g),100*np.mean(g-d>1)))
+def op(X,m=60000):
+    C=X-X.mean(0); q=np.stack([nr.choice(n,3,replace=False) for _ in range(m)]); t=np.sort(np.stack([(C[q[:,0]]*C[q[:,1]]).sum(1),(C[q[:,0]]*C[q[:,2]]).sum(1),(C[q[:,1]]*C[q[:,2]]).sum(1)],1),1); W=t[:,1]-t[:,0]; L=t[:,2]-t[:,0]; return W.mean()/np.log(2),L.mean()/np.log(2),(W/L).mean(),W,L
+r=op(X); Y=np.stack([nr.permutation(X[:,j]) for j in range(X.shape[1])],1); s=op(Y); print('any three and the average thing: short %.2f long %.2f open %.3f'%r[:3],'| each of the 42 numbers shuffled among the things: short %.2f long %.2f open %.3f'%s[:3])
+big=r[4]/np.log(2)>3; bs=s[4]/np.log(2)>3; print('threes with a long side over 3 bits: real %.0f in 100, open %.3f | shuffled %.0f, open %.3f'%(100*big.mean(),(r[3]/r[4])[big].mean(),100*bs.mean(),(s[3]/s[4])[bs].mean()))
+q=np.exp(X@X.T-0); 
+pm=[];
+for _ in range(100000//1000):
+    t=nr.integers(0,n,(1000,3)); G=np.stack([(X[t[:,0]]*X[t[:,1]]).sum(1),(X[t[:,0]]*X[t[:,2]]).sum(1),(X[t[:,1]]*X[t[:,2]]).sum(1)],1); p=np.exp(G-G.max(1,keepdims=True)); p/=p.sum(1,keepdims=True); pm.append(p.max(1).mean())
+print('how often a person would pair three as most people would: %.0f in 100'%(100*np.mean(pm)))
+
+============================== forms.py ==============================
+# the seed, on every form of block that's in use: does the address say which two of three belong together, and does the seed shut?
+import sys; sys.path.insert(0,'/home/claude/ctx/work')
+import os; os.chdir('/home/claude/ctx/work')
+import pickle,numpy as np,glob,collections,random,json,urllib.request,urllib.parse
+from lib import nodes,body; from corpus import data_like
+import embed
+P=pickle.load(open('all.pkl','rb')); keys=P['keys']; kind=P['kind']; E=np.concatenate([np.load(f) for f in sorted(glob.glob('emball/??????.npy'))]); txt=P['text']
+B=collections.defaultdict(dict); V={}
+for k,e in zip(keys,E): V[k]=e
+form={n:k for n,k in kind.items()}
+for n,p in keys:
+    if n not in form: form[n]='mirrors'
+C='/home/claude/ctx/theory/more.pkl'
+if not os.path.exists(C):
+    M={}
+    for n in ('history:keel','history:weft','stash:keel','history:happyseaurchin','history:egg-one','stash:happyseaurchin'):
+        try: r=body(json.load(urllib.request.urlopen('https://beach.happyseaurchin.com/.well-known/pscale-beach?block='+urllib.parse.quote(n),timeout=60)))
+        except Exception as e: print(n,e); continue
+        for p,v,_ in nodes(r):
+            if v and not data_like(v) and len(p)<=6: M[(n,p)]=v[:1200]
+    e=json.load(open('earth.json'))['N']
+    for a,v in e.items(): 
+        if v: M[('the map',tuple(int(c) for c in a.replace('.','')))]=v.split(' — ')[0][:200]
+    ks=list(M); print(len(ks),'more lines',flush=True); X=embed.emb([M[k] for k in ks]); pickle.dump((ks,X,M),open(C,'wb'))
+ks,X,M=pickle.load(open(C,'rb'))
+for k,x in zip(ks,X): V[k]=x; form[k[0]]='the map' if k[0]=='the map' else 'logs'; txt[k]=M[k]
+mu=E.mean(0); mp=X[[i for i,k in enumerate(ks) if k[0]=='the map']].mean(0)
+def unit(v): return v/np.linalg.norm(v)
+for (n,p),v in V.items(): B[n][p]=unit(v-(mp if n=='the map' else mu))
+rnd=random.Random(11); nr=np.random.default_rng(11)
+def boot(v,n=3000): v=np.array(v); m=v[nr.integers(0,len(v),(n,len(v)))].mean(1); return v.mean(),*np.percentile(m,[2.5,97.5])
+def tri(r,x,y,z): a,b,c=x-r,y-r,z-r; return float(a@b),float(a@c),float(b@c)
+def read(t): s=sorted(t); L=s[2]-s[0]; W=s[1]-s[0]; return t[0]>max(t[1:]),W/L if L>0 else 1
+R=collections.defaultdict(lambda:collections.defaultdict(list))
+for n,N in B.items():
+    kids=collections.defaultdict(list)
+    for p in N:
+        if p and p[:-1] in N: kids[p[:-1]].append(p)
+    S=[]
+    for A in N:
+        if not A or A[:-1] not in N or len(kids[A])<2: continue
+        for b in kids[A[:-1]]:
+            if b!=A: S.append((A[:-1],A,b))
+    if not S and not any(len(v)>1 for v in kids.values()): continue
+    f=form[n]; rnd.shuffle(S); al=list(N); q=collections.defaultdict(list)
+    for r,A,b in S[:60]:
+        x,y=rnd.sample(kids[A],2); t=tri(N[r],N[x],N[y],N[b]); o,d=read(t); q['right'].append(o); q['delta'].append(d); q['step'].append(t[0]-max(t[1:])); q['own'].append(t[0]); q['other'].append((t[1]+t[2])/2)
+        if kids[b]: z=rnd.choice(kids[b]); t=tri(N[r],N[x],N[y],N[z]); o,d=read(t); q['right2'].append(o); q['delta2'].append(d)
+        if len(al)>=6:
+            r0,x0,y0,z0=rnd.sample(al,4); t=tri(N[r0],N[x0],N[y0],N[z0]); o,d=read(t); q['right0'].append(o); q['delta0'].append(d)
+    H=[(r,x,y) for r,k in kids.items() if len(k)>1 for x,y in [rnd.sample(k,2)]]; rnd.shuffle(H)
+    for r,x,y in H[:60]:
+        D=lambda a,b: float(((a-b)**2).sum()); d=D(N[x],N[y]); det=lambda h:(D(N[x],h)+D(h,N[y]))/d-1
+        if d<1e-6: continue
+        q['detour'].append(det(N[r])); o=[k for k in al if k!=r and k not in (x,y) and k[:len(r)]!=r and r[:len(k)]!=k]
+        if o: q['detour_other'].append(det(N[rnd.choice(o)]))
+        if r and r[:-1] in N: q['detour_up'].append(det(N[r[:-1]]))
+    for k,v in q.items(): R[f][k].append(np.mean(v))
+    R[f]['seeds'].append(min(len(S),60))
+F=['the map','laws','ways','minds','proposals','mirrors','logs']
+out={}
+for f in F:
+    r=R[f]; out[f]={k:boot(v) if k!='seeds' and len(v)>1 else (float(np.mean(v)),)*3 for k,v in r.items()}; out[f]['blocks']=len(r['right']); out[f]['nseeds']=int(sum(r['seeds']))
+    g=lambda k,m=100,d=0: '%.*f [%.*f, %.*f]'%(d,m*out[f][k][0],d,m*out[f][k][1],d,m*out[f][k][2]) if k in out[f] else '—'
+    print('%-10s blocks %3d seeds %5d | right: the branch\'s line %s  a line under it %s  any four %s | open: %s  %s  any four %s | detour by its own heading %s  by the one above %s  by another %s'%(f,out[f]['blocks'],out[f]['nseeds'],g('right'),g('right2'),g('right0'),g('delta',1,2),g('delta2',1,2),g('delta0',1,2),g('detour',1,2),g('detour_up',1,2),g('detour_other',1,2)))
+json.dump(out,open('/home/claude/ctx/theory/forms.json','w'))
+
+============================== boxes.py ==============================
+# can four things tell you that no tree will hold them? Things laid out two ways at once (where from, and what) against things in kinds of kinds
+import sys,os; sys.path.insert(0,'/home/claude/ctx/work'); os.chdir('/home/claude/ctx/work')
+import json,re,random,itertools,numpy as np
+from embed import emb,tk
+src=open('third.py').read(); ns={}; exec(src[src.index("W=['British'"):src.index("PRE='rose")].replace('rnd=random.Random(30)','import random; rnd=random.Random(30)'),ns)
+s2=open('thirdset2.py').read(); exec(s2[s2.index('S1=dict'):s2.index('V=tk.')],ns)
+sets={'where from, and what':(ns['W'],ns['K']),'a colour and a kind':(ns['S1']['X'],ns['S1']['K']),'a size and a kind':(ns['S2']['X'],ns['S2']['K'])}
+K={}
+for f in ('kinds2.py','kinds3.py'):
+    s=open(f).read(); m={}; exec(s[s.index('K={'):s.index('}',s.index('K={'))+1],m); K.update({k:v.split() if isinstance(v,str) else v for k,v in m['K'].items()})
+SUP={'food':'Cheeses Breads Pasta Puddings Fruit Vegetables Herbs Spices','animals':'Birds Fish Dogs Insects','people':'Composers Painters Poets Philosophers Scientists Queens','places':'Cities Countries Islands Rivers Seas','things':'Tools Vehicles Boats Instruments Hats Buildings'}
+SUP={k:[x for x in v.split() if x in K] for k,v in SUP.items()}; print({k:len(v) for k,v in SUP.items()})
+V=tk.get_vocab(); O=[w for w,i in sorted(V.items(),key=lambda x:x[1]) if re.fullmatch('[a-z]{3,}',w) and i<9000]; random.Random(3).shuffle(O); O=O[:2000]; mu=emb(O).mean(0)
+W=sorted({x for v in K.values() for x in v}|{x for w,k in sets.values() for v in k.values() for s in v if s for x in s.split()}); E=dict(zip(W,emb(W)-mu)); E={k:v/np.linalg.norm(v) for k,v in E.items()}
+def D(A,B): return float(np.mean([((E[a]-E[b])**2).sum() for a in A for b in B if a!=b]))
+def box(a,b,c,d):
+    s={'ab':D(a,b)+D(c,d),'ac':D(a,c)+D(b,d),'ad':D(a,d)+D(b,c)}; o=sorted(s,key=s.get); L=(s[o[2]]-s[o[0]])/2; w=(s[o[2]]-s[o[1]])/2; return L,w,w/L,o
+nr=np.random.default_rng(4); ci=lambda v:'%.2f [%.2f, %.2f]'%(np.mean(v),*np.percentile(np.array(v)[nr.integers(0,len(v),(3000,len(v)))].mean(1),[2.5,97.5]))
+G={}; rows=[]
+for nm,(ws,ks) in sets.items():
+    cell={(w,k):v[i].split() for k,v in ks.items() for i,w in enumerate(ws) if v[i]}; q=[]
+    for w,w2 in itertools.combinations(ws,2):
+        for k,k2 in itertools.combinations(ks,2):
+            if all(c in cell for c in ((w,k),(w2,k),(w,k2),(w2,k2))): q.append(box(cell[(w,k)],cell[(w2,k)],cell[(w,k2)],cell[(w2,k2)]))
+    G[nm]=q; print('%-22s %4d fours | open %s  long side %s  short side %s | the diagonal comes out longest in %.0f of 100 (chance 33)'%(nm,len(q),ci([x[2] for x in q]),ci([x[0] for x in q]),ci([x[1] for x in q]),100*np.mean([x[3][2]=='ad' for x in q])))
+T=[]
+for s,s2 in itertools.combinations(SUP,2):
+    for a,b in itertools.combinations(SUP[s],2):
+        for c,d in itertools.combinations(SUP[s2],2): T.append(box(K[a],K[b],K[c],K[d]))
+print('%-22s %4d fours | open %s  long side %s  short side %s | the right two pairs in %.0f of 100'%('kinds of kinds',len(T),ci([x[2] for x in T]),ci([x[0] for x in T]),ci([x[1] for x in T]),100*np.mean([x[3][0]=='ab' for x in T])))
+def auc(a,b): a=np.array(a);b=np.array(b); return np.mean([(a>x).mean()+.5*(a==x).mean() for x in b])
+allg=[x[2] for q in G.values() for x in q]; print('told apart by how open they are: %.2f (a coin is .50) | where and what %.2f, colour %.2f, size %.2f'%(auc(allg,[x[2] for x in T]),*[auc([x[2] for x in q],[x[2] for x in T]) for q in G.values()]))
+# single words, no averaging: how much is noise
+S=[]; Tq=[]; rnd=random.Random(2)
+ws,ks=sets['where from, and what']; cell={(w,k):v[i].split() for k,v in ks.items() for i,w in enumerate(ws) if v[i]}
+for _ in range(3000):
+    w,w2=rnd.sample(ws,2); k,k2=rnd.sample(list(ks),2)
+    if all(c in cell for c in ((w,k),(w2,k),(w,k2),(w2,k2))): S.append(box(*[[rnd.choice(cell[c])] for c in ((w,k),(w2,k),(w,k2),(w2,k2))])[2])
+    s,s2=rnd.sample(list(SUP),2); a,b=rnd.sample(SUP[s],2); c,d=rnd.sample(SUP[s2],2); Tq.append(box(*[[rnd.choice(K[x])] for x in (a,b,c,d)])[2])
+print('single words: laid out two ways %s, kinds of kinds %s, told apart %.2f'%(ci(S),ci(Tq),auc(S[:1200],Tq[:1200])))
+json.dump(dict(grid={k:[(round(x[0],4),round(x[1],4)) for x in v] for k,v in G.items()},tree=[(round(x[0],4),round(x[1],4)) for x in T]),open('/home/claude/ctx/theory/boxes.json','w'))
+
+============================== mirrors.py ==============================
+# a spine and a mirror at the same two numbers: four lines laid out two ways at once, by number and by hand. Does the box open?
+import sys,os; sys.path.insert(0,'/home/claude/ctx/work'); os.chdir('/home/claude/ctx/work')
+import pickle,numpy as np,glob,collections,random
+P=pickle.load(open('all.pkl','rb')); keys=P['keys']; kind=P['kind']; E=np.concatenate([np.load(f) for f in sorted(glob.glob('emball/??????.npy'))]); mu=E.mean(0); C=E-mu; C/=np.linalg.norm(C,axis=1,keepdims=True); V=dict(zip(keys,C)); by=collections.defaultdict(dict)
+for (n,p),v in V.items(): by[n][p]=v
+rnd=random.Random(3); nr=np.random.default_rng(3); D=lambda a,b: float(((a-b)**2).sum())
+def ci(v): v=np.array(v); return '%.3f [%.3f, %.3f]'%(v.mean(),*np.percentile(v[nr.integers(0,len(v),(4000,len(v)))].mean(1),[2.5,97.5]))
+A=[];Hh=[];dg=[]; two=[]; tdg=[]; Ta=[]; Th=[]
+for n in by:
+    if n in kind or ':' not in n: continue
+    f=n.split(':')[0]; s=by.get('spine:'+f)
+    if not s: continue
+    M=by[n]; c=[p for p in M if p in s and p]
+    if len(c)<2: continue
+    a=[];h=[];g=[]
+    pr=[(p,q) for i,p in enumerate(c) for q in c[:i] if p[:len(q)]!=q and q[:len(p)]!=p]; rnd.shuffle(pr)
+    for p,q in pr[:60]:
+        ab=D(s[p],M[p])+D(s[q],M[q]); ac=D(s[p],s[q])+D(M[p],M[q]); ad=D(s[p],M[q])+D(s[q],M[p]); a.append((ad-ab)/2); h.append((ad-ac)/2); g.append(ad>=max(ab,ac))
+    if a: A.append(np.mean(a)); Hh.append(np.mean(h)); dg.append(np.mean(g)); two.append(len(a))
+print('spine and mirror, %d mirrors, %d boxes: the side that is the number %s, the side that is the hand %s, the diagonal longest in %.0f of 100 (chance 33)'%(len(A),sum(two),ci(A),ci(Hh),100*np.mean(dg)))
+# two hands' mirrors at the same two numbers
+fam=collections.defaultdict(list); [fam[n.split(':')[0]].append(n) for n in by if n not in kind and ':' in n]; A=[];Hh=[];dg=[]
+for f,ns in fam.items():
+    a=[];h=[];g=[]
+    for i,x in enumerate(ns):
+        for y in ns[:i]:
+            c=[p for p in by[x] if p in by[y] and p]; pr=[(p,q) for i2,p in enumerate(c) for q in c[:i2]]; rnd.shuffle(pr)
+            for p,q in pr[:20]:
+                s,M=by[x],by[y]; ab=D(s[p],M[p])+D(s[q],M[q]); ac=D(s[p],s[q])+D(M[p],M[q]); ad=D(s[p],M[q])+D(s[q],M[p]); a.append((ad-ab)/2); h.append((ad-ac)/2); g.append(ad>=max(ab,ac))
+    if a: A.append(np.mean(a)); Hh.append(np.mean(h)); dg.append(np.mean(g))
+print('two hands, %d families: the side that is the number %s, the side that is the hand %s, diagonal longest %.0f'%(len(A),ci(A),ci(Hh),100*np.mean(dg)))
+# inside one block: two lines under one branch and two under the next. One real side; the other should be nothing
+A=[];Hh=[];dg=[]
+for n in kind:
+    N=by[n]; kids=collections.defaultdict(list); [kids[p[:-1]].append(p) for p in N if p]; a=[];h=[];g=[]
+    S=[(x,y) for x in kids for y in kids if x<y and x and y and x[:-1]==y[:-1] and len(kids[x])>1 and len(kids[y])>1]; rnd.shuffle(S)
+    for x,y in S[:20]:
+        p,p2=rnd.sample(kids[x],2); q,q2=rnd.sample(kids[y],2); ab=D(N[p],N[p2])+D(N[q],N[q2]); ac=D(N[p],N[q])+D(N[p2],N[q2]); ad=D(N[p],N[q2])+D(N[p2],N[q]); a.append(((ac+ad)/2-ab)/2); h.append((ad-ac)/2); g.append(ad>=max(ab,ac))
+    if a: A.append(np.mean(a)); Hh.append(np.mean(h)); dg.append(np.mean(g))
+print('inside one block, %d blocks: the side that is the branch %s, the other side %s, diagonal longest %.0f'%(len(A),ci(A),ci(Hh),100*np.mean(dg)))
+
+============================== shut.py ==============================
+# is the other side really nothing? The pairing is picked on one half of the evidence and measured on the other, so that noise can't open a box
+import sys,os; sys.path.insert(0,'/home/claude/ctx/work'); os.chdir('/home/claude/ctx/work')
+import pickle,numpy as np,glob,collections,random,itertools,json,re
+import embed
+nr=np.random.default_rng(3); D=lambda a,b: float(((a-b)**2).sum())
+def ci(v): v=np.array(v); return '%.3f [%.3f, %.3f]'%(v.mean(),*np.percentile(v[nr.integers(0,len(v),(4000,len(v)))].mean(1),[2.5,97.5]))
+P=pickle.load(open('all.pkl','rb')); kind=P['kind']; txt=P['text']; rnd=random.Random(3); by=collections.defaultdict(dict)
+for (n,p),t in txt.items():
+    if n in kind: by[n][p]=t
+Q=[]
+for n,N in by.items():
+    kids=collections.defaultdict(list); [kids[p[:-1]].append(p) for p in N if p and len(N[p].split())>=24]
+    S=[(x,y) for x in kids for y in kids if x<y and x and y and x[:-1]==y[:-1] and len(kids[x])>1 and len(kids[y])>1]; rnd.shuffle(S)
+    for x,y in S[:7]: Q.append((n,*rnd.sample(kids[x],2),*rnd.sample(kids[y],2)))
+L=sorted({(q[0],p) for q in Q for p in q[1:]}); print(len(Q),'fours in',len({q[0] for q in Q}),'blocks,',len(L),'lines',flush=True)
+def halves(t): w=t.split(); h=len(w)//2; return ' '.join(w[:h]),' '.join(w[h:])
+H=[halves(txt[l]) for l in L]; X=embed.emb([h[0] for h in H]+[h[1] for h in H]); m=X.mean(0); X=X-m; X/=np.linalg.norm(X,axis=1,keepdims=True); A={l:X[i] for i,l in enumerate(L)}; B={l:X[len(L)+i] for i,l in enumerate(L)}
+br=collections.defaultdict(list); ot=collections.defaultdict(list)
+def sums(V,n,p,p2,q,q2): g=lambda a,b:D(V[(n,a)],V[(n,b)]); return g(p,p2)+g(q,q2),g(p,q)+g(p2,q2),g(p,q2)+g(p2,q)
+for q in Q:
+    for one,two in ((A,B),(B,A)):
+        a,b,c=sums(one,*q); a2,b2,c2=sums(two,*q); s=1 if c>b else -1; ot[q[0]].append(s*(c2-b2)/2); br[q[0]].append((max(b,c)*0+(b2+c2)/2-a2)/2)
+print('inside one block: the side that is the branch',ci([np.mean(v) for v in br.values()]),'| the other side',ci([np.mean(v) for v in ot.values()]))
+# spine and mirror, whose two sides are known beforehand, on the same half-lines for a fair comparison
+mir=collections.defaultdict(dict)
+for (n,p),t in txt.items():
+    if n not in kind and ':' in n and len(t.split())>=24: mir[n][p]=t
+Q2=[]
+for n,N in mir.items():
+    s='spine:'+n.split(':')[0]
+    if s not in by: continue
+    c=[p for p in N if p in by[s] and p and len(by[s][p].split())>=24]; pr=[(p,q) for i,p in enumerate(c) for q in c[:i]]; rnd.shuffle(pr)
+    for p,q in pr[:6]: Q2.append((n,s,p,q))
+L2=sorted({(n,p) for n,s,p,q in Q2 for p in (p,q)}|{(s,p) for n,s,p,q in Q2 for p in (p,q)}); H=[halves(txt[l]) for l in L2]; X=embed.emb([h[0] for h in H]+[h[1] for h in H])-m; X/=np.linalg.norm(X,axis=1,keepdims=True); num=collections.defaultdict(list); hand=collections.defaultdict(list)
+for off in (0,len(L2)):
+    V={l:X[off+i] for i,l in enumerate(L2)}
+    for n,s,p,q in Q2:
+        ab=D(V[(s,p)],V[(n,p)])+D(V[(s,q)],V[(n,q)]); ac=D(V[(s,p)],V[(s,q)])+D(V[(n,p)],V[(n,q)]); ad=D(V[(s,p)],V[(n,q)])+D(V[(s,q)],V[(n,p)]); num[n].append((ad-ab)/2); hand[n].append((ad-ac)/2)
+print('spine and mirror, half lines: %d mirrors, %d fours | the side that is the number %s | the side that is the hand %s'%(len(num),len(Q2),ci([np.mean(v) for v in num.values()]),ci([np.mean(v) for v in hand.values()])))
+# made things: laid out two ways, sides known beforehand; and kinds of kinds, the pairing picked on half the words
+src=open('/home/claude/ctx/theory/boxes.py').read(); ns={}; exec(src[src.index('src=open'):src.index('def box(')].replace("print({k:len(v) for k,v in SUP.items()})","pass"),dict(ns,json=json,re=re,random=random,itertools=itertools,np=np,emb=embed.emb,tk=embed.tk,__builtins__=__builtins__),ns)
+globals().update({k:v for k,v in ns.items() if k in ('sets','K','SUP','E')}); DD=lambda A,B: float(np.mean([D(E[a],E[b]) for a in A for b in B if a!=b]))
+for nm,(ws,ks) in sets.items():
+    cell={(w,k):v[i].split() for k,v in ks.items() for i,w in enumerate(ws) if v[i]}; one=[];two=[]
+    for w,w2 in itertools.combinations(ws,2):
+        for k,k2 in itertools.combinations(ks,2):
+            if all(c in cell for c in ((w,k),(w2,k),(w,k2),(w2,k2))): a,b,c,d=cell[(w,k)],cell[(w2,k)],cell[(w,k2)],cell[(w2,k2)]; ad=DD(a,d)+DD(b,c); one.append((ad-DD(a,b)-DD(c,d))/2); two.append((ad-DD(a,c)-DD(b,d))/2)
+    print('%-22s %d fours | the side that is the kind %s | the side that is the other thing %s'%(nm,len(one),ci(one),ci(two)))
+one=[];two=[]
+for s,s2 in itertools.combinations(SUP,2):
+    for a,b in itertools.combinations(SUP[s],2):
+        for c,d in itertools.combinations(SUP[s2],2):
+            for h in (0,1):
+                f=lambda x:K[x][h::2]; g=lambda x:K[x][1-h::2]; b1=DD(f(a),f(c))+DD(f(b),f(d)); c1=DD(f(a),f(d))+DD(f(b),f(c)); a2=DD(g(a),g(b))+DD(g(c),g(d)); b2=DD(g(a),g(c))+DD(g(b),g(d)); c2=DD(g(a),g(d))+DD(g(b),g(c)); two.append((1 if c1>b1 else -1)*(c2-b2)/2); one.append(((b2+c2)/2-a2)/2)
+print('kinds of kinds %d fours | the side that is the bigger kind %s | the other side %s'%(len(one)//2,ci(one),ci(two)))
+
+============================== readers.py ==============================
+# the same three things and two readers: which two go together? Each three can be paired by where they're from or by what they are
+import sys,os; sys.path.insert(0,'/home/claude/ctx/work'); os.chdir('/home/claude/ctx/work')
+import json,random,re,numpy as np
+from lm2 import tok,logp; from embed import emb,tk
+src=open('third.py').read(); ns={}; exec(src[src.index("W=['British'"):src.index("PRE='rose")].replace('rnd=random.Random(30)','import random; rnd=random.Random(30)'),ns); cell,W,K=ns['cell'],ns['W'],ns['K']
+NL=tok('\n'); T=lambda s:tok(s)+NL; PRE=[x for v in ['Drinks','tea','coffee','wine','','Some things','chair','table','sofa','','Clothes','shirt','coat','hat','','Some things'] for x in T(v)]; mem={}
+def H(c,s):
+    if (c,s) not in mem: mem[(c,s)]=-float(logp(PRE+[x for v in c for x in T(v)],T(s)).sum())
+    return mem[(c,s)]
+dl=lambda a,b:H((b,),a)+H((a,),b); rnd=random.Random(9); R=[]
+V=tk.get_vocab(); O=[w for w,i in sorted(V.items(),key=lambda x:x[1]) if re.fullmatch('[a-z]{3,}',w) and i<9000]; random.Random(3).shuffle(O); O=O[:2000]; X=sorted({x for v in cell.values() for x in v}); Z=emb(O+X); m=Z[:2000].mean(0); E=dict(zip(X,Z[2000:]-m)); E={k:v/np.linalg.norm(v) for k,v in E.items()}; dv=lambda a,b:float(((E[a]-E[b])**2).sum())
+for (w,k),v in cell.items():
+    for _ in range(2):
+        w2=rnd.choice([x for x in W if x!=w and (x,k) in cell]); k2=rnd.choice([x for x in K if x!=k and (w,x) in cell]); x=rnd.choice(v); y=rnd.choice(cell[(w2,k)]); z=rnd.choice(cell[(w,k2)])
+        a=np.array([dl(x,y),dl(x,z),dl(y,z)]); b=np.array([dv(x,y),dv(x,z),dv(y,z)]); R.append((x,y,z,int(a.argmin()),int(b.argmin()),a.round(1).tolist(),b.round(2).tolist()))
+A=np.array([r[3] for r in R]); B=np.array([r[4] for r in R]); print(len(R),'threes. By what they are / by where they\'re from / neither: language model',np.bincount(A,minlength=3),' likeness model',np.bincount(B,minlength=3)); print('the two readers pick a different pair in %.0f of 100 (two who guessed: 67)'%(100*np.mean(A!=B)))
+json.dump(R,open('/home/claude/ctx/theory/readers.json','w'))
+for r in R[:12]: print(r)
+
+============================== two.py ==============================
+import json,itertools,numpy as np
+from lm2 import tok,logp
+bare='cat, dog, hamster\nrose, poppy, tulip\nhammer, saw, spanner\nMonday, Friday, Sunday\nBach, Brahms, Beethoven\ntea, coffee, cocoa\n'
+k=lambda c,s:-float(logp(tok(c),tok(s)).sum()); W=['elephant','rhinoceros','violin','cello','Monet','Cézanne','Jaguar','Bentley','lemon','banana','Paris','Rome','mouse','drum','bread','butter']
+D={(a,b):k(bare+f'{a},',f' {b}') for a,b in itertools.permutations(W,2)}
+json.dump({f'{a}|{b}':v for (a,b),v in D.items()},open('two.json','w')); d=lambda a,b:D[(a,b)]+D[(b,a)]
+for a,b in [('elephant','rhinoceros'),('elephant','mouse'),('elephant','violin'),('violin','cello'),('violin','drum'),('violin','bread'),('bread','butter'),('Monet','Cézanne'),('Monet','lemon'),('Jaguar','Bentley'),('Paris','Rome'),('Paris','butter')]: print(a,b,'there %.1f back %.1f both %.1f'%(D[(a,b)],D[(b,a)],d(a,b)))
+bad=[(a,b,c,d(a,c)-d(a,b)-d(b,c)) for a,b,c in itertools.permutations(W,3) if a<c and d(a,c)>d(a,b)+d(b,c)]; n=len(list(itertools.combinations(W,3))); print('threes',n,'where one side is longer than the other two together:',len(bad),bad[:8])
+
+============================== heads.py ==============================
+# a heading, judged: what it leaves unsaid between two things, and what it says that the two of them don't
+import json,itertools,numpy as np
+from lm2 import tok,logp
+SETS=[('Jaguar','Bentley',['British cars','Cars','British things','Things','Fruit']),('lemon','banana',['Yellow fruit','Fruit','Yellow things','Things','Birds']),('Monet','Cézanne',['French painters','Painters','French people','People','Rivers']),('elephant','rhinoceros',['Big animals','Animals','Big things','Things','Drinks']),('violin','cello',['String instruments','Musical instruments','Wooden things','Things','Cities']),('Paris','Rome',['European capitals','Capital cities','Cities','Places','Vegetables'])]
+# lists with their heading first, and lists with their heading last; the examples say nothing about these
+EX=[('Pets',['cat','dog','hamster']),('Red flowers',['rose','poppy','tulip']),('Tools',['hammer','saw','spanner']),('Days',['Monday','Friday','Sunday']),('German composers',['Bach','Brahms','Beethoven']),('Hot drinks',['tea','coffee','cocoa'])]
+first=lambda: ''.join(f'{h}: {", ".join(v)}\n' for h,v in EX); last=lambda: ''.join(f'{", ".join(v)}: {h}\n' for h,v in EX)
+k=lambda c,s:-float(logp(tok(c),tok(s)).sum())
+bare=''.join(f'{", ".join(v)}\n' for h,v in EX); R=[]
+for a,b,H in SETS:
+    row=[]; 
+    kab=[k(bare+f'{x},',f' {y}') for x,y in ((a,b),(b,a))]                     # bits for the second, once the first's been read, with no heading
+    for h in H:
+        un=[]; 
+        for x,y in ((a,b),(b,a)):
+            alone=k(first()+f'{h}:',f' {y}'); after=k(first()+f'{h}: {x},',f' {y}'); un.append((alone,after))
+        much=np.mean([k(last()+f'{x}, {y}:',f' {h}\n') for x,y in ((a,b),(b,a))]); u=np.mean([p-q for p,q in un]); row.append((h,round(u,1),round(float(much),1),round(u+float(much),1),round(np.mean([p for p,q in un]),1)))
+    R.append((a,b,[round(v,1) for v in kab],row)); print(a,b,[round(v,1) for v in kab]); [print('   ',r) for r in row]
+json.dump(R,open('heads.json','w'))
+
+============================== leap.py ==============================
+# things that seem to have nothing to do with each other, and what's behind them: does the middle come out as more of them are said?
+import json,time,random,numpy as np
+from lm2 import tok,logp
+S='''A storm is coming.|The shop has sold out of candles.|The boats have all been tied up.|Somebody's taking in the washing.|The school has sent the children home.
+It's her birthday.|There's a cake hidden in the car.|Everyone goes quiet when she walks in.|He's been blowing up balloons.|The postman had to ring twice.
+They're moving house.|The pictures have left marks on the walls.|The cat's in a box.|He's wrapping plates in newspaper.|The neighbours have come to say goodbye.
+The baby's asleep.|They're all whispering.|Somebody's taken the battery out of the doorbell.|He's walking about in his socks.|The kettle's been moved to the garage.
+It snowed in the night.|The bus never came.|There are footprints across the lawn.|The children are shouting in the street.|He can't find the car.
+The power's gone off.|She's reading by the window.|The ice cream has turned to soup.|All the clocks are wrong.|They're cooking on the camping stove.
+There's a wedding today.|The bells have been going all morning.|There's rice on the steps.|A man's asleep in a top hat.|The flower shop shut at eleven.
+He's learning the violin.|The dog's moved into the shed.|The neighbours have bought earplugs.|There's a red mark under his chin.|She's suddenly fond of long walks.
+The river's flooded.|There are sandbags at the door.|The cows are up on the hill.|They've carried the sofa upstairs.|Somebody's rowing down the high street.
+She's running a marathon tomorrow.|She's eating a second bowl of pasta.|There's a number pinned to her vest.|She went to bed at eight.|There are new plasters in her bag.
+The king is visiting.|They've painted the grass green.|Every window's been cleaned.|The children have been given flags.|There are policemen on the roof.
+He's just become a father.|He put his shoes in the fridge.|He's handing out cigars.|He hasn't slept since Tuesday.|He cries at adverts.
+There's a mouse in the kitchen.|She's standing on a chair.|There's a hole in the bag of flour.|The cat's staring at the wall.|He's put cheese on a little piece of wood.
+The circus is in town.|There are enormous footprints by the canal.|The shop's run out of red noses.|A man on stilts asked me the time.|The school's half empty.
+It's the last day of school.|There's writing all over their shirts.|The teacher's crying.|Someone's thrown a tie into the tree.|The bins are full of exercise books.
+They've won the lottery.|He told his boss what he thought of him.|She's buying a boat.|Cousins keep ringing up.|They've framed a small piece of paper.
+The lift's broken.|Everyone's out of breath.|The piano's still in the hall.|The pizza boy's sitting on the stairs.|The ninth floor's very quiet.
+The heating's broken.|They're wearing hats indoors.|The dog's under the duvet.|You can see your breath in the kitchen.|She's holding her mug with both hands.
+It's Christmas morning.|There's a carrot with a bite out of it.|The children have been up since four.|The floor's covered in paper.|Somebody's looking for batteries.
+He's lost his keys.|He's got his arm through the letter box.|All his pockets are inside out.|The sofa's upside down.|He's sitting on the step in the rain.'''
+I=[l.split('|') for l in S.split('\n')]; n=len(I); rnd=random.Random(5); nr=np.random.default_rng(5)
+P0='- The grass is wet.\n- The gutters are running.\n\n- The ref is blowing his whistle.\n- Half the crowd is on its feet.\n\n'; PM="It's been raining.\n- The grass is wet.\n- The gutters are running.\n\nThere's been a goal.\n- The ref is blowing his whistle.\n- Half the crowd is on its feet.\n\n"
+PW="- The grass is wet.\n- The gutters are running.\nWhat's happened? It's been raining.\n\n- The ref is blowing his whistle.\n- Half the crowd is on its feet.\nWhat's happened? There's been a goal.\n\n"
+k=lambda c,s:-float(logp(tok(c),tok(' '+s)+tok('\n')).sum()); L=lambda xs:''.join(f'- {x}\n' for x in xs); R=[]; t0=time.time()
+for i in range(n):
+    m,*x=I[i]; j,h,q=rnd.sample([a for a in range(n) if a!=i],3); m2=I[j][0]; st=[I[j][2],I[h][3],I[q][4]]; r=dict(m=m,m2=m2)
+    r['x2']=k(P0+'-',x[1]); r['x2|x1']=k(P0+L(x[:1])+'-',x[1]); r['s|x1']=k(P0+L(x[:1])+'-',st[0]); r['s']=k(P0+'-',st[0])
+    r['x2|m']=k(PM+m+'\n-',x[1]); r['x2|m,x1']=k(PM+m+'\n'+L(x[:1])+'-',x[1]); r['x2|w,x1']=k(PM+m2+'\n'+L(x[:1])+'-',x[1]); r['s|m,x1']=k(PM+m+'\n'+L(x[:1])+'-',st[0])
+    for c in range(0,5):
+        r[f'm{c}']=k(PW+L(x[:c])+"What's happened?",m) if c else k(PW+"What's happened?",m); r[f'w{c}']=k(PW+L(x[:c])+"What's happened?",m2) if c else k(PW+"What's happened?",m2)
+        if 2<=c<=4: r[f'mix{c}']=k(PW+L((x[:1]+st)[:c])+"What's happened?",m)
+    R.append(r)
+json.dump(R,open('leap.json','w')); print(n,'behind',round(time.time()-t0))
+def ci(v): v=np.array(v); return '%.1f [%.1f, %.1f]'%(v.mean(),*np.percentile(v[nr.integers(0,len(v),(5000,len(v)))].mean(1),[2.5,97.5]))
+g=lambda a:[r[a] for r in R]; d=lambda a,b:[r[a]-r[b] for r in R]; up=lambda v:round(100*np.mean(np.array(v)>0))
+print('what the first says about the second, when the same thing\'s behind both',ci(d('x2','x2|x1')),'| when it isn\'t',ci(d('s','s|x1')))
+print('told what\'s behind it as well, the second gets easier by',ci(d('x2|x1','x2|m,x1')),'in',up(d('x2|x1','x2|m,x1')),'of 100 | told something else',ci(d('x2|x1','x2|w,x1')),'| a line that has nothing to do with it',ci(d('s|x1','s|m,x1')))
+for c in range(5): print('after',c,'of them, what\'s behind them takes',ci(g(f'm{c}')),'bits | something else',ci(g(f'w{c}')),'| nearer by',ci([r[f'w{c}']-r[f'm{c}'] for r in R]),('| after one of them and %d strangers %s'%(c-1,ci(g(f'mix{c}'))) if c>=2 else ''),'| first guess of the two in',round(100*np.mean([r[f'm{c}']<r[f'w{c}'] for r in R])))
+
+============================== weak.py ==============================
+# Which signposts will lose a reader? The tiniest reader measures the step at each fork from the lines already there; other readers then choose.
+import json,collections,numpy as np
+from embed import emb
+d=json.load(open('forks.json')); F,Q=d['F'],d['Q']; ce=json.load(open('m3ce.json')); lm=[json.loads(l) for l in open('m3lm.jsonl') if l.strip()]; key=json.load(open('blind_key.json')); src=open('myanswers.py').read().split('\n')[0]; ns={}; exec(src,ns); A=ns['A']
+need=sorted({t for f in F for t in f['texts']}|{f['ptext'] for f in F if f['ptext']}|{q['text'] for q in Q}); ix={t:i for i,t in enumerate(need)}
+import os
+if os.path.exists('weak.npy') and np.load('weak.npy').shape[0]==len(need): X=np.load('weak.npy')
+else: X=emb(need); np.save('weak.npy',X)
+E=lambda t:X[ix[t]]
+def share(a,b,r): return float((a-r)@(b-r))
+M=[]
+for q in Q:
+    f=F[q['fork']]; r=E(f['ptext']) if f['ptext'] else X.mean(0); x=E(q['text']); s=[share(x,E(t),r) for t in f['texts']]; o=[v for j,v in enumerate(s) if j!=q['true']]; M.append(s[q['true']]-max(o))
+M=np.array(M); by=collections.defaultdict(list); [by[q['fork']].append(i) for i,q in enumerate(Q)]
+other=np.array([np.mean([M[j] for j in by[q['fork']] if Q[j]['path']!=q['path']]) if len(by[q['fork']])>1 else np.nan for q in Q])
+def auc(s,y): s=np.array(s);y=np.array(y,bool); a,b=s[y],s[~y]; return np.mean([(u>b).mean()+.5*(u==b).mean() for u in a])
+nr=np.random.default_rng(3)
+def rep(nm,I,Y,W):
+    I=np.array(I);Y=np.array(Y,bool)
+    for lab,S in (('the line itself',M),('only the other lines at that signpost',other)):
+        k=~np.isnan(S[I]); i,y,w=I[k],Y[k],np.array(W)[k]
+        if y.sum()<3 or (~y).sum()<3: continue
+        a=auc(S[i],y); fk=np.array([Q[j]['fork'] for j in i]); u=list(set(fk)); g={f:np.where(fk==f)[0] for f in u}; B=[]
+        for _ in range(400):
+            z=np.concatenate([g[u[t]] for t in nr.integers(0,len(u),len(u))]); 
+            if 0<y[z].sum()<len(z): B.append(auc(S[i][z],y[z]))
+        o=np.argsort(S[i]); t=len(o)//3; print(f'{nm}, from {lab}: {len(i)} choices, right {100*y.mean():.0f}; told apart {a:.2f} [{np.percentile(B,2.5):.2f}, {np.percentile(B,97.5):.2f}]; right in the weakest third {100*y[o[:t]].mean():.0f}, middle {100*y[o[t:-t]].mean():.0f}, strongest {100*y[o[-t:]].mean():.0f} (guessing {100*w[o[:t]].mean():.0f}, {100*w[o[t:-t]].mean():.0f}, {100*w[o[-t:]].mean():.0f})')
+g=lambda i:1/len(F[Q[i]['fork']]['texts'])
+I=[int(k) for k in ce]; rep('relevance model',I,[int(np.argmax(ce[str(i)]))==Q[i]['true'] for i in I],[g(i) for i in I])
+I=[r['q'] for r in lm]; rep('language model',I,[int(np.argmax(r['s']))==r['true'] for r in lm],[g(i) for i in I])
+I=[k[0] for k in key[:34]]; rep('Claude, blind',I,[A[n+1][0]==key[n][1] for n in range(34)],[g(i) for i in I])
+
+============================== talk.py ==============================
+import numpy as np, json
+from embed import emb
+A="Getting the village hall ready for Saturday."; X="They say it's going to rain."; Z="Who's bringing the bread?"
+Y=["There's a big tent in my shed.","I could bake two loaves on Friday.","My uncle used to keep pigeons.","Rain, on Saturday. That's what they say.","We could put a tent up outside.","His old pigeon loft's dry, and there's room for everybody.","I've got a dry barn.","Does anybody want butter as well?"]
+E=emb([A,X,Z]+Y); r,x,z=E[:3]
+f=lambda a,b:float((a-r)@(b-r))
+print('x,z',round(f(x,z),2))
+for t,y in zip(Y,E[3:]): v=sorted([f(x,y),f(z,y),f(x,z)],reverse=True); print(t,'| with rain %.2f with bread %.2f | ground %.2f step %.2f hole %.2f'%(f(x,y),f(z,y),v[2],v[0]-v[1],v[1]-v[2]))

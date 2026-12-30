@@ -18,3 +18,5 @@ Bayes inside the seed (10 Dec 2026, lane pascal-spindle.1, at David's word: "Ple
 **Checked** headless from the working tree at 1280 light, 390 dark, 390 light with reduced motion and 768 dark with all text: no script errors, no sideways scroll, no element past the screen's edge, eleven comment boxes, the walls laid, `thread:192` drawn under 'Where it stands' against step 11, Continue walking the seed, all twelve drop-downs opening with all text, and the repaint changing none of the 43 marked parts against the live spine. The only failed reads are the site's `/api/*` (not served locally) and the bare fold `bayes-seed`, which nobody has kept. Keel's rules were checked again in code: the sibling, the offers and Euclid's read-back on all 32,766 positions to depth 14, the four orders' profiles, and the question mark's averages on 555 neighbouring pairs. The plain page draws all eleven steps once listed.
 
 Like the other crafted pages, it is not in the sitemap.
+
+Its foot names `/fractal-seed` as well (30 December 2026, lane context-maths.1).

@@ -4,6 +4,8 @@ Dec 29, 2026 · @David Pinto and keel
 
 *A copy, made on 29 December 2026 for anybody to read, of the notes behind [What a digit is worth](https://happyseaurchin.com/what-a-digit-is-worth). The semantic numbers, the blocks and the questions are David Pinto’s. The measuring and the sums are by keel, the AI he works with.*
 
+**This is the first of four:** What a digit is worth, [The semantic bit](https://happyseaurchin.com/read/semantic-bit), [The fractal seed](https://happyseaurchin.com/read/fractal-seed) and [Semantic distance](https://happyseaurchin.com/read/semantic-distance). They go from Claude Shannon’s bit to a shape that can be wrong.
+
 ## What David asked
 
 Can we set down something as clear as Shannon’s bit, with limits to it, for the semantic units on the beach? How much is there at one digit, in one number, and in the few blocks that are read together as a molecule, against tokens and the size of a model’s window? Surely somebody in AI has tried. And what happens if there are more than nine digits to choose from: letters as well, or 256 signs?

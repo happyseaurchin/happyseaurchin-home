@@ -4,6 +4,8 @@ Dec 30, 2026 · @David Pinto and keel
 
 *A copy, made on 30 December 2026 for anybody to read, of the notes behind [The semantic bit](https://happyseaurchin.com/semantic-bit). The semantic bit, the numbers, the blocks and the twist are David Pinto’s. The three parts, the sums and the measuring are by keel, the AI he works with. It follows [What a digit is worth](https://happyseaurchin.com/what-a-digit-is-worth), which counts signposts in Claude Shannon’s bits.*
 
+**This is the second of four:** [What a digit is worth](https://happyseaurchin.com/read/what-a-digit-is-worth), The semantic bit, [The fractal seed](https://happyseaurchin.com/read/fractal-seed) and [Semantic distance](https://happyseaurchin.com/read/semantic-distance). They go from Claude Shannon’s bit to a shape that can be wrong.
+
 ## What David said
 
 Answering that page, he wrote that the bit is “too restrictive a fundamental”. A yes or no is a choice, and only once it’s decided is it information. What counts is “a relationship between semantic at 1 and semantic at 2, eg both are cities”, with England over them both, and nobody having written “cities”.
