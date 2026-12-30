@@ -6,20 +6,20 @@
  * THE FIRST LAYER is the page's own: ONE text entry a step (a decision's card, the step's own field, or one comment
  * box), said at the step's own address or its decision's 8, shown to every reader. THE SECOND is builder's: a place
  * under the page's opening and under every step for what should change on the page, shown only while Builder is on and
- * only from plex 3, said at the 9 beneath the part (theme.js, BUILDER'S PLACES; the plain page draws its own).
+ * only from plex 2, said at the 9 beneath the part (theme.js, BUILDER'S PLACES; the plain page draws its own).
  *
  * Serves this repo as Vercel serves it (smoke-door.mjs's server), lets the pages read the live beach, gives them known
  * lines as /api/mirrors would, and stands a stub in for the beach's voice, so nothing is ever said; any other write to
  * the beach is refused and counted. For each page, at a phone in the dark and a desktop in the light:
  *   - every section[data-step] holds exactly one text box to type in outside builder's places (the first layer; a read-only
  *     box of words to copy is not one), or none where it runs straight into a cut, which has the one box for both;
- *   - builder off: no builder place shows; builder on at plex 0: none shows; on at plex 3: one under the opening and
+ *   - builder off: no builder place shows; builder on at plex 1: none shows; on at plex 2: one under the opening and
  *     one under every step, each naming the 9 beneath its part, none of them above its step's own words;
  *   - on /field-equations, the lines given are read back where they belong (a comment point's, a builder place's, the
  *     reader's own given back in its box) and a say from each layer lands at its own address;
  *   - on /proposal/field-equations, the plain page: a comment point on every step with no card, builder's places at
  *     the 9s, and what stands at a part's own address shown in builder's place where no first-layer entry shows it;
- *   - the pen (plex 3): a tap opens its window, on the screen whole; the switch in it shows the comments and hides them again,
+ *   - the pen (plex 2, and no pen at plex 1): a tap opens its window, on the screen whole; the switch in it shows the comments and hides them again,
  *     and it stays open meanwhile; it says how many stand on the page; and it says where the scissors are explained on a page
  *     with cuts, and nowhere else (David, 30 December 2026);
  *   - no script error and no sideways scroll.
@@ -180,8 +180,8 @@ for (const path of pages) {
     const probs = [];
     const plain = path.startsWith('/proposal/');
     const fe = path === '/field-equations';
-    /* 1. builder off at plex 3: the first layer alone */
-    let o = await open(path, view, { 'site:plex': '3', 'site:builder': 'off', 'site:builder:told': '1', 'render:who': ME });
+    /* 1. builder off at plex 2: the first layer alone */
+    let o = await open(path, view, { 'site:plex': '2', 'site:builder': 'off', 'site:builder:told': '1', 'render:who': ME });
     let look = await o.page.evaluate(LOOK);
     if (look.wide > 1) probs.push('sideways scroll, builder off (' + look.wide + 'px)');
     if (look.places.some((p) => p.shown)) probs.push('a builder place shows with builder off');
@@ -254,16 +254,18 @@ for (const path of pages) {
     if (o.errors.length) probs.push('script error, builder off: ' + o.errors[0]);
     await o.ctx.close();
 
-    /* 2. builder on at plex 0: still the first layer alone (the switch's own rung) */
-    o = await open(path, view, { 'site:plex': '0', 'site:builder': 'on', 'site:builder:told': '1', 'render:who': ME });
+    /* 2. builder on at plex 1: still the first layer alone (the switch's own rung) */
+    o = await open(path, view, { 'site:plex': '1', 'site:builder': 'on', 'site:builder:told': '1', 'render:who': ME });
     look = await o.page.evaluate(LOOK);
-    if (look.places.some((p) => p.shown) && !plain) probs.push('a builder place shows at plex 0');
+    if (look.places.some((p) => p.shown) && !plain) probs.push('a builder place shows at plex 1');
+    if (await o.page.evaluate(() => [...document.querySelectorAll('.aid-build')].some((b) => b.getClientRects().length) && document.documentElement.getAttribute('data-builder-default') !== 'on')) probs.push('the pen shows at plex 1');
     await o.ctx.close();
 
-    /* 3. builder on at plex 3: the second layer, under the opening and every step, at the 9s */
-    o = await open(path, view, { 'site:plex': '3', 'site:builder': 'on', 'site:builder:told': '1', 'render:who': ME });
+    /* 3. builder on at plex 2: the second layer, under the opening and every step, at the 9s */
+    o = await open(path, view, { 'site:plex': '2', 'site:builder': 'on', 'site:builder:told': '1', 'render:who': ME });
     look = await o.page.evaluate(LOOK);
     if (look.wide > 1) probs.push('sideways scroll, builder on (' + look.wide + 'px)');
+    if (await o.page.evaluate(() => [...document.querySelectorAll('.site-build .sb-at')].some((a) => a.getClientRects().length))) probs.push('an address shows in a comment box at plex 2');
     const shown = look.places.filter((p) => p.shown);
     if (!plain) {
       const want = ['_', ...new Set(look.steps.map((s) => s.at))];
