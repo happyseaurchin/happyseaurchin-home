@@ -13,3 +13,5 @@ the Convo proposal (3 Dec 2026, lane convo-transcript, at David's word: 'Created
 A TALK IS ONE BLOCK (17 Dec 2026, lane convo-one-block.1): the map's nodes 1.52 to 1.54 are now the talk (`convo:ochre-juniper`, every line at its second naming who said it), a phone of its own (`convo:ochre-juniper:voice-j1`, folded into the talk) and the law of one line; the band's card and its narration say the talk, not the stack; the ways' 'newest words' read the talk's newest beat. The words themselves are read live from `spine:convo-app`, whose 1.5 was rewritten the same day.
 
 **Its foot names `/semantic-distance`** (30 December 2026, lane context-maths.1), at David’s word that the measure be connected to the Convo: what an AI has in front of it when it decides whether to speak, and the reflexive index.
+
+**And `/reflexive-index`** (the same day and lane), the number itself, which the Convo could keep the slips for.
