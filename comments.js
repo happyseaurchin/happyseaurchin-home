@@ -11,6 +11,8 @@
  *   <div data-comment="1.11"></div>      the address of the part on spine:<family>, where the comment lands
  *   data-of                              what the part is called, for a screen reader; else its section's own title
  *   data-word, data-ask, data-go         'Comment', 'Your comment' and 'Send', where the page would say it another way
+ *   data-read                            no box: it shows what's been said there and nothing until something has, for a step that's
+ *                                        asked somewhere else, at a cut, since anybody's AI can still say something at its address
  *
  * WHERE IT STANDS. In the reader's own mirror, <family>:<handle>, at the part's own address: the one entry a step has
  * (ways:proposal 1.113). Once it's sent the box makes way for it, first among everybody's, with one way back: 'Change it' puts
@@ -78,6 +80,12 @@
     var d = P.d = document.createElement('details');
     d.className = 'cm';
     d.setAttribute('data-words-keep', '');
+    P.sum = null; P.only = el.hasAttribute('data-read');
+    if (P.only) {
+      d.innerHTML = '<summary>' + BUBBLE + '<span class="cm-w">' + K.esc(P.word) + '</span><span class="cm-n"></span></summary><div class="cm-in sv sv-f"><ul class="sv-all cm-all"></ul></div>';
+      el.appendChild(d); P.sum = d.querySelector('summary'); el.hidden = true; ALL.push(P);
+      return P;
+    }
     d.innerHTML = '<summary>' + BUBBLE + '<span class="cm-w">' + K.esc(P.word) + '</span><span class="cm-n"></span></summary>' +
       '<div class="cm-in sv sv-f"><div class="cm-form"><label class="sv-lb"><span>' + K.esc(el.getAttribute('data-ask') || 'Your comment') + '</span><textarea rows="3" maxlength="1500"></textarea></label>' +
       '<label class="sv-lb sv-nm" hidden><span>Your name here</span><input maxlength="32" autocomplete="username" spellcheck="false" autocapitalize="off"></label>' +
@@ -127,10 +135,12 @@
     }, function (e) { P.busy = false; say(P, 'Couldn’t reach the beach: ' + (e && e.message ? e.message : e) + '.', true); });
   }
   function paint() { ALL.forEach(paintOne); }
+  function item(who) { return function (x) { return '<li' + (x.own ? ' class="mine"' : '') + '><b>' + K.esc(x.who) + (x.own && who ? ' · you' : '') + '</b><span>' + K.esc(x.text) + '</span></li>'; }; }
   function paintOne(P) {
     var q = function (c) { return P.d.querySelector(c); }, L = people(P.at), n = L.length, own = mine(P.at), who = K.who();
     K.fill(q('.cm-n'), n ? String(n) : '');
     P.sum.setAttribute('aria-label', P.word + (P.of ? ' on “' + P.of + '”' : '') + (n ? ', ' + n + ' so far' : ''));
+    if (P.only) { P.el.hidden = !n; return K.fill(q('.cm-all'), L.map(item(who)).join('')); }
     P.d.classList.toggle('said', !!own); q('.cm-in').classList.toggle('busy', P.busy);
     /* the box gives their own words back, and never takes any they've begun */
     if (own !== P.held && P.ta !== document.activeElement && (!P.ta.value.trim() || P.ta.value.trim() === P.held)) { P.ta.value = own; P.held = own; if (own) P.ta.setAttribute('data-filled', own); else P.ta.removeAttribute('data-filled'); }
@@ -142,13 +152,13 @@
     var k = q('.sv-key'); k.hidden = !(KEY && KEY.at === P.at);
     if (!k.hidden) K.fill(k, 'You’re on the beach as <b>' + K.esc(KEY.name) + '</b>, and the key made for it is <code>' + K.esc(KEY.key) + '</code>. Write it down to change your words from another device.');
     if (own && P.edit) L = L.slice(1);   /* theirs is in the box */
-    K.fill(q('.cm-all'), (P.all ? L : L.slice(0, SHOWN)).map(function (x) { return '<li' + (x.own ? ' class="mine"' : '') + '><b>' + K.esc(x.who) + (x.own && who ? ' · you' : '') + '</b><span>' + K.esc(x.text) + '</span></li>'; }).join(''));
+    K.fill(q('.cm-all'), (P.all ? L : L.slice(0, SHOWN)).map(item(who)).join(''));
     q('.cm-all').hidden = !L.length;
     var m = q('.cm-more'); m.hidden = P.all || L.length <= SHOWN; m.textContent = 'All ' + n;
   }
 
   function all() { Array.prototype.forEach.call(document.querySelectorAll('[data-comment]'), lay); if (ALL.length) { paint(); read(); } }
-  function whose() { ALL.forEach(function (P) { if (P.ta.value.trim() === P.held) { P.ta.value = ''; } P.held = ''; P.msg = ''; }); read(); paint(); }
+  function whose() { ALL.forEach(function (P) { if (P.only) return; if (P.ta.value.trim() === P.held) { P.ta.value = ''; } P.held = ''; P.msg = ''; }); read(); paint(); }
   var signed = K.who();
   function maybe() { if (K.who() !== signed) { signed = K.who(); whose(); } else paint(); }
   if (window.MutationObserver) new MutationObserver(function () { setTimeout(function () { ALL.forEach(function (P) { var i = P.d.querySelector('.cm-in'); if (i.__svg) K.reground(i); }); }, 60); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
