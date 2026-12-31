@@ -28,6 +28,11 @@
  *                 for a cut that asks for none of them. The asking stands in the page's own element marked data-ask, its words the page's, else just
  *                 before the question's card (.decide, .card or [data-decide]) in this file's own words; data-line on it is
  *                 what the second cut's box starts with
+ *   data-plain    the asking and nothing more: at the first cut ten squares, 1 to 10, a comment and Send; at the second a comment
+ *                 and Share. The page's question above the line is all the words there are, unless it writes a [data-ask] of its
+ *                 own, and the line itself shuts it. David, 31 December 2026: 'Don't belabor the cut. I think there's too many
+ *                 options given in the cut. So just nice and clear, 1 to 10, and then comment. That's it. And just share. That's
+ *                 it.' First on /why-peace-has-not-lasted; every other cut is as it was
  *   data-behind, data-ahead   how the two edges are drawn: solid, dashed, dotted or chalk, as each part's own lines are
  *   data-go       on a button or a link inside: shuts the cut and goes on, to the place it names ('#test') or past the line
  *   data-before   on an element of the section: it stays above the line, before the question, and says what the cut is for
@@ -49,7 +54,7 @@
  * proposal has its cuts by being written, a page put up before there were any has them by loading this file, and a third can be
  * added to a page that only wrote two (David, 29 December 2026: 'so that new proposals can include them automatically'). The
  * first asks for a value and the second for a share, where the turn's 6 stands; the third isn't a cut, and asks what they'd do. A turn that
- * asks something else says so after its address: '1.111 do', or 'none'. A question at its 8 takes a tap and no words, since a
+ * asks something else says so after its address: '1.111 do', or 'none'; and 'plain' after that, '1.111 value plain', asks as data-plain does. A question at its 8 takes a tap and no words, since a
  * cut has one box and that's the asking's. A 2 that opens THE FIRST CUT, THE SECOND CUT or BEFORE YOU CUT stands above the line, and the 7 opens once it's done. data-cuts="own" on <html> leaves them all to the page. The plain page of any
  * proposal draws its own, from the same words (proposal.html).
  *
@@ -100,6 +105,7 @@
 .cut .cut-in{position:relative;box-sizing:border-box;max-width:var(--cut-max,1240px);margin:0 auto;padding:8px var(--cut-pad,max(4vw,16px)) 30px}
 .cut .cut-ask{margin:22px 0;padding:16px 0 18px;border:solid;border-color:color-mix(in srgb,currentColor 34%,transparent);border-width:1.5px 0}
 .cut .cut-ask>h3{margin:0 0 4px;font-size:17px;line-height:1.3}.cut .cut-ask>p{margin:0 0 14px}
+.cut[data-plain] .cut-ask{margin:4px 0 0;padding:0;border:0}.cut[data-plain] .cut-in{padding-bottom:26px}
 .cut .cut-share{display:inline-flex;align-items:center;gap:9px;min-height:44px;box-sizing:border-box;padding:9px 18px 9px 15px;border-radius:999px;background:var(--cut-text,#eef4f9);color:var(--cut-under,#14283c);font-weight:650;line-height:1.2;text-decoration:none}
 .cut .cut-share svg{width:18px;height:18px;flex:none}.cut .cut-share:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .cut .cut-before{box-sizing:border-box;max-width:var(--cut-max,1240px);margin:0 auto 18px;padding:0 var(--cut-pad,max(4vw,16px))}.cut.laid .cut-before h3{margin:0 0 4px;font-size:17px;line-height:1.3}.cut.laid .cut-before p{margin:0;max-width:64ch}
@@ -128,16 +134,16 @@ p.cut-why{max-width:none;margin:0 0 20px}p.cut-why a{display:inline-flex;align-i
   const script = (src, name) => window[name] ? Promise.resolve(window[name]) : LOADING[src] || (LOADING[src] = new Promise((ok, no) => { const s = el('script'); s.src = src; s.async = true; s.onload = () => window[name] ? ok(window[name]) : no(); s.onerror = () => { LOADING[src] = null; no(); }; (document.head || root).appendChild(s); }));
   const valued = () => script('/value.js', 'siteValue'), passed = () => valued().then(() => script('/pass-on.js', 'sitePassOn')), doing = () => valued().then(() => script('/doing.js', 'siteDoing'));
   function asking(sec, under) {
-    const kind = sec.getAttribute('data-cut'); if (!(kind in SAYS)) return null;
+    const kind = sec.getAttribute('data-cut'), plain = sec.hasAttribute('data-plain'); if (!(kind in SAYS)) return null;
     let ask = under.querySelector('[data-ask]');
-    if (!ask) { ask = el('div', '', SAYS[kind]); ask.setAttribute('data-ask', kind); const card = under.querySelector('[data-decide], .decide, .card'); if (card) card.parentNode.insertBefore(ask, card); else under.appendChild(ask); }
+    if (!ask) { ask = el('div', '', plain ? '' : SAYS[kind]); ask.setAttribute('data-ask', kind); const card = under.querySelector('[data-decide], .decide, .card'); if (card) card.parentNode.insertBefore(ask, card); else under.appendChild(ask); }
     ask.classList.add('cut-ask');
     const slot = el('div'); ask.appendChild(slot);
-    if (kind === 'value') return () => valued().then(v => { v.panel(slot, { words: true, at: sec.getAttribute('data-step') || sec.getAttribute('data-at') || '' }); }, () => { ask.hidden = true; });
+    if (kind === 'value') return () => valued().then(v => { v.panel(slot, { words: plain ? { plain: true, ask: ask.getAttribute('data-label') || '' } : true, at: sec.getAttribute('data-step') || sec.getAttribute('data-at') || '' }); }, () => { ask.hidden = true; });
     if (kind === 'do') { const at = sec.getAttribute('data-step') || sec.getAttribute('data-at') || '', dig = at.includes('.') ? at : at + '.', left = el('div'), who = {}; ask.insertBefore(left, slot); (sec.getAttribute('data-who') || '').split(';').forEach(p => { const i = p.indexOf('='); if (i > 0) who[p.slice(0, i).trim().toLowerCase()] = p.slice(i + 1).trim(); }); if (!/^\d+(\.\d+)?$/.test(at)) { ask.hidden = true; return null; } return () => doing().then(d => { d.panel(slot, { will: dig + '8', idea: dig + '6', who }); d.ideas(left, { leave: false }); }, () => { ask.hidden = true; }); }
     /* where the form can't be had, as in a private copy without it, the way on is the String's own box */
-    const plain = () => { const a = el('a', 'cut-share', UP + '<span>Share it forward</span>'); send(a); if (COPY()) { a.target = '_blank'; a.rel = 'noopener'; } a.addEventListener('click', () => send(a)); slot.appendChild(a); };
-    return () => passed().then(p => { p.panel(slot, { line: ask.getAttribute('data-line') || '', go: 'Share it forward', done: () => made(sec) }); }, plain);
+    const link = () => { const a = el('a', 'cut-share', UP + '<span>' + (plain ? 'Share' : 'Share it forward') + '</span>'); send(a); if (COPY()) { a.target = '_blank'; a.rel = 'noopener'; } a.addEventListener('click', () => send(a)); slot.appendChild(a); };
+    return () => passed().then(p => { p.panel(slot, { plain, ask: ask.getAttribute('data-label') || '', line: ask.getAttribute('data-line') || '', go: plain ? 'Share' : 'Share it forward', done: () => made(sec) }); }, link);
   }
 
   /* what they did at this one, for the line to say once it's shut, and for what the page says it did (data-after) to open: the number as this device last gave it, or as it's given now */
@@ -159,7 +165,7 @@ p.cut-why{max-width:none;margin:0 0 20px}p.cut-why a{display:inline-flex;align-i
     q.append(top, el('i', 'cut-ch')); q.lastChild.setAttribute('aria-hidden', 'true'); kids.forEach(k => { if (k !== top && k !== fore) under.appendChild(k); }); if (fore) fore.classList.add('cut-before');
     sum.append(q, row, said); gap.appendChild(under); d.append(sum, gap); sec.appendChild(d); sec.classList.add('cut');
     if (sec.classList.contains('laid')) wear(sec); if (!sec.hasAttribute('aria-label') && !sec.hasAttribute('aria-labelledby')) sec.setAttribute('aria-label', 'Between two parts');
-    let ready = asking(sec, under); under.appendChild(shutb);
+    let ready = asking(sec, under); if (!sec.hasAttribute('data-plain')) under.appendChild(shutb);
 
     const ln = row.querySelector('.cut-ln'), sn = row.querySelector('.cut-sn'), P = {}; ['wedge', 'up', 'low', 'on1', 'on2'].forEach(k => { P[k] = ln.querySelector('.' + k); });
     let p = 0, cut = false, busy = false, moving = null;
@@ -226,8 +232,8 @@ p.cut-why{max-width:none;margin:0 0 20px}p.cut-why a{display:inline-flex;align-i
   /* the turns a law names, and what each asks for */
   function turnsOf(law, spine) {
     const m = /\bturns?:\s*(\d[\s\S]*)$/i.exec(under(law && law['2'])), L = []; if (!m) return L;
-    for (const p of m[1].split(/[;,]/)) { const x = /^\s*(\d(?:\.\d+)?)(?:\s+(value|share|do|none))?\s*\.?\s*$/i.exec(p); if (!x) break; L.push([x[1], (x[2] || '').toLowerCase()]); }
-    return L.map(([at, said], i) => ({ at, kind: said === 'none' ? '' : said || (i === 2 || under(nodeAt(spine, below(at, '6'))) ? ORDER[i] || '' : '') })).filter(t => under(nodeAt(spine, t.at)));
+    for (const p of m[1].split(/[;,]/)) { const x = /^\s*(\d(?:\.\d+)?)(?:\s+(value|share|do|none))?(?:\s+(plain))?\s*\.?\s*$/i.exec(p); if (!x) break; L.push([x[1], (x[2] || '').toLowerCase(), !!x[3]]); }
+    return L.map(([at, said, plain], i) => ({ at, plain, kind: said === 'none' ? '' : said || (i === 2 || under(nodeAt(spine, below(at, '6'))) ? ORDER[i] || '' : '') })).filter(t => under(nodeAt(spine, t.at)));
   }
   /* a title in capitals, each word as the spine writes it in the middle of a sentence */
   function cased(t, spine) {
@@ -239,7 +245,7 @@ p.cut-why{max-width:none;margin:0 0 20px}p.cut-why a{display:inline-flex;align-i
   const TOK = "[A-Z][A-Z’']*(?: [A-Z][A-Z’']*)*", LAST = new RegExp('(?:^|\\s)(' + TOK + '(?:, ' + TOK + ')*,? or ' + TOK + ')\\.?\\s*$');
   function write(spine, turn) {
     const n = nodeAt(spine, turn.at), room = d => halves(under(nodeAt(spine, below(turn.at, d)))), [title, body] = halves(under(n)), sec = el('section', 'turn laid'), more = (d, k) => { const [a, b] = room(d); return b ? '<details' + (k || '') + '><summary>' + esc(cased(a, spine)) + '</summary><p>' + words(b) + '</p></details>' : ''; };
-    sec.id = 'cut-' + turn.at.replace('.', '-'); sec.setAttribute('data-step', turn.at); sec.setAttribute('data-cut', turn.kind); sec.setAttribute('data-behind', 'solid'); sec.setAttribute('data-ahead', 'solid');
+    sec.id = 'cut-' + turn.at.replace('.', '-'); sec.setAttribute('data-step', turn.at); sec.setAttribute('data-cut', turn.kind); if (turn.plain) sec.setAttribute('data-plain', ''); sec.setAttribute('data-behind', 'solid'); sec.setAttribute('data-ahead', 'solid');
     const [two, how] = room('2'), [six, asks] = room('6'), eight = under(nodeAt(spine, below(turn.at, '8'))), m = /^DECIDE\b/.test(eight) ? LAST.exec(halves(eight)[1]) : null, cutIt = turn.kind !== 'do', fore = cutIt && /^(BEFORE YOU CUT$|THE (FIRST|SECOND) CUT\b)/i.test(two), bare = !cutIt && /^BEFORE YOU CUT$/i.test(two);
     sec.innerHTML = (fore ? '<div data-before><h3>' + esc(cased(two, spine)) + '</h3><p>' + words(how) + '</p></div>' : '') + '<h2>' + esc(cased(title || body, spine)) + '</h2><div class="cut-words">' + (title ? '<p>' + words(body) + '</p>' : '') + (how && !fore ? (bare ? '' : '<h3>' + esc(cased(two, spine)) + '</h3>') + '<p>' + words(how) + '</p>' : '') +
       (turn.kind === 'do' ? '<div data-ask="do"></div>' : turn.kind && asks ? '<div data-ask="' + turn.kind + '"><h3>' + esc(cased(six, spine)) + '</h3><p>' + words(asks) + '</p></div>' : '') + (m ? '<div data-decide></div>' : '') + more('3') + more('4') + more('5') + more('7', ' data-after') + '</div>';

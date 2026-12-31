@@ -25,12 +25,18 @@
  * (function:string 2), so the String counts it and shows it to them under what they shared. A share you've answered already
  * is left as it stands, and nobody thanks themselves. The second cut, where the page is passed on, is pass-on.js.
  *
+ * THE PLAIN FORM (words: { plain: true }; a cut marked data-plain, cuts.js), for a page that should ask and be done: ten
+ * squares, 1 to 10, a comment and Send, and once it's sent everybody's, with one way back into it. David, 31 December 2026, of
+ * the cuts as they stood: 'I think there's too many options given in the cut. So just nice and clear, 1 to 10, and then
+ * comment. That's it.' It lands where the other does and is read by everything that reads that. Left out are the words
+ * about the row, who passed the page on and the state of your thanks; the thanks still go, and the line under the button says so.
+ *
  * WHAT IT SHOWS. How many have been given, and what they were only once you have given yours, so that nobody's
  * number leans on anybody else's. Nothing is read until the row is on the screen. It moves no money: what things are worth
  * in the weightings is still read from the values people give one another over couplets (function:couplet 4.3).
  *
  * window.siteValue: AT · numberOf(text) · wordsOf(text) · mine() · panel(el, { bare, words, at }) · came() · toggle(button) ·
- * close() · kit, what pass-on.js and doing.js stand on. words is true, or the page's own: { ask, hint, go }, and { who: false } where the
+ * close() · kit, what pass-on.js and doing.js stand on. words is true, or the page's own: { ask, hint, go }, { plain: true } for the plain form, and { who: false } where the
  * page says for itself who passed it on; came() resolves to whoever that was, { at, who, why, hands }, hands being everybody
  * it came through, whoever began it first, or null. It fires 'site:value'
  * on window, { family, value }, whenever this reader's number changes, which is how the button comes to say '7/10'. */
@@ -297,6 +303,7 @@
     '.sv button.sv-go{display:inline-flex;align-items:center;justify-content:center;gap:9px;box-sizing:border-box;min-height:48px;margin:16px 0 0;padding:10px 24px;border:0;border-radius:999px;background:currentColor;box-shadow:none;color:inherit;font:inherit;font-weight:700;font-size:max(16px,1em);line-height:1.2;letter-spacing:normal;text-transform:none;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}.sv button.sv-go>*{color:var(--sv-ground,#fff)}.sv button.sv-go:focus-visible{outline:2px solid currentColor;outline-offset:3px}.sv.busy button.sv-go{opacity:.55;pointer-events:none}' +
     '.sv .sv-in>.sv-as{margin-top:9px;font-size:14px;line-height:1.4;opacity:.9}.sv .sv-out:focus{outline:none}.sv .sv-all{list-style:none;margin:0;padding:0}.sv .sv-all li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;margin:0;padding:9px 0 10px;border:0;border-bottom:1px solid;border-color:color-mix(in srgb,currentColor 26%,transparent);background:none;line-height:1.4}.sv .sv-all li::before,.sv .sv-all li::after{content:none}' +
     '.sv .sv-all b{font-weight:700;overflow-wrap:anywhere}.sv .sv-all i{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}.sv .sv-all span{grid-column:1/-1;overflow-wrap:anywhere;white-space:pre-line}.sv .sv-ty{margin-top:12px}.sv .sv-ty a{color:inherit;text-underline-offset:3px}.sv .sv-un{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:10px}.sv .sv-un button.sv-lk{min-height:34px}' +
+    '.sv.sv-p .sv-row{grid-template-columns:repeat(10,minmax(0,1fr))}.sv.sv-p button.sv-bk{min-height:44px;margin-left:18px}@media (max-width:350px){.sv.sv-p .sv-row{grid-template-columns:repeat(5,minmax(0,1fr))}}' +
     '@media (max-width:350px){.sv .sv-row{grid-template-columns:repeat(6,minmax(0,1fr))}.sv .sv-ends span:first-child::before{content:"0 is "}.sv .sv-ends span:last-child::before{content:"10 is "}}' +
     '.sv-pop{position:fixed;z-index:46;box-sizing:border-box;margin:0;padding:14px 16px 13px;border:1px solid rgba(91,63,207,.32);border-radius:14px;background:#fbfaf7;color:#3d2a96;--sv-ground:#fbfaf7;box-shadow:0 10px 34px rgba(20,10,60,.22);font:15px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:normal;text-transform:none}.sv-pop[hidden]{display:none}' +
     '.sv-pop .sv-say,.sv-pop .sv-as,.sv-pop .sv-key{color:#1d1a24}.sv-pop .sv-name button{background:#5b3fcf}.sv-pop .sv-row button[aria-pressed="true"] b{background:#5b3fcf;border-color:#5b3fcf}' +
@@ -438,6 +445,11 @@
       : 'It goes under ' + (F.near ? 'that' : 'a') + ' name, where anyone can read it' + too + '.') + (then ? ' ' + then : '') +
       (nameless() && F.near ? ' The name and its key are made for you, and this device keeps them. If you’ve a name on the beach already, put that.' : !local() && !buttonShown() && me() ? ' <button type="button" class="sv-lk" data-do="not">Not you?</button>' : '');
   }
+  /* the same, in the plain form: one line, and no way off to anything else */
+  function goesPlain(F, too) {
+    return local() ? 'This is a private copy, so it won’t go on the beach.' : 'Anybody can read it.' + (buttonShown() ? '' : me() ? ' It goes under <b>' + esc(me()) + '</b>' + too + '.' : too ? ' It goes' + too.replace(/^, and/, '') + '.' : '') +
+      (nameless() && F.near ? ' This device keeps the name, and a key to it.' : '');
+  }
   /* 'Not you?': this page forgets whose hands it was in, and what it knew of what they gave */
   function forget() {
     put(WHO, null); put('site:value:' + fam(), null);
@@ -451,25 +463,25 @@
     if (el.__sf) return el.__sf;
     o = o && typeof o === 'object' ? o : {};
     style();
-    var box = document.createElement('div'), row = '', i;
-    for (i = 0; i <= 10; i++) row += '<button type="button" data-n="' + i + '" aria-pressed="false" aria-label="' + i + ' out of 10"><b><span>' + i + '</span></b></button>';
-    box.className = 'sv sv-f';
+    var box = document.createElement('div'), row = '', i, plain = !!o.plain;
+    for (i = plain ? 1 : 0; i <= 10; i++) row += '<button type="button" data-n="' + i + '" aria-pressed="false" aria-label="' + i + ' out of 10"><b><span>' + i + '</span></b></button>';
+    box.className = 'sv sv-f' + (plain ? ' sv-p' : '');
     box.innerHTML = '<p class="sv-who" hidden></p><div class="sv-in">' + (o.worth ? '<p class="sv-q">' + esc(o.worth) + '</p>' : '') +
-      '<div class="sv-row" role="group" aria-label="From 0, nothing, to 10, a great deal">' + row + '</div><p class="sv-ends" aria-hidden="true"><span>nothing</span><span>a great deal</span></p>' +
+      '<div class="sv-row" role="group" aria-label="' + (plain ? 'From 1 to 10' : 'From 0, nothing, to 10, a great deal') + '">' + row + '</div>' + (plain ? '' : '<p class="sv-ends" aria-hidden="true"><span>nothing</span><span>a great deal</span></p>') +
       '<label class="sv-lb"><span></span><textarea rows="2" maxlength="600"></textarea></label><label class="sv-lb sv-nm" hidden><span>Your name here</span><input maxlength="32" autocomplete="username" spellcheck="false" autocapitalize="off"></label>' +
-      '<button type="button" class="sv-go"><span></span></button><p class="sv-as"></p></div><p class="sv-say" role="status"></p>' +
+      '<button type="button" class="sv-go"><span></span></button>' + (plain ? '<button type="button" class="sv-lk sv-bk" data-do="back" hidden>Take it back</button>' : '') + '<p class="sv-as"></p></div><p class="sv-say" role="status"></p>' +
       '<div class="sv-out" tabindex="-1" hidden><ul class="sv-all"></ul><p class="sv-ty"></p><p class="sv-un"><button type="button" class="sv-lk" data-do="change"></button><button type="button" class="sv-lk" data-do="back">Take it back</button></p></div><p class="sv-key" hidden></p>';
     el.appendChild(box);
-    var ta = box.querySelector('textarea'), F = el.__sf = { box: box, el: el, o: o, pick: null, edit: false, near: false, msg: '', bs: Array.prototype.slice.call(box.querySelectorAll('.sv-row button')), ta: ta, name: box.querySelector('.sv-nm input'), done: null };
+    var ta = box.querySelector('textarea'), F = el.__sf = { box: box, el: el, o: o, plain: plain, pick: null, edit: false, near: false, msg: '', bs: Array.prototype.slice.call(box.querySelectorAll('.sv-row button')), ta: ta, name: box.querySelector('.sv-nm input'), done: null };
     if (o.hint) ta.placeholder = o.hint;
     F.done = draft(ta, 'value:' + fam());
     if (window.dictate) window.dictate(ta);
     function near() { begin(F); paint(); }
     F.bs.forEach(function (b, k) {
-      b.addEventListener('click', function () { if (S.busy) return; F.pick = k; F.msg = ''; S.msg = ''; S.bad = false; near(); paint(); });
+      b.addEventListener('click', function () { if (S.busy) return; F.pick = +b.dataset.n; F.msg = ''; S.msg = ''; S.bad = false; near(); paint(); });
       b.addEventListener('keydown', function (e) {
-        var to = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? k + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? k - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? 10 : -1;
-        if (to < 0 || to > 10) return;
+        var to = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? k + 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? k - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? F.bs.length - 1 : -1;
+        if (to < 0 || to >= F.bs.length) return;
         e.preventDefault(); F.bs[to].focus();
       });
     });
@@ -478,7 +490,7 @@
       if (S.busy) return;
       var words = ta.value.trim().replace(/\n{3,}/g, '\n\n'), name = clean(F.name.value);
       S.msg = ''; S.bad = false; F.msg = '';
-      if (F.pick === null) { F.msg = 'Give it a number as well, from 0 to 10.'; near(); paint(); return F.bs[5].focus({ preventScroll: true }); }
+      if (F.pick === null) { F.msg = plain ? 'Tap a number as well, from 1 to 10.' : 'Give it a number as well, from 0 to 10.'; near(); paint(); return F.bs[5].focus({ preventScroll: true }); }
       if (nameless() && !name) { F.msg = 'Give a name for it to go under.'; near(); paint(); return F.name.focus(); }
       ta.blur(); F.name.blur();
       give(F.pick, name, words, at).then(function (r) {
@@ -514,15 +526,16 @@
   function paintForm(F) {
     var q = function (c) { return F.box.querySelector(c); }, n = mine(), who = me(), given = n !== null && !F.edit, c = owed() ? S.came : null, others = Object.keys(S.people || {}).filter(function (k) { return k !== who; }).length;
     F.box.classList.toggle('busy', S.busy);
-    var from = q('.sv-who'), says = c && F.o.who !== false ? '<b>' + esc(c.who) + '</b> passed you this' + (c.why ? ': “' + esc(c.why.length > 280 ? c.why.slice(0, 270).replace(/\s+\S*$/, '') + '…' : c.why) + '”' : '.') : '';
+    var from = q('.sv-who'), says = c && !F.plain && F.o.who !== false ? '<b>' + esc(c.who) + '</b> passed you this' + (c.why ? ': “' + esc(c.why.length > 280 ? c.why.slice(0, 270).replace(/\s+\S*$/, '') + '…' : c.why) + '”' : '.') : '';
     from.hidden = !says; fill(from, says);
     q('.sv-in').hidden = given; q('.sv-out').hidden = !given;
-    F.bs.forEach(function (b, k) { b.setAttribute('aria-pressed', String(k === F.pick)); });
-    fill(q('.sv-lb>span'), esc(F.o.ask || 'Add a line, if you like'));
+    F.bs.forEach(function (b) { b.setAttribute('aria-pressed', String(+b.dataset.n === F.pick)); });
+    fill(q('.sv-lb>span'), esc(F.o.ask || (F.plain ? 'A comment, if you like' : 'Add a line, if you like')));
     q('.sv-nm').hidden = !(F.near && nameless());
-    fill(q('.sv-go'), '<span>' + esc(F.o.go || 'Say it') + '</span>');
-    fill(q('.sv-in>.sv-as'), goes(F, c ? ', and to <b>' + esc(c.who) + '</b> as your thanks' : '', local() ? '' : 'Then you’ll see everybody’s, and you can change yours at any time.'));
-    var say = q('.sv-say'), t = F.msg || S.msg || (given && !others && !local() && S.people ? 'You’re the first here. Whoever comes after you sees yours once they’ve said theirs.' : given && local() ? 'This is a private copy, so it hasn’t gone anywhere.' : '');
+    fill(q('.sv-go'), '<span>' + esc(F.o.go || (F.plain ? 'Send' : 'Say it')) + '</span>');
+    if (F.plain) { q('.sv-bk').hidden = !F.edit; fill(q('.sv-in>.sv-as'), goesPlain(F, c ? ', and to <b>' + esc(c.who) + '</b>, who sent you this' : '')); }
+    else fill(q('.sv-in>.sv-as'), goes(F, c ? ', and to <b>' + esc(c.who) + '</b> as your thanks' : '', local() ? '' : 'Then you’ll see everybody’s, and you can change yours at any time.'));
+    var say = q('.sv-say'), t = F.msg || S.msg || (given && !others && !local() && S.people ? F.plain ? 'You’re the first.' : 'You’re the first here. Whoever comes after you sees yours once they’ve said theirs.' : given && local() ? 'This is a private copy, so it hasn’t gone anywhere.' : '');
     say.className = 'sv-say' + (S.bad || F.msg ? ' bad' : ''); if (say.textContent !== t) say.textContent = t;
     if (given) {
       fill(q('.sv-all'), everybody());
@@ -530,8 +543,8 @@
         : S.thanks === 'sent' ? '<b>' + esc(c.who) + '</b> has your thanks, ' + link + 'under what they shared</a>.'
         : S.thanks === 'there' ? 'You’ve answered what <b>' + esc(c.who) + '</b> shared already, ' + link + 'on the String</a>, so that stands as your thanks.'
         : (S.thanks === 'missed' ? 'Your thanks didn’t reach <b>' + esc(c.who) + '</b>. ' : '') + '<button type="button" class="sv-lk" data-do="thanks">' + (S.thanks === 'missed' ? 'Try again' : 'Send ' + esc(c.who) + ' your thanks') + '</button>';
-      fill(q('.sv-ty'), ty); q('.sv-ty').hidden = !ty;
-      q('[data-do="change"]').textContent = S.line ? 'Change it' : 'Add a line to it';
+      fill(q('.sv-ty'), ty); q('.sv-ty').hidden = !ty || F.plain;
+      q('[data-do="change"]').textContent = S.line || F.plain ? 'Change it' : 'Add a line to it'; q('.sv-un [data-do="back"]').hidden = F.plain;
     }
     var k = q('.sv-key'); k.hidden = !S.key;
     if (S.key) fill(k, 'You’re on the beach as <b>' + esc(S.key.name) + '</b>, and the key made for it is <code>' + esc(S.key.key) + '</code>. This device keeps it. Write it down to change your words from another.');
