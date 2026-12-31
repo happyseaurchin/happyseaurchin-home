@@ -30,4 +30,4 @@ The served page: 195,731 bytes, sha256 `b5dbe7cdc61d…`. Its last links name Th
 
 Its last links name `/semantic-distance` as well (30 December 2026, lane context-maths.1), where a hole is the short side of a box, and has a width.
 
-And `/reflexive-index` (the same day and lane).
+And `/did-you-see-it-coming` (the same day and lane, and `/reflexive-index` until the 31st).

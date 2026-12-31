@@ -297,7 +297,7 @@ The first two rows are proved. The other two are pictures. You set out with a lo
 
 There’s one thing against expecting much. In the lane that tried it on 120 talks, the shape of a talk said nothing about whether it went well, and reading it whole was right 90 times in 100 ([What holds a room together](https://happyseaurchin.com/read/what-holds-a-room-together)). So this is for choosing the next line. It isn’t for judging the talk.
 
-### A reflexive index
+### Did you see it coming?
 
 Being in a conversation takes more than following it. You have to have some idea what your own words are going to do. [The mind’s eye](https://happyseaurchin.com/read/the-minds-eye) has four readings and seven experiments for whether an AI can see what it’s about to do itself. In a talk, there’s a plainer thing to measure: whether you can see what you’re about to do to somebody else.
 
@@ -309,11 +309,11 @@ R=\frac{I(f;N\mid p)}{I(y;N\mid p)}=\frac{\text{how much of their answer you saw
 
 Both parts are in bits, from one reader who reads everything. **R is the share of your effect on somebody that you saw coming.** If all that your guess knows about their answer comes by way of what you said, then it can’t be more than one. That’s the data processing inequality. If it does come out above one, you knew something about them that the talk doesn’t show.
 
-- Somebody whose words change nothing has nothing underneath the line, and no index. It isn’t nought.
+- Somebody whose words change nothing has nothing underneath the line, and no number. It isn’t nought.
 - Somebody who sets everybody off and is surprised every time is near nought.
 - A good listener is near one.
 
-It’s been tried since, on single words and on phone calls, and it has a page of its own: [The reflexive index](https://happyseaurchin.com/read/reflexive-index). Nobody’s been measured in a talk that they were in. David would like to know if it could show how children come to take part in talk, how adults do, and what happens when somebody can’t any more. That’s a long way off. It would need consent, an ethics committee and people who work with them, and it could never be a diagnosis: a low number might be the stranger opposite.
+It’s been tried since, on single words and on phone calls, and it has a page of its own: [Did you see it coming?](https://happyseaurchin.com/read/did-you-see-it-coming) Nobody’s been measured in a talk that they were in. Whether it could show how children come to take part in talk, how adults do, and what happens when somebody can’t any more, is a long way off. It would need consent, an ethics committee and people who work with them, and it could never be a diagnosis: a low number might be the stranger opposite.
 
 ## 11. The marks
 
@@ -368,7 +368,7 @@ Each has a result that would sink the claim it’s about. They were written on 3
 5. **The middle.** Sixty people, forty pairs. How much have these two got to do with each other, from 0 to 10? Then the middle’s said, and they’re asked again. *Expected:* the more bits it saves a good reader, the more the marks go up, at a correlation of 0.4 or better, and a middle that anybody could have guessed moves nothing. *Sunk if* the correlation’s near nought.
 6. **Small steps.** Read people a chain like the horse’s, and ask at each step if it follows, and at the end if they saw that coming. *Expected:* at least eight in ten say yes to every step, and fewer than two in ten say yes at the end. *Sunk if* people balk at the steps.
 7. **Two people.** Thirty pairs do the same forty threes, apart, and then talk for ten minutes. *Expected:* the more threes they sort differently, the more often one of them has to say “what do you mean?”. *Sunk if* there’s nothing in it.
-8. **The reflexive index.** Forty people in the Convo, with their guesses sealed before they speak. *Expected:* a person’s number from the first half of a talk goes with their number from the second, at 0.5 or better, and it’s higher with a friend than with a stranger. *Sunk if* it doesn’t repeat, since then it isn’t about the person.
+8. **Seeing it coming.** Forty people in the Convo, with their guesses sealed before they speak. *Expected:* a person’s number from the first half of a talk goes with their number from the second, at 0.5 or better, and it’s higher with a friend than with a stranger. *Sunk if* it doesn’t repeat, since then it isn’t about the person.
 
 The third is the one that matters most. If two do as well as four, then there’s no need for a seed.
 
@@ -403,5 +403,5 @@ What hasn’t turned up, in an afternoon’s looking, is Theorem 1, the three am
 
 - The page: [Semantic distance](https://happyseaurchin.com/semantic-distance). The same in three smaller pieces: [What a digit is worth](https://happyseaurchin.com/what-a-digit-is-worth), [The semantic bit](https://happyseaurchin.com/semantic-bit) and [The fractal seed](https://happyseaurchin.com/fractal-seed).
 - What it was made for: [Twists, windings and holes](https://happyseaurchin.com/twists-windings-holes), [The Convo](https://happyseaurchin.com/convo-app), [The decision block](https://happyseaurchin.com/decision-block) and [Verso](https://happyseaurchin.com/verso).
-- What came of its tenth section: [The reflexive index](https://happyseaurchin.com/reflexive-index).
+- What came of its tenth section: [Did you see it coming?](https://happyseaurchin.com/did-you-see-it-coming)
 - Every list, every sum and the programs: [the working](https://happyseaurchin.com/semantic-distance/working.txt).
