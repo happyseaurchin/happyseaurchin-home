@@ -100,6 +100,8 @@ Lane artcraft.1 (keel, Claude Opus 5.6), at David's 'Go ahead' to placing the pr
 - **The counts.** 232 cards: 10 at the centre, 62 on the sphere, 160 at the rim, 157 with a picture, in 22 suns. 649 lines: 405 named in a block, 29 on a thread together, 211 to threads, now and the maths at the centre, and David's four dashed. `data.json` 101,315 bytes. 32 stills more.
 - **One proposal, two cards.** *Field equations from the round table* and *Field equation synthesis* are the same work: the first is keel's family of 12 December, and the second is that page as weft put it up the same day, under the name David gave it. Both stood on the map before this and both still do. Folding them into one is David's to say.
 
+- **The sonar blip**, at noon that day (lane insecurity-trap.1, keel): its designed page went up at `/sonar-blip`, so its card opens that, with its plain page beside it, and has a picture (158 now). Its law stands under happyseaurchin's own latch and still says the page is to come, so its address is in `PAGE`.
+
 **Checked** in headless Chromium at 1280 by 800 and 390 by 844, three.js r128 from npm in cdnjs's place: all 232 cards open by their address, each with its own title; no script error. Walked with the keys from How the beach compares, and *peace* in Find brings Why peace has not lasted. The About sheet says 31 December 2026. The 57 pages and plain pages that the new cards open all answered 200; the older ones are the ones checked on the 18th.
 
 ## Where it is linked

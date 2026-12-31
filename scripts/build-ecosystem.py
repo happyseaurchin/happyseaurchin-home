@@ -198,6 +198,8 @@ PAGE = {'tango': H + 'proposal/tango',   # a page its law names that the site do
         # a crafted page the site serves that its law doesn't name yet (18 December 2026): its law's 6 still names the
         # plain page, which the card then keeps beside it
         'room-to-century': H + 'room-to-century',
+        # its law stands under happyseaurchin's own latch and still says the page is to come (31 December 2026)
+        'sonar-blip': H + 'sonar-blip',
         # families that name no kind, so /proposal says 'Not a proposal' of them (31 December 2026): a page of its own, or the walk,
         # which draws a family that's kept on the clock
         'availability': H + 'availability', 'onen-rpg': H + 'walk/onen-rpg', 'now': H + 'walk/now', 'genus-one': H + 'walk/genus-one',

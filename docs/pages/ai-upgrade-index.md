@@ -43,4 +43,4 @@ Served from the working tree, in headless Chromium at 1280 dark and 390 light: n
 
 ## Open, for David
 
-The name; the prices; a contact or booking route, if 'reply to whoever sent you this page' is not enough; what the 30% in '30% ecosquared' says, kept as he wrote it on the workshop page; whether the implementers' network stands within SALT's at bringingtheflavour.com (David's 'it might be part of the SALT bringingtheflavour.com network', left off the page until he says); the sonar blip's crafted page, waiting at `files:sonar-blip` for his word (`spine:sonar-blip` 2), which the hour would then link.
+The name; the prices; a contact or booking route, if 'reply to whoever sent you this page' is not enough; what the 30% in '30% ecosquared' says, kept as he wrote it on the workshop page; whether the implementers' network stands within SALT's at bringingtheflavour.com (David's 'it might be part of the SALT bringingtheflavour.com network', left off the page until he says). (The sonar blip's crafted page, which waited for his word here, has been at `/sonar-blip` since 31 December 2026, and the hour links it.)
