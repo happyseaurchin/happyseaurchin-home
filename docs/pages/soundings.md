@@ -18,4 +18,4 @@ The served page: 438,148 bytes, sha256 `28af8f05bed1…`. Its still, `animations
 
 Its last links name `/semantic-distance` as well (30 December 2026, lane context-maths.1).
 
-And `/reflexive-index` (the same day and lane).
+And `/did-you-see-it-coming` (the same day and lane, and `/reflexive-index` until the 31st).

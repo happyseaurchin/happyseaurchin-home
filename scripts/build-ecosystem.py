@@ -94,6 +94,7 @@ NEW = {
  'make-plug-play': ('Make. Plug. Play.', 'coil-fotronic', 'K'),
  'make-ticket-flow': ('Make. Ticket. Flow.', 'shore', 'T'),
  'make-your-shell': ('Make your shell', 'first-contact', 'K'),
+ 'how-the-beach-compares': ('How the beach compares', 'garden', 'K'),   # placed by hand on 31 December 2026 (artcraft.1)
  'market-gaps': ('Market gaps', 'garden', 'K'),
  'meet-scan-talk': ('Meet. Scan. Talk.', 'power-with', 'K'),
  'messes': ('Messes', 'verso-convo', 'K'),

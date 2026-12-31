@@ -4,4 +4,4 @@ verso's schematic's crafted page (9 Nov 2026, lane verso.2), at `/verso-schemati
 
 **Its foot names `/semantic-distance`** (30 December 2026, lane context-maths.1), the seed that Verso would be looking at.
 
-**And `/reflexive-index`** (the same day and lane), two questions that Verso could ask itself before it speaks.
+**And `/did-you-see-it-coming`** (the same day and lane, and `/reflexive-index` until the 31st), two questions that Verso could ask itself before it speaks.

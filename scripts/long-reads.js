@@ -41,7 +41,8 @@ const FAMILIES = {
   'semantic-bit': ['The semantic bit', '/semantic-bit'],
   'fractal-seed': ['The fractal seed', '/fractal-seed'],
   'semantic-distance': ['Semantic distance', '/semantic-distance'],
-  'reflexive-index': ['The reflexive index', '/reflexive-index'],
+  'did-you-see-it-coming': ['Did you see it coming?', '/did-you-see-it-coming'],
+  'how-the-beach-compares': ['How the beach compares', '/how-the-beach-compares'],
 };
 
 /* each wears its proposal's own colours and type: page, ink, soft ink, rule, link, accent, card; day, then night */
@@ -92,19 +93,23 @@ const LOOKS = {
     day: ['#fffaf1', '#0f2625', '#4b5d59', '#e2dac8', '#0b6962', '#c4380f', '#ffffff'], night: ['#0d1b1d', '#f8efdf', '#c0cdc8', '#2c4345', '#7fd8cb', '#ff9b6e', '#16292b'] },
   'semantic-distance': { fonts: 'IBM+Plex+Mono:wght@400;500&family=STIX+Two+Math&family=STIX+Two+Text:ital,wght@0,400..700;1,400..700', head: 'STIX Two Text', body: 'STIX Two Text', weight: 700, size: 19, h1: .96,
     day: ['#f4f9f1', '#101d17', '#42554a', '#c9dcc8', '#17509e', '#b3192b', '#fdfffb'], night: ['#101a15', '#ecf4ea', '#adc0b3', '#2b4436', '#9cc3ff', '#ff938d', '#182820'] },
-  'reflexive-index': { fonts: 'Caprasimo&family=Hanken+Grotesk:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:wght@400;500&family=STIX+Two+Math', head: 'Caprasimo', body: 'Hanken Grotesk', weight: 400, size: 18, h1: .92,
+  'did-you-see-it-coming': { fonts: 'Caprasimo&family=Hanken+Grotesk:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:wght@400;500&family=STIX+Two+Math', head: 'Caprasimo', body: 'Hanken Grotesk', weight: 400, size: 18, h1: .92,
     day: ['#f7faf1', '#10241a', '#3f5a4c', '#c9d9c8', '#0b5f3f', '#b0241c', '#ffffff'], night: ['#0c1e16', '#eef6ec', '#a9cbb9', '#24483a', '#83dca6', '#ffc928', '#13291f'] },
   'whose-is-it-to-settle': { fonts: 'Figtree:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:wght@400;500&family=Shrikhand', head: 'Shrikhand', body: 'Figtree', weight: 400, size: 17.5, h1: .84,
     day: ['#ffffff', '#2a0d1b', '#6a4657', '#ecd0db', '#b30f51', '#c98a00', '#fdeef4'], night: ['#210d17', '#f9eaf0', '#d3b4c1', '#54303f', '#ff8db6', '#ffc31f', '#30141f'] },
+  'how-the-beach-compares': { fonts: 'IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..900', head: 'Schibsted Grotesk', body: 'Schibsted Grotesk', weight: 800, size: 17.5, h1: .94,
+    day: ['#ffffff', '#0d0f0e', '#4d5551', '#d5dbd8', '#00754a', '#00915c', '#eef8f3'], night: ['#04140d', '#f2f5f3', '#a9b5ae', '#24463a', '#4fdba6', '#ffe14d', '#0b2a1e'] },
 };
 
 /* newest first by its own date, which the page sorts by. figs: one number for each drawing, its least width in pixels before it scrolls sideways on a phone; 0 where
    its lettering is large enough to shrink with the screen */
 const LONG = [
-  { slug: 'reflexive-index', for: ['reflexive-index'], look: 'reflexive-index', figs: [],
+  { slug: 'how-the-beach-compares', for: ['how-the-beach-compares'], look: 'how-the-beach-compares', figs: [],
+    say: 'The beach beside ChatGPT, Letta, Roblox, Loomio, Nakama and the rest, with the numbers: who has what, how many parts each one’s made of, how far a game grows, five tests of whether it’s any better, what went wrong in the counting, and three things that would settle it.' },
+  { slug: 'did-you-see-it-coming', for: ['did-you-see-it-coming'], look: 'did-you-see-it-coming', figs: [],
     say: 'How much of what you set off in somebody did you see coming? A sum for it with its proofs, tried on sixty words, forty phone calls, 32 people and two AIs, with every guess sealed beforehand; what went wrong; and eight tests that could sink it.' },
   { slug: 'semantic-distance', for: ['semantic-distance'], look: 'semantic-distance', figs: [0, 0],
-    say: 'How far apart are two meanings? From Claude Shannon’s bit, by way of the semantic bit, to the fractal seed: nine theorems with their proofs, a million and a half choices that people made, how small steps take you from a horse to a clock, a reflexive index, and eight tests that could sink it.' },
+    say: 'How far apart are two meanings? From Claude Shannon’s bit, by way of the semantic bit, to the fractal seed: nine theorems with their proofs, a million and a half choices that people made, how small steps take you from a horse to a clock, how much of your own effect you see coming, and eight tests that could sink it.' },
   { slug: 'fractal-seed', for: ['fractal-seed'], look: 'fractal-seed', figs: [], still: '/animations/the-fractal-seed.jpg',
     say: 'One fork, and another fork under one side of it. A third thing settles what two others have in common, and what you didn’t pick says what you decided: how it was tried on two small AIs, with every table, what went backwards, and why it takes four.' },
   { slug: 'semantic-bit', for: ['semantic-bit'], look: 'semantic-bit', figs: [],

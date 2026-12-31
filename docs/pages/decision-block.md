@@ -4,4 +4,4 @@ the Decision Block proposal (23 Nov 2026), at `/decision-block`, its snazzy view
 
 **Its foot names `/semantic-distance`** (30 December 2026, lane context-maths.1), at David’s word that the measure be connected to the decision block: a rung is a seed, what stands over it, the option taken and the one that wasn’t.
 
-**And `/reflexive-index`** (the same day and lane): whether walking the block raises an AI's index is its seventh test.
+**And `/did-you-see-it-coming`** (the same day and lane, and `/reflexive-index` until the 31st): whether walking the block raises an AI's number is its seventh test.
