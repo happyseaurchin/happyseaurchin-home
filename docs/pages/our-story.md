@@ -25,4 +25,6 @@ The Y is `html.ours`, with `html.asking` while there's no answer. The device kee
 
 **Checked** in headless Chromium, served as Vercel serves the site and reading the live beach: `scripts/check-two-layers.mjs` 2 of 2 and no write reaching the beach; `scripts/check-words.mjs`, 1,104 words hidden and 1,729 shown; 320, 390 and 1280 wide, light and dark, motion on and off, no script error and nothing sideways; both strips opened and shut from either half; the Y gone, kept, and both of them after a reload; and an answer sent to a stand-in for the beach, which arrived at its own address. `proposal_form.py live our-story`: well formed. Not checked by keel on a real phone or in Safari.
 
-The served page: 302,756 bytes, sha256 `c7d96191…7354e1`.
+Since 31 December 2026 a line under *A story* leads to `/eighty-one-peacemakers`, eighty-one more out of the novel (lane insecurity-trap.1, keel).
+
+The served page: 303,005 bytes, sha256 `66526604…9af75db`.

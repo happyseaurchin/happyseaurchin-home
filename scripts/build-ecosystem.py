@@ -174,6 +174,7 @@ NEW = {
  'what-sharing-saves': ('What sharing saves', 'garden', 'K'),
  'whose-is-it-to-settle': ('Whose is it to settle?', 'xq', 'K'),
  'why-peace-has-not-lasted': ('Why peace has not lasted', 'power-with', 'K'),
+ 'eighty-one-peacemakers': ('Eighty-one peacemakers', 'power-with', 'K'),
  # kept off every list until David said, and put on this one at his 'Yes' later that morning. Each keeps its noindex
  'company': ('Company', 'small-products', 'K'),
  'father-christmas': ('Father Christmas, please stop here', 'game-ecology', 'K'),
@@ -207,7 +208,7 @@ PAGE = {'tango': H + 'proposal/tango',   # a page its law names that the site do
 # /proposal/<name> draws the form's own kinds (proposal, project, inquiry, complete, set aside), and any other kind only once it's on a
 # list anybody can read (proposal.html, notOne). These are another kind and on none, so their cards offer no plain page. When one is
 # listed, take it out of here
-UNDRAWN = {'breaking-bread', 'clerk-trial', 'company', 'father-christmas', 'glass', 'life-work', 'make-ticket-flow',
+UNDRAWN = {'breaking-bread', 'clerk-trial', 'company', 'eighty-one-peacemakers', 'father-christmas', 'glass', 'life-work', 'make-ticket-flow',
            'systemic-fulcrum', 'systemic-kernel', 'trifecta', 'why', 'why-2'}
 HUBS = {'threads', 'now'}        # named by so many that their lines show only when chosen
 PLACEHOLDER = dict(id='spine-mirror-tree', t='Spine, mirror, tree', g='verso-convo', r='T', fam='', ph='not yet a proposal',
