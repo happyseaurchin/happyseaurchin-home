@@ -27,6 +27,9 @@
  * the test, where it has none of its own): whoever speaks is named, ideas show at once and what others will do only once this
  * reader has said, one idea taken up, one left, and one line taken back. On /trifecta it's what the two cuts open.
  * And A LINE OF FOUR people, each opening what the one before had sent, read back whole from its far end.
+ * And THE PLAIN FORM (data-plain; 31 December 2026, David: 'just nice and clear, 1 to 10, and then comment. That's it. And just
+ * share. That's it'): ten squares, a comment and one button; then a comment and one button; nothing else to press and nowhere to
+ * go; what each says and where; who sent the reader here said in the line under the button; changed, and taken back.
  * And THE CUTS NOBODY WROTE: laid by themselves from a family's own words on the beach, on a page that has none and on the plain
  * page of any proposal in parts.
  *
@@ -134,11 +137,16 @@ for (const path of pages) for (const view of VIEWS.filter((v) => !ONLY || v.name
     if (first.open) probs.push(n + ' is open when the page comes');
     await at(page, cut, 240); await (await cut.$('.cut-q')).click(); await page.waitForTimeout(2300);
     if (!(await isOpen(cut))) { probs.push(n + ' did not part at a tap'); continue; }
+    const plain = await cut.evaluate((c) => c.hasAttribute('data-plain'));
+    if (plain) { /* the asking and nothing more */
+      const more = await cut.$$eval('.cut-in :is(button, a)', (l) => l.filter((e) => e.getClientRects().length > 0 && !e.closest('.sv-row, .dictate')).map((e) => e.innerText.trim())); if (more.join() !== (kind === 'value' ? 'Send' : 'Share')) probs.push(n + ' has more to press than it should: ' + more.join(', '));
+      if (kind === 'share' && (await cut.$eval('.svp textarea', (e) => e.value))) probs.push(n + ' puts words in the reader’s box');
+    }
     if (kind === 'value') {
-      if ((await cut.$$('.sv-row button')).length !== 11) probs.push(n + ' has no row from 0 to 10'); if (!(await cut.$('.sv-f textarea'))) probs.push(n + ' has no box for a line');
+      if ((await cut.$$('.sv-row button')).length !== (plain ? 10 : 11)) probs.push(n + ' has no row from ' + (plain ? 1 : 0) + ' to 10'); if (!(await cut.$('.sv-f textarea'))) probs.push(n + ' has no box for a line');
       if (await cut.$('.cut-share, .svp, a[href*="/string?add="]')) probs.push(n + ' offers to share, and only the second cut does');
     }
-    if (kind === 'share') { const box = await cut.$('.svp textarea'); if (!box || (await box.inputValue()).trim().length < 8) probs.push(n + ' has no line ready to send'); if (!(await cut.$('.svp [data-do="pass"]'))) probs.push(n + ' has no button to share it with'); }
+    if (kind === 'share') { const box = await cut.$('.svp textarea'); if (!box || (!plain && (await box.inputValue()).trim().length < 8)) probs.push(n + ' has no line ready to send'); if (!(await cut.$('.svp [data-do="pass"]'))) probs.push(n + ' has no button to share it with'); }
     const words = []; for (const b of await cut.$$('.cut-in button')) if (await b.evaluate((e) => (/^(yes|questioning|unfounded|too far|not yet|go|change)$/i.test(e.innerText.trim()) || e.hasAttribute('aria-pressed')) && e.getClientRects().length > 0 && !e.closest('.sv'))) words.push(b);
     if (words.length < 2 && await cut.$('.cut-in :is(.card,.decide,[data-decide])')) probs.push(n + ' holds no question to answer');
     /* one box to a cut: the asking's (function:proposal 2.1). The pages cut before 29 December's evening have a card of their own that takes a line too */
@@ -147,8 +155,8 @@ for (const path of pages) for (const view of VIEWS.filter((v) => !ONLY || v.name
     if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) probs.push(n + ' pushes the page sideways');
     if (SHOTS) { await at(page, cut, 60); await page.screenshot({ path: join(SHOTS, path.replace(/\W/g, '') + '-' + view.name + '-' + (i + 1) + '.png') }); }
     /* clear of the corner's buttons and the bar above, or the browser moves the page itself to reach it */
-    const shut = await cut.$('.cut-shut'); await shut.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(900);
-    const y0 = await cut.evaluate((c) => c.getBoundingClientRect().bottom); await shut.click(); await page.waitForTimeout(700); const y1 = await cut.evaluate((c) => c.getBoundingClientRect().bottom);
+    const shut = await cut.$(plain ? '.cut-q' : '.cut-shut'), edge = plain ? 'top' : 'bottom'; await shut.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(900);
+    const y0 = await cut.evaluate((c, k) => c.getBoundingClientRect()[k], edge); await shut.click(); await page.waitForTimeout(700); const y1 = await cut.evaluate((c, k) => c.getBoundingClientRect()[k], edge);
     if (await isOpen(cut)) probs.push(n + ' did not close'); else if (Math.abs(y1 - y0) > 3) probs.push(n + ' closed and moved the page ' + Math.round(y1 - y0) + 'px');
     await cut.evaluate((c) => c.querySelector('summary').focus()); await page.keyboard.press('Enter'); await page.waitForTimeout(900); const k = await isOpen(cut); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
     if (!k || await isOpen(cut)) probs.push(n + ' does not open and shut from the keyboard');
@@ -183,8 +191,9 @@ if (pages.length && !ONLY) {
   }
 }
 
-/* the two cuts, on the first of these pages that has them */
-if (!ONLY) for (const path of pages.filter((p) => { const t = readFileSync(file(p), 'utf8'); return /data-cut="value"/.test(t) && /data-cut="share"/.test(t); }).slice(0, named.length ? undefined : 1)) {
+/* the two cuts, on the first of these pages that has them, and the plain ones wherever they are */
+const PLAIN = (p) => /data-cut="value"[^>]*\sdata-plain/.test(readFileSync(file(p), 'utf8'));
+if (!ONLY) for (const path of pages.filter((p) => { const t = readFileSync(file(p), 'utf8'); return !PLAIN(p) && /data-cut="value"/.test(t) && /data-cut="share"/.test(t); }).slice(0, named.length ? undefined : 1)) {
   const view = VIEWS[1], fam = famOf(path), said = (p) => p.evaluate(() => window.__said || []), sent = (p) => p.evaluate(() => window.__shared || []);
   const ON = { 'render:who': 'tester' }, NOBODY = { _: 'MIRROR — tester' }, shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: join(SHOTS, fam + '-' + name + '.png') }); };
   const cutOpen = async (page, kind) => { const cut = await page.$('section[data-cut="' + kind + '"]'); await at(page, cut, 240); await (await cut.$('.cut-q')).click(); await page.waitForTimeout(2600); const f = await cut.$(kind === 'value' ? '.sv-f' : '.svp'); await at(page, f, 90); return f; };
@@ -246,11 +255,39 @@ if (!ONLY) for (const path of pages.filter((p) => { const t = readFileSync(file(
       await (await f.$('[data-do="back"][data-w="will"]')).click(); await page.waitForTimeout(600); is((await said(page))[3], { at: W, text: 'WITHDRAWN' }, 'taken back', probs); }); }
   { const own = put({}, MINE, 'SHARE ' + LIVE + path + ' — For you'); await test('a share made before is found again, with who has answered it', ON, NOBODY, { strings: strings(path, { tester: own, bo: put({}, MINE, '🙏 — It got me through Monday') }), mine: own }, async (page, probs) => { const f = await cutOpen(page, 'share'), t = await f.innerText(); await shot(page, 'second-again'); if (!/“For you”/.test(t)) probs.push('it does not find it: ' + t.slice(0, 90)); if (!/bo\s+🙏\s+It got me through Monday/.test(t)) probs.push('it does not show who answered'); if (!decodeURIComponent(await f.$eval('[data-do="wa"]', (a) => a.href)).includes('?via=' + MINE)) probs.push('its link is another’s'); if ((await said(page)).length) probs.push('something was said'); }); }
 }
+/* THE PLAIN FORM: a number from 1 to 10, a comment and Send; then a comment and Share */
+if (!ONLY) for (const path of pages.filter(PLAIN)) {
+  const view = VIEWS[1], fam = famOf(path), ON = { 'render:who': 'tester' }, NOBODY = { _: 'MIRROR — tester' }, said = (p) => p.evaluate(() => window.__said || []), sent = (p) => p.evaluate(() => window.__shared || []), flat = async (f) => (await f.innerText()).replace(/\s+/g, ' ').trim();
+  const pull = async (page, kind) => { const cut = await page.$('section[data-cut="' + kind + '"]'); await at(page, cut, 240); await (await cut.$('.cut-q')).click(); await page.waitForTimeout(2600); const f = await cut.$(kind === 'value' ? '.sv-f' : '.svp'); await at(page, f, 90); return f; };
+  const test = async (what, store, own, o, f) => { const { ctx, page, errors } = await open(path, view, store, own, o), probs = []; await f(page, probs); if (errors.length) probs.push('errors: ' + errors.slice(0, 2).join(' | ')); say(!probs.length, path + ' · plain · ' + what, probs); await ctx.close(); };
+  const step = await (async () => { const { ctx, page } = await open(path, view); const a = await page.$eval('section[data-cut="value"]', (e) => e.getAttribute('data-step')); await ctx.close(); return a; })();
+  await test('a number and a comment, by somebody who was sent here', ON, NOBODY, { query: '?via=' + VIA, strings: strings(path) }, async (page, probs) => {
+    const f = await pull(page, 'value'); let t = await flat(f); if (/passed you this|\bbo\b/.test(t)) probs.push('it says more than it was asked to: ' + t.slice(0, 120)); if (!/and to ana, who sent you this/.test(t)) probs.push('it does not say that it goes to ana too: ' + t);
+    await (await f.$('.sv-go')).click(); await page.waitForTimeout(200); if ((await said(page)).length || !/Tap a number/.test(await flat(f))) probs.push('no number is asked for');
+    await (await f.$('[data-n="1"]')).click(); await (await f.$('[data-n="8"]')).click(); await (await f.$('textarea')).fill('It turned a corner'); await (await f.$('.sv-go')).click(); await page.waitForTimeout(900);
+    let s = await said(page); if (s.length !== 2 || s[0].field !== fam || s[0].at !== '9.8' || s[0].text !== '8 at ' + step + ' — It turned a corner' || s[1].field !== 'string' || s[1].at !== VIA || s[1].text !== '🙏 — It turned a corner') probs.push('said ' + JSON.stringify(s));
+    t = await flat(f); if (!/^tester 8 It turned a corner bo 9 ana 6 so far Change it$/.test(t) && !/^tester 8 It turned a corner ana 6 so far bo 9 Change it$/.test(t)) probs.push('then it shows: ' + t);
+    await (await f.$('[data-do="change"]')).click(); await page.waitForTimeout(150); if ((await (await f.$('textarea')).inputValue()) !== 'It turned a corner' || (await f.$eval('[data-n="8"]', (b) => b.getAttribute('aria-pressed'))) !== 'true') probs.push('changing it does not begin from what was said');
+    await (await f.$('.sv-bk')).click(); await page.waitForTimeout(900); s = await said(page); if (!s.some((x) => x.field === fam && x.at === '9.8' && x.text === 'WITHDRAWN')) probs.push('taking it back said ' + JSON.stringify(s.slice(-2)));
+  });
+  await test('a number alone, by a newcomer', {}, null, { strings: strings(path) }, async (page, probs) => {
+    const f = await pull(page, 'value'); if (await (await f.$('.sv-nm')).isVisible()) probs.push('it asks for a name before they’ve begun'); await (await f.$('[data-n="10"]')).click(); await page.waitForTimeout(300); if ((await (await f.$('.sv-nm input')).inputValue()) !== 'starling-1234') probs.push('no name was proposed');
+    await (await f.$('.sv-go')).click(); await page.waitForTimeout(900); const s = await said(page); if (s.length !== 1 || s[0].text !== '10 at ' + step || s[0].name !== 'starling-1234') probs.push('said ' + JSON.stringify(s)); if (!/made-for-you/.test(await flat(f))) probs.push('the key made was never shown');
+  });
+  await test('a comment and Share', ON, NOBODY, { strings: strings(path) }, async (page, probs) => {
+    const f = await pull(page, 'share'); await (await f.$('textarea')).fill('You asked me\n about this'); await (await f.$('[data-do="pass"]')).click(); await page.waitForTimeout(1200); const s = await said(page), g = await sent(page);
+    if (s.length !== 1 || s[0].field !== 'string' || !/^\d{10}\.\d{3}$/.test(s[0].at) || s[0].text !== 'SHARE ' + LIVE + path + ' — You asked me about this') probs.push('said ' + JSON.stringify(s)); if (g.length !== 1 || g[0].text !== 'You asked me about this' || g[0].url !== LIVE + path + '?via=' + (s[0] || {}).at) probs.push('the sheet was given ' + JSON.stringify(g));
+    if ((await flat(f)) !== 'Shared, under tester. “You asked me about this” Share it again Take it back') probs.push('then it shows: ' + (await flat(f))); await (await f.$('[data-do="back"]')).click(); await page.waitForTimeout(600); if (((await said(page))[1] || {}).text !== 'WITHDRAWN' || !(await (await f.$('textarea')).isVisible())) probs.push('taken back, it says ' + (await flat(f)));
+  });
+  await test('Share with no comment, where there’s no sheet', ON, NOBODY, { strings: strings(path), sheet: 'none' }, async (page, probs) => {
+    const f = await pull(page, 'share'); await (await f.$('[data-do="pass"]')).click(); await page.waitForTimeout(1300); const s = await said(page), c = await page.evaluate(() => window.__copied); if ((s[0] || {}).text !== 'SHARE ' + LIVE + path) probs.push('said ' + JSON.stringify(s)); if (c !== LIVE + path + '?via=' + (s[0] || {}).at) probs.push('copied ' + c); if (!/Copied\. Paste it to whoever you like\./.test(await flat(f))) probs.push('it says ' + (await flat(f)));
+  });
+}
 /* A LINE OF FOUR, one after another, each of them opening what the one before had sent: ivy begins it at the second cut; joe thanks
    her and passes it on; kit thanks nobody and uses Share in the corner, which opens the String's own box; and lou reads the whole
    line back from the second cut (29 December 2026; David: 'Are the shares linked? Can we trace who shares with who?') */
-if ((!ONLY || ONLY === 'line') && pages.length) {
-  const path = pages.find((p) => { const t = readFileSync(file(p), 'utf8'); return /data-cut="value"/.test(t) && /data-cut="share"/.test(t); }) || pages[0], view = VIEWS[1], S = {}, probs = [], errs = [];
+if ((!ONLY || ONLY === 'line') && pages.some((p) => !PLAIN(p))) {
+  const path = pages.find((p) => { const t = readFileSync(file(p), 'utf8'); return !PLAIN(p) && /data-cut="value"/.test(t) && /data-cut="share"/.test(t); }) || pages.find((p) => !PLAIN(p)), view = VIEWS[1], S = {}, probs = [], errs = [];
   const hears = (list) => list.forEach((s) => { if (s.field === 'string') put(S[s.name] = S[s.name] || {}, s.at, s.text); }), said = (p) => p.evaluate(() => window.__said || []);
   const as = async (who, query, f, to = path) => { const { ctx, page, errors } = await open(to, view, { 'render:who': who }, null, { query, strings: JSON.parse(JSON.stringify(S)), mine: S[who] || {} }); const out = await f(page); hears(await said(page)); errs.push(...errors); await ctx.close(); return out; };
   const cut = async (page, kind) => { const c = await page.$('section[data-cut="' + kind + '"]'); await at(page, c, 240); await (await c.$('.cut-q')).click(); await page.waitForTimeout(2600); return c.$(kind === 'value' ? '.sv-f' : '.svp'); };

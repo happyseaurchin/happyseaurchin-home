@@ -21,7 +21,12 @@
  *
  * NOBODY HAS TO LEAVE A LINE: the plain link goes without one, and says so. A private copy of a page only ever sends that.
  *
- * window.sitePassOn: panel(el, { line, ask, go, url, title, tail, done }). line is the words the box starts with, or a function
+ * THE PLAIN FORM (plain: true; a cut marked data-plain, cuts.js): a comment and Share, and that's all of it. David, 31 December
+ * 2026: 'just share. That's it. Comment, share.' The box starts empty and may stay so, since then the page goes by itself, 'SHARE
+ * <the page>' with no line. Then the phone's own sheet, or a copy where there is none. Once it has gone, a way to do it again and
+ * a way to take it back, and nothing else.
+ *
+ * window.sitePassOn: panel(el, { line, ask, go, url, title, tail, done, plain }). line is the words the box starts with, or a function
  * giving them; url the page's own address, where it isn't the one the site gives; tail what goes on after a '#'; done is
  * called once it has been passed on. paint() draws them again, where what line or tail give has changed. 'site:passed' fires
  * on window, { family, at }. Needs value.js. */
@@ -101,14 +106,14 @@
   }
   function link(F) { var u = page(F), t = F.o.tail ? F.o.tail() : ''; return u + (M.at ? (u.indexOf('?') < 0 ? '?' : '&') + 'via=' + M.at : '') + (t ? '#' + t : ''); }
   function start(F) { return String((typeof F.o.line === 'function' ? F.o.line() : F.o.line) || LINE); }
-  function typed(F) { return F.ta.value.replace(/\s+/g, ' ').trim() || start(F); }
-  function words(F) { return M.at ? M.line || start(F) : typed(F); }
-  function all(F) { return words(F) + '\n' + link(F); }
+  function typed(F) { return F.ta.value.replace(/\s+/g, ' ').trim() || (F.o.plain ? '' : start(F)); }
+  function words(F) { return M.at ? M.line || (F.o.plain ? '' : start(F)) : typed(F); }
+  function all(F) { return (words(F) ? words(F) + '\n' : '') + link(F); }
   function done(F) { if (F.o.done) F.o.done(); }
   /* the phone's own sheet: 'gone', 'stopped' where they thought better of it, or 'none' where it can't open */
   function sheet(F) {
     if (!CAN) return Promise.resolve('none');
-    try { return navigator.share({ title: F.o.title || document.title.split(' | ')[0], text: words(F), url: link(F) }).then(function () { return 'gone'; }, function (e) { return e && e.name === 'AbortError' ? 'stopped' : 'none'; }); }
+    try { return navigator.share({ title: F.o.title || document.title.split(' | ')[0], text: words(F) || undefined, url: link(F) }).then(function () { return 'gone'; }, function (e) { return e && e.name === 'AbortError' ? 'stopped' : 'none'; }); }
     catch (e) { return Promise.resolve('none'); }
   }
   function copied(t) {
@@ -133,7 +138,7 @@
            from hand to hand; somebody who came by nobody's, or by their own, begins one with the page */
         var c = r[1], on = c && K.low(c.who) !== K.low(as), what = on ? K.SITE + '/string/' + c.at : page(F);
         through = on ? c.hands || [c] : [];
-        return r[0] ? { at: r[0], text: 'SHARE ' + what + ' — ' + line } : { ok: false, error: 'the beach is busy just now' };
+        return r[0] ? { at: r[0], text: 'SHARE ' + what + (line ? ' — ' + line : '') } : { ok: false, error: 'the beach is busy just now' };
       });
     }, K.intro).then(function (r) {
       if (!r || !r.ok) { M.bad = true; M.msg = K.refused(r, 'Not shared'); return r; }
@@ -159,7 +164,7 @@
     if (el.__sp) return el.__sp;
     style();
     var box = document.createElement('div'), F;
-    box.className = 'sv sv-f svp';
+    box.className = 'sv sv-f svp' + (o && o.plain ? ' svp-p' : '');
     box.innerHTML = '<div class="sv-in"><label class="sv-lb"><span></span><textarea rows="2" maxlength="600"></textarea></label>' +
       '<label class="sv-lb sv-nm" hidden><span>Your name here</span><input maxlength="32" autocomplete="username" spellcheck="false" autocapitalize="off"></label>' +
       '<button type="button" class="sv-go" data-do="pass"><span></span></button><p class="sv-as"></p><p class="svp-plain"><button type="button" class="sv-lk" data-do="plain"></button></p></div>' +
@@ -172,12 +177,12 @@
     F = el.__sp = { box: box, el: el, o: o || {}, near: false, msg: '', bad: false, ta: box.querySelector('textarea'), name: box.querySelector('.sv-nm input') };
     /* what they'd begun to write, else the line it starts with */
     F.clear = K.draft(F.ta, 'pass:' + K.fam());
-    if (!F.ta.value.trim()) F.ta.value = start(F);
+    if (!F.ta.value.trim() && !F.o.plain) F.ta.value = start(F);
     if (window.dictate) window.dictate(F.ta);
     F.aim = function () { box.querySelector('[data-do="wa"]').href = 'https://wa.me/?text=' + encodeURIComponent(all(F)); };
     F.ta.addEventListener('input', F.aim);
     function tell(t, bad) { F.msg = t; F.bad = !!bad; paint(); }
-    function gone(how) { if (how === 'gone') { M.sent = true; tell('Sent.'); } return how; }
+    function gone(how) { if (how === 'gone') { M.sent = true; tell(F.o.plain ? '' : 'Sent.'); } return how; }
     function copy(ok, no) { return copied(all(F)).then(function (did) { if (did) M.sent = true; tell(did ? ok : no, !did); return did; }); }
     box.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-do]') : null, act = b && b.dataset.do, name;
@@ -192,7 +197,7 @@
           F.clear(); ALL.forEach(done); paint();
           box.querySelector('.sv-out').focus({ preventScroll: true });
           /* a phone may refuse its sheet by now, the tap being a second or two old: then the buttons are there to press */
-          return sheet(F).then(gone);
+          return sheet(F).then(gone).then(function (how) { if (how === 'none' && F.o.plain) copy('Copied. Paste it to whoever you like.', 'Send them this: ' + link(F)); });
         });
       }
       if (act === 'send') sheet(F).then(gone).then(function (how) { if (how === 'none') copy('Copied. Paste it to whoever you like.', 'It wouldn’t open. Try WhatsApp.'); });
@@ -202,7 +207,7 @@
         if (how === 'gone') done(F);
         if (how === 'none') copy('Copied, with your line. Paste it to whoever you like.', 'It couldn’t be copied. The page’s address is ' + link(F)).then(function (did) { if (did) done(F); });
       });
-      if (act === 'again') { M.at = ''; M.back = null; M.sent = false; F.ta.value = start(F); paint(); F.ta.focus({ preventScroll: true }); }
+      if (act === 'again') { M.at = ''; M.back = null; M.sent = false; F.ta.value = F.o.plain ? '' : start(F); paint(); F.ta.focus({ preventScroll: true }); }
       if (act === 'back') takeBack();
       if (act === 'not') { M.at = ''; M.line = ''; M.back = null; M.key = null; looked = ''; F.name.value = ''; F.near = false; K.forget(); K.begin(F); paint(); }
     });
@@ -232,18 +237,21 @@
       F.box.classList.toggle('busy', M.busy);
       q('.sv-in').hidden = out; q('.sv-out').hidden = q('.svp-more').hidden = !out; q('.svp-ways').hidden = !out && !own;
       if (K.nameless() && !F.near) K.begin(F);
-      K.fill(q('.sv-lb>span'), K.esc(F.o.ask || 'Your line to them'));
+      var bare = !!F.o.plain;
+      K.fill(q('.sv-lb>span'), K.esc(F.o.ask || (bare ? 'A comment to go with it, if you like' : 'Your line to them')));
       q('.sv-nm').hidden = !K.nameless();
-      K.fill(q('[data-do="pass"]'), '<span>' + K.esc(F.o.go || 'Share it') + '</span>');
+      K.fill(q('[data-do="pass"]'), '<span>' + K.esc(F.o.go || (bare ? 'Share' : 'Share it')) + '</span>');
       q('[data-do="pass"]').hidden = q('.svp-plain').hidden = own; q('[data-do="send"]').hidden = !CAN;
-      K.fill(q('.sv-in .sv-as'), K.goes(F, '', own ? 'The link goes to the page itself.' : 'Then you choose who to send it to.'));
+      if (bare) K.fill(q('.sv-in .sv-as'), own ? 'This is a private copy, so it won’t go on the beach.' : 'Anybody can read it' + (who && !K.button() ? ', under <b>' + K.esc(who) + '</b>' : '') + '. Then you choose who to send it to.' + (K.nameless() ? ' This device keeps the name, and a key to it.' : ''));
+      else K.fill(q('.sv-in .sv-as'), K.goes(F, '', own ? 'The link goes to the page itself.' : 'Then you choose who to send it to.'));
+      if (bare) { q('.svp-plain').hidden = q('[data-do="wa"]').hidden = q('.svp-had').hidden = q('.svp-back').hidden = q('[data-do="again"]').hidden = true; q('[data-do="copy"]').hidden = CAN; K.fill(q('[data-do="send"]'), '<span>' + (M.sent ? 'Share it again' : 'Send it') + '</span>'); }
       q('[data-do="plain"]').textContent = CAN ? 'Send it without leaving your line here' : 'Copy it without leaving your line here';
       if (out) {
-        K.fill(q('.svp-line'), '<b>It’s there, under ' + K.esc(who || 'your name') + '.</b> “' + K.esc(M.line || start(F)) + '”' + (M.sent ? '' : ' Now send it to them.'));
-        K.fill(q('.svp-had'), had()); q('.svp-had').hidden = !had();
+        K.fill(q('.svp-line'), '<b>' + (bare ? 'Shared' : 'It’s there') + ', under ' + K.esc(who || 'your name') + '.</b>' + (M.line || !bare ? ' “' + K.esc(M.line || start(F)) + '”' : '') + (M.sent ? '' : bare ? ' Now send it.' : ' Now send it to them.'));
+        K.fill(q('.svp-had'), had()); q('.svp-had').hidden = bare || !had();
         var n = (M.back || []).length, a = '<a href="' + K.SITE + '/string/' + M.at + '" target="_blank" rel="noopener">';
         K.fill(q('.svp-back'), n ? (n === 1 ? 'One person has' : n + ' people have') + ' ' + a + 'answered it</a>:' : 'When somebody thanks you, you’ll find it here, ' + a + 'under your line</a>.');
-        K.fill(q('.sv-all'), answers()); q('.sv-all').hidden = !n;
+        K.fill(q('.sv-all'), answers()); q('.sv-all').hidden = bare || !n;
       }
       F.aim();
       var say = q('.sv-say'), t = M.msg || F.msg; say.className = 'sv-say' + ((M.msg ? M.bad : F.bad) ? ' bad' : ''); if (say.textContent !== t) say.textContent = t;
