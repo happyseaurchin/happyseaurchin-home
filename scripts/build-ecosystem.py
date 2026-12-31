@@ -174,6 +174,12 @@ NEW = {
  'what-sharing-saves': ('What sharing saves', 'garden', 'K'),
  'whose-is-it-to-settle': ('Whose is it to settle?', 'xq', 'K'),
  'why-peace-has-not-lasted': ('Why peace has not lasted', 'power-with', 'K'),
+ # kept off every list until David said, and put on this one at his 'Yes' later that morning. Each keeps its noindex
+ 'company': ('Company', 'small-products', 'K'),
+ 'father-christmas': ('Father Christmas, please stop here', 'game-ecology', 'K'),
+ 'trifecta': ('What are the scissors for?', 'passing-it-on', 'K'),
+ 'why': ('Why we do what we do', 'power-with', 'K'),
+ 'why-2': ('Why we do what we do, second attempt', 'power-with', 'K'),
  # laws that many proposals stand on, with no phase of their own
  'now': ('Now', 'first-contact', 'T'),
  'genus-one': ('Genus-one, the pulse agent', 'first-contact', 'T'),
@@ -186,12 +192,21 @@ MERGE = {'thread': 'threads', 'arcade': 'game-arcade', 'string': 'the-string', '
          'plex-0': 'plex', 'plex-1': 'plex', 'plex-2': 'plex', 'plex-3': 'plex', 'plex-4': 'plex',
          'your-part': 'our-story'}   # Your part was here for an hour before it was Your story
 # pages David keeps off every list until he says where they go (their notes say so, and each page's head says noindex):
-# named by the build and never placed. When he says, move one up into NEW
-HELD = {'company', 'father-christmas', 'trifecta', 'why', 'why-2'}
+# named by the build and never placed. When he says, move one up into NEW. The first five went up on 31 December 2026
+HELD = set()
 PAGE = {'tango': H + 'proposal/tango',   # a page its law names that the site doesn't serve (checked 16 December 2026)
         # a crafted page the site serves that its law doesn't name yet (18 December 2026): its law's 6 still names the
         # plain page, which the card then keeps beside it
-        'room-to-century': H + 'room-to-century'}
+        'room-to-century': H + 'room-to-century',
+        # families that name no kind, so /proposal says 'Not a proposal' of them (31 December 2026): a page of its own, or the walk,
+        # which draws a family that's kept on the clock
+        'availability': H + 'availability', 'onen-rpg': H + 'walk/onen-rpg', 'now': H + 'walk/now', 'genus-one': H + 'walk/genus-one',
+        'torus-mirror': H + 'walk/torus-mirror', 'beach-venture': H + 'walk/beach-venture'}
+# /proposal/<name> draws the form's own kinds (proposal, project, inquiry, complete, set aside), and any other kind only once it's on a
+# list anybody can read (proposal.html, notOne). These are another kind and on none, so their cards offer no plain page. When one is
+# listed, take it out of here
+UNDRAWN = {'breaking-bread', 'clerk-trial', 'company', 'father-christmas', 'glass', 'life-work', 'make-ticket-flow',
+           'systemic-fulcrum', 'systemic-kernel', 'trifecta', 'why', 'why-2'}
 HUBS = {'threads', 'now'}        # named by so many that their lines show only when chosen
 PLACEHOLDER = dict(id='spine-mirror-tree', t='Spine, mirror, tree', g='verso-convo', r='T', fam='', ph='not yet a proposal',
                    d="A spine, each hand's own mirror at the same addresses, and a tree read across them: the shape the LLM clerk, "
@@ -206,6 +221,13 @@ ITEM_PH = {'Glass 2': 'experiment'}
 # links David drew in words that no block makes yet (15 December 2026; Glass 2's two on 18 December 2026: to Iris, at his
 # word, and to the four strata, the explainer its nine slides climb)
 HAND = [('llm-clerk', 'spine-mirror-tree'), ('greeting-system', 'the-sea'), ('glass', 'iris'), ('glass', 'pscale-strata')]
+
+
+def plain(fam):
+    """The page that draws a family straight from its blocks: a schematic's is /schematic/<name>, a proposal's /proposal/<name>."""
+    if fam.endswith('-schematic'):
+        return H + 'schematic/' + fam
+    return '' if fam in UNDRAWN else H + 'proposal/' + fam
 
 
 def phase_word(ph):
@@ -250,15 +272,15 @@ for it in ITEMS:
     add(dict(id=ITEM_ID.get(name) or fam or slug(name), t=ITEM_TITLE.get(name) or (name if name.startswith('pscale') else name[:1].upper() + name[1:]),
              r='C' if name in CENTRE else 'T' if name in SYSTEMS else 'K', p=SUNS[sun]['p'], g=sun, fam=fam,
              ph=phase_word(r.get('phase', '')) or ITEM_PH.get(name, ''), d=it['line'] or (first_line(r['root']) if r else SUNS[sun]['line']),
-             u=it['url'] or r.get('page') or (H + 'proposal/' + fam if fam else ''),
-             a=(H + 'proposal/' + fam) if fam and r.get('phase') else '', jb=1,
+             u=it['url'] or PAGE.get(fam) or r.get('page') or (plain(fam) if fam else ''),
+             a=plain(fam) if fam and r.get('phase') else '', jb=1,
              ripe=1 if (rp is True or (isinstance(rp, list) and name in rp)) else 0))
 for fam, (title, sun, ring) in NEW.items():
     r = FAM[fam]
     page = PAGE.get(fam) or r.get('page') or ''
     add(dict(id=fam, t=title, r=ring, p=SUNS[sun]['p'], g=sun, fam=fam, ph=phase_word(r.get('phase', '')),
-             d=first_line(r['root']), u=page or (H + 'proposal/' + fam),
-             a=(H + 'proposal/' + fam) if page and r.get('phase') else '', jb=0, ripe=0))
+             d=first_line(r['root']), u=page or plain(fam),
+             a=plain(fam) if page and r.get('phase') else '', jb=0, ripe=0))
 add(dict(PLACEHOLDER, p=SUNS['verso-convo']['p'], a='', jb=0, ripe=0))
 for pg in PAGES:
     add(dict(pg, p=SUNS[pg['g']]['p'], a='', jb=0, ripe=0))
@@ -354,6 +376,7 @@ print(f"{len(nodes)} cards: {c['C']} at the centre, {c['T']} systems, {c['K']} a
       f"{sum(n['img'] for n in nodes)} with a picture; {len(edges)} lines {dict(collections.Counter(e[2] for e in edges))}; read {made}")
 # a family whose law names its kind (function:proposal 7) and that stands nowhere: give it a line in NEW
 unplaced = sorted(f for f, r in FAM.items() if r.get('phase') and f not in f2n and f not in HELD)
-print(f"{len(HELD)} kept off it until David says:", ', '.join(sorted(HELD)))
+if HELD:
+    print(f"{len(HELD)} kept off it until David says:", ', '.join(sorted(HELD)))
 if unplaced:
     print(f"{len(unplaced)} families name their kind and stand nowhere yet (give each a line in NEW):", ', '.join(unplaced))
