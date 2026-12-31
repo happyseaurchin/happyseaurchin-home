@@ -146,6 +146,34 @@ NEW = {
  'strategy-directions': ('The third strategy hour', 'garden', 'K'),
  'ticket-choices': ('Ticket choices', 'shore', 'T'),
  'what-lights-up': ('What lights up', 'xq', 'K'),
+ # made after the reading of 18 December, placed on 31 December 2026 at David's 'Go ahead' (artcraft.1, keel's first reading)
+ 'across-patches': ('Across patches', 'game-ecology', 'T'),
+ 'before-anybody-knows': ('Before anybody knows', 'passing-it-on', 'K'),
+ 'blips-and-levels': ('Blips and levels', 'xq', 'K'),
+ 'breaking-bread': ('Breaking bread', 'passing-it-on', 'K'),
+ 'christmas-game': ('Make the Christmas game', 'coil-fotronic', 'K'),
+ 'core-architecture': ('Core architecture', 'pscale-blocks', 'T'),
+ 'couplets': ('Couplets', 'passing-it-on', 'T'),
+ 'did-you-see-it-coming': ('Did you see it coming?', 'xq', 'K'),
+ 'fractal-seed': ('The fractal seed', 'xq', 'K'),
+ 'in-our-hands': ('2027, in our hands', 'garden', 'K'),
+ 'it-takes-three': ('It takes three to go round', 'xq', 'K'),
+ 'k-game': ('The K game', 'passing-it-on', 'K'),
+ 'one-stream': ('One stream', 'real-estate', 'K'),
+ 'our-story': ('Your story', 'onen', 'K'),   # the page says Your story and its address says our-story, on purpose
+ 'pacts': ('Pacts', 'game-ecology', 'T'),
+ 'plug-and-list': ('Plug and list', 'coil-fotronic', 'T'),
+ 'salt-listening': ("SALT's listening", 'pocket-beach', 'K'),
+ 'salt-tools': ("SALT's tools", 'pocket-beach', 'K'),
+ 'semantic-bit': ('The semantic bit', 'xq', 'K'),
+ 'semantic-distance': ('Semantic distance', 'xq', 'K'),
+ 'soundings': ('Soundings', 'verso-convo', 'K'),
+ 'the-unknown-between-us': ('The unknown between us', 'xq', 'K'),
+ 'twists-windings-holes': ('Twists, windings and holes', 'xq', 'K'),
+ 'what-a-digit-is-worth': ('What a digit is worth', 'xq', 'K'),
+ 'what-sharing-saves': ('What sharing saves', 'garden', 'K'),
+ 'whose-is-it-to-settle': ('Whose is it to settle?', 'xq', 'K'),
+ 'why-peace-has-not-lasted': ('Why peace has not lasted', 'power-with', 'K'),
  # laws that many proposals stand on, with no phase of their own
  'now': ('Now', 'first-contact', 'T'),
  'genus-one': ('Genus-one, the pulse agent', 'first-contact', 'T'),
@@ -155,7 +183,11 @@ NEW = {
 }
 # a law beside its proposal is drawn as one card; the plex's five rungs as the plex
 MERGE = {'thread': 'threads', 'arcade': 'game-arcade', 'string': 'the-string', 'convo': 'convo-app', 'one-eye': 'iris',
-         'plex-0': 'plex', 'plex-1': 'plex', 'plex-2': 'plex', 'plex-3': 'plex', 'plex-4': 'plex'}
+         'plex-0': 'plex', 'plex-1': 'plex', 'plex-2': 'plex', 'plex-3': 'plex', 'plex-4': 'plex',
+         'your-part': 'our-story'}   # Your part was here for an hour before it was Your story
+# pages David keeps off every list until he says where they go (their notes say so, and each page's head says noindex):
+# named by the build and never placed. When he says, move one up into NEW
+HELD = {'company', 'father-christmas', 'trifecta', 'why', 'why-2'}
 PAGE = {'tango': H + 'proposal/tango',   # a page its law names that the site doesn't serve (checked 16 December 2026)
         # a crafted page the site serves that its law doesn't name yet (18 December 2026): its law's 6 still names the
         # plain page, which the card then keeps beside it
@@ -251,7 +283,10 @@ for (a, b), e in pair.items():
     if not ({a, b} & HUBS):
         best[a].append((e['s'], a, b))
         best[b].append((e['s'], a, b))
-keep = {(a, b) for lst in best.values() for s, a, b in sorted(lst, reverse=True)[:3]}   # each card's three strongest
+# each card's three strongest; where two are as strong, the one in the same sun first, then in the same piece (31 December
+# 2026: until then the alphabet settled it, and How the beach compares lost Market gaps, its sister, to a name nearer z)
+near = lambda a, b: (by[a]['g'] == by[b]['g'], by[a]['p'] == by[b]['p'])
+keep = {(a, b) for lst in best.values() for s, _, a, b in sorted(((s, near(a, b), a, b) for s, a, b in lst), reverse=True)[:3]}
 keep |= {k for k, e in pair.items() if (e['s'] >= 6 or e['refs'] >= 3) and not (set(k) & HUBS)}  # and any strongly named
 edges = [[a, b, 'u' if set((a, b)) & HUBS else ('n' if e['refs'] else 's'), e['s']]
          for (a, b), e in sorted(pair.items()) if set((a, b)) & HUBS or (a, b) in keep]
@@ -318,6 +353,7 @@ c = collections.Counter(n['r'] for n in nodes)
 print(f"{len(nodes)} cards: {c['C']} at the centre, {c['T']} systems, {c['K']} at the rim; "
       f"{sum(n['img'] for n in nodes)} with a picture; {len(edges)} lines {dict(collections.Counter(e[2] for e in edges))}; read {made}")
 # a family whose law names its kind (function:proposal 7) and that stands nowhere: give it a line in NEW
-unplaced = sorted(f for f, r in FAM.items() if r.get('phase') and f not in f2n)
+unplaced = sorted(f for f, r in FAM.items() if r.get('phase') and f not in f2n and f not in HELD)
+print(f"{len(HELD)} kept off it until David says:", ', '.join(sorted(HELD)))
 if unplaced:
     print(f"{len(unplaced)} families name their kind and stand nowhere yet (give each a line in NEW):", ', '.join(unplaced))
