@@ -8,7 +8,7 @@ Eighty-one peacemakers, at `/eighty-one-peacemakers` (31 December 2026, lane ins
 
 **The page, top to bottom.** What it is, in two short paragraphs. A map, with one line for each story, from where it really happened to where it happens again, and the one you're reading in yellow. The story: what really happened, in a box; whose it is; what you'd expect; what happens; what it costs; where it goes, by year; who notices; who might like it; and a comment. *Another one* (none comes twice until they've all been round), *Choose one*, *Send this one*. Then *Find one for somebody you know*, eight questions, and all eighty-one in nine groups; *What you can do, if you've got…*, by how long it takes; *What's true, and what isn't*; and two pages to go on to. A tap on the map opens the nearest story.
 
-**An address for each story:** `?who=magda`, the person's first name, which is what *Send this one* sends. The device remembers which have been read (`peacemakers:read`) and ticks them in the list.
+**An address for each story:** `?who=magda`, which is what *Send this one* sends. Either name of a pair opens theirs (`?who=senait`), and so does the story's number on the beach (`?who=1.37`), since that's what somebody's own AI has in its hand. A name that isn't here opens the first one. The device remembers which have been read (`peacemakers:read`) and ticks them in the list.
 
 **Words that lean on the novel.** Where a story's later years mention something that happens in the novel (the beach at Buchanan, Saah, Liberia, the ten seconds), there's a small drop-down under it that says what that is, and only there.
 
