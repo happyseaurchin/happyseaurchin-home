@@ -25,7 +25,17 @@
   function kept(){ try { return (localStorage.getItem(KEPT) || '').trim(); } catch(e){ return ''; } }
   function keep(name){ try { if (name) localStorage.setItem(KEPT, name); else localStorage.removeItem(KEPT); } catch(e){} }
   function clean(n){ return (window.cleanHandle ? window.cleanHandle(n) : String(n || '').trim().replace(/^@/, '').replace(/[^A-Za-z0-9_-]/g, '')).slice(0, 32); }
-  function keyOf(name){ return name && window.siteKeys ? siteKeys.get('next-latch:' + FIELD + ':' + name) || siteKeys.forName(name) || '' : ''; }
+  /* whether this device holds the person's key, and the key itself. One the voice has just kept (a name given on this page)
+     is wrapped in the device's storage and not yet in siteKeys' memory, which is filled as a page loads: so it's asked after
+     by what stands there, and opened from there */
+  var HOLDS = ['next-latch:' + FIELD + ':', 'passport-latch:'], STANDS = ['beach-key:' + FIELD + ':', 'beach-key:passport:'];
+  function open(name){ return name && window.siteKeys ? siteKeys.get(HOLDS[0] + name) || siteKeys.forName(name) || '' : ''; }
+  function keyed(name){ return !!open(name) || (!!name && !!window.siteKeys && HOLDS.some(function(h){ return siteKeys.has(h + name); })); }
+  function keyOf(name){
+    var k = open(name), w = ''; if (k || !window.siteKeys) return Promise.resolve(k);
+    STANDS.forEach(function(h){ try { w = w || localStorage.getItem(h + name) || ''; } catch(e){} });
+    return w ? siteKeys.seal().then(function(S){ return S.keep.unwrap(w); }).then(function(t){ return t || ''; }, function(){ return ''; }) : Promise.resolve('');
+  }
   function voice(){ return window.siteVoice ? siteVoice() : Promise.reject(new Error('the beach’s voice didn’t load')); }
   function intro(name){ return 'MIRROR — ' + name + '’s talks: each at the second it began, by its name and never by what was said (spine:convo-library, function:convo-library).'; }
   function shelf(name){
@@ -54,7 +64,7 @@
       var name = clean(ask || kept() || (V.name && V.name()) || '');
       if (!name) name = clean(window.prompt('Your name on the beach, to say who began it:', '') || '');
       if (!name) return '';
-      if (keyOf(name)) return name;
+      if (keyed(name)) return name;
       /* a name new to the beach is given a key here; one that stands is asked for its own, once */
       return V.enter({ field: FIELD, name: name, intro: intro(name) }).then(function(r){
         if (r && r.ok && !r.standing) return r.name || name;
@@ -75,12 +85,12 @@
       if (!tree || lineAt(tree, at).indexOf(fam) < 0) return { ok: true, name: name };
       return voice().then(function(V){ return V.say({ field: FIELD, at: at, name: name, text: 'a name taken off' }); }).then(function(r){
         if (!r || !r.ok) return r || { ok: false };
-        return shelf(name).then(function(now){
-          cut(now, at);
-          return fetch(BEACH, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ block: FIELD + ':' + name, content: now, secret: keyOf(name), confirm: true }) });
+        return Promise.all([shelf(name), keyOf(name)]).then(function(x){
+          cut(x[0], at);
+          return fetch(BEACH, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ block: FIELD + ':' + name, content: x[0], secret: x[1], confirm: true }) });
         }).then(function(w){ return w.ok ? { ok: true, name: name } : { ok: false, name: name, error: 'your name’s off it, and a line that says so still stands (' + w.status + ')' }; });
       });
     }).catch(function(e){ return { ok: false, error: e && e.message }; });
   }
-  window.convoShelf = { named: kept, keep: keep, signer: signer, put: put, off: off, keyed: function(name){ return !!keyOf(name); } };
+  window.convoShelf = { named: kept, keep: keep, signer: signer, put: put, off: off, keyed: keyed };
 })();
