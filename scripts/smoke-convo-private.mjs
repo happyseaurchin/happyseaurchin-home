@@ -12,6 +12,9 @@
  *   - 'listening AI' shows who can listen, the same on every phone that has the key, and is not there on one that has not;
  *     a name given to one talk stays out of the next, and one given to every talk is in it;
  *   - told only to listen in, an AI finds the talk being held, in one call;
+ *   - opened again the page begins a new talk, the last one waiting under talks with who was in it, while a link to a talk
+ *     opens that talk; one cut short as it recorded is finished off out of sight; and the names typed as here never leave;
+ *   - listening is lit, and sends out a wave as words are heard; paused is quiet;
  *   - a talk opened in settings before its first press is open, as every talk was, and the next is private again;
  *   - /convo-block and the live images open it where the key is, and say so where it is not;
  *   - deleting it takes every block, its key's among them.
@@ -88,6 +91,8 @@ const seen = (d, sel) => d.page.locator(sel).isVisible().catch(() => false);
 const words = d => d.page.evaluate(() => [...document.querySelectorAll('#live .ln')].map(l => l.innerText.replace(/\s+/g, ' ')).join(' | '));
 const shot = (d, n) => SHOTS ? d.page.screenshot({ path: join(SHOTS, n + '.png') }) : null;
 const oneScreen = d => d.page.evaluate(() => ({ h: document.documentElement.scrollHeight - innerHeight, w: document.documentElement.scrollWidth - innerWidth }));
+/* a talk chosen from the list */
+const pick = async (d, fam) => { await d.page.click('#t-talks'); await d.page.click('#talks button[data-fam="' + fam + '"]'); };
 const open = async (d, path) => { await d.page.goto(SITE + path); await d.page.waitForFunction(() => window.convoSeal && window.convoHand && window.convoHand.talk(), null, { timeout: 15000 }); };
 
 let rtr = null, keelSession = null;   // a fresh session of keel's own connector, nothing opened in it yet
@@ -463,7 +468,7 @@ try {
       await d.page.click('#kc-x'); await d.page.click('#go');
       const was = [await copiesOf(one.fam), await copiesOf(two.fam)];
       d.rules.push({ of: /block=passport:keel/, ms: 1300 });
-      await d.page.click('#ai-open'); await until(() => seen(d, '#ai-back')); await d.page.fill('#ai-name', 'keel'); await d.page.click('#ai-this'); await d.page.click('#ai-x'); await d.page.selectOption('#t-pick', one.fam);
+      await d.page.click('#ai-open'); await until(() => seen(d, '#ai-back')); await d.page.fill('#ai-name', 'keel'); await d.page.click('#ai-this'); await d.page.click('#ai-x'); await pick(d, one.fam);
       ok(await until(async () => (await copiesOf(two.fam)) > was[1]) && (await copiesOf(one.fam)) === was[0], 'an AI is let into the talk it was let into, though another was opened before the beach answered', JSON.stringify([was, await copiesOf(one.fam), await copiesOf(two.fam)]));
     })(),
     (async () => {   /* pressed, paused and pressed again while the beach is slow */
@@ -484,14 +489,82 @@ try {
       for (const [b, c] of [['spine:' + fam, deep('SPINE — the talk “old-orchard”, a convo.', 10)], ['function:' + fam, { _: 'function:convo', 1: 'THE VOICES — voice-room is the room, its speakers not told apart.' }], ['stack:' + fam, { _: 'STACK — the talk so far.' }], [fam + ':voice-room', tree]]) await put(b, c, key);
       await d.page.evaluate(async ([fam, key, ms]) => { await siteKeys.ready(); await siteKeys.set('next-latch:stack:' + fam, key); localStorage.setItem('convo:talk:' + fam, JSON.stringify({ T: { fam, words: 'old-orchard', startMs: ms, quality: 'free', voices: { room: { founded: true } }, order: ['room'], founded: true, pausedAt: ms, nextVoice: 0, role: 'keeper', phone: 'k', phones: {} }, S: null, LINES: [] })); }, [fam, key, ms]);
       d.rules.push({ of: /^POST .*"block":"(function|spine):convo:old-orchard"/, ms: 500 });
-      await d.page.goto(SITE + '/convo?talk=old-orchard'); await d.page.waitForFunction(() => window.convoHand && window.convoHand.talk());
+      await open(d, '/convo'); await pick(d, fam);
       await until(async () => await raw(fam)); await d.page.click('#t-new');       // and left while it is still being brought up to date
       ok(await until(async () => (await raw('stack:' + fam)) === null && JSON.parse(await raw('function:' + fam))._ === 'function:convo' && !JSON.parse(await raw('function:' + fam))[1]) && /an old line/.test(await raw(fam)) && /SPINE — the talk “old-orchard”/.test(await raw('spine:' + fam)), 'an older talk is made one block, open as it was, though it was left while that was done', ((await raw('spine:' + fam)) || '').slice(0, 200));
     })(),
   ]);
 
+  console.log('\n=== opened again, a new talk; and what can be seen from across a table ===');
+  {
+    const d = await device('again', { dark: false });
+    await d.ctx.addInitScript(() => { const now = Date.now.bind(Date); window.__skew = 0; Date.now = () => now() + window.__skew; });
+    const look = () => d.page.evaluate(() => {
+      const rgb = v => { const m = /(rgba?|color)\((?:srgb )?([^)]+)\)/.exec(v); const p = m ? m[2].split(/[ ,/]+/).map(Number) : [0, 0, 0, 0]; return { c: p.slice(0, 3).map(x => m && m[1] === 'color' ? x * 255 : x), a: p.length > 3 ? p[3] : 1 }; };
+      const lum = c => { const f = c.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+      const con = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const go = getComputedStyle(document.getElementById('go')), ring = getComputedStyle(document.querySelector('#go .ring')), foot = getComputedStyle(document.getElementById('count'));
+      const on = (v, under) => { const t = rgb(v); return t.c.map((x, i) => x * t.a + under[i] * (1 - t.a)); };      // a colour as it shows over what is under it
+      const page = rgb(getComputedStyle(document.documentElement).backgroundColor).c, plate = on(go.backgroundColor, page), disc = on(ring.backgroundColor, plate);
+      return { word: document.getElementById('go-w').textContent, solid: rgb(go.backgroundColor).a, page: con(plate, page), ring: con(disc, plate), edge: con(on(ring.borderTopColor, plate), plate), text: con(on(ring.color, disc), disc), foot: con(on(foot.color, plate), plate), waves: document.querySelectorAll('#go .wave').length };
+    });
+    await open(d, '/convo'); await d.page.fill('#who-in', 'Nuala, Yvonne and Ash');
+    await d.page.click('#go'); await until(() => d.page.evaluate(() => window.__ear && window.__ear.on), 9000, 10);
+    await wait(700); const quiet = await look(); await say(d, 'the first thing said'); const on = await look();
+    ok(on.word === 'listening' && on.solid === 1 && on.page > 4.5 && on.ring > 3 && on.text > 4.5 && on.foot > 4.5, 'listening, the whole plate is lit: it stands out of the page, its ring out of it, and its words can be read', JSON.stringify(on));
+    ok(quiet.waves === 0 && on.waves === 1, 'and a wave goes out as words are heard, and not before', quiet.waves + ' ' + on.waves);
+    await landsOne(d); const first = await inHand(d); await d.page.click('#kc-x'); await shot(d, '11-listening');
+    await d.page.evaluate(() => { window.__skew = 130000; });
+    ok(await until(async () => /^nothing heard for 2 min · 1 line$/.test(await text(d, '#count'))), 'two minutes with nothing heard, and it says so', await text(d, '#count'));
+    await wait(400); const still = await look(); await shot(d, '11-still');
+    ok(still.word === 'listening' && still.solid < 0.2 && still.edge > 3 && still.text > 4.5 && still.foot > 4.5, 'and the light goes out of the plate, so that a lit one always means words are arriving', JSON.stringify(still));
+    await d.page.evaluate(() => { window.__skew = 0; }); await say(d, 'a second thing'); ok(await until(async () => /^2 lines · all on the beach$/.test(await text(d, '#count')) && (await look()).solid === 1), 'until something is', await text(d, '#count'));
+    await d.page.click('#go'); await until(async () => (await look()).word === 'paused'); await wait(700); const off = await look(); await shot(d, '12-paused');
+    ok(off.solid < 1 && off.text > 4.5 && off.waves === 0 && await text(d, '#go-s') === 'press to go on', 'paused, it is quiet, and says so large', JSON.stringify(off));
+    await d.page.reload(); await d.page.waitForFunction(() => window.convoHand && window.convoHand.talk());
+    const next = await inHand(d);
+    ok(!next.founded && next.words !== first.words && !d.page.url().includes('talk=') && (await look()).word === 'record', 'opened again, it begins a new talk, though the address named the last one', JSON.stringify([next, d.page.url()]));
+    const kept = 'A new talk. “' + first.words.replace('-', ' ') + '” is kept under talks ▾.';
+    ok(await text(d, '#status') === kept, 'and says where the last one is', await text(d, '#status'));
+    await d.page.evaluate(() => localStorage.setItem('convo:talk:convo:told-apart', JSON.stringify({ T: { fam: 'convo:told-apart', words: 'told-apart', startMs: Date.now() - 2 * 86400000, pausedAt: Date.now() - 2 * 86400000, quality: 'better', founded: true, one: true, voices: { 1: { label: 'David' }, 2: { label: 'Dana', inferred: true }, 3: {}, 4: { into: '1' } }, order: ['1', '2', '3', '4'], phones: {} }, S: null, LINES: [] })));
+    await d.page.click('#t-talks');
+    const rows = await until(() => d.page.evaluate(() => [...document.querySelectorAll('#talks li')].map(l => l.innerText.replace(/\s*\n\s*/g, ' | '))));
+    ok(rows.length === 2 && rows[0].startsWith(first.words.replace('-', ' ') + ' | Nuala, Yvonne, Ash | today ') && /2 lines$/.test(rows[0]), 'the list says who was in it, when, and how much was said', JSON.stringify(rows));
+    ok(/^told apart \| David, Dana\? and 1 voice not named \| /.test(rows[1]), 'and for a talk whose voices are told apart, the names they were given, the engine’s guess, and how many have none', JSON.stringify(rows));
+    await shot(d, '13-talks');
+    await d.page.keyboard.press('Escape'); ok(!(await seen(d, '#talks-back')), 'Escape shuts it');
+    await pick(d, first.fam); await until(async () => (await inHand(d)).fam === first.fam);
+    ok((await look()).word === 'paused' && await d.page.inputValue('#who-in') === 'Nuala, Yvonne and Ash', 'chosen, it is taken up again, paused, with who was here');
+    const other = await d.ctx.newPage(), there = () => other.waitForFunction(() => window.convoHand && window.convoHand.talk()).then(() => other.evaluate(() => window.convoHand.talk()));
+    await other.goto(SITE + '/convo-block?talk=' + first.words); await other.evaluate(w => { const a = document.createElement('a'); a.href = '/convo?talk=' + w; document.body.appendChild(a); a.click(); }, first.words); await other.waitForURL(/\/convo\?/);
+    ok((await there()).fam === first.fam, 'a link on the site to a talk recorded here opens that talk');
+    await other.reload(); const lone = await there(); ok(!lone.founded && lone.fam !== first.fam, 'and loaded again, the same page begins a new one');
+    await other.goto('about:blank'); await other.goto(SITE + '/convo?talk=' + first.words); const typed = await there();
+    ok(!typed.founded && typed.fam !== first.fam && !other.url().includes('talk=') && await other.locator('#status').innerText() === kept, 'as it does where that address is typed, or chosen from the browser’s own list, saying where the talk is', other.url());
+    await other.close();
+    /* a phone keeps a page for days: come back to after half an hour out of sight, it is opened again */
+    const away = async min => { await d.page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__hid }); window.__hid = true; document.dispatchEvent(new Event('visibilitychange')); });
+      await d.page.evaluate(m => { window.__skew = m * 60000; window.__hid = false; document.dispatchEvent(new Event('visibilitychange')); window.__skew = 0; }, min); await wait(300); return inHand(d); };
+    ok((await away(20)).fam === first.fam, 'come back to twenty minutes on, it is the talk it was');
+    await d.page.evaluate(() => window.siteWords.set('all')); await until(() => d.page.evaluate(() => document.documentElement.classList.contains('wo')));
+    ok((await away(45)).fam === first.fam, 'and after longer too, where its words are being read');
+    await d.page.evaluate(() => window.siteWords.set('few')); await until(() => d.page.evaluate(() => !document.documentElement.classList.contains('wo')));
+    const back = await away(45); ok(!back.founded && back.fam !== first.fam && await text(d, '#status') === kept && (await look()).word === 'record', 'after half an hour, a new talk, and it says where the last one is', JSON.stringify(back));
+    await pick(d, first.fam); await until(async () => (await inHand(d)).fam === first.fam);
+    /* cut short: a line that cannot land, and the tab gone while it records */
+    await d.page.click('#go'); await until(() => d.page.evaluate(() => window.__ear && window.__ear.on), 9000, 10); await until(async () => /recording since/.test(await raw(first.fam)));
+    d.rules.push({ of: new RegExp('^POST .*"block":"' + first.fam + '","spindle":"\\d{10}\\.'), drop: 99 });
+    await say(d, 'cut short before it landed'); await wait(600);
+    await d.page.goto(SITE + '/convo'); await d.page.waitForFunction(() => window.convoHand && window.convoHand.talk()); d.rules.length = 0;
+    ok(!(await inHand(d)).founded && /recording since/.test(await raw(first.fam)), 'a talk cut short as it recorded is left for a new one too');
+    ok(await until(async () => { const t = await raw(first.fam); return /paused since/.test(t) && t.split('"gray"').length === 4; }, 40000), 'and is finished off out of sight: its last line lands, and it says it is paused', (await raw(first.fam)).slice(0, 400));
+    ok(await until(async () => !(await d.page.locator('#settle').count()), 15000) && !(await inHand(d)).founded, 'with the new one in hand all the while, and nothing left behind');
+    ok(!SENT.some(x => /Nuala|Yvonne/.test(x.body + decodeURIComponent(x.url))), 'the names typed as here were never sent');
+    await d.ctx.close();
+  }
+
   console.log('\n=== taken up again, and deleted ===');
-  await A.page.selectOption('#t-pick', FAM); await until(async () => (await A.page.evaluate(() => window.convoHand.talk().fam)) === FAM);
+  await pick(A, FAM); await until(async () => (await A.page.evaluate(() => window.convoHand.talk().fam)) === FAM);
   await A.page.click('#go'); await until(() => A.page.evaluate(() => window.__ear && window.__ear.on)); await say(A, 'back in the first talk');
   ok(await until(async () => (await A.page.evaluate(() => [...document.querySelectorAll('#live .ln')].pop().className)).includes('landed')) && !/back in the first/.test(await raw(FAM)), 'taken up again on its phone, it goes on, sealed');
   await A.page.click('#go');
