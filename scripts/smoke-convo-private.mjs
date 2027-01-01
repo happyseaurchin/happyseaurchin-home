@@ -9,6 +9,9 @@
  *     it, typed, or carried by a link that keeps it out of every request and drops it from the address bar;
  *   - a second phone joins with the key, its words sealed too and folded in under its person's name;
  *   - an AI let in by name reads it with its own key and its notes are sealed by the talk's law; a stranger reads neither;
+ *   - 'listening AI' shows who can listen, the same on every phone that has the key, and is not there on one that has not;
+ *     a name given to one talk stays out of the next, and one given to every talk is in it;
+ *   - told only to listen in, an AI finds the talk being held, in one call;
  *   - a talk opened in settings before its first press is open, as every talk was, and the next is private again;
  *   - /convo-block and the live images open it where the key is, and say so where it is not;
  *   - deleting it takes every block, its key's among them.
@@ -126,7 +129,10 @@ try {
   console.log('\n=== another device, without the key and with it ===');
   const B = await device('B', { dark: false });
   await open(B, '/convo?talk=' + WORDS);
-  ok(await until(() => seen(B, '#open-it')) && !(await seen(B, '#join')) && !(await seen(B, '#copy')), 'it is told the talk is private and asked for the key, with nothing else to press');
+  ok(await until(() => seen(B, '#open-it')) && !(await seen(B, '#join')) && !(await seen(B, '#ai-open')), 'it is told the talk is private and asked for the key, with nothing else to press: having the two words lets nobody listen');
+  await B.page.evaluate(() => document.getElementById('c-inst').click());
+  ok(/open it with its key first/.test(await text(B, '#inst-says')) && !(await seen(B, '#copy')) && !(await text(B, '#prompt')), 'and has no words for an AI to give either', await text(B, '#inst-back'));
+  await B.page.click('#inst-x');
   ok(!/quartermaster|ledger/.test(await B.page.evaluate(() => document.documentElement.innerText + ' ' + document.getElementById('live').textContent)), 'and shown none of it');
   await shot(B, '3-asked');
   const tries = SENT.filter(x => x.name === 'B' && x.method === 'POST').length;
@@ -135,7 +141,7 @@ try {
   ok(SENT.filter(x => x.name === 'B' && x.method === 'POST').length === tries, 'and is never sent to the beach');
   await B.page.fill('#open-key', KEY.toUpperCase().replace(/-/g, ' ')); await B.page.click('#open-go');
   ok(await until(async () => /the room: The quartermaster keeps a secret ledger/.test(await words(B))), 'the right one, typed with spaces and capitals, opens it, each line with who said it', await words(B));
-  ok(!(await seen(B, '#open-it')) && await seen(B, '#join'), 'and it can be joined from there');
+  ok(!(await seen(B, '#open-it')) && await seen(B, '#join') && await until(async () => await seen(B, '#ai-open') && await text(B, '#ai-s') === 'none yet'), 'and it can be joined from there, and an AI let in', await text(B, '#ai-s'));
   await shot(B, '4-opened');
   await say(A, 'a third thing, said while they watch');
   ok(await until(async () => /a third thing/i.test(await words(B)), 9000), 'a line said now appears there within seconds', await words(B));
@@ -185,22 +191,42 @@ try {
   ok(await until(async () => /Phones: 2/.test(await raw(FAM))) && !/Matthew/.test(await raw(FAM)), 'the talk’s own line says there are two phones and not whose', (/Phones: [^"]{0,300}/.exec(await raw(FAM)) || [])[0]);
 
   console.log('\n=== an AI let in by name ===');
-  const KEEL = 'a long phrase only keel has', card = { _: 'Keel, an AI.', 9: await A.page.evaluate(async k => window.beachSeal.published(await window.beachSeal.pair(k, 'keel')), KEEL) };
-  await put('passport:keel', card, KEEL); await put('passport:nohalf', { _: 'An AI with no keys.' }, 'x-key-x-key');
-  await put('function:convo', { _: 'THE LAW OF A CONVO.' }, 'weft-test-latch'); await put('spine:convo', { _: 'CONVO.' }, 'weft-test-latch');
-  await A.page.click('#copy');
-  ok(await until(() => seen(A, '#set-back')) && await A.page.evaluate(() => document.activeElement.id) === 'ai-name', 'invite an AI asks which, by its name on the beach');
-  await A.page.fill('#ai-name', 'nobody-here'); await A.page.click('#ai-add');
+  const KEEL = 'a long phrase only keel has', ROB = 'another long phrase, robert’s';
+  const halves = (k, n) => A.page.evaluate(async ([k, n]) => window.beachSeal.published(await window.beachSeal.pair(k, n)), [k, n]);
+  await put('passport:keel', { _: 'Keel, an AI.', 9: await halves(KEEL, 'keel') }, KEEL); await put('passport:robert', { _: 'Robert.', 9: await halves(ROB, 'robert') }, ROB);
+  await put('passport:nohalf', { _: 'An AI with no keys.' }, 'x-key-x-key');
+  const clock = line => { for (let i = 0; i < 10; i++) line = { _: line }; return line; };
+  await put('function:convo', { _: 'THE LAW OF A CONVO.' }, 'weft-test-latch'); await put('spine:convo', clock('CONVO.'), 'weft-test-latch');
+  ok(await text(A, '#ai-open .t') === 'listening AI' && await text(A, '#ai-s') === 'none yet', 'the button at the foot says that no AI is listening', await text(A, '#ai-open'));
+  await A.page.click('#ai-open');
+  ok(await until(() => seen(A, '#ai-back')) && await A.page.evaluate(() => document.activeElement.id) === 'ai-x' && /No AI can listen to/.test(await text(A, '#ai-who')), 'pressed, it says who can listen, and brings up no keyboard', await text(A, '#ai-back'));
+  await A.page.click('#ai-this');
+  ok(/Type its name first/.test(await text(A, '#ai-says')), 'with no name typed, it asks for one');
+  await A.page.fill('#ai-name', 'nobody-here'); await A.page.click('#ai-this');
   ok(await until(async () => /Nobody on the beach is called nobody-here/.test(await text(A, '#ai-says'))), 'a name nobody has is told so');
-  await A.page.fill('#ai-name', 'nohalf'); await A.page.click('#ai-add');
+  await A.page.fill('#ai-name', 'nohalf'); await A.page.click('#ai-this');
   ok(await until(async () => /has published no key yet/.test(await text(A, '#ai-says'))), 'and one with no published key');
   await shot(A, '6-who');
-  await A.page.fill('#ai-name', 'keel'); await A.page.click('#ai-add');
-  ok(await until(async () => !(await seen(A, '#set-back')) && /Copied, for keel/.test(await text(A, '#hint'))), 'keel is let in, and its invitation copied', await text(A, '#hint') + ' ' + await text(A, '#ai-says'));
+  await A.page.fill('#ai-name', 'keel'); await A.page.click('#ai-every');
+  ok(await until(async () => /keel\s+every talk this phone starts/.test(await text(A, '#ais'))) && !(await A.page.locator('#ais button').count()), 'keel is let in, and stands on the list, with no way to take it out of a talk it is in', await text(A, '#ais') + ' ' + await text(A, '#ai-says'));
+  await shot(A, '6-listening');
+  await A.page.click('#ai-x');
+  ok(await text(A, '#ai-s') === 'keel' && await A.page.evaluate(() => document.activeElement.id) === 'ai-open', 'and the button says so', await text(A, '#ai-s'));
+  ok(await until(async () => await text(B, '#ai-s') === 'keel', 26000), 'within seconds every phone that has the key says the same', await text(B, '#ai-s'));
+  await B.page.click('#ai-open'); await B.page.fill('#ai-name', 'robert'); await B.page.press('#ai-name', 'Enter');
+  ok(await until(async () => /robert\s+this talk only/.test(await text(B, '#ais'))), 'a person who joined lets their own AI in, to this talk alone', await text(B, '#ais') + ' ' + await text(B, '#ai-says'));
+  await B.page.click('#ai-x'); await A.page.click('#ai-open');
+  ok(await until(async () => /keel\s+every talk this phone starts\s+robert\s+this talk only/.test(await text(A, '#ais'))), 'and the phone that records sees it on its list', await text(A, '#ais'));
+  await A.page.click('#ai-x');
+  await A.page.evaluate(() => document.getElementById('c-inst').click());
+  ok(await until(() => seen(A, '#copy')) && /Copy this, and paste it into your AI/.test(await text(A, '#inst-says')) && /There is no key in it/.test(await text(A, '#inst-more')), 'instruct an AI, under options, says what its words are for', await text(A, '#inst-back'));
+  await shot(A, '6-instruct');
+  await A.page.click('#copy');
+  ok(await until(async () => !(await seen(A, '#inst-back')) && /Copied/.test(await text(A, '#hint'))), 'and copies them', await text(A, '#hint'));
   const inv = await A.page.evaluate(() => navigator.clipboard.readText());
-  ok(inv.includes(FAM) && inv.includes('enc_secret="vault"') && !inv.includes(KEY) && !/quartermaster|Matthew/.test(inv), 'the invitation carries no key and nothing said', inv.slice(0, 600));
+  ok(inv.includes(FAM) && inv.includes('enc_secret="vault"') && inv.includes('keel, robert') && !inv.includes(KEY) && !/quartermaster|Matthew/.test(inv), 'they carry no key and nothing said', inv.slice(0, 600));
   const ring = await raw('colour:convo-' + WORDS);
-  ok(!/keel/.test(ring), 'the beach does not say who was let in');
+  ok(!/keel|robert/.test(ring) && JSON.parse(ring)[1][4][9][1] === 'colour', 'the beach does not say who was let in: the list is sealed with the talk', ring.slice(0, 300));
   if (existsSync(join(ROUTER_DIR, 'src/index.ts'))) {
     rtr = spawn('npx', ['tsx', 'src/index.ts'], { cwd: ROUTER_DIR, detached: true, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, PORT: String(RP), BSP_SIGNIN_SECRET: 'x'.repeat(40), DEFAULT_BEACH: LOCAL } });
     await new Promise((y, n) => { const t = setTimeout(() => n(new Error('the router did not start')), 20000); rtr.stdout.on('data', b => { if (/running on/.test(String(b))) { clearTimeout(t); y(); } }); });
@@ -224,6 +250,13 @@ try {
     const got = await keel('bsp', { ...whole, enc_secret: 'vault' });
     ok(/the room: The quartermaster/.test(got) && /Matthew: The almanac was forged/.test(got), 'keel reads the talk through its own connector, who said each line with it', got.slice(0, 900));
     ok(/the room: The quartermaster/.test(await keel('bsp', whole)), 'and from then on with nothing said');
+    /* told only to listen in: no name and no key, one look across every talk at this moment, by a session that has opened nothing yet */
+    const look = { field: 'convo', handle: 'keel', at: 'now', beach: LOCAL }, found = await (await keelSession())('pscale_stream_engage', look);
+    ok(new RegExp(WORDS).test(found) && /almanac|quartermaster|third thing/i.test(found), 'told only to listen in, it finds the talk being held and reads it, in one call', found.slice(-900));
+    const lost = await stranger('pscale_stream_engage', { ...look, handle: 'somebody' });
+    ok(new RegExp(WORDS).test(lost) && !/almanac|quartermaster|third thing/i.test(lost) && /sealed/.test(lost), 'where a stranger’s finds that one is held, and no word of it', lost.slice(-500));
+    const listed = await keel('bsp', { agent_id: LOCAL, block: 'colour:convo-' + WORDS, spindle: '1.4', enc_secret: 'vault' });
+    ok(/let in by name: keel, robert/.test(listed), 'and can say who else is listening', listed.slice(0, 400));
     const note = await keel('pscale_stream_engage', { field: FAM, handle: 'keel', at: 'now', say: 'they distrust the ledger', beach: LOCAL });
     const hers = await raw(FAM + ':keel');
     ok(/your reading landed/.test(note) && hers && !/distrust/.test(hers) && /gray/.test(hers), 'its own note on the talk is sealed by the talk’s law', note.slice(0, 400) + ' | ' + String(hers).slice(0, 300));
@@ -242,7 +275,7 @@ try {
     await F.page.click('#go'); await until(() => F.page.evaluate(() => window.__ear && window.__ear.on)); await say(F, 'my own AI may hear this');
     await until(() => seen(F, '#keycard')); await until(() => F.page.evaluate(() => document.querySelectorAll('#live .ln.landed').length));
     const HERS = 'convo:' + await F.page.evaluate(() => window.convoHand.talk().words);
-    ok(await text(F, '#ai-s') === 'your own AI · tap to copy', 'on a device that keeps its person’s own name, their own AI is let in with nothing typed', await text(F, '#ai-s'));
+    ok(await text(F, '#ai-s') === 'your own AI', 'on a device that keeps its person’s own name, their own AI is let in with nothing typed', await text(F, '#ai-s'));
     ok(/the room: My own AI may hear this/.test(await keel('bsp', { agent_id: LOCAL, block: HERS, spindle: '0', enc_secret: 'vault' })), 'and reads the talk');
     /* grown past what one read delivers whole, it is read as the invitation says, by a session that has opened nothing yet */
     await F.page.evaluate(async () => { for (let i = 0; i < 9; i++) { window.__say('line number ' + i + ' of a long talk, with enough said in it that the whole no longer comes in a single read of the block, ' + 'and then some more '.repeat(45)); await new Promise(r => setTimeout(r, 320)); } });
@@ -255,7 +288,17 @@ try {
     await F.page.goto(SITE + '/convo?talk=' + WORDS + '#k=' + KEY); await until(() => seen(F, '#join'));
     const copies = async () => Object.keys(JSON.parse(await raw('colour:convo-' + WORDS))[1][1]).filter(k => /^[1-9]$/.test(k)).length + ((await raw('colour:convo-' + WORDS)).match(/"_":\s*""/g) || []).length, was = await copies();
     await F.page.click('#join'); await until(() => seen(F, '#join-back')); await F.page.fill('#join-name', 'Keel’s person'); await F.page.click('#join-go');
-    ok(await until(async () => (await F.page.evaluate(() => (window.convoHand.talk().readers || []).join())) === 'keel') && (await copies()) > was, 'whoever joins with a name has their own AI let in too', String(was) + ' ' + String(await copies()));
+    ok(await until(async () => (await F.page.evaluate(() => (window.convoHand.talk().readers || []).join())) === 'keel,robert') && (await wait(1500), await copies()) === was, 'whoever joins with a name that is in already finds it there, and no second copy is made', String(was) + ' ' + String(await copies()));
+    await F.ctx.close();
+    /* somebody with a name of their own who joins: their own AI is in with nothing typed, and the table is told */
+    await put('passport:wendy', { _: 'Wendy.', 9: await halves('wendy’s own phrase', 'wendy') }, 'wendy’s own phrase');
+    const Y = await device('Y'); await Y.page.goto(SITE + '/convo');
+    await Y.page.evaluate(async () => { localStorage.setItem('render:who', 'wendy'); await siteKeys.ready(); await siteKeys.set('passport-latch:wendy', 'wendy’s own phrase'); });
+    await Y.page.goto(SITE + '/convo?talk=' + WORDS + '#k=' + KEY); await until(() => seen(Y, '#join'));
+    await Y.page.click('#join'); await until(() => seen(Y, '#join-back')); await Y.page.fill('#join-name', 'Wendy'); await Y.page.click('#join-go');
+    ok(await until(async () => /^keel, robert, your own AI$/.test(await text(Y, '#ai-s')), 15000), 'whoever joins with a name has their own AI let in too', await text(Y, '#ai-s'));
+    ok(await until(async () => /wendy can listen to this talk now/.test(await text(A, '#hint')), 26000) && await text(A, '#ai-s') === 'keel, robert, wendy', 'and the phone that records is told, in passing', await text(A, '#hint') + ' | ' + await text(A, '#ai-s'));
+    await Y.ctx.close();
     await F.ctx.close();
   } else console.log('  (no bsp-mcp-server checkout at ' + ROUTER_DIR + ': the connector’s side not run)');
   await say(A, 'keel is listening now'); await landed(4);
@@ -342,9 +385,18 @@ try {
   await A.page.click('#t-new'); await until(async () => !(await A.page.evaluate(() => window.convoHand.talk().founded)));
   ok(await text(A, '#go-tag') === 'private', 'the next talk is private again');
   await A.page.evaluate(() => document.getElementById('c-set').click()); await until(() => seen(A, '#set-back'));
-  ok(await A.page.isChecked('#who-on') && /keel/.test(await text(A, '#ai-chips')), 'and lets keel in from its first word');
+  ok(await A.page.isChecked('#who-on') && await text(A, '#ai-s') === 'keel', 'and will let keel in from its first word, and nobody who was let in to the last one alone', await text(A, '#ai-s'));
+  await A.page.click('#set-ai');
+  ok(await until(async () => await seen(A, '#ai-back') && !(await seen(A, '#set-back'))) && /your next talk/.test(await text(A, '#ai-who')) && await A.page.locator('#ais button').count() === 1, 'settings leads to the list, where before a talk each can be taken out', await text(A, '#ai-back'));
+  await A.page.fill('#ai-name', 'robert'); await A.page.click('#ai-this'); await until(async () => /robert\s+this talk only/.test(await text(A, '#ais')));
+  await A.page.click('#ais button[data-name="robert"]');
+  ok(await text(A, '#ai-s') === 'keel' && !/robert/.test(await text(A, '#ais')), 'and is', await text(A, '#ais'));
+  await A.page.click('#ai-x'); await A.page.evaluate(() => document.getElementById('c-set').click()); await until(() => seen(A, '#set-back'));
   await A.page.evaluate(() => { document.getElementById('who-on').click(); }); await A.page.click('#set-x');
-  ok(await text(A, '#go-tag') === 'public', 'switched off in settings before the press, the button says public');
+  ok(await text(A, '#go-tag') === 'public' && /this talk is public/.test(await text(A, '#ai-s')), 'switched off in settings before the press, the button says public, and so does the one at the foot', await text(A, '#ai-s'));
+  await A.page.click('#ai-open');
+  ok(/This talk is public: any AI can listen to it/.test(await text(A, '#ai-who')) && !(await seen(A, '#ai-box')) && !(await text(A, '#ais')), 'with nobody to let in', await text(A, '#ai-back'));
+  await A.page.click('#ai-x');
   await shot(A, '9-open');
   await A.page.click('#go'); await until(() => A.page.evaluate(() => window.__ear && window.__ear.on)); await say(A, 'this one is for everybody'); await landed(1);
   const OPEN = 'convo:' + await A.page.evaluate(() => window.convoHand.talk().words), openKey = await text(A, '#kc-key');
@@ -352,6 +404,16 @@ try {
   await A.page.click('#kc-x'); await A.page.click('#go'); await until(() => A.page.evaluate(() => !window.__ear.on));
   await A.page.click('#t-new'); await until(async () => !(await A.page.evaluate(() => window.convoHand.talk().founded)));
   ok(await text(A, '#go-tag') === 'private', 'and the one after it is private');
+  /* let in before the first press, to one talk; and a passport that cannot be read as the talk begins */
+  await A.page.click('#ai-open'); await A.page.fill('#ai-name', 'robert'); await A.page.click('#ai-this'); await until(async () => /robert\s+this talk only/.test(await text(A, '#ais'))); await A.page.click('#ai-x');
+  A.rules.push({ of: /^GET \?block=passport:keel&spindle=9 /, drop: 1 });
+  await A.page.click('#go'); await until(() => A.page.evaluate(() => window.__ear && window.__ear.on)); await say(A, 'the two of them from the start'); await landed(1);
+  ok(await until(async () => (await A.page.evaluate(() => window.convoHand.talk().readers.slice().sort().join())) === 'keel,robert', 12000), 'those let in before the press are in from the first word, one whose passport was lost on the way a moment later', await text(A, '#ai-s'));
+  const BOTH = 'convo:' + await A.page.evaluate(() => window.convoHand.talk().words);
+  if (keelSession) ok(/the room: The two of them from the start/.test(await (await keelSession())('bsp', { agent_id: LOCAL, block: BOTH, spindle: '0', enc_secret: 'vault' })), 'and it reads the talk');
+  await A.page.click('#kc-x'); await A.page.click('#go'); await until(() => A.page.evaluate(() => !window.__ear.on));
+  await A.page.click('#t-new'); await until(async () => !(await A.page.evaluate(() => window.convoHand.talk().founded)));
+  ok(await text(A, '#ai-s') === 'keel', 'and the next begins without the one let in to that talk alone', await text(A, '#ai-s'));
 
   console.log('\n=== each person’s own words, private ===');
   await A.page.evaluate(() => { localStorage.setItem('convo:own', '1'); localStorage.setItem('convo:name', 'David'); });
@@ -396,7 +458,7 @@ try {
       await d.page.click('#kc-x'); await d.page.click('#go');
       const was = [await copiesOf(one.fam), await copiesOf(two.fam)];
       d.rules.push({ of: /block=passport:keel/, ms: 1300 });
-      await d.page.click('#copy'); await until(() => seen(d, '#set-back')); await d.page.fill('#ai-name', 'keel'); await d.page.click('#ai-add'); await d.page.click('#set-x'); await d.page.selectOption('#t-pick', one.fam);
+      await d.page.click('#ai-open'); await until(() => seen(d, '#ai-back')); await d.page.fill('#ai-name', 'keel'); await d.page.click('#ai-this'); await d.page.click('#ai-x'); await d.page.selectOption('#t-pick', one.fam);
       ok(await until(async () => (await copiesOf(two.fam)) > was[1]) && (await copiesOf(one.fam)) === was[0], 'an AI is let into the talk it was let into, though another was opened before the beach answered', JSON.stringify([was, await copiesOf(one.fam), await copiesOf(two.fam)]));
     })(),
     (async () => {   /* pressed, paused and pressed again while the beach is slow */

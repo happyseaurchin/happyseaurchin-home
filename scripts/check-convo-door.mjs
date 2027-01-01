@@ -50,7 +50,8 @@ ok(/const told = r => r\.ticket === false && res\.some\(taken\)/.test(page) && /
 ok(/if \(r\.status === 401 && DOOR\)\{ if \(!quiet\) shutOut\(\); throw/.test(page) && /function shutOut\(\)\{ const p = passHere\(\); doorSheet\(p \? 'month' : 'in'/.test(page), 'a refused read tells a member of their month, and anyone else the way in');
 ok(/async function crystal\(\)\{[\s\S]{0,260}await askMonth\(\);\s*if \(memberRung\(\) < 1\)\{ doorSheet\('month', p\.name\); return false; \}/.test(page), 'a crystal is a month that runs, asked of the door’s beach');
 ok(/let SUMS = !DOOR && store\.get\(SUMKEY\) === 'on';/.test(page) && /function sumsFor\(\)\{ SUMS = !DOOR && /.test(page), 'no summaries on this site’s key at a door');
-ok(/html\[data-door\] #copy, html\[data-door\] #share,[\s\S]{0,400}\{display:none !important\}/.test(page), 'what reaches beyond the door’s beach stands down');
+ok(/html\[data-door\] #ai-open, html\[data-door\] #c-inst,[\s\S]{0,400}\{display:none !important\}/.test(page), 'what reaches beyond the door’s beach stands down, the button and the words that bring an AI in among it');
+ok(/\$\('set-ai'\)\.onclick = \(\) => \{ closeSettings\(\); openAis\(\); \};/.test(page) && /DOOR \? 'An AI reads ' \+ DOOR\.name \+ '’s beach only as a member\. '/.test(page), 'and an AI that is a member there is let in from settings');
 ok(/siteDoors\(DOOR\s*\? \{ here: 'convo', door: \{ name: DOOR\.name, beach: DOOR\.beach,[\s\S]{0,120}rung: memberRung,/.test(page), 'go is the door’s, with the reader’s rung');
 ok(!page.includes('data-door="') && page.includes('<span class="dot" id="dot"></span>') && page.includes('<span class="tag shut" id="go-tag">private</span>'), 'the open page carries none of the door, and its button says private');
 ok(/tag\.textContent = shut \? 'private' : DOOR \? DOOR\.name : 'public';/.test(page) && /const privateTalk = words => Object\.assign\(blankTalk\(words\), \{ sealed: true \}\);/.test(page)

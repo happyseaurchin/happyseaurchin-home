@@ -13,6 +13,11 @@
  *     publishes at its 9, which its own key opens with nothing said in any chat. Such a copy names nobody, and idle ones
  *     that open for no one stand beside it, always in fours, so the beach shows neither who was let in nor how many.
  *
+ * WHO WAS LET IN, FOR ITS OWN PEOPLE (1 Jan 2027, lane listening.1; David: 'when I tap on it, I can see the various AI that
+ * have been invited into the convo'). The names stand beside the copies, at the turn's 4, sealed with K as every line is:
+ * whoever can read the talk can see which AIs are listening to it, from any phone that holds its key, and nobody else can.
+ * The list is filled out with spaces to one of a few lengths, so what stands on the beach does not say how many there are.
+ *
  * WHAT OPENS A TALK IS NEVER SENT TO THE BEACH. Two things are drawn from the talk's key: the pair that opens its copy of
  * K, and the latch the beach checks at each write (the beach's own seal.js, latch: Argon2id under another salt). The
  * beach is sent the latch alone, so whoever runs it can take a talk off and can read none of it.
@@ -32,6 +37,8 @@
  *   convoSeal.tree(lock, tree, said)      a block as read, every sealed line in it opened in place; said: 'who: words' parted
  *   convoSeal.letIn(lock, ring, half)     one more hand let in → { ring, copies }: the ring to write, and the copies new in it
  *   convoSeal.stands(lock, copies, ring)  whether those copies stand in the ring as read back
+ *   convoSeal.list(lock, names)           the names of those let in, sealed → what stands at the turn's 4
+ *   convoSeal.names(lock, node)           those names, opened from what stands there → null where there is no list, or it does not open
  *   convoSeal.half(node)                  the half a passport's 9 publishes, or ''
  *   convoSeal.keyOf(v)                    a key as a person types, says or pastes it
  *   convoSeal.held(fam) · keep(fam, word) the key this device keeps for a talk (siteKeys, wrapped)
@@ -46,7 +53,7 @@
   if (root.convoSeal) return;
   var SEAL = 'https://beach.happyseaurchin.com/button/seal.js', SLOW = 'https://beach.happyseaurchin.com/button/vendor/argon2.umd.min.js';
   var MARK = /SEALED IN (colour:convo-[a-z0-9-]+)/;
-  var FOURS = 4;
+  var FOURS = 4, NAMES = 240, LET_IN = 'let in by name: ';
 
   function wordsOf(fam) { return String(fam || '').replace(/^convo[-:]/, ''); }
   function colourOf(fam) { return 'colour:convo-' + wordsOf(fam); }
@@ -107,19 +114,22 @@
     while (!jobs.length || jobs.length % FOURS) jobs.push(idle(S));
     return Promise.all(jobs).then(shuffled);
   }
-  function make(fam, word, halves) {
+  function make(fam, word, halves, names) {
     return ready().then(function (S) {
-      var K, latch;
+      var K, latch, lock;
       return Promise.all([S.group.key(), S.latch(word, fam), S.pair(word, fam)])
-        .then(function (r) { K = r[0]; latch = r[1]; return Promise.all([unnamed(S, K, halves), S.group.wrap(K, fam, S.b64(r[2].xpub)), S.colour.half(K)]); })
+        .then(function (r) {
+          K = r[0]; latch = r[1]; lock = { fam: fam, word: word, latch: latch, keys: { '1': K }, turn: '1', S: S };
+          return Promise.all([unnamed(S, K, halves), S.group.wrap(K, fam, S.b64(r[2].xpub)), S.colour.half(K), list(lock, names)]);
+        })
         .then(function (r) {
           return {
-            lock: { fam: fam, word: word, latch: latch, keys: { '1': K }, turn: '1', S: S },
+            lock: lock,
             block: {
               _: 'COLOUR — the key of the private talk “' + wordsOf(fam) + '”, ' + fam + ': every line of it is sealed with this key, and only the people taking part, who hold the talk’s own key, and whoever one of them let in by name can open a copy. Latched to the talk; wiped with it.',
               '1': {
-                _: 'from ' + new Date().toISOString().replace(/\.\d{3}Z$/, 'Z') + ': copies of the key at 1. The one named for the talk opens with the talk’s key; the rest name nobody, and some open for no one, so that who was let in is not said here.',
-                '1': S.group.ring(r[0].concat([r[1]]), 'the copies of this talk’s key'), '2': r[2]
+                _: 'from ' + new Date().toISOString().replace(/\.\d{3}Z$/, 'Z') + ': copies of the key at 1. The one named for the talk opens with the talk’s key; the rest name nobody, and some open for no one, so that who was let in is not said here; 4, sealed with the talk, says it to its people.',
+                '1': S.group.ring(r[0].concat([r[1]]), 'the copies of this talk’s key'), '2': r[2], '4': r[3]
               }
             }
           };
@@ -150,6 +160,20 @@
   function stands(lock, copies, ring) {
     var there = {}; lock.S.group.copies(ring).forEach(function (c) { there[c['1']] = true; });
     return copies.every(function (c) { return there[c['1']]; });
+  }
+  /* the names of those let in, for whoever can read the talk: sealed as its lines are, and filled out to a length that
+     says nothing of how many */
+  function list(lock, names) {
+    var text = LET_IN + (names || []).join(', ');
+    while (text.length % NAMES) text += ' ';
+    return lock.S.colour.seal(text, colourOf(lock.fam), lock.turn, lock.keys[lock.turn]);
+  }
+  function names(lock, node) {
+    if (!node || !lock.S.isEnvelope(node)) return Promise.resolve(null);
+    return openLine(lock, node).then(function (text) {
+      if (!text || text.indexOf(LET_IN) !== 0) return null;
+      return text.slice(LET_IN.length).split(',').map(function (n) { return n.trim(); }).filter(function (n) { return /^[A-Za-z0-9_-]{1,64}$/.test(n); });
+    });
   }
   function half(node) {
     if (!node || typeof node !== 'object') return '';
@@ -231,6 +255,6 @@
     });
   }
 
-  root.convoSeal = { ready: ready, colourOf: colourOf, sealedIn: sealedIn, keyOf: keyOf, make: make, open: open, latch: latch, letIn: letIn, stands: stands, half: half,
+  root.convoSeal = { ready: ready, colourOf: colourOf, sealedIn: sealedIn, keyOf: keyOf, make: make, open: open, latch: latch, letIn: letIn, stands: stands, list: list, names: names, half: half,
     seal: seal, tree: tree, held: held, keep: keep, fromAddress: fromAddress, link: link, here: here, box: box };
 })(typeof window !== 'undefined' ? window : globalThis);
