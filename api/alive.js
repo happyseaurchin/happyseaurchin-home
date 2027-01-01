@@ -2,13 +2,15 @@
  * /api/alive — whether a recording somebody left a link to is still where they kept it.
  *
  *   GET /api/alive?u=<the link>      a Google Drive file, or a YouTube video
- *       { state, size, type, at }
+ *       { state, size, type, play, at }
  *         here     it's there, and anybody with the link can have it
  *         closed   it's there, and no longer shared with everybody
  *         gone     there is nothing at that link any more
  *         unknown  couldn't be told: another kind of link, or its keeper didn't answer
  *       size, in bytes, where the keeper says it, so that a page can see whether the recording is still the one that was
  *       left: the line on the beach holds the size and the fingerprint it had then (function:world-premiere 3.2).
+ *       play, where the keeper lets any page read the file: the address of the recording itself, so that a page can play
+ *       it in a player of its own, straight from its keeper, and take its fingerprint to hold against the line's.
  *
  * The beach carries no sound and no picture: a voice note or a first look is one line, and the recording stays with its
  * person. So the line outlives the recording, and a page asks here as somebody looks (David, 1 January 2027: 'will they
@@ -18,6 +20,7 @@
  * Strictly scoped, NOT an open proxy: GET only, two keepers known by name, the address asked for built here from the
  * file's own id, redirects never followed, six seconds.
  */
+const HERE = 'https://happyseaurchin.com';
 const DRIVE = /^[A-Za-z0-9_-]{15,120}$/, TUBE = /^[A-Za-z0-9_-]{6,20}$/;
 
 /* which keeper, and the recording's id there */
@@ -39,9 +42,9 @@ export function keeper(u) {
 async function ask(url, method) {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000);
   try {
-    const r = await fetch(url, { method, redirect: 'manual', signal: ac.signal, headers: { 'User-Agent': 'happyseaurchin.com/api/alive', ...(method === 'GET' ? { Range: 'bytes=0-0' } : {}) } });
+    const r = await fetch(url, { method, redirect: 'manual', signal: ac.signal, headers: { 'User-Agent': 'happyseaurchin.com/api/alive', Origin: HERE, ...(method === 'GET' ? { Range: 'bytes=0-0' } : {}) } });
     const h = (k) => r.headers.get(k) || '';
-    const out = { status: r.status, type: h('content-type').split(';')[0], length: h('content-length'), range: h('content-range'), to: h('location') };
+    const out = { status: r.status, type: h('content-type').split(';')[0], length: h('content-length'), range: h('content-range'), to: h('location'), lets: h('access-control-allow-origin') };
     try { await r.body?.cancel(); } catch { /* nothing more of it is read */ }
     return out;
   } finally { clearTimeout(t); }
@@ -55,7 +58,8 @@ async function drive(id) {
   if (r.status === 405 || r.status === 501) r = await ask(direct, 'GET');
   if (r.status === 200 || r.status === 206) {
     const html = /^text\/html/.test(r.type), size = html ? 0 : Number((/\/(\d+)$/.exec(r.range) || [])[1] || (r.status === 200 ? r.length : 0)) || 0;
-    return { state: 'here', size, type: html ? '' : r.type };
+    const reads = !html && (r.lets === '*' || r.lets === HERE);
+    return { state: 'here', size, type: html ? '' : r.type, ...(reads ? { play: direct } : {}) };
   }
   if (r.status === 404 || r.status === 410) return { state: 'gone' };
   if (r.status === 401 || r.status === 403) return { state: 'closed' };
