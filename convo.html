@@ -195,6 +195,9 @@
   .gc{margin:0;font-family:var(--mono);font-size:11px;letter-spacing:0.03em;color:var(--vapour-dim)}
   .status{margin:0;max-width:520px;font-family:var(--mono);font-size:11.5px;line-height:1.4;color:var(--vapour-dim);text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .status .ok{color:var(--bud)} .status .err{color:var(--solid)}
+  /* why ElevenLabs is not the one listening, kept in sight over the button for as long as it holds (WHEN ELEVENLABS REFUSES) */
+  .warn{flex:none;margin:0;padding:6px 12px;border:1px solid var(--amber);border-radius:10px;background:var(--amber-fill);color:var(--amber-ink);font-family:var(--body);font-size:15.5px;line-height:1.3;text-align:center;text-wrap:balance}
+  html:not(.wo) .stage.warned .voicep{max-height:calc(32dvh - 74px)} .stage.warned .rec{min-height:128px}      /* the voices give it the room, not the button */
   .consent{text-align:center}
   .consent b{color:var(--solid);font-weight:700}
 
@@ -435,6 +438,7 @@
         <span class="ph-seg"><button type="button" id="ph-apart" aria-pressed="true" title="nobody hears anybody: each phone writes its own person, and your AI tells you what the others said">apart</button><button type="button" id="ph-together" aria-pressed="false" title="hear the other phones live, over a call between the phones">together <i>earphones</i></button></span>
         <p class="ph-s" id="ph-s" aria-live="polite"></p>
       </div>
+      <p class="warn hidden" id="warn" role="alert"></p>
       <div class="rec">
         <button type="button" class="go" id="go" aria-pressed="false">
           <span class="tag shut" id="go-tag">private</span>
@@ -905,7 +909,7 @@ function heldBack(l, hold){
 const opened = async tree => sealed() && HOLD && HOLD.seal && tree ? convoSeal.tree(HOLD.seal, tree, true) : tree;
 let OWNKEY = '';         // in a talk where each keeps their own words, this phone's own voice's key, in memory alone
 let MODE = 'new';        // new · own · watch
-let QUALITY = store.get('convo:quality') === 'better' ? 'better' : 'free';
+let QUALITY = store.get('convo:quality') === 'better' ? 'better' : 'free', CHOSEN = QUALITY;      // CHOSEN: as it was pressed, which the next talk begins with, whatever became of ElevenLabs in this one
 let SUMS = !DOOR && store.get(SUMKEY) === 'on';   // off: no model runs here and the stack carries the words alone; on: the minute summaries, a test
 let REC = false, EAR = null, SEQ = 0, MERGED = {}, SESSIONMAP = {}, AUDIO_SINCE = 0;
 let READY = Promise.resolve();   // the talk standing on the beach: founded alongside the ear's first words, never before them
@@ -1639,17 +1643,49 @@ function FreeEar(on){
    a one-time token fetched with the recorder's own key, 16 kHz PCM sent a quarter second at a time, a line committed at
    each pause (vad) and handed back with every word's speaker; a voice the engine merges is followed, a name it infers is
    offered until the table names the voice. Each socket is a session, and its speaker_0 is whoever spoke first in it. ── */
+/* WHY ELEVENLABS REFUSES, in plain words. A refusal names itself: in the answer when a token is asked for (a key whose
+   credits are used up is answered 401 or 402 with a quota status, so the quota is read before the key), or in a message on
+   the line before it closes (its event reference, read 1 Jan 2027). These are the ones that asking again will not mend. A
+   line that has run its time, or closed for want of anybody talking, ended in the ordinary way and is joined again */
+const NO_CREDITS = 'your ElevenLabs credits are used up', NO_KEY = 'ElevenLabs didn’t take your key', NO_TERMS = 'ElevenLabs has terms for you to accept';
+const LINE_NO = { quota_exceeded: NO_CREDITS, auth_error: NO_KEY, unaccepted_terms: NO_TERMS, invalid_request: 'ElevenLabs refused the line' };
+const LINE_ENDS = { session_time_limit_exceeded: 1, insufficient_audio_activity: 1 };
+const OUT_OF = /quota|credit|exceeds your|payment|insufficient.?funds/i;
+function tokenNo(status, detail){      // '' where asking again may mend it: too busy, or a fault of theirs
+  const all = detail ? [detail.status, detail.code, detail.message, typeof detail === 'string' ? detail : ''].filter(Boolean).join(' ') : '';
+  return status === 402 || OUT_OF.test(all) ? NO_CREDITS : /\bterms\b/i.test(all) ? NO_TERMS : status === 401 || status === 403 ? NO_KEY : '';
+}
+/* IS THAT A VOICE, as near as the sound alone can tell: a voice repeats itself 75 to 400 times a second, and low. A plate or a
+   glass rings higher, and a tap, a kettle, a keyboard or the road repeat nothing. What a fan or a hoover does, which hums as
+   low and never stops for breath, is told apart by how long it goes on (weigh, below). Tried on recorded speech and on
+   made-up noises, 1 Jan 2027: speech a third to a half of the time, the noises nothing to speak of, music as a voice */
+function hums(p){      // p: some of what the microphone heard, at 16 kHz; listened to at 8, between about 150 and 900 a second
+  const n = p.length >> 1, x = new Float32Array(n), W = n - 107; let lo = 0, y = 0, all = 0, band = 0;
+  for (let i = 0; i < n; i++){ const v = (p[2 * i] + p[2 * i + 1]) / 2; lo += 0.11 * (v - lo); y += 0.5 * (v - lo - y); x[i] = y; all += (v - lo) * (v - lo); band += y * y; }
+  if (W < 100 || band < 0.3 * all) return false;
+  let best = 0, high = 0, fell = false;
+  for (let lag = 6; lag <= 107; lag++){
+    let c = 0, a = 0, b = 0; for (let i = 0; i < W; i++){ const u = x[i], v = x[i + lag]; c += u * v; a += u * u; b += v * v; }
+    const r = a && b ? c / Math.sqrt(a * b) : 0;
+    if (!fell){ if (r < 0.25) fell = true; continue; }
+    if (lag < 20) high = Math.max(high, r); else best = Math.max(best, r);
+  }
+  return best > 0.65 && best > high;
+}
 function PaidEar(key, on){
   let want = false, ws = null, ctx = null, src = null, proc = null, stream = null, rate = 48000, ready = false, t0 = 0, sent = false;
-  let rs = new Float32Array(0), rpos = 0, chunks = [], chunkLen = 0, pending = {}, fails = 0, lastErr = '';
+  let rs = new Float32Array(0), rpos = 0, chunks = [], chunkLen = 0, pending = {}, fails = 0, deaf = 0, timer = 0, looking = 0;
+  /* since: the last word, or the line's own start. talk: about how many seconds of a voice the microphone has had lately, what
+     is over a minute old weighing little; run: how long it has hummed without a breath. soundAt: when it last had any sound */
+  let since = 0, talk = 0, run = 0, soundAt = 0;
   async function token(){
     let r;
     try { r = await fetch('https://api.elevenlabs.io/v1/single-use-token/realtime_scribe', { method: 'POST', headers: { 'xi-api-key': key } }); }
-    catch(e){ throw new Error('ElevenLabs could not be reached'); }
+    catch(e){ throw new Error('ElevenLabs can’t be reached'); }
     const d = await r.json().catch(() => null);
-    if (r.status === 401) throw new Error('ElevenLabs did not take that key');
-    if (!r.ok || !d || !d.token) throw new Error('ElevenLabs gave no token (' + r.status + ')' + (d && d.detail && d.detail.message ? ': ' + d.detail.message : ''));
-    return d.token;
+    if (r.ok && d && d.token) return d.token;
+    const e = new Error(r.status === 429 ? 'ElevenLabs is too busy' : 'ElevenLabs isn’t answering (' + r.status + ')');
+    e.refused = tokenNo(r.status, d && d.detail); throw e;
   }
   function down(input){
     if (rate === 16000) return input.slice();
@@ -1675,7 +1711,16 @@ function PaidEar(key, on){
     if (!sent){ sent = true; t0 = Date.now() - all.length / 16; }
     ws.send(JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: b64(new Uint8Array(all.buffer)), commit: false, sample_rate: 16000 }));
   }
-  function pump(input){ if (!want) return; const pcm = down(input); chunks.push(pcm); chunkLen += pcm.length; flush(false); }
+  function weigh(p){
+    const s = p.length / 16000; let e = 0; for (let i = 0; i < p.length; i++) e += p[i] * p[i];
+    const loud = Math.sqrt(e / (p.length || 1));
+    if (loud > 0.000001) soundAt = Date.now();
+    talk *= Math.exp(-s / 40);
+    run = loud > 0.02 && hums(p) ? run + s : 0;
+    if (run && run < 3) talk += s;
+  }
+  function pump(input){ if (!want) return; const pcm = down(input); weigh(pcm); chunks.push(pcm); chunkLen += pcm.length; flush(false); }
+  function word(){ fails = deaf = talk = 0; since = Date.now(); }
   async function mic(){
     const AC = window.AudioContext || window.webkitAudioContext;
     ctx = new AC();
@@ -1702,21 +1747,54 @@ function PaidEar(key, on){
     return runs.map(r => ({ text: r.text.trim(), speaker: r.speaker, ms: typeof r.start === 'number' && t0 ? t0 + r.start * 1000 : Date.now() - 2000 })).filter(r => r.text);
   }
   function speakerOf(words){ const w = (words || []).filter(x => x && x.type !== 'spacing' && x.speaker_id); return w.length ? w[w.length - 1].speaker_id : null; }
+  /* THE LINE, KEPT. It can go for reasons that are nobody's fault (it has run its time, nobody has talked, the phone has
+     changed networks), so it is joined again, each time a little later. It is given up, and the talk goes on in free, when
+     ElevenLabs refuses in so many words, or when it has failed four times running with somebody talking all the while: never
+     for a quiet table, nor for a phone that is out of signal, or out of sight, where free could not listen either */
+  const reachable = () => !document.hidden && navigator.onLine !== false;
+  function refuse(why){
+    if (!want) return;
+    want = ready = false; clearTimeout(timer); clearInterval(looking);
+    try { if (ws) ws.close(); } catch(e){}
+    on.refused(why);
+  }
+  function again(ended){
+    const old = ws; ws = null; ready = false; try { if (old) old.close(); } catch(e){}
+    if (!ended) fails++;
+    if (fails > 3 && talk > 1 && reachable()) return refuse('ElevenLabs stopped answering');
+    if (!ended) on.state('reconnecting');
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (want) connect().catch(e => { if (e.refused) refuse(e.refused); else if (want) again(); }); }, Math.min(8000, 600 * Math.max(1, fails)));
+  }
+  /* every three seconds: a line that takes no more of what is sent is dead, whatever the browser says of it; and one with no
+     word back in a minute of somebody talking is joined afresh, and the next time given up */
+  function look(){
+    if (!want || !ready || !ws) return;
+    if (ws.bufferedAmount > 600000) return again();
+    if (talk > 7 && Date.now() - since > 60000 && reachable()){ if (deaf++) refuse('ElevenLabs stopped hearing'); else { talk = 0; again(true); } }
+  }
   async function connect(){
     ready = false; sent = false; t0 = 0; pending = {};
+    if (ctx && ctx.state !== 'running' && ctx.resume) ctx.resume().catch(() => {});
     const tok = await token();
+    if (!want) return;
     const q = new URLSearchParams({ model_id: 'scribe_v3_live', audio_format: 'pcm_16000', diarize: 'true', infer_speaker_names: 'true', commit_strategy: 'vad', vad_silence_threshold_secs: '0.8', token: tok });
-    ws = new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?' + q.toString());
+    const line = ws = new WebSocket('wss://api.elevenlabs.io/v1/speech-to-text/realtime?' + q.toString());
+    let wrong = '';      // what the line last said was wrong: it says so, then closes
     on.session();
-    ws.onmessage = ev => {
+    line.onmessage = ev => {
+      if (line !== ws) return;
       let m; try { m = JSON.parse(ev.data); } catch(e){ return; }
       const t = m.message_type;
-      if (t === 'session_started'){ ready = true; fails = 0; on.state('listening'); flush(true); }
-      else if (t === 'partial_transcript') on.live(String(m.text || '').trim(), speakerOf(m.words));
+      /* an open line is not yet a working one: only a word starts the count of failures again (one opened and refused each time
+         was joined for ever, 11 Dec 2026, and 85 minutes held nothing) */
+      if (t === 'session_started'){ ready = true; since = Date.now(); on.state('listening'); flush(true); }
+      else if (t === 'partial_transcript'){ const said = String(m.text || '').trim(); if (said) word(); on.live(said, speakerOf(m.words)); }
       else if (t === 'committed_transcript'){
         on.live('');
         const i = m.segment_index, text = String(m.text || '').trim();
         if (!text) return;
+        word();
         /* the words with their speakers follow in a diarized_transcript of the same segment; a segment that never gets
            one is written as heard, its voice the last the engine named */
         pending[i] = setTimeout(() => { delete pending[i]; on.line(text, Date.now() - 2500, null); }, 5000);
@@ -1727,24 +1805,25 @@ function PaidEar(key, on){
       }
       else if (t === 'speakers_merged') on.merged(m.from_speaker_id, m.to_speaker_id);
       else if (t === 'speaker_names') on.names(m.speaker_names || {});
-      else if (m.error || /error|exceeded|limit|throttled|terms|overflow|exhausted|activity/.test(String(t))) lastErr = String(t).replace(/_/g, ' ') + (m.error ? ': ' + m.error : '');
+      else if (m.error || /error|exceeded|limit|throttled|terms|overflow|exhausted|activity|request/.test(String(t))){
+        wrong = String(t);
+        const no = LINE_NO[wrong] || (wrong === 'error' && OUT_OF.test(String(m.error || '')) ? NO_CREDITS : '');
+        if (no) refuse(no);
+      }
     };
-    ws.onclose = () => {
-      ready = false;
-      if (!want) return;
-      if (++fails > 3){ want = false; on.fail(lastErr || 'ElevenLabs closed the socket'); return; }
-      on.state('reconnecting');
-      setTimeout(() => { if (want) connect().catch(e => { want = false; on.fail(e.message); }); }, 600 * fails);
-    };
+    line.onclose = () => { if (line !== ws) return; ready = false; if (want) again(LINE_ENDS[wrong]); };
   }
   return {
     async start(){
-      want = true;
+      want = true; since = soundAt = Date.now();
       await mic();
-      await connect();
+      try { await connect(); } catch(e){ e.refused = e.refused || e.message; throw e; }      // at the press nothing is waited for: whatever stopped it, free takes over
+      looking = setInterval(look, 3000);
     },
+    /* not a sound for twenty seconds, not even a quiet room's: something else on the phone, a call perhaps, has the microphone */
+    silent: () => Date.now() - soundAt > 20000,
     async stop(){
-      want = false;
+      want = false; clearTimeout(timer); clearInterval(looking);
       try { if (ws && ws.readyState === 1){ flush(true); ws.send(JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: '', commit: true, sample_rate: 16000 })); } } catch(e){}
       try { if (proc) proc.disconnect(); if (src) src.disconnect(); } catch(e){}
       try { if (stream){ stream = null; micDone(); } } catch(e){}
@@ -1791,6 +1870,37 @@ async function ekey(){
   return '';
 }
 let TAKEN = false;
+/* ── WHEN ELEVENLABS REFUSES (David, 12 Dec 2026, after a talk of 85 minutes held not a word, the credits on its key used up
+   and nothing on the page saying so: 'ensure user is warned if limit is hit and it shifts to free service'. Made that night by
+   weft, lane sea-record.1, and live since 1 Jan 2027, lane listening.1). The talk goes on in free, in the same press, and one
+   line over the button says why, and since when. What was chosen stays chosen: the next talk tries ElevenLabs again, so a
+   key topped up in the meantime just works. ── */
+const FELL = { why: '', at: 0, tries: 0 };
+const upper = s => s.charAt(0).toUpperCase() + s.slice(1), hhmm = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const NO_FREE = ', and this browser has no free listening. Open Convo in Chrome.';
+function warn(text){
+  $('warn').textContent = text || ''; $('warn').classList.toggle('hidden', !text); $('stage').classList.toggle('warned', !!text);
+  if (text && FRAMED) hint(text, true);      // framed, the page around this one says it
+}
+function fellFor(why){ EAR_KIND = QUALITY = T.quality = 'free'; FELL.why = why; FELL.at = Date.now(); FELL.tries = 0; }
+/* while it records */
+async function toFree(why){
+  if (!REC || EAR_KIND !== 'better') return;
+  const talk = T, ear = EAR; EAR = null;
+  T.audioMs = (T.audioMs || 0) + (Date.now() - AUDIO_SINCE); if (T.lastPaid) T.mixed = true;      // both have words in it
+  fellFor(why); warn(upper(why) + '.'); paintQuality(); lawSoon(); stackSoon();
+  if (ear) await ear.stop();
+  if (!REC || T !== talk) return;
+  if (!freeCtor()){ warn(upper(why) + NO_FREE); await pause(true); return; }
+  setTimeout(goFree, 400);      // a phone lets go of the microphone a moment after it is asked to
+}
+function goFree(){
+  if (!REC || EAR || EAR_KIND !== 'free' || document.hidden) return;      // out of sight it cannot start: it starts when the page is seen
+  FELL.at = Date.now(); warn(upper(FELL.why) + ': on free since ' + hhmm() + '.');
+  EAR = FreeEar(heardFor(T));
+  try { EAR.start(); } catch(e){ handlers.fail(e.message); }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) goFree(); });
 /* HEARING, SEEN: a wave of light goes out from the ring as words are heard, one about every second while somebody speaks */
 let HEARD_AT = 0, WAVED_AT = 0;
 function heardNow(){
@@ -1802,11 +1912,11 @@ function heardNow(){
   ring.appendChild(w); setTimeout(() => w.remove(), 1800);
 }
 const handlers = {
-  line(text, ms, spk){
+  line(text, ms, spk, kind){
     heardNow();
     /* a joined phone, or any phone of a talk where each keeps their own words, hears its own person alone */
-    const voice = T.role === 'joiner' || T.own ? T.phone : EAR_KIND === 'better' ? voiceFor(spk) : 'room';
-    if (EAR_KIND === 'better' && T.role !== 'joiner') T.lastPaid = voice;
+    const voice = T.role === 'joiner' || T.own ? T.phone : kind === 'better' ? voiceFor(spk) : 'room';
+    if (kind === 'better' && T.role !== 'joiner') T.lastPaid = voice;
     return addLine(voice, text, ms);
   },
   revise,
@@ -1827,13 +1937,23 @@ const handlers = {
   },
   session(){ SESSIONMAP = {}; MERGED = {}; },
   state(s){ if (s === 'reconnecting') setStatus('ElevenLabs dropped the line: joining it again…'); else if (s === 'listening') setStatus(''); },
-  fail(msg){ hint(msg, true); pause(true); }
+  fail(msg){
+    /* free would not start just after ElevenLabs refused: tried once more, then a tap is asked for, which some phones want first */
+    if (REC && EAR_KIND === 'free' && Date.now() - FELL.at < 8000){
+      EAR = null;
+      if (!FELL.tries++){ setTimeout(goFree, 1200); return; }
+      warn(upper(FELL.why) + '. Press to go on, in free.'); pause(true); return;
+    }
+    hint(msg, true); pause(true);
+  },
+  refused(why){ toFree(why); }
 };
 /* an ear hears for the talk it was started for: once that talk is left behind (deleted, or a new one started), what
    its ear still hands back in the moment after it stops belongs to no talk here, and is dropped */
 function heardFor(talk){
-  const h = {};
-  Object.keys(handlers).forEach(k => { h[k] = (...a) => T === talk ? handlers[k](...a) : (k === 'line' ? null : undefined); });
+  const h = {}, kind = EAR_KIND;      // whose words they are, ElevenLabs' or free's: its last ones may come after the talk has moved to the other
+  Object.keys(handlers).forEach(k => { h[k] = (...a) => T === talk ? handlers[k](...a) : undefined; });
+  h.line = (text, ms, spk) => T === talk ? handlers.line(text, ms, spk, kind) : null;
   return h;
 }
 let EAR_KIND = 'free';
@@ -1852,7 +1972,8 @@ async function record(){
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.WebSocket){ hint('This browser cannot send the microphone to ElevenLabs.', true); return; }
   } else if (!freeCtor()){ hint('This browser has no speech recognition of its own (Firefox has none): choose better, or open this page in Chrome or Safari.', true); return; }
   if (T.founded && T.sealed && HOLD && HOLD.failed){ HOLD = holdSealed(T.fam, KEY); READY = HOLD.ready; READY.then(() => LINES.filter(l => !l.landed).forEach(touch), keyShut); }
-  setGo('waking');
+  setGo('waking'); if (QUALITY === 'better') warn('');
+  const talk = T, mixed = !!T.mixed;
   if (T.founded && T.quality && T.quality !== QUALITY) T.mixed = true;
   T.quality = QUALITY; EAR_KIND = QUALITY;
   if (!T.founded && !T.founding){      // paused and pressed again while it is founded: the same founding goes on
@@ -1862,7 +1983,7 @@ async function record(){
     READY = foundTalk();
     READY.then(() => {
       if (T !== mine) return;
-      setStatus(''); paintAll();
+      setStatus(''); paintAll(); lawSoon();      // who hears it may have changed while it was founded
       LINES.filter(l => !l.landed).forEach(touch);
       keepOrShow();
     }, e => {
@@ -1877,9 +1998,23 @@ async function record(){
   EAR = QUALITY === 'better' ? PaidEar(key, heardFor(T)) : FreeEar(heardFor(T));
   try { await EAR.start(); }
   catch(e){
-    EAR = null; setGo(T.pausedAt ? 'paused' : 'off');
-    hint(/denied|not ?allowed|permission/i.test((e && (e.message || e.name)) || '') ? 'the microphone was refused: allow it for this site' : ((e && e.message) || 'it could not start listening'), true);
-    return;
+    const ear = EAR, no = EAR_KIND === 'better' && e && e.refused; EAR = null;
+    if (EAR_KIND === 'better' && ear) await ear.stop();      // the microphone it opened is let go
+    if (T !== talk) return;
+    if (no){
+      fellFor(no); T.mixed = mixed; paintQuality();
+      if (freeCtor()){
+        warn(upper(no) + ', so this talk is on free.');
+        await new Promise(r => setTimeout(r, 400));
+        if (T !== talk) return;
+        EAR = FreeEar(heardFor(T)); FELL.at = Date.now(); try { await EAR.start(); } catch(x){ EAR = null; }
+      }
+      if (!EAR){ setGo(T.pausedAt ? 'paused' : 'off'); warn(upper(no) + (freeCtor() ? '. Press again to record, in free.' : NO_FREE)); return; }
+    } else {
+      setGo(T.pausedAt ? 'paused' : 'off');
+      hint(/denied|not ?allowed|permission/i.test((e && (e.message || e.name)) || '') ? 'the microphone was refused: allow it for this site' : ((e && e.message) || 'it could not start listening'), true);
+      return;
+    }
   }
   REC = true; T.pausedAt = null; T.resumedAt = HEARD_AT = Date.now(); AUDIO_SINCE = Date.now();
   setGo('on'); wake(true); lawSoon(); stackSoon(); writeStack(); save(true); paintQuality();
@@ -1939,7 +2074,8 @@ function paintStatus(){
   const n = LINES.length, landed = LINES.filter(l => l.landed).length, failed = LINES.filter(l => l.landed === false).length;
   const still = REC ? Math.floor((Date.now() - HEARD_AT) / 60000) : 0;      // whole minutes with nothing heard: a quiet table, or an ear that has stopped
   $('go').classList.toggle('still', still > 0);
-  $('count').textContent = (still ? 'nothing heard for ' + still + ' min' + (n ? ' · ' : '') : '') + (n ? n + (n === 1 ? ' line' : ' lines') + (failed ? ' · ' + failed + ' not landed' : landed < n ? ' · landing' : still ? '' : ' · all on the beach') : '');
+  const mute = still && EAR && EAR.silent && EAR.silent();
+  $('count').textContent = (still ? 'nothing heard for ' + still + ' min' + (mute ? ': is another app using the microphone?' : '') + (n ? ' · ' : '') : '') + (n ? n + (n === 1 ? ' line' : ' lines') + (failed ? ' · ' + failed + ' not landed' : landed < n ? ' · landing' : still ? '' : ' · all on the beach') : '');
   const audio = (T.audioMs || 0) + (REC && EAR_KIND === 'better' ? Date.now() - AUDIO_SINCE : 0);
   const scribe = audio / 3600000 * SCRIBE_HOUR;
   $('cost').textContent = 'so far: ' + [SUMS || S.cost ? 'summaries about $' + (S.cost || 0).toFixed(3) + ' on your Claude key' : 'nothing on the site’s key',
@@ -2462,7 +2598,7 @@ $('go').onclick = async () => {
 };
 document.querySelectorAll('.seg').forEach(b => b.onclick = () => {
   if (REC) return;
-  QUALITY = b.dataset.q; store.set('convo:quality', QUALITY);
+  QUALITY = CHOSEN = b.dataset.q; store.set('convo:quality', QUALITY); warn('');
   paintQuality(); paintVoices();
 });
 $('e-keep').onclick = async () => {
@@ -2510,6 +2646,7 @@ function leave(){
   stopCall(true);
   clearInterval(watchTimer); clearTimeout(saveTimer); clearTimeout(lawTimer);
   hideKeyCard(); STANDS = null; STANDS_FAM = '';
+  warn(''); QUALITY = CHOSEN;
   S = blankSums(); LINES = []; KEY = ''; HOLD = null; OWNKEY = ''; MODE = 'new'; WATCH_NOW = null; SESSIONMAP = {}; MERGED = {}; READY = Promise.resolve();
   $('core').classList.remove('hidden'); $('open-it').classList.add('hidden');
   $('app').classList.remove('watching');
