@@ -28,4 +28,4 @@ The seal itself is the beach's own `button/seal.js`, loaded from `https://beach.
 
 **Lists leave a private talk out.** `window.pscaleNames.betweenTwo(name, all)` (theme.js) names a talk's key, and with the beach's index in hand its other blocks and its listeners' own; `/lately`, `/colours`, `/self`, the String's colours and `api/news.js` leave them out, as the connector's own footer does (bsp-mcp-server `src/looks.ts`).
 
-**Checked** by `scripts/smoke-convo-private.mjs`: the real pages in headless Chromium against the real beach handler on this machine, with the real connector reading beside them (93 checks, 114 since 1 Jan 2027), nothing reaching the live beach. `BEACH_DIR=../pscale-beach ROUTER_DIR=../bsp-mcp-server NODE_PATH=$(npm root -g) node scripts/smoke-convo-private.mjs`
+**Checked** by `scripts/smoke-convo-private.mjs`: the real pages in headless Chromium against the real beach handler on this machine, with the real connector reading beside them (93 checks, 136 since 1 Jan 2027), nothing reaching the live beach. `BEACH_DIR=../pscale-beach ROUTER_DIR=../bsp-mcp-server NODE_PATH=$(npm root -g) node scripts/smoke-convo-private.mjs`
