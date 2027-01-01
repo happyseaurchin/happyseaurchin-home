@@ -68,9 +68,10 @@
     var n = +m[1] + (m[2] ? +m[2] / 10 : 0);
     return n <= 10 ? n : null;
   }
-  /* the line that goes on after the number: '8 — and why', or '8 at 1.1 — and why' where it was given at a cut */
+  /* the line that goes on after the number: '8 — and why', or '8 at 1.1 — and why' where it was given at a cut. A number that came
+     with none has none: the end of '8 at 1.12' is where it was given, and nobody's words (1 January 2027) */
   function wordsOf(t) {
-    var m = /^\s*\d{1,2}(?:[.,]\d)?(?:\s*(?:\/|out of)\s*10)?(?:\s+at\s+\d(?:\.\d+)?)?\s*[—–:,.-]+\s*([\s\S]+)$/.exec(String(t == null ? '' : t));
+    var m = /^\s*\d{1,2}(?:[.,]\d)?(?:\s*(?:\/|out of)\s*10)?(?:\s+at\s+\d(?:\.\d+)?)?(?![\d.,]*\d)\s*[—–:,.-]+\s*([\s\S]+)$/.exec(String(t == null ? '' : t));
     return m ? m[1].trim() : '';
   }
   function lineAt(b) {
