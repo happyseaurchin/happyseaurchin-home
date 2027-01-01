@@ -207,6 +207,10 @@ try {
   await A.page.fill('#ai-name', 'nohalf'); await A.page.click('#ai-this');
   ok(await until(async () => /has published no key yet/.test(await text(A, '#ai-says'))), 'and one with no published key');
   await shot(A, '6-who');
+  A.rules.push({ of: /^GET \?block=passport:keel /, ms: 14000, drop: 1 });
+  await A.page.fill('#ai-name', 'keel'); await A.page.click('#ai-this');
+  ok(await until(async () => /could not be reached/.test(await text(A, '#ai-says')) && !(await A.page.isDisabled('#ai-this')), 13500) && await A.page.inputValue('#ai-name') === 'keel', 'where the beach does not answer, it says so within seconds and can be pressed again', await text(A, '#ai-says'));
+  A.rules.length = 0;
   await A.page.fill('#ai-name', 'keel'); await A.page.click('#ai-every');
   ok(await until(async () => /keel\s+every talk this phone starts/.test(await text(A, '#ais'))) && !(await A.page.locator('#ais button').count()), 'keel is let in, and stands on the list, with no way to take it out of a talk it is in', await text(A, '#ais') + ' ' + await text(A, '#ai-says'));
   await shot(A, '6-listening');

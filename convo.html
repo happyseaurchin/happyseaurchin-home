@@ -2819,15 +2819,18 @@ async function letIn(every){
   AI_BUSY = true; says('Looking for ' + name + '…');
   try {
     if (T && T.founding) await letStand();
-    const talk = T;
-    let why = await admit(name, true);      // typed again though it is on the list: it could not listen, so it has a copy once more
+    /* never waited on for long: where the beach does not answer, the person is told and may press again, and what was asked
+       is shown if it lands after all */
+    const talk = T, asked = admit(name, true);      // typed again though it is on the list: it could not listen, so it has a copy once more
+    asked.then(paintPrompt, () => {});
+    let why = await Promise.race([asked, new Promise((_, no) => setTimeout(() => no(new Error('slow')), 12000))]);
     if (!why && talk && talk.founded && talk.sealed && !(talk.readers || []).includes(name)) why = await admit(name);      // begun while its passport was read
     if (why){ says(why); return; }
     if (every && !keptReaders().includes(name)) keepReaders(keptReaders().concat([name]));
     if (!every && talk && !talk.founded && !readersOf().includes(name)) talk.guests = (talk.guests || []).concat([name]);
     $('ai-name').value = ''; AI_SAID = '';
     paintPrompt();
-    hint(called(name) + ' can listen to ' + (every ? 'every private talk this phone starts' : 'this talk') + '. Tell it “listen in on ' + (T ? T.words.replace(/-/g, ' ') : 'the talk') + '”.');
+    hint(called(name) + ' can listen to ' + (every ? 'every private talk this phone starts' : 'this talk') + '.');
   } catch(e){ AI_SAID = 'The beach could not be reached. Try again in a moment.'; }
   finally { AI_BUSY = false; paintAis(); }
 }
@@ -2854,7 +2857,7 @@ function paintAis(){
     (stands ? '' : '<button type="button" data-name="' + esc(n) + '" aria-label="stop letting ' + esc(n) + ' in">×</button>') + '</li>').join('');
   $('ai-box').classList.toggle('hidden', !shut);
   $('ai-this').disabled = $('ai-every').disabled = AI_BUSY;
-  $('ai-says').textContent = !shut ? '' : AI_SAID || (DOOR ? 'An AI reads ' + DOOR.name + '’s beach only as a member. ' : names.length ? 'Tell it “listen in on ' + talk + '”. ' : 'An AI with a name on the beach listens with a key of its own, so you never say the talk’s. ') +
+  $('ai-says').textContent = !shut ? '' : AI_SAID || (DOOR ? 'An AI reads ' + DOOR.name + '’s beach only as a member. ' : names.length ? (stands ? 'Tell it' : 'Once you press record, tell it') + ' “listen in on ' + talk + '”. ' : 'An AI with a name on the beach listens with a key of its own, so you never say the talk’s. ') +
     'Tell the people at the table: an AI let in can read the whole talk, from its first word, and cannot be taken out of it.';
 }
 /* one sheet at a time, each closed by ✕, Escape or a press outside it, the focus going back where it was */
