@@ -363,7 +363,7 @@ try {
   await E.page.click('#talk-go');
   ok(await until(async () => /quartermaster|gaslight/i.test(await words(E)), 14000) && /\/convo\?talk=/.test(E.page.url()) && !E.page.url().includes(KEY), 'and the talk opens there with nothing asked', E.page.url().replace(KEY, '…'));
   await E.page.goto(SITE + '/sea'); await until(() => seen(E, '#talk-s'));
-  ok(await text(E, '#talk-s') === 'record a private talk', 'the sea’s own talk button says private', await text(E, '#talk-s'));
+  ok(await text(E, '#talk-s') === 'opens convo' && !await E.page.locator('iframe').count(), 'with no code, its talk button opens convo, and nothing is framed', await text(E, '#talk-s'));
   await shot(E, '8-sea');
 
   console.log('\n=== what left the phones ===');

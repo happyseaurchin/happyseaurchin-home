@@ -7,7 +7,9 @@
  *   - the page never asks the beach for what was said, and never shows an open talk's words;
  *   - nobody's name is on a talk until they put it there, from the phone that began it, under their own key;
  *   - then everybody sees it, and can ask for the key: the words wait in the parlour's box, and never over somebody's draft;
- *   - a name comes off; somebody else's phone is never offered to put one on.
+ *   - a name comes off whole, leaving nothing at the second the talk began; somebody else's phone is never offered to put one on;
+ *   - once it's been asked for, /convo says it for each new talk, with no question; its switch takes it off; a place the sea
+ *     sent is offered, and put nowhere until it's tapped; a talk that's deleted takes its line with it.
  *
  *   BEACH_DIR=../pscale-beach NODE_PATH=$(npm root -g) node scripts/check-convo-library.mjs [--shots <dir>]
  */
@@ -77,9 +79,10 @@ async function phone(name, key) {
   page.on('dialog', x => { d.prompts++; return x.type() === 'prompt' ? x.accept(key || '') : x.accept(); });
   d.text = s => page.locator(s).first().innerText().catch(() => ''); d.seen = s => page.locator(s).first().isVisible().catch(() => false);
   /* a talk in the real /convo: opened in settings first, or private as it comes */
-  d.talk = async (lines, open) => {
-    await page.goto(SITE + '/convo'); await page.waitForFunction(() => window.convoSeal && window.convoHand && window.convoHand.talk(), null, { timeout: 15000 });
+  d.talk = async (lines, open, from, first) => {
+    await page.goto(SITE + '/convo' + (from || '')); await page.waitForFunction(() => window.convoSeal && window.convoHand && window.convoHand.talk(), null, { timeout: 15000 });
     if (open) { await page.evaluate(() => document.getElementById('c-set').click()); await page.locator('#who-on').waitFor(); await page.evaluate(() => document.getElementById('who-on').click()); await page.keyboard.press('Escape'); }
+    if (first) await first();
     await page.click('#go'); await until(() => page.evaluate(() => !!window.__ear.on));
     for (let i = 0; i < lines.length; i++) { await page.evaluate(t => window.__say(t), lines[i]); await until(() => page.evaluate(n => document.querySelectorAll('#live .ln.landed').length >= n, i + 1)); await wait(1150); }
     const fam = await page.evaluate(() => window.convoHand.talk().fam);
@@ -152,10 +155,30 @@ try {
   /* the name taken off */
   await a.library(); card = await a.take(L); ok(/Begun by mara\./.test(card) && !/Ask mara/.test(card) && /take my name off it/.test(card), 'her own phone doesn’t offer to ask her', card);
   await a.page.click('#card [data-do="unsign"]'); await until(async () => /Your name’s off it/.test(await a.text('#card'))); ok(!(await a.books())[L].by && (await a.books())[O].by === 'mara', 'her name comes off one and stays on the other', JSON.stringify(await a.books()));
-  ok(!JSON.stringify(await get('convo-library:mara')).includes('"began the talk, ' + locked + '"'), 'and off her shelf on the beach'); await wait(1100); await b.library(); ok(!(await b.books())[L].by, 'so nobody sees it');
+  await a.page.keyboard.press('Escape'); await wait(1100); await a.library(); ok(!await a.seen('#mine') && !(await a.books())[L].by, 'nor is she asked about that one again');
+  const left = JSON.stringify(await get('convo-library:mara')); ok(!left.includes(locked) && !/taken off/.test(left) && left.includes(open), 'and off her shelf on the beach, with nothing left where it stood', left); await wait(1100); await b.library(); ok(!(await b.books())[L].by, 'so nobody sees it');
 
   const reads = asked.filter(x => /^GET .*block=convo[:%-]/.test(x) && !/convo-library/.test(x)); ok(reads.length && reads.every(x => /&pscale=0$/.test(x)), 'a talk is only ever read at its first lines, never whole', reads.find(x => !/&pscale=0$/.test(x)));
   const n = asked.length; await b.library(); ok(asked.slice(n).filter(x => /block=convo[:%]/.test(x) && !/convo-library/.test(x)).length === 0, 'and one that hasn’t changed isn’t read again', asked.slice(n).join(' '));
+
+  /* in /convo: said by itself once it's been asked for; its switch; a place from the sea; a talk deleted */
+  const asks = a.prompts, third = await a.talk(['a third one', 'with its name on it already']);
+  let now = await until(async () => { const t = JSON.stringify(await get('convo-library:mara')); return t.includes('"began the talk, ' + third + '"') && t; }); ok(now && a.prompts === asks, 'her next talk says it by itself, and asks nothing', a.prompts + ' ' + JSON.stringify(await get('convo-library:mara')));
+  ok(/its name, when, and that you began it\./.test(await a.page.evaluate(() => document.getElementById('consent').textContent)), 'and Convo says that anybody can see it', await a.page.evaluate(() => document.getElementById('consent').textContent));
+  await a.page.evaluate(() => document.getElementById('c-set').click()); await a.page.locator('#nm-on').waitFor({ state: 'attached' }); ok(await a.page.evaluate(() => document.getElementById('nm-on').checked) && /On: the library says that mara began this talk/.test(await a.text('#nm-says')), 'its switch is on, in settings', await a.text('#nm-says')); await a.shot('4-settings');
+  await a.page.evaluate(() => document.getElementById('nm-on').click()); await until(async () => /^Off:/.test(await a.text('#nm-says'))); now = JSON.stringify(await get('convo-library:mara')); ok(!now.includes(third) && !/taken off/.test(now) && now.includes(open) && !await a.page.evaluate(() => localStorage.getItem('convo:named')), 'off: this one loses it, with nothing left where it stood, and the others keep theirs', now); await a.page.keyboard.press('Escape');
+  const from = '?at=31131100000&place=' + encodeURIComponent('Sheffield Central, Sheffield');
+  const fourth = await a.talk(['this one is somewhere', 'and nobody has said where'], false, from); await wait(900); ok(await a.seen('#t-at') && await a.text('#t-at') === 'put it at Sheffield Central, with my name' && !JSON.stringify(await get('convo-library:mara')).includes(fourth), 'from the sea, its place is offered, and nothing is said until it’s tapped', await a.text('#t-at')); await a.shot('5-place');
+  await a.page.click('#t-at'); await until(async () => /^at Sheffield Central/.test(await a.text('#t-at'))); now = JSON.stringify(await get('convo-library:mara')); ok(now.includes('"Sheffield Central, Sheffield · began the talk, ' + fourth + ' — at *:https://earth.beach.happyseaurchin.com:spatial:earth:31131100000"') && a.prompts === asks, 'tapped, it stands at its place, in her name', now); await a.shot('6-placed');
+  const fifth = await a.talk(['placed before a word of it', 'was said'], false, from, async () => { await a.page.click('#t-at'); await until(async () => await a.text('#t-at') === 'at Sheffield Central, begun by mara'); }); ok(await until(async () => JSON.stringify(await get('convo-library:mara')).includes('Sheffield · began the talk, ' + fifth + ' — at ')), 'tapped before the first press, it’s said as the talk begins');
+  ok(!await a.page.evaluate(() => localStorage.getItem('convo:named')), 'and a place on one talk puts no name on the next');
+  await a.library(); await wait(1100); ok(!await a.seen('#mine'), 'nothing to ask: one has her name, the other she took it off', await a.text('#mine')); card = await a.take(fourth.replace(/^convo:/, '')); ok(/Begun by mara, at Sheffield Central, Sheffield\./.test(card), 'the library says who began it, and where', card); await a.shot('7-place-card'); await a.page.keyboard.press('Escape');
+  await a.take(fifth.replace(/^convo:/, '')); await a.page.click('#card >> text=Go on with it'); await a.page.waitForFunction(() => window.convoHand && window.convoHand.talk() && window.convoHand.talk().founded); ok(await a.page.evaluate(() => window.convoHand.talk().fam) === fifth, 'and goes on with it, in Convo', await a.page.evaluate(() => window.convoHand.talk().fam));
+  await a.page.evaluate(() => document.getElementById('c-set').click()); await a.page.evaluate(() => document.getElementById('del-arm').click()); await a.page.evaluate(() => document.getElementById('del-go').click()); await until(async () => !(await get('spine:' + fifth)));
+  ok(await until(async () => !JSON.stringify(await get('convo-library:mara')).includes(fifth)), 'a talk that’s deleted takes its line with it', JSON.stringify(await get('convo-library:mara')));
+  const sixth = await b.talk(['somebody who was never asked', 'about any name']); await wait(900); ok(!(await (await fetch(WIRE)).json()).blocks.some(x => /^convo-library:(?!mara)/.test(x.name || x)) && !JSON.stringify(await get(sixth)).includes('mara'), 'and a phone that never asked says nobody’s name');
+  await b.page.click('#t-talks'); await b.page.click('#talks-lib'); await b.page.waitForURL(/\/convo-library$/); await until(() => b.seen('#mine')); ok(/This device began one of these/.test(await b.text('#mine')), 'the library is under Convo’s talks, and offers to put a name on it', await b.text('#mine'));
+  await b.page.click('#mine [data-do="leave"]'); ok(!await b.seen('#mine'), 'and lets it be'); await b.library(); ok(!await b.seen('#mine'), 'for good');
   ok(!errors.length, 'no script errors', errors.join(' | '));
 } catch (e) { fails++; console.log('  FAIL ' + (e && e.stack || e) + (errors.length ? '\n  heard: ' + errors.join(' | ') : '')); }
 finally { await browser.close(); site.close(); beach.kill(); rmSync(dir, { recursive: true, force: true }); }

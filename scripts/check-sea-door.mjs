@@ -16,8 +16,10 @@ import handler, { atDoor } from '../api/sea.js';
 import { DOORS } from '../api/string.js';
 
 let fails = 0;
-const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const ok = (c, m, more) => { console.log((c ? 'ok   ' : 'FAIL ') + m + (c || more === undefined ? '' : ' — ' + String(more).slice(0, 400))); if (!c) fails++; };
 const once = (s, x) => s.split(x).length - 1 === 1;
+/* the page's own script, its comments taken out */
+const script0 = (h) => h.slice(h.lastIndexOf('<script>')).replace(/\/\*[\s\S]*?\*\//g, '');
 
 const page = readFileSync(new URL('../sea.html', import.meta.url), 'utf8');
 const salt = DOORS.salt, door = atDoor(page, 'salt');
@@ -62,7 +64,7 @@ ok(/async function readBlock\(name, spindle\)\{\s*if \(DOOR && !passHere\(\)\) t
 ok(/\$\('dive-go'\)\.addEventListener\('click', async \(\) => \{\s*if \(!inHere\(\)\)\{ if \(DOOR && !\(await crystal\(\)\)\) return; return dive\(\); \}/.test(page)
   && /async function sayIt\(\)\{\s*if \(NOTE_BUSY \|\| DIVING \|\| !noteWords\(\)\) return;\s*if \(DOOR && !\(await crystal\(\)\)\) return;/.test(page)
   && /async function showCode\(\)\{\s*const h = S\.who; if \(!h\) return;\s*if \(DOOR && !\(await crystal\(\)\)\) return;/.test(page)
-  && page.includes('if (DOOR && !talkRecording() && !crystalKnown() && !(await crystal())) return;'), 'a dive, a note, the code and a talk ask a crystal');
+  && page.includes('if (DOOR && !(S.code && S.code.talk) && !crystalKnown() && !(await crystal())) return;'), 'a dive, a note, the code and a talk ask a crystal');
 ok(/async function climbOut\(\)\{\s*const h = S\.who; if \(!h \|\| !keyedIn\(\)\) return;/.test(page) && page.includes('NOTE_BUSY || DIVING || !keyedIn()) return;'), 'climbing out and taking a note away ask only the pass');
 ok(/async function crystal\(\)\{[\s\S]{0,200}await askMonth\(\);\s*if \(memberRung\(\) < 1\)\{ doorSheet\('month', p\.name\); return false; \}/.test(page)
   && page.includes("fetch(BEACH_URL + '/api/month', { headers: { Accept: 'application/json', Authorization: 'Bearer ' + p.pass }"), 'a crystal is a month that runs, asked of the door’s beach with the pass');
@@ -72,7 +74,7 @@ ok(page.includes("const mirrorKeyName = h => 'mirror-latch:' + FIELD + ':' + h +
 ok(/html\[data-door\] #who-ask, html\[data-door\] #who:not\(\.done\), html\[data-door\] #not-me, html\[data-door\] #b-forget,\s*html\[data-door\] #b-onboard, html\[data-door\] #b-proposal, html\[data-door\] #links, html\[data-door\] #deep,\s*html\[data-door\] #talk-setup, html\[data-door\] #talk-setup \+ span\{display:none !important\}/.test(page), 'what reaches beyond the door’s beach stands down, whatever the script shows');
 ok(page.includes('if (DOOR || !F || !F.short') && page.includes("if (DOOR || !g || !g.st || g.state !== 'named') return;") && page.includes('const F = S.fix; if (!F || DOOR) return;')
   && page.includes('if (DOOR || (S.who && S.who.toLowerCase() === h.toLowerCase())) return;') && page.includes('const show = !DOOR && !!(S.who && S.known'), 'and in the script: the map asked to grow, the tickets and the AI card');
-ok(page.includes("(DOOR ? DOOR.home : HOME + '/sea') + '?at='") && page.includes("f.src = CONVO + '?framed';") && page.includes("(DOOR && !passHere())) return;"), 'the code opens the door’s sea, and the talk is the door’s own Convo, framed for a member alone');
+ok(page.includes("(DOOR ? DOOR.home : HOME + '/sea') + '?at='") && /function talkHref\(\)\{[\s\S]{0,600}return CONVO \+ \(!DOOR && /.test(page) && !/framed|convoHand|a talk recorded here/.test(script0(page)), 'the code opens the door’s sea, and the talk opens the door’s own Convo, told no place there; the sea frames nothing and puts no talk anywhere');
 ok(/siteDoors\(DOOR\s*\? \{ here: 'sea', door: \{ name: DOOR\.name, beach: DOOR\.beach,[\s\S]{0,120}rung: memberRung,/.test(page), 'go is the door’s, with the reader’s rung');
 ok(!page.includes('data-door="') && page.includes('<span class="tag" title="anyone can see where you are, as exactly as you chose, and the notes you say here; the talk you record is private, unless you open it in convo’s settings">public</span>')
   && page.includes('<a href="/social-brain" id="l-brain"'), 'the open page carries none of the door');
@@ -107,13 +109,14 @@ function standIn(env) {
     const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
     const u = new URL(url, 'https://www.bringingtheflavour.com');
     if (u.origin === DOORB && u.pathname === '/api/month') return env.month ? json(200, env.month) : json(404, { check: true });
-    if (u.origin === EARTH) return json(200, u.searchParams.get('block') === 'spatial:earth' ? { 3: { _: 'Earth', 1: { _: 'Europe', 2: { _: 'England' } } } } : {});
+    if (u.origin === EARTH) return json(200, u.searchParams.get('block') === 'spatial:earth' ? { 3: { _: 'Earth', 1: { _: 'Europe', 2: { _: 'England', 1: { _: 'Yorkshire', 1: { _: 'Sheffield', 1: { _: 'Nether Edge' } } } } } } } : {});
     if (u.pathname === '/api/mirrors') return json(200, { family: 'sea', mirrors: { dave: wrap(DAY, { _: lineAt('') }) }, now: { iso: new Date().toISOString() } });
     if ((u.origin === DOORB || u.origin === OPENB) && u.pathname === '/.well-known/pscale-beach') {
       if (method === 'POST') return json(200, { ok: true });
       const block = u.searchParams.get('block'), spindle = u.searchParams.get('spindle'), m = /^sea:(\w+)$/.exec(block || '');
       if (!block) return json(200, INDEX());
       if (m && spindle === DAY + '00' && DAYNODES[m[1]]) return json(200, DAYNODES[m[1]]);
+      if (block in env.talks && spindle === '0') return json(200, env.talks[block]);
       if (/^passport:/.test(block) && !spindle) return json(200, { _: block.slice(9) + ' — a line of theirs.' });
       return json(404, { error: 'not found', code: 'not_found' });
     }
@@ -140,12 +143,12 @@ function element(id, tag = 'div') {
 }
 const rejected = [];
 process.on('unhandledRejection', (e) => { rejected.push(e); });
-function run({ at = null, pass = null, month = null, search = '', keys = {}, hash = '' } = {}) {
-  const env = { tried: [], log: [], prompts: [], keyGets: [], keySets: [], forNames: [], doors: null, errors: [], month, pass, reloads: 0, docOn: {} };
+function run({ at = null, pass = null, month = null, search = '', keys = {}, hash = '', kept = {}, talks = {}, held = '' } = {}) {
+  const env = { talks, tried: [], log: [], prompts: [], keyGets: [], keySets: [], forNames: [], doors: null, errors: [], month, pass, reloads: 0, docOn: {} };
   const els = new Map(), byId = (id) => { if (!els.has(id)) els.set(id, element(id)); return els.get(id); };
   const root = element('html', 'html');
   if (at) root.setAttribute('data-door', at);
-  const store = new Map(), keyStore = new Map(Object.entries(keys));
+  const store = new Map(Object.entries(kept)), keyStore = new Map(Object.entries(keys));
   const ctx = {
     console, URL, URLSearchParams, Response,
     document: { documentElement: root, body: element('body', 'body'), head: element('head', 'head'), hidden: false, activeElement: null,
@@ -163,7 +166,7 @@ function run({ at = null, pass = null, month = null, search = '', keys = {}, has
     siteKeys: { ready: async () => {}, get: (n) => { env.keyGets.push(n); return keyStore.get(n) || ''; },
       set: (n, v) => { env.keySets.push([n, v]); keyStore.set(n, v); return Promise.resolve(true); },
       forName: (h) => { env.forNames.push(h); return 'APEX-KEY'; } },
-    convoSeal: { fromAddress: () => hash, here: (fam) => { env.tried.push([fam, hash]); return Promise.resolve(null); }, held: () => '', sealedIn: (t) => (/SEALED IN (colour:convo-[a-z0-9-]+)/.exec(t) || [])[1] || '' },
+    convoSeal: { fromAddress: () => hash, here: (fam) => { env.tried.push([fam, hash]); return Promise.resolve(null); }, held: () => held, sealedIn: (t) => (/SEALED IN (colour:convo-[a-z0-9-]+)/.exec(t) || [])[1] || '' },
     beachVoice: { beach: DOORB, pass: () => (env.pass ? { name: env.pass, pass: 'pass-of-' + env.pass, expires: new Date(Date.now() + 3600000).toISOString() } : null) }
   };
   ctx.window = ctx;
@@ -185,7 +188,11 @@ ok(!open.errors.length && reads(open, '/api/mirrors?family=sea') >= 1 && !open.l
 ok(open.doors && open.doors.here === 'sea' && open.doors.site === true && !open.doors.door, 'its go is the site’s');
 ok(open.$('water-ct').textContent === '· 1' && open.$('rings').innerHTML.includes('href="/passport/dave"'), 'its water shows the crowd, each name its passport’s page');
 await click(open, 'talk-go');
-ok(open.$('cv-hold').kids.length === 1 && open.$('cv-hold').kids[0].src === '/convo?framed', 'its talk frames the open convo');
+ok(open.href() === '/convo' && !open.$('cv-hold').kids.length && open.$('talk-s').textContent === 'opens convo' && open.$('talk-words').classList.contains('hidden'), 'its talk opens convo, with no place to tell it', open.href());
+const there = run({ search: '?at=31211100000&with=dana' }); await settle(); await click(there, 'talk-go');
+ok(there.href() === '/convo?at=31211100000&place=' + encodeURIComponent('Nether Edge, Sheffield, England'), 'from a place on the dial, convo is told it', there.href());
+const coarse = run({ search: '?at=' + PLACE + '&with=dana' }); await settle(); await click(coarse, 'talk-go');
+ok(coarse.href() === '/convo', 'a whole country is no place for a talk', coarse.href());
 
 // a stranger at SALT's door, arriving by a code
 const stranger = run({ at: 'salt', search: '?at=' + PLACE + '&with=alice' });
@@ -197,7 +204,7 @@ await click(stranger, 'dive-go');
 ok(!stranger.$('door-back').classList.contains('hidden') && stranger.$('door-go').href === 'https://www.bringingtheflavour.com/string' && stranger.$('door-alt').href === 'https://www.bringingtheflavour.com/app', 'a dive shows the way in: key in at the String, or open a crystal');
 stranger.$('door-back').classList.add('hidden');
 await click(stranger, 'talk-go');
-ok(!stranger.$('door-back').classList.contains('hidden') && !stranger.$('cv-hold').kids.length && !posts(stranger).length && !stranger.prompts.length, 'a talk the same, nothing framed, nothing written, nothing asked');
+ok(!stranger.$('door-back').classList.contains('hidden') && /\/sea\?at=/.test(stranger.href()) && !posts(stranger).length && !stranger.prompts.length, 'a talk the same: the page stays, nothing written, nothing asked', stranger.href());
 const shown = () => (stranger.docOn.visibilitychange || []).forEach((fn) => fn());
 shown();
 const still = stranger.reloads;
@@ -217,7 +224,7 @@ await click(taste, 'refresh');
 ok(tasteDays('bob') === 1 && taste.log.filter((r) => r.url === DOORB + '/.well-known/pscale-beach').length === 2, 'read again: the index, and no mirror that has not changed');
 await click(taste, 'talk-go');
 ok(!taste.$('door-back').classList.contains('hidden') && taste.$('door-go').href === 'https://www.bringingtheflavour.com/app' && /Your month isn’t running, alice/.test(taste.$('door-says').textContent)
-  && !posts(taste).length && !taste.$('cv-hold').kids.length, 'a member whose month is not running is shown the crystal for a talk, nothing framed or written');
+  && !posts(taste).length && /\/sea$/.test(taste.href()), 'a member whose month is not running is shown the crystal for a talk, and nothing is opened or written');
 taste.$('door-back').classList.add('hidden');
 await click(taste, 'd-out');
 ok(taste.prompts.length === 1 && /the one your passport at SALT uses/.test(taste.prompts[0]) && !posts(taste).length, 'climbing out asks only the pass, then the key of the passport at SALT');
@@ -235,27 +242,31 @@ ok(dived.some((r) => typeof r.body.content === 'string' && r.body.content.includ
 ok(cry.keySets.some(([n, v]) => n === 'mirror-latch:sea:dana@beach.bringingtheflavour.com' && v === 'door-key') && !cry.store.has('render:who'), 'kept under the door’s own name, and the site’s signing name untouched');
 ok(!cry.log.some((r) => /api\/earth-census|pool%3Aearth|pool:earth|\/api\/tickets|\/api\/mirrors/.test(r.url) || r.url.startsWith(OPENB)), 'nothing reaches the open beach, the census, the earth’s room or the tickets');
 await click(cry, 'talk-go');
-ok(cry.$('cv-hold').kids.length === 1 && cry.$('cv-hold').kids[0].src === 'https://www.bringingtheflavour.com/convo?framed', 'the talk frames SALT’s own Convo');
+ok(cry.href() === 'https://www.bringingtheflavour.com/convo', 'the talk opens SALT’s own Convo, told no place', cry.href());
 await click(cry, 'show-code');
 ok(/^https:\/\/www\.bringingtheflavour\.com\/sea\?at=\d{11}&with=dana&via=\d{10}\.[1-9]{3}$/.test(cry.$('code-url').textContent), 'the code opens SALT’s sea, with the showing at its via');
 
-// a private talk: convo's hand stood in for, first a private talk recording, then an open one
-const KEY = '783-torrent-thrill-running', talkOf = (more) => ({ state: () => 'listening', press: () => true, fresh: () => true,
-  talk: () => Object.assign({ words: 'dawn-fox', fam: 'convo:dawn-fox', founded: true, last: NOWMS, sealed: false, key: '', readers: [] }, more) });
-const words = (env) => env.$('talk-say').textContent;
-cry.$('cv-hold').kids[0].contentWindow = { convoHand: talkOf({ sealed: true, key: KEY }) };
-const lines = posts(cry).length;
-await click(cry, 'talk-go'); await click(cry, 'show-code');
-ok(cry.$('code-url').textContent.endsWith('&talk=dawn-fox#k=' + KEY) && /my private talk “dawn fox”: the code carries its key/.test(cry.$('code-talk-txt').textContent), 'a code shown while a private talk records brings them into it, its key after the #, and says so');
-ok(posts(cry).slice(lines).every((r) => !/dawn-fox|torrent/.test(JSON.stringify(r.body))), 'nothing the sea writes names the private talk or its key, and it is put at no place');
-cry.$('cv-hold').kids[0].contentWindow = { convoHand: talkOf({}) };
-await click(cry, 'talk-go'); await click(cry, 'show-code');
-ok(cry.$('code-url').textContent.endsWith('&talk=dawn-fox') && posts(cry).some((r) => /a talk recorded here, convo:dawn-fox/.test(String(r.body.content))), 'an open talk is named by its words alone, and is put at its place as before');
-const mine = run(); await settle(); await click(mine, 'talk-go');
-mine.$('cv-hold').kids[0].contentWindow = { convoHand: talkOf({ sealed: true, key: KEY }) }; await click(mine, 'talk-go');
-ok(words(mine) === 'private: open convo to let your AI in', 'in the open sea a private talk nobody’s AI was let into says so');
-mine.$('cv-hold').kids[0].contentWindow = { convoHand: talkOf({ sealed: true, key: KEY, readers: ['dana'] }) }; await click(mine, 'talk-go');
-ok(words(mine) === 'give these two words to your AI', 'and once one is, its two words are all it needs');
+// today's talk on this device, as convo keeps it: a private one, paused, then one that's recording, then an open one
+const KEY = '783-torrent-thrill-running', box = (env) => env.$('code-talk-on');
+const talk = (more, root) => ({ kept: { 'convo:current': 'convo:dawn-fox', 'convo:talk:convo:dawn-fox': JSON.stringify({ T: Object.assign({ fam: 'convo:dawn-fox', words: 'dawn-fox', startMs: NOWMS - 600000, pausedAt: NOWMS - 1000 }, more), LINES: [] }) },
+  talks: { 'convo:dawn-fox': { _: root } } });
+const SHUT = 'TALK — “dawn-fox”, a private convo begun today; paused since 10:00 UTC. SEALED IN colour:convo-dawn-fox', OPEN = 'TALK — “dawn-fox”, a convo begun today; paused since 10:00 UTC';
+const crystal = { at: 'salt', pass: 'dana', month: { name: 'dana', crystal: true }, search: '?at=' + PLACE + '&with=bob', keys: { 'passport-latch:dana@beach.bringingtheflavour.com': 'door-key' } };
+const tick = async (env) => { box(env).checked = true; (box(env).on.change || []).forEach((fn) => fn()); await settle(); };
+const quiet = run({ ...crystal, ...talk({}, SHUT), held: KEY }); await settle(); await click(quiet, 'dive-go'); await click(quiet, 'show-code');
+ok(!quiet.$('code-talk').classList.contains('hidden') && box(quiet).checked === false && !/dawn-fox|torrent/.test(quiet.$('code-url').textContent), 'a private talk that’s paused is offered with the code, unticked, and its key is not in it', quiet.$('code-url').textContent);
+await tick(quiet);
+ok(quiet.$('code-url').textContent.endsWith('&talk=dawn-fox#k=' + KEY) && /my private talk “dawn fox” \(paused\): the code carries its key/.test(quiet.$('code-talk-txt').textContent), 'ticked, the code brings them into it, its key after the #, and says so', quiet.$('code-talk-txt').textContent);
+const loud = run({ ...crystal, ...talk({ pausedAt: null, resumedAt: NOWMS }, SHUT.replace('paused since', 'recording since')), held: KEY }); await settle(); await click(loud, 'dive-go'); await click(loud, 'show-code');
+ok(box(loud).checked === true && loud.$('code-url').textContent.endsWith('&talk=dawn-fox#k=' + KEY) && loud.$('talk-open').textContent === 'recording now: dawn fox', 'one that’s recording, in another tab, is ticked');
+const plain = run({ ...crystal, ...talk({}, OPEN) }); await settle(); await click(plain, 'dive-go'); await click(plain, 'show-code'); await tick(plain);
+ok(plain.$('code-url').textContent.endsWith('&talk=dawn-fox'), 'an open talk is named by its words alone', plain.$('code-url').textContent);
+ok([quiet, loud, plain].every((e) => posts(e).length && posts(e).every((r) => !/dawn-fox|torrent/.test(JSON.stringify(r.body)))), 'and nothing the sea writes names any of them, or a key: no talk is put at a place from here');
+const mine = run(talk({}, SHUT)); await settle();
+ok(mine.$('talk-open').textContent === 'go on with dawn fox' && !mine.$('talk-open').classList.contains('hidden') && mine.$('talk-setup').classList.contains('hidden') && mine.$('talk-words').classList.contains('hidden') && mine.$('talk-open').href === '/convo?talk=dawn-fox', 'in the open sea today’s talk waits under the ring, to go on with', mine.$('talk-open').textContent);
+await click(mine, 'talk-go'); ok(mine.href() === '/convo', 'and the ring still begins a new one', mine.href());
+const old = run(talk({ startMs: NOWMS - 3 * 86400000, pausedAt: NOWMS - 2 * 86400000 }, SHUT)); await settle();
+ok(old.$('talk-open').classList.contains('hidden') && !old.$('talk-setup').classList.contains('hidden') && !old.errors.length, 'one left on an earlier day is not offered');
 
 // whoever scans that code
 const met = run({ search: '?at=' + PLACE + '&with=dana&talk=dawn-fox', hash: KEY });
@@ -263,7 +274,7 @@ await settle();
 ok(!met.errors.length && met.tried.length === 1 && met.tried[0].join() === 'convo:dawn-fox,' + KEY && !met.keySets.length && !met.log.some((r) => r.url.includes('torrent')), 'scanned, the key is tried on that talk before the device keeps it, and is in no request');
 await click(met, 'talk-go');
 ok(met.href() === '/convo?talk=dawn-fox#k=' + KEY, 'and listening in takes it to convo, after the #', met.href());
-ok(!rejected.length && [mine, met].every((e) => !e.errors.length), 'no script error in either');
+ok(!rejected.length && [mine, met, there, coarse, quiet, loud, plain].every((e) => !e.errors.length), 'no script error in any of these', [mine, met, there, coarse, quiet, loud, plain].flatMap((e) => e.errors).join(' | '));
 ok(!rejected.length && [open, stranger, taste, cry].every((e) => !e.errors.length), 'no script error, in any of the four');
 
 console.log(fails ? `\n${fails} FAILED` : '\nall well');

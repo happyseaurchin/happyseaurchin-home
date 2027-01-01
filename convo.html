@@ -105,6 +105,11 @@
   .tn-who input{width:min(100%,340px);min-height:34px;padding:3px 10px;border:1px solid transparent;border-bottom:1px dashed var(--line-strong);border-radius:8px;background:transparent;color:var(--foam);font-family:var(--body);font-size:16px;text-align:center;text-overflow:ellipsis}
   .tn-who input::placeholder{color:var(--vapour-dim);opacity:1}
   .tn-who input:hover,.tn-who input:focus{border-color:var(--line-strong);background:rgba(var(--well-rgb),0.5)}
+  /* the place the sea sent this talk from: offered, and put nowhere until it's tapped */
+  .tn-at{justify-self:center;align-self:center;max-width:100%;min-height:40px;padding:5px 14px;border:1px dashed var(--line-strong);border-radius:999px;background:none;color:var(--vapour);font-family:var(--body);font-size:15.5px;line-height:1.2;text-align:center}
+  .tn-at[aria-pressed="true"]{border:1px solid var(--bud);color:var(--foam)}
+  .tn-at:disabled{opacity:.6}
+  @media (max-height:740px){ html:not(.wo) .stage.tall:has(.voicep:not(.hidden)) .tn-at{display:none} }      /* a short phone with its voices named has no room for it: it's in settings too */
   .tlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
   .tlist button{width:100%;min-height:58px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:9px 16px;border-radius:14px;border:1px solid var(--line-strong);background:rgba(var(--card-rgb),0.35);color:var(--foam);text-align:left}
   :root[data-theme="light"] .tlist button{background:rgba(var(--card-rgb),0.7)}
@@ -198,6 +203,9 @@
   /* why ElevenLabs is not the one listening, kept in sight over the button for as long as it holds (WHEN ELEVENLABS REFUSES) */
   .warn{flex:none;margin:0;padding:6px 12px;border:1px solid var(--amber);border-radius:10px;background:var(--amber-fill);color:var(--amber-ink);font-family:var(--body);font-size:15.5px;line-height:1.3;text-align:center;text-wrap:balance}
   html:not(.wo) .stage.warned .voicep{max-height:calc(32dvh - 74px)} .stage.warned .rec{min-height:128px}      /* the voices give it the room, not the button */
+  /* the shortest phones: the voices scroll in a shorter card, so that the button never stands over the one beneath it */
+  @media (max-height:660px){ html:not(.wo) .stage.tall:not(.warned) .voicep{max-height:calc(32dvh - 44px)} html:not(.wo) .stage.tall:has(.voicep:not(.hidden)) .rec{min-height:120px} }
+  @media (max-height:600px){ html:not(.wo) .stage.tall.warned .voicep{max-height:calc(32dvh - 100px)} }
   .consent{text-align:center}
   .consent b{color:var(--solid);font-weight:700}
 
@@ -383,6 +391,7 @@
   .inst-do{display:flex;gap:10px}
   .inst-do .jgo{flex:1 1 0;min-width:0}
   .inst-do .kc-copy{min-height:48px}
+  .tl-lib{display:inline-flex;align-items:center;text-decoration:none}
   .set-ai{align-self:flex-start;min-height:44px;padding:0;border:none;background:none;color:var(--liquid);font-family:var(--mono);font-size:13px;text-align:left}
   #inst-back .prompt{flex:none;max-height:none}
   .qr{align-self:center;width:min(66vw,42vh,300px);aspect-ratio:1/1;background:#fff;border-radius:14px;padding:12px}
@@ -414,6 +423,7 @@
         <button type="button" class="tn-b tn-new" id="t-new" title="a new talk, leaving this one as it stands" aria-label="a new talk"><span class="g" aria-hidden="true">＋</span>new</button>
       </div>
       <div class="tn-who" id="t-who"><input id="who-in" placeholder="who’s here?" aria-label="who is here: the names of the people talking, kept with this talk on this device" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="120" enterkeyhint="done"></div>
+      <button type="button" class="tn-at hidden" id="t-at" aria-pressed="false"></button>
       <p class="cap wds">Its name is how anyone finds it: type one before the first press, if you like. Say who’s here, and the list of talks says so too: the names stay on this device. ＋ new starts another talk, leaving this one as it stands; talks ▾ lists the talks this device keeps, to take one up again.</p>
     </div>
 
@@ -503,6 +513,12 @@
         <p class="cap" id="who-says" aria-live="polite"></p>
         <button type="button" class="set-ai hidden" id="set-ai">the AIs that can listen ›</button>
       </section>
+      <section class="set-sec" aria-labelledby="nm-k" id="nm-sec">
+        <h3 id="nm-k">who began it</h3>
+        <label class="arm"><input type="checkbox" role="switch" id="nm-on"><span class="sw" aria-hidden="true"></span><span>my name on the talks I begin</span></label>
+        <p class="cap" id="nm-says" aria-live="polite"></p>
+        <button type="button" class="tn-at hidden" id="nm-at" aria-pressed="false"></button>
+      </section>
       <section class="set-sec" aria-labelledby="own-k" id="own-sec">
         <h3 id="own-k">whose words</h3>
         <label class="arm"><input type="checkbox" role="switch" id="own-on"><span class="sw" aria-hidden="true"></span><span>each person keeps their own words</span></label>
@@ -547,6 +563,7 @@
     <div class="sheet-body">
       <ul class="tlist" id="talks" aria-labelledby="talks-k"></ul>
       <p class="cap" id="talks-says"></p>
+      <a class="set-ai tl-lib" id="talks-lib" href="/convo-library">every talk, by anybody: the library ›</a>
     </div>
   </div>
 </div>
@@ -1256,6 +1273,7 @@ async function foundTalk(){
   try { history.replaceState(null, '', location.pathname + '?talk=' + T.words + (FRAMED ? '&framed' : '')); } catch(e){}
   save(true);
   if (T.sealed) letRestIn(asked);
+  nameIt(T).catch(() => {});
 }
 
 /* ── the record: each voice's mirror, each line a stamped turn at the second it was said (bsp-mcp turnValue: _ the
@@ -2055,7 +2073,7 @@ function paintWho(){
   const shut = sealed(), tag = $('go-tag'), c = $('consent'), whose = DOOR ? esc(DOOR.name) + '’s' : '';
   tag.textContent = shut ? 'private' : DOOR ? DOOR.name : 'public'; tag.classList.toggle('shut', shut);
   c.classList.toggle('shut', shut);
-  c.innerHTML = (shut ? '<b>It is private.</b> What is said is sealed on this device before it goes onto ' + (DOOR ? whose + ' own' : 'the') + ' beach, and only people with the talk’s key, and an AI you let in, can read it. Anyone ' + (DOOR ? 'there ' : '') + 'can see that a talk is held, its name, and when. ' + HEARS :
+  c.innerHTML = (shut ? '<b>It is private.</b> What is said is sealed on this device before it goes onto ' + (DOOR ? whose + ' own' : 'the') + ' beach, and only people with the talk’s key, and an AI you let in, can read it. Anyone ' + (DOOR ? 'there ' : '') + 'can see that a talk is held, its name, ' + (!DOOR && store.get('convo:named') ? 'when, and that you began it. ' : 'and when. ') + HEARS :
     DOOR ? '<b>It is ' + whose + '.</b> What is said goes onto ' + whose + ' own beach as it is said, for its members to read, given the talk’s name. ' :
     '<b>It is public.</b> What is said goes onto the open beach as it is said, readable by anyone given the talk’s name. ') + 'Tell everyone at the table before you press.';
   if (MODE !== 'watch' && !(T && T.founded)) $('lede').textContent = DOOR ? 'One button writes a talk onto ' + DOOR.name + '’s own beach as it is said: every voice on the clock, for the people taking part to read.' : LEDE;
@@ -2104,12 +2122,87 @@ function paintVoices(){ paintVoiceRows(); paintWhoHere(); }
    sent; where the voices are told apart their own fields stand in its place */
 function paintWhoHere(){
   const show = !!T && MODE !== 'watch' && !FRAMED && !T.own && T.role !== 'joiner' && $('voices-card').classList.contains('hidden');
-  $('t-who').classList.toggle('hidden', !show);
+  $('t-who').classList.toggle('hidden', !show); paintAt();
   if (show && document.activeElement !== $('who-in')) $('who-in').value = T.who || '';
 }
 $('who-in').addEventListener('input', () => { if (T){ T.who = clip($('who-in').value, 120); if (own()) save(); } });
 $('who-in').addEventListener('change', () => { if (own()) save(true); });
 $('who-in').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('who-in').blur(); } });
+/* ── WHO BEGAN IT, AND WHERE (function:convo-library 2; David, 1 Jan 2027: 'we can at least see who's created the books', and
+   'There's something about locating a conversation or voice note at a location'). Nothing in a talk says who began it. Once its
+   person asks (the switch in settings, or in the library), convo:named holds their name and each talk this device begins says it
+   in the library, in their own mirror (convo-shelf.js). Where the sea opened this page from a place (?at= its digits on the
+   earth's map, ?place= its name), the place is offered under the talk's name for that talk alone, and is put there, with their
+   name, at its tap: the line would say in the open who was talking, and where, so it's never said for them. Never at a door,
+   nor in a talk a frame presses, nor from a phone that joined somebody else's ── */
+const FROM = (() => {
+  const q = new URLSearchParams(location.search), a = String(q.get('at') || '').replace(/0+$/, ''), words = clip(String(q.get('place') || '').replace(/[·—<>]/g, ' '), 90);
+  return !DOOR && !FRAMED && /^[1-9]\d{0,10}$/.test(a) && words ? { a: a.padEnd(11, '0'), words } : null;
+})();
+const canName = t => !DOOR && !FRAMED && !!t && t.role !== 'joiner' && MODE !== 'watch';
+let SHELFP = null, NAMING = false, NAME_SAID = '';
+function shelfP(){
+  return SHELFP || (SHELFP = new Promise((yes, no) => {
+    const s = document.createElement('script'); s.src = '/convo-shelf.js';
+    s.onload = () => yes(window.convoShelf); s.onerror = () => { SHELFP = null; no(new Error('the library didn’t load')); };
+    document.head.appendChild(s);
+  }));
+}
+/* this talk's line, as it stands now: its person's name, and its place where they've put it there; or taken off whole */
+async function sayBegan(t){
+  const C = await shelfP(), at = momentToAddress(new Date(t.startMs), 3), name = t.signed || C.named(), on = !!(C.named() || t.placed);
+  if (!name) return { ok: true };
+  const r = on ? await C.put(t.fam, at, name, t.placed ? t.place : null) : await C.off(t.fam, at, name);
+  if (r && r.ok){ t.signed = on ? name : ''; t.unnamed = !on; if (T === t && t.founded) save(true); }
+  return r || { ok: false };
+}
+/* as it's founded: never a question while people are talking, so a device that no longer holds the key says so and goes on */
+async function nameIt(t){
+  if (!canName(t) || !(store.get('convo:named') || t.placed)) return;
+  const C = await shelfP(), name = t.signed || C.named();
+  const r = C.keyed(name) ? await sayBegan(t) : { ok: false, error: 'this device doesn’t hold ' + name + '’s key. Turn it on again in settings' };
+  if (!r.ok) hint('Your name isn’t on this talk: ' + (r.error || 'the beach didn’t answer') + '.', true);
+  paintAt();
+}
+function paintAt(){
+  const p = T && T.place, show = !!p && canName(T), near = show ? p.words.split(',')[0].trim() : '';
+  [$('t-at'), $('nm-at')].forEach(b => {
+    b.classList.toggle('hidden', !show); if (!show) return;
+    b.disabled = NAMING; b.setAttribute('aria-pressed', T.placed ? 'true' : 'false');
+    b.textContent = T.placed ? 'at ' + near + ', begun by ' + (T.signed || store.get('convo:named') || 'you') : 'put it at ' + near + ', with my name';
+    b.title = T.placed ? 'Anybody can see in the library that you began this talk, and where. Tap to take it off' : 'Anybody could then see in the library that you began this talk, at ' + p.words + '. What’s said stays as private as the talk is';
+  });
+}
+async function placeIt(){
+  const t = T; if (NAMING || !t || !t.place) return;
+  const was = !!t.placed; NAMING = true; paintAt();
+  try {
+    if (!was){ const name = await (await shelfP()).signer(t.signed || ''); if (!name) return; t.signed = name; }
+    t.placed = !was;
+    const r = t.founded ? await sayBegan(t) : { ok: true };
+    if (!r.ok){ t.placed = was; if (!r.quiet) hint('It wasn’t written: ' + (r.error || 'the beach didn’t answer') + '.', true); }
+    else if (!t.founded && was && !store.get('convo:named')) t.signed = '';
+  } catch(e){ t.placed = was; hint('It wasn’t written: ' + ((e && e.message) || 'the beach didn’t answer') + '.', true); }
+  finally { NAMING = false; if (T === t && t.founded) save(true); paintAt(); layout(); }
+}
+$('t-at').addEventListener('click', placeIt); $('nm-at').addEventListener('click', placeIt);
+/* the switch: on, it's said for this talk and for each this device begins after; off, for none after, and off this one */
+function paintNamed(){
+  const name = store.get('convo:named') || '', mine = canName(T);
+  $('nm-sec').classList.toggle('hidden', !!DOOR || FRAMED); $('nm-on').checked = !!name; $('nm-on').disabled = NAMING;
+  $('nm-says').textContent = NAME_SAID || (name ? 'On: the library says that ' + name + ' began ' + (mine ? 'this talk, and ' : '') + 'each talk this phone begins. Anybody can ask you there for its key. Nobody can see who else was in it.' :
+    'Off: nobody can see who began your talks. On, the library says that you did, so that anybody can ask you for a key. Nobody can see who else was in it.');
+}
+$('nm-on').addEventListener('change', async () => {
+  const on = $('nm-on').checked, t = T; NAMING = true; NAME_SAID = on ? 'Putting your name on…' : 'Taking your name off…'; paintNamed();
+  try {
+    const C = await shelfP(), was = C.named();
+    if (on){ const name = await C.signer(t && t.signed || ''); C.keep(name); } else C.keep('');
+    const r = own() && canName(t) && (on ? C.named() : was) ? (t.signed = t.signed || was || C.named(), await sayBegan(t)) : { ok: true };
+    NAME_SAID = r.ok || r.quiet ? '' : 'It wasn’t written: ' + (r.error || 'the beach didn’t answer') + '.';
+  } catch(e){ NAME_SAID = 'It wasn’t written: ' + ((e && e.message) || 'the beach didn’t answer') + '.'; }
+  NAMING = false; if (own()) save(true); paintNamed(); paintWho(); paintAt();
+});
 /* the people of a talk as this device keeps it: the names its voices were given, the engine's guesses with a question
    mark, and whoever was typed as here; and how many voices have no name yet */
 function whoIn(t){
@@ -3154,7 +3247,7 @@ $('code-copy').onclick = async () => {
   catch(e){ if (navigator.share) navigator.share({ title: 'convo · ' + T.words.replace(/-/g, ' '), url: link }).catch(() => {}); else window.prompt('Copy the link:', link); }
 };
 async function paintSettings(){
-  paintWhoCan();
+  paintWhoCan(); paintNamed();
   const t = T && T.founded && !T.missing ? T : null, key = await talkKey(), typed = key ? '' : typedKey();
   /* whose words: chosen on this device before a talk's first press, and fixed once the talk stands */
   const ownT = !!(T && T.own), canChoose = !!T && !T.founded && MODE !== 'watch' && !FRAMED, ownOn = canChoose ? store.get('convo:own') === '1' : ownT;
@@ -3215,7 +3308,7 @@ async function paintSettings(){
 }
 function openSettings(){
   if (DELETING) return;
-  $('del-arm').checked = false; $('wd-arm').checked = false; $('key-in').value = ''; SET_SAID = '';
+  $('del-arm').checked = false; $('wd-arm').checked = false; $('key-in').value = ''; SET_SAID = ''; NAME_SAID = '';
   $('set-back').classList.remove('hidden');
   paintSettings();
   $('set-x').focus();
@@ -3285,6 +3378,9 @@ async function deleteTalk(){
   setTimeout(() => sweepTalk(fam, latch, [], ownT).catch(() => {}), 8000);
   const inShell = SHELL.talks.find(x => x.fam === fam), at = inShell ? inShell.at : startMs ? shellAt(startMs) : '';
   if (SHELL.name && at) strikeFromShell(fam, at).catch(() => {});
+  /* and its line in the library, where it has one: it would say who began a talk that no longer stands */
+  const by = T && T.signed || store.get('convo:named');
+  if (by && startMs && !DOOR) shelfP().then(C => C.keyed(by) ? C.off(fam, momentToAddress(new Date(startMs), 3), by) : null).catch(() => {});
   if (window.siteKeys){ await siteKeys.del(keyName(fam)).catch(() => {}); if (ownKeyName) await siteKeys.del(ownKeyName).catch(() => {}); }
   store.del('convo:talk:' + fam);
   if (store.get('convo:current') === fam) store.del('convo:current');
@@ -3957,6 +4053,7 @@ async function settle(){
     }
   }
   T = privateTalk(newWords());
+  if (FROM && !asked) T.place = FROM;
   if (mine) try { history.replaceState(null, '', location.pathname); } catch(e){}
   beachWords().catch(() => {});      // the words a key is made of, ready before the first press
   if (window.convoSeal) convoSeal.ready().catch(() => {});   // and the seal
