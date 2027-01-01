@@ -35,6 +35,7 @@ ok(!!salt && salt.beach === 'https://beach.bringingtheflavour.com' && salt.mark 
 ok(tags(door).length === 1 && tags(door)[0] === tags(page)[0].slice(0, -1) + ' data-door="salt" data-ai-door="off">', 'the page is told its door, and the site’s door for an AI stands down');
 ok(once(door, '<script src="/theme.js"></script>\n<script id="voice" src="https://beach.bringingtheflavour.com/button/voice.js"></script>'), 'the door’s own voice loads in the head, right after theme.js');
 ok(once(page, '<script src="/convo-seal.js"></script>') && once(door, '<script src="https://happyseaurchin.com/convo-seal.js"></script>') && !door.includes('src="/convo-seal.js"'), 'what opens a private talk comes from this site by its full address, since the door’s own site serves only theme.js');
+ok(once(page, '<script src="/earth-place.js"></script>') && once(door, '<script src="https://happyseaurchin.com/earth-place.js"></script>') && !door.includes('src="/earth-place.js"'), 'and so does what walks a position down the map');
 ok(once(door, '<link rel="canonical" href="https://www.bringingtheflavour.com/sea">\n<link rel="icon" href="https://www.bringingtheflavour.com/favicon.svg" type="image/svg+xml">\n<link rel="apple-touch-icon" href="https://www.bringingtheflavour.com/apple-touch-icon.png">'), 'the door’s own address and icons');
 ok(once(door, '<meta property="og:url" content="https://www.bringingtheflavour.com/sea">') && !door.includes('"https://happyseaurchin.com/sea"'), 'a preview names the door’s sea, never the open one');
 ok(once(door, salt.mark + '<span class="dot" id="dot"></span>'), 'the door’s mark stands beside the reading light, the light kept');
@@ -82,6 +83,7 @@ ok(!page.includes('data-door="') && page.includes('<span class="tag" title="anyo
 /* ── the page's own script, run: a stand-in DOM, the door's voice and theme.js's keys stood in for, every request answered
    by a stand-in beach and recorded ── */
 const script = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).sort((a, b) => b.length - a.length)[0];
+const walk = readFileSync(new URL('../earth-place.js', import.meta.url), 'utf8');   // the walk the page loads in its head
 const DOORB = 'https://beach.bringingtheflavour.com', OPENB = 'https://beach.happyseaurchin.com', EARTH = 'https://earth.beach.happyseaurchin.com';
 const NOWMS = Date.now();
 function dayOf(ms) {   // the clock's day, as the page's clockAt says it
@@ -172,6 +174,7 @@ function run({ at = null, pass = null, month = null, search = '', keys = {}, has
   ctx.window = ctx;
   env.$ = byId; env.store = store; env.href = () => env.at.href;
   vm.createContext(ctx);
+  vm.runInContext(walk, ctx, { filename: 'earth-place.js' });
   try { vm.runInContext(script, ctx, { filename: 'sea.html' }); } catch (e) { env.errors.push(e); }
   return env;
 }

@@ -39,6 +39,7 @@ export function atDoor(html, door) {
     .replace('<link rel="canonical" href="https://happyseaurchin.com/sea">', () => '<link rel="canonical" href="' + q(home) + '">\n<link rel="icon" href="' + q(d.icon) + '" type="image/svg+xml">\n<link rel="apple-touch-icon" href="' + q(d.touch) + '">')
     .replace('<script src="/theme.js"></script>', () => '<script src="/theme.js"></script>\n<script id="voice" src="' + q(d.beach) + '/button/voice.js"></script>')
     .replace('<script src="/convo-seal.js"></script>', () => '<script src="https://happyseaurchin.com/convo-seal.js"></script>')   // the door's own site serves theme.js and no other script of this one
+    .replace('<script src="/earth-place.js"></script>', () => '<script src="https://happyseaurchin.com/earth-place.js"></script>')   // and it fetches earth-outlines.js from where it came
     .replace('<span class="dot" id="dot"></span>', () => d.mark + '<span class="dot" id="dot"></span>')
     .replace('<span class="here">sea<span id="bar-who"></span></span>', () => '<span class="here">' + q(d.name) + ' · sea<span id="bar-who"></span></span>');
 }

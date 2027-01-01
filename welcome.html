@@ -13,6 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Space+Mono:wght@400;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/theme.css">
 <script src="/theme.js"></script>
+<script src="/earth-place.js"></script>
 <style>
   *{box-sizing:border-box} html,body{margin:0}
   body{
@@ -502,113 +503,44 @@ const EARTH = 'Location: *:https://earth.beach.happyseaurchin.com:spatial:earth:
    from a stranger's words. Their words ride whole after the address, so tonight's pass can add what
    the map lacks and reply; two places answering equally, or none, leave them on Earth with the words. */
 const EARTH_WIRE = 'https://earth.beach.happyseaurchin.com/.well-known/pscale-beach';
-let MAP = null;
-async function earthMap(){
-  if (!MAP){ const r = await fetch(EARTH_WIRE + '?block=' + encodeURIComponent('spatial:earth'), { headers:{Accept:'application/json'}, cache:'no-store' }); MAP = r.ok ? await r.json() : {}; }
-  return MAP;
-}
-const voiceOfNode = n => typeof n === 'string' ? n : (n && typeof n._ === 'string' ? n._ : '');
-const nameOfVoice = v => v.split(' — ')[0].trim();
-const plain = t => ' ' + t.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
-function placeFor(map, words){
-  const said = plain(words), hits = [];
-  (function walk(node, path){
-    if (!node || typeof node !== 'object' || path.length >= 9) return;
-    const kids = Object.keys(node).filter(k => /^[1-9]$/.test(k)).map(k => [k, node[k]]);
-    if (path.length && node._ && typeof node._ === 'object') kids.push(['0', node._]);   /* undecided ground */
-    for (const [d, n] of kids){
-      const at = path.concat(d), name = plain(nameOfVoice(voiceOfNode(n)));
-      if (name.trim().length > 2 && said.includes(name)) hits.push(at.join(''));
-      walk(n, at);
-    }
-  })(map, []);
-  if (!hits.length) return null;
-  const agree = h => hits.filter(o => o !== h && h.startsWith(o)).length;
-  hits.sort((a, b) => agree(b) - agree(a) || b.length - a.length);
-  const best = hits[0];
-  if (hits.some(h => h !== best && agree(h) === agree(best) && h.length === best.length)) return null;
-  return describe(map, best);
-}
-/* an address on the map as a stand writes it (full width) and as a person reads it: its own name, then
-   the city and the country above it where they add something */
-function describe(map, best){
-  let width = 1; for (let n = map; n && n._ && typeof n._ === 'object'; n = n._) width++;
-  const names = []; let n = map;
-  for (const d of best){ n = n && typeof n === 'object' ? n[d === '0' ? '_' : d] : null; names.push(nameOfVoice(voiceOfNode(n))); }
-  const shown = [names[names.length - 1], best.length > 5 ? names[4] : '', best.length > 3 ? names[2] : ''].filter((x, i, a) => x && a.indexOf(x) === i);
-  return { addr: best + '0'.repeat(Math.max(0, width - best.length)), name: names[names.length - 1], shown: shown.join(', ') };
-}
-/* USE MY LOCATION — the phone's own position, walked down geo:earth (the map's geography, at spatial's
-   self-same addresses) to the finest named place whose anchor holds it, and never finer than a town:
-   a house or a room is a person's own to name, never found from a fix. The position is used on this
-   page and goes nowhere; only the place — its address and its name — is written, and only when they
-   press stand there. */
-let GEO = null, GEO_PICK = null;
+let MAP = null, GEO = null, GEO_PICK = null;
 async function earthGeo(){
   if (!GEO){ const r = await fetch(EARTH_WIRE + '?block=' + encodeURIComponent('geo:earth'), { headers:{Accept:'application/json'}, cache:'no-store' }); GEO = r.ok ? await r.json() : {}; }
   return GEO;
 }
-/* an anchor as geo:earth writes it — "lat,lon · s,n,w,e" a ground's box, "lat,lon @zoom" a point seen at
-   that zoom — read as /globe reads it */
-function parseGeo(s){
-  if (typeof s !== 'string') return null;
-  let m = s.match(/^\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*@\s*([\d.]+)\s*$/);
-  if (m) return { lat: +m[1], lon: +m[2], z: +m[3] };
-  m = s.match(/^\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*[·•]\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*$/);
-  if (m) return { lat: +m[1], lon: +m[2], bbox: [+m[3], +m[4], +m[5], +m[6]] };
-  return null;
+/* the anchors come with the map, for they say which place is a town */
+async function earthMap(){
+  if (!MAP){ const [r] = await Promise.all([fetch(EARTH_WIRE + '?block=' + encodeURIComponent('spatial:earth'), { headers:{Accept:'application/json'}, cache:'no-store' }), earthGeo().catch(() => null)]); MAP = r.ok ? await r.json() : {}; }
+  return MAP;
 }
-const KM = 111.32;
-const kmTo = (g, lat, lon) => Math.hypot((g.lat - lat) * KM, (g.lon - lon) * KM * Math.cos((g.lat + lat) * Math.PI / 360));
-/* a point holds what lies within half a map tile at its own zoom: a city at 11, a borough at 12 */
-const reachKm = z => 20037 / Math.pow(2, z);
-function holds(g, lat, lon){
-  if (g.bbox){ const [s, n, w, e] = g.bbox; return lat >= s && lat <= n && (w <= e ? lon >= w && lon <= e : lon >= w || lon <= e); }
-  return g.z != null && kmTo(g, lat, lon) <= reachKm(g.z);
+/* an address on the map as a stand writes it (full width) and as a person reads it: its own name, then the town and the
+   country it is in where they add something. Found by earth-place.js, the one walk /sea and /globe share */
+function describe(map, a){
+  if (!a) return null;
+  let width = 1; for (let n = map; n && n._ && typeof n._ === 'object'; n = n._) width++;
+  return { addr: a.padEnd(width, '0'), name: earthPlace.name(map, a), shown: earthPlace.said(map, GEO, a) };
 }
-function areaOf(g){
-  if (!g.bbox) return Math.PI * reachKm(g.z) ** 2;
-  const [s, n, w, e] = g.bbox;
-  return (n - s) * KM * (e >= w ? e - w : e - w + 360) * KM * Math.cos((s + n) * Math.PI / 360);
-}
+const placeFor = (map, words) => describe(map, earthPlace.words(map, words));
+/* USE MY LOCATION — the phone's own position, walked down the map to the finest named place it can honestly be told to be
+   in, and never finer than a town: a house or a room is a person's own to name, never found from a fix. The position is used
+   on this page and goes nowhere; only the place — its address and its name — is written, and only when they press stand there. */
 const TOWN = 7;   /* the finest rung a position walks to: depth 7 of floor 11, pscale 4, a town */
-function placeAtPoint(map, geo, lat, lon){
-  const nodeOf = (block, addr) => { let n = block; for (const d of addr) n = n && typeof n === 'object' ? n[d === '0' ? '_' : d] : undefined; return n; };
-  /* the named grounds one step finer whose anchors hold the point — through undecided ground to the first name */
-  const finer = (node, addr) => {
-    const out = [], kids = Object.keys(node).filter(k => /^[1-9]$/.test(k)).map(k => [k, node[k]]);
-    if (node._ && typeof node._ === 'object') kids.push(['0', node._]);
-    for (const [d, n] of kids){
-      const a = addr + d;
-      if (!n || a.length > TOWN) continue;
-      if (nameOfVoice(voiceOfNode(n))){
-        const g = parseGeo(voiceOfNode(nodeOf(geo, a)));
-        if (g && holds(g, lat, lon)) out.push({ a, n, g });
-      } else if (typeof n === 'object') out.push(...finer(n, a));
-    }
-    return out;
-  };
-  let addr = '3', node = map && map['3'];
-  if (!node || typeof node !== 'object') return null;
-  for (;;){
-    /* the smallest ground that holds the point; between equals, the nearest */
-    const c = finer(node, addr).sort((x, y) => areaOf(x.g) - areaOf(y.g) || kmTo(x.g, lat, lon) - kmTo(y.g, lat, lon));
-    if (!c.length) break;
-    addr = c[0].a; node = c[0].n;
-    if (!node || typeof node !== 'object') break;
-  }
-  return addr === '3' ? null : describe(map, addr);
-}
 async function useMyLocation(){
   const at = $('e-where-at');
   at.textContent = 'asking this device where it is…';
+  earthPlace.outlines();                              /* the land's outlines come while the device thinks */
   navigator.geolocation.getCurrentPosition(async pos => {
-    let s = null;
-    try { s = placeAtPoint(await earthMap(), await earthGeo(), pos.coords.latitude, pos.coords.longitude); } catch(e){}
+    let s = null, near = 0;
+    try {
+      const [map, geo] = await Promise.all([earthMap(), earthGeo(), earthPlace.outlines()]);
+      const f = earthPlace.find(map, geo, pos.coords.latitude, pos.coords.longitude, { acc: pos.coords.accuracy, digits: TOWN });
+      if (f){ s = describe(map, f.a); near = f.near; }
+    } catch(e){}
     if (!s){ GEO_PICK = null; at.textContent = 'where you are is not on the map yet — type it, and you stand on Earth until tonight\'s pass places it'; return; }
     GEO_PICK = s;
     $('e-where').value = s.shown;
-    at.textContent = 'on the globe at ' + s.shown + ' — found from this device\'s position, which stays on this page';
+    at.textContent = near ? 'the nearest town on the map is ' + s.shown + ' — this device gave only a rough position, which stays on this page; type another if that isn\'t it'
+      : 'on the globe at ' + s.shown + ' — found from this device\'s position, which stays on this page';
   }, err => {
     GEO_PICK = null;
     at.textContent = err && err.code === 1 ? 'this device kept its position to itself — type where you are instead' : 'no position came back — type where you are instead';
