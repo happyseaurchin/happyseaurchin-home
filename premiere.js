@@ -55,7 +55,7 @@
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
   function clean(v) { return (window.cleanHandle ? window.cleanHandle(v) : String(v || '').replace(/[^A-Za-z0-9_-]/g, '')).slice(0, 32); }
-  function esc(s) { var d = document.createElement('span'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  function esc(s) { var d = document.createElement('span'); d.textContent = s == null ? '' : String(s); return d.innerHTML.replace(/"/g, '&quot;'); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function clock(s) { s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
   function spoken(s) { s = Math.round(s); var m = Math.floor(s / 60), x = s % 60; return (m ? m + (m === 1 ? ' minute' : ' minutes') + (x ? ' ' : '') : '') + (x || !m ? x + (x === 1 ? ' second' : ' seconds') : ''); }
@@ -897,7 +897,7 @@
           if (r9 && typeof r9 === 'object' && pathOf(lineOf(r9['6'])) === PATH) recs.push({ d: '9' + k, r: r9 });
         }
         recs.forEach(function (x) {
-          var line = lineOf(x.r), kind = (/:\s*(video|voice),/.exec(line) || [])[1] || '', lives = lineOf(x.r['1']);
+          var line = lineOf(x.r), kind = (/:\s*(video|voice),/.exec(line) || [])[1] || '', lives = /^https?:/.test(lineOf(x.r['1'])) ? lineOf(x.r['1']) : '';
           var link = '/world-premiere/' + encodeURIComponent(h) + '/' + SLUG + (x.d.length > 1 ? '/' + x.d.slice(1) : '');
           var seen = {}, ch = x.r['3'];
           function add(point, t) { if (!point || seen[point]) return; seen[point] = 1; (at[point] = at[point] || []).push({ who: h, t: t, kind: kind, lives: lives, link: link }); }

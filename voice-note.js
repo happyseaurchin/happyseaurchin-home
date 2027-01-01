@@ -242,6 +242,7 @@
     if (!T || BUSY) return; keepWords();
     var u = q('link').value.trim(), ok = false; try { ok = new URL(u).protocol === 'https:'; } catch (e) {}
     if (!ok) { says(u ? 'That isn’t a link: paste the one your Drive gives you.' : 'Paste its link first.', 'err'); q('link').focus(); return; }
+    if (/(^|\.)(drive|docs)\.google\.com$/.test(new URL(u).hostname) && !window.alive.frame(u)) { says('That link isn’t a recording’s: open the recording itself in your Drive, then Share → Copy link.', 'err'); return; }
     says('looking at your link…');
     busy(window.alive.ask(u, true).then(function (a) {
       if (a.state === 'gone') throw new Error('nothing is at that link');

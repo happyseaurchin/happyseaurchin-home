@@ -768,7 +768,7 @@ const EARTH_LOCATION = 'Location: *:' + EARTH_ORIGIN + ':spatial:earth:300000000
 const KEPT = ' (kept on this device; check the first letter — phones capitalise it):';
 
 const $ = id => document.getElementById(id);
-const esc = s => { const d = document.createElement('span'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+const esc = s => { const d = document.createElement('span'); d.textContent = s == null ? '' : String(s); return d.innerHTML.replace(/"/g, '&quot;'); };   /* safe between tags and inside an attribute's quotes: what it's given may be anybody's */
 const clean = v => window.cleanHandle ? window.cleanHandle(v) : String(v || '').replace(/[^a-z0-9_\s-]/gi, '').replace(/\s+/g, ' ').trim();
 const wordsOf = v => String(v || '').toLowerCase().trim().replace(/^convo[-:]/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);   /* a talk's name, as /convo makes it */
 /* a talk's blocks: convo:<words> since 5 Dec 2026 (happyseaurchin-home #909), convo-<words> before */
@@ -1814,7 +1814,7 @@ function initRec(){
    microphone takes words, as before, and nothing is listed ── */
 const VOICE_ON = !DOOR && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
 const LEFT_FROM = '2027111198';
-const VOICE_RE = /^a (voice|video) note, ([^:]+?)(?:: ([\s\S]*))?$/, TALK_RE = /^began the talk, convo[:-]([a-z0-9-]+)$/;
+const VOICE_RE = /^a (voice|video) note, (\d+ (?:minute|second)s?(?: \d+ seconds?)?)(?:: ([\s\S]*))?$/, TALK_RE = /^began the talk, convo[:-]([a-z0-9-]+)$/;
 const LOADS = {};
 function need(src){
   return LOADS[src] || (LOADS[src] = new Promise((ok, no) => {
@@ -1864,8 +1864,8 @@ function leftIn(mirrors, shelf){
     const x = { h, at, ms: msAt(at), a: L.a }, v = VOICE_RE.exec(L.words), t = TALK_RE.exec(L.words);
     if (shelf){ if (t) out.push(Object.assign(x, { kind: 'talk', talk: t[1] })); return; }
     if (v){
-      const link = n && typeof n === 'object' ? voiceOf(n['1']) || '' : '';
-      if (/^https:\/\//.test(link)) out.push(Object.assign(x, { kind: v[1], long: v[2], words: v[3] || '', link, print: voiceOf(n['2']) || '' }));
+      let link = ''; try { const u = new URL(voiceOf(n['1']) || ''); if (u.protocol === 'https:') link = u.href; } catch(e){}
+      if (link) out.push(Object.assign(x, { kind: v[1], long: v[2], words: v[3] || '', link, print: voiceOf(n['2']) || '' }));
     } else if (at >= LEFT_FROM) out.push(Object.assign(x, { kind: 'words', words: L.words }));
   });
   return out;
@@ -2705,7 +2705,7 @@ async function wake(){
   S.talk = await myTalk(); S.woken = true; paintTalk();
   paintDive(); drawWater();
   await readWater();
-  await readShelf();
+  readShelf();
   if (S.want) openLeft();                            /* a voice note's own link opens on it */
   setInterval(() => { if (!document.hidden && $('code-back').hidden) readWater(); }, 30000);
   if (!DOOR && window.siteLive) siteLive.follow(FIELD, () => { if ($('code-back').hidden) return readWater(); });   /* a dive or a coming-in shows as it lands */

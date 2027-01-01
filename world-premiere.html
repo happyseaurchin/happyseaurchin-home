@@ -84,7 +84,9 @@
   var VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
   var FIELD = 'world-premiere';
   var main = document.getElementById('main');
-  function esc(s){ var d = document.createElement('span'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  function esc(s){ var d = document.createElement('span'); d.textContent = s == null ? '' : String(s); return d.innerHTML.replace(/"/g, '&quot;'); }
+  /* an address anybody may have written: a web page's, or none */
+  function web(u){ try { return /^https?:$/.test(new URL(u, location.href).protocol) ? u : ''; } catch(e){ return ''; } }
   function lineOf(n){ while (n && typeof n === 'object') n = n._; return typeof n === 'string' ? n.trim() : ''; }
   function read(name){ return fetch(BEACH + '?block=' + encodeURIComponent(name), { headers:{Accept:'application/json'}, cache:'no-store' }).then(function(r){ return r.status === 404 ? null : r.ok ? r.json() : Promise.reject(new Error('the beach answered ' + r.status)); }); }
   function who(){ try { return (localStorage.getItem('render:who') || '').replace(/[^A-Za-z0-9_-]/g, ''); } catch(e){ return ''; } }
@@ -100,7 +102,7 @@
     var out = [];
     for (var d = 1; d <= 9; d++){
       var n = sp && sp[String(d)]; if (!n || typeof n !== 'object') continue;
-      var line = lineOf(n), cut = line.indexOf(' — '), url = typeof n['1'] === 'string' ? n['1'] : lineOf(n['1']);
+      var line = lineOf(n), cut = line.indexOf(' — '), url = web(typeof n['1'] === 'string' ? n['1'] : lineOf(n['1']));
       out.push({ at: String(d), title: cut > 0 ? line.slice(0, cut) : line, line: cut > 0 ? line.slice(cut + 3) : '', url: url, slug: slugOf(url) });
     }
     return out;
@@ -113,14 +115,14 @@
     var nine = mirror && mirror['9'];
     if (nine && typeof nine === 'object') for (var k = 1; k <= 9; k++){
       var r = node(nine[String(k)]); if (!r) continue;
-      var url = lineOf(r['6']), m = /^First look at (.+?), \d{1,2} \w+ \d{4} at/.exec(lineOf(r));
+      var url = web(lineOf(r['6'])), m = /^First look at (.+?), \d{1,2} \w+ \d{4} at/.exec(lineOf(r));
       var page = { at: '9' + k, title: m ? m[1] : slugOf(url), line: '', url: url, slug: slugOf(url) };
       out.push({ name: name, d: '9' + k, rec: r, page: page, link: '/world-premiere/' + name + '/' + page.slug + '/' + k });
     }
     return out;
   }
   function fields(rec){
-    var f = { line: lineOf(rec), lives: lineOf(rec['1']), fp: lineOf(rec['2']), how: lineOf(rec['4']), began: lineOf(rec['5']), from: lineOf(rec['7']), chapters: [] };
+    var f = { line: lineOf(rec), lives: web(lineOf(rec['1'])), fp: lineOf(rec['2']), how: lineOf(rec['4']), began: lineOf(rec['5']), from: lineOf(rec['7']), chapters: [] };
     var ch = rec['3'];
     if (ch && typeof ch === 'object') for (var d = 1; d <= 9; d++){ var c = lineOf(ch[String(d)]); if (c) f.chapters.push(c); }
     var m = /^sha256:([0-9a-f]{64})/.exec(f.fp); f.hex = m ? m[1] : '';
