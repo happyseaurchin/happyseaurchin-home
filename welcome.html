@@ -528,15 +528,15 @@ const TOWN = 7;   /* the finest rung a position walks to: depth 7 of floor 11, p
 async function useMyLocation(){
   const at = $('e-where-at');
   at.textContent = 'asking this device where it is…';
-  earthPlace.outlines();                              /* the land's outlines come while the device thinks */
+  if (window.earthPlace) earthPlace.outlines();       /* the land's outlines come while the device thinks */
   navigator.geolocation.getCurrentPosition(async pos => {
-    let s = null, near = 0;
+    let s = null, near = 0, away = false;
     try {
       const [map, geo] = await Promise.all([earthMap(), earthGeo(), earthPlace.outlines()]);
       const f = earthPlace.find(map, geo, pos.coords.latitude, pos.coords.longitude, { acc: pos.coords.accuracy, digits: TOWN });
       if (f){ s = describe(map, f.a); near = f.near; }
-    } catch(e){}
-    if (!s){ GEO_PICK = null; at.textContent = 'where you are is not on the map yet — type it, and you stand on Earth until tonight\'s pass places it'; return; }
+    } catch(e){ away = true; }                         /* the map, or the script that walks it, did not come */
+    if (!s){ GEO_PICK = null; at.textContent = away ? 'the map did not answer — try again in a moment, or type where you are' : 'where you are is not on the map yet — type it, and you stand on Earth until tonight\'s pass places it'; return; }
     GEO_PICK = s;
     $('e-where').value = s.shown;
     at.textContent = near ? 'the nearest town on the map is ' + s.shown + ' — this device gave only a rough position, which stays on this page; type another if that isn\'t it'
