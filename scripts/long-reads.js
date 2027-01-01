@@ -43,6 +43,7 @@ const FAMILIES = {
   'semantic-distance': ['Semantic distance', '/semantic-distance'],
   'did-you-see-it-coming': ['Did you see it coming?', '/did-you-see-it-coming'],
   'how-the-beach-compares': ['How the beach compares', '/how-the-beach-compares'],
+  'reflexive-index': ['The reflexive index', '/reflexive-index'],
 };
 
 /* each wears its proposal's own colours and type: page, ink, soft ink, rule, link, accent, card; day, then night */
@@ -99,11 +100,15 @@ const LOOKS = {
     day: ['#ffffff', '#2a0d1b', '#6a4657', '#ecd0db', '#b30f51', '#c98a00', '#fdeef4'], night: ['#210d17', '#f9eaf0', '#d3b4c1', '#54303f', '#ff8db6', '#ffc31f', '#30141f'] },
   'how-the-beach-compares': { fonts: 'IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..900', head: 'Schibsted Grotesk', body: 'Schibsted Grotesk', weight: 800, size: 17.5, h1: .94,
     day: ['#ffffff', '#0d0f0e', '#4d5551', '#d5dbd8', '#00754a', '#00915c', '#eef8f3'], night: ['#04140d', '#f2f5f3', '#a9b5ae', '#24463a', '#4fdba6', '#ffe14d', '#0b2a1e'] },
+  'reflexive-index': { fonts: 'Besley:ital,wght@0,400..900;1,400..900&family=IBM+Plex+Mono:wght@400;500&family=Karla:ital,wght@0,200..800;1,200..800', head: 'Besley', body: 'Karla', weight: 800, size: 18.5, h1: .86,
+    day: ['#ffffff', '#0e1a36', '#3d4c70', '#cdd7ee', '#1f4fae', '#c8262c', '#eef3fd'], night: ['#0c1630', '#e9effd', '#a9b8dc', '#2c3d68', '#9dbcff', '#ff9aa0', '#16233f'] },
 };
 
 /* newest first by its own date, which the page sorts by. figs: one number for each drawing, its least width in pixels before it scrolls sideways on a phone; 0 where
    its lettering is large enough to shrink with the screen */
 const LONG = [
+  { slug: 'the-trail-of-reflexivity', for: ['reflexive-index'], look: 'reflexive-index', figs: [],
+    say: 'Knowing what you’re doing while you’re doing it. Who has thought about that and who has counted it, from India in about the year 500 to New York in 2024: how the word grew and how it ended, fourteen ways of putting a number on it, and the corner that’s still empty.' },
   { slug: 'how-the-beach-compares', for: ['how-the-beach-compares'], look: 'how-the-beach-compares', figs: [],
     say: 'The beach beside ChatGPT, Letta, Roblox, Loomio, Nakama and the rest, with the numbers: who has what, how many parts each one’s made of, how far a game grows, five tests of whether it’s any better, what went wrong in the counting, and three things that would settle it.' },
   { slug: 'did-you-see-it-coming', for: ['did-you-see-it-coming'], look: 'did-you-see-it-coming', figs: [],
