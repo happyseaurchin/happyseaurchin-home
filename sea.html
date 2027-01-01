@@ -712,7 +712,7 @@ const HOME = /^https?:\/\//.test(location.origin) ? location.origin : 'https://h
 const CONNECTOR = 'https://bsp.hermitcrab.me/mcp/v1/as/';
 const FIELD = 'sea';
 const FLOOR = 11;                                  /* spatial:earth: eleven digits, pscale = 11 − the digits shown */
-const QUARTER = 5, CITY = 6, EARTH_P = 10;
+const CITY = 6, EARTH_P = 10;                       /* a city's rung on the map, but in England (cityOf) */
 const BEAT_MS = 86400000 / 81, GATH_MS = 86400000 / 9, DAY_MS = 86400000;
 const EARTH_LOCATION = 'Location: *:' + EARTH_ORIGIN + ':spatial:earth:30000000000 — Earth';
 const KEPT = ' (kept on this device; check the first letter — phones capitalise it):';
@@ -873,7 +873,6 @@ function parseLine(line){
   for (const b of bits){ const w = /^with (.+)$/.exec(b); if (w && !withH) withH = clean(w[1]); else words.push(b); }
   return { a, p: pOf(a), place, with: withH, words: words.join(' · ') };
 }
-const rungOf = p => p < QUARTER ? 'beat' : p < CITY ? 'gathering' : 'day';
 
 /* ── the thread (function:sea 5.1): a showing at its moment in the shower's own mirror, the code's via; a coming-in
    at the SAME address in the newcomer's, said only where the showing is found there. Two lines at one address in
@@ -908,19 +907,27 @@ function threadsOf(mirrors){
 /* ── the dive on the clock (function:sea 3): the beat it is made in and the one after hold the place as shown,
    the gathering no finer than its quarter, the day no finer than its city; a finer rung that would say what a
    coarser one says is not written ── */
+/* the rung a place's city stands at, its quarter being the one beneath: pscale 6 on the map, but in England, whose regions
+   have stood at 6 since 14 December 2026, the rung of the town itself. Asked whether dives in England should go back to
+   showing the city for the rest of the day, David said yes (1 Jan 2027); nowhere else has moved */
+const ENGLAND = '3113';
+function cityOf(a){
+  const t = MAP && window.earthPlace && String(a).startsWith(ENGLAND) ? earthPlace.town(MAP, GEO, a) : '';
+  return t ? pOf(t) : CITY;
+}
 function linesOf(a, p, ms){
-  const c = clockAt(ms), n = clockAt(ms + BEAT_MS), out = [];
-  if (p < QUARTER){ out.push({ at: c.beat, p }); if (n.beat !== c.beat) out.push({ at: n.beat, p }); }
-  if (p < CITY) out.push({ at: c.gathering + '0', p: Math.max(p, QUARTER) });
-  out.push({ at: c.day + '00', p: Math.max(p, CITY) });
+  const c = clockAt(ms), n = clockAt(ms + BEAT_MS), out = [], city = cityOf(a), quarter = city - 1;
+  if (p < quarter){ out.push({ at: c.beat, p }); if (n.beat !== c.beat) out.push({ at: n.beat, p }); }
+  if (p < city) out.push({ at: c.gathering + '0', p: Math.max(p, quarter) });
+  out.push({ at: c.day + '00', p: Math.max(p, city) });
   return out.map(x => ({ at: x.at, p: x.p, a: cut(a, x.p) }));
 }
 /* what a dive made at ms says, and until when: each rung while it is the finest standing */
 function fadeOf(a, p, ms){
-  const c = clockAt(ms), n = clockAt(ms + BEAT_MS), segs = [];
-  if (p < QUARTER) segs.push({ p, until: n.beatEnd });
-  if (p < CITY) segs.push({ p: Math.max(p, QUARTER), until: c.gathEnd });
-  segs.push({ p: Math.max(p, CITY), until: c.dayEnd });
+  const c = clockAt(ms), n = clockAt(ms + BEAT_MS), segs = [], city = cityOf(a), quarter = city - 1;
+  if (p < quarter) segs.push({ p, until: n.beatEnd });
+  if (p < city) segs.push({ p: Math.max(p, quarter), until: c.gathEnd });
+  segs.push({ p: Math.max(p, city), until: c.dayEnd });
   const out = []; let t = ms;
   for (const s of segs) if (s.until > t){ out.push({ p: s.p, a: cut(a, s.p), from: t, until: s.until }); t = s.until; }
   return out;
@@ -1516,7 +1523,8 @@ async function writeDive(h, a, p, withH, words, typedKey, quiet){
     S.last = { a: full(a), p, ms, with: withH || '', words: words || '' };
     store.set('sea:last:' + h, JSON.stringify(S.last));
     S.writes.push(...lines.map(L => ({ block, at: L.at, text: L.text })), ...cleared.map(at => ({ block, at, text: '(empty: a coarser dive said)' })));
-    S.me = Object.assign(parseLine(lineText(cut(a, p), withH, words)) || {}, { rung: rungOf(p) });
+    const city = cityOf(a);
+    S.me = Object.assign(parseLine(lineText(cut(a, p), withH, words)) || {}, { rung: p < city - 1 ? 'beat' : p < city ? 'gathering' : 'day' });
     S.water[h] = S.me;
   }
   return w;
@@ -1753,7 +1761,7 @@ async function readWater(){
 /* the viewer: my own line in the water, else the place on my dial no finer than its city, else Earth */
 function viewer(){
   if (S.me) return { a: S.me.a, p: S.me.p, in: true };
-  if (S.place) return { a: cut(S.place, Math.max(S.depth, CITY)), p: Math.max(S.depth, CITY), in: false };
+  if (S.place){ const p = Math.max(S.depth, cityOf(S.place)); return { a: cut(S.place, p), p, in: false }; }
   return { a: '30000000000', p: EARTH_P, in: false };
 }
 /* each other swimmer at the coarser of the two depths, grouped by the finest place we share (function:sea 4.1) */

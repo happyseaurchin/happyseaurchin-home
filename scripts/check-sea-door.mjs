@@ -111,6 +111,7 @@ function standIn(env) {
     const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
     const u = new URL(url, 'https://www.bringingtheflavour.com');
     if (u.origin === DOORB && u.pathname === '/api/month') return env.month ? json(200, env.month) : json(404, { check: true });
+    if (u.origin === EARTH && env.earth) return json(200, env.earth[u.searchParams.get('block')] || {});
     if (u.origin === EARTH) return json(200, u.searchParams.get('block') === 'spatial:earth' ? { 3: { _: 'Earth', 1: { _: 'Europe', 2: { _: 'England', 1: { _: 'Yorkshire', 1: { _: 'Sheffield', 1: { _: 'Nether Edge' } } } } } } } : {});
     if (u.pathname === '/api/mirrors') return json(200, { family: 'sea', mirrors: { dave: wrap(DAY, { _: lineAt('') }) }, now: { iso: new Date().toISOString() } });
     if ((u.origin === DOORB || u.origin === OPENB) && u.pathname === '/.well-known/pscale-beach') {
@@ -145,8 +146,8 @@ function element(id, tag = 'div') {
 }
 const rejected = [];
 process.on('unhandledRejection', (e) => { rejected.push(e); });
-function run({ at = null, pass = null, month = null, search = '', keys = {}, hash = '', kept = {}, talks = {}, held = '' } = {}) {
-  const env = { talks, tried: [], log: [], prompts: [], keyGets: [], keySets: [], forNames: [], doors: null, errors: [], month, pass, reloads: 0, docOn: {} };
+function run({ at = null, pass = null, month = null, search = '', keys = {}, hash = '', kept = {}, talks = {}, held = '', earth = null } = {}) {
+  const env = { earth, talks, tried: [], log: [], prompts: [], keyGets: [], keySets: [], forNames: [], doors: null, errors: [], month, pass, reloads: 0, docOn: {} };
   const els = new Map(), byId = (id) => { if (!els.has(id)) els.set(id, element(id)); return els.get(id); };
   const root = element('html', 'html');
   if (at) root.setAttribute('data-door', at);
@@ -279,6 +280,31 @@ await click(met, 'talk-go');
 ok(met.href() === '/convo?talk=dawn-fox#k=' + KEY, 'and listening in takes it to convo, after the #', met.href());
 ok(!rejected.length && [mine, met, there, coarse, quiet, loud, plain].every((e) => !e.errors.length), 'no script error in any of these', [mine, met, there, coarse, quiet, loud, plain].flatMap((e) => e.errors).join(' | '));
 ok(!rejected.length && [open, stranger, taste, cry].every((e) => !e.errors.length), 'no script error, in any of the four');
+
+// the fade (function:sea 3): the exact spot for the beat, the quarter for the gathering, the city for the day. In England, whose
+// regions stand where a city does elsewhere on the map, the city is the town's own rung (David, 1 Jan 2027); nowhere else moves
+const MAPPED = {
+  'spatial:earth': { 3: { _: 'Earth — all of it.', 1: { _: 'Europe — a cape.', 1: { _: 'United Kingdom — the union.',
+    3: { _: 'England — the largest.', 1: { _: 'Yorkshire and the Humber — the ridings.', 1: { _: 'Sheffield — the city on seven hills.', 1: { _: 'Sheffield Central — the centre.', 1: { _: 'Nether Edge — the suburb.', 1: { _: 'Machon Bank — the road.' } } } } },
+      4: { _: 'London — the capital.', 1: { _: 'Westminster — the borough.', 1: { _: 'Soho — the ward.' } } } },
+    7: { _: { _: 'Scotland — the north.', 1: { _: 'Perth — the Fair City.' } }, 1: { _: 'Glasgow — the Clyde city.', 1: { _: 'Govan — across the river.', 1: { _: 'Ibrox — the ward.' } } } } } } } },
+  'geo:earth': { 3: { _: '23,12 · -55,72,-170,179', 1: { _: '51,15 · 34,71.5,-11,40', 1: { _: '54,-2.9 · 49.9,59.5,-8.7,1.9',
+    3: { _: '52.6,-1.5 · 49.9,55.81,-5.75,1.77', 1: { _: '53.9,-1.3 · 53.3,54.56,-2.56,0.15', 1: { _: '53.3807,-1.4702 · 53.305,53.503,-1.801,-1.325', 1: { _: '53.38,-1.487 @12', 1: { _: '53.3597,-1.4875 @15', 1: '53.3595,-1.4837 · 53.3590,53.3604,-1.4868,-1.4805' } } } },
+      4: { _: '51.5074,-0.1278 · 51.28,51.69,-0.51,0.33', 1: { _: '51.4975,-0.1357 @12', 1: '51.5137,-0.1337 @14' } } },
+    7: { _: { _: '56.49,-4.2 · 54.63,60.86,-8.65,-0.76', 1: '56.396,-3.437 @12' }, 1: { _: '55.8642,-4.2518 @11', 1: { _: '55.862,-4.308 @13', 1: '55.853,-4.309 @14' } } } } } } }
+};
+async function fades(a) {   // the lines a dive there says, coarsest rung last: the place's own name at each, and the digits it shows
+  const env = run({ search: '?at=' + a.padEnd(11, '0') + '&with=alice', earth: MAPPED, kept: { 'render:who': 'dana' }, keys: { 'passport-latch:dana': 'open-key' } });
+  await settle(); await click(env, 'dive-go');
+  const by = new Map(posts(env).filter((r) => r.body && r.body.block === 'sea:dana' && r.body.spindle && r.body.content).map((r) => [/00$/.test(r.body.spindle) ? 'day' : /0$/.test(r.body.spindle) ? 'gathering' : 'beat', r.body.content]));
+  const say = (k) => { const m = /^([^,]+?)(?:,| ·| —).*spatial:earth:(\d+)$/.exec(by.get(k) || ''); return m ? m[1] + ' ' + m[2].replace(/0+$/, '') : '-'; };
+  return { lines: ['beat', 'gathering', 'day'].map(say).join(' | '), errors: env.errors };
+}
+const FADES = [['311311111', 'Machon Bank 311311111 | Sheffield Central 3113111 | Sheffield 311311', 'from a street in Sheffield: the street, Sheffield Central, then Sheffield till midnight, never the region'],
+  ['311311', '- | - | Sheffield 311311', 'from Sheffield itself: Sheffield, on the day alone'], ['31131', '- | - | Yorkshire and the Humber 31131', 'from the region: the region'],
+  ['3113411', 'Soho 3113411 | Westminster 311341 | London 31134', 'from a ward of London, a city one rung up: the borough, then London'],
+  ['3117111', 'Ibrox 3117111 | Govan 311711 | Glasgow 31171', 'from a ward of Glasgow: as it always was'], ['311701', '- | Perth 311701 | Scotland 3117', 'from Perth, which the map keeps a rung under a city’s: as it always was']];
+for (const [a, want, says] of FADES) { const got = await fades(a); ok(got.lines === want && !got.errors.length, 'a dive fades ' + says, got.lines + ' ' + got.errors.join(' ')); }
 
 console.log(fails ? `\n${fails} FAILED` : '\nall well');
 process.exit(fails ? 1 : 0);
