@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="/theme.css">
 <script src="/theme.js"></script>
 <script src="/convo-seal.js"></script>
+<script src="/earth-place.js"></script>
 <script>try { if (localStorage.getItem('sea:words') === '1') document.documentElement.classList.add('wo'); } catch(e){}</script>
 <style>
   *{box-sizing:border-box}
@@ -284,6 +285,11 @@
   .fadenote{font-size:14px;color:var(--vapour-dim);margin:8px 0 0}
   .finer{margin:12px 0 0}
   .finer .fk{font-family:var(--mono);font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--vapour-dim);margin:0 0 7px}
+  .finer .fk:empty{display:none}
+  .finer .why{margin:0 0 14px;font-size:15px;color:var(--vapour)}
+  .finer .why b{color:var(--foam)}
+  .finer .chips + .fk{margin-top:16px}
+  .finer .row{margin:16px 0 0}
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .chip{font:inherit;font-size:15px;line-height:1.3;color:var(--foam);background:rgba(var(--well-rgb),0.45);border:1px solid var(--line-strong);
     border-radius:999px;min-height:44px;padding:8px 15px;cursor:pointer;text-align:left;overflow-wrap:anywhere;max-width:100%}
@@ -472,7 +478,12 @@
       </div>
       <span id="finer-home" hidden></span>
       <div class="fb" id="finer-body">
-        <div class="finer hidden" id="finer"><p class="fk" id="finer-k"></p><div class="chips" id="finer-chips"></div></div>
+        <div class="finer hidden" id="finer">
+          <p class="why hidden" id="finer-why"></p>
+          <p class="fk" id="finer-k"></p><div class="chips" id="finer-chips"></div>
+          <p class="fk hidden" id="by-k">Or close by</p><div class="chips" id="by-chips"></div>
+          <div class="row hidden" id="finer-ways"><button type="button" class="btn ghost" id="by-type">type it</button><button type="button" class="btn ghost" id="by-find">find me again</button></div>
+        </div>
         <div class="grow hidden" id="grow" aria-live="polite"></div>
       </div>
     </section>
@@ -701,9 +712,8 @@ const HOME = /^https?:\/\//.test(location.origin) ? location.origin : 'https://h
 const CONNECTOR = 'https://bsp.hermitcrab.me/mcp/v1/as/';
 const FIELD = 'sea';
 const FLOOR = 11;                                  /* spatial:earth: eleven digits, pscale = 11 − the digits shown */
-const QUARTER = 5, CITY = 6, EARTH_P = 10;
+const CITY = 6, EARTH_P = 10;                       /* a city's rung on the map, but in England (cityOf) */
 const BEAT_MS = 86400000 / 81, GATH_MS = 86400000 / 9, DAY_MS = 86400000;
-const KIND = { 10: 'Earth', 9: 'continent', 8: 'country', 7: 'region', 6: 'city', 5: 'quarter', 4: 'ward', 3: 'neighbourhood', 2: 'street', 1: 'house', 0: 'room' };
 const EARTH_LOCATION = 'Location: *:' + EARTH_ORIGIN + ':spatial:earth:30000000000 — Earth';
 const KEPT = ' (kept on this device; check the first letter — phones capitalise it):';
 
@@ -726,12 +736,12 @@ const NOW = () => Date.now() + SKEW;
 let FLOAT_T = 0;
 function float(m, err){
   const h = $('hint'); h.textContent = m; h.className = 'hint show' + (err ? ' err' : '');
-  clearTimeout(FLOAT_T); FLOAT_T = setTimeout(() => { h.className = 'hint'; }, err ? 7000 : 3800);
+  clearTimeout(FLOAT_T); FLOAT_T = setTimeout(() => { h.className = 'hint'; }, err ? 7000 : Math.max(3800, m.length * 60));
 }
 /* a sheet, the talk or the code opened by a tap: the words in passing give way, never lying over what was opened */
 function hush(){ clearTimeout(FLOAT_T); $('hint').className = 'hint gone'; }
-function hint(id, m, cls){
-  const h = $(id); h.textContent = m || ''; h.className = (h.dataset.base || 'cap') + (cls ? ' ' + cls : '');
+function hint(id, m, cls, more){
+  const h = $(id); h.textContent = (m || '') + (more ? ' ' + more : ''); h.className = (h.dataset.base || 'cap') + (cls ? ' ' + cls : '');
   if (m && (cls === 'err' || cls === 'ok')) float(m, cls === 'err');
 }
 
@@ -796,17 +806,24 @@ function until(ms){
   return t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
-/* ── the earth map: spatial:earth names the places, geo:earth anchors them (as /welcome and /globe read them) ── */
+/* ── the earth map: spatial:earth names the places, geo:earth anchors them, and earth-place.js walks a position or a place in
+   words down it, the one walk /welcome and /globe share ── */
 let MAP = null, GEO = null;
 async function earthBlock(name){
   const r = await fetch(EARTH_WIRE + '?block=' + encodeURIComponent(name), { headers: { Accept: 'application/json' }, cache: 'no-store' });
   if (!r.ok) throw new Error('the earth map did not answer (' + r.status + ')');
   return r.json();
 }
-async function earthMap(){ if (!MAP) MAP = await earthBlock('spatial:earth'); return MAP; }
 async function earthGeo(){ if (!GEO) GEO = await earthBlock('geo:earth'); return GEO; }
-const voiceOfNode = n => typeof n === 'string' ? n : (n && typeof n._ === 'string' ? n._ : '');
-const nameOfVoice = v => String(v || '').split(' — ')[0].trim();
+/* the anchors come with the map, for they say which place is a town; without them it still reads */
+async function earthMap(){ if (!MAP) [MAP] = await Promise.all([earthBlock('spatial:earth'), earthGeo().catch(() => null)]); return MAP; }
+/* a position walked to the finest place it can honestly be told: { a, name, near, phone }, or null */
+async function whereIs(lat, lon, acc){
+  const [map, geo] = await Promise.all([earthMap(), earthGeo(), earthPlace.outlines()]);
+  return earthPlace.find(map, geo, lat, lon, { acc });
+}
+/* a place's own line stands at the end of its zeros (Wales is 3111, its line at 311100), so it is read down them */
+const nameOf = n => String(voiceOf(n) || '').split(' — ')[0].trim();
 const full = a => String(a).slice(0, FLOOR).padEnd(FLOOR, '0');
 const pOf = a => FLOOR - Math.max(1, String(a).replace(/0+$/, '').length);
 /* an address shown no finer than pscale p: its first 11 − p digits, zeros after */
@@ -816,99 +833,25 @@ function nameAt(a){
   const s = String(a).replace(/0+$/, '') || '3';
   for (let k = s.length; k >= 1; k--){
     if (s[k - 1] === '0') continue;
-    const nm = nameOfVoice(voiceOfNode(nodeAt(MAP, s.slice(0, k))));
+    const nm = nameOf(nodeAt(MAP, s.slice(0, k)));
     if (nm) return nm;
   }
   return 'Earth';
 }
-/* the place in words as a line says it: its own name, then its city and its country where they add something */
-function placeWords(a){
-  const s = String(a).replace(/0+$/, ''), out = [nameAt(s)];
-  if (s.length > 5) out.push(nameAt(s.slice(0, 5)));
-  if (s.length > 3) out.push(nameAt(s.slice(0, 3)));
-  return out.filter((x, i, arr) => x && arr.indexOf(x) === i).join(', ');
-}
+/* the place in words as a line says it: its own name, then its town and its country where they add something; and what it is,
+   a country, a region, a city or a street, as the map says it */
+const placeWords = a => MAP && window.earthPlace ? earthPlace.said(MAP, GEO, a) : nameAt(a);
+const kindAt = a => MAP && window.earthPlace ? earthPlace.kind(MAP, GEO, a) : '';
 /* the ladder of a place, Earth first: each named rung from the surface down to the place */
 function ladderOf(a){
   const s = String(a).replace(/0+$/, '') || '3', out = [];
   for (let k = 1; k <= s.length; k++){
     if (s[k - 1] === '0') continue;                 /* undecided ground names nothing to show */
-    const nm = nameOfVoice(voiceOfNode(nodeAt(MAP, s.slice(0, k))));
+    const nm = nameOf(nodeAt(MAP, s.slice(0, k)));
     if (nm) out.push({ p: FLOOR - k, a: full(s.slice(0, k)), name: nm });
   }
   return out;
 }
-/* an anchor as geo:earth writes it: "lat,lon · s,n,w,e" a ground's box, "lat,lon @zoom" a point seen at that zoom */
-function parseGeo(s){
-  if (typeof s !== 'string') return null;
-  let m = s.match(/^\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*@\s*([\d.]+)\s*$/);
-  if (m) return { lat: +m[1], lon: +m[2], z: +m[3] };
-  m = s.match(/^\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*[·•]\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*$/);
-  if (m) return { lat: +m[1], lon: +m[2], bbox: [+m[3], +m[4], +m[5], +m[6]] };
-  return null;
-}
-const KM = 111.32;
-const kmTo = (g, lat, lon) => Math.hypot((g.lat - lat) * KM, (g.lon - lon) * KM * Math.cos((g.lat + lat) * Math.PI / 360));
-const reachKm = z => 20037 / Math.pow(2, z);
-function holds(g, lat, lon){
-  if (g.bbox){ const [s, n, w, e] = g.bbox; return lat >= s && lat <= n && (w <= e ? lon >= w && lon <= e : lon >= w || lon <= e); }
-  return g.z != null && kmTo(g, lat, lon) <= reachKm(g.z);
-}
-function areaOf(g){
-  if (!g.bbox) return Math.PI * reachKm(g.z) ** 2;
-  const [s, n, w, e] = g.bbox;
-  return (n - s) * KM * (e >= w ? e - w : e - w + 360) * KM * Math.cos((s + n) * Math.PI / 360);
-}
-/* a position walked down the map's anchors to the smallest named ground that holds it, nearest first between
-   equals, never finer than `most` digits: a street at the finest, since a house or a room is a person's own
-   to name and never found from a fix (function:sea 2; /welcome walks the same way to a town) */
-function placeAtPoint(map, geo, lat, lon, most){
-  const finer = (node, addr) => {
-    const out = [], kids = Object.keys(node).filter(k => /^[1-9]$/.test(k)).map(k => [k, node[k]]);
-    if (node._ && typeof node._ === 'object') kids.push(['0', node._]);
-    for (const [d, n] of kids){
-      const a = addr + d;
-      if (!n || a.length > most) continue;
-      if (nameOfVoice(voiceOfNode(n))){
-        const g = parseGeo(voiceOfNode(nodeAt(geo, a)));
-        if (g && holds(g, lat, lon)) out.push({ a, n, g });
-      } else if (typeof n === 'object') out.push(...finer(n, a));
-    }
-    return out;
-  };
-  let addr = '3', node = map && map['3'];
-  if (!node || typeof node !== 'object') return null;
-  for (;;){
-    const c = finer(node, addr).sort((x, y) => areaOf(x.g) - areaOf(y.g) || kmTo(x.g, lat, lon) - kmTo(y.g, lat, lon));
-    if (!c.length) break;
-    addr = c[0].a; node = c[0].n;
-    if (!node || typeof node !== 'object') break;
-  }
-  return addr === '3' ? null : full(addr);
-}
-/* a place in words: the finest of the map's names the words hold that agrees with the others, a street at the
-   finest; two answering equally, or none, find nothing (as /welcome reads them) */
-const plain = t => ' ' + String(t).toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
-function placeFor(map, words){
-  const said = plain(words), hits = [];
-  (function walk(node, path){
-    if (!node || typeof node !== 'object' || path.length >= 9) return;
-    const kids = Object.keys(node).filter(k => /^[1-9]$/.test(k)).map(k => [k, node[k]]);
-    if (path.length && node._ && typeof node._ === 'object') kids.push(['0', node._]);
-    for (const [d, n] of kids){
-      const at = path.concat(d), name = plain(nameOfVoice(voiceOfNode(n)));
-      if (name.trim().length > 2 && said.includes(name)) hits.push(at.join(''));
-      walk(n, at);
-    }
-  })(map, []);
-  if (!hits.length) return null;
-  const agree = h => hits.filter(o => o !== h && h.startsWith(o)).length;
-  hits.sort((a, b) => agree(b) - agree(a) || b.length - a.length);
-  const best = hits[0];
-  if (hits.some(h => h !== best && agree(h) === agree(best) && h.length === best.length)) return null;
-  return full(best);
-}
-
 /* ── the line (function:sea 2): the place in words, ' · with <handle>', their own words, then the place ── */
 const STAR = /\*:(https?:\/\/\S+?):spatial:([\w-]+):(\d+)/;
 function lineText(a, withH, words){
@@ -930,7 +873,6 @@ function parseLine(line){
   for (const b of bits){ const w = /^with (.+)$/.exec(b); if (w && !withH) withH = clean(w[1]); else words.push(b); }
   return { a, p: pOf(a), place, with: withH, words: words.join(' · ') };
 }
-const rungOf = p => p < QUARTER ? 'beat' : p < CITY ? 'gathering' : 'day';
 
 /* ── the thread (function:sea 5.1): a showing at its moment in the shower's own mirror, the code's via; a coming-in
    at the SAME address in the newcomer's, said only where the showing is found there. Two lines at one address in
@@ -965,19 +907,27 @@ function threadsOf(mirrors){
 /* ── the dive on the clock (function:sea 3): the beat it is made in and the one after hold the place as shown,
    the gathering no finer than its quarter, the day no finer than its city; a finer rung that would say what a
    coarser one says is not written ── */
+/* the rung a place's city stands at, its quarter being the one beneath: pscale 6 on the map, but in England, whose regions
+   have stood at 6 since 14 December 2026, the rung of the town itself. Asked whether dives in England should go back to
+   showing the city for the rest of the day, David said yes (1 Jan 2027); nowhere else has moved */
+const ENGLAND = '3113';
+function cityOf(a){
+  const t = MAP && window.earthPlace && String(a).startsWith(ENGLAND) ? earthPlace.town(MAP, GEO, a) : '';
+  return t ? pOf(t) : CITY;
+}
 function linesOf(a, p, ms){
-  const c = clockAt(ms), n = clockAt(ms + BEAT_MS), out = [];
-  if (p < QUARTER){ out.push({ at: c.beat, p }); if (n.beat !== c.beat) out.push({ at: n.beat, p }); }
-  if (p < CITY) out.push({ at: c.gathering + '0', p: Math.max(p, QUARTER) });
-  out.push({ at: c.day + '00', p: Math.max(p, CITY) });
+  const c = clockAt(ms), n = clockAt(ms + BEAT_MS), out = [], city = cityOf(a), quarter = city - 1;
+  if (p < quarter){ out.push({ at: c.beat, p }); if (n.beat !== c.beat) out.push({ at: n.beat, p }); }
+  if (p < city) out.push({ at: c.gathering + '0', p: Math.max(p, quarter) });
+  out.push({ at: c.day + '00', p: Math.max(p, city) });
   return out.map(x => ({ at: x.at, p: x.p, a: cut(a, x.p) }));
 }
 /* what a dive made at ms says, and until when: each rung while it is the finest standing */
 function fadeOf(a, p, ms){
-  const c = clockAt(ms), n = clockAt(ms + BEAT_MS), segs = [];
-  if (p < QUARTER) segs.push({ p, until: n.beatEnd });
-  if (p < CITY) segs.push({ p: Math.max(p, QUARTER), until: c.gathEnd });
-  segs.push({ p: Math.max(p, CITY), until: c.dayEnd });
+  const c = clockAt(ms), n = clockAt(ms + BEAT_MS), segs = [], city = cityOf(a), quarter = city - 1;
+  if (p < quarter) segs.push({ p, until: n.beatEnd });
+  if (p < city) segs.push({ p: Math.max(p, quarter), until: c.gathEnd });
+  segs.push({ p: Math.max(p, city), until: c.dayEnd });
   const out = []; let t = ms;
   for (const s of segs) if (s.until > t){ out.push({ p: s.p, a: cut(a, s.p), from: t, until: s.until }); t = s.until; }
   return out;
@@ -1018,7 +968,7 @@ const S = {
   note: null,                              /* my last note said on this device today: { at, a, words, ms, day } (2.1) */
   writes: [], pp: {}, reading: false,
   waterAt: 0,                              /* when the water was last read whole; 0: not yet, so nothing is said of who is in it */
-  fix: null,                               /* the last fix, in this page's memory only: { lat, lon, acc, most, a, short, ms } (function:sea 1.1) */
+  fix: null,                               /* the last fix, in this page's memory only: { lat, lon, acc, a, short, ms } (function:sea 1.1) */
   grow: null,                              /* the map asked to grow: { state, st, ground, known, answer, err } */
   thread: null,                            /* arrived by a code whose showing stands: { with, via } (5.1) */
   shown: null,                             /* my showing this beat: { via, beat, a, p, who } */
@@ -1131,6 +1081,7 @@ $('w-name').addEventListener('input', () => {
 
 /* ── where ── */
 function setPlace(a, how, depth){
+  if (how !== 'found') enough();                    /* the swimmer's own word: no fix speaks over it */
   S.place = full(a); S.how = how;
   const p = pOf(S.place);
   S.depth = depth != null ? Math.max(p, Math.min(EARTH_P, depth)) : p;
@@ -1152,7 +1103,7 @@ function drawPlace(){
   if (i < 0) i = rungs.length - 1;
   const r = rungs[i], n = r ? countsByRung()[r.p] || 0 : 0;
   $('pn').textContent = r ? r.name : 'not on the map yet';
-  $('where-s').textContent = (S.depth >= EARTH_P ? 'the whole Earth' : KIND[S.depth] || '') + (n ? ' · ' + n + ' in the water' : '');
+  $('where-s').textContent = (S.depth >= EARTH_P ? 'the whole Earth' : r ? kindAt(r.a) : '') + (n ? ' · ' + n + ' in the water' : '');
   $('gauge').innerHTML = rungs.map((x, k) => '<i' + (k === i ? ' class="on"' : k > i ? ' class="kept"' : '') + '></i>').join('');
   $('up').disabled = i <= 0;
   const foot = i >= rungs.length - 1;
@@ -1178,7 +1129,7 @@ function drawLadder(){
     return '<button type="button" role="radio" aria-checked="' + on + '" class="rung' + (on ? ' on' : '') + (kept ? ' kept' : '') + '" data-p="' + r.p + '" style="--d:' + ((EARTH_P - r.p) / EARTH_P).toFixed(2) + '"' +
       (kept ? ' title="finer than you show: yours alone"' : '') + '>' +
       '<span class="nm">' + esc(r.name) + '</span>' + (ct ? '<span class="ct">' + ct + ' in the water</span>' : '') +
-      '<span class="kd">' + esc(KIND[r.p] || '') + '</span></button>';
+      '<span class="kd">' + esc(kindAt(r.a)) + '</span></button>';
   }).join('');
   box.querySelectorAll('.rung').forEach(b => b.addEventListener('click', () => { S.depth = +b.dataset.p; drawLadder(); paintDive(); drawWater(); }));
   const shown = rungs.find(r => r.p === S.depth);
@@ -1193,56 +1144,72 @@ function drawFade(){
     (i ? 'then, ' : 'now, ') + 'until ' + until(s.until) + '</span></div>').join('');
   f.classList.remove('hidden'); $('fadenote').classList.remove('hidden');
 }
-/* the phone's position over the few seconds after the tap, the best fix kept (function:sea 1): a first fix is often
-   the network's, kilometres wide, and the satellites answer a moment later. The watch ends at 25 m, six seconds
-   after the first fix, or fifteen with none, and nothing of it runs on */
-const fmtAcc = acc => acc < 1000 ? Math.round(acc) + ' m' : (acc / 1000).toFixed(1) + ' km';
+/* the phone's position over the few seconds after the tap, the best fix kept (function:sea 1): a first fix is often the
+   network's, kilometres wide, and the satellites answer a moment later. It is answered at 25 m, or six seconds after the
+   first fix, or fifteen with none. Where that answer is still kilometres wide the same watch listens on, twenty seconds at
+   the most, for a sharper one (later); nothing of it runs on after that, nor once the swimmer says where they are */
+const ROUGH = 2500, SHARP = 150;                   /* metres: too wide to tell the parts of a town apart; fine enough for a street */
+const fmtAcc = acc => acc < 1000 ? Math.round(acc) + ' m' : (acc < 10000 ? (acc / 1000).toFixed(1) : Math.round(acc / 1000)) + ' km';
+const accOf = pos => pos.coords.accuracy || 9999;
+let LISTENING = null;
+function enough(){ if (LISTENING) LISTENING(); LISTENING = null; }
 /* quick, for a fix asked again as a note is said (here()): it ends at 50 m, two seconds after the first fix, or eight
    with none, and says nothing on the place plate */
-function bestFix(quick){
-  const ENOUGH = quick ? 50 : 25, AFTER = quick ? 2000 : 6000, ALL = quick ? 8000 : 15000;
+function bestFix(quick, later){
+  const ENOUGH = quick ? 50 : 25, AFTER = quick ? 2000 : 6000, ALL = quick ? 8000 : 15000, ON = 20000;
   return new Promise((ok, no) => {
     let best = null, err = null, id = null, done = false, after = null;
+    const stop = () => { clearTimeout(after); try { if (id != null) navigator.geolocation.clearWatch(id); } catch(e){} };
+    const sharper = () => { enough(); if (accOf(best) <= ROUGH) later(best); };
     const end = () => {
       if (done) return; done = true;
       clearTimeout(all); clearTimeout(after);
-      try { if (id != null) navigator.geolocation.clearWatch(id); } catch(e){}
+      if (best && later && accOf(best) > ROUGH){ LISTENING = stop; after = setTimeout(sharper, ON); } else stop();
       if (best) ok(best); else no(err);
     };
     const all = setTimeout(end, ALL);
     id = navigator.geolocation.watchPosition(pos => {
-      const acc = pos.coords.accuracy || 9999;
-      if (!best || acc < (best.coords.accuracy || 9999)) best = pos;
+      if (!best || accOf(pos) < accOf(best)) best = pos;
+      if (done){ if (LISTENING === stop && accOf(best) <= SHARP) sharper(); return; }
       if (!after) after = setTimeout(end, AFTER);
-      if (!done && !quick){ hint('where-hint', 'asking this phone where it is… within about ' + fmtAcc(best.coords.accuracy || 9999) + ' so far'); $('find-s').textContent = 'within ' + fmtAcc(best.coords.accuracy || 9999) + ' so far…'; }
-      if (acc <= ENOUGH) end();
+      if (!quick){ hint('where-hint', 'asking this phone where it is… within about ' + fmtAcc(accOf(best)) + ' so far'); $('find-s').textContent = 'within ' + fmtAcc(accOf(best)) + ' so far…'; }
+      if (accOf(pos) <= ENOUGH) end();
     }, e => { err = e; if (e && e.code === 1) end(); }, { enableHighAccuracy: true, maximumAge: 0, timeout: ALL });
   });
 }
 async function findMe(){
   const btn = $('find-me');
+  enough();
   hint('where-hint', 'asking this phone where it is, once…');
+  if (window.earthPlace) earthPlace.outlines();      /* the land's outlines come while the phone thinks */
   btn.disabled = true; $('where').classList.add('on'); $('find-s').textContent = 'asking your phone…';
   let pos = null;
-  try { pos = await bestFix(); }
+  try { pos = await bestFix(false, p => foundAt(p, true)); }
   catch(err){
     hint('where-hint', err && err.code === 1 ? 'this phone kept its position to itself — type where you are instead' : 'no position came back — type where you are instead', 'err');
     return;
   } finally { btn.disabled = false; $('where').classList.remove('on'); $('find-s').textContent = 'your phone, once'; }
-  const acc = pos.coords.accuracy || 9999, lat = pos.coords.latitude, lon = pos.coords.longitude;
-  /* never finer than the fix can honestly tell: a street within 150 m, a neighbourhood within 600, a ward within 2.5 km, else the quarter */
-  const most = acc <= 150 ? 9 : acc <= 600 ? 8 : acc <= 2500 ? 7 : 6;
-  let a = null;
-  try { a = placeAtPoint(await earthMap(), await earthGeo(), lat, lon, most); } catch(e){}
+  await foundAt(pos);
+}
+/* a fix as this page remembers it, and nowhere else. short: it is sure enough to ask which street this is, and the map stops short of one */
+const fixOf = (at, pos) => ({ lat: pos.coords.latitude, lon: pos.coords.longitude, acc: accOf(pos), a: full(at.a), short: accOf(pos) <= 600 && at.a.length < (accOf(pos) <= SHARP ? 9 : 8), ms: NOW() });
+/* a fix, never told finer than it can honestly tell (earth-place.js), put on the dial. later: a sharper one after a rough
+   answer. It deepens the ladder and never what others are shown, which stays as it stood until the swimmer steps down */
+async function foundAt(pos, later){
+  const acc = accOf(pos);
+  let at = null, away = false;
+  try { at = await whereIs(pos.coords.latitude, pos.coords.longitude, acc); } catch(e){ away = true; }
+  if (later && (!at || (S.place && S.how !== 'found'))) return;
   S.grow = null;
-  if (!a){ S.fix = null; drawGrow(); hint('where-hint', 'where you are is not on the map yet — type the town or the city instead', 'err'); return; }
+  if (!at){ S.fix = null; drawGrow(); hint('where-hint', away ? 'the earth map did not answer — try again in a moment' : 'where you are is not on the map yet — type the town or the city instead', 'err'); return; }
+  S.fix = fixOf(at, pos);
+  setPlace(at.a, 'found', later ? S.depth : null);
   /* which stopped the walk, the phone or the map, said (function:sea 1.1): the swimmer then knows what would go deeper */
-  const got = a.replace(/0+$/, '').length;
-  S.fix = { lat, lon, acc, most, a, short: got < most, ms: NOW() };
-  setPlace(a, 'found');
-  const why = got < most ? ': the map holds nothing finer than ' + nameAt(a) + ' here yet'
-    : most < 9 ? ': your phone’s fix can tell no finer than ' + nameAt(a) + (acc > 1000 ? ' (with precise location off for this browser, a phone answers within kilometres)' : '') : '';
-  hint('where-hint', 'found to within about ' + fmtAcc(acc) + why + ' — the position itself stays on this page', 'ok');
+  const why = later && pOf(at.a) < S.depth ? ', better than before: tap ▾ to show more of where you are'
+    : at.near ? '. The nearest town on the map is ' + at.name + ': tap ▾ if you’re somewhere else'
+    : at.phone ? ': ' + at.name + '. That’s as fine as it can tell: tap ▾ to go deeper'
+    : at.a.length < FLOOR - 2 ? ': the map holds nothing finer than ' + at.name + ' here yet' : ': ' + at.name;
+  hint('where-hint', 'found to within about ' + fmtAcc(acc) + why, 'ok', '— the position itself stays on this page');
   drawGrow(); drawWater();
 }
 /* where a note is said (function:sea 2.1): the place on the dial, found first where there is none; and where the phone
@@ -1259,52 +1226,40 @@ async function here(){
   hint('dive-hint', 'finding where you are now…');
   let pos = null;
   try { pos = await bestFix(true); } catch(e){ return true; }
-  const acc = pos.coords.accuracy || 9999, lat = pos.coords.latitude, lon = pos.coords.longitude;
-  const most = acc <= 150 ? 9 : acc <= 600 ? 8 : acc <= 2500 ? 7 : 6;
-  let a = null;
-  try { a = placeAtPoint(await earthMap(), await earthGeo(), lat, lon, most); } catch(e){}
-  if (!a || pOf(a) > S.depth) return true;
-  S.fix = { lat, lon, acc, most, a, short: a.replace(/0+$/, '').length < most, ms: NOW() };
-  if (full(a) !== S.place){ S.grow = null; setPlace(a, 'found', S.depth); drawGrow(); drawWater(); }
+  let at = null;
+  try { at = await whereIs(pos.coords.latitude, pos.coords.longitude, accOf(pos)); } catch(e){}
+  if (!at || at.near || pOf(at.a) > S.depth) return true;
+  S.fix = fixOf(at, pos);
+  if (full(at.a) !== S.place){ S.grow = null; setPlace(at.a, 'found', S.depth); drawGrow(); drawWater(); }
   return true;
 }
-/* the named places the map holds inside a place, looking through undecided ground, a street at the finest: a house or
-   a room is a person's own to name (function:sea 2) */
-function placesIn(a){
-  const s = String(a).replace(/0+$/, ''), out = [];
-  (function look(n, at){
-    if (!n || typeof n !== 'object') return;
-    const kids = Object.keys(n).filter(k => /^[1-9]$/.test(k)).map(k => [k, n[k]]);
-    if (n._ && typeof n._ === 'object') kids.push(['0', n._]);
-    for (const [d, c] of kids){
-      const ca = at + d;
-      if (ca.length > FLOOR - 2) continue;
-      const nm = nameOfVoice(voiceOfNode(c));
-      if (nm) out.push({ a: full(ca), name: nm, p: FLOOR - ca.length, g: parseGeo(voiceOfNode(nodeAt(GEO, ca))) });
-      else look(c, ca);
-    }
-  })(nodeAt(MAP, s), s);
-  return out;
-}
-/* finer, by the swimmer's own choice (function:sea 1.1): the places inside the one found, those holding the fix
-   first, then the nearest */
+/* finer, by the swimmer's own choice (function:sea 1.1): up to nine of the places the map holds inside the one found, the next
+   rung first, and of each rung those holding the fix, then the nearest. A rough fix says why it stopped and how to be found
+   better, and the towns close by are offered too, for it may have fallen in the wrong one (David, 1 Jan 2027, found to
+   within 11 km: 'I can't seem to go any deeper than that') */
 function drawFiner(){
-  const box = $('finer');
-  if (!S.place || S.how === 'code' || !MAP){ box.classList.add('hidden'); return; }
-  let kids = placesIn(S.place);
-  if (S.fix && S.how !== 'typed'){
-    const { lat, lon } = S.fix, key = k => k.g ? (holds(k.g, lat, lon) ? 0 : 1e5) + kmTo(k.g, lat, lon) : 2e5;
-    kids.sort((x, y) => key(x) - key(y));
-  }
-  kids = kids.slice(0, 9);
-  if (!kids.length){ box.classList.add('hidden'); return; }
-  $('finer-k').textContent = 'Finer than ' + nameAt(S.place) + ', if you know where you are';
-  $('finer-chips').innerHTML = kids.map((k, i) => '<button type="button" class="chip" data-i="' + i + '">' + esc(k.name) + '<span class="kd">' + esc(KIND[k.p] || '') + '</span></button>').join('');
-  $('finer-chips').querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
-    const k = kids[+b.dataset.i]; closeSheet(); setPlace(k.a, 'chosen'); drawGrow(); drawWater();
-  }));
+  const box = $('finer'), F = S.how === 'typed' ? null : S.fix, rough = !!F && F.acc > ROUGH;
+  if (!S.place || S.how === 'code' || !MAP || !window.earthPlace){ box.classList.add('hidden'); return; }
+  const kids = earthPlace.within(MAP, GEO, S.place, F && F.lat, F && F.lon).slice(0, 9), mine = earthPlace.town(MAP, GEO, S.place);
+  const by = rough ? earthPlace.towns(MAP, GEO, F.lat, F.lon, F.acc / 1000).filter(t => t.a !== mine && !kids.some(k => k.a === t.a)).slice(0, 4) : [];
+  if (!kids.length && !rough){ box.classList.add('hidden'); return; }
+  const chips = (id, list) => {
+    $(id).innerHTML = list.map(k => '<button type="button" class="chip">' + esc(k.name) + '<span class="kd">' + esc(kindAt(k.a)) + '</span></button>').join('');
+    $(id).querySelectorAll('.chip').forEach((b, i) => b.addEventListener('click', () => { closeSheet(); setPlace(list[i].a, 'chosen'); drawGrow(); drawWater(); }));
+  };
+  $('finer-why').classList.toggle('hidden', !rough);
+  if (rough) $('finer-why').innerHTML = (DEVICE ? 'Your phone' : 'This computer') + ' gave only a rough position, to within about ' + fmtAcc(F.acc) + '. Pick where you are, or type it. ' + PRECISE;
+  $('finer-k').textContent = kids.length ? 'Finer than ' + nameAt(S.place) + ', if you know where you are' : '';
+  chips('finer-chips', kids);
+  $('by-k').classList.toggle('hidden', !by.length); chips('by-chips', by);
+  $('finer-ways').classList.toggle('hidden', !rough);
   box.classList.remove('hidden');
 }
+/* what would find them better, as their own device's settings name it */
+const DEVICE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : '';
+const PRECISE = DEVICE === 'ios' ? 'For your street, switch on <b>Precise Location</b> for this browser (Settings, Privacy &amp; Security, Location Services; Safari is “Safari Websites”), then find yourself again.'
+  : DEVICE ? 'For your street, allow this browser <b>precise location</b> (Settings, Location, App location permissions), then find yourself again.'
+  : 'A computer often knows no better than that; a phone can find your street.';
 
 /* ── the map asked to grow (function:sea 1.1): OpenStreetMap names the street at the fix, rounded to about a hundred
    metres, and the street goes into the earth's room as /globe proposes a place, for the keeper's daily pass
@@ -1324,26 +1279,15 @@ function asStreet(h, ad){
   return { name: h.name || (h.address || {}).road || String(h.display_name || '').split(',')[0].trim(), lat: +h.lat, lon: +h.lon,
     bbox: bb.length === 4 && bb.every(isFinite) ? bb : null, osm: h.osm_type && h.osm_id ? h.osm_type + ' ' + h.osm_id : null, hood: hoodOf(h.address || ad) };
 }
-/* a place of that name the map already holds within the city, a street at the finest */
-function namedIn(a, name){
-  const want = plain(name), s = String(a).replace(/0+$/, '').slice(0, FLOOR - CITY);
-  let hit = null;
-  (function walk(n, at){
-    if (hit || !n || typeof n !== 'object') return;
-    const kids = Object.keys(n).filter(k => /^[1-9]$/.test(k)).map(k => [k, n[k]]);
-    if (n._ && typeof n._ === 'object') kids.push(['0', n._]);
-    for (const [d, c] of kids){
-      const ca = at + d;
-      if (ca.length > FLOOR - 2) continue;
-      if (plain(nameOfVoice(voiceOfNode(c))) === want){ hit = full(ca); return; }
-      walk(c, ca);
-    }
-  })(nodeAt(MAP, s), s);
-  return hit;
+/* a place of that name the map already holds within two kilometres, a street at the finest */
+const plain = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function namedIn(a, st){
+  const hit = earthPlace.within(MAP, GEO, String(a).slice(0, 3), st.lat, st.lon).find(x => x.km <= 2 && plain(x.name) === plain(st.name));
+  return hit ? full(hit.a) : null;
 }
 /* a line in the earth's room already naming it within the same city, with the keeper's answer beneath it if one stands */
 function askedIn(pool, name, ground){
-  const head = name + ' — ', city = '(spatial:earth:' + String(ground).slice(0, FLOOR - CITY);
+  const head = name + ' — ', city = '(spatial:earth:' + (earthPlace.town(MAP, GEO, ground) || String(ground).slice(0, FLOOR - CITY));
   let found = null;
   (function walk(n){
     if (found || !n || typeof n !== 'object') return;
@@ -1371,15 +1315,15 @@ async function nameStreet(){
       await new Promise(ok => setTimeout(ok, 1100));
       let roads = [];
       try { roads = (await osm('search', { q: road, limit: 5, viewbox: vbox(la - 0.01, la + 0.01, lo - 0.015, lo + 0.015), bounded: 1 })).filter(isStreet); } catch(e){}
-      roads.sort((x, y) => kmTo({ lat: +x.lat, lon: +x.lon }, la, lo) - kmTo({ lat: +y.lat, lon: +y.lon }, la, lo));
+      roads.sort((x, y) => earthPlace.km(x, la, lo) - earthPlace.km(y, la, lo));
       st = roads[0] ? asStreet(roads[0], h.address) : { name: road, lat: la, lon: lo, bbox: null, osm: null, hood: hoodOf(h.address) };
     }
     if (!st || !st.name){ S.grow = { state: 'none' }; return drawGrow(); }
     /* its ground: the finest place the map holds at the street's own point, a neighbourhood at the finest */
     let ground = null;
-    try { ground = placeAtPoint(MAP, GEO, st.lat, st.lon, FLOOR - 3); } catch(e){}
+    try { ground = full(earthPlace.find(MAP, GEO, st.lat, st.lon, { digits: FLOOR - 3 }).a); } catch(e){}
     ground = ground || F.a;
-    const known = namedIn(ground, st.name);
+    const known = namedIn(ground, st);
     if (known){ S.grow = { state: 'known', st, ground, known }; return drawGrow(); }
     let pool = null;
     try { const r = await getRaw(EARTH_WIRE + '?block=pool:earth'); pool = r.ok ? r.data : null; } catch(e){}
@@ -1405,7 +1349,7 @@ async function proposeStreet(){
 function drawGrow(){
   const box = $('grow'), F = S.fix, g = S.grow || {};
   const atStreet = !!S.place && S.place.replace(/0+$/, '').length >= FLOOR - 2;
-  if (DOOR || !F || !F.short || F.most < 8 || S.how === 'code' || S.how === 'typed' || atStreet || g.state === 'taken'){ box.classList.add('hidden'); box.innerHTML = ''; drawPlace(); return; }
+  if (DOOR || !F || !F.short || S.how === 'code' || S.how === 'typed' || atStreet || g.state === 'taken'){ box.classList.add('hidden'); box.innerHTML = ''; drawPlace(); return; }
   const st = g.st ? '<b>' + esc(g.st.name) + '</b>' + (g.st.hood ? ', in ' + esc(g.st.hood) : '') : '', sub = st + (g.st && g.st.hood ? ',' : '');   /* sub: the street as a sentence's subject */
   let html;
   if (g.state === 'asking') html = '<p>Asking OpenStreetMap which street this is…</p>';
@@ -1435,7 +1379,7 @@ $('place-words').addEventListener('input', () => {
     const w = $('place-words').value.replace(/\s+/g, ' ').trim();
     if (!w){ hint('where-hint', ''); return; }
     S.fix = null; S.grow = null; drawGrow();          /* a place typed is the swimmer's word: the fix no longer speaks for it */
-    let a = null; try { a = placeFor(await earthMap(), w); } catch(e){}
+    let a = null; try { a = earthPlace.words(await earthMap(), w); } catch(e){}
     if (!a){ hint('where-hint', 'not on the map yet — try the neighbourhood, the town or the city', 'err'); return; }
     setPlace(a, 'typed'); hint('where-hint', ''); drawWater();
   }, 400);
@@ -1579,7 +1523,8 @@ async function writeDive(h, a, p, withH, words, typedKey, quiet){
     S.last = { a: full(a), p, ms, with: withH || '', words: words || '' };
     store.set('sea:last:' + h, JSON.stringify(S.last));
     S.writes.push(...lines.map(L => ({ block, at: L.at, text: L.text })), ...cleared.map(at => ({ block, at, text: '(empty: a coarser dive said)' })));
-    S.me = Object.assign(parseLine(lineText(cut(a, p), withH, words)) || {}, { rung: rungOf(p) });
+    const city = cityOf(a);
+    S.me = Object.assign(parseLine(lineText(cut(a, p), withH, words)) || {}, { rung: p < city - 1 ? 'beat' : p < city ? 'gathering' : 'day' });
     S.water[h] = S.me;
   }
   return w;
@@ -1816,7 +1761,7 @@ async function readWater(){
 /* the viewer: my own line in the water, else the place on my dial no finer than its city, else Earth */
 function viewer(){
   if (S.me) return { a: S.me.a, p: S.me.p, in: true };
-  if (S.place) return { a: cut(S.place, Math.max(S.depth, CITY)), p: Math.max(S.depth, CITY), in: false };
+  if (S.place){ const p = Math.max(S.depth, cityOf(S.place)); return { a: cut(S.place, p), p, in: false }; }
   return { a: '30000000000', p: EARTH_P, in: false };
 }
 /* each other swimmer at the coarser of the two depths, grouped by the finest place we share (function:sea 4.1) */
@@ -2257,7 +2202,7 @@ new MutationObserver(() => { if (!footTick) footTick = requestAnimationFrame(() 
 let SHEET = null;
 const HOMES = { water: ['water-body', 'water-home', 'in the water', 'water-go'], finer: ['finer-body', 'finer-home', 'finer', 'down'] };
 function openSheet(kind){
-  closeSheet(); hush();
+  closeSheet(); hush(); enough();                   /* nothing moves under a finger */
   const [body, , title] = HOMES[kind];
   $('sheet-k').textContent = title;
   $('sheet-body').appendChild($(body));
@@ -2278,10 +2223,13 @@ $('up').addEventListener('click', () => stepDepth(false));
 $('down').addEventListener('click', () => stepDepth(true));
 /* another place: the phone asked again, or one typed; ✕ keeps the place as it was */
 $('b-place').addEventListener('click', () => {
-  $('where').classList.add('changing'); drawPlace();
+  enough(); $('where').classList.add('changing'); drawPlace();
   ($('find-me').classList.contains('hidden') ? $('place-words') : $('find-me')).focus();
 });
 $('find-x').addEventListener('click', () => { $('where').classList.remove('changing'); drawPlace(); });
+/* and from the finer places, after a rough fix */
+$('by-find').addEventListener('click', () => { closeSheet(); $('where').classList.add('changing'); drawPlace(); findMe(); });
+$('by-type').addEventListener('click', () => { closeSheet(); $('where').classList.add('changing'); drawPlace(); $('place-words').focus(); });
 
 /* ── TALK, beside the dive (David, 6 Dec 2026: 'why don't we just add a button to have a conversation'; then 12 Dec, after a talk
    of 85 minutes recorded from here held not a word, 'Please replace record with button to convo', and 1 Jan 2027, 'I think it
