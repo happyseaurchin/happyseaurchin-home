@@ -250,7 +250,8 @@ try {
     const got = await keel('bsp', { ...whole, enc_secret: 'vault' });
     ok(/the room: The quartermaster/.test(got) && /Matthew: The almanac was forged/.test(got), 'keel reads the talk through its own connector, who said each line with it', got.slice(0, 900));
     ok(/the room: The quartermaster/.test(await keel('bsp', whole)), 'and from then on with nothing said');
-    /* told only to listen in: no name and no key, one look across every talk at this moment, by a session that has opened nothing yet */
+    /* told only to listen in: no name and no key, one look across every talk at this moment, by a session that has opened nothing yet.
+       spine:convo here stands on the clock, ten deep; the live beach's stood nine deep on 1 Jan 2027, and this does not work there until it is mended */
     const look = { field: 'convo', handle: 'keel', at: 'now', beach: LOCAL }, found = await (await keelSession())('pscale_stream_engage', look);
     ok(new RegExp(WORDS).test(found) && /almanac|quartermaster|third thing/i.test(found), 'told only to listen in, it finds the talk being held and reads it, in one call', found.slice(-900));
     const lost = await stranger('pscale_stream_engage', { ...look, handle: 'somebody' });
