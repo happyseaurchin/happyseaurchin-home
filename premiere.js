@@ -32,7 +32,11 @@
  * ONE PRESS (function:world-premiere 8): where the law names a Google OAuth client at 8.1, the sheet offers 'Save to my
  * Google Drive': Google's own sign-in (drive.file, so the site sees only what it saves), the recording uploaded from
  * the device into the person's own Drive, in a folder 'World premieres', made viewable by anyone with the link, and
- * that link said at the record's 1, so it plays for everyone with no copying or pasting. */
+ * that link said at the record's 1, so it plays for everyone with no copying or pasting.
+ *
+ * A VOICE NOTE LEFT AT A PLACE (1 Jan 2027, voice-note.js, function:voice-note) is made with the same parts, lent as
+ * worldPremiere.kit: the sound a browser can record, the device's keeping for a day, the fingerprint, the share and the
+ * Drive. Its take is kept in the same store, marked sea, and never offered here as a first look. */
 (function () {
   'use strict';
   if (window.worldPremiere) return;
@@ -51,7 +55,7 @@
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
   function clean(v) { return (window.cleanHandle ? window.cleanHandle(v) : String(v || '').replace(/[^A-Za-z0-9_-]/g, '')).slice(0, 32); }
-  function esc(s) { var d = document.createElement('span'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  function esc(s) { var d = document.createElement('span'); d.textContent = s == null ? '' : String(s); return d.innerHTML.replace(/"/g, '&quot;'); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function clock(s) { s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
   function spoken(s) { s = Math.round(s); var m = Math.floor(s / 60), x = s % 60; return (m ? m + (m === 1 ? ' minute' : ' minutes') + (x ? ' ' : '') : '') + (x || !m ? x + (x === 1 ? ' second' : ' seconds') : ''); }
@@ -299,7 +303,7 @@
   var WAITING = [];
   function refreshWaiting() {
     return sweep().then(function (left) {
-      WAITING = left.filter(function (t) { return !t.saved; }).sort(function (a, b) { return b.made - a.made; });
+      WAITING = left.filter(function (t) { return !t.saved && !t.sea; }).sort(function (a, b) { return b.made - a.made; });
       paintPill(WAITING.length);
       return left;
     });
@@ -743,10 +747,10 @@
   var driveP = null;
   function driveClient() {
     if (driveP) return driveP;
-    driveP = readBlock('function:' + FIELD).then(function (law) {
-      var id = law && law['8'] && typeof law['8'] === 'object' ? lineOf(law['8']['1']) : '';
-      return /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(id) ? id : '';
-    }, function () { return ''; });
+    var at = function (law, a) { var id = law && law[a] && typeof law[a] === 'object' ? lineOf(law[a]['1']) : ''; return /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(id) ? id : ''; };
+    /* one ID for the whole site, named in this law or in the voice note's (function:voice-note 4.1) */
+    driveP = readBlock('function:' + FIELD).then(function (law) { return at(law, '8'); }, function () { return ''; })
+      .then(function (id) { return id || readBlock('function:voice-note').then(function (law) { return at(law, '4'); }, function () { return ''; }); });
     return driveP;
   }
   var gisP = null;
@@ -783,24 +787,26 @@
     });
   }
   /* the person's own folder for them, made once by this site (drive.file sees only what the site itself made) */
-  function folder(token) {
-    var kept = store.get('wp-drive-folder');
+  var PREMIERES = { name: 'World premieres', about: 'First looks recorded on happyseaurchin.com, each with its link back: https://happyseaurchin.com/world-premiere', kept: 'wp-drive-folder' };
+  function folder(token, into) {
+    into = into || PREMIERES;
+    var kept = store.get(into.kept);
     var check = kept ? gapi(token, DRIVE + '/files/' + encodeURIComponent(kept) + '?fields=id,trashed').then(function (r) { return r.json(); }).then(function (f) { return f && !f.trashed ? f.id : ''; }, function () { return ''; }) : Promise.resolve('');
     return check.then(function (id) {
       if (id) return id;
-      var q = "name = 'World premieres' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+      var q = "name = '" + into.name + "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
       return gapi(token, DRIVE + '/files?fields=files(id)&q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (l) {
         if (l && l.files && l.files[0]) return l.files[0].id;
         return gapi(token, DRIVE + '/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: 'World premieres', mimeType: 'application/vnd.google-apps.folder', description: 'First looks recorded on happyseaurchin.com, each with its link back: https://happyseaurchin.com/world-premiere' }) })
+          body: JSON.stringify({ name: into.name, mimeType: 'application/vnd.google-apps.folder', description: into.about }) })
           .then(function (r) { return r.json(); }).then(function (f) { return f.id; });
       });
-    }).then(function (id) { if (id) store.set('wp-drive-folder', id); return id; });
+    }).then(function (id) { if (id) store.set(into.kept, id); return id; });
   }
   /* a resumable upload, the whole file in one go, its progress shown */
   function upload(token, take, folderId, progress) {
     var m = take.meta, type = m.mime;
-    var meta = { name: m.file, mimeType: type, description: description(m) };
+    var meta = { name: m.file, mimeType: type, description: m.about || description(m) };
     if (folderId) meta.parents = [folderId];
     return gapi(token, UPLOAD + '/files?uploadType=resumable&fields=id,webViewLink', {
       method: 'POST',
@@ -832,6 +838,20 @@
   function viewable(token, id) {
     return gapi(token, DRIVE + '/files/' + encodeURIComponent(id) + '/permissions?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'anyone' }) });
   }
+  /* a take into the person's own Drive, in their folder for it, viewable by anyone with its link: → that link. The token is
+   * asked for at once, so this is called inside the press itself; say: each step in words */
+  function keepInDrive(take, into, say) {
+    say('Asking Google…');
+    return askToken().then(function (token) {
+      say('Saving to your Google Drive…');
+      return folder(token, into).then(function (fid) {
+        return upload(token, take, fid, function (f) { say('Saving to your Google Drive… ' + Math.round(f * 100) + '%'); });
+      }).then(function (f) {
+        say('Making it viewable by link…');
+        return viewable(token, f.id).then(function () { return f.webViewLink || 'https://drive.google.com/file/d/' + f.id + '/view'; });
+      });
+    });
+  }
   function driveButton(take, holder) {
     var m = take.meta;
     driveClient().then(function (id) {
@@ -841,17 +861,8 @@
         var b = el('button', 'wp-go', 'Save to my Google Drive'); b.type = 'button';
         var msg = el('p', 'wp-s', m.link ? 'One press: into your own Drive, viewable by link, and linked here so it plays for everyone.' : 'One press: into your own Drive, viewable by link.');
         b.onclick = function () {
-          b.disabled = true; msg.className = 'wp-s'; msg.textContent = 'Asking Google…';
-          askToken().then(function (token) {
-            msg.textContent = 'Saving to your Google Drive…';
-            return folder(token).then(function (fid) {
-              return upload(token, take, fid, function (f) { msg.textContent = 'Saving to your Google Drive… ' + Math.round(f * 100) + '%'; });
-            }).then(function (f) {
-              msg.textContent = 'Making it viewable by link…';
-              return viewable(token, f.id).then(function () { return f; });
-            });
-          }).then(function (f) {
-            var u = f.webViewLink || 'https://drive.google.com/file/d/' + f.id + '/view';
+          b.disabled = true; msg.className = 'wp-s';
+          keepInDrive(take, PREMIERES, function (t) { msg.textContent = t; }).then(function (u) {
             take.saved = true; take.drive = u; putTake(take); refreshWaiting();
             if (!m.link || !m.at) { msg.className = 'wp-s wp-ok'; msg.innerHTML = 'Saved to your Google Drive: <a href="' + esc(u) + '" target="_blank" rel="noopener" style="color:inherit">open it</a>.'; return; }
             msg.textContent = 'Linking it here…';
@@ -886,7 +897,7 @@
           if (r9 && typeof r9 === 'object' && pathOf(lineOf(r9['6'])) === PATH) recs.push({ d: '9' + k, r: r9 });
         }
         recs.forEach(function (x) {
-          var line = lineOf(x.r), kind = (/:\s*(video|voice),/.exec(line) || [])[1] || '', lives = lineOf(x.r['1']);
+          var line = lineOf(x.r), kind = (/:\s*(video|voice),/.exec(line) || [])[1] || '', lives = /^https?:/.test(lineOf(x.r['1'])) ? lineOf(x.r['1']) : '';
           var link = '/world-premiere/' + encodeURIComponent(h) + '/' + SLUG + (x.d.length > 1 ? '/' + x.d.slice(1) : '');
           var seen = {}, ch = x.r['3'];
           function add(point, t) { if (!point || seen[point]) return; seen[point] = 1; (at[point] = at[point] || []).push({ who: h, t: t, kind: kind, lives: lives, link: link }); }
@@ -925,6 +936,9 @@
     item().then(function () { if (pill) pill.title = ITEM ? 'Record your first look at ' + ITEM.title : 'Record your first look'; });
     refreshWaiting();
   }
-  window.worldPremiere = { open: function () { return item().then(openFirst); }, takes: allTakes, now: onScreen, point: pointNow, stop: stop, markHere: markHere };
+  window.worldPremiere = { open: function () { return item().then(openFirst); }, takes: allTakes, now: onScreen, point: pointNow, stop: stop, markHere: markHere,
+    /* lent to voice-note.js: takes() sweeps first, so what it gives is a day old at most */
+    kit: { can: CAN, mime: pickMime, ext: extOf, print: fingerprint, clock: clock, spoken: spoken, day: day, takes: sweep, put: putTake, drop: dropTake, share: shareFile,
+      driveClient: driveClient, driveReady: driveReady, keepInDrive: keepInDrive } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

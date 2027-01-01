@@ -77,7 +77,7 @@ ok(page.includes('if (DOOR || !F || !F.short') && page.includes("if (DOOR || !g 
   && page.includes('if (DOOR || (S.who && S.who.toLowerCase() === h.toLowerCase())) return;') && page.includes('const show = !DOOR && !!(S.who && S.known'), 'and in the script: the map asked to grow, the tickets and the AI card');
 ok(page.includes("(DOOR ? DOOR.home : HOME + '/sea') + '?at='") && /function talkHref\(\)\{[\s\S]{0,600}return CONVO \+ \(!DOOR && /.test(page) && !/framed|convoHand|a talk recorded here/.test(script0(page)), 'the code opens the door’s sea, and the talk opens the door’s own Convo, told no place there; the sea frames nothing and puts no talk anywhere');
 ok(/siteDoors\(DOOR\s*\? \{ here: 'sea', door: \{ name: DOOR\.name, beach: DOOR\.beach,[\s\S]{0,120}rung: memberRung,/.test(page), 'go is the door’s, with the reader’s rung');
-ok(!page.includes('data-door="') && page.includes('<span class="tag" title="anyone can see where you are, as exactly as you chose, and the notes you say here; the talk you record is private, unless you open it in convo’s settings">public</span>')
+ok(!page.includes('data-door="') && page.includes('<span class="tag" title="anyone can see where you are, as exactly as you chose, and the notes you say or leave here; the talk you record is private, unless you open it in convo’s settings">public</span>')
   && page.includes('<a href="/social-brain" id="l-brain"'), 'the open page carries none of the door');
 
 /* ── the page's own script, run: a stand-in DOM, the door's voice and theme.js's keys stood in for, every request answered
@@ -113,6 +113,8 @@ function standIn(env) {
     if (u.origin === DOORB && u.pathname === '/api/month') return env.month ? json(200, env.month) : json(404, { check: true });
     if (u.origin === EARTH && env.earth) return json(200, env.earth[u.searchParams.get('block')] || {});
     if (u.origin === EARTH) return json(200, u.searchParams.get('block') === 'spatial:earth' ? { 3: { _: 'Earth', 1: { _: 'Europe', 2: { _: 'England', 1: { _: 'Yorkshire', 1: { _: 'Sheffield', 1: { _: 'Nether Edge' } } } } } } } : {});
+    if (u.pathname === '/api/mirrors' && u.searchParams.get('family') === 'convo-library') return json(200, { family: 'convo-library', mirrors: env.shelves || {} });
+    if (u.pathname === '/api/mirrors' && env.crowd) return json(200, { family: 'sea', mirrors: env.crowd, now: { iso: new Date().toISOString() } });
     if (u.pathname === '/api/mirrors') return json(200, { family: 'sea', mirrors: { dave: wrap(DAY, { _: lineAt('') }) }, now: { iso: new Date().toISOString() } });
     if ((u.origin === DOORB || u.origin === OPENB) && u.pathname === '/.well-known/pscale-beach') {
       if (method === 'POST') return json(200, { ok: true });
@@ -146,8 +148,8 @@ function element(id, tag = 'div') {
 }
 const rejected = [];
 process.on('unhandledRejection', (e) => { rejected.push(e); });
-function run({ at = null, pass = null, month = null, search = '', keys = {}, hash = '', kept = {}, talks = {}, held = '', earth = null } = {}) {
-  const env = { earth, talks, tried: [], log: [], prompts: [], keyGets: [], keySets: [], forNames: [], doors: null, errors: [], month, pass, reloads: 0, docOn: {} };
+function run({ at = null, pass = null, month = null, search = '', keys = {}, hash = '', kept = {}, talks = {}, held = '', earth = null, mic = false, crowd = null, shelves = null } = {}) {
+  const env = { earth, crowd, shelves, talks, tried: [], log: [], prompts: [], keyGets: [], keySets: [], forNames: [], doors: null, errors: [], month, pass, reloads: 0, docOn: {} };
   const els = new Map(), byId = (id) => { if (!els.has(id)) els.set(id, element(id)); return els.get(id); };
   const root = element('html', 'html');
   if (at) root.setAttribute('data-door', at);
@@ -159,7 +161,7 @@ function run({ at = null, pass = null, month = null, search = '', keys = {}, has
       addEventListener(t, fn) { (env.docOn[t] = env.docOn[t] || []).push(fn); } },
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); },
       key: (i) => [...store.keys()][i] ?? null, get length() { return store.size; } },
-    fetch: standIn(env), navigator: {},
+    fetch: standIn(env), navigator: mic ? { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [] }) } } : {}, ...(mic ? { MediaRecorder: class {} } : {}),
     location: env.at = { search, origin: 'https://www.bringingtheflavour.com', href: 'https://www.bringingtheflavour.com/sea' + search, pathname: '/sea', reload() { env.reloads++; } },
     setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: () => 0,
     MutationObserver: class { observe() {} disconnect() {} }, getComputedStyle: () => ({ columnGap: '0' }),
@@ -173,7 +175,7 @@ function run({ at = null, pass = null, month = null, search = '', keys = {}, has
     beachVoice: { beach: DOORB, pass: () => (env.pass ? { name: env.pass, pass: 'pass-of-' + env.pass, expires: new Date(Date.now() + 3600000).toISOString() } : null) }
   };
   ctx.window = ctx;
-  env.$ = byId; env.store = store; env.href = () => env.at.href;
+  env.$ = byId; env.head = () => ctx.document.head.kids; env.store = store; env.href = () => env.at.href;
   vm.createContext(ctx);
   vm.runInContext(walk, ctx, { filename: 'earth-place.js' });
   try { vm.runInContext(script, ctx, { filename: 'sea.html' }); } catch (e) { env.errors.push(e); }
@@ -197,6 +199,24 @@ const there = run({ search: '?at=31211100000&with=dana' }); await settle(); awai
 ok(there.href() === '/convo?at=31211100000&place=' + encodeURIComponent('Nether Edge, Sheffield, England'), 'from a place on the dial, convo is told it', there.href());
 const coarse = run({ search: '?at=' + PLACE + '&with=dana' }); await settle(); await click(coarse, 'talk-go');
 ok(coarse.href() === '/convo', 'a whole country is no place for a talk', coarse.href());
+
+// what's been left at a place (function:voice-note): counted beside its name, listed at a tap, and on the open sea alone
+const NETHER = '31211100000', at3 = (line, more) => wrap(DAY, { 1: { 2: { 3: { 4: { 5: more ? { _: line, ...more } : line } } } } }), EA = (a) => ' — at *:' + EARTH + ':spatial:earth:' + a;
+const CROWD = { eve: at3('Nether Edge, Sheffield, England · a voice note, 24 seconds: the tea here' + EA(NETHER), { 1: 'https://drive.google.com/file/d/AAAAAAAAAAAAAAAAAAAA/view', 2: 'sha256:' + 'b'.repeat(64) + ' · 9 bytes · audio/mp4' }),
+  fay: at3('Nether Edge, Sheffield, England · a voice note, 3 seconds' + EA(NETHER)), gus: at3('England · a voice note, 9 seconds' + EA(PLACE), { 1: 'https://drive.google.com/file/d/BBBBBBBBBBBBBBBBBBBB/view' }),
+  hal: wrap('20264313', { 1: { 2: { 3: { 4: { 5: 'Nether Edge, Sheffield, England · said before the page said that it stays' + EA(NETHER) } } } } }) };
+const SHELF = { eve: at3('Nether Edge, Sheffield, England · began the talk, convo:copper-heron' + EA(NETHER)), ivo: at3('began the talk, convo:tin-wren') };
+const left = run({ search: '?at=' + NETHER + '&with=dana', mic: true, crowd: CROWD, shelves: SHELF }); await settle();
+ok(!left.errors.length && left.$('left-go').textContent === '2 left here' && !left.$('left-go').classList.contains('hidden'), 'at a place: the voice note with a sound and the talk put there, and neither a line with no sound, nor a coarser place’s, nor a note from before', left.$('left-go').textContent);
+await click(left, 'left-go');
+ok(/play eve’s voice note, 24 seconds/.test(left.$('left-list').innerHTML) && left.$('left-list').innerHTML.includes('the tea here') && left.$('left-list').innerHTML.includes('/convo-library?talk=copper-heron') && !left.$('left-list').innerHTML.includes('data-do="take"'), 'listed: whose, how long and its words, the talk’s book, and nobody’s but one’s own to take away', left.$('left-list').innerHTML);
+const wide = run({ search: '?at=' + PLACE + '&with=dana', mic: true, crowd: CROWD, shelves: SHELF }); await settle();
+ok(wide.$('left-go').textContent === '3 left here', 'a wider place counts what’s inside it', wide.$('left-go').textContent);
+const srcs = (env) => env.head().map((x) => x.src).filter(Boolean);
+ok(!srcs(left).some((x) => /voice-note|premiere/.test(x)), 'the recorder is fetched only at a press');
+await click(left, 'rec'); ok(!srcs(left).some((x) => /voice-note/.test(x)) && /your name first/.test(left.$('hint').textContent), 'pressed with no name: a name first', left.$('hint').textContent);
+const named = run({ search: '?at=' + NETHER, mic: true, kept: { 'render:who': 'eve' }, crowd: CROWD }); await settle(); await click(named, 'rec');
+ok(['/premiere.js', '/voice-note.js', '/alive.js'].every((x) => srcs(named).includes(x)) && !named.$('sheet-back').classList.contains('hidden'), 'pressed with one: its card, and the recorder fetched', srcs(named).join(' '));
 
 // a stranger at SALT's door, arriving by a code
 const stranger = run({ at: 'salt', search: '?at=' + PLACE + '&with=alice' });
@@ -249,6 +269,10 @@ await click(cry, 'talk-go');
 ok(cry.href() === 'https://www.bringingtheflavour.com/convo', 'the talk opens SALT’s own Convo, told no place', cry.href());
 await click(cry, 'show-code');
 ok(/^https:\/\/www\.bringingtheflavour\.com\/sea\?at=\d{11}&with=dana&via=\d{10}\.[1-9]{3}$/.test(cry.$('code-url').textContent), 'the code opens SALT’s sea, with the showing at its via');
+
+// a voice note at a door: the microphone takes words there, as before, and nothing is recorded, fetched or listed
+const member = run({ at: 'salt', pass: 'erin', month: { name: 'erin', crystal: true }, search: '?at=' + PLACE, mic: true, crowd: CROWD, shelves: SHELF }); await settle(); await click(member, 'rec');
+ok(!member.errors.length && !srcs(member).some((x) => /voice-note|premiere|alive/.test(x)) && member.$('left-go').classList.contains('hidden') && !reads(member, 'convo-library'), 'at a door the microphone fetches no recorder, and nothing is counted as left', srcs(member).join(' '));
 
 // today's talk on this device, as convo keeps it: a private one, paused, then one that's recording, then an open one
 const KEY = '783-torrent-thrill-running', box = (env) => env.$('code-talk-on');

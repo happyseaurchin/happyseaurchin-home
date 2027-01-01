@@ -14,6 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/theme.css">
 <script src="/theme.js"></script>
+<script src="/alive.js"></script>
 <style>
   *{box-sizing:border-box} html,body{margin:0}
   body{font-family:var(--body);color:var(--foam);font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100dvh;
@@ -83,7 +84,9 @@
   var VOICE = 'https://beach.happyseaurchin.com/button/voice.js';
   var FIELD = 'world-premiere';
   var main = document.getElementById('main');
-  function esc(s){ var d = document.createElement('span'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  function esc(s){ var d = document.createElement('span'); d.textContent = s == null ? '' : String(s); return d.innerHTML.replace(/"/g, '&quot;'); }
+  /* an address anybody may have written: a web page's, or none */
+  function web(u){ try { return /^https?:$/.test(new URL(u, location.href).protocol) ? u : ''; } catch(e){ return ''; } }
   function lineOf(n){ while (n && typeof n === 'object') n = n._; return typeof n === 'string' ? n.trim() : ''; }
   function read(name){ return fetch(BEACH + '?block=' + encodeURIComponent(name), { headers:{Accept:'application/json'}, cache:'no-store' }).then(function(r){ return r.status === 404 ? null : r.ok ? r.json() : Promise.reject(new Error('the beach answered ' + r.status)); }); }
   function who(){ try { return (localStorage.getItem('render:who') || '').replace(/[^A-Za-z0-9_-]/g, ''); } catch(e){ return ''; } }
@@ -99,7 +102,7 @@
     var out = [];
     for (var d = 1; d <= 9; d++){
       var n = sp && sp[String(d)]; if (!n || typeof n !== 'object') continue;
-      var line = lineOf(n), cut = line.indexOf(' — '), url = typeof n['1'] === 'string' ? n['1'] : lineOf(n['1']);
+      var line = lineOf(n), cut = line.indexOf(' — '), url = web(typeof n['1'] === 'string' ? n['1'] : lineOf(n['1']));
       out.push({ at: String(d), title: cut > 0 ? line.slice(0, cut) : line, line: cut > 0 ? line.slice(cut + 3) : '', url: url, slug: slugOf(url) });
     }
     return out;
@@ -112,31 +115,38 @@
     var nine = mirror && mirror['9'];
     if (nine && typeof nine === 'object') for (var k = 1; k <= 9; k++){
       var r = node(nine[String(k)]); if (!r) continue;
-      var url = lineOf(r['6']), m = /^First look at (.+?), \d{1,2} \w+ \d{4} at/.exec(lineOf(r));
+      var url = web(lineOf(r['6'])), m = /^First look at (.+?), \d{1,2} \w+ \d{4} at/.exec(lineOf(r));
       var page = { at: '9' + k, title: m ? m[1] : slugOf(url), line: '', url: url, slug: slugOf(url) };
       out.push({ name: name, d: '9' + k, rec: r, page: page, link: '/world-premiere/' + name + '/' + page.slug + '/' + k });
     }
     return out;
   }
   function fields(rec){
-    var f = { line: lineOf(rec), lives: lineOf(rec['1']), fp: lineOf(rec['2']), how: lineOf(rec['4']), began: lineOf(rec['5']), from: lineOf(rec['7']), chapters: [] };
+    var f = { line: lineOf(rec), lives: web(lineOf(rec['1'])), fp: lineOf(rec['2']), how: lineOf(rec['4']), began: lineOf(rec['5']), from: lineOf(rec['7']), chapters: [] };
     var ch = rec['3'];
     if (ch && typeof ch === 'object') for (var d = 1; d <= 9; d++){ var c = lineOf(ch[String(d)]); if (c) f.chapters.push(c); }
     var m = /^sha256:([0-9a-f]{64})/.exec(f.fp); f.hex = m ? m[1] : '';
     var k = /:\s*(video|voice),\s*([^,]+),/.exec(f.line); f.kind = k ? k[1] : ''; f.length = k ? k[2] : '';
     return f;
   }
-  /* a Drive file or a YouTube video, played on the page: Drive's preview, YouTube's privacy-enhanced embed from ?t= */
-  function embedOf(u, t){
-    try {
-      var x = new URL(u), id = '';
-      if (/(^|\.)drive\.google\.com$/.test(x.hostname)){ id = (/\/file\/d\/([^/]+)/.exec(x.pathname) || [])[1] || x.searchParams.get('id') || ''; return id ? 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/preview' : ''; }
-      if (/(^|\.)youtube\.com$/.test(x.hostname)){ id = x.searchParams.get('v') || (/^\/(?:shorts|embed|live)\/([^/?]+)/.exec(x.pathname) || [])[1] || ''; }
-      else if (x.hostname === 'youtu.be') id = x.pathname.slice(1).split('/')[0];
-      return id ? 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + (t ? '?start=' + t : '') : '';
-    } catch(e){ return ''; }
+  /* a Drive file or a YouTube video, played on the page in its keeper's own player (alive.js): YouTube's from ?t= */
+  function player(u, f, t, mine){
+    var e = alive.frame(u, t);
+    return e ? '<div data-rec="' + esc(u) + '" data-fp="' + esc(f.fp) + '"' + (mine ? ' data-mine' : '') + '><iframe class="play' + (f.kind === 'voice' && /drive\.google/.test(e) ? ' voice' : '') + '" src="' + esc(e) + '" title="the recording" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' : '';
   }
-  function player(u, kind, t){ var e = embedOf(u, t); return e ? '<iframe class="play' + (kind === 'voice' && /drive\.google/.test(e) ? ' voice' : '') + '" src="' + esc(e) + '" title="the recording" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' : ''; }
+  /* ALIVE OR NOT (1 Jan 2027, lane listening.1, at David's 'will they show if the attached things are alive/dead … Checks if
+   * something's have changed?'): each recording's keeper is asked as the page is read, and where it has gone, or isn't shared,
+   * that is said in the player's place, with what its own maker can do; a file of another size than the one recorded is said too */
+  function look(){
+    main.querySelectorAll('[data-rec]').forEach(function(p){
+      alive.ask(p.getAttribute('data-rec')).then(function(a){
+        var w = alive.says(a, alive.print(p.getAttribute('data-fp'))), mine = p.hasAttribute('data-mine');
+        if (w === 'gone' || w === 'closed') p.innerHTML = '<p class="err">' + (w === 'gone' ? 'This recording has gone from where it was kept.' + (mine ? ' If you still have it, put it somewhere and add its new link.' : '')
+          : mine ? 'Only you can play this one. In your Drive: ⋮ → Share → General access: Anyone with the link.' : 'This recording isn’t shared, so only its maker can play it.') + '</p>';
+        else if (w === 'changed') p.insertAdjacentHTML('beforeend', '<p class="s">The file there isn’t the one recorded here: its size is different.</p>');
+      });
+    });
+  }
   var HOWTO = 'In Google Drive: ⋮ → Share → General access: Anyone with the link → Copy link. On YouTube: Unlisted or Public, then Share → Copy link.';
   function when(iso){ if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return ''; return d.toLocaleString(undefined, { day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' }); }
   var voiceP = null;
@@ -172,7 +182,7 @@
       '<h1>' + esc(x.name) + '’s first look at ' + esc(it.title) + '</h1>' +
       '<p class="meta"><span>' + esc(when(f.began)) + '</span>' + (f.kind ? '<span>' + esc(f.kind) + '</span>' : '') + (f.length ? '<span>' + esc(f.length) + '</span>' : '') + (f.how ? '<span>' + esc(f.how) + '</span>' : '') + (T ? '<span>from ' + clock(T) + '</span>' : '') + '</p>' +
       '<p class="lede">Recorded on ' + esc(x.name) + '’s own device as they ' + (f.from ? 'read' : 'watched') + (f.from ? ', from ' + esc(f.from.replace(/^began at \S+ — /, '')) : '') + '. The recording itself was never sent here: this is its link.</p>' +
-      '<div class="card"><h2>Where it lives</h2>' + (f.lives ? player(f.lives, f.kind, T) + '<p><a href="' + esc(f.lives) + '" rel="noopener" target="_blank">' + esc(f.lives) + '</a></p>' : '<p class="s">Not posted yet' + (mine ? '' : ', or not said here yet') + '.</p>') +
+      '<div class="card"><h2>Where it lives</h2>' + (f.lives ? player(f.lives, f, T, mine) + '<p><a href="' + esc(f.lives) + '" rel="noopener" target="_blank">' + esc(f.lives) + '</a></p>' : '<p class="s">Not posted yet' + (mine ? '' : ', or not said here yet') + '.</p>') +
         (mine ? '<div class="row"><input type="url" id="lives" placeholder="Paste where you posted it" value="' + esc(f.lives) + '"><button class="btn go" id="say-lives" type="button">' + (f.lives ? 'Change' : 'Add') + '</button></div><p class="s">' + esc(HOWTO) + '</p><p class="s" id="lives-msg"></p>' : '') + '</div>' +
       '<div class="card"><h2>' + esc(it.title) + '</h2>' + (it.line ? '<p class="s">' + esc(it.line) + '</p>' : '') + '<p><a class="btn" href="' + esc(it.url) + '">' + (/animations|constellation/.test(it.url) ? 'Watch it' : 'Open it') + '</a></p>' +
         (ch ? '<p class="s" style="margin-top:12px">What was on screen as it was recorded:</p><ol class="ch">' + ch + '</ol>' : '') + '</div>' +
@@ -196,6 +206,7 @@
     drop.addEventListener('dragover', function(e){ e.preventDefault(); drop.classList.add('on'); });
     drop.addEventListener('dragleave', function(){ drop.classList.remove('on'); });
     drop.addEventListener('drop', function(e){ e.preventDefault(); drop.classList.remove('on'); check(e.dataTransfer.files[0]); });
+    look();
     if (!mine) return;
     var lv = document.getElementById('lives'), lm = document.getElementById('lives-msg');
     document.getElementById('say-lives').onclick = function(){
@@ -213,12 +224,13 @@
       var f = fields(x.rec), mine = who() === x.name;
       return '<div class="card"><h2><a href="' + esc(x.link) + '">' + esc(byPerson ? x.page.title : x.name) + '</a></h2>' +
         '<p class="meta"><span>' + esc(when(f.began)) + '</span>' + (byPerson ? '' : '<span>' + esc(x.name) + '</span>') + (f.kind ? '<span>' + esc(f.kind) + '</span>' : '') + (f.length ? '<span>' + esc(f.length) + '</span>' : '') + (f.how ? '<span>' + esc(f.how) + '</span>' : '') + '</p>' +
-        (f.lives ? player(f.lives, f.kind, 0) + '<p><a href="' + esc(f.lives) + '" target="_blank" rel="noopener">' + esc(f.lives) + '</a></p>' : '<p class="s">Not posted yet.</p>') +
+        (f.lives ? player(f.lives, f, 0, mine) + '<p><a href="' + esc(f.lives) + '" target="_blank" rel="noopener">' + esc(f.lives) + '</a></p>' : '<p class="s">Not posted yet.</p>') +
         (mine ? '<div class="row"><input type="url" data-at="' + esc(x.d) + '" placeholder="Paste where you put it" value="' + esc(f.lives) + '"><button class="btn go" type="button" data-say="' + esc(x.d) + '" data-name="' + esc(x.name) + '">' + (f.lives ? 'Change' : 'Add') + '</button></div><p class="s" data-msg="' + esc(x.d) + '"></p>' : '') +
         '<p class="s"><a href="' + esc(x.link) + '">its page, its chapters and its fingerprint</a></p></div>';
     }).join('');
   }
   function wire(){
+    look();
     main.querySelectorAll('button[data-say]').forEach(function(b){
       b.onclick = function(){
         var at = b.getAttribute('data-say'), name = b.getAttribute('data-name'), inp = main.querySelector('input[data-at="' + at + '"]'), msg = main.querySelector('[data-msg="' + at + '"]');
