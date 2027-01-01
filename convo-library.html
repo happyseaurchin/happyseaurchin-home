@@ -22,6 +22,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Space+Mono:wght@400;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/theme.css">
 <script src="/theme.js"></script>
+<script src="/convo-shelf.js"></script>
 <!-- /convo-library: every talk recorded at /convo, as a book on a shelf (keel, lane listening.1, 1 January 2027, at David's word:
      'So there is a library. It's just that nobody can see what's inside the books, but we can at least see who's created the
      books', and 'Library of conversations, convo-library, yes'). A book's spine has the talk's two words, and the name of whoever
@@ -50,6 +51,7 @@
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:8px 20px;border:1.5px solid var(--foam);border-radius:24px;background:none;color:var(--foam);font:600 1.02rem/1.15 var(--body);text-decoration:none;cursor:pointer;text-align:center}
   .btn.full{background:var(--foam);color:rgb(var(--well-rgb))}
   .btn:disabled{opacity:.55;cursor:default}
+  .mine .link{margin-left:14px}
   .link{min-height:44px;padding:0;border:0;background:none;color:var(--vapour);font:400 16px/1.3 var(--body);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
   :is(.btn,.link,.bk,main a,.card a,.x):focus-visible{outline:3px solid var(--liquid);outline-offset:3px}
 
@@ -93,6 +95,7 @@
   .card .tag.open{color:var(--amber-ink)}
   .card p{margin:9px 0 0}
   .card ul{margin:9px 0 0;padding:0;list-style:none;display:grid;gap:3px}
+  .card li .small{white-space:nowrap}
   .card .acts{display:flex;flex-wrap:wrap;gap:10px;margin:17px 0 0}
   .card .acts .btn{flex:1 1 200px}
   .card .said{color:var(--vapour)} .card .said:empty{display:none} .said.err{color:var(--amber-ink)}
@@ -259,6 +262,10 @@ function kept(fam){
 }
 const keyHere = fam => !!(window.siteKeys && siteKeys.get(keyName(fam)));
 const begunHere = t => { const T = kept(t.fam); return !!(T && T.role !== 'joiner' && T.startMs && keyHere(t.fam)); };
+/* asked once: a talk whose person took their name off it, or said to leave it, isn't asked about again at the top */
+const LEFT = (() => { try { return new Set(JSON.parse(store.get('convo-library:left') || '[]')); } catch(e){ return new Set(); } })();
+function leave(fams, on){ fams.forEach(f => on ? LEFT.add(f) : LEFT.delete(f)); store.set('convo-library:left', JSON.stringify([...LEFT])); }
+const bareOnes = () => NAMES ? TALKS.filter(t => begunHere(t) && !t.who && !t.empty && !LEFT.has(t.fam) && !(kept(t.fam) || {}).unnamed) : [];
 function me(){ try { return (store.get('render:who') || '').trim(); } catch(e){ return ''; } }
 
 /* ── the shelves ── */
@@ -322,7 +329,7 @@ function draw(said, err){
   $('card').innerHTML = '<div class="cloth"></div><button type="button" class="x" aria-label="put it back">✕</button><h2 id="c-name">' + esc(spoken(t.words)) + '</h2>' +
     '<span class="tag' + (t.locked ? '' : ' open') + '">' + (t.locked ? LOCK + 'locked' : 'open: anybody can read it') + (t.now ? ' · going on now' : '') + '</span>' +
     (t.colour ? '<p>It’s sealed in a colour, ' + esc(spoken(t.colour)) + ', and opens only for the people who hold it.</p>' : '') +
-    '<p>' + (who ? 'Begun by <a href="/page/' + encodeURIComponent(who) + '">' + esc(who) + '</a>' + (t.place ? ', at ' + esc(t.place) : '') + '.' : !NAMES ? 'The names didn’t come this time. Load the page again to see whose it is.' : mine ? 'This device began it. Your name isn’t on it.' : 'Nobody’s put their name on it, so there’s nobody to ask.') + '</p>' +
+    '<p>' + (who ? 'Begun by <a href="/page/' + encodeURIComponent(who) + '">' + esc(who) + '</a>' + (t.place ? ', at ' + esc(t.place) : '') + '.' : !NAMES ? 'The names didn’t come this time. Load the page again to see whose it is.' : mine ? 'This device began it. Your name isn’t on it.' : t.locked ? 'Nobody’s put their name on it, so there’s nobody to ask.' : 'Nobody’s put their name on it.') + '</p>' +
     (s.length ? '<ul>' + s.slice(0, 6).map(x => '<li>' + esc(spanWords(x)) + ' <span class="small">· ' + x.n + (x.n === 1 ? ' line' : ' lines') + '</span></li>').join('') + (s.length > 6 ? '<li class="small">and ' + (s.length - 6) + ' more times</li>' : '') + '</ul>' : t.begun ? '<p>' + esc(dayY(t.begun) + ', ' + hm(t.begun)) + '</p>' : '') +
     '<div class="acts">' + acts.join('') + '</div><p class="said' + (err ? ' err' : '') + '" aria-live="polite">' + esc(said || '') + '</p>' +
     (self && mine ? '<button type="button" class="link" data-do="unsign">take my name off it</button>' : '');
@@ -358,15 +365,10 @@ async function met(t){
 }
 
 /* ── a name on a talk: one line in the person's own mirror, convo-library:<name>, at the second the talk began, under their own
-   key, written by the beach's voice (function:convo-library 2). Nobody's is there until they've said so here; said once, /convo
-   puts it on each talk this device begins from then on (convo:named) ── */
-const intro = name => 'MIRROR — ' + name + '’s talks: each at the second it began, by its name and never by what was said (spine:convo-library, function:convo-library).';
-async function say(t, text, name){
-  const V = await siteVoice(), T = kept(t.fam), at = t.at || (T && T.startMs ? momentToAddress(new Date(T.startMs), 3) : '');
-  if (!at) return { ok: false, error: 'this talk doesn’t say when it began' };
-  return V.say({ field: FIELD, at, text, name, intro: intro(name) });
-}
-const SIGNED = t => 'began the talk, ' + t.fam;
+   key (convo-shelf.js; function:convo-library 2). Nobody's is there until they've said so here; said once, /convo puts it on
+   each talk this device begins from then on (convo:named) ── */
+function place(t){ const T = kept(t.fam); return T && T.placed && T.place || null; }
+function startAt(t){ const T = kept(t.fam); return T && T.startMs ? momentToAddress(new Date(T.startMs), 3) : t.at; }
 let BUSY = false;
 async function signAll(list, typed){
   if (BUSY) return;
@@ -377,30 +379,30 @@ async function signAll(list, typed){
   try {
     for (let i = 0; i < list.length; i++){
       says(list.length > 1 ? 'Putting your name on ' + (i + 1) + ' of ' + list.length + '…' : 'Putting your name on it…');
-      const r = await say(list[i], SIGNED(list[i]), name);
-      if (!r || !r.ok){ BUSY = false; says(r && r.quiet ? '' : 'It wasn’t written: ' + ((r && r.error) || 'the beach didn’t answer') + '.', true); return; }
-      list[i].who = r.name || name; store.set('convo:named', list[i].who);
+      const r = await convoShelf.put(list[i].fam, startAt(list[i]), name, place(list[i]));
+      if (!r.ok){ BUSY = false; says(r.quiet ? '' : 'It wasn’t written: ' + (r.error || 'the beach didn’t answer') + '.', true); return; }
+      name = list[i].who = r.name || name; convoShelf.keep(name); leave([list[i].fam], false);
     }
     BUSY = false; shelve(); paintMine(); if (OPEN) draw('Your name’s on it.');
   } catch(e){ BUSY = false; says('It wasn’t written: ' + ((e && e.message) || 'the beach didn’t answer') + '.', true); }
 }
 async function unsign(t){
   if (BUSY) return; BUSY = true; draw('Taking your name off…');
-  const r = await say(t, 'a name taken off', t.who).catch(e => ({ ok: false, error: e && e.message })); BUSY = false;
-  if (!r || !r.ok) return draw(r && r.quiet ? '' : 'It’s still there: ' + ((r && r.error) || 'the beach didn’t answer') + '.', true);
-  t.who = ''; t.place = ''; shelve(); paintMine(); draw('Your name’s off it.');
+  const r = await convoShelf.off(t.fam, startAt(t), t.who); BUSY = false;
+  if (!r.ok) return draw(r.quiet ? '' : 'It’s still there: ' + (r.error || 'the beach didn’t answer') + '.', true);
+  leave([t.fam], true); t.who = ''; t.place = ''; shelve(); paintMine(); draw('Your name’s off it.');
 }
 function paintMine(said, err, asking){
-  const box = $('mine'), bare = NAMES ? TALKS.filter(t => begunHere(t) && !t.who && !t.empty) : [], named = store.get('convo:named') || '', n = bare.length;
+  const box = $('mine'), bare = bareOnes(), named = convoShelf.named(), n = bare.length;
   $('named').hidden = !named; $('named').innerHTML = named ? 'Your name, ' + esc(named) + ', goes on each talk this device begins. <button type="button" class="link" data-do="stop">Stop that</button>' : '';
   box.hidden = !n; if (!n) return;
   box.innerHTML = '<p>This device began ' + (n === 1 ? 'one of these' : n + ' of these') + ', and your name isn’t on ' + (n === 1 ? 'it' : 'them') + '.</p>' +
     (asking || !me() ? '<label class="small">your name on the beach<input id="m-name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" value="' + esc(me()) + '"></label>' : '') +
-    '<div><button type="button" class="btn full" data-do="all"' + (BUSY ? ' disabled' : '') + '>Put ' + (me() && !asking ? esc(me()) : 'my name') + ' on ' + (n === 1 ? 'it' : 'them') + '</button></div>' +
+    '<div><button type="button" class="btn full" data-do="all"' + (BUSY ? ' disabled' : '') + '>Put ' + (me() && !asking ? esc(me()) : 'my name') + ' on ' + (n === 1 ? 'it' : 'them') + '</button> <button type="button" class="link" data-do="leave">leave ' + (n === 1 ? 'it' : 'them') + '</button></div>' +
     '<p class="small said' + (err ? ' err' : '') + '">' + esc(said || 'Then anybody can see that you began ' + (n === 1 ? 'it' : 'them') + ', and ask you for a key. It goes on your next talks too.') + '</p>';
 }
-$('mine').addEventListener('click', e => { if (e.target.closest('[data-do="all"]')){ const i = $('m-name'); signAll(TALKS.filter(t => begunHere(t) && !t.who && !t.empty), i ? i.value : ''); } });
-$('named').addEventListener('click', e => { if (e.target.closest('[data-do="stop"]')){ store.del('convo:named'); $('named').textContent = 'Your next talks won’t have your name on them. The ones that do, keep it.'; } });
+$('mine').addEventListener('click', e => { if (e.target.closest('[data-do="all"]')){ const i = $('m-name'); signAll(bareOnes(), i ? i.value : ''); } else if (e.target.closest('[data-do="leave"]')){ leave(bareOnes().map(t => t.fam), true); paintMine(); } });
+$('named').addEventListener('click', e => { if (e.target.closest('[data-do="stop"]')){ convoShelf.keep(''); $('named').textContent = 'Your next talks won’t have your name on them. The ones that do, keep it.'; } });
 
 /* ── opening: the last shelves seen are drawn at once, then read again ── */
 async function open(){

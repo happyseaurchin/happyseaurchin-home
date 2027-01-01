@@ -214,13 +214,10 @@
     background:radial-gradient(circle at 50% 34%, rgba(var(--card-hi-rgb),0.92), rgba(var(--card-rgb),0.92) 72%);box-shadow:inset 0 0 0 6px rgba(var(--well-rgb),0.22)}
   .ring.in{color:var(--foam);background:radial-gradient(circle at 50% 34%, rgba(var(--liquid-rgb),0.42), rgba(var(--liquid-rgb),0.14) 74%)}
   .dive.on #dive-go{animation:lit 1.4s ease-in-out infinite}
-  /* the talk: the recording colour's ring, filled while it listens */
+  /* the talk: the recording colour's ring, which opens convo */
   .ring.talk{color:var(--foam);border-color:rgba(var(--solid-rgb),0.8);
     background:radial-gradient(circle at 50% 34%, rgba(var(--solid-rgb),0.34), rgba(var(--solid-rgb),0.10) 74%)}
   .ring.talk svg{color:var(--solid)}
-  .ring.talk.on{color:var(--abyss);background:radial-gradient(circle at 50% 34%, rgba(var(--solid-rgb),1), rgba(var(--solid-rgb),0.82) 74%);animation:rec 1.6s ease-in-out infinite}
-  .ring.talk.on svg{color:var(--abyss)}
-  .ring.talk.paused{border-style:dashed}
   /* the talk's two words, once it stands, and what to do with them; under them, setting your AI up and convo itself */
   .twords{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;margin:0;min-width:0;text-align:center}
   .twords .tw{max-width:100%;border:none;background:none;padding:2px 6px;color:var(--foam);font-family:var(--display);font-weight:800;
@@ -229,9 +226,8 @@
   .tlinks{flex:none;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 4px;margin:0;font-family:var(--mono);font-size:clamp(11px,1.9vmin,12.5px);letter-spacing:0.04em;color:var(--vapour-dim)}
   .tlinks a,.tlinks button{display:inline-flex;align-items:center;min-height:34px;padding:0 6px;border:none;background:none;color:var(--vapour);font-family:var(--mono);font-size:inherit;letter-spacing:inherit;text-decoration:underline dotted;text-underline-offset:3px}
   .tlinks a:hover,.tlinks button:hover{color:var(--foam)}
-  /* convo itself, out of sight: the recorder the talk presses, never seen and never in the way */
-  .cv-hold{position:fixed;left:0;top:0;width:360px;height:640px;visibility:hidden;pointer-events:none;overflow:hidden;opacity:0;z-index:-1}
-  .cv-hold iframe{width:100%;height:100%;border:0}
+  #talk-open{display:block;line-height:34px;min-width:0;max-width:68%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #talk-open.hidden{display:none}
   .thread{flex:none;display:flex;gap:8px;align-items:center;justify-content:center;font-family:var(--mono);font-size:clamp(11px,2vmin,13px);color:var(--vapour);cursor:pointer;margin:0}
   .thread input{flex:none;accent-color:var(--liquid);width:18px;height:18px;margin:0}
   .thread b{color:var(--foam)}
@@ -414,9 +410,10 @@
   html[data-door] #who-ask, html[data-door] #who:not(.done), html[data-door] #not-me, html[data-door] #b-forget,
   html[data-door] #b-onboard, html[data-door] #b-proposal, html[data-door] #links, html[data-door] #deep,
   html[data-door] #talk-setup, html[data-door] #talk-setup + span{display:none !important}
+  html[data-door] #talk-lib{display:none !important}
 
   @media (prefers-reduced-motion:reduce){
-    .bar .dot.live,.plate.on,.ring.talk.on,.mic.on,.dive.on #dive-go,.where .ripple{animation:none}
+    .bar .dot.live,.plate.on,.mic.on,.dive.on #dive-go,.where .ripple{animation:none}
   }
 </style>
 </head>
@@ -437,7 +434,7 @@
 
   <main class="stage tall" id="stage">
     <h1 class="sr" id="h1">The sea — dive in where you are</h1>
-    <p class="lede wds" id="lede">Say where you are, as exactly as you like, and see who else is in the water, each as exactly as they chose. Others see your exact spot for about half an hour, then only your part of town, then only your city, and your dive ends with the day. A note said under the dive, typed or spoken, stays where and when you said it. Talk, beside the dive, records the talk you are having onto the beach as it is said, sealed so that only the people in it can read it, and gives you its two words: give them to your AI and it listens in. Your code brings whoever you are with into the water with you, and into the talk.</p>
+    <p class="lede wds" id="lede">Say where you are, as exactly as you like, and see who else is in the water, each as exactly as they chose. Others see your exact spot for about half an hour, then only your part of town, then only your city, and your dive ends with the day. A note said under the dive, typed or spoken, stays where and when you said it. Talk, beside the dive, opens convo, which writes the talk you are having onto the beach as it is said, sealed so that only the people in it can read it, and can put it at the place on your dial. Your code brings whoever you are with into the water with you, and into the talk.</p>
 
     <section class="plate where" id="where" aria-label="where you are, and how precisely you show it">
       <span class="ripple" aria-hidden="true"></span><span class="ripple r2" aria-hidden="true"></span><span class="ripple r3" aria-hidden="true"></span>
@@ -513,16 +510,16 @@
           </button>
         </div>
         <div class="rcell">
-          <button type="button" class="ring talk" id="talk-go" aria-pressed="false">
+          <button type="button" class="ring talk" id="talk-go">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 15a4 4 0 0 0 4-4V6a4 4 0 1 0-8 0v5a4 4 0 0 0 4 4z"/><path fill="currentColor" d="M18 10a1 1 0 0 1 1 1 7 7 0 0 1-6 6.93V20h2a1 1 0 1 1 0 2H9a1 1 0 1 1 0-2h2v-2.07A7 7 0 0 1 5 11a1 1 0 1 1 2 0 5 5 0 0 0 10 0 1 1 0 0 1 1-1z"/></svg>
             <span class="t" id="talk-t">talk</span>
-            <span class="s" id="talk-s">record a private talk</span>
+            <span class="s" id="talk-s">opens convo</span>
           </button>
         </div>
       </div>
       <p class="twords hidden" id="talk-words" aria-live="polite"><button type="button" class="tw" id="talk-w" title="copy the two words"></button><span class="ts" id="talk-say">give these two words to your AI</span></p>
-      <p class="tlinks" id="talk-links"><a href="/convo-setup" id="talk-setup" title="connect your AI once, and the two words are all it needs">set up your AI</a><span aria-hidden="true">·</span><a href="/convo" id="talk-open" title="the talk in convo itself: its words as they land, its stack, its settings">open convo</a><span class="hidden" id="talk-new-w"><span aria-hidden="true">·</span><button type="button" id="talk-new" title="leave this talk as it stands, and begin another at the next press">new talk</button></span></p>
-      <p class="cap wds" id="talk-cap">Talk records the talk you are having onto the beach as it is said: it is convo's own button, convo itself waiting out of sight in this page, so your code and the water stay a tap away while it listens. Its two words name the talk: your own AI, set up once, listens in from them alone. Private, as every new talk is: each line is sealed on this device, and only the people you bring in, by your code or by the talk's key, can read it. Tell whoever you are with before you press. Convo's settings can open a talk before its first press; an open one is put at your place while you are in the water, in your own mirror at the moment it begins, as a note is, and a private one is put nowhere.</p>
+      <p class="tlinks" id="talk-links"><a href="/convo" id="talk-open" class="hidden" title="your talk today, taken up again in convo"></a><a href="/convo-setup" id="talk-setup" title="connect your AI once, and the two words are all it needs">set up your AI</a><span aria-hidden="true">·</span><a href="/convo-library" id="talk-lib" title="every talk, on a shelf: when it was, and who began it">the library</a></p>
+      <p class="cap wds" id="talk-cap">Talk opens convo, where the talk you are having is written onto the beach as it is said, its words showing as they land. It is a new talk each time, and private: each line is sealed on this device, and only people with the talk’s key can read it. Tell whoever you are with before you press record. Convo is told the place on your dial, and offers to put the talk there: it does nothing with it until you tap. Come back here and today’s talk waits under the button, to go on with, and your code can bring somebody into it.</p>
       <p class="said hidden" id="said"><span id="said-t"></span><span class="when" id="said-when"></span><button type="button" id="said-x" aria-label="take your note away" title="take your note away: from beside your name, and from the moment you said it">✕</button></p>
       <label class="thread hidden" id="thread-box"><input type="checkbox" id="keep-thread" checked> <span id="thread-txt"></span></label>
       <div class="dw" id="dw">
@@ -587,7 +584,7 @@
       <p class="small">ChatGPT and the other apps take the same address: <a href="/connect">/connect</a> walks each one.</p>
     </details>
     <details data-k="how" id="how" data-meta><summary>how it lives on the beach</summary>
-      <p>A dive is a few lines in the swimmer's own mirror, <code>sea:&lt;name&gt;</code>, on the beach's clock (<code>spine:sea</code>), under their own key: the beat they dive in and the one after hold the place as shown, the gathering (2h40m) holds no finer than its quarter, and the day no finer than its city (<code>function:sea</code> 3). Each line closes with its place on the earth map, <code>*:https://earth.beach.happyseaurchin.com:spatial:earth:&lt;eleven digits&gt;</code>, the digits before the zeros being all it discloses. The page reads every swimmer's lines in one cached read for the whole crowd (<code>/api/mirrors?family=sea</code>) and keeps the finest that stands now (<code>function:sea</code> 4); others are compared at the coarser of the two depths (4.1). Showing the code says <code>code shown</code> at the moment's own address beneath the beat, the code's <code>via</code>; whoever comes in through it, once the showing is found there, says <code>came in with &lt;name&gt;</code> at the same address in their own mirror: a thread, two lines at one address, drawn as the wake (5.1, 5.2). Where the map holds nothing finer than the fix can tell, a tap asks OpenStreetMap for the street and proposes it in the earth room, <code>pool:earth</code>, for the keeper's daily pass (1.1). The phone's position leaves this page only at that tap, rounded to about a hundred metres, and only to OpenStreetMap. Talk is convo itself, <code>/convo</code>, loaded out of sight in this page once it stands idle and pressed from here, so the talk records while the code is shown: every line at the second it was said in <code>convo:&lt;the two words&gt;</code>, sealed in a private talk, which an AI let in by name and set up once (<a href="/convo-setup">/convo-setup</a>) reads as <code>function:convo</code> says. A code that brings someone into a private talk carries the talk's key after its #, which no browser sends anywhere.</p>
+      <p>A dive is a few lines in the swimmer's own mirror, <code>sea:&lt;name&gt;</code>, on the beach's clock (<code>spine:sea</code>), under their own key: the beat they dive in and the one after hold the place as shown, the gathering (2h40m) holds no finer than its quarter, and the day no finer than its city (<code>function:sea</code> 3). Each line closes with its place on the earth map, <code>*:https://earth.beach.happyseaurchin.com:spatial:earth:&lt;eleven digits&gt;</code>, the digits before the zeros being all it discloses. The page reads every swimmer's lines in one cached read for the whole crowd (<code>/api/mirrors?family=sea</code>) and keeps the finest that stands now (<code>function:sea</code> 4); others are compared at the coarser of the two depths (4.1). Showing the code says <code>code shown</code> at the moment's own address beneath the beat, the code's <code>via</code>; whoever comes in through it, once the showing is found there, says <code>came in with &lt;name&gt;</code> at the same address in their own mirror: a thread, two lines at one address, drawn as the wake (5.1, 5.2). Where the map holds nothing finer than the fix can tell, a tap asks OpenStreetMap for the street and proposes it in the earth room, <code>pool:earth</code>, for the keeper's daily pass (1.1). The phone's position leaves this page only at that tap, rounded to about a hundred metres, and only to OpenStreetMap. Talk opens convo itself, <code>/convo</code>, with the place on the dial in its address, and convo offers to put the talk there, in the speaker's own shelf of the library, <code>convo-library:&lt;name&gt;</code> (<code>function:convo-library</code> 2); the talk is recorded there, every line at the second it was said in <code>convo:&lt;the two words&gt;</code>, sealed in a private talk, which an AI let in by name and set up once (<a href="/convo-setup">/convo-setup</a>) reads as <code>function:convo</code> says. A code that brings someone into a private talk carries the talk's key after its #, which no browser sends anywhere.</p>
       <ul id="how-writes"></ul>
     </details>
     <details data-k="from"><summary>where the sea comes from</summary>
@@ -614,7 +611,6 @@
   </div>
 </div>
 
-<div class="cv-hold" id="cv-hold" aria-hidden="true" inert></div>
 
 <div class="pop-back" id="code-back" hidden>
   <div class="codecard" role="dialog" aria-modal="true" aria-labelledby="code-k">
@@ -1755,11 +1751,11 @@ $('said-x').addEventListener('click', takeNote);
 const REC = { api: null, glyph: null };
 function recOn(){ return !!(REC.api && REC.api.listening && REC.api.listening()); }
 function paintRec(){
-  const b = $('rec'), on = recOn(), busy = !on && talkRecording(), g = REC.glyph, where = g ? g.title.replace(/^dictate — /, '') : '';
-  b.classList.toggle('on', on); b.classList.toggle('off', busy);
+  const b = $('rec'), on = recOn(), g = REC.glyph, where = g ? g.title.replace(/^dictate — /, '') : '';
+  b.classList.toggle('on', on); b.classList.remove('off');
   b.setAttribute('aria-pressed', String(on));
   b.setAttribute('aria-label', on ? 'stop listening: the words stay in the box' : 'speak your note into the box');
-  b.title = busy ? 'the talk is recording: one microphone at a time' : g && /refused/.test(g.title) ? g.title
+  b.title = g && /refused/.test(g.title) ? g.title
     : (on ? 'Listening: press to stop. ' : 'Speak your note. ') + 'The words land in the box, to read and change before you say it. ' + (where ? where + '.' : '');
   paintNote();
 }
@@ -1773,7 +1769,6 @@ function initRec(){
   $('rec').addEventListener('mousedown', e => e.preventDefault());   /* a box being typed in keeps its focus */
   $('rec').addEventListener('click', () => {
     if (recOn()){ REC.api.stop(); return; }
-    if (talkRecording()){ hint('dive-hint', 'the talk is recording — one microphone at a time', 'err'); return; }
     REC.api.begin();
     if (recOn() && document.activeElement === box) try { box.focus({ preventScroll: true }); } catch(e){}
     paintRec();
@@ -2011,15 +2006,25 @@ function qrSVG(url){
   if (m && svg.indexOf('viewBox') < 0) svg = svg.replace('<svg ', '<svg viewBox="0 0 ' + m[1] + ' ' + m[1] + '" ');
   return svg.replace(/ width="[^"]*"/, '').replace(/ height="[^"]*"/, '');
 }
-/* the talk this device records (/convo keeps it at convo:current), and whether its root says it records now: a talk
-   is one block under its own name since 17 Dec 2026 ('recording since'); one begun before says so in its stack */
-async function myTalk(){
+/* the talk this device last recorded, as /convo keeps it (convo:current, and convo:talk:<its blocks>), where it was heard today on
+   the beach's clock: a talk left on an earlier day is not offered here; it stands in the library, and under convo's talks ▾ */
+function deviceTalk(){
   const fam = store.get('convo:current');
   if (!fam || !FAM_RE.test(fam)) return null;
+  let d = null; try { d = JSON.parse(store.get('convo:talk:' + fam) || 'null'); } catch(e){}
+  const t = (d && d.T) || {}, lines = d && Array.isArray(d.LINES) ? d.LINES : [];
+  const last = lines.reduce((m, l) => Math.max(m, +(l && l.ms) || 0), Math.max(+t.startMs || 0, +t.pausedAt || 0, +t.resumedAt || 0));
+  return last && clockAt(last).day === clockAt(NOW()).day ? { fam, words: fam.slice(6), readers: t.readers || [] } : null;
+}
+/* and whether its first line on the beach says that it records now: on another phone, or in another tab. A talk is one block
+   under its own name since 17 Dec 2026 ('recording since'); one begun before says so in its stack */
+async function myTalk(){
+  const d = deviceTalk();
+  if (!d) return null;
   try {
-    const t = voiceOf(await readBlock(fam, '0')) || voiceOf(await readBlock('stack:' + fam, '0')) || '';
+    const t = voiceOf(await readBlock(d.fam, '0')) || voiceOf(await readBlock('stack:' + d.fam, '0')) || '';
     const shut = !!window.convoSeal && !!convoSeal.sealedIn(t);
-    return t ? { words: fam.slice(6), fam, live: /recording now|^TALK — [^;]*; recording since/.test(t), sealed: shut, key: shut ? convoSeal.held(fam) : '', readers: [] } : null;
+    return t ? Object.assign(d, { live: /recording now|^TALK — [^;]*; recording since/.test(t), sealed: shut, key: shut ? convoSeal.held(d.fam) : '' }) : null;
   } catch(e){ return null; }
 }
 let SHOWN = null;   /* the dive the code is shown for: { a, p } */
@@ -2061,7 +2066,7 @@ async function showCode(){
   $('code-place').textContent = placeWords(cut(last.a, last.p));
   $('code-who').textContent = 'with ' + h;
   $('code-thread').innerHTML = S.shown ? '<span class="wds">Whoever comes in through it is a thread from you, drawn as your wake.</span>' : 'no thread this time<span class="wds">: the beach did not take the showing. The code still brings them into the water.</span>';
-  S.talk = hand() ? frameTalk() : await myTalk();
+  S.talk = await myTalk();
   if (S.talk){
     $('code-talk').classList.remove('hidden');
     $('code-talk-on').checked = S.talk.live;
@@ -2087,9 +2092,9 @@ $('code-talk-on').addEventListener('change', paintCode);
 $('code-copy').addEventListener('click', () => copyText(codeURL(), $('code-copy')));
 
 /* ── your AI (function:sea 7): the connector that writes as them, and one message to paste ── */
-function talkFor(){ return (S.code && S.code.talk) || (S.talk && S.talk.live ? S.talk.words : ''); }
+function talkFor(){ return (S.code && S.code.talk) || (S.talk ? S.talk.words : ''); }
 /* the blocks of that talk: the code's as found on the beach, this device's own as /convo keeps it */
-function talkFam(){ return S.code && S.code.talk ? S.code.fam || 'convo:' + S.code.talk : S.talk && S.talk.live ? S.talk.fam || 'convo:' + S.talk.words : ''; }
+function talkFam(){ return S.code && S.code.talk ? S.code.fam || 'convo:' + S.code.talk : S.talk ? S.talk.fam : ''; }
 function aiMessage(){
   const h = S.who, last = lastToday(), a = last ? cut(last.a, last.p) : S.me ? S.me.a : null;
   const w = (last && last.with) || (S.me && S.me.with) || '';
@@ -2098,13 +2103,14 @@ function aiMessage(){
     'I have just come onto the beach, ' + BEACH_URL + ', as ' + h + (a ? ', at ' + placeWords(a) : '') + (w ? ', where I met ' + w : '') + '. ' +
     'With the beach connector (it writes as me), read my passport, passport:' + h + (w ? ', and ' + w + '’s, passport:' + w : '') + '.'
   ];
-  if (talk) out.push('', 'We are talking now, and the talk is written onto the beach as it is said: the talk “' + talk + '”, one block under its own name, ' + f + '. Its law is function:convo, the law of every convo: read it once, first. Then listen as its 1 says: read the talk, bsp(agent_id="' + BEACH_URL + '", block="' + f + '"' + (shut ? ', enc_secret="vault"' : '') + '), and its newest beat again each time I wake you.' +
+  const now = !!(S.code && S.code.talk) || !!(S.talk && S.talk.live);
+  if (talk) out.push('', (now ? 'We are talking now, and the talk is written onto the beach as it is said' : 'We talked today, and the talk stands on the beach') + ': the talk “' + talk + '”, one block under its own name, ' + f + '. Its law is function:convo, the law of every convo: read it once, first. Then listen as its 1 says: read the talk, bsp(agent_id="' + BEACH_URL + '", block="' + f + '"' + (shut ? ', enc_secret="vault"' : '') + ')' + (now ? ', and its newest beat again each time I wake you.' : '.') +
     (shut ? ' It is private: its lines are sealed, and open for you where you have been let in under the name you sign in with, mine. If they read “sealed”, say so, and ask me for the talk’s key, which you pass as enc_secret; nothing said in it goes anywhere open.' : ''),
     '', 'From what I say about myself in the talk, my own words only and never anyone else’s, propose lines for my passport:');
   else out.push('', 'As we talk, propose lines for my passport from what I tell you about myself:');
   out.push('who I am in one line at its root, what I bring at 1, what I am looking for at 2. Show me each line before you write it, and write only what I say yes to.');
   /* the notes and talks at their places (function:sea 2.1), for 'anything interesting happen today?' */
-  out.push('', 'What I note on the sea, and the talks I record there, stand in my own mirror, sea:' + h + ', each at the moment I said it, with its place (function:sea 2.1). When I ask what happened today, or what I passed, read that day there in one call, as function:sea 2.1 says, then tell me where I was and what I noted, and ask whether I want to follow any of it up.');
+  out.push('', 'What I note on the sea stands in my own mirror, sea:' + h + ', each note at the moment I said it, with its place (function:sea 2.1); a talk I put at a place stands in convo-library:' + h + ', at the second it began (function:convo-library 2). When I ask what happened today, or what I passed, read that day there in one call, as function:sea 2.1 says, then tell me where I was and what I noted, and ask whether I want to follow any of it up.');
   return out.join('\n');
 }
 function drawAI(){
@@ -2277,157 +2283,56 @@ $('b-place').addEventListener('click', () => {
 });
 $('find-x').addEventListener('click', () => { $('where').classList.remove('changing'); drawPlace(); });
 
-/* ── TALK, beside the dive (David, 6 Dec 2026: 'why don't we just add a button to have a conversation … all we need is
-   the button to record and the 2 words … give these 2 words to your app to take part in the conversation'). It takes
-   the place of the sheet /convo opened in from the top of this page (4 Dec). /convo stays the one recorder: it is
-   framed out of sight once this page stands idle, arriving quietly (?framed: it takes up the talk this device keeps
-   and writes nothing until the press, convo.html FRAMED), and the talk ring presses convo's own button through the
-   hand it holds out, convoHand, inside this page's own tap, so a phone's microphone wakes. The talk's state and its
-   two words are read through the same hand, and nothing else of /convo is reached. A talk paused on an earlier day of
-   the clock is left as it stands and the press begins a new one, as 'new talk' does at once. A code that brought a
-   talk sends the press to /convo itself, where that talk is watched ── */
-const CV = { frame: null, want: 0, late: 0, again: false, poll: 0, seen: '' };
-/* the hand /convo holds out, once it has arrived and holds a talk */
-function hand(){
-  try { const h = CV.frame && CV.frame.contentWindow && CV.frame.contentWindow.convoHand; return h && typeof h.press === 'function' && h.talk() ? h : null; }
-  catch(e){ return null; }
+/* ── TALK, beside the dive (David, 6 Dec 2026: 'why don't we just add a button to have a conversation'; then 12 Dec, after a talk
+   of 85 minutes recorded from here held not a word, 'Please replace record with button to convo', and 1 Jan 2027, 'I think it
+   just opens convo app. There's something about locating a conversation or voice note at a location'). The ring opens convo
+   itself, in this tab: the talk is recorded there, where its words show as they land and anything that stops them is said. It
+   is a new talk each time, and it's told the place on the dial (?at=, ?place=), which convo offers and does nothing with until
+   it's tapped. Until 1 Jan 2027 convo was framed here out of sight and the ring pressed its button, and an open talk was put at
+   the swimmer's place by itself; the sea records nothing now, frames nothing, and puts no talk anywhere. Back here, today's
+   talk waits under the ring to go on with, and the code can bring somebody into it. A code that brought a talk opens that talk
+   in convo, to watch ── */
+let TALK_SEEN = '';
+function talkHref(){
+  if (S.code && S.code.talk) return CONVO + '?talk=' + encodeURIComponent(S.code.talk) + (S.code.key ? '#k=' + encodeURIComponent(S.code.key) : '');   // convo takes the key out as it opens, and keeps it
+  const a = dialAt() || (S.me && S.me.a ? cut(S.me.a, S.me.p) : ''), digits = a.replace(/0+$/, '');
+  return CONVO + (!DOOR && digits.length > 3 ? '?at=' + full(a) + '&place=' + encodeURIComponent(placeWords(a)) : '');
 }
-/* what the talk is doing (ready, waking, listening, paused), its words and blocks, whether it stands on the beach yet,
-   and whether it was left on an earlier day of the clock */
-function frameState(){
-  const h = hand(); if (!h) return null;
-  try {
-    const t = h.talk(), state = String(h.state() || '');
-    return { state, words: String(t.words || ''), fam: String(t.fam || ''), founded: !!t.founded, sealed: !!t.sealed, key: String(t.key || ''), readers: t.readers || [],
-      stale: state === 'paused' && !!t.last && clockAt(t.last).day !== clockAt(NOW()).day };
-  } catch(e){ return null; }
-}
-/* the talk the code card offers and the AI is told of: recording, or paused today */
-function frameTalk(){
-  const f = frameState();
-  return f && f.founded && !f.stale && (f.state === 'listening' || f.state === 'paused') ? { words: f.words, fam: f.fam, live: f.state === 'listening', sealed: f.sealed, key: f.key, readers: f.readers } : null;
-}
-function talkRecording(){ const f = frameState(); return !!(f && f.state === 'listening'); }
 /* the blocks of a talk a code names by its words: as found on the beach, the newer name first */
 async function famOf(words){
   for (const f of ['convo:' + words, 'convo-' + words]) try { if (await readBlock('spine:' + f, '0')) return f; } catch(e){}
   return 'convo:' + words;
 }
-/* A TALK AT ITS PLACE (function:sea 2.1; David, 5 Dec 2026: 'if I want something more extensive, then I hit … the convo
-   button … and then I have a discussion with somebody at that location'). A talk this device records while its
-   swimmer is in the water is put at their place as it shows now: one line at its moment in their own mirror naming
-   the talk's blocks, once a talk a day, without a key asked. Out of the water nothing is put anywhere: being in the
-   water is the swimmer's word that their place is shown, and a talk begun outside it is put at the dive that follows.
-   A private talk is put nowhere: the line would say in the open who is in it, and where */
-let TAGGING = false;
-const talkKept = (h, fam) => { try { return JSON.parse(store.get('sea:talk:' + h + ':' + fam) || 'null'); } catch(e){ return null; } };
-async function tagTalk(f){
-  const h = S.who, me = S.me;
-  if (TAGGING || !f || f.sealed || f.state !== 'listening' || !f.founded || !f.fam || !h || !me || !me.a || !S.known) return;
-  const fam = f.fam, day = clockAt(NOW()).day, k = talkKept(h, fam);
-  if (k && k.day === day) return;
-  TAGGING = true;
-  try {
-    if (!(await deviceKey(h))) return;
-    const w = await keepMoment(h, me.a, 'a talk recorded here, ' + fam, '');
-    if (w.ok){ store.set('sea:talk:' + h + ':' + fam, JSON.stringify({ day, at: w.at, a: me.a })); paintTalk(); }
-  } finally { TAGGING = false; }
-}
-/* convo, framed out of sight: once, never moved or reloaded (moving a frame reloads it) */
-function armTalk(){
-  if (CV.frame || (S.code && S.code.talk) || (DOOR && !passHere())) return;   /* at a door, framed for a member alone */
-  const f = document.createElement('iframe');
-  f.title = 'convo, out of sight: the recorder the talk ring presses';
-  f.setAttribute('allow', 'microphone; screen-wake-lock; clipboard-write');
-  f.setAttribute('tabindex', '-1');
-  f.src = CONVO + '?framed';
-  f.addEventListener('load', tickTalk);
-  $('cv-hold').appendChild(f); CV.frame = f;
-  CV.poll = setInterval(tickTalk, 1000);
-}
-/* the press: convo's own button, pressed inside this tap; before convo has arrived, pressed the moment it does */
 async function pressTalk(){
   hush();
-  if (S.code && S.code.talk){ location.href = CONVO + '?talk=' + encodeURIComponent(S.code.talk) + (S.code.key ? '#k=' + encodeURIComponent(S.code.key) : ''); return; }   // convo takes the key out as it opens, and keeps it
-  /* at a door a talk is begun by a crystal: the way in is shown here, never unseen inside the frame, whose own press asks
-     the door's beach again; where the answer asked as this page arrived says crystal, the press is still made in the tap */
-  if (DOOR && !talkRecording() && !crystalKnown() && !(await crystal())) return;
-  if (recOn()) REC.api.stop();                       /* one microphone at a time: the note's gives way */
-  armTalk();
-  const h = hand();
-  if (!h){ CV.want = Date.now(); CV.again = false; paintTalk(); return; }
-  go(h);
-}
-function go(h){
-  const f = frameState();
-  if (f && f.state === 'waking') return;
-  if (f && f.stale) h.fresh();                       /* a talk left on an earlier day stays as it stands */
-  CV.again = false;
-  if (!h.press()){ CV.want = Date.now(); paintTalk(); return; }
-  CV.want = 0;
-  paintTalk(); setTimeout(paintTalk, 160);
-}
-/* each second: a press made before convo arrived is made now (a phone may then ask for a tap of its own: 'tap
-   again'), and the ring said again */
-function tickTalk(){
-  const h = hand();
-  if (CV.want && h){
-    if (Date.now() - CV.want > 20000) CV.want = 0;   /* a press long ago is not made now */
-    else { CV.want = 0; CV.late = Date.now(); go(h); }
-  }
-  const f = frameState();
-  if (CV.late && f && f.state === 'listening') CV.late = 0;
-  if (CV.late && Date.now() - CV.late > 4000 && !(f && f.state === 'waking')){ CV.late = 0; CV.again = true; }
-  paintTalk();
-}
-/* what convo says in passing, said here where it can be seen, its own buttons named as this page's */
-function talkSaid(t, err){
-  let m = String(t || '');
-  if (CV.late && err && /refused|could not start/i.test(m)){
-    CV.late = 0; CV.again = true; paintTalk();
-    m = 'tap talk again: a phone wakes its microphone only from a tap'; err = false;
-  } else if (/ElevenLabs key/.test(m)) m = 'convo is set to its better ear, which wants your ElevenLabs key: open convo to give it, or choose free there';
-  else if (/Firefox has none/.test(m)) m = 'this browser has no speech recognition of its own (Firefox has none): open the sea in Chrome or Safari, or choose better in convo';
-  float(m, !!err);
+  /* at a door a talk is begun by a crystal: the way in is shown here first */
+  if (DOOR && !(S.code && S.code.talk) && !crystalKnown() && !(await crystal())) return;
+  if (recOn()) REC.api.stop();                       /* the note's microphone gives way */
+  location.href = talkHref();
 }
 function paintTalk(){
-  const h = hand(), f = frameState(), b = $('talk-go'), code = S.code && S.code.talk ? S.code.talk : '';
-  if (h && h.onHint !== talkSaid) try { h.onHint = talkSaid; } catch(e){}
-  let s = f && !f.founded && !f.sealed ? 'record an open talk' : 'record a private talk', on = false, paused = false;
-  if (code) s = 'listen in';
-  else if (CV.want || (f && f.state === 'waking')) s = 'waking…';
-  else if (f && f.state === 'listening'){ s = 'listening · tap to pause'; on = true; }
-  else if (f && f.state === 'paused' && !f.stale){ s = 'paused · tap to go on'; paused = true; }
-  else if (CV.again) s = 'tap again';
-  $('talk-s').textContent = s;
-  b.classList.toggle('on', on); b.classList.toggle('paused', paused);
-  b.disabled = !!(f && f.state === 'waking');
-  b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  b.setAttribute('aria-label', 'talk: ' + s);
-  /* the two words, once the talk stands: this device's own as convo holds it (never before it has arrived: a talk
-     left on an earlier day is not offered), or the one a code brought */
-  if (h) S.talk = frameTalk();
-  const words = code || (h && S.talk ? S.talk.words : '');
-  $('talk-words').classList.toggle('hidden', !words);
-  $('talk-w').textContent = words.replace(/-/g, ' ');
-  $('talk-w').setAttribute('aria-label', words ? 'the two words: ' + words.replace(/-/g, ' ') + '. Tap to copy them' : '');
-  $('talk-say').textContent = DOOR ? (code ? 'their talk’s two words' : 'your talk’s two words')
-    : code ? (S.code.sealed ? 'their private talk: listen in to read it' : 'their talk: give these two words to your AI')
-    : S.talk && S.talk.sealed && !S.talk.readers.length ? 'private: open convo to let your AI in' : 'give these two words to your AI';
+  const b = $('talk-go'), code = S.code && S.code.talk ? S.code.talk : '', words = code || (S.talk ? S.talk.words : '');
+  $('talk-s').textContent = code ? 'listen in' : 'opens convo';
+  b.setAttribute('aria-label', code ? 'talk: listen in to their talk, in convo' : 'talk: open convo, to record a talk');
+  /* the two words of the talk a code brought */
+  $('talk-words').classList.toggle('hidden', !code);
+  $('talk-w').textContent = code.replace(/-/g, ' ');
+  $('talk-w').setAttribute('aria-label', code ? 'the two words: ' + code.replace(/-/g, ' ') + '. Tap to copy them' : '');
+  $('talk-say').textContent = !code ? '' : DOOR ? 'their talk’s two words' : S.code.sealed ? 'their private talk: listen in to read it' : 'their talk: give these two words to your AI';
+  /* or this device's own talk of today, to go on with: in one line, where setting up an AI stands otherwise */
+  const mine = !code && S.talk ? S.talk.words.replace(/-/g, ' ') : '';
+  $('talk-open').classList.toggle('hidden', !mine); $('talk-setup').classList.toggle('hidden', !!mine);
+  $('talk-open').textContent = mine ? (S.talk.live ? 'recording now: ' : 'go on with ') + mine : '';
   $('talk-open').href = CONVO + (words ? '?talk=' + encodeURIComponent(words) : '');
   $('talk-setup').href = '/convo-setup' + (words ? '?talk=' + encodeURIComponent(words) : '');
-  $('talk-new-w').classList.toggle('hidden', !paused || !!code);
-  /* where the talk is put, with the words */
-  const k = on && f.fam && S.who ? talkKept(S.who, f.fam) : null;
-  const put = k && k.day === clockAt(NOW()).day ? nameAt(k.a) : '';
-  $('talk-cap').dataset.base = $('talk-cap').dataset.base || $('talk-cap').textContent;
-  $('talk-cap').textContent = $('talk-cap').dataset.base + (put ? ' This talk is put at ' + put + '.' : '');
-  if (on) tagTalk(f);
-  if (REC.api) paintRec();
-  /* the AI's message tells of the talk once it records */
-  const seen = (S.talk ? S.talk.words + (S.talk.live ? '+' : '-') : '');
-  if (seen !== CV.seen){ CV.seen = seen; drawAI(); }
+  /* the AI's message tells of the talk, and whether it's going on */
+  const seen = S.talk ? S.talk.words + (S.talk.live ? '+' : '-') : '';
+  if (seen !== TALK_SEEN){ TALK_SEEN = seen; drawAI(); }
 }
+/* the sea shown again, by the browser's back or its tab: today's talk read again */
+async function againTalk(){ S.talk = await myTalk(); paintTalk(); }
+window.addEventListener('pageshow', e => { if (e.persisted) againTalk(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.woken) againTalk(); });
 $('talk-go').addEventListener('click', pressTalk);
 /* the two words, copied at a tap */
 $('talk-w').addEventListener('click', () => {
@@ -2435,26 +2340,6 @@ $('talk-w').addEventListener('click', () => {
   if (!w) return;
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(w).then(() => float('copied: “' + w + '”'), () => {});
 });
-/* convo itself: the talk taken there as it stands, paused first if it records (it is taken up there, to go on with) */
-$('talk-open').addEventListener('click', async e => {
-  const h = hand();
-  if (!h || !talkRecording()) return;
-  e.preventDefault();
-  const href = $('talk-open').href;
-  $('talk-s').textContent = 'pausing…';
-  try { await Promise.race([h.pause(), new Promise(r => setTimeout(r, 2500))]); } catch(err){}
-  location.href = href;
-});
-/* another talk: this one left as it stands, and the next press begins a new one */
-$('talk-new').addEventListener('click', () => {
-  const h = hand(), f = frameState();
-  if (!h || !f || f.state !== 'paused') return;
-  const was = f.words.replace(/-/g, ' ');
-  if (h.fresh()){ float('the next press begins a new talk; “' + was + '” stays as it stands, in convo'); paintTalk(); }
-});
-/* leaving this page ends a talk recorded from it: say so while it records, as /convo does */
-window.addEventListener('beforeunload', e => { if (talkRecording()){ e.preventDefault(); e.returnValue = ''; } });
-
 /* ── at a door (THE DOOR, at the top): a crystal's place in the water on the door's own beach, as convo.html's ── */
 const MONTH_KEY = 'month:' + BEACH_URL;   // the answer the door's String, app and Convo keep, under the same name
 function passHere(){ try { const v = window.beachVoice, p = v && typeof v.pass === 'function' ? v.pass() : null; return p && p.name ? p : null; } catch(e){ return null; } }
@@ -2503,8 +2388,8 @@ function doorSheet(kind, name){
 function atTheDoor(){
   const whose = DOOR.name + '’s', tag = $('dive').querySelector('.dtop .tag'), code = $('code').querySelector('.cap');
   if (tag){ tag.textContent = DOOR.name; tag.title = whose + ' members see where you are, as exactly as you chose, the notes you say here, and the talk you record'; }
-  $('lede').textContent = 'Say where you are, as exactly as you like, and see which of ' + whose + ' members are in the water, each as exactly as they chose. They see your exact spot for about half an hour, then only your part of town, then only your city, and your dive ends with the day. A note said under the dive stays where and when you said it. Talk, beside the dive, records the talk you are having onto ' + whose + ' own beach as it is said; a talk recorded while you are in the water stays at your place too. Your code brings whoever you are with into the water with you, if they are among ' + whose + ' members.';
-  const talk = 'Talk records the talk you are having onto ' + whose + ' own beach as it is said: it is ' + whose + ' Convo, waiting out of sight in this page, so your code and the water stay a tap away while it listens. Its two words name the talk. It is ' + whose + ', for its members: say so to whoever you are with before you press. While you are in the water, the talk is put at your place, in your own mirror at the moment it begins, as a note is.';
+  $('lede').textContent = 'Say where you are, as exactly as you like, and see which of ' + whose + ' members are in the water, each as exactly as they chose. They see your exact spot for about half an hour, then only your part of town, then only your city, and your dive ends with the day. A note said under the dive stays where and when you said it. Talk, beside the dive, opens ' + whose + ' Convo, which writes the talk you are having onto ' + whose + ' own beach as it is said. Your code brings whoever you are with into the water with you, if they are among ' + whose + ' members.';
+  const talk = 'Talk opens ' + whose + ' Convo, where the talk you are having is written onto ' + whose + ' own beach as it is said, its words showing as they land. It is ' + whose + ', for its members: say so to whoever you are with before you press record.';
   $('talk-cap').dataset.base = talk; $('talk-cap').textContent = talk;
   $('words').setAttribute('aria-label', 'a note, said at your place and the time: what you see, or are at. ' + whose + ' members see it once you say it');
   if (code) code.textContent = 'A code for whoever you are with: scanned by one of ' + whose + ' members, it brings them into the water here, with you, and each who comes in through it is a thread from you.';
@@ -2560,8 +2445,8 @@ $('door-x').addEventListener('click', () => $('door-back').classList.add('hidden
 $('door-back').addEventListener('click', e => { if (e.target === $('door-back')) $('door-back').classList.add('hidden'); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('door-back').classList.add('hidden'); });
 /* keyed in at the door's String and back here (the browser's back, or this tab shown again): the page wakes again as the
-   member the pass now names, once it has woken at all and nothing records */
-function rewake(){ const p = DOOR && S.waterAt ? passHere() : null; if (p && clean(p.name) !== S.who && !talkRecording()) location.reload(); }
+   member the pass now names, once it has woken at all */
+function rewake(){ const p = DOOR && S.waterAt ? passHere() : null; if (p && clean(p.name) !== S.who) location.reload(); }
 window.addEventListener('pageshow', e => { if (e.persisted) rewake(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) rewake(); });
 
@@ -2592,9 +2477,7 @@ async function wake(){
   drawWho();
   if (S.code){ setPlace(S.code.a, 'code', S.code.p); drawArrive(); checkThread(); }
   if (S.code && S.code.talk) famOf(S.code.talk).then(f => { S.code.fam = f; drawAI(); if (S.code.key) convoSeal.here(f, b => readBlock(b)).catch(() => {}); });
-  S.talk = await myTalk(); paintTalk();
-  /* convo, out of sight, once the page stands idle: the talk's press is then convo's own, inside the tap */
-  setTimeout(() => (window.requestIdleCallback || (fn => setTimeout(fn, 0)))(armTalk, { timeout: 4000 }), 800);
+  S.talk = await myTalk(); S.woken = true; paintTalk();
   paintDive(); drawWater();
   await readWater();
   setInterval(() => { if (!document.hidden && $('code-back').hidden) readWater(); }, 30000);
