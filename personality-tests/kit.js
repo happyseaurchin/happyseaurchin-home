@@ -213,19 +213,20 @@
   /* ══ A NAME AND A PASSPHRASE ══
    * There's nothing to register: a name is a passport block, latched and sealed to the passphrase that whoever came first chose for
    * it. The beach keeps a fingerprint of the passphrase and this device keeps the passphrase, so nobody else can say what it was.
-   * own(name, given): { ok, me: { name, key, word } }, or { ok: false, code: 'who' | 'key' | …, error }. With nothing given, by what
-   * this device keeps. word is what their sealed lines open with, which is the passphrase unless they've another for it */
-  async function own(name, given) {
+   * own(name, given, apart): { ok, me: { name, key, word } }, or { ok: false, code: 'who' | 'key' | 'word' | …, error }. With nothing
+   * given, by what this device keeps. word is what their sealed lines open with, which is the passphrase unless they've another for
+   * it: then that's asked for as well ('word'), and comes as apart */
+  async function own(name, given, apart) {
     const K = io.keys(), S = await io.seal(), at = await standing(name); await K.ready();
     if (!at) return { ok: false, code: 'who', error: 'Nobody here is called ' + (clean(name) || 'that') + ' yet.' };
     const who = at.name, half = S.publishedOf(at.block['9']), fits = async (w) => !!w && !!half && S.published(await S.pair(w, who))['2'] === half.x25519;
-    const key = given || K.get('passport-latch:' + who) || K.forName(who) || '', kept = K.get('couplet-word:' + who) || '';
+    const key = given || K.get('passport-latch:' + who) || K.forName(who) || '', kept = apart || K.get('couplet-word:' + who) || '';
     if (!key) return { ok: false, code: 'key', name: who, error: '' };
     let word = await fits(key) ? key : await fits(kept) ? kept : '';
-    if (word) { if (given) await K.set('passport-latch:' + who, key); }
+    if (word) { if (given) await K.set('passport-latch:' + who, key); if (word === apart) await K.set('couplet-word:' + who, word); }
     else {                                                 // another word for what's sealed, kept in a vault, or no sealing keys yet: the couplet knows how to find both
-      const c = root.couplet, r = c && (!half || await io.read('vault:' + who).catch(() => null)) ? await c.unlock(who, given || '') : { ok: false, code: 'key' };
-      if (!r.ok) return { ok: false, code: r.code, name: who, error: r.code === 'key' ? 'That isn’t ' + who + '’s passphrase. Check its first letter: phones like to make it a capital.' : r.error };
+      const c = root.couplet, r = c && (!half || await io.read('vault:' + who).catch(() => null)) ? await c.unlock(who, given || '', apart || '') : { ok: false, code: 'key' };
+      if (!r.ok) return { ok: false, code: r.code, name: who, error: r.code === 'key' ? 'That isn’t ' + who + '’s passphrase. Check its first letter: phones like to make it a capital.'  : r.code === 'word' ? 'What’s sealed to you opens with a word of its own. Put that in too.' : r.error };
       word = K.get('couplet-word:' + who) || key;
     }
     try { localStorage.setItem('render:who', who); } catch (e) { /* a browser that keeps nothing */ }
