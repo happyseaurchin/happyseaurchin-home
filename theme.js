@@ -3788,11 +3788,12 @@
   }
   /* what belongs to two people alone: a couplet's halves, key and lists, and the documents shared along one. Any page that
    * lists blocks of every kind leaves these out, for who writes to whom is not news (function:couplet; the connector's
-   * footer keeps the same rule, bsp-mcp-server src/looks.ts). /couplet and /social-brain read them by name. So with a private
+   * footer keeps the same rule, bsp-mcp-server src/looks.ts). /couplet and /social-brain read them by name. So with what
+   * somebody was asked about somebody else (about-<name>:<whoever answered>, /what-do-you-think-about-me), and with a private
    * talk (convo-seal.js): its key, colour:convo-<its words>, and, where the page hands the index it lists from (all), the
    * talk's other blocks and its listeners' own, whose names say who is in it. */
   function betweenTwo(name, all){
-    if (/^(?:colour:|pool:)?(?:couplet|doc)[-:]|^colour:convo-|^valued:/.test(String(name))) return true;
+    if (/^(?:colour:|pool:)?(?:couplet|doc)[-:]|^colour:convo-|^valued:|^about-[^:]+:/.test(String(name))) return true;
     var m = all && /^(?:spine:|function:|call:)?convo:([a-z0-9-]+)/.exec(String(name));
     return !!m && all.indexOf('colour:convo-' + m[1]) >= 0;
   }
