@@ -29,6 +29,7 @@ Check these again before moving the date at the page's foot.
 | your own key, a group's key, a letter | pscale-beach `button/seal.js`; bsp-mcp-server `src/keys.ts`, `src/colour.ts` |
 | taking a key back: a group's key, and a page sealed for a few people | bsp-mcp-server `src/tools/bsp.ts`, `keepColour` and `applyGroupWrite` |
 | a talk's key can't be taken back from one person | `convo-seal-js.md`, 'Not built' |
+| talks from before 25 December 2026 are open, unless sealed or deleted since | each `convo:<name>` in the beach's index: a sealed line has 'gray' at its 9. One talk of 24 December was sealed afterwards, by hand |
 | no button yet for making or changing a group's key | `colours.html` only reads; `beachVoice` seals and opens and founds no colour |
 | the wall: twelve hours, an invitation once and for a week, one refusal, the slips, the letterbox's forty days | pscale-beach `api/pscale-beach.js`, THE MEMBERS' GATE and THE LETTERBOX; its README; SALT's `notice` |
 | the AI's sign-in: a day, 180 days, nine | bsp-mcp-server `src/signin.ts` (`ACCESS_MS`, `REFRESH_MS`) |
